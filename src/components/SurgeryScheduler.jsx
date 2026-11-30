@@ -7,7 +7,7 @@ import {
     DollarSign, AlertCircle, Check, ChevronDown, ChevronUp, Wand2, MessageSquare,
     ArrowUp, ArrowDown, Tag, Star, Users, ShieldCheck
 } from 'lucide-react';
-import { calculateMedicareRevenue, validateProcedureLineClient } from '../utils/hospitalUtils';
+import { calculateMedicareRevenue, validateProcedureLineClient, computeEndTime } from '../utils/hospitalUtils';
 import ORBlockSchedule from './ORBlockSchedule';
 import CaseTimelineModal from './CaseTimelineModal';
 import CodingAssistantModal from './CodingAssistantModal';
@@ -120,6 +120,7 @@ const SurgeryScheduler = ({
         db.getStaff(targetFac).then(setStaffList).catch(console.error);
     }, [activeFacility?.id]);
 
+    const [actualTimingManuallyEdited, setActualTimingManuallyEdited] = useState(false);
     const [formData, setFormData] = useState({
         facilityId: activeFacility?.id || '',
         patientId: '',
@@ -142,9 +143,9 @@ const SurgeryScheduler = ({
         medicationsCost: 0,
         labourCost: 0,
         orRoomCost: 0,
-        actualStartTime: '',
-        actualEndTime: '',
-        actualDurationMinutes: 0,
+        actualStartTime: '08:00',
+        actualEndTime: computeEndTime('08:00', 60),
+        actualDurationMinutes: 60,
         writeOff: 0,
         isProbono: false,
         orRoom: 'OR 1',
@@ -250,6 +251,7 @@ const SurgeryScheduler = ({
     // ----- Reset Form -----
     const handleCancelEdit = () => {
         setEditingSurgery(null);
+        setActualTimingManuallyEdited(false);
         setIsFormOpen(false);
         setFormData({
             patientId: '',
@@ -272,9 +274,9 @@ const SurgeryScheduler = ({
             medicationsCost: 0,
             labourCost: 0,
             orRoomCost: 0,
-            actualStartTime: '',
-            actualEndTime: '',
-            actualDurationMinutes: 0,
+            actualStartTime: '08:00',
+            actualEndTime: computeEndTime('08:00', 60),
+            actualDurationMinutes: 60,
             writeOff: 0,
             isProbono: false,
             orRoom: 'OR 1',
@@ -434,6 +436,11 @@ const SurgeryScheduler = ({
             };
         });
 
+        const resolvedActualStart = formatTimeForInput(surgery.actual_start_time || surgery.start_time);
+        const resolvedActualDur = surgery.actual_duration_minutes || surgery.duration_minutes || 0;
+        const resolvedActualEnd = formatTimeForInput(surgery.actual_end_time) || computeEndTime(resolvedActualStart, resolvedActualDur);
+        setActualTimingManuallyEdited(Boolean(surgery.actual_end_time));
+
         setFormData({
             patientId: surgery.patient_id || '',
             doctorName: formattedDoctorName,
@@ -455,9 +462,9 @@ const SurgeryScheduler = ({
             medicationsCost: surgery.medications_cost || calcMeds || 0,
             labourCost: surgery.actual_labor_cost || calcLabour || 0,
             orRoomCost: surgery.actual_room_cost || calcOrRoom || 0,
-            actualStartTime: formatTimeForInput(surgery.actual_start_time || surgery.start_time),
-            actualEndTime: formatTimeForInput(surgery.actual_end_time),
-            actualDurationMinutes: surgery.actual_duration_minutes || surgery.duration_minutes || 0,
+            actualStartTime: resolvedActualStart,
+            actualEndTime: resolvedActualEnd,
+            actualDurationMinutes: resolvedActualDur,
             writeOff: surgery.write_off || 0,
             isProbono: surgery.payment_model === 'Pro_Bono' || !!surgery.is_probono,
             orRoom: surgery.or_room ? (String(surgery.or_room).startsWith('OR') ? surgery.or_room : `OR ${surgery.or_room}`) : 'OR 1',
@@ -1350,13 +1357,18 @@ const SurgeryScheduler = ({
                 totalOrRoom = parseFloat(prev.orRoomCost || 0);
             }
 
+            const nextDuration = totalDuration > 0 ? totalDuration : prev.durationMinutes;
             return {
                 ...prev,
                 selectedCptCodes: newCodes,
                 procedureLines: newLines,
                 cptExpenses: newCptExpenses,
-                durationMinutes: totalDuration > 0 ? totalDuration : prev.durationMinutes,
+                durationMinutes: nextDuration,
                 turnoverTime: totalTurnover > 0 ? totalTurnover : prev.turnoverTime,
+                ...(!actualTimingManuallyEdited ? {
+                    actualDurationMinutes: nextDuration,
+                    actualEndTime: computeEndTime(prev.actualStartTime || prev.startTime, nextDuration)
+                } : {}),
                 suppliesCost: totalSupplies,
                 implantsCost: totalImplants,
                 medicationsCost: totalMeds,
@@ -1954,7 +1966,18 @@ const SurgeryScheduler = ({
                                             className="form-input"
                                             required
                                             value={formData.startTime}
-                                            onChange={(e) => setFormData({ ...formData, startTime: e.target.value })}
+                                            onChange={(e) => {
+                                                const nextStart = e.target.value;
+                                                setFormData(prev => ({
+                                                    ...prev,
+                                                    startTime: nextStart,
+                                                    ...(!actualTimingManuallyEdited ? {
+                                                        actualStartTime: nextStart,
+                                                        actualEndTime: computeEndTime(nextStart, prev.durationMinutes),
+                                                        actualDurationMinutes: prev.actualDurationMinutes || prev.durationMinutes
+                                                    } : {})
+                                                }));
+                                            }}
                                         />
                                     </div>
                                     <div className="form-group">
@@ -1978,7 +2001,18 @@ const SurgeryScheduler = ({
                                         className="form-input"
                                         required
                                         value={formData.durationMinutes}
-                                        onChange={(e) => setFormData({ ...formData, durationMinutes: parseInt(e.target.value) })}
+                                        onChange={(e) => {
+                                            const nextDuration = parseInt(e.target.value, 10) || 0;
+                                            setFormData(prev => ({
+                                                ...prev,
+                                                durationMinutes: nextDuration,
+                                                ...(!actualTimingManuallyEdited ? {
+                                                    actualStartTime: prev.actualStartTime || prev.startTime,
+                                                    actualDurationMinutes: nextDuration,
+                                                    actualEndTime: computeEndTime(prev.actualStartTime || prev.startTime, nextDuration)
+                                                } : {})
+                                            }));
+                                        }}
                                     >
                                         {Array.from({ length: 40 }, (_, i) => (i + 1) * 15).map(mins => {
                                             const hours = mins / 60;
@@ -2929,7 +2963,15 @@ const SurgeryScheduler = ({
                                             type="time"
                                             className="form-input"
                                             value={formData.actualStartTime}
-                                            onChange={(e) => setFormData({ ...formData, actualStartTime: e.target.value })}
+                                            onChange={(e) => {
+                                                const nextActualStart = e.target.value;
+                                                setActualTimingManuallyEdited(true);
+                                                setFormData(prev => ({
+                                                    ...prev,
+                                                    actualStartTime: nextActualStart,
+                                                    actualEndTime: computeEndTime(nextActualStart, prev.actualDurationMinutes || prev.durationMinutes)
+                                                }));
+                                            }}
                                         />
                                     </div>
                                     <div className="form-group">
@@ -2948,6 +2990,7 @@ const SurgeryScheduler = ({
                                                     duration = (eH * 60 + eM) - (sH * 60 + sM);
                                                     if (duration < 0) duration += 1440;
                                                 }
+                                                setActualTimingManuallyEdited(true);
                                                 setFormData({ ...formData, actualEndTime: end, actualDurationMinutes: duration });
                                             }}
                                         />
@@ -2959,7 +3002,15 @@ const SurgeryScheduler = ({
                                             className="form-input"
                                             placeholder="Auto-calculated"
                                             value={formData.actualDurationMinutes || ''}
-                                            onChange={(e) => setFormData({ ...formData, actualDurationMinutes: parseInt(e.target.value) || 0 })}
+                                            onChange={(e) => {
+                                                const nextActualDur = parseInt(e.target.value, 10) || 0;
+                                                setActualTimingManuallyEdited(true);
+                                                setFormData(prev => ({
+                                                    ...prev,
+                                                    actualDurationMinutes: nextActualDur,
+                                                    actualEndTime: computeEndTime(prev.actualStartTime || prev.startTime, nextActualDur)
+                                                }));
+                                            }}
                                         />
                                     </div>
                                 </div>

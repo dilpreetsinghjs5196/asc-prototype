@@ -749,4 +749,19 @@ export function filterSearchableOptions(options = [], query = '') {
     });
 }
 
+/**
+ * Computes HH:MM (24-hour) end time given a HH:MM start time and duration in minutes.
+ * Wraps cleanly across midnight (1440 mins). Returns '' if input is incomplete.
+ */
+export function computeEndTime(startTimeStr, durationMinutes) {
+    if (!startTimeStr || typeof startTimeStr !== 'string' || !startTimeStr.includes(':')) return '';
+    const [hRaw, mRaw] = startTimeStr.split(':').map(Number);
+    const dur = parseInt(durationMinutes, 10);
+    if (!Number.isFinite(hRaw) || !Number.isFinite(mRaw) || !Number.isFinite(dur) || dur <= 0) return '';
+    const totalMins = (((hRaw * 60 + mRaw) + dur) % 1440 + 1440) % 1440;
+    const endH = String(Math.floor(totalMins / 60)).padStart(2, '0');
+    const endM = String(totalMins % 60).padStart(2, '0');
+    return `${endH}:${endM}`;
+}
+
 
