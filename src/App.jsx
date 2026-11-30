@@ -2322,27 +2322,37 @@ export default function App() {
 
   const handleUpdateCPT = async (id, updates) => {
     try {
-      await db.updateCPTCode(id, updates);
-      setCptCodesList(prev => prev.map(c => c.id === id ? { ...c, ...updates } : c));
+      const savedCpt = await db.updateCPTCode(id, updates);
+      const merged = savedCpt || updates;
+      setCptCodesList(prev => {
+        const existsBySavedId = savedCpt?.id && prev.some(c => c.id === savedCpt.id);
+        if (existsBySavedId) {
+          return prev.map(c => c.id === savedCpt.id ? { ...c, ...merged } : c);
+        }
+        return prev.map(c =>
+          c.id === id ? { ...c, ...merged, id: savedCpt?.id || c.id } : c
+        );
+      });
 
       setCptTableData(prev => prev.map(c => c.code === updates.code ? {
         ...c,
-        desc: updates.description,
-        time: updates.average_duration || c.time,
-        turn: updates.turnover_time || c.turn,
-        fee: updates.reimbursement !== null && updates.reimbursement !== undefined ? updates.reimbursement : c.fee,
-        med: updates.reimbursement !== null && updates.reimbursement !== undefined ? updates.reimbursement : c.med,
-        supply: updates.cost !== null && updates.cost !== undefined ? updates.cost : c.supply,
-        margin: (updates.reimbursement !== null && updates.reimbursement !== undefined ? updates.reimbursement : c.fee) - (updates.cost !== null && updates.cost !== undefined ? updates.cost : c.supply),
-        pct: (updates.reimbursement || c.fee) > 0 ? Math.round((((updates.reimbursement !== null && updates.reimbursement !== undefined ? updates.reimbursement : c.fee) - (updates.cost !== null && updates.cost !== undefined ? updates.cost : c.supply)) / (updates.reimbursement || c.fee)) * 100) : 0
+        desc: merged.description ?? updates.description,
+        time: merged.average_duration || updates.average_duration || c.time,
+        turn: merged.turnover_time || updates.turnover_time || c.turn,
+        fee: merged.reimbursement !== null && merged.reimbursement !== undefined ? merged.reimbursement : c.fee,
+        med: merged.reimbursement !== null && merged.reimbursement !== undefined ? merged.reimbursement : c.med,
+        supply: merged.cost !== null && merged.cost !== undefined ? merged.cost : c.supply,
+        margin: (merged.reimbursement !== null && merged.reimbursement !== undefined ? merged.reimbursement : c.fee) - (merged.cost !== null && merged.cost !== undefined ? merged.cost : c.supply),
+        pct: (merged.reimbursement || c.fee) > 0 ? Math.round((((merged.reimbursement !== null && merged.reimbursement !== undefined ? merged.reimbursement : c.fee) - (merged.cost !== null && merged.cost !== undefined ? merged.cost : c.supply)) / (merged.reimbursement || c.fee)) * 100) : 0
       } : c));
       alert('CPT code updated successfully.');
+      return savedCpt;
     } catch (err) {
       console.error('Error updating CPT code:', err);
       if (err && (err.code === '23505' || String(err.message || '').includes('already exists'))) {
         alert('Failed to update: CPT code already exists in the database.');
       } else {
-        alert('Failed to update CPT code.');
+        alert(err?.message || 'Failed to update CPT code.');
       }
       throw err;
     }

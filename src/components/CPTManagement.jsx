@@ -183,6 +183,7 @@ export default function CPTManagement({
   // Form & Modal States
   const [modalOpen, setModalOpen] = useState(false);
   const [editingCpt, setEditingCpt] = useState(null);
+  const [grossManuallyEdited, setGrossManuallyEdited] = useState(false);
   const [form, setForm] = useState({
     code: '',
     description: '',
@@ -218,6 +219,7 @@ export default function CPTManagement({
   // Open modal for add
   const handleOpenAdd = () => {
     setEditingCpt(null);
+    setGrossManuallyEdited(false);
     setForm({
       code: '',
       description: '',
@@ -241,6 +243,7 @@ export default function CPTManagement({
   // Open modal for edit
   const handleOpenEdit = (cpt) => {
     setEditingCpt(cpt);
+    setGrossManuallyEdited(false);
     const pi = cpt.payment_indicator || (['A2', 'G2', 'J8', 'N1', 'P3', 'P2', 'R2'].includes(cpt.procedure_indicator) ? cpt.procedure_indicator : 'A2');
     setForm({
       code: cpt.code || '',
@@ -957,7 +960,17 @@ export default function CPTManagement({
                       className="date-range-selector"
                       style={{ width: '100%', height: '38px', paddingLeft: '24px' }}
                       value={form.reimbursement}
-                      onChange={(e) => setForm({ ...form, reimbursement: e.target.value })}
+                      onChange={(e) => {
+                        const nextVal = e.target.value;
+                        const parsed = parseFloat(nextVal);
+                        setForm(prev => ({
+                          ...prev,
+                          reimbursement: nextVal,
+                          gross_charge: !grossManuallyEdited
+                            ? (nextVal !== '' && !isNaN(parsed) ? String(Math.round(parsed * 3.5)) : '')
+                            : prev.gross_charge
+                        }));
+                      }}
                     />
                   </div>
                 </div>
@@ -977,7 +990,10 @@ export default function CPTManagement({
                       className="date-range-selector"
                       style={{ width: '100%', height: '38px', paddingLeft: '24px' }}
                       value={form.gross_charge}
-                      onChange={(e) => setForm({ ...form, gross_charge: e.target.value })}
+                      onChange={(e) => {
+                        setGrossManuallyEdited(true);
+                        setForm({ ...form, gross_charge: e.target.value });
+                      }}
                     />
                   </div>
                 </div>
