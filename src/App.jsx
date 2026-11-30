@@ -1285,6 +1285,7 @@ export default function App() {
   }, [accountMenuOpen, facilityDropdownOpen]);
 
   const [activeTab, setActiveTab] = useState('dashboard');
+  const [dashboardSubTab, setDashboardSubTab] = useState('overview');
   const [timeFilter, setTimeFilter] = useState('All');
   const [filterDate, setFilterDate] = useState(new Date('2026-02-23T12:00:00'));
   const [surgeries, setSurgeries] = useState(INITIAL_SURGERIES);
@@ -4108,6 +4109,9 @@ export default function App() {
                 <>
                   <CommandCenter
                     surgeries={surgeries}
+                    patients={patients}
+                    activeSubTab={dashboardSubTab}
+                    onSubTabChange={setDashboardSubTab}
                     onTabChange={setActiveTab}
                     timeframe={timeFilter}
                     filterDate={filterDate}
@@ -4115,6 +4119,7 @@ export default function App() {
                   />
 
                   {/* Lower Section: Supply cost breakdown, AI suggestions and Cancellation Insights */}
+                  {dashboardSubTab === 'overview' && (
                   <div className="three-column-row">
 
                     {/* Supply Cost Breakdown */}
@@ -4268,6 +4273,7 @@ export default function App() {
                     </div>
 
                   </div>
+                  )}
 
                   {/* Bottom Table: Profitability Summary */}
                   {/* <div className="dashboard-card">
