@@ -152,6 +152,15 @@ export const db = {
     return allCodes;
   },
 
+  // Helper predicate to exclude soft-deleted / archived surgical cases from active lists
+  isActiveSurgeryRow(surg) {
+    if (!surg) return false;
+    if (surg.is_active === false || surg.deleted_at) return false;
+    if (typeof surg.notes === 'string' && surg.notes.includes('[SOFT_DELETED]')) return false;
+    if (typeof surg.cancellation_reason_text === 'string' && surg.cancellation_reason_text.startsWith('[SOFT_DELETED]')) return false;
+    return true;
+  },
+
   // Fetch surgeries, joining surgeon and patient details (Scoped to active tenant facility)
   async getSurgeries(facilityId = null) {
     await this.ensureAuthSession();
@@ -167,7 +176,7 @@ export const db = {
       }
 
       const { data, error } = await query;
-      if (!error && data) return data;
+      if (!error && data) return data.filter(s => this.isActiveSurgeryRow(s));
     } catch {
       // Ignore join error and proceed to fallback
     }
@@ -184,6 +193,7 @@ export const db = {
 
     const { data, error } = await fallbackQuery;
     if (error) throw error;
+    const activeRows = (data || []).filter(s => this.isActiveSurgeryRow(s));
 
     // Attach patient and surgeon details client-side
     try {
@@ -197,13 +207,13 @@ export const db = {
       const patientMap = new Map((patientsData || []).map(p => [String(p.id), p]));
       const surgeonMap = new Map((surgeonsData || []).map(s => [String(s.id), s]));
 
-      return (data || []).map(surg => ({
+      return activeRows.map(surg => ({
         ...surg,
         patients: patientMap.get(String(surg.patient_id)) || null,
         surgeons: surgeonMap.get(String(surg.surgeon_id)) || null
       }));
     } catch {
-      return data || [];
+      return activeRows;
     }
   },
 
@@ -680,14 +690,98 @@ export const db = {
     return data?.[0] || null;
   },
 
-  // Delete a surgery
+  // Delete a surgery (hard delete if unconstrained, or clean soft-archive when audit/financial FK restricts exist)
   async deleteSurgery(id) {
-    const { error } = await supabase
+    await this.ensureAuthSession();
+
+    // 1. Prefer server-side RPC if Migration 149 is deployed
+    try {
+      const { data: rpcData, error: rpcErr } = await supabase.rpc('fn_delete_or_archive_surgery', {
+        p_surgery_id: id
+      });
+      if (!rpcErr && rpcData?.deleted) {
+        return { deleted: true, mode: rpcData.action || 'ARCHIVED', id };
+      }
+    } catch {
+      // Fallback to direct client delete + soft-archive flow when RPC is not yet deployed
+    }
+
+    // 2. Attempt physical delete verifying at least one row matched RLS/ID
+    const { data: delRows, error: delErr } = await supabase
       .from('surgeries')
       .delete()
-      .eq('id', id);
-    if (error) throw error;
-    return true;
+      .eq('id', id)
+      .select('id');
+
+    if (!delErr && Array.isArray(delRows) && delRows.length > 0) {
+      return { deleted: true, mode: 'HARD_DELETED', id };
+    }
+
+    // 3. Old historical cases have ON DELETE RESTRICT FKs (case_events, claims, financial ledger) -> soft-archive
+    const isFkRestrict = delErr?.code === '23503' || String(delErr?.message || '').toLowerCase().includes('foreign key');
+    const isZeroRowsMatched = !delErr && (!delRows || delRows.length === 0);
+
+    if (isFkRestrict || isZeroRowsMatched) {
+      const nowIso = new Date().toISOString();
+      const markerText = `[SOFT_DELETED] Removed from Surgical Case Log at ${nowIso}`;
+
+      // Try Migration 149 columns first
+      const { data: softRows, error: softErr } = await supabase
+        .from('surgeries')
+        .update({
+          is_active: false,
+          deleted_at: nowIso,
+          cancellation_reason_text: markerText,
+          updated_at: nowIso
+        })
+        .eq('id', id)
+        .select('id');
+
+      if (!softErr && Array.isArray(softRows) && softRows.length > 0) {
+        return { deleted: true, mode: 'SOFT_ARCHIVED', id };
+      }
+
+      // Pre-Migration 149 fallback using existing schema columns without breaking status FSM
+      const isMissingCol =
+        softErr?.code === '42703' ||
+        softErr?.code === 'PGRST204' ||
+        String(softErr?.message || '').includes('is_active') ||
+        String(softErr?.message || '').includes('deleted_at');
+
+      if (isMissingCol || softErr) {
+        const { data: existingRow } = await supabase
+          .from('surgeries')
+          .select('id, notes')
+          .eq('id', id)
+          .maybeSingle();
+
+        const updatedNotes = existingRow?.notes
+          ? `${existingRow.notes}\n${markerText}`
+          : markerText;
+
+        const { data: fallbackRows, error: fallbackErr } = await supabase
+          .from('surgeries')
+          .update({
+            cancellation_reason_text: markerText,
+            notes: updatedNotes,
+            updated_at: nowIso
+          })
+          .eq('id', id)
+          .select('id');
+
+        if (fallbackErr) throw fallbackErr;
+        if (Array.isArray(fallbackRows) && fallbackRows.length > 0) {
+          return { deleted: true, mode: 'SOFT_ARCHIVED', id };
+        }
+      }
+
+      throw new Error(
+        `Unable to remove surgical case #${id}. Verify your user role has facility delete/archive permissions.`
+      );
+    }
+
+    if (delErr) throw delErr;
+    throw new Error(`Unable to delete surgical case #${id}.`);
   },
 
   // Add a new OR block schedule

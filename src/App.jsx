@@ -6263,8 +6263,9 @@ export default function App() {
                     return updated;
                   }}
                   onDelete={async (id) => {
-                    await db.deleteSurgery(id);
+                    const res = await db.deleteSurgery(id);
                     setSurgeries(prev => prev.filter(s => s.id !== id));
+                    return res;
                   }}
                 />
               )}

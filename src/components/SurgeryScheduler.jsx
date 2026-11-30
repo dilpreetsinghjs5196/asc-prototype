@@ -1203,16 +1203,30 @@ const SurgeryScheduler = ({
         });
 
         if (confirm.isConfirmed) {
-            await onDelete(id);
-            Swal.fire({
-                title: 'Deleted!',
-                text: 'Surgery removed successfully.',
-                icon: 'success',
-                timer: 1500,
-                showConfirmButton: false,
-                background: 'var(--bg-card)',
-                color: 'var(--text-primary)'
-            });
+            try {
+                const res = await onDelete(id);
+                const archived = res && res.mode === 'SOFT_ARCHIVED';
+                Swal.fire({
+                    title: archived ? 'Archived & Removed!' : 'Deleted!',
+                    text: archived
+                        ? 'Historical case archived (immutable audit trail preserved) and removed from Surgical Case Log.'
+                        : 'Surgery removed successfully.',
+                    icon: 'success',
+                    timer: 1800,
+                    showConfirmButton: false,
+                    background: 'var(--bg-card)',
+                    color: 'var(--text-primary)'
+                });
+            } catch (err) {
+                console.error('Failed to delete surgical case:', err);
+                Swal.fire({
+                    title: 'Delete Failed',
+                    text: err?.message || 'Unable to delete surgical case due to database constraints or permissions.',
+                    icon: 'error',
+                    background: 'var(--bg-card)',
+                    color: 'var(--text-primary)'
+                });
+            }
         }
     };
 
