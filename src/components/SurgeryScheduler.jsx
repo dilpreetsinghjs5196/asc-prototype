@@ -847,11 +847,18 @@ const SurgeryScheduler = ({
             noteText = `[Tray Cost: ${formData.trayCost}]`;
         }
 
+        const useCosmeticOverride = Boolean(
+            formData.applyFixedCosmeticFee ||
+            formData.paymentModel === 'Cosmetic_Fixed' ||
+            (formData.paymentModel === 'Self_Pay' && parseFloat(formData.cosmeticFacilityFee || 0) > 0) ||
+            (isCosmeticSurgeon && formData.selectedCptCodes.length === 0 && parseFloat(formData.cosmeticFacilityFee || 0) > 0)
+        );
+
         // Expected Reimbursement logic
         let reimbursementSum = 0;
-        if (formData.applyFixedCosmeticFee) {
-            reimbursementSum = formData.cosmeticFacilityFee;
-            noteText += (noteText ? '; ' : '') + `Fixed Facility Fee Case - Facility: $${formData.cosmeticFacilityFee.toLocaleString()}, Anesthesia: $${formData.cosmeticAnesthesiaFee.toLocaleString()}`;
+        if (useCosmeticOverride) {
+            reimbursementSum = parseFloat(formData.cosmeticFacilityFee || 0);
+            noteText += (noteText ? '; ' : '') + `Fixed Facility Fee Case - Facility: $${reimbursementSum.toLocaleString()}, Anesthesia: $${parseFloat(formData.cosmeticAnesthesiaFee || 0).toLocaleString()}`;
         } else if (formData.procedureLines && formData.procedureLines.length > 0) {
             reimbursementSum = calculateMedicareRevenue(formData.procedureLines, cptCodes, false);
         } else {
@@ -896,7 +903,7 @@ const SurgeryScheduler = ({
         let patientBillTotal;
         if (formData.isProbono) {
             patientBillTotal = 0;
-        } else if (formData.applyFixedCosmeticFee) {
+        } else if (useCosmeticOverride) {
             patientBillTotal = reimbursementSum + roomCost + laborCost + calculatedStaffFee + suppliesCostTotal - writeOff;
         } else {
             patientBillTotal = reimbursementSum - writeOff + internalCost;
@@ -934,10 +941,10 @@ const SurgeryScheduler = ({
             turnover_time: parseInt(formData.turnoverTime),
             cpt_codes: formData.selectedCptCodes,
             status: formData.status || (editingSurgery ? (editingSurgery.status || 'Scheduled') : 'Scheduled'),
-            payment_model: formData.paymentModel || (formData.isProbono ? 'Pro_Bono' : (formData.applyFixedCosmeticFee ? 'Cosmetic_Fixed' : 'Insurance')),
+            payment_model: useCosmeticOverride && formData.paymentModel === 'Insurance' ? 'Cosmetic_Fixed' : (formData.paymentModel || (formData.isProbono ? 'Pro_Bono' : (useCosmeticOverride ? 'Cosmetic_Fixed' : 'Insurance'))),
             case_classification: formData.caseClassification || 'Elective',
-            cosmetic_facility_fee: (formData.paymentModel === 'Cosmetic_Fixed' || formData.applyFixedCosmeticFee) ? parseFloat(formData.cosmeticFacilityFee || 0) : 0,
-            cosmetic_anesthesia_fee: (formData.paymentModel === 'Cosmetic_Fixed' || formData.applyFixedCosmeticFee) ? parseFloat(formData.cosmeticAnesthesiaFee || 0) : 0,
+            cosmetic_facility_fee: useCosmeticOverride ? parseFloat(formData.cosmeticFacilityFee || 0) : 0,
+            cosmetic_anesthesia_fee: useCosmeticOverride ? parseFloat(formData.cosmeticAnesthesiaFee || 0) : 0,
             self_pay_anesthesia_fee: (formData.paymentModel === 'Self_Pay') ? parseFloat(formData.selfPayAnesthesiaFee || formData.cosmeticAnesthesiaFee || 0) : 0,
             tray_cost: parseFloat(formData.trayCost || 0),
             pre_op_diagnosis: formData.preOpDiagnosis || null,
@@ -1598,7 +1605,9 @@ const SurgeryScheduler = ({
 
     // ----- Financials Calculator helper -----
     const calculateSurgeryFinancials = (surgery) => {
-        const grossRevenue = parseFloat(surgery.expected_reimbursement || 0);
+        const rawExpected = parseFloat(surgery.expected_reimbursement || 0);
+        const cosmeticFeeFallback = parseFloat(surgery.cosmetic_facility_fee || 0);
+        const grossRevenue = rawExpected > 0 ? rawExpected : cosmeticFeeFallback;
         const supplies = parseFloat(surgery.supplies_cost || 0);
         const implants = parseFloat(surgery.implants_cost || 0);
         const meds = parseFloat(surgery.medications_cost || 0);
@@ -1865,7 +1874,24 @@ const SurgeryScheduler = ({
                                             };
                                         })}
                                         value={formData.doctorName}
-                                        onChange={(val) => setFormData({ ...formData, doctorName: val })}
+                                        onChange={(val) => {
+                                            const pickedSurgeon = selectableSurgeons.find(
+                                                (s) => `Dr. ${s.lastname} ${s.firstname}`.trim() === val
+                                            );
+                                            const pickedIsCosmetic = Boolean(
+                                                pickedSurgeon?.is_cosmetic_surgeon ||
+                                                pickedSurgeon?.specialty?.toLowerCase().includes('plastic') ||
+                                                pickedSurgeon?.specialty?.toLowerCase().includes('cosmetic')
+                                            );
+                                            setFormData(prev => {
+                                                const shouldDefaultCosmetic = pickedIsCosmetic && !editingSurgery && prev.selectedCptCodes.length === 0 && prev.paymentModel === 'Insurance';
+                                                return {
+                                                    ...prev,
+                                                    doctorName: val,
+                                                    ...(shouldDefaultCosmetic ? { paymentModel: 'Cosmetic_Fixed', applyFixedCosmeticFee: true } : {})
+                                                };
+                                            });
+                                        }}
                                         placeholder="-- Select Surgeon --"
                                         searchPlaceholder="Search surgeon by name or specialty..."
                                         emptyMessage={selectableSurgeons.length === 0 ? 'No surgeons available for this facility' : 'No matching surgeons found'}
@@ -3116,22 +3142,29 @@ const SurgeryScheduler = ({
                             </div>
 
                             {/* Financial Projection Box */}
-                            {(formData.selectedCptCodes.length > 0 || formData.applyFixedCosmeticFee || formData.isProbono) && (
+                            {(formData.selectedCptCodes.length > 0 || formData.applyFixedCosmeticFee || formData.paymentModel === 'Cosmetic_Fixed' || formData.paymentModel === 'Self_Pay' || (isCosmeticSurgeon && parseFloat(formData.cosmeticFacilityFee || 0) > 0) || formData.isProbono) && (() => {
+                                const useCosmeticSummary = Boolean(
+                                    formData.applyFixedCosmeticFee ||
+                                    formData.paymentModel === 'Cosmetic_Fixed' ||
+                                    (formData.paymentModel === 'Self_Pay' && parseFloat(formData.cosmeticFacilityFee || 0) > 0) ||
+                                    (isCosmeticSurgeon && formData.selectedCptCodes.length === 0 && parseFloat(formData.cosmeticFacilityFee || 0) > 0)
+                                );
+                                return (
                                 <div style={{
                                     marginTop: '24px',
                                     padding: '20px',
                                     borderRadius: '12px',
-                                    background: formData.isProbono ? '#fdf2f8' : (formData.applyFixedCosmeticFee ? '#eff6ff' : 'rgba(16, 185, 129, 0.05)'),
-                                    border: `2px solid ${formData.isProbono ? '#db2777' : (formData.applyFixedCosmeticFee ? '#3b82f6' : 'var(--success-color)')}`,
+                                    background: formData.isProbono ? '#fdf2f8' : (useCosmeticSummary ? '#eff6ff' : 'rgba(16, 185, 129, 0.05)'),
+                                    border: `2px solid ${formData.isProbono ? '#db2777' : (useCosmeticSummary ? '#3b82f6' : 'var(--success-color)')}`,
                                     position: 'relative'
                                 }}>
                                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '20px' }}>
                                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                            {!formData.applyFixedCosmeticFee && !formData.isProbono && (
+                                            {!useCosmeticSummary && !formData.isProbono && (
                                                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--success-color)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 3v18h18" /><path d="M18 17V9" /><path d="M13 17V5" /><path d="M8 17v-3" /></svg>
                                             )}
-                                            <h3 style={{ margin: 0, fontSize: '1.1rem', color: formData.isProbono ? '#9d174d' : (formData.applyFixedCosmeticFee ? '#1e40af' : 'var(--text-color)'), fontWeight: '700' }}>
-                                                {formData.isProbono ? '💗 Pro-Bono Case Summary' : (formData.applyFixedCosmeticFee ? '💰 Cosmetic Fee Breakdown' : 'Financial Projection')}
+                                            <h3 style={{ margin: 0, fontSize: '1.1rem', color: formData.isProbono ? '#9d174d' : (useCosmeticSummary ? '#1e40af' : 'var(--text-color)'), fontWeight: '700' }}>
+                                                {formData.isProbono ? '💗 Pro-Bono Case Summary' : (useCosmeticSummary ? '💰 Cosmetic Fee Breakdown' : 'Financial Projection')}
                                             </h3>
                                         </div>
                                         <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
@@ -3199,8 +3232,8 @@ const SurgeryScheduler = ({
 
                                     {(() => {
                                         let revenue = 0;
-                                        if (formData.applyFixedCosmeticFee) {
-                                            revenue = formData.cosmeticFacilityFee;
+                                        if (useCosmeticSummary) {
+                                            revenue = parseFloat(formData.cosmeticFacilityFee || 0);
                                         } else {
                                             formData.selectedCptCodes.forEach(code => {
                                                 const cpt = cptCodes.find(c => String(c.code) === String(code));
@@ -3235,13 +3268,13 @@ const SurgeryScheduler = ({
 
                                         return (
                                             <>
-                                                {formData.applyFixedCosmeticFee ? (
+                                                {useCosmeticSummary ? (
                                                     <div style={{ marginBottom: '16px', fontSize: '0.9rem', color: '#1e40af', backgroundColor: '#dbeafe', padding: '12px', borderRadius: '6px', borderLeft: '4px solid #3b82f6' }}>
                                                         <strong>Note:</strong> When enabled, the surgery will be billed as a flat-rate cosmetic case based on duration, ignoring CPT reimbursements for facility revenue.
                                                     </div>
                                                 ) : null}
                                                 {(() => {
-                                                    const isLightBg = formData.isProbono || formData.applyFixedCosmeticFee;
+                                                    const isLightBg = formData.isProbono || useCosmeticSummary;
                                                     const labelColor = isLightBg ? '#475569' : 'var(--text-secondary)';
                                                     const valGreen = isLightBg ? '#166534' : 'var(--color-green)';
                                                     const valRed = isLightBg ? '#991b1b' : 'var(--color-red)';
@@ -3250,7 +3283,7 @@ const SurgeryScheduler = ({
                                                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '20px', marginBottom: '20px' }}>
                                                             <div>
                                                                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '12px', fontSize: '0.85rem' }}>
-                                                                    <span style={{ color: labelColor }}>{formData.applyFixedCosmeticFee ? 'Facility Fee:' : 'Rev (CPT+Fee):'}</span>
+                                                                    <span style={{ color: labelColor }}>{useCosmeticSummary ? 'Facility Fee:' : 'Rev (CPT+Fee):'}</span>
                                                                     <span style={{ fontWeight: 'bold', color: valGreen }}>{formatCurrency(revenue)}</span>
                                                                 </div>
                                                                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
@@ -3296,18 +3329,18 @@ const SurgeryScheduler = ({
 
                                                 <div style={{ borderTop: '1px solid rgba(255,255,255,0.1)', margin: '16px 0', paddingTop: '16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                                     <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                                                        <span style={{ fontWeight: 'bold', fontSize: '0.9rem', color: formData.applyFixedCosmeticFee ? '#1e40af' : 'inherit' }}>
-                                                            {formData.applyFixedCosmeticFee ? 'Total Fees Paid by User:' : 'Full Total:'}
+                                                        <span style={{ fontWeight: 'bold', fontSize: '0.9rem', color: useCosmeticSummary ? '#1e40af' : 'inherit' }}>
+                                                            {useCosmeticSummary ? 'Total Fees Paid by User:' : 'Full Total:'}
                                                         </span>
                                                         {(() => {
                                                             let patientBillTotal = 0;
                                                             if (!formData.isProbono) {
-                                                                patientBillTotal = formData.applyFixedCosmeticFee ?
-                                                                    (formData.cosmeticFacilityFee + room + labor + calculatedStaffFee + supplies - writeOff) :
+                                                                patientBillTotal = useCosmeticSummary ?
+                                                                    (parseFloat(formData.cosmeticFacilityFee || 0) + room + labor + calculatedStaffFee + supplies - writeOff) :
                                                                     (revenue + internalCost - writeOff);
                                                             }
                                                             return (
-                                                                <span style={{ fontWeight: 'bold', fontSize: '1.2rem', color: formData.applyFixedCosmeticFee ? '#1d4ed8' : (patientBillTotal >= 0 ? 'var(--success-color)' : 'var(--danger-color)') }}>
+                                                                <span style={{ fontWeight: 'bold', fontSize: '1.2rem', color: useCosmeticSummary ? '#1d4ed8' : (patientBillTotal >= 0 ? 'var(--success-color)' : 'var(--danger-color)') }}>
                                                                     {formatCurrency(patientBillTotal)}
                                                                 </span>
                                                             );
@@ -3318,7 +3351,8 @@ const SurgeryScheduler = ({
                                         );
                                     })()}
                                 </div>
-                            )}
+                                );
+                            })()}
 
                             <div className="modal-actions" style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '24px' }}>
                                 <button type="button" className="btn-cancel" onClick={handleCancelEdit}>Cancel</button>
