@@ -1607,7 +1607,6 @@ const SurgeryScheduler = ({
     const calculateSurgeryFinancials = (surgery) => {
         const rawExpected = parseFloat(surgery.expected_reimbursement || 0);
         const cosmeticFeeFallback = parseFloat(surgery.cosmetic_facility_fee || 0);
-        const grossRevenue = rawExpected > 0 ? rawExpected : cosmeticFeeFallback;
         const supplies = parseFloat(surgery.supplies_cost || 0);
         const implants = parseFloat(surgery.implants_cost || 0);
         const meds = parseFloat(surgery.medications_cost || 0);
@@ -1623,9 +1622,56 @@ const SurgeryScheduler = ({
             }
         }
 
+        // Parse persisted Full Total fallback from cpt_expenses or notes
+        let persistedFullTotal = parseFloat(surgery.cpt_expenses?._full_total || 0);
+        if (persistedFullTotal <= 0 && surgery.notes) {
+            const ftMatch = surgery.notes.match(/\[Full Total:\s*([\d.]+)\]/);
+            if (ftMatch) {
+                persistedFullTotal = parseFloat(ftMatch[1]);
+            }
+        }
+
+        // Resolve CPT gross charge & reimbursement from catalog when needed
+        let cptsArr = [];
+        if (Array.isArray(surgery.cpt_codes)) {
+            cptsArr = surgery.cpt_codes;
+        } else if (typeof surgery.cpt_codes === 'string' && surgery.cpt_codes.trim()) {
+            try {
+                const parsed = JSON.parse(surgery.cpt_codes);
+                cptsArr = Array.isArray(parsed) ? parsed.map(String) : [];
+            } catch {
+                cptsArr = surgery.cpt_codes.replace(/[[\]"']/g, '').split(',').map(s => s.trim()).filter(Boolean);
+            }
+        }
+        let grossFromCpts = 0;
+        let reimbFromCpts = 0;
+        cptsArr.forEach(code => {
+            const cpt = (cptCodes || []).find(c => String(c.code) === String(code));
+            if (cpt) {
+                grossFromCpts += parseFloat(cpt.gross_charge || 0);
+                reimbFromCpts += parseFloat(cpt.reimbursement || 0);
+            }
+        });
+
         const cost = supplies + implants + meds + labor + room + trayCost;
         const writeOff = parseFloat(surgery.write_off || 0);
-        const netRev = surgery.is_probono ? 0 : Math.max(0, grossRevenue - writeOff);
+        const grossRevenue = rawExpected > 0 ? rawExpected : (cosmeticFeeFallback > 0 ? cosmeticFeeFallback : grossFromCpts);
+
+        let netRev = 0;
+        if (!surgery.is_probono) {
+            if (persistedFullTotal > 0) {
+                netRev = persistedFullTotal;
+            } else if (writeOff > 0 && rawExpected > 0 && rawExpected <= writeOff) {
+                // rawExpected is already net contracted reimbursement while writeOff is Gross-to-Net allowance
+                netRev = grossFromCpts > writeOff ? (grossFromCpts - writeOff) : rawExpected;
+            } else if (grossRevenue > 0) {
+                netRev = Math.max(0, grossRevenue - writeOff);
+            } else if (reimbFromCpts > 0) {
+                netRev = reimbFromCpts;
+            } else {
+                netRev = Math.max(0, parseFloat(surgery.revenue || 0) - writeOff);
+            }
+        }
 
         let displayProfit = netRev;
         let fullTotal = netRev;

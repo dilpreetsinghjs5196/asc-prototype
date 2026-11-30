@@ -36,7 +36,7 @@ describe('Plastic / Cosmetic Total Charge & Fee Override Regression', () => {
     const fnBlock = jsx.slice(jsx.indexOf('const calculateSurgeryFinancials ='), jsx.indexOf('const surgeriesByMonth ='));
 
     assert.ok(fnBlock.includes('const cosmeticFeeFallback = parseFloat(surgery.cosmetic_facility_fee || 0);'));
-    assert.ok(fnBlock.includes('const grossRevenue = rawExpected > 0 ? rawExpected : cosmeticFeeFallback;'));
+    assert.ok(fnBlock.includes('cosmeticFeeFallback > 0 ? cosmeticFeeFallback : grossFromCpts'));
   });
 
   test('4. Financial Projection / Cosmetic Fee Breakdown renders for cosmetic/self-pay overrides even with 0 CPTs', () => {
@@ -46,5 +46,17 @@ describe('Plastic / Cosmetic Total Charge & Fee Override Regression', () => {
     assert.ok(projBlock.includes('useCosmeticSummary'));
     assert.ok(projBlock.includes('Total Fees Paid by User:'));
     assert.ok(projBlock.includes('Facility Fee:'));
+  });
+
+  test('5. calculateSurgeryFinancials prevents double write-off clamping to $0 when Full Total or Gross-to-Net write-off exists', () => {
+    const jsx = fs.readFileSync(path.resolve('src/components/SurgeryScheduler.jsx'), 'utf8');
+    const fnBlock = jsx.slice(jsx.indexOf('const calculateSurgeryFinancials ='), jsx.indexOf('const surgeriesByMonth ='));
+    const appJsx = fs.readFileSync(path.resolve('src/App.jsx'), 'utf8');
+
+    assert.ok(fnBlock.includes('persistedFullTotal'));
+    assert.ok(fnBlock.includes('rawExpected <= writeOff'));
+    assert.ok(fnBlock.includes('grossFromCpts > writeOff ? (grossFromCpts - writeOff) : rawExpected'));
+    assert.ok(appJsx.includes('cosmetic_facility_fee: surg.cosmetic_facility_fee'));
+    assert.ok(appJsx.includes('cpt_expenses: surg.cpt_expenses'));
   });
 });
