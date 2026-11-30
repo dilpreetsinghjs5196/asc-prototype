@@ -4545,7 +4545,7 @@ export default function App() {
               {/* ==========================================
               TAB: OR PERFORMANCE
               ========================================== */}
-              {activeTab === 'or' && (
+              {(activeTab === 'or' || (activeTab === 'dashboard' && dashboardSubTab === 'or')) && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
                   <div className="kpi-row" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
                     <div className="kpi-card">
@@ -4765,7 +4765,7 @@ export default function App() {
               {/* ==========================================
               TAB: SURGEON PERFORMANCE
               ========================================== */}
-              {activeTab === 'surgeons' && (
+              {(activeTab === 'surgeons' || (activeTab === 'dashboard' && dashboardSubTab === 'surgeons')) && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
                   <div className="dashboard-card">
                     <div className="card-header">
@@ -4829,7 +4829,7 @@ export default function App() {
                   canViewPHI ? (patient.name ? patient.name.trim() : '') : maskPatientName(patient.name)
                   canViewPHI ? patient.dob : maskDOB(patient.dob)
               */}
-              {activeTab === 'patients' && (
+              {(activeTab === 'patients' || (activeTab === 'dashboard' && dashboardSubTab === 'patients')) && (
                 <PatientManagement
                   activeFacility={activeFacility}
                   userRole={userRole}
@@ -5049,7 +5049,7 @@ export default function App() {
               {/* ==========================================
               TAB: CANCELLATIONS
               ========================================== */}
-              {activeTab === 'cancellations' && (() => {
+              {(activeTab === 'cancellations' || (activeTab === 'dashboard' && dashboardSubTab === 'cancellations')) && (() => {
                 const totalCases = filteredSurgeries.length;
                 const cancelledSurgeriesList = filteredSurgeries.filter(s => s.status?.toLowerCase() === 'cancelled' || s.status?.toLowerCase() === 'canceled' || s.marginType === 'cancelled');
                 const cancelledCount = cancelledSurgeriesList.length;
@@ -6467,7 +6467,7 @@ export default function App() {
               {/* ==========================================
               TAB: AI OPS ANALYST
               ========================================== */}
-              {activeTab === 'ai_ops_analyst' && (
+              {(activeTab === 'ai_ops_analyst' || (activeTab === 'dashboard' && dashboardSubTab === 'ai')) && (
                 <AIOperationsAnalyst
                   surgeries={filteredSurgeries}
                   cptCodes={cptCodesList}

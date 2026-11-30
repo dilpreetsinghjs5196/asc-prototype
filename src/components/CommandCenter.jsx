@@ -469,8 +469,8 @@ export default function CommandCenter({
       </div>
       )}
 
-      {/* Subtab 2: OR Performance */}
-      {activeSubTab === 'or' && (
+      {/* Subtab 2: OR Performance (standalone fallback when not hosted in App.jsx) */}
+      {!onSubTabChange && activeSubTab === 'or' && (
         <div className="dashboard-card" style={{ marginBottom: '20px' }}>
           <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
             <h3 className="card-title">OR Suite Utilization &amp; Room Yield ({timeframe})</h3>
@@ -513,8 +513,8 @@ export default function CommandCenter({
         </div>
       )}
 
-      {/* Subtab 3: Surgeon Performance */}
-      {activeSubTab === 'surgeons' && (
+      {/* Subtab 3: Surgeon Performance (standalone fallback when not hosted in App.jsx) */}
+      {!onSubTabChange && activeSubTab === 'surgeons' && (
         <div className="dashboard-card" style={{ marginBottom: '20px' }}>
           <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
             <h3 className="card-title">Surgeon Financial &amp; Volume Leaderboard ({timeframe})</h3>
@@ -561,8 +561,8 @@ export default function CommandCenter({
         </div>
       )}
 
-      {/* Subtab 4: Patient Registry */}
-      {activeSubTab === 'patients' && (
+      {/* Subtab 4: Patient Registry (standalone fallback when not hosted in App.jsx) */}
+      {!onSubTabChange && activeSubTab === 'patients' && (
         <div className="dashboard-card" style={{ marginBottom: '20px' }}>
           <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
             <h3 className="card-title">Patient Registry ({patients.length} Total)</h3>
@@ -613,8 +613,8 @@ export default function CommandCenter({
         </div>
       )}
 
-      {/* Subtab 5: Case Cancellations */}
-      {activeSubTab === 'cancellations' && (
+      {/* Subtab 5: Case Cancellations (standalone fallback when not hosted in App.jsx) */}
+      {!onSubTabChange && activeSubTab === 'cancellations' && (
         <div className="dashboard-card" style={{ marginBottom: '20px' }}>
           <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
             <h3 className="card-title">Case Cancellations ({cancelledCases.length} in {timeframe})</h3>
@@ -655,8 +655,8 @@ export default function CommandCenter({
         </div>
       )}
 
-      {/* Subtab 6: AI Insights */}
-      {activeSubTab === 'ai' && (
+      {/* Subtab 6: AI Insights (standalone fallback when not hosted in App.jsx) */}
+      {!onSubTabChange && activeSubTab === 'ai' && (
         <div className="dashboard-card" style={{ marginBottom: '20px' }}>
           <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
             <h3 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>

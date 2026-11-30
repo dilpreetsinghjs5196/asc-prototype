@@ -43,5 +43,10 @@ describe('Executive Dashboard Inline Subtabs', () => {
     assert.ok(appJsx.includes('onSubTabChange={setDashboardSubTab}'));
     assert.ok(appJsx.includes('patients={patients}'));
     assert.ok(appJsx.includes("dashboardSubTab === 'overview' && ("));
+    assert.ok(appJsx.includes("(activeTab === 'or' || (activeTab === 'dashboard' && dashboardSubTab === 'or'))"));
+    assert.ok(appJsx.includes("(activeTab === 'surgeons' || (activeTab === 'dashboard' && dashboardSubTab === 'surgeons'))"));
+    assert.ok(appJsx.includes("(activeTab === 'patients' || (activeTab === 'dashboard' && dashboardSubTab === 'patients'))"));
+    assert.ok(appJsx.includes("(activeTab === 'cancellations' || (activeTab === 'dashboard' && dashboardSubTab === 'cancellations'))"));
+    assert.ok(appJsx.includes("(activeTab === 'ai_ops_analyst' || (activeTab === 'dashboard' && dashboardSubTab === 'ai'))"));
   });
 });
