@@ -12,6 +12,7 @@ import ORBlockSchedule from './ORBlockSchedule';
 import CaseTimelineModal from './CaseTimelineModal';
 import CodingAssistantModal from './CodingAssistantModal';
 import PrebillCompletenessModal from './PrebillCompletenessModal';
+import SearchableSelect from './SearchableSelect';
 import './SurgeryScheduler.css';
 
 // Format currency helper
@@ -1810,17 +1811,14 @@ const SurgeryScheduler = ({
                                     <label style={{ fontSize: '0.78rem', fontWeight: '700', color: 'var(--color-blue)', display: 'block', marginBottom: '6px' }}>
                                         Assign Facility <span style={{ color: '#ef4444' }}>*</span>
                                     </label>
-                                    <select
-                                        className="form-input"
-                                        style={{ fontWeight: '600', width: '100%', height: '38px', background: 'var(--bg-card)' }}
+                                    <SearchableSelect
+                                        options={facilitiesList.map(f => ({ value: f.id, label: f.name }))}
                                         value={formData.facilityId || activeFacility?.id || ''}
-                                        onChange={(e) => setFormData({ ...formData, facilityId: e.target.value })}
+                                        onChange={(val) => setFormData({ ...formData, facilityId: val })}
+                                        placeholder="-- Select Facility --"
+                                        searchPlaceholder="Search facility..."
                                         required
-                                    >
-                                        {facilitiesList.map(f => (
-                                            <option key={f.id} value={f.id}>{f.name}</option>
-                                        ))}
-                                    </select>
+                                    />
                                 </div>
                             )}
                             <div className="form-row">
@@ -1837,42 +1835,43 @@ const SurgeryScheduler = ({
 
                                 <div className="form-group">
                                     <label>Select Patient</label>
-                                    <select
-                                        className="form-input"
-                                        required
+                                    <SearchableSelect
+                                        options={patients.map(p => ({
+                                            value: p.id,
+                                            label: `${p.name} (${p.mrn})`,
+                                            keywords: `${p.name || ''} ${p.mrn || ''} ${p.phone || ''}`
+                                        }))}
                                         value={formData.patientId}
-                                        onChange={(e) => setFormData({ ...formData, patientId: e.target.value })}
-                                    >
-                                        <option value="">-- Select Patient --</option>
-                                        {patients.map(p => (
-                                            <option key={p.id} value={p.id}>{p.name} ({p.mrn})</option>
-                                        ))}
-                                    </select>
+                                        onChange={(val) => setFormData({ ...formData, patientId: val })}
+                                        placeholder="-- Select Patient --"
+                                        searchPlaceholder="Search patient by name or MRN..."
+                                        emptyMessage="No matching patients found"
+                                        required
+                                        allowClear
+                                    />
                                 </div>
                             </div>
 
                             <div className="form-row">
                                 <div className="form-group">
                                     <label>Surgeon Name</label>
-                                    <select
-                                        className="form-input"
-                                        required
-                                        value={formData.doctorName}
-                                        onChange={(e) => setFormData({ ...formData, doctorName: e.target.value })}
-                                    >
-                                        <option value="">-- Select Surgeon --</option>
-                                        {selectableSurgeons.map(s => {
+                                    <SearchableSelect
+                                        options={selectableSurgeons.map(s => {
                                             const name = `Dr. ${s.lastname} ${s.firstname}`.trim();
-                                            return (
-                                                <option key={s.id} value={name}>
-                                                    {name} - {s.specialty}{s.hasBlock ? ' ★ (Block Assigned)' : ''}
-                                                </option>
-                                            );
+                                            return {
+                                                value: name,
+                                                label: `${name} - ${s.specialty}${s.hasBlock ? ' ★ (Block Assigned)' : ''}`,
+                                                keywords: `${s.firstname || ''} ${s.lastname || ''} ${s.specialty || ''}`
+                                            };
                                         })}
-                                        {selectableSurgeons.length === 0 && (
-                                            <option value="" disabled>No surgeons available for this facility</option>
-                                        )}
-                                    </select>
+                                        value={formData.doctorName}
+                                        onChange={(val) => setFormData({ ...formData, doctorName: val })}
+                                        placeholder="-- Select Surgeon --"
+                                        searchPlaceholder="Search surgeon by name or specialty..."
+                                        emptyMessage={selectableSurgeons.length === 0 ? 'No surgeons available for this facility' : 'No matching surgeons found'}
+                                        required
+                                        allowClear
+                                    />
                                 </div>
 
                                 <div className="form-row" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
@@ -2228,23 +2227,16 @@ const SurgeryScheduler = ({
                                         />
                                     </div>
                                     {availableBodyParts.length > 0 && (
-                                        <select
-                                            className="filter-select"
-                                            style={{
-                                                minWidth: '160px',
-                                                cursor: 'pointer',
-                                                backgroundColor: 'var(--bg-card, #0f172a)',
-                                                color: 'var(--text-primary, #ffffff)',
-                                                border: '1px solid var(--border-color, rgba(255, 255, 255, 0.1))'
-                                            }}
-                                            value={selectedBodyPart}
-                                            onChange={(e) => setSelectedBodyPart(e.target.value)}
-                                        >
-                                            <option value="">All Body Parts</option>
-                                            {availableBodyParts.map(p => (
-                                                <option key={p} value={p}>{p}</option>
-                                            ))}
-                                        </select>
+                                        <div style={{ minWidth: '190px' }}>
+                                            <SearchableSelect
+                                                options={availableBodyParts.map(p => ({ value: p, label: p }))}
+                                                value={selectedBodyPart}
+                                                onChange={(val) => setSelectedBodyPart(val)}
+                                                placeholder="All Body Parts"
+                                                searchPlaceholder="Search body part..."
+                                                allowClear
+                                            />
+                                        </div>
                                     )}
                                 </div>
 
@@ -2914,20 +2906,20 @@ const SurgeryScheduler = ({
                                         <label style={{ fontSize: '0.78rem', fontWeight: '700', color: 'var(--text-primary)' }}>
                                             Circulating Nurse (RN)
                                         </label>
-                                        <select
-                                            className="form-input"
-                                            value={formData.circulatorStaffId || ''}
-                                            onChange={(e) => setFormData({ ...formData, circulatorStaffId: e.target.value })}
-                                        >
-                                            <option value="">Select Circulating Nurse...</option>
-                                            {staffList
+                                        <SearchableSelect
+                                            options={staffList
                                                 .filter(s => s.department === 'Operating Room RN' || s.staff_type === 'Registered_Nurse' || (s.role && s.role.includes('RN')))
-                                                .map(s => (
-                                                    <option key={s.id} value={s.id}>
-                                                        {s.firstname} {s.lastname} ({formatCredentials(s.credentials, 'RN')}) - ${s.hourly_rate || 0}/hr
-                                                    </option>
-                                                ))}
-                                        </select>
+                                                .map(s => ({
+                                                    value: s.id,
+                                                    label: `${s.firstname} ${s.lastname} (${formatCredentials(s.credentials, 'RN')}) - $${s.hourly_rate || 0}/hr`,
+                                                    keywords: `${s.firstname || ''} ${s.lastname || ''} ${s.department || ''}`
+                                                }))}
+                                            value={formData.circulatorStaffId || ''}
+                                            onChange={(val) => setFormData({ ...formData, circulatorStaffId: val })}
+                                            placeholder="Select Circulating Nurse..."
+                                            searchPlaceholder="Search RN by name..."
+                                            allowClear
+                                        />
                                     </div>
 
                                     {/* Primary Scrub Tech / Scrub Nurse */}
@@ -2935,20 +2927,20 @@ const SurgeryScheduler = ({
                                         <label style={{ fontSize: '0.78rem', fontWeight: '700', color: 'var(--text-primary)' }}>
                                             Scrub Nurse / Scrub Tech
                                         </label>
-                                        <select
-                                            className="form-input"
-                                            value={formData.scrubStaffId || ''}
-                                            onChange={(e) => setFormData({ ...formData, scrubStaffId: e.target.value })}
-                                        >
-                                            <option value="">Select Scrub Provider...</option>
-                                            {staffList
+                                        <SearchableSelect
+                                            options={staffList
                                                 .filter(s => s.department === 'Scrub Tech' || s.staff_type === 'Surgical_Technologist' || s.department === 'Operating Room RN')
-                                                .map(s => (
-                                                    <option key={s.id} value={s.id}>
-                                                        {s.firstname} {s.lastname} ({s.department}) - ${s.hourly_rate || 0}/hr
-                                                    </option>
-                                                ))}
-                                        </select>
+                                                .map(s => ({
+                                                    value: s.id,
+                                                    label: `${s.firstname} ${s.lastname} (${s.department}) - $${s.hourly_rate || 0}/hr`,
+                                                    keywords: `${s.firstname || ''} ${s.lastname || ''} ${s.department || ''}`
+                                                }))}
+                                            value={formData.scrubStaffId || ''}
+                                            onChange={(val) => setFormData({ ...formData, scrubStaffId: val })}
+                                            placeholder="Select Scrub Provider..."
+                                            searchPlaceholder="Search scrub staff by name..."
+                                            allowClear
+                                        />
                                     </div>
                                 </div>
 
@@ -2958,20 +2950,20 @@ const SurgeryScheduler = ({
                                         <label style={{ fontSize: '0.78rem', fontWeight: '700', color: 'var(--text-primary)' }}>
                                             Anesthesia Provider (MD / CRNA)
                                         </label>
-                                        <select
-                                            className="form-input"
-                                            value={formData.anesthesiaStaffId || ''}
-                                            onChange={(e) => setFormData({ ...formData, anesthesiaStaffId: e.target.value })}
-                                        >
-                                            <option value="">Select Anesthesiologist / CRNA...</option>
-                                            {staffList
+                                        <SearchableSelect
+                                            options={staffList
                                                 .filter(s => s.department === 'Anesthesia' || s.staff_type === 'Physician_Anesthesiologist' || s.staff_type === 'CRNA' || (s.role && s.role.toLowerCase().includes('anesthes')) || (s.role && s.role.toLowerCase().includes('crna')))
-                                                .map(s => (
-                                                    <option key={s.id} value={s.id}>
-                                                        {s.firstname} {s.lastname} ({formatCredentials(s.credentials, 'MD')})
-                                                    </option>
-                                                ))}
-                                        </select>
+                                                .map(s => ({
+                                                    value: s.id,
+                                                    label: `${s.firstname} ${s.lastname} (${formatCredentials(s.credentials, 'MD')})`,
+                                                    keywords: `${s.firstname || ''} ${s.lastname || ''} ${s.role || ''}`
+                                                }))}
+                                            value={formData.anesthesiaStaffId || ''}
+                                            onChange={(val) => setFormData({ ...formData, anesthesiaStaffId: val })}
+                                            placeholder="Select Anesthesiologist / CRNA..."
+                                            searchPlaceholder="Search anesthesia provider..."
+                                            allowClear
+                                        />
                                     </div>
 
                                     {/* ASA Physical Status */}

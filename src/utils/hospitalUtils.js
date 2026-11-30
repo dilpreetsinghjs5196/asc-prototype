@@ -734,3 +734,19 @@ export const calculateAuthoritativeAscRevenue = (procedureLines, cptDatabase = [
     return Math.round(totalRevenue * 100) / 100;
 };
 
+/**
+ * Pure deterministic multi-term filter helper for SearchableSelect dropdowns.
+ * Splits query by whitespace and matches all terms case-insensitively against label or keywords.
+ */
+export function filterSearchableOptions(options = [], query = '') {
+    if (!Array.isArray(options)) return [];
+    const trimmed = String(query || '').trim().toLowerCase();
+    if (!trimmed) return options;
+    const terms = trimmed.split(/\s+/).filter(Boolean);
+    return options.filter((opt) => {
+        const haystack = `${opt?.label ?? ''} ${opt?.keywords ?? ''}`.toLowerCase();
+        return terms.every((term) => haystack.includes(term));
+    });
+}
+
+

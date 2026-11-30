@@ -37,6 +37,10 @@
     overflow: hidden;
 }
 
+#surgery-form-section.content-card {
+    overflow: visible;
+}
+
 .card-header {
     margin-bottom: 18px;
     display: flex;
