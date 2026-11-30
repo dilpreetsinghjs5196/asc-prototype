@@ -1288,6 +1288,7 @@ export default function App() {
   }, [accountMenuOpen, facilityDropdownOpen]);
 
   const [activeTab, setActiveTab] = useState('dashboard');
+  const [dashboardSubTab, setDashboardSubTab] = useState('overview');
   const [timeFilter, setTimeFilter] = useState('All');
   const [filterDate, setFilterDate] = useState(new Date('2026-02-23T12:00:00'));
   const [surgeries, setSurgeries] = useState(INITIAL_SURGERIES);
@@ -1969,6 +1970,10 @@ export default function App() {
             expected_reimbursement: surg.expected_reimbursement,
             write_off: surg.write_off,
             is_probono: surg.is_probono,
+            payment_model: surg.payment_model,
+            cosmetic_facility_fee: surg.cosmetic_facility_fee,
+            cosmetic_anesthesia_fee: surg.cosmetic_anesthesia_fee,
+            cpt_expenses: surg.cpt_expenses,
             or_room: surg.or_room,
             status: surg.status || 'scheduled',
             cancellation_reason: surg.cancellation_reason,
@@ -2325,27 +2330,37 @@ export default function App() {
 
   const handleUpdateCPT = async (id, updates) => {
     try {
-      await db.updateCPTCode(id, updates);
-      setCptCodesList(prev => prev.map(c => c.id === id ? { ...c, ...updates } : c));
+      const savedCpt = await db.updateCPTCode(id, updates);
+      const merged = savedCpt || updates;
+      setCptCodesList(prev => {
+        const existsBySavedId = savedCpt?.id && prev.some(c => c.id === savedCpt.id);
+        if (existsBySavedId) {
+          return prev.map(c => c.id === savedCpt.id ? { ...c, ...merged } : c);
+        }
+        return prev.map(c =>
+          c.id === id ? { ...c, ...merged, id: savedCpt?.id || c.id } : c
+        );
+      });
 
       setCptTableData(prev => prev.map(c => c.code === updates.code ? {
         ...c,
-        desc: updates.description,
-        time: updates.average_duration || c.time,
-        turn: updates.turnover_time || c.turn,
-        fee: updates.reimbursement !== null && updates.reimbursement !== undefined ? updates.reimbursement : c.fee,
-        med: updates.reimbursement !== null && updates.reimbursement !== undefined ? updates.reimbursement : c.med,
-        supply: updates.cost !== null && updates.cost !== undefined ? updates.cost : c.supply,
-        margin: (updates.reimbursement !== null && updates.reimbursement !== undefined ? updates.reimbursement : c.fee) - (updates.cost !== null && updates.cost !== undefined ? updates.cost : c.supply),
-        pct: (updates.reimbursement || c.fee) > 0 ? Math.round((((updates.reimbursement !== null && updates.reimbursement !== undefined ? updates.reimbursement : c.fee) - (updates.cost !== null && updates.cost !== undefined ? updates.cost : c.supply)) / (updates.reimbursement || c.fee)) * 100) : 0
+        desc: merged.description ?? updates.description,
+        time: merged.average_duration || updates.average_duration || c.time,
+        turn: merged.turnover_time || updates.turnover_time || c.turn,
+        fee: merged.reimbursement !== null && merged.reimbursement !== undefined ? merged.reimbursement : c.fee,
+        med: merged.reimbursement !== null && merged.reimbursement !== undefined ? merged.reimbursement : c.med,
+        supply: merged.cost !== null && merged.cost !== undefined ? merged.cost : c.supply,
+        margin: (merged.reimbursement !== null && merged.reimbursement !== undefined ? merged.reimbursement : c.fee) - (merged.cost !== null && merged.cost !== undefined ? merged.cost : c.supply),
+        pct: (merged.reimbursement || c.fee) > 0 ? Math.round((((merged.reimbursement !== null && merged.reimbursement !== undefined ? merged.reimbursement : c.fee) - (merged.cost !== null && merged.cost !== undefined ? merged.cost : c.supply)) / (merged.reimbursement || c.fee)) * 100) : 0
       } : c));
       alert('CPT code updated successfully.');
+      return savedCpt;
     } catch (err) {
       console.error('Error updating CPT code:', err);
       if (err && (err.code === '23505' || String(err.message || '').includes('already exists'))) {
         alert('Failed to update: CPT code already exists in the database.');
       } else {
-        alert('Failed to update CPT code.');
+        alert(err?.message || 'Failed to update CPT code.');
       }
       throw err;
     }
@@ -4120,6 +4135,9 @@ export default function App() {
                 <>
                   <CommandCenter
                     surgeries={surgeries}
+                    patients={patients}
+                    activeSubTab={dashboardSubTab}
+                    onSubTabChange={setDashboardSubTab}
                     onTabChange={setActiveTab}
                     timeframe={timeFilter}
                     filterDate={filterDate}
@@ -4127,6 +4145,7 @@ export default function App() {
                   />
 
                   {/* Lower Section: Supply cost breakdown, AI suggestions and Cancellation Insights */}
+                  {dashboardSubTab === 'overview' && (
                   <div className="three-column-row">
 
                     {/* Supply Cost Breakdown */}
@@ -4280,6 +4299,7 @@ export default function App() {
                     </div>
 
                   </div>
+                  )}
 
                   {/* Bottom Table: Profitability Summary */}
                   {/* <div className="dashboard-card">
@@ -4551,7 +4571,7 @@ export default function App() {
               {/* ==========================================
               TAB: OR PERFORMANCE
               ========================================== */}
-              {activeTab === 'or' && (
+              {(activeTab === 'or' || (activeTab === 'dashboard' && dashboardSubTab === 'or')) && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
                   <div className="kpi-row" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
                     <div className="kpi-card">
@@ -4771,7 +4791,7 @@ export default function App() {
               {/* ==========================================
               TAB: SURGEON PERFORMANCE
               ========================================== */}
-              {activeTab === 'surgeons' && (
+              {(activeTab === 'surgeons' || (activeTab === 'dashboard' && dashboardSubTab === 'surgeons')) && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
                   <div className="dashboard-card">
                     <div className="card-header">
@@ -4835,7 +4855,7 @@ export default function App() {
                   canViewPHI ? (patient.name ? patient.name.trim() : '') : maskPatientName(patient.name)
                   canViewPHI ? patient.dob : maskDOB(patient.dob)
               */}
-              {activeTab === 'patients' && (
+              {(activeTab === 'patients' || (activeTab === 'dashboard' && dashboardSubTab === 'patients')) && (
                 <PatientManagement
                   activeFacility={activeFacility}
                   userRole={userRole}
@@ -5055,7 +5075,7 @@ export default function App() {
               {/* ==========================================
               TAB: CANCELLATIONS
               ========================================== */}
-              {activeTab === 'cancellations' && (() => {
+              {(activeTab === 'cancellations' || (activeTab === 'dashboard' && dashboardSubTab === 'cancellations')) && (() => {
                 const totalCases = filteredSurgeries.length;
                 const cancelledSurgeriesList = filteredSurgeries.filter(s => s.status?.toLowerCase() === 'cancelled' || s.status?.toLowerCase() === 'canceled' || s.marginType === 'cancelled');
                 const cancelledCount = cancelledSurgeriesList.length;
@@ -6303,8 +6323,9 @@ export default function App() {
                     return updated;
                   }}
                   onDelete={async (id) => {
-                    await db.deleteSurgery(id);
+                    const res = await db.deleteSurgery(id);
                     setSurgeries(prev => prev.filter(s => s.id !== id));
+                    return res;
                   }}
                 />
               )}
@@ -6486,7 +6507,7 @@ export default function App() {
               {/* ==========================================
               TAB: AI OPS ANALYST
               ========================================== */}
-              {activeTab === 'ai_ops_analyst' && (
+              {(activeTab === 'ai_ops_analyst' || (activeTab === 'dashboard' && dashboardSubTab === 'ai')) && (
                 <AIOperationsAnalyst
                   surgeries={filteredSurgeries}
                   cptCodes={cptCodesList}

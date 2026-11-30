@@ -734,3 +734,34 @@ export const calculateAuthoritativeAscRevenue = (procedureLines, cptDatabase = [
     return Math.round(totalRevenue * 100) / 100;
 };
 
+/**
+ * Pure deterministic multi-term filter helper for SearchableSelect dropdowns.
+ * Splits query by whitespace and matches all terms case-insensitively against label or keywords.
+ */
+export function filterSearchableOptions(options = [], query = '') {
+    if (!Array.isArray(options)) return [];
+    const trimmed = String(query || '').trim().toLowerCase();
+    if (!trimmed) return options;
+    const terms = trimmed.split(/\s+/).filter(Boolean);
+    return options.filter((opt) => {
+        const haystack = `${opt?.label ?? ''} ${opt?.keywords ?? ''}`.toLowerCase();
+        return terms.every((term) => haystack.includes(term));
+    });
+}
+
+/**
+ * Computes HH:MM (24-hour) end time given a HH:MM start time and duration in minutes.
+ * Wraps cleanly across midnight (1440 mins). Returns '' if input is incomplete.
+ */
+export function computeEndTime(startTimeStr, durationMinutes) {
+    if (!startTimeStr || typeof startTimeStr !== 'string' || !startTimeStr.includes(':')) return '';
+    const [hRaw, mRaw] = startTimeStr.split(':').map(Number);
+    const dur = parseInt(durationMinutes, 10);
+    if (!Number.isFinite(hRaw) || !Number.isFinite(mRaw) || !Number.isFinite(dur) || dur <= 0) return '';
+    const totalMins = (((hRaw * 60 + mRaw) + dur) % 1440 + 1440) % 1440;
+    const endH = String(Math.floor(totalMins / 60)).padStart(2, '0');
+    const endM = String(totalMins % 60).padStart(2, '0');
+    return `${endH}:${endM}`;
+}
+
+

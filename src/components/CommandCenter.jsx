@@ -1,10 +1,29 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, BarChart, Bar, PieChart, Pie, Cell } from 'recharts';
-import { DollarSign, Clock, TrendingUp } from 'lucide-react';
+import { DollarSign, Clock, TrendingUp, Search, Sparkles, ArrowRight } from 'lucide-react';
 
 const COLORS = ['#10b981', '#3b82f6', '#f59e0b', '#ef4444']; // Highly Profitable, Profitable, Break-even, Unprofitable
 
-export default function CommandCenter({ surgeries = [], onTabChange, timeframe = 'Month', filterDate = new Date(), includeAdvancedCosts = false }) {
+export default function CommandCenter({
+  surgeries = [],
+  patients = [],
+  onTabChange,
+  activeSubTab: controlledSubTab,
+  onSubTabChange,
+  timeframe = 'Month',
+  filterDate = new Date(),
+  includeAdvancedCosts = false
+}) {
+  const [internalSubTab, setInternalSubTab] = useState('overview');
+  const [patientSearch, setPatientSearch] = useState('');
+  const activeSubTab = controlledSubTab || internalSubTab;
+  const handleSubTabSelect = (tabKey) => {
+    if (typeof onSubTabChange === 'function') {
+      onSubTabChange(tabKey);
+    } else {
+      setInternalSubTab(tabKey);
+    }
+  };
 
   // Filter surgeries based on timeframe and selected date
   const filteredSurgeries = useMemo(() => {
@@ -193,6 +212,67 @@ export default function CommandCenter({ surgeries = [], onTabChange, timeframe =
     }));
   }, [surgeries, includeAdvancedCosts]);
 
+  // Subtab aggregations for inline OR, Surgeon, Patient, and Cancellation views
+  const orSuiteStats = useMemo(() => {
+    const roomMap = {};
+    filteredSurgeries.forEach(s => {
+      const roomName = s.or || (s.or_room ? `OR ${s.or_room}` : 'OR 1');
+      if (!roomMap[roomName]) {
+        roomMap[roomName] = { room: roomName, cases: 0, totalMins: 0, turnoverSum: 0, revenue: 0, netMargin: 0 };
+      }
+      const dur = parseFloat(s.actual_duration_minutes) || parseFloat(s.duration_minutes) || 60;
+      const rev = getCaseRevenue(s);
+      const cost = getCaseCost(s, includeAdvancedCosts);
+      roomMap[roomName].cases += 1;
+      roomMap[roomName].totalMins += dur;
+      roomMap[roomName].turnoverSum += parseFloat(s.turnover_time) || 20;
+      roomMap[roomName].revenue += rev;
+      roomMap[roomName].netMargin += (rev - cost);
+    });
+    return Object.values(roomMap).sort((a, b) => b.cases - a.cases);
+  }, [filteredSurgeries, includeAdvancedCosts]);
+
+  const allSurgeonPerf = useMemo(() => {
+    const perfMap = {};
+    filteredSurgeries.forEach(s => {
+      const doc = s.doctor_name || s.doctor || 'Unknown Surgeon';
+      if (!perfMap[doc]) {
+        perfMap[doc] = { name: doc, cases: 0, totalMins: 0, revenue: 0, cost: 0, netMargin: 0 };
+      }
+      const rev = getCaseRevenue(s);
+      const cost = getCaseCost(s, includeAdvancedCosts);
+      perfMap[doc].cases += 1;
+      perfMap[doc].totalMins += parseFloat(s.actual_duration_minutes) || parseFloat(s.duration_minutes) || 60;
+      perfMap[doc].revenue += rev;
+      perfMap[doc].cost += cost;
+      perfMap[doc].netMargin += (rev - cost);
+    });
+    return Object.values(perfMap).sort((a, b) => b.netMargin - a.netMargin);
+  }, [filteredSurgeries, includeAdvancedCosts]);
+
+  const cancelledCases = useMemo(() => {
+    return filteredSurgeries.filter(s => String(s.status || '').toLowerCase() === 'cancelled');
+  }, [filteredSurgeries]);
+
+  const filteredPatients = useMemo(() => {
+    const q = patientSearch.trim().toLowerCase();
+    const list = patients || [];
+    if (!q) return list.slice(0, 50);
+    return list
+      .filter(p => `${p.name || ''} ${p.mrn || ''} ${p.insurance_provider || ''}`.toLowerCase().includes(q))
+      .slice(0, 50);
+  }, [patients, patientSearch]);
+
+  const patientCaseCounts = useMemo(() => {
+    const counts = {};
+    surgeries.forEach(s => {
+      if (s.patient_id !== undefined && s.patient_id !== null) {
+        const key = String(s.patient_id);
+        counts[key] = (counts[key] || 0) + 1;
+      }
+    });
+    return counts;
+  }, [surgeries]);
 
   const renderCustomizedLabel = ({ cx, cy, midAngle, innerRadius, outerRadius, percent, index: _index }) => {
     const RADIAN = Math.PI / 180;
@@ -296,18 +376,16 @@ export default function CommandCenter({ surgeries = [], onTabChange, timeframe =
 
       {/* Sub-tabs menu */}
       <div className="subtabs-menu">
-        <button className="subtab-item active" onClick={() => onTabChange('dashboard')}>Overview</button>
-        <button className="subtab-item" onClick={() => onTabChange('or')}>ORPerformance</button>
-        <button className="subtab-item" onClick={() => onTabChange('surgeons')}>Surgeon Performance</button>
-        <button className="subtab-item" onClick={() => onTabChange('patients')}>Patient Registry</button>
-        {/* <button className="subtab-item" onClick={() => onTabChange('financial')}>Financial Performance</button> */}
-        {/* <button className="subtab-item" onClick={() => onTabChange('cpt')}>Case Profitability</button> */}
-        <button className="subtab-item" onClick={() => onTabChange('cancellations')}>Case Cancellations</button>
-        {/* <button className="subtab-item" onClick={() => onTabChange('supply')}>Supply Chain</button> */}
-        <button className="subtab-item" onClick={() => onTabChange('ai')}>AI Insights</button>
+        <button type="button" className={`subtab-item ${activeSubTab === 'overview' ? 'active' : ''}`} onClick={() => handleSubTabSelect('overview')}>Overview</button>
+        <button type="button" className={`subtab-item ${activeSubTab === 'or' ? 'active' : ''}`} onClick={() => handleSubTabSelect('or')}>OR Performance</button>
+        <button type="button" className={`subtab-item ${activeSubTab === 'surgeons' ? 'active' : ''}`} onClick={() => handleSubTabSelect('surgeons')}>Surgeon Performance</button>
+        <button type="button" className={`subtab-item ${activeSubTab === 'patients' ? 'active' : ''}`} onClick={() => handleSubTabSelect('patients')}>Patient Registry</button>
+        <button type="button" className={`subtab-item ${activeSubTab === 'cancellations' ? 'active' : ''}`} onClick={() => handleSubTabSelect('cancellations')}>Case Cancellations</button>
+        <button type="button" className={`subtab-item ${activeSubTab === 'ai' ? 'active' : ''}`} onClick={() => handleSubTabSelect('ai')}>AI Insights</button>
       </div>
 
-      {/* Middle Section: Trend, Surgeon and Case Donut Grid */}
+      {/* Subtab 1: Overview */}
+      {activeSubTab === 'overview' && (
       <div className="three-column-row">
 
         {/* OR Utilization Trend */}
@@ -389,6 +467,232 @@ export default function CommandCenter({ surgeries = [], onTabChange, timeframe =
           </div>
         </div>
       </div>
+      )}
+
+      {/* Subtab 2: OR Performance (standalone fallback when not hosted in App.jsx) */}
+      {!onSubTabChange && activeSubTab === 'or' && (
+        <div className="dashboard-card" style={{ marginBottom: '20px' }}>
+          <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+            <h3 className="card-title">OR Suite Utilization &amp; Room Yield ({timeframe})</h3>
+            {onTabChange && (
+              <button type="button" className="card-link" style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }} onClick={() => onTabChange('or')}>
+                Open Full OR Analytics <ArrowRight size={13} />
+              </button>
+            )}
+          </div>
+          <div style={{ overflowX: 'auto' }}>
+            <table className="data-table" style={{ width: '100%' }}>
+              <thead>
+                <tr>
+                  <th>Operating Room</th>
+                  <th>Cases</th>
+                  <th>Total OR Time</th>
+                  <th>Avg Turnover</th>
+                  <th style={{ textAlign: 'right' }}>Revenue</th>
+                  <th style={{ textAlign: 'right' }}>Net Margin</th>
+                </tr>
+              </thead>
+              <tbody>
+                {orSuiteStats.length === 0 ? (
+                  <tr><td colSpan="6" style={{ textAlign: 'center', padding: '20px', color: 'var(--text-muted)' }}>No OR cases in selected timeframe</td></tr>
+                ) : orSuiteStats.map(r => (
+                  <tr key={r.room}>
+                    <td style={{ fontWeight: '700', color: 'var(--color-blue)' }}>{r.room}</td>
+                    <td>{r.cases}</td>
+                    <td>{Math.round(r.totalMins)} min ({(r.totalMins / 60).toFixed(1)} hrs)</td>
+                    <td>{r.cases > 0 ? `${Math.round(r.turnoverSum / r.cases)} min` : '0 min'}</td>
+                    <td style={{ textAlign: 'right', fontWeight: '600' }}>${Math.round(r.revenue).toLocaleString()}</td>
+                    <td style={{ textAlign: 'right', fontWeight: '700', color: r.netMargin >= 0 ? 'var(--color-green)' : 'var(--color-red)' }}>
+                      {r.netMargin >= 0 ? `$${Math.round(r.netMargin).toLocaleString()}` : `-$${Math.abs(Math.round(r.netMargin)).toLocaleString()}`}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Subtab 3: Surgeon Performance (standalone fallback when not hosted in App.jsx) */}
+      {!onSubTabChange && activeSubTab === 'surgeons' && (
+        <div className="dashboard-card" style={{ marginBottom: '20px' }}>
+          <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+            <h3 className="card-title">Surgeon Financial &amp; Volume Leaderboard ({timeframe})</h3>
+            {onTabChange && (
+              <button type="button" className="card-link" style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }} onClick={() => onTabChange('surgeons')}>
+                Open Full Surgeon Performance <ArrowRight size={13} />
+              </button>
+            )}
+          </div>
+          <div style={{ overflowX: 'auto' }}>
+            <table className="data-table" style={{ width: '100%' }}>
+              <thead>
+                <tr>
+                  <th>Surgeon</th>
+                  <th>Cases</th>
+                  <th>OR Hours</th>
+                  <th style={{ textAlign: 'right' }}>Revenue</th>
+                  <th style={{ textAlign: 'right' }}>Direct Cost</th>
+                  <th style={{ textAlign: 'right' }}>Net Margin</th>
+                  <th style={{ textAlign: 'right' }}>Margin / Case</th>
+                </tr>
+              </thead>
+              <tbody>
+                {allSurgeonPerf.length === 0 ? (
+                  <tr><td colSpan="7" style={{ textAlign: 'center', padding: '20px', color: 'var(--text-muted)' }}>No surgeon cases in selected timeframe</td></tr>
+                ) : allSurgeonPerf.map(doc => (
+                  <tr key={doc.name}>
+                    <td style={{ fontWeight: '600' }}>{doc.name}</td>
+                    <td>{doc.cases}</td>
+                    <td>{(doc.totalMins / 60).toFixed(1)} hrs</td>
+                    <td style={{ textAlign: 'right' }}>${Math.round(doc.revenue).toLocaleString()}</td>
+                    <td style={{ textAlign: 'right', color: 'var(--text-secondary)' }}>${Math.round(doc.cost).toLocaleString()}</td>
+                    <td style={{ textAlign: 'right', fontWeight: '700', color: doc.netMargin >= 0 ? 'var(--color-green)' : 'var(--color-red)' }}>
+                      {doc.netMargin >= 0 ? `$${Math.round(doc.netMargin).toLocaleString()}` : `-$${Math.abs(Math.round(doc.netMargin)).toLocaleString()}`}
+                    </td>
+                    <td style={{ textAlign: 'right', fontWeight: '600' }}>
+                      ${doc.cases > 0 ? Math.round(doc.netMargin / doc.cases).toLocaleString() : '0'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Subtab 4: Patient Registry (standalone fallback when not hosted in App.jsx) */}
+      {!onSubTabChange && activeSubTab === 'patients' && (
+        <div className="dashboard-card" style={{ marginBottom: '20px' }}>
+          <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+            <h3 className="card-title">Patient Registry ({patients.length} Total)</h3>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', border: '1px solid var(--border-color)', borderRadius: '6px', padding: '4px 10px', background: 'var(--bg-main)' }}>
+                <Search size={13} style={{ color: 'var(--text-muted)' }} />
+                <input
+                  type="text"
+                  placeholder="Search patient or MRN..."
+                  value={patientSearch}
+                  onChange={(e) => setPatientSearch(e.target.value)}
+                  style={{ border: 'none', background: 'transparent', outline: 'none', fontSize: '0.8rem', color: 'var(--text-primary)' }}
+                />
+              </div>
+              {onTabChange && (
+                <button type="button" className="card-link" style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }} onClick={() => onTabChange('patients')}>
+                  Open Full Patient Management <ArrowRight size={13} />
+                </button>
+              )}
+            </div>
+          </div>
+          <div style={{ overflowX: 'auto' }}>
+            <table className="data-table" style={{ width: '100%' }}>
+              <thead>
+                <tr>
+                  <th>MRN</th>
+                  <th>Patient Name</th>
+                  <th>Insurance / Payer</th>
+                  <th>DOB</th>
+                  <th style={{ textAlign: 'right' }}>Total Cases</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredPatients.length === 0 ? (
+                  <tr><td colSpan="5" style={{ textAlign: 'center', padding: '20px', color: 'var(--text-muted)' }}>No matching patients found</td></tr>
+                ) : filteredPatients.map(p => (
+                  <tr key={p.id}>
+                    <td style={{ fontFamily: 'monospace', fontWeight: '700', color: 'var(--color-blue)' }}>{p.mrn || '---'}</td>
+                    <td style={{ fontWeight: '600' }}>{p.name || '---'}</td>
+                    <td>{p.insurance_provider || 'Self-Pay / Unspecified'}</td>
+                    <td>{p.dob || '---'}</td>
+                    <td style={{ textAlign: 'right', fontWeight: '600' }}>{patientCaseCounts[String(p.id)] || 0}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Subtab 5: Case Cancellations (standalone fallback when not hosted in App.jsx) */}
+      {!onSubTabChange && activeSubTab === 'cancellations' && (
+        <div className="dashboard-card" style={{ marginBottom: '20px' }}>
+          <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+            <h3 className="card-title">Case Cancellations ({cancelledCases.length} in {timeframe})</h3>
+            {onTabChange && (
+              <button type="button" className="card-link" style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }} onClick={() => onTabChange('cancellations')}>
+                Open Full Cancellation Analytics <ArrowRight size={13} />
+              </button>
+            )}
+          </div>
+          <div style={{ overflowX: 'auto' }}>
+            <table className="data-table" style={{ width: '100%' }}>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Surgeon</th>
+                  <th>CPT Code(s)</th>
+                  <th>Reason</th>
+                  <th style={{ textAlign: 'right' }}>Est. Revenue Impact</th>
+                </tr>
+              </thead>
+              <tbody>
+                {cancelledCases.length === 0 ? (
+                  <tr><td colSpan="5" style={{ textAlign: 'center', padding: '20px', color: 'var(--text-muted)' }}>No cancelled cases in selected timeframe</td></tr>
+                ) : cancelledCases.map(c => (
+                  <tr key={c.id}>
+                    <td>{c.date}</td>
+                    <td style={{ fontWeight: '600' }}>{c.doctor_name || c.doctor || '---'}</td>
+                    <td style={{ fontFamily: 'monospace' }}>{Array.isArray(c.cpt_codes) ? c.cpt_codes.join(', ') : (c.cpt_codes || '---')}</td>
+                    <td>{c.cancellation_reason || c.cancellation_reason_text || 'Unspecified'}</td>
+                    <td style={{ textAlign: 'right', fontWeight: '700', color: 'var(--color-red)' }}>
+                      ${Math.round(getCaseRevenue(c)).toLocaleString()}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Subtab 6: AI Insights (standalone fallback when not hosted in App.jsx) */}
+      {!onSubTabChange && activeSubTab === 'ai' && (
+        <div className="dashboard-card" style={{ marginBottom: '20px' }}>
+          <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+            <h3 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <Sparkles size={15} className="text-blue" /> AI Operational &amp; Financial Insights ({timeframe})
+            </h3>
+            {onTabChange && (
+              <button type="button" className="card-link" style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }} onClick={() => onTabChange('ai')}>
+                Open Full AI Operations Analyst <ArrowRight size={13} />
+              </button>
+            )}
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '12px' }}>
+            <div className="ai-recommendation-item">
+              <span className="ai-rec-icon">⚡</span>
+              <div className="ai-rec-details">
+                <div className="ai-rec-header">OR Utilization ({kpis.orUtil}%) <span className="ai-rec-impact high">High Impact</span></div>
+                <span className="ai-rec-desc">Current profitable utilization is {kpis.profitableUtil}% across {filteredSurgeries.length} cases. Target under-utilized blocks to add high-margin procedures.</span>
+              </div>
+            </div>
+            <div className="ai-recommendation-item">
+              <span className="ai-rec-icon">⏳</span>
+              <div className="ai-rec-details">
+                <div className="ai-rec-header">Turnover Optimization ({kpis.avgTurnover}) <span className="ai-rec-impact med">Medium Impact</span></div>
+                <span className="ai-rec-desc">Average turnover is {kpis.avgTurnover}. Tightening room flips toward 20 min unlocks additional daily OR capacity.</span>
+              </div>
+            </div>
+            <div className="ai-recommendation-item">
+              <span className="ai-rec-icon">📊</span>
+              <div className="ai-rec-details">
+                <div className="ai-rec-header">Yield per OR Hour (${kpis.revPerHour.toLocaleString()}/hr) <span className="ai-rec-impact med">Focus</span></div>
+                <span className="ai-rec-desc">Net margin per OR hour is {kpis.marginPerHour >= 0 ? `$${kpis.marginPerHour.toLocaleString()}` : `-$${Math.abs(kpis.marginPerHour).toLocaleString()}`}. Review {cancelledCases.length} cancelled cases for backfill opportunities.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

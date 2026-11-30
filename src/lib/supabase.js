@@ -149,7 +149,27 @@ export const db = {
             hasMore = false;
         }
     }
+    if (targetFac && allCodes.length > 0) {
+      const preferred = new Map();
+      for (const row of allCodes) {
+        const key = `${row.code}|${row.effective_date || ''}|${row.termination_date || ''}`;
+        const cur = preferred.get(key);
+        if (!cur || (row.facility_id === targetFac && cur.facility_id !== targetFac)) {
+          preferred.set(key, row);
+        }
+      }
+      return Array.from(preferred.values());
+    }
     return allCodes;
+  },
+
+  // Helper predicate to exclude soft-deleted / archived surgical cases from active lists
+  isActiveSurgeryRow(surg) {
+    if (!surg) return false;
+    if (surg.is_active === false || surg.deleted_at) return false;
+    if (typeof surg.notes === 'string' && surg.notes.includes('[SOFT_DELETED]')) return false;
+    if (typeof surg.cancellation_reason_text === 'string' && surg.cancellation_reason_text.startsWith('[SOFT_DELETED]')) return false;
+    return true;
   },
 
   // Fetch surgeries, joining surgeon and patient details (Scoped to active tenant facility)
@@ -167,7 +187,7 @@ export const db = {
       }
 
       const { data, error } = await query;
-      if (!error && data) return data;
+      if (!error && data) return data.filter(s => this.isActiveSurgeryRow(s));
     } catch {
       // Ignore join error and proceed to fallback
     }
@@ -184,6 +204,7 @@ export const db = {
 
     const { data, error } = await fallbackQuery;
     if (error) throw error;
+    const activeRows = (data || []).filter(s => this.isActiveSurgeryRow(s));
 
     // Attach patient and surgeon details client-side
     try {
@@ -197,13 +218,13 @@ export const db = {
       const patientMap = new Map((patientsData || []).map(p => [String(p.id), p]));
       const surgeonMap = new Map((surgeonsData || []).map(s => [String(s.id), s]));
 
-      return (data || []).map(surg => ({
+      return activeRows.map(surg => ({
         ...surg,
         patients: patientMap.get(String(surg.patient_id)) || null,
         surgeons: surgeonMap.get(String(surg.surgeon_id)) || null
       }));
     } catch {
-      return data || [];
+      return activeRows;
     }
   },
 
@@ -680,14 +701,109 @@ export const db = {
     return data?.[0] || null;
   },
 
-  // Delete a surgery
+  // Delete a surgery (hard delete if unconstrained, or clean soft-archive when audit/financial FK restricts exist)
   async deleteSurgery(id) {
-    const { error } = await supabase
+    await this.ensureAuthSession();
+
+    // 1. Prefer server-side RPC if Migration 149 is deployed
+    try {
+      const { data: rpcData, error: rpcErr } = await supabase.rpc('fn_delete_or_archive_surgery', {
+        p_surgery_id: id
+      });
+      if (!rpcErr && rpcData?.deleted) {
+        return { deleted: true, mode: rpcData.action || 'ARCHIVED', id };
+      }
+    } catch {
+      // Fallback to direct client delete + soft-archive flow when RPC is not yet deployed
+    }
+
+    // 2. Attempt physical delete verifying at least one row matched RLS/ID
+    const { data: delRows, error: delErr } = await supabase
       .from('surgeries')
       .delete()
-      .eq('id', id);
-    if (error) throw error;
-    return true;
+      .eq('id', id)
+      .select('id');
+
+    if (!delErr && Array.isArray(delRows) && delRows.length > 0) {
+      return { deleted: true, mode: 'HARD_DELETED', id };
+    }
+
+    // 3. Old historical cases or immutable audit ledgers (e.g., case_events FK 23503 or mppr_calculation_snapshots 55000 SECURITY_VIOLATION) -> soft-archive
+    const delErrMsg = String(delErr?.message || '').toLowerCase();
+    const isProtectedByFkOrLedger =
+      delErr?.code === '23503' ||
+      delErr?.code === '55000' ||
+      delErr?.code === 'P0001' ||
+      delErr?.code === '42501' ||
+      delErrMsg.includes('foreign key') ||
+      delErrMsg.includes('security_violation') ||
+      delErrMsg.includes('immutable') ||
+      delErrMsg.includes('prohibited') ||
+      delErrMsg.includes('violates') ||
+      delErrMsg.includes('referential');
+    const isZeroRowsMatched = !delErr && (!delRows || delRows.length === 0);
+
+    if (isProtectedByFkOrLedger || isZeroRowsMatched) {
+      const nowIso = new Date().toISOString();
+      const markerText = `[SOFT_DELETED] Removed from Surgical Case Log at ${nowIso}`;
+
+      // Try Migration 149 columns first
+      const { data: softRows, error: softErr } = await supabase
+        .from('surgeries')
+        .update({
+          is_active: false,
+          deleted_at: nowIso,
+          cancellation_reason_text: markerText,
+          updated_at: nowIso
+        })
+        .eq('id', id)
+        .select('id');
+
+      if (!softErr && Array.isArray(softRows) && softRows.length > 0) {
+        return { deleted: true, mode: 'SOFT_ARCHIVED', id };
+      }
+
+      // Pre-Migration 149 fallback using existing schema columns without breaking status FSM
+      const isMissingCol =
+        softErr?.code === '42703' ||
+        softErr?.code === 'PGRST204' ||
+        String(softErr?.message || '').includes('is_active') ||
+        String(softErr?.message || '').includes('deleted_at');
+
+      if (isMissingCol || softErr) {
+        const { data: existingRow } = await supabase
+          .from('surgeries')
+          .select('id, notes')
+          .eq('id', id)
+          .maybeSingle();
+
+        const updatedNotes = existingRow?.notes
+          ? `${existingRow.notes}\n${markerText}`
+          : markerText;
+
+        const { data: fallbackRows, error: fallbackErr } = await supabase
+          .from('surgeries')
+          .update({
+            cancellation_reason_text: markerText,
+            notes: updatedNotes,
+            updated_at: nowIso
+          })
+          .eq('id', id)
+          .select('id');
+
+        if (fallbackErr) throw fallbackErr;
+        if (Array.isArray(fallbackRows) && fallbackRows.length > 0) {
+          return { deleted: true, mode: 'SOFT_ARCHIVED', id };
+        }
+      }
+
+      throw new Error(
+        `Unable to remove surgical case #${id}. Verify your user role has facility delete/archive permissions.`
+      );
+    }
+
+    if (delErr) throw delErr;
+    throw new Error(`Unable to delete surgical case #${id}.`);
   },
 
   // Add a new OR block schedule
@@ -1330,8 +1446,48 @@ export const db = {
     const { data, count, error } = await query;
     if (error) throw error;
 
+    // Fetch facility-specific overrides in the same batch/date window so edited CMS codes show the updated rate immediately
+    let mergedRows = data || [];
+    if (targetFac && mergedRows.length > 0) {
+      try {
+        const codesOnPage = Array.from(new Set(mergedRows.map(r => r.code).filter(Boolean)));
+        if (codesOnPage.length > 0) {
+          let ovQuery = supabase
+            .from('cpt_codes')
+            .select('*')
+            .eq('facility_id', targetFac)
+            .in('code', codesOnPage);
+          if (status === 'batch') {
+            if (effective_date === null) ovQuery = ovQuery.is('effective_date', null);
+            else if (effective_date !== undefined) ovQuery = ovQuery.eq('effective_date', effective_date);
+            if (termination_date === null) ovQuery = ovQuery.is('termination_date', null);
+            else if (termination_date !== undefined) ovQuery = ovQuery.eq('termination_date', termination_date);
+          }
+          const { data: overrides } = await ovQuery;
+          const byKey = new Map();
+          for (const row of [...mergedRows, ...(overrides || [])]) {
+            const dedupKey = `${row.code}|${row.effective_date || ''}|${row.termination_date || ''}`;
+            const existing = byKey.get(dedupKey);
+            if (!existing || (row.facility_id === targetFac && existing.facility_id !== targetFac)) {
+              byKey.set(dedupKey, row);
+            }
+          }
+          const seenKeys = new Set();
+          mergedRows = [];
+          for (const row of data || []) {
+            const dedupKey = `${row.code}|${row.effective_date || ''}|${row.termination_date || ''}`;
+            if (seenKeys.has(dedupKey)) continue;
+            seenKeys.add(dedupKey);
+            mergedRows.push(byKey.get(dedupKey) || row);
+          }
+        }
+      } catch (ovErr) {
+        console.warn('Facility CPT override merge fallback:', ovErr);
+      }
+    }
+
     return {
-      cptCodes: data || [],
+      cptCodes: mergedRows,
       totalCount: count || 0
     };
   },
@@ -1452,10 +1608,18 @@ export const db = {
     return data?.[0] || null;
   },
 
-  // Update an existing CPT code with 350% gross charge synchronization
+  // Update an existing CPT code with 350% gross charge synchronization & shared CMS facility-override handling
   async updateCPTCode(id, updates) {
     await this.ensureAuthSession();
     const payload = { ...updates };
+    // Strip read-only view/UI metadata fields not stored on cpt_codes table
+    [
+      'version_id', 'master_id', 'specialty_name', 'body_system_name',
+      'body_part_name', 'organ_name', 'procedure_family_name',
+      'ama_copyright_notice', 'licensing_attribution', 'short_descriptor',
+      'long_descriptor', 'code_year'
+    ].forEach(k => delete payload[k]);
+
     if (updates.reimbursement !== undefined) {
       payload.reimbursement = Number(updates.reimbursement || 0);
       if (updates.gross_charge === undefined || updates.gross_charge === null || Number(updates.gross_charge) === 0) {
@@ -1463,13 +1627,158 @@ export const db = {
       }
     }
 
-    const { data, error } = await supabase
+    const targetFac = payload.facility_id || this.getActiveFacility()?.id || null;
+
+    // 1. Prefer atomic server-side RPC if Migration 151 is deployed (handles shared CMS override + version sync)
+    try {
+      const { data: rpcData, error: rpcErr } = await supabase.rpc('fn_update_or_override_cpt_code', {
+        p_cpt_id: id,
+        p_facility_id: targetFac,
+        p_updates: payload
+      });
+      if (!rpcErr && rpcData && (rpcData.id || rpcData.code)) {
+        return rpcData;
+      }
+    } catch {
+      // Fall back to direct client update / facility-override upsert when RPC is not yet deployed
+    }
+
+    // Helper: best-effort sync to cpt_code_versions so resolveCPTPricing & v_cpt_codes_compat stay aligned
+    const syncVersionRate = async (savedRow) => {
+      if (!savedRow?.code) return;
+      try {
+        const { data: master } = await supabase
+          .from('cpt_master')
+          .select('id')
+          .eq('code', savedRow.code)
+          .maybeSingle();
+        if (!master?.id) return;
+
+        const versionPatch = {
+          reimbursement: savedRow.reimbursement,
+          gross_charge: savedRow.gross_charge,
+          is_active: savedRow.is_active !== false,
+          payment_indicator: savedRow.payment_indicator || undefined,
+          procedure_indicator: savedRow.procedure_indicator || undefined,
+          is_device_intensive: savedRow.is_device_intensive,
+          device_offset_percentage: savedRow.device_offset_percentage,
+          coverage_status: savedRow.coverage_status
+        };
+        const cleanPatch = Object.fromEntries(Object.entries(versionPatch).filter(([, v]) => v !== undefined));
+
+        if (savedRow.facility_id) {
+          const { data: existingVer } = await supabase
+            .from('cpt_code_versions')
+            .select('id')
+            .eq('cpt_master_id', master.id)
+            .eq('facility_id', savedRow.facility_id)
+            .limit(1);
+          if (existingVer && existingVer.length > 0) {
+            await supabase.from('cpt_code_versions').update(cleanPatch).eq('id', existingVer[0].id);
+          } else {
+            await supabase.from('cpt_code_versions').insert([{
+              cpt_master_id: master.id,
+              facility_id: savedRow.facility_id,
+              code_year: new Date().getFullYear(),
+              effective_date: savedRow.effective_date || '2026-01-01',
+              termination_date: savedRow.termination_date || null,
+              provenance_source: 'FACILITY_RATE_OVERRIDE',
+              legacy_cpt_id: savedRow.id,
+              ...cleanPatch
+            }]);
+          }
+        }
+      } catch (syncErr) {
+        console.warn('Non-blocking cpt_code_versions sync skipped:', syncErr);
+      }
+    };
+
+    // 2. Inspect target row to check whether it is a shared global CMS record (facility_id IS NULL)
+    const { data: existingRow } = await supabase
       .from('cpt_codes')
-      .update(payload)
+      .select('id, code, facility_id, effective_date, termination_date, version_year, original_filename')
       .eq('id', id)
-      .select();
-    if (error) throw error;
-    return data?.[0] || null;
+      .maybeSingle();
+
+    const isSharedCmsRow = existingRow && existingRow.facility_id === null && Boolean(targetFac);
+
+    // 3. Direct update when row already belongs to this facility (or no tenant split exists)
+    if (!isSharedCmsRow) {
+      const { data, error } = await supabase
+        .from('cpt_codes')
+        .update(payload)
+        .eq('id', id)
+        .select();
+
+      if (!error && Array.isArray(data) && data.length > 0) {
+        await syncVersionRate(data[0]);
+        return data[0];
+      }
+
+      if (error && error.code !== '42501') {
+        throw error;
+      }
+    }
+
+    // 4. Shared CMS row (facility_id IS NULL) or silent RLS 0-row block:
+    //    Upsert a tenant-scoped override row for targetFac so existing RLS (WITH CHECK facility_id = targetFac) succeeds
+    //    without mutating global CMS prices for other facilities.
+    const lookupCode = payload.code || existingRow?.code;
+    if (lookupCode && targetFac) {
+      let ovFind = supabase
+        .from('cpt_codes')
+        .select('id')
+        .eq('code', lookupCode)
+        .eq('facility_id', targetFac);
+      if (existingRow?.effective_date) ovFind = ovFind.eq('effective_date', existingRow.effective_date);
+      if (existingRow?.termination_date) ovFind = ovFind.eq('termination_date', existingRow.termination_date);
+      else ovFind = ovFind.is('termination_date', null);
+
+      const { data: existingOverrides } = await ovFind.limit(1);
+      if (existingOverrides && existingOverrides.length > 0) {
+        const overrideId = existingOverrides[0].id;
+        const { data: updatedOv, error: ovUpdErr } = await supabase
+          .from('cpt_codes')
+          .update({ ...payload, facility_id: targetFac })
+          .eq('id', overrideId)
+          .select();
+        if (ovUpdErr) throw ovUpdErr;
+        if (updatedOv && updatedOv.length > 0) {
+          await syncVersionRate(updatedOv[0]);
+          return updatedOv[0];
+        }
+      }
+
+      const { data: maxData } = await supabase
+        .from('cpt_codes')
+        .select('id')
+        .order('id', { ascending: false })
+        .limit(1);
+      const nextId = (maxData && maxData.length > 0 ? Number(maxData[0].id) : 0) + 1;
+
+      const overridePayload = {
+        ...payload,
+        id: nextId,
+        code: lookupCode,
+        facility_id: targetFac,
+        effective_date: payload.effective_date ?? existingRow?.effective_date ?? null,
+        termination_date: payload.termination_date ?? existingRow?.termination_date ?? null,
+        version_year: payload.version_year ?? existingRow?.version_year ?? null,
+        original_filename: existingRow?.original_filename || 'FACILITY_RATE_OVERRIDE'
+      };
+
+      const { data: insertedOv, error: ovInsErr } = await supabase
+        .from('cpt_codes')
+        .insert([overridePayload])
+        .select();
+      if (ovInsErr) throw ovInsErr;
+      if (insertedOv && insertedOv.length > 0) {
+        await syncVersionRate(insertedOv[0]);
+        return insertedOv[0];
+      }
+    }
+
+    throw new Error('ERR_CPT_UPDATE_BLOCKED: Unable to save CPT price changes. Verify facility edit permissions.');
   },
 
   // Delete a CPT code

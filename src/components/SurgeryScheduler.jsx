@@ -7,11 +7,12 @@ import {
     DollarSign, AlertCircle, Check, ChevronDown, ChevronUp, Wand2, MessageSquare,
     ArrowUp, ArrowDown, Tag, Star, Users, ShieldCheck
 } from 'lucide-react';
-import { calculateMedicareRevenue, validateProcedureLineClient } from '../utils/hospitalUtils';
+import { calculateMedicareRevenue, validateProcedureLineClient, computeEndTime } from '../utils/hospitalUtils';
 import ORBlockSchedule from './ORBlockSchedule';
 import CaseTimelineModal from './CaseTimelineModal';
 import CodingAssistantModal from './CodingAssistantModal';
 import PrebillCompletenessModal from './PrebillCompletenessModal';
+import SearchableSelect from './SearchableSelect';
 import './SurgeryScheduler.css';
 
 // Format currency helper
@@ -119,6 +120,7 @@ const SurgeryScheduler = ({
         db.getStaff(targetFac).then(setStaffList).catch(console.error);
     }, [activeFacility?.id]);
 
+    const [actualTimingManuallyEdited, setActualTimingManuallyEdited] = useState(false);
     const [formData, setFormData] = useState({
         facilityId: activeFacility?.id || '',
         patientId: '',
@@ -141,9 +143,9 @@ const SurgeryScheduler = ({
         medicationsCost: 0,
         labourCost: 0,
         orRoomCost: 0,
-        actualStartTime: '',
-        actualEndTime: '',
-        actualDurationMinutes: 0,
+        actualStartTime: '08:00',
+        actualEndTime: computeEndTime('08:00', 60),
+        actualDurationMinutes: 60,
         writeOff: 0,
         isProbono: false,
         orRoom: 'OR 1',
@@ -249,6 +251,7 @@ const SurgeryScheduler = ({
     // ----- Reset Form -----
     const handleCancelEdit = () => {
         setEditingSurgery(null);
+        setActualTimingManuallyEdited(false);
         setIsFormOpen(false);
         setFormData({
             patientId: '',
@@ -271,9 +274,9 @@ const SurgeryScheduler = ({
             medicationsCost: 0,
             labourCost: 0,
             orRoomCost: 0,
-            actualStartTime: '',
-            actualEndTime: '',
-            actualDurationMinutes: 0,
+            actualStartTime: '08:00',
+            actualEndTime: computeEndTime('08:00', 60),
+            actualDurationMinutes: 60,
             writeOff: 0,
             isProbono: false,
             orRoom: 'OR 1',
@@ -433,6 +436,11 @@ const SurgeryScheduler = ({
             };
         });
 
+        const resolvedActualStart = formatTimeForInput(surgery.actual_start_time || surgery.start_time);
+        const resolvedActualDur = surgery.actual_duration_minutes || surgery.duration_minutes || 0;
+        const resolvedActualEnd = formatTimeForInput(surgery.actual_end_time) || computeEndTime(resolvedActualStart, resolvedActualDur);
+        setActualTimingManuallyEdited(Boolean(surgery.actual_end_time));
+
         setFormData({
             patientId: surgery.patient_id || '',
             doctorName: formattedDoctorName,
@@ -454,9 +462,9 @@ const SurgeryScheduler = ({
             medicationsCost: surgery.medications_cost || calcMeds || 0,
             labourCost: surgery.actual_labor_cost || calcLabour || 0,
             orRoomCost: surgery.actual_room_cost || calcOrRoom || 0,
-            actualStartTime: formatTimeForInput(surgery.actual_start_time || surgery.start_time),
-            actualEndTime: formatTimeForInput(surgery.actual_end_time),
-            actualDurationMinutes: surgery.actual_duration_minutes || surgery.duration_minutes || 0,
+            actualStartTime: resolvedActualStart,
+            actualEndTime: resolvedActualEnd,
+            actualDurationMinutes: resolvedActualDur,
             writeOff: surgery.write_off || 0,
             isProbono: surgery.payment_model === 'Pro_Bono' || !!surgery.is_probono,
             orRoom: surgery.or_room ? (String(surgery.or_room).startsWith('OR') ? surgery.or_room : `OR ${surgery.or_room}`) : 'OR 1',
@@ -846,11 +854,18 @@ const SurgeryScheduler = ({
             noteText = `[Tray Cost: ${formData.trayCost}]`;
         }
 
+        const useCosmeticOverride = Boolean(
+            formData.applyFixedCosmeticFee ||
+            formData.paymentModel === 'Cosmetic_Fixed' ||
+            (formData.paymentModel === 'Self_Pay' && parseFloat(formData.cosmeticFacilityFee || 0) > 0) ||
+            (isCosmeticSurgeon && formData.selectedCptCodes.length === 0 && parseFloat(formData.cosmeticFacilityFee || 0) > 0)
+        );
+
         // Expected Reimbursement logic
         let reimbursementSum = 0;
-        if (formData.applyFixedCosmeticFee) {
-            reimbursementSum = formData.cosmeticFacilityFee;
-            noteText += (noteText ? '; ' : '') + `Fixed Facility Fee Case - Facility: $${formData.cosmeticFacilityFee.toLocaleString()}, Anesthesia: $${formData.cosmeticAnesthesiaFee.toLocaleString()}`;
+        if (useCosmeticOverride) {
+            reimbursementSum = parseFloat(formData.cosmeticFacilityFee || 0);
+            noteText += (noteText ? '; ' : '') + `Fixed Facility Fee Case - Facility: $${reimbursementSum.toLocaleString()}, Anesthesia: $${parseFloat(formData.cosmeticAnesthesiaFee || 0).toLocaleString()}`;
         } else if (formData.procedureLines && formData.procedureLines.length > 0) {
             reimbursementSum = calculateMedicareRevenue(formData.procedureLines, cptCodes, false);
         } else {
@@ -895,7 +910,7 @@ const SurgeryScheduler = ({
         let patientBillTotal;
         if (formData.isProbono) {
             patientBillTotal = 0;
-        } else if (formData.applyFixedCosmeticFee) {
+        } else if (useCosmeticOverride) {
             patientBillTotal = reimbursementSum + roomCost + laborCost + calculatedStaffFee + suppliesCostTotal - writeOff;
         } else {
             patientBillTotal = reimbursementSum - writeOff + internalCost;
@@ -933,10 +948,10 @@ const SurgeryScheduler = ({
             turnover_time: parseInt(formData.turnoverTime),
             cpt_codes: formData.selectedCptCodes,
             status: formData.status || (editingSurgery ? (editingSurgery.status || 'Scheduled') : 'Scheduled'),
-            payment_model: formData.paymentModel || (formData.isProbono ? 'Pro_Bono' : (formData.applyFixedCosmeticFee ? 'Cosmetic_Fixed' : 'Insurance')),
+            payment_model: useCosmeticOverride && formData.paymentModel === 'Insurance' ? 'Cosmetic_Fixed' : (formData.paymentModel || (formData.isProbono ? 'Pro_Bono' : (useCosmeticOverride ? 'Cosmetic_Fixed' : 'Insurance'))),
             case_classification: formData.caseClassification || 'Elective',
-            cosmetic_facility_fee: (formData.paymentModel === 'Cosmetic_Fixed' || formData.applyFixedCosmeticFee) ? parseFloat(formData.cosmeticFacilityFee || 0) : 0,
-            cosmetic_anesthesia_fee: (formData.paymentModel === 'Cosmetic_Fixed' || formData.applyFixedCosmeticFee) ? parseFloat(formData.cosmeticAnesthesiaFee || 0) : 0,
+            cosmetic_facility_fee: useCosmeticOverride ? parseFloat(formData.cosmeticFacilityFee || 0) : 0,
+            cosmetic_anesthesia_fee: useCosmeticOverride ? parseFloat(formData.cosmeticAnesthesiaFee || 0) : 0,
             self_pay_anesthesia_fee: (formData.paymentModel === 'Self_Pay') ? parseFloat(formData.selfPayAnesthesiaFee || formData.cosmeticAnesthesiaFee || 0) : 0,
             tray_cost: parseFloat(formData.trayCost || 0),
             pre_op_diagnosis: formData.preOpDiagnosis || null,
@@ -1203,16 +1218,30 @@ const SurgeryScheduler = ({
         });
 
         if (confirm.isConfirmed) {
-            await onDelete(id);
-            Swal.fire({
-                title: 'Deleted!',
-                text: 'Surgery removed successfully.',
-                icon: 'success',
-                timer: 1500,
-                showConfirmButton: false,
-                background: 'var(--bg-card)',
-                color: 'var(--text-primary)'
-            });
+            try {
+                const res = await onDelete(id);
+                const archived = res && res.mode === 'SOFT_ARCHIVED';
+                Swal.fire({
+                    title: archived ? 'Archived & Removed!' : 'Deleted!',
+                    text: archived
+                        ? 'Historical case archived (immutable audit trail preserved) and removed from Surgical Case Log.'
+                        : 'Surgery removed successfully.',
+                    icon: 'success',
+                    timer: 1800,
+                    showConfirmButton: false,
+                    background: 'var(--bg-card)',
+                    color: 'var(--text-primary)'
+                });
+            } catch (err) {
+                console.error('Failed to delete surgical case:', err);
+                Swal.fire({
+                    title: 'Delete Failed',
+                    text: err?.message || 'Unable to delete surgical case due to database constraints or permissions.',
+                    icon: 'error',
+                    background: 'var(--bg-card)',
+                    color: 'var(--text-primary)'
+                });
+            }
         }
     };
 
@@ -1328,13 +1357,18 @@ const SurgeryScheduler = ({
                 totalOrRoom = parseFloat(prev.orRoomCost || 0);
             }
 
+            const nextDuration = totalDuration > 0 ? totalDuration : prev.durationMinutes;
             return {
                 ...prev,
                 selectedCptCodes: newCodes,
                 procedureLines: newLines,
                 cptExpenses: newCptExpenses,
-                durationMinutes: totalDuration > 0 ? totalDuration : prev.durationMinutes,
+                durationMinutes: nextDuration,
                 turnoverTime: totalTurnover > 0 ? totalTurnover : prev.turnoverTime,
+                ...(!actualTimingManuallyEdited ? {
+                    actualDurationMinutes: nextDuration,
+                    actualEndTime: computeEndTime(prev.actualStartTime || prev.startTime, nextDuration)
+                } : {}),
                 suppliesCost: totalSupplies,
                 implantsCost: totalImplants,
                 medicationsCost: totalMeds,
@@ -1583,7 +1617,8 @@ const SurgeryScheduler = ({
 
     // ----- Financials Calculator helper -----
     const calculateSurgeryFinancials = (surgery) => {
-        const grossRevenue = parseFloat(surgery.expected_reimbursement || 0);
+        const rawExpected = parseFloat(surgery.expected_reimbursement || 0);
+        const cosmeticFeeFallback = parseFloat(surgery.cosmetic_facility_fee || 0);
         const supplies = parseFloat(surgery.supplies_cost || 0);
         const implants = parseFloat(surgery.implants_cost || 0);
         const meds = parseFloat(surgery.medications_cost || 0);
@@ -1599,9 +1634,56 @@ const SurgeryScheduler = ({
             }
         }
 
+        // Parse persisted Full Total fallback from cpt_expenses or notes
+        let persistedFullTotal = parseFloat(surgery.cpt_expenses?._full_total || 0);
+        if (persistedFullTotal <= 0 && surgery.notes) {
+            const ftMatch = surgery.notes.match(/\[Full Total:\s*([\d.]+)\]/);
+            if (ftMatch) {
+                persistedFullTotal = parseFloat(ftMatch[1]);
+            }
+        }
+
+        // Resolve CPT gross charge & reimbursement from catalog when needed
+        let cptsArr = [];
+        if (Array.isArray(surgery.cpt_codes)) {
+            cptsArr = surgery.cpt_codes;
+        } else if (typeof surgery.cpt_codes === 'string' && surgery.cpt_codes.trim()) {
+            try {
+                const parsed = JSON.parse(surgery.cpt_codes);
+                cptsArr = Array.isArray(parsed) ? parsed.map(String) : [];
+            } catch {
+                cptsArr = surgery.cpt_codes.replace(/[[\]"']/g, '').split(',').map(s => s.trim()).filter(Boolean);
+            }
+        }
+        let grossFromCpts = 0;
+        let reimbFromCpts = 0;
+        cptsArr.forEach(code => {
+            const cpt = (cptCodes || []).find(c => String(c.code) === String(code));
+            if (cpt) {
+                grossFromCpts += parseFloat(cpt.gross_charge || 0);
+                reimbFromCpts += parseFloat(cpt.reimbursement || 0);
+            }
+        });
+
         const cost = supplies + implants + meds + labor + room + trayCost;
         const writeOff = parseFloat(surgery.write_off || 0);
-        const netRev = surgery.is_probono ? 0 : Math.max(0, grossRevenue - writeOff);
+        const grossRevenue = rawExpected > 0 ? rawExpected : (cosmeticFeeFallback > 0 ? cosmeticFeeFallback : grossFromCpts);
+
+        let netRev = 0;
+        if (!surgery.is_probono) {
+            if (persistedFullTotal > 0) {
+                netRev = persistedFullTotal;
+            } else if (writeOff > 0 && rawExpected > 0 && rawExpected <= writeOff) {
+                // rawExpected is already net contracted reimbursement while writeOff is Gross-to-Net allowance
+                netRev = grossFromCpts > writeOff ? (grossFromCpts - writeOff) : rawExpected;
+            } else if (grossRevenue > 0) {
+                netRev = Math.max(0, grossRevenue - writeOff);
+            } else if (reimbFromCpts > 0) {
+                netRev = reimbFromCpts;
+            } else {
+                netRev = Math.max(0, parseFloat(surgery.revenue || 0) - writeOff);
+            }
+        }
 
         let displayProfit = netRev;
         let fullTotal = netRev;
@@ -1796,17 +1878,14 @@ const SurgeryScheduler = ({
                                     <label style={{ fontSize: '0.78rem', fontWeight: '700', color: 'var(--color-blue)', display: 'block', marginBottom: '6px' }}>
                                         Assign Facility <span style={{ color: '#ef4444' }}>*</span>
                                     </label>
-                                    <select
-                                        className="form-input"
-                                        style={{ fontWeight: '600', width: '100%', height: '38px', background: 'var(--bg-card)' }}
+                                    <SearchableSelect
+                                        options={facilitiesList.map(f => ({ value: f.id, label: f.name }))}
                                         value={formData.facilityId || activeFacility?.id || ''}
-                                        onChange={(e) => setFormData({ ...formData, facilityId: e.target.value })}
+                                        onChange={(val) => setFormData({ ...formData, facilityId: val })}
+                                        placeholder="-- Select Facility --"
+                                        searchPlaceholder="Search facility..."
                                         required
-                                    >
-                                        {facilitiesList.map(f => (
-                                            <option key={f.id} value={f.id}>{f.name}</option>
-                                        ))}
-                                    </select>
+                                    />
                                 </div>
                             )}
                             <div className="form-row">
@@ -1823,42 +1902,60 @@ const SurgeryScheduler = ({
 
                                 <div className="form-group">
                                     <label>Select Patient</label>
-                                    <select
-                                        className="form-input"
-                                        required
+                                    <SearchableSelect
+                                        options={patients.map(p => ({
+                                            value: p.id,
+                                            label: `${p.name} (${p.mrn})`,
+                                            keywords: `${p.name || ''} ${p.mrn || ''} ${p.phone || ''}`
+                                        }))}
                                         value={formData.patientId}
-                                        onChange={(e) => setFormData({ ...formData, patientId: e.target.value })}
-                                    >
-                                        <option value="">-- Select Patient --</option>
-                                        {patients.map(p => (
-                                            <option key={p.id} value={p.id}>{p.name} ({p.mrn})</option>
-                                        ))}
-                                    </select>
+                                        onChange={(val) => setFormData({ ...formData, patientId: val })}
+                                        placeholder="-- Select Patient --"
+                                        searchPlaceholder="Search patient by name or MRN..."
+                                        emptyMessage="No matching patients found"
+                                        required
+                                        allowClear
+                                    />
                                 </div>
                             </div>
 
                             <div className="form-row">
                                 <div className="form-group">
                                     <label>Surgeon Name</label>
-                                    <select
-                                        className="form-input"
-                                        required
-                                        value={formData.doctorName}
-                                        onChange={(e) => setFormData({ ...formData, doctorName: e.target.value })}
-                                    >
-                                        <option value="">-- Select Surgeon --</option>
-                                        {selectableSurgeons.map(s => {
+                                    <SearchableSelect
+                                        options={selectableSurgeons.map(s => {
                                             const name = `Dr. ${s.lastname} ${s.firstname}`.trim();
-                                            return (
-                                                <option key={s.id} value={name}>
-                                                    {name} - {s.specialty}{s.hasBlock ? ' ★ (Block Assigned)' : ''}
-                                                </option>
-                                            );
+                                            return {
+                                                value: name,
+                                                label: `${name} - ${s.specialty}${s.hasBlock ? ' ★ (Block Assigned)' : ''}`,
+                                                keywords: `${s.firstname || ''} ${s.lastname || ''} ${s.specialty || ''}`
+                                            };
                                         })}
-                                        {selectableSurgeons.length === 0 && (
-                                            <option value="" disabled>No surgeons available for this facility</option>
-                                        )}
-                                    </select>
+                                        value={formData.doctorName}
+                                        onChange={(val) => {
+                                            const pickedSurgeon = selectableSurgeons.find(
+                                                (s) => `Dr. ${s.lastname} ${s.firstname}`.trim() === val
+                                            );
+                                            const pickedIsCosmetic = Boolean(
+                                                pickedSurgeon?.is_cosmetic_surgeon ||
+                                                pickedSurgeon?.specialty?.toLowerCase().includes('plastic') ||
+                                                pickedSurgeon?.specialty?.toLowerCase().includes('cosmetic')
+                                            );
+                                            setFormData(prev => {
+                                                const shouldDefaultCosmetic = pickedIsCosmetic && !editingSurgery && prev.selectedCptCodes.length === 0 && prev.paymentModel === 'Insurance';
+                                                return {
+                                                    ...prev,
+                                                    doctorName: val,
+                                                    ...(shouldDefaultCosmetic ? { paymentModel: 'Cosmetic_Fixed', applyFixedCosmeticFee: true } : {})
+                                                };
+                                            });
+                                        }}
+                                        placeholder="-- Select Surgeon --"
+                                        searchPlaceholder="Search surgeon by name or specialty..."
+                                        emptyMessage={selectableSurgeons.length === 0 ? 'No surgeons available for this facility' : 'No matching surgeons found'}
+                                        required
+                                        allowClear
+                                    />
                                 </div>
 
                                 <div className="form-row" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
@@ -1869,7 +1966,18 @@ const SurgeryScheduler = ({
                                             className="form-input"
                                             required
                                             value={formData.startTime}
-                                            onChange={(e) => setFormData({ ...formData, startTime: e.target.value })}
+                                            onChange={(e) => {
+                                                const nextStart = e.target.value;
+                                                setFormData(prev => ({
+                                                    ...prev,
+                                                    startTime: nextStart,
+                                                    ...(!actualTimingManuallyEdited ? {
+                                                        actualStartTime: nextStart,
+                                                        actualEndTime: computeEndTime(nextStart, prev.durationMinutes),
+                                                        actualDurationMinutes: prev.actualDurationMinutes || prev.durationMinutes
+                                                    } : {})
+                                                }));
+                                            }}
                                         />
                                     </div>
                                     <div className="form-group">
@@ -1893,7 +2001,18 @@ const SurgeryScheduler = ({
                                         className="form-input"
                                         required
                                         value={formData.durationMinutes}
-                                        onChange={(e) => setFormData({ ...formData, durationMinutes: parseInt(e.target.value) })}
+                                        onChange={(e) => {
+                                            const nextDuration = parseInt(e.target.value, 10) || 0;
+                                            setFormData(prev => ({
+                                                ...prev,
+                                                durationMinutes: nextDuration,
+                                                ...(!actualTimingManuallyEdited ? {
+                                                    actualStartTime: prev.actualStartTime || prev.startTime,
+                                                    actualDurationMinutes: nextDuration,
+                                                    actualEndTime: computeEndTime(prev.actualStartTime || prev.startTime, nextDuration)
+                                                } : {})
+                                            }));
+                                        }}
                                     >
                                         {Array.from({ length: 40 }, (_, i) => (i + 1) * 15).map(mins => {
                                             const hours = mins / 60;
@@ -2214,23 +2333,16 @@ const SurgeryScheduler = ({
                                         />
                                     </div>
                                     {availableBodyParts.length > 0 && (
-                                        <select
-                                            className="filter-select"
-                                            style={{
-                                                minWidth: '160px',
-                                                cursor: 'pointer',
-                                                backgroundColor: 'var(--bg-card, #0f172a)',
-                                                color: 'var(--text-primary, #ffffff)',
-                                                border: '1px solid var(--border-color, rgba(255, 255, 255, 0.1))'
-                                            }}
-                                            value={selectedBodyPart}
-                                            onChange={(e) => setSelectedBodyPart(e.target.value)}
-                                        >
-                                            <option value="">All Body Parts</option>
-                                            {availableBodyParts.map(p => (
-                                                <option key={p} value={p}>{p}</option>
-                                            ))}
-                                        </select>
+                                        <div style={{ minWidth: '190px' }}>
+                                            <SearchableSelect
+                                                options={availableBodyParts.map(p => ({ value: p, label: p }))}
+                                                value={selectedBodyPart}
+                                                onChange={(val) => setSelectedBodyPart(val)}
+                                                placeholder="All Body Parts"
+                                                searchPlaceholder="Search body part..."
+                                                allowClear
+                                            />
+                                        </div>
                                     )}
                                 </div>
 
@@ -2851,7 +2963,15 @@ const SurgeryScheduler = ({
                                             type="time"
                                             className="form-input"
                                             value={formData.actualStartTime}
-                                            onChange={(e) => setFormData({ ...formData, actualStartTime: e.target.value })}
+                                            onChange={(e) => {
+                                                const nextActualStart = e.target.value;
+                                                setActualTimingManuallyEdited(true);
+                                                setFormData(prev => ({
+                                                    ...prev,
+                                                    actualStartTime: nextActualStart,
+                                                    actualEndTime: computeEndTime(nextActualStart, prev.actualDurationMinutes || prev.durationMinutes)
+                                                }));
+                                            }}
                                         />
                                     </div>
                                     <div className="form-group">
@@ -2870,6 +2990,7 @@ const SurgeryScheduler = ({
                                                     duration = (eH * 60 + eM) - (sH * 60 + sM);
                                                     if (duration < 0) duration += 1440;
                                                 }
+                                                setActualTimingManuallyEdited(true);
                                                 setFormData({ ...formData, actualEndTime: end, actualDurationMinutes: duration });
                                             }}
                                         />
@@ -2881,7 +3002,15 @@ const SurgeryScheduler = ({
                                             className="form-input"
                                             placeholder="Auto-calculated"
                                             value={formData.actualDurationMinutes || ''}
-                                            onChange={(e) => setFormData({ ...formData, actualDurationMinutes: parseInt(e.target.value) || 0 })}
+                                            onChange={(e) => {
+                                                const nextActualDur = parseInt(e.target.value, 10) || 0;
+                                                setActualTimingManuallyEdited(true);
+                                                setFormData(prev => ({
+                                                    ...prev,
+                                                    actualDurationMinutes: nextActualDur,
+                                                    actualEndTime: computeEndTime(prev.actualStartTime || prev.startTime, nextActualDur)
+                                                }));
+                                            }}
                                         />
                                     </div>
                                 </div>
@@ -2900,20 +3029,20 @@ const SurgeryScheduler = ({
                                         <label style={{ fontSize: '0.78rem', fontWeight: '700', color: 'var(--text-primary)' }}>
                                             Circulating Nurse (RN)
                                         </label>
-                                        <select
-                                            className="form-input"
-                                            value={formData.circulatorStaffId || ''}
-                                            onChange={(e) => setFormData({ ...formData, circulatorStaffId: e.target.value })}
-                                        >
-                                            <option value="">Select Circulating Nurse...</option>
-                                            {staffList
+                                        <SearchableSelect
+                                            options={staffList
                                                 .filter(s => s.department === 'Operating Room RN' || s.staff_type === 'Registered_Nurse' || (s.role && s.role.includes('RN')))
-                                                .map(s => (
-                                                    <option key={s.id} value={s.id}>
-                                                        {s.firstname} {s.lastname} ({formatCredentials(s.credentials, 'RN')}) - ${s.hourly_rate || 0}/hr
-                                                    </option>
-                                                ))}
-                                        </select>
+                                                .map(s => ({
+                                                    value: s.id,
+                                                    label: `${s.firstname} ${s.lastname} (${formatCredentials(s.credentials, 'RN')}) - $${s.hourly_rate || 0}/hr`,
+                                                    keywords: `${s.firstname || ''} ${s.lastname || ''} ${s.department || ''}`
+                                                }))}
+                                            value={formData.circulatorStaffId || ''}
+                                            onChange={(val) => setFormData({ ...formData, circulatorStaffId: val })}
+                                            placeholder="Select Circulating Nurse..."
+                                            searchPlaceholder="Search RN by name..."
+                                            allowClear
+                                        />
                                     </div>
 
                                     {/* Primary Scrub Tech / Scrub Nurse */}
@@ -2921,20 +3050,20 @@ const SurgeryScheduler = ({
                                         <label style={{ fontSize: '0.78rem', fontWeight: '700', color: 'var(--text-primary)' }}>
                                             Scrub Nurse / Scrub Tech
                                         </label>
-                                        <select
-                                            className="form-input"
-                                            value={formData.scrubStaffId || ''}
-                                            onChange={(e) => setFormData({ ...formData, scrubStaffId: e.target.value })}
-                                        >
-                                            <option value="">Select Scrub Provider...</option>
-                                            {staffList
+                                        <SearchableSelect
+                                            options={staffList
                                                 .filter(s => s.department === 'Scrub Tech' || s.staff_type === 'Surgical_Technologist' || s.department === 'Operating Room RN')
-                                                .map(s => (
-                                                    <option key={s.id} value={s.id}>
-                                                        {s.firstname} {s.lastname} ({s.department}) - ${s.hourly_rate || 0}/hr
-                                                    </option>
-                                                ))}
-                                        </select>
+                                                .map(s => ({
+                                                    value: s.id,
+                                                    label: `${s.firstname} ${s.lastname} (${s.department}) - $${s.hourly_rate || 0}/hr`,
+                                                    keywords: `${s.firstname || ''} ${s.lastname || ''} ${s.department || ''}`
+                                                }))}
+                                            value={formData.scrubStaffId || ''}
+                                            onChange={(val) => setFormData({ ...formData, scrubStaffId: val })}
+                                            placeholder="Select Scrub Provider..."
+                                            searchPlaceholder="Search scrub staff by name..."
+                                            allowClear
+                                        />
                                     </div>
                                 </div>
 
@@ -2944,20 +3073,20 @@ const SurgeryScheduler = ({
                                         <label style={{ fontSize: '0.78rem', fontWeight: '700', color: 'var(--text-primary)' }}>
                                             Anesthesia Provider (MD / CRNA)
                                         </label>
-                                        <select
-                                            className="form-input"
-                                            value={formData.anesthesiaStaffId || ''}
-                                            onChange={(e) => setFormData({ ...formData, anesthesiaStaffId: e.target.value })}
-                                        >
-                                            <option value="">Select Anesthesiologist / CRNA...</option>
-                                            {staffList
+                                        <SearchableSelect
+                                            options={staffList
                                                 .filter(s => s.department === 'Anesthesia' || s.staff_type === 'Physician_Anesthesiologist' || s.staff_type === 'CRNA' || (s.role && s.role.toLowerCase().includes('anesthes')) || (s.role && s.role.toLowerCase().includes('crna')))
-                                                .map(s => (
-                                                    <option key={s.id} value={s.id}>
-                                                        {s.firstname} {s.lastname} ({formatCredentials(s.credentials, 'MD')})
-                                                    </option>
-                                                ))}
-                                        </select>
+                                                .map(s => ({
+                                                    value: s.id,
+                                                    label: `${s.firstname} ${s.lastname} (${formatCredentials(s.credentials, 'MD')})`,
+                                                    keywords: `${s.firstname || ''} ${s.lastname || ''} ${s.role || ''}`
+                                                }))}
+                                            value={formData.anesthesiaStaffId || ''}
+                                            onChange={(val) => setFormData({ ...formData, anesthesiaStaffId: val })}
+                                            placeholder="Select Anesthesiologist / CRNA..."
+                                            searchPlaceholder="Search anesthesia provider..."
+                                            allowClear
+                                        />
                                     </div>
 
                                     {/* ASA Physical Status */}
@@ -3110,22 +3239,29 @@ const SurgeryScheduler = ({
                             </div>
 
                             {/* Financial Projection Box */}
-                            {(formData.selectedCptCodes.length > 0 || formData.applyFixedCosmeticFee || formData.isProbono) && (
+                            {(formData.selectedCptCodes.length > 0 || formData.applyFixedCosmeticFee || formData.paymentModel === 'Cosmetic_Fixed' || formData.paymentModel === 'Self_Pay' || (isCosmeticSurgeon && parseFloat(formData.cosmeticFacilityFee || 0) > 0) || formData.isProbono) && (() => {
+                                const useCosmeticSummary = Boolean(
+                                    formData.applyFixedCosmeticFee ||
+                                    formData.paymentModel === 'Cosmetic_Fixed' ||
+                                    (formData.paymentModel === 'Self_Pay' && parseFloat(formData.cosmeticFacilityFee || 0) > 0) ||
+                                    (isCosmeticSurgeon && formData.selectedCptCodes.length === 0 && parseFloat(formData.cosmeticFacilityFee || 0) > 0)
+                                );
+                                return (
                                 <div style={{
                                     marginTop: '24px',
                                     padding: '20px',
                                     borderRadius: '12px',
-                                    background: formData.isProbono ? '#fdf2f8' : (formData.applyFixedCosmeticFee ? '#eff6ff' : 'rgba(16, 185, 129, 0.05)'),
-                                    border: `2px solid ${formData.isProbono ? '#db2777' : (formData.applyFixedCosmeticFee ? '#3b82f6' : 'var(--success-color)')}`,
+                                    background: formData.isProbono ? '#fdf2f8' : (useCosmeticSummary ? '#eff6ff' : 'rgba(16, 185, 129, 0.05)'),
+                                    border: `2px solid ${formData.isProbono ? '#db2777' : (useCosmeticSummary ? '#3b82f6' : 'var(--success-color)')}`,
                                     position: 'relative'
                                 }}>
                                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '20px' }}>
                                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                            {!formData.applyFixedCosmeticFee && !formData.isProbono && (
+                                            {!useCosmeticSummary && !formData.isProbono && (
                                                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--success-color)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 3v18h18" /><path d="M18 17V9" /><path d="M13 17V5" /><path d="M8 17v-3" /></svg>
                                             )}
-                                            <h3 style={{ margin: 0, fontSize: '1.1rem', color: formData.isProbono ? '#9d174d' : (formData.applyFixedCosmeticFee ? '#1e40af' : 'var(--text-color)'), fontWeight: '700' }}>
-                                                {formData.isProbono ? '💗 Pro-Bono Case Summary' : (formData.applyFixedCosmeticFee ? '💰 Cosmetic Fee Breakdown' : 'Financial Projection')}
+                                            <h3 style={{ margin: 0, fontSize: '1.1rem', color: formData.isProbono ? '#9d174d' : (useCosmeticSummary ? '#1e40af' : 'var(--text-color)'), fontWeight: '700' }}>
+                                                {formData.isProbono ? '💗 Pro-Bono Case Summary' : (useCosmeticSummary ? '💰 Cosmetic Fee Breakdown' : 'Financial Projection')}
                                             </h3>
                                         </div>
                                         <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
@@ -3193,8 +3329,8 @@ const SurgeryScheduler = ({
 
                                     {(() => {
                                         let revenue = 0;
-                                        if (formData.applyFixedCosmeticFee) {
-                                            revenue = formData.cosmeticFacilityFee;
+                                        if (useCosmeticSummary) {
+                                            revenue = parseFloat(formData.cosmeticFacilityFee || 0);
                                         } else {
                                             formData.selectedCptCodes.forEach(code => {
                                                 const cpt = cptCodes.find(c => String(c.code) === String(code));
@@ -3229,13 +3365,13 @@ const SurgeryScheduler = ({
 
                                         return (
                                             <>
-                                                {formData.applyFixedCosmeticFee ? (
+                                                {useCosmeticSummary ? (
                                                     <div style={{ marginBottom: '16px', fontSize: '0.9rem', color: '#1e40af', backgroundColor: '#dbeafe', padding: '12px', borderRadius: '6px', borderLeft: '4px solid #3b82f6' }}>
                                                         <strong>Note:</strong> When enabled, the surgery will be billed as a flat-rate cosmetic case based on duration, ignoring CPT reimbursements for facility revenue.
                                                     </div>
                                                 ) : null}
                                                 {(() => {
-                                                    const isLightBg = formData.isProbono || formData.applyFixedCosmeticFee;
+                                                    const isLightBg = formData.isProbono || useCosmeticSummary;
                                                     const labelColor = isLightBg ? '#475569' : 'var(--text-secondary)';
                                                     const valGreen = isLightBg ? '#166534' : 'var(--color-green)';
                                                     const valRed = isLightBg ? '#991b1b' : 'var(--color-red)';
@@ -3244,7 +3380,7 @@ const SurgeryScheduler = ({
                                                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '20px', marginBottom: '20px' }}>
                                                             <div>
                                                                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '12px', fontSize: '0.85rem' }}>
-                                                                    <span style={{ color: labelColor }}>{formData.applyFixedCosmeticFee ? 'Facility Fee:' : 'Rev (CPT+Fee):'}</span>
+                                                                    <span style={{ color: labelColor }}>{useCosmeticSummary ? 'Facility Fee:' : 'Rev (CPT+Fee):'}</span>
                                                                     <span style={{ fontWeight: 'bold', color: valGreen }}>{formatCurrency(revenue)}</span>
                                                                 </div>
                                                                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
@@ -3290,18 +3426,18 @@ const SurgeryScheduler = ({
 
                                                 <div style={{ borderTop: '1px solid rgba(255,255,255,0.1)', margin: '16px 0', paddingTop: '16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                                     <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                                                        <span style={{ fontWeight: 'bold', fontSize: '0.9rem', color: formData.applyFixedCosmeticFee ? '#1e40af' : 'inherit' }}>
-                                                            {formData.applyFixedCosmeticFee ? 'Total Fees Paid by User:' : 'Full Total:'}
+                                                        <span style={{ fontWeight: 'bold', fontSize: '0.9rem', color: useCosmeticSummary ? '#1e40af' : 'inherit' }}>
+                                                            {useCosmeticSummary ? 'Total Fees Paid by User:' : 'Full Total:'}
                                                         </span>
                                                         {(() => {
                                                             let patientBillTotal = 0;
                                                             if (!formData.isProbono) {
-                                                                patientBillTotal = formData.applyFixedCosmeticFee ?
-                                                                    (formData.cosmeticFacilityFee + room + labor + calculatedStaffFee + supplies - writeOff) :
+                                                                patientBillTotal = useCosmeticSummary ?
+                                                                    (parseFloat(formData.cosmeticFacilityFee || 0) + room + labor + calculatedStaffFee + supplies - writeOff) :
                                                                     (revenue + internalCost - writeOff);
                                                             }
                                                             return (
-                                                                <span style={{ fontWeight: 'bold', fontSize: '1.2rem', color: formData.applyFixedCosmeticFee ? '#1d4ed8' : (patientBillTotal >= 0 ? 'var(--success-color)' : 'var(--danger-color)') }}>
+                                                                <span style={{ fontWeight: 'bold', fontSize: '1.2rem', color: useCosmeticSummary ? '#1d4ed8' : (patientBillTotal >= 0 ? 'var(--success-color)' : 'var(--danger-color)') }}>
                                                                     {formatCurrency(patientBillTotal)}
                                                                 </span>
                                                             );
@@ -3312,7 +3448,8 @@ const SurgeryScheduler = ({
                                         );
                                     })()}
                                 </div>
-                            )}
+                                );
+                            })()}
 
                             <div className="modal-actions" style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '24px' }}>
                                 <button type="button" className="btn-cancel" onClick={handleCancelEdit}>Cancel</button>

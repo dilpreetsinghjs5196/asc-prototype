@@ -1,0 +1,194 @@
+.searchable-select-wrapper {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+
+.searchable-select-native-guard {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+  border: none;
+  padding: 0;
+}
+
+.searchable-select-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+  cursor: pointer;
+  min-height: 38px;
+  background-color: var(--bg-card, #ffffff);
+  color: var(--text-primary, #0f172a);
+}
+
+.searchable-select-wrapper.is-disabled .searchable-select-trigger {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.searchable-select-value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.searchable-select-value.is-placeholder {
+  color: var(--text-muted, #64748b);
+}
+
+.searchable-select-icons {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  color: var(--text-secondary, #64748b);
+}
+
+.searchable-select-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.searchable-select-clear:hover {
+  background-color: rgba(148, 163, 184, 0.2);
+}
+
+.searchable-select-chevron {
+  transition: transform 0.15s ease;
+}
+
+.searchable-select-chevron.rotated {
+  transform: rotate(180deg);
+}
+
+.searchable-select-popover {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  min-width: 240px;
+  z-index: 1200;
+  background-color: var(--bg-card, #ffffff);
+  border: 1px solid var(--border-color, #cbd5e1);
+  border-radius: 10px;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.18);
+  overflow: hidden;
+}
+
+.searchable-select-search-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border-color, #e2e8f0);
+  background-color: var(--bg-main, #f8fafc);
+}
+
+.searchable-select-search-icon {
+  color: var(--text-muted, #64748b);
+  flex-shrink: 0;
+}
+
+.searchable-select-search-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 0.84rem;
+  color: var(--text-primary, #0f172a);
+}
+
+.searchable-select-clear-query {
+  border: none;
+  background: transparent;
+  color: var(--text-muted, #64748b);
+  cursor: pointer;
+  display: inline-flex;
+  padding: 2px;
+}
+
+.searchable-select-list {
+  max-height: 250px;
+  overflow-y: auto;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.searchable-select-option {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-primary, #0f172a);
+  font-size: 0.84rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.searchable-select-option:hover,
+.searchable-select-option.is-highlighted {
+  background-color: rgba(14, 165, 233, 0.12);
+}
+
+.searchable-select-option.is-selected {
+  background-color: #0284c7;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.searchable-select-option-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.searchable-select-empty {
+  padding: 16px 12px;
+  text-align: center;
+  font-size: 0.8rem;
+  color: var(--text-muted, #64748b);
+}
+
+/* Dark theme overrides */
+[data-theme="dark"] .searchable-select-trigger,
+[data-theme="dark"] .searchable-select-popover {
+  background-color: #1e293b;
+  border-color: #334155;
+  color: #f8fafc;
+}
+
+[data-theme="dark"] .searchable-select-search-box {
+  background-color: #0f172a;
+  border-bottom-color: #334155;
+}
+
+[data-theme="dark"] .searchable-select-search-input,
+[data-theme="dark"] .searchable-select-option {
+  color: #f8fafc;
+}
+
+[data-theme="dark"] .searchable-select-option:hover,
+[data-theme="dark"] .searchable-select-option.is-highlighted {
+  background-color: rgba(56, 189, 248, 0.18);
+}
