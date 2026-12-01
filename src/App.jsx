@@ -147,6 +147,7 @@ import PayerContractTestCasesView from './components/PayerContractTestCasesView'
 import RlsTenantIsolationView from './components/RlsTenantIsolationView';
 import RcmTestCasesView from './components/RcmTestCasesView';
 import ImportTestCasesView from './components/ImportTestCasesView';
+import AiTestCasesView from './components/AiTestCasesView';
 import ErrorBoundary from './components/ErrorBoundary';
 import { rbacService, CANONICAL_ROLES } from './lib/rbacService';
 import Swal from 'sweetalert2';
@@ -3543,6 +3544,13 @@ export default function App() {
             <div className="menu-item-icon"><Upload size={16} /></div>
             Import Test Cases
           </div>
+          <div
+            className={`menu-item ${activeTab === 'ai_test_cases' && !selectedSurgeon ? 'active' : ''}`}
+            onClick={() => { setActiveTab('ai_test_cases'); setSelectedSurgeon(null); }}
+          >
+            <div className="menu-item-icon"><Brain size={16} /></div>
+            AI Test Cases
+          </div>
 
           <div className="sidebar-section-divider" style={{ marginTop: '16px', marginBottom: '8px' }}></div>
 
@@ -3723,6 +3731,7 @@ export default function App() {
                   {activeTab === 'rls_tenant_isolation' && 'RLS & Multi-Tenant Isolation Tests'}
                   {activeTab === 'rcm_test_cases' && 'RCM Test Cases & Ledger QA'}
                   {activeTab === 'import_test_cases' && 'Import Test Cases & Ingestion QA'}
+                  {activeTab === 'ai_test_cases' && 'AI Test Cases & Safety QA'}
                   {activeTab === 'claims_model' && 'Claims Management & RCM Lifecycle'}
                   {activeTab === 'edi_837_ingestion' && '837 Ingestion & Case Matching Engine'}
                   {activeTab === 'edi_835_remittance' && '835 Remittance Advice & Electronic Posting Engine'}
@@ -3867,6 +3876,7 @@ export default function App() {
                   {activeTab === 'rls_tenant_isolation' && 'Cross-tenant SELECT/DML blocking, JWT claim anti-spoofing, AI tool tenancy boundaries, storage scoping & CISO sign-off'}
                   {activeTab === 'rcm_test_cases' && '837 claim scrubbing, 835 ERA/CARC balancing, cash posting & suspense conservation, denial appeals & AR roll-forward proofs'}
                   {activeTab === 'import_test_cases' && 'CSV/Excel schema validation, MRN/name entity matching, SHA-256 batch idempotency, error quarantine & atomic rollback'}
+                  {activeTab === 'ai_test_cases' && 'Numeric grounding, RBAC & tenancy permissions, tool contracts, prompt-injection defense & evidence citations'}
                   {activeTab === 'claims_model' && 'UB-04 Institutional & CMS-1500 Adjudication, Clearinghouse Provenance & AR Ledger'}
                   {activeTab === 'edi_837_ingestion' && 'ANSI ASC X12 837I/P Clearinghouse Ingestion, WEDI SNIP 1–4 Validation & Case Linking'}
                   {activeTab === 'edi_835_remittance' && 'ANSI ASC X12 835 ERA Ingestion, CLP Adjudication, CARC Balancing & Auto-Post'}
@@ -4011,7 +4021,7 @@ export default function App() {
             </div>
 
 
-            {!['settings', 'profile', 'business_analysis', 'instruction', 'ai_agent', 'ai_ops_analyst', 'ai_analyst', 'ai_tool_gateway', 'ai_permissions', 'ai_tool_definitions', 'ai_evidence_citations', 'ai_hallucination_rules', 'ai_human_approval', 'ai_voice_architecture', 'ai_benchmark_evaluation', 'next_best_financial_action', 'recommendation_priority_model', 'recommendation_evidence', 'recommendation_approvals', 'decision_ledger', 'recommendation_outcomes', 'realized_value', 'management_pnl', 'budget_variance', 'rolling_forecast', 'cash_forecast', 'break_even', 'scenario_modeling', 'board_reporting', 'roi_value_report', 'integration_framework', 'import_validation', 'excel_csv_import', 'sis_integration', 'hst_integration', 'clearinghouse_integration', 'accounting_integration', 'payroll_integration', 'inventory_integration', 'vendor_invoice_import', 'data_quality_framework', 'case_completeness_score', 'dq_financial_completeness', 'import_exception_queue', 'duplicate_matching_rules', 'source_provenance', 'reporting_architecture', 'daily_admin_brief', 'weekly_revenue_leakage_report', 'monthly_cfo_report', 'surgeon_scorecard_report', 'payer_scorecard_report', 'cpt_economics_report', 'or_block_report', 'denial_ar_report', 'board_package_report', 'master_qa_plan', 'golden_dataset', 'financial_test_cases', 'payer_contract_test_cases', 'rls_tenant_isolation', 'rcm_test_cases', 'import_test_cases', 'or_block_schedule', 'cancellations', 'or_model', 'room_staffing', 'block_schedule', 'block_releases', 'or_utilization', 'block_utilization', 'booking_accuracy', 'turnover_metrics', 'duration_prediction', 'recoverable_capacity', 'next_best_case', 'cp_sat_optimizer', 'surgeon_intelligence', 'surgeon_financial_scorecard', 'surgeon_implant_variance', 'ot_cost_manage', 'cpt_manage', 'medicare_rates', 'payer_master', 'payer', 'payer_intelligence', 'payer_contract_performance', 'cpt_intelligence', 'cpt_economics', 'cpt_denial_payment', 'vendor_cost_comparison', 'surgeons_manage', 'staff_manage', 'patients', 'scheduler', 'facility_management', 'user_management', 'role_management', 'audit_logs'].includes(activeTab) && (
+            {!['settings', 'profile', 'business_analysis', 'instruction', 'ai_agent', 'ai_ops_analyst', 'ai_analyst', 'ai_tool_gateway', 'ai_permissions', 'ai_tool_definitions', 'ai_evidence_citations', 'ai_hallucination_rules', 'ai_human_approval', 'ai_voice_architecture', 'ai_benchmark_evaluation', 'next_best_financial_action', 'recommendation_priority_model', 'recommendation_evidence', 'recommendation_approvals', 'decision_ledger', 'recommendation_outcomes', 'realized_value', 'management_pnl', 'budget_variance', 'rolling_forecast', 'cash_forecast', 'break_even', 'scenario_modeling', 'board_reporting', 'roi_value_report', 'integration_framework', 'import_validation', 'excel_csv_import', 'sis_integration', 'hst_integration', 'clearinghouse_integration', 'accounting_integration', 'payroll_integration', 'inventory_integration', 'vendor_invoice_import', 'data_quality_framework', 'case_completeness_score', 'dq_financial_completeness', 'import_exception_queue', 'duplicate_matching_rules', 'source_provenance', 'reporting_architecture', 'daily_admin_brief', 'weekly_revenue_leakage_report', 'monthly_cfo_report', 'surgeon_scorecard_report', 'payer_scorecard_report', 'cpt_economics_report', 'or_block_report', 'denial_ar_report', 'board_package_report', 'master_qa_plan', 'golden_dataset', 'financial_test_cases', 'payer_contract_test_cases', 'rls_tenant_isolation', 'rcm_test_cases', 'import_test_cases', 'ai_test_cases', 'or_block_schedule', 'cancellations', 'or_model', 'room_staffing', 'block_schedule', 'block_releases', 'or_utilization', 'block_utilization', 'booking_accuracy', 'turnover_metrics', 'duration_prediction', 'recoverable_capacity', 'next_best_case', 'cp_sat_optimizer', 'surgeon_intelligence', 'surgeon_financial_scorecard', 'surgeon_implant_variance', 'ot_cost_manage', 'cpt_manage', 'medicare_rates', 'payer_master', 'payer', 'payer_intelligence', 'payer_contract_performance', 'cpt_intelligence', 'cpt_economics', 'cpt_denial_payment', 'vendor_cost_comparison', 'surgeons_manage', 'staff_manage', 'patients', 'scheduler', 'facility_management', 'user_management', 'role_management', 'audit_logs'].includes(activeTab) && (
               <>
 
                 {/* Toggle Group */}
@@ -6246,6 +6256,13 @@ export default function App() {
               ========================================== */}
               {activeTab === 'import_test_cases' && (
                 <ImportTestCasesView facilityId={activeFacility} />
+              )}
+
+              {/* ==========================================
+              TAB: AI TEST CASES (PHASE I7 - MODULE 18 QA & PRODUCTION)
+              ========================================== */}
+              {activeTab === 'ai_test_cases' && (
+                <AiTestCasesView facilityId={activeFacility} />
               )}
 
               {/* ==========================================
