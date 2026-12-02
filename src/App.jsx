@@ -151,6 +151,16 @@ import AiTestCasesView from './components/AiTestCasesView';
 import SchedulingOptimizerTestsView from './components/SchedulingOptimizerTestsView';
 import PerformanceTestPlanView from './components/PerformanceTestPlanView';
 import UatPlanView from './components/UatPlanView';
+import SecurityTestPlanView from './components/SecurityTestPlanView';
+import ReleaseChecklistView from './components/ReleaseChecklistView';
+import CustomerOnboardingView from './components/CustomerOnboardingView';
+import FacilityConfigurationView from './components/FacilityConfigurationView';
+import DataMigrationChecklistView from './components/DataMigrationChecklistView';
+import UserRoleSetupView from './components/UserRoleSetupView';
+import SupportIncidentView from './components/SupportIncidentView';
+import BackupDisasterRecoveryView from './components/BackupDisasterRecoveryView';
+import ChangeManagementView from './components/ChangeManagementView';
+import CustomerSuccessRoiView from './components/CustomerSuccessRoiView';
 import ErrorBoundary from './components/ErrorBoundary';
 import { rbacService, CANONICAL_ROLES } from './lib/rbacService';
 import Swal from 'sweetalert2';
@@ -189,6 +199,7 @@ import {
   Users,
   Shield,
   ShieldCheck,
+  ClipboardCheck,
   Lock,
   ShieldAlert,
   CalendarDays,
@@ -3575,6 +3586,78 @@ export default function App() {
             <div className="menu-item-icon"><FileCheck2 size={16} /></div>
             UAT Plan
           </div>
+          <div
+            className={`menu-item ${activeTab === 'security_test_plan' && !selectedSurgeon ? 'active' : ''}`}
+            onClick={() => { setActiveTab('security_test_plan'); setSelectedSurgeon(null); }}
+          >
+            <div className="menu-item-icon"><ShieldAlert size={16} /></div>
+            Security Test Plan
+          </div>
+          <div
+            className={`menu-item ${activeTab === 'release_checklist' && !selectedSurgeon ? 'active' : ''}`}
+            onClick={() => { setActiveTab('release_checklist'); setSelectedSurgeon(null); }}
+          >
+            <div className="menu-item-icon"><Award size={16} /></div>
+            Release Checklist
+          </div>
+
+          <div className="sidebar-section-label">OPERATIONS (PHASE 19)</div>
+          <div
+            className={`menu-item ${activeTab === 'customer_onboarding' && !selectedSurgeon ? 'active' : ''}`}
+            onClick={() => { setActiveTab('customer_onboarding'); setSelectedSurgeon(null); }}
+          >
+            <div className="menu-item-icon"><ClipboardList size={16} /></div>
+            Customer Onboarding
+          </div>
+          <div
+            className={`menu-item ${activeTab === 'facility_configuration' && !selectedSurgeon ? 'active' : ''}`}
+            onClick={() => { setActiveTab('facility_configuration'); setSelectedSurgeon(null); }}
+          >
+            <div className="menu-item-icon"><Building2 size={16} /></div>
+            Facility Config (J1)
+          </div>
+          <div
+            className={`menu-item ${activeTab === 'data_migration_checklist' && !selectedSurgeon ? 'active' : ''}`}
+            onClick={() => { setActiveTab('data_migration_checklist'); setSelectedSurgeon(null); }}
+          >
+            <div className="menu-item-icon"><ArrowRightLeft size={16} /></div>
+            Data Migration (J2)
+          </div>
+          <div
+            className={`menu-item ${activeTab === 'user_and_role_setup' && !selectedSurgeon ? 'active' : ''}`}
+            onClick={() => { setActiveTab('user_and_role_setup'); setSelectedSurgeon(null); }}
+          >
+            <div className="menu-item-icon"><Users size={16} /></div>
+            User &amp; Role Setup (J3)
+          </div>
+          <div
+            className={`menu-item ${activeTab === 'support_incident_process' && !selectedSurgeon ? 'active' : ''}`}
+            onClick={() => { setActiveTab('support_incident_process'); setSelectedSurgeon(null); }}
+          >
+            <div className="menu-item-icon"><History size={16} /></div>
+            Support &amp; Incidents (J4)
+          </div>
+          <div
+            className={`menu-item ${activeTab === 'backup_disaster_recovery' && !selectedSurgeon ? 'active' : ''}`}
+            onClick={() => { setActiveTab('backup_disaster_recovery'); setSelectedSurgeon(null); }}
+          >
+            <div className="menu-item-icon"><ShieldCheck size={16} /></div>
+            Backup &amp; DR (J5)
+          </div>
+          <div
+            className={`menu-item ${activeTab === 'change_management' && !selectedSurgeon ? 'active' : ''}`}
+            onClick={() => { setActiveTab('change_management'); setSelectedSurgeon(null); }}
+          >
+            <div className="menu-item-icon"><ClipboardCheck size={16} /></div>
+            Change Management (J6)
+          </div>
+          <div
+            className={`menu-item ${activeTab === 'customer_success_roi' && !selectedSurgeon ? 'active' : ''}`}
+            onClick={() => { setActiveTab('customer_success_roi'); setSelectedSurgeon(null); }}
+          >
+            <div className="menu-item-icon"><TrendingUp size={16} /></div>
+            Customer Success &amp; ROI (J7)
+          </div>
 
           <div className="sidebar-section-divider" style={{ marginTop: '16px', marginBottom: '8px' }}></div>
 
@@ -3759,6 +3842,16 @@ export default function App() {
                   {activeTab === 'scheduling_optimizer_tests' && 'Scheduling Optimizer Tests & CP-SAT QA'}
               {activeTab === 'performance_test_plan' && 'Performance Test Plan & Scalability QA'}
               {activeTab === 'uat_plan' && 'UAT Plan & Multi-Persona Go-Live Sign-Off'}
+              {activeTab === 'security_test_plan' && 'Security Test Plan, Pentest & Remediation SLA'}
+              {activeTab === 'release_checklist' && 'Production Release Checklist & Go-Live Gate'}
+              {activeTab === 'customer_onboarding' && 'Customer Onboarding Workflow & Milestones'}
+              {activeTab === 'facility_configuration' && 'Facility Configuration & Financial Assumptions'}
+              {activeTab === 'data_migration_checklist' && 'Data Migration & Reconciliation Checklist'}
+              {activeTab === 'user_and_role_setup' && 'User Invitation, Role Assignment & Access Review'}
+              {activeTab === 'support_incident_process' && 'Support Triage, Escalation & Incident Process'}
+              {activeTab === 'backup_disaster_recovery' && 'Backup, Recovery, RPO/RTO & DR Testing'}
+              {activeTab === 'change_management' && 'Change Control, Communication, Training & Release Notes'}
+              {activeTab === 'customer_success_roi' && 'Customer Value Validation, Adoption & ROI Tracking'}
                   {activeTab === 'claims_model' && 'Claims Management & RCM Lifecycle'}
                   {activeTab === 'edi_837_ingestion' && '837 Ingestion & Case Matching Engine'}
                   {activeTab === 'edi_835_remittance' && '835 Remittance Advice & Electronic Posting Engine'}
@@ -3907,6 +4000,16 @@ export default function App() {
                   {activeTab === 'scheduling_optimizer_tests' && 'OR room disjointness, surgeon no-overlap, turnover buffers, overtime horizon limits & NOI objective uplift'}
               {activeTab === 'performance_test_plan' && 'Load, p95/p99 latency SLAs, throughput, data-volume scaling, solver latency & soak memory stability'}
               {activeTab === 'uat_plan' && 'End-to-end UAT across Admin, Scheduler, Billing, Coder, Finance, Clinical & Surgeon personas'}
+              {activeTab === 'security_test_plan' && 'SAST secret scanning, DAST OWASP probes, dependency CVE audits, pentest & remediation SLA'}
+              {activeTab === 'release_checklist' && 'Build/lint/tests, migrations/RLS, Phase 18 sign-offs, rollback drill & production go-live gate'}
+              {activeTab === 'customer_onboarding' && '30-day ASC go-live playbook: BAA, connectors, master data, parallel run & CSM handoff'}
+              {activeTab === 'facility_configuration' && 'Facility identity, financial assumptions, OR master, users/RBAC, payers & vendors'}
+              {activeTab === 'data_migration_checklist' && 'Row-count parity, 837/835 & A/R financial tie-out (<= $0.01), FK integrity & cutover'}
+              {activeTab === 'user_and_role_setup' && 'Least-privilege RBAC provisioning, Segregation of Duties (SoD), MFA & access review'}
+              {activeTab === 'support_incident_process' && 'SEV1-SEV4 triage SLAs, L1->L3 on-call escalation, containment & postmortem RCA'}
+              {activeTab === 'backup_disaster_recovery' && 'Encrypted PITR backups, cross-region replication, RPO/RTO SLAs & quarterly DR drills'}
+              {activeTab === 'change_management' && 'CAB risk classification, 48h stakeholder notice, role-based training >= 95% & release notes'}
+              {activeTab === 'customer_success_roi' && 'Realized financial value attribution, seat adoption >= 80%, ROI multiple & QBR health'}
                   {activeTab === 'claims_model' && 'UB-04 Institutional & CMS-1500 Adjudication, Clearinghouse Provenance & AR Ledger'}
                   {activeTab === 'edi_837_ingestion' && 'ANSI ASC X12 837I/P Clearinghouse Ingestion, WEDI SNIP 1–4 Validation & Case Linking'}
                   {activeTab === 'edi_835_remittance' && 'ANSI ASC X12 835 ERA Ingestion, CLP Adjudication, CARC Balancing & Auto-Post'}
@@ -4051,7 +4154,7 @@ export default function App() {
             </div>
 
 
-            {!['settings', 'profile', 'business_analysis', 'instruction', 'ai_agent', 'ai_ops_analyst', 'ai_analyst', 'ai_tool_gateway', 'ai_permissions', 'ai_tool_definitions', 'ai_evidence_citations', 'ai_hallucination_rules', 'ai_human_approval', 'ai_voice_architecture', 'ai_benchmark_evaluation', 'next_best_financial_action', 'recommendation_priority_model', 'recommendation_evidence', 'recommendation_approvals', 'decision_ledger', 'recommendation_outcomes', 'realized_value', 'management_pnl', 'budget_variance', 'rolling_forecast', 'cash_forecast', 'break_even', 'scenario_modeling', 'board_reporting', 'roi_value_report', 'integration_framework', 'import_validation', 'excel_csv_import', 'sis_integration', 'hst_integration', 'clearinghouse_integration', 'accounting_integration', 'payroll_integration', 'inventory_integration', 'vendor_invoice_import', 'data_quality_framework', 'case_completeness_score', 'dq_financial_completeness', 'import_exception_queue', 'duplicate_matching_rules', 'source_provenance', 'reporting_architecture', 'daily_admin_brief', 'weekly_revenue_leakage_report', 'monthly_cfo_report', 'surgeon_scorecard_report', 'payer_scorecard_report', 'cpt_economics_report', 'or_block_report', 'denial_ar_report', 'board_package_report', 'master_qa_plan', 'golden_dataset', 'financial_test_cases', 'payer_contract_test_cases', 'rls_tenant_isolation', 'rcm_test_cases', 'import_test_cases', 'ai_test_cases', 'scheduling_optimizer_tests', 'performance_test_plan', 'uat_plan', 'or_block_schedule', 'cancellations', 'or_model', 'room_staffing', 'block_schedule', 'block_releases', 'or_utilization', 'block_utilization', 'booking_accuracy', 'turnover_metrics', 'duration_prediction', 'recoverable_capacity', 'next_best_case', 'cp_sat_optimizer', 'surgeon_intelligence', 'surgeon_financial_scorecard', 'surgeon_implant_variance', 'ot_cost_manage', 'cpt_manage', 'medicare_rates', 'payer_master', 'payer', 'payer_intelligence', 'payer_contract_performance', 'cpt_intelligence', 'cpt_economics', 'cpt_denial_payment', 'vendor_cost_comparison', 'surgeons_manage', 'staff_manage', 'patients', 'scheduler', 'facility_management', 'user_management', 'role_management', 'audit_logs'].includes(activeTab) && (
+            {!['settings', 'profile', 'business_analysis', 'instruction', 'ai_agent', 'ai_ops_analyst', 'ai_analyst', 'ai_tool_gateway', 'ai_permissions', 'ai_tool_definitions', 'ai_evidence_citations', 'ai_hallucination_rules', 'ai_human_approval', 'ai_voice_architecture', 'ai_benchmark_evaluation', 'next_best_financial_action', 'recommendation_priority_model', 'recommendation_evidence', 'recommendation_approvals', 'decision_ledger', 'recommendation_outcomes', 'realized_value', 'management_pnl', 'budget_variance', 'rolling_forecast', 'cash_forecast', 'break_even', 'scenario_modeling', 'board_reporting', 'roi_value_report', 'integration_framework', 'import_validation', 'excel_csv_import', 'sis_integration', 'hst_integration', 'clearinghouse_integration', 'accounting_integration', 'payroll_integration', 'inventory_integration', 'vendor_invoice_import', 'data_quality_framework', 'case_completeness_score', 'dq_financial_completeness', 'import_exception_queue', 'duplicate_matching_rules', 'source_provenance', 'reporting_architecture', 'daily_admin_brief', 'weekly_revenue_leakage_report', 'monthly_cfo_report', 'surgeon_scorecard_report', 'payer_scorecard_report', 'cpt_economics_report', 'or_block_report', 'denial_ar_report', 'board_package_report', 'master_qa_plan', 'golden_dataset', 'financial_test_cases', 'payer_contract_test_cases', 'rls_tenant_isolation', 'rcm_test_cases', 'import_test_cases', 'ai_test_cases', 'scheduling_optimizer_tests', 'performance_test_plan', 'uat_plan', 'security_test_plan', 'release_checklist', 'customer_onboarding', 'facility_configuration', 'data_migration_checklist', 'user_and_role_setup', 'support_incident_process', 'backup_disaster_recovery', 'change_management', 'customer_success_roi', 'or_block_schedule', 'cancellations', 'or_model', 'room_staffing', 'block_schedule', 'block_releases', 'or_utilization', 'block_utilization', 'booking_accuracy', 'turnover_metrics', 'duration_prediction', 'recoverable_capacity', 'next_best_case', 'cp_sat_optimizer', 'surgeon_intelligence', 'surgeon_financial_scorecard', 'surgeon_implant_variance', 'ot_cost_manage', 'cpt_manage', 'medicare_rates', 'payer_master', 'payer', 'payer_intelligence', 'payer_contract_performance', 'cpt_intelligence', 'cpt_economics', 'cpt_denial_payment', 'vendor_cost_comparison', 'surgeons_manage', 'staff_manage', 'patients', 'scheduler', 'facility_management', 'user_management', 'role_management', 'audit_logs'].includes(activeTab) && (
               <>
 
                 {/* Toggle Group */}
@@ -6314,6 +6417,76 @@ export default function App() {
               ========================================== */}
               {activeTab === 'uat_plan' && (
                 <UatPlanView facilityId={activeFacility} />
+              )}
+
+              {/* ==========================================
+              TAB: SECURITY TEST PLAN (PHASE IB - MODULE 18 QA & PRODUCTION)
+              ========================================== */}
+              {activeTab === 'security_test_plan' && (
+                <SecurityTestPlanView facilityId={activeFacility} />
+              )}
+
+              {/* ==========================================
+              TAB: RELEASE CHECKLIST (PHASE IC - MODULE 18 QA & PRODUCTION)
+              ========================================== */}
+              {activeTab === 'release_checklist' && (
+                <ReleaseChecklistView facilityId={activeFacility} />
+              )}
+
+              {/* ==========================================
+              TAB: CUSTOMER ONBOARDING (PHASE J0 - MODULE 19 OPERATIONS)
+              ========================================== */}
+              {activeTab === 'customer_onboarding' && (
+                <CustomerOnboardingView facilityId={activeFacility} />
+              )}
+
+              {/* ==========================================
+              TAB: FACILITY CONFIGURATION (PHASE J1 - MODULE 19 OPERATIONS)
+              ========================================== */}
+              {activeTab === 'facility_configuration' && (
+                <FacilityConfigurationView facilityId={activeFacility} />
+              )}
+
+              {/* ==========================================
+              TAB: DATA MIGRATION CHECKLIST (PHASE J2 - MODULE 19 OPERATIONS)
+              ========================================== */}
+              {activeTab === 'data_migration_checklist' && (
+                <DataMigrationChecklistView facilityId={activeFacility} />
+              )}
+
+              {/* ==========================================
+              TAB: USER & ROLE SETUP (PHASE J3 - MODULE 19 OPERATIONS)
+              ========================================== */}
+              {activeTab === 'user_and_role_setup' && (
+                <UserRoleSetupView facilityId={activeFacility} />
+              )}
+
+              {/* ==========================================
+              TAB: SUPPORT & INCIDENT PROCESS (PHASE J4 - MODULE 19 OPERATIONS)
+              ========================================== */}
+              {activeTab === 'support_incident_process' && (
+                <SupportIncidentView facilityId={activeFacility} />
+              )}
+
+              {/* ==========================================
+              TAB: BACKUP & DISASTER RECOVERY (PHASE J5 - MODULE 19 OPERATIONS)
+              ========================================== */}
+              {activeTab === 'backup_disaster_recovery' && (
+                <BackupDisasterRecoveryView facilityId={activeFacility} />
+              )}
+
+              {/* ==========================================
+              TAB: CHANGE MANAGEMENT (PHASE J6 - MODULE 19 OPERATIONS)
+              ========================================== */}
+              {activeTab === 'change_management' && (
+                <ChangeManagementView facilityId={activeFacility} />
+              )}
+
+              {/* ==========================================
+              TAB: CUSTOMER SUCCESS & ROI TRACKING (PHASE J7 - MODULE 19 OPERATIONS)
+              ========================================== */}
+              {activeTab === 'customer_success_roi' && (
+                <CustomerSuccessRoiView facilityId={activeFacility} />
               )}
 
               {/* ==========================================
