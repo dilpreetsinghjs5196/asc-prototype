@@ -142,6 +142,15 @@ import DenialArReportView from './components/DenialArReportView';
 import BoardPackageReportView from './components/BoardPackageReportView';
 import MasterQaPlanView from './components/MasterQaPlanView';
 import GoldenDatasetView from './components/GoldenDatasetView';
+import FinancialTestCasesView from './components/FinancialTestCasesView';
+import PayerContractTestCasesView from './components/PayerContractTestCasesView';
+import RlsTenantIsolationView from './components/RlsTenantIsolationView';
+import RcmTestCasesView from './components/RcmTestCasesView';
+import ImportTestCasesView from './components/ImportTestCasesView';
+import AiTestCasesView from './components/AiTestCasesView';
+import SchedulingOptimizerTestsView from './components/SchedulingOptimizerTestsView';
+import PerformanceTestPlanView from './components/PerformanceTestPlanView';
+import UatPlanView from './components/UatPlanView';
 import ErrorBoundary from './components/ErrorBoundary';
 import { rbacService, CANONICAL_ROLES } from './lib/rbacService';
 import Swal from 'sweetalert2';
@@ -3503,6 +3512,69 @@ export default function App() {
             <div className="menu-item-icon"><Database size={16} /></div>
             Golden Dataset
           </div>
+          <div
+            className={`menu-item ${activeTab === 'financial_test_cases' && !selectedSurgeon ? 'active' : ''}`}
+            onClick={() => { setActiveTab('financial_test_cases'); setSelectedSurgeon(null); }}
+          >
+            <div className="menu-item-icon"><Scale size={16} /></div>
+            Financial Test Cases
+          </div>
+          <div
+            className={`menu-item ${activeTab === 'payer_contract_test_cases' && !selectedSurgeon ? 'active' : ''}`}
+            onClick={() => { setActiveTab('payer_contract_test_cases'); setSelectedSurgeon(null); }}
+          >
+            <div className="menu-item-icon"><FileText size={16} /></div>
+            Payer Contract Test Cases
+          </div>
+          <div
+            className={`menu-item ${activeTab === 'rls_tenant_isolation' && !selectedSurgeon ? 'active' : ''}`}
+            onClick={() => { setActiveTab('rls_tenant_isolation'); setSelectedSurgeon(null); }}
+          >
+            <div className="menu-item-icon"><ShieldAlert size={16} /></div>
+            RLS & Tenant Isolation
+          </div>
+          <div
+            className={`menu-item ${activeTab === 'rcm_test_cases' && !selectedSurgeon ? 'active' : ''}`}
+            onClick={() => { setActiveTab('rcm_test_cases'); setSelectedSurgeon(null); }}
+          >
+            <div className="menu-item-icon"><Receipt size={16} /></div>
+            RCM Test Cases
+          </div>
+          <div
+            className={`menu-item ${activeTab === 'import_test_cases' && !selectedSurgeon ? 'active' : ''}`}
+            onClick={() => { setActiveTab('import_test_cases'); setSelectedSurgeon(null); }}
+          >
+            <div className="menu-item-icon"><Upload size={16} /></div>
+            Import Test Cases
+          </div>
+          <div
+            className={`menu-item ${activeTab === 'ai_test_cases' && !selectedSurgeon ? 'active' : ''}`}
+            onClick={() => { setActiveTab('ai_test_cases'); setSelectedSurgeon(null); }}
+          >
+            <div className="menu-item-icon"><Brain size={16} /></div>
+            AI Test Cases
+          </div>
+          <div
+            className={`menu-item ${activeTab === 'scheduling_optimizer_tests' && !selectedSurgeon ? 'active' : ''}`}
+            onClick={() => { setActiveTab('scheduling_optimizer_tests'); setSelectedSurgeon(null); }}
+          >
+            <div className="menu-item-icon"><Cpu size={16} /></div>
+            Optimizer Tests
+          </div>
+          <div
+            className={`menu-item ${activeTab === 'performance_test_plan' && !selectedSurgeon ? 'active' : ''}`}
+            onClick={() => { setActiveTab('performance_test_plan'); setSelectedSurgeon(null); }}
+          >
+            <div className="menu-item-icon"><Activity size={16} /></div>
+            Performance Tests
+          </div>
+          <div
+            className={`menu-item ${activeTab === 'uat_plan' && !selectedSurgeon ? 'active' : ''}`}
+            onClick={() => { setActiveTab('uat_plan'); setSelectedSurgeon(null); }}
+          >
+            <div className="menu-item-icon"><FileCheck2 size={16} /></div>
+            UAT Plan
+          </div>
 
           <div className="sidebar-section-divider" style={{ marginTop: '16px', marginBottom: '8px' }}></div>
 
@@ -3678,6 +3750,15 @@ export default function App() {
                   {activeTab === 'board_package_report' && 'Quarterly Executive Board Governance Package'}
                   {activeTab === 'master_qa_plan' && 'Master QA Strategy & Production Release Readiness'}
                   {activeTab === 'golden_dataset' && 'Golden Dataset Spec & Canonical Synthetic Fixture'}
+                  {activeTab === 'financial_test_cases' && 'Financial Test Cases & Formula QA'}
+                  {activeTab === 'payer_contract_test_cases' && 'Payer Contract Test Cases & Fee Schedule QA'}
+                  {activeTab === 'rls_tenant_isolation' && 'RLS & Multi-Tenant Isolation Tests'}
+                  {activeTab === 'rcm_test_cases' && 'RCM Test Cases & Ledger QA'}
+                  {activeTab === 'import_test_cases' && 'Import Test Cases & Ingestion QA'}
+                  {activeTab === 'ai_test_cases' && 'AI Test Cases & Safety QA'}
+                  {activeTab === 'scheduling_optimizer_tests' && 'Scheduling Optimizer Tests & CP-SAT QA'}
+              {activeTab === 'performance_test_plan' && 'Performance Test Plan & Scalability QA'}
+              {activeTab === 'uat_plan' && 'UAT Plan & Multi-Persona Go-Live Sign-Off'}
                   {activeTab === 'claims_model' && 'Claims Management & RCM Lifecycle'}
                   {activeTab === 'edi_837_ingestion' && '837 Ingestion & Case Matching Engine'}
                   {activeTab === 'edi_835_remittance' && '835 Remittance Advice & Electronic Posting Engine'}
@@ -3817,6 +3898,15 @@ export default function App() {
                   {activeTab === 'board_package_report' && 'Cross-report H1–H8 executive synthesis, debt covenant monitors, DQ trust gates, CapEx resolutions & sequential Chair sign-off'}
                   {activeTab === 'master_qa_plan' && 'Cross-domain QA gates (I1–IC), deterministic P0/P1 release blockers, multi-environment verification & dual release sign-off'}
                   {activeTab === 'golden_dataset' && 'HIPAA Safe Harbor de-identified synthetic ASC fixtures, edge scenarios, ground-truth assertions & manifest freeze governance'}
+                  {activeTab === 'financial_test_cases' && 'Deterministic Gross-to-Net waterfalls, Case NOI, MPPR/device offsets, CVP break-even, A/R conservation & CFO sign-off'}
+                  {activeTab === 'payer_contract_test_cases' && 'Medicare ASC % schedules, commercial implant carve-outs, case-rate outliers, DOS effective-date precedence & 835 underpayment detection'}
+                  {activeTab === 'rls_tenant_isolation' && 'Cross-tenant SELECT/DML blocking, JWT claim anti-spoofing, AI tool tenancy boundaries, storage scoping & CISO sign-off'}
+                  {activeTab === 'rcm_test_cases' && '837 claim scrubbing, 835 ERA/CARC balancing, cash posting & suspense conservation, denial appeals & AR roll-forward proofs'}
+                  {activeTab === 'import_test_cases' && 'CSV/Excel schema validation, MRN/name entity matching, SHA-256 batch idempotency, error quarantine & atomic rollback'}
+                  {activeTab === 'ai_test_cases' && 'Numeric grounding, RBAC & tenancy permissions, tool contracts, prompt-injection defense & evidence citations'}
+                  {activeTab === 'scheduling_optimizer_tests' && 'OR room disjointness, surgeon no-overlap, turnover buffers, overtime horizon limits & NOI objective uplift'}
+              {activeTab === 'performance_test_plan' && 'Load, p95/p99 latency SLAs, throughput, data-volume scaling, solver latency & soak memory stability'}
+              {activeTab === 'uat_plan' && 'End-to-end UAT across Admin, Scheduler, Billing, Coder, Finance, Clinical & Surgeon personas'}
                   {activeTab === 'claims_model' && 'UB-04 Institutional & CMS-1500 Adjudication, Clearinghouse Provenance & AR Ledger'}
                   {activeTab === 'edi_837_ingestion' && 'ANSI ASC X12 837I/P Clearinghouse Ingestion, WEDI SNIP 1–4 Validation & Case Linking'}
                   {activeTab === 'edi_835_remittance' && 'ANSI ASC X12 835 ERA Ingestion, CLP Adjudication, CARC Balancing & Auto-Post'}
@@ -3961,7 +4051,7 @@ export default function App() {
             </div>
 
 
-            {!['settings', 'profile', 'business_analysis', 'instruction', 'ai_agent', 'ai_ops_analyst', 'ai_analyst', 'ai_tool_gateway', 'ai_permissions', 'ai_tool_definitions', 'ai_evidence_citations', 'ai_hallucination_rules', 'ai_human_approval', 'ai_voice_architecture', 'ai_benchmark_evaluation', 'next_best_financial_action', 'recommendation_priority_model', 'recommendation_evidence', 'recommendation_approvals', 'decision_ledger', 'recommendation_outcomes', 'realized_value', 'management_pnl', 'budget_variance', 'rolling_forecast', 'cash_forecast', 'break_even', 'scenario_modeling', 'board_reporting', 'roi_value_report', 'integration_framework', 'import_validation', 'excel_csv_import', 'sis_integration', 'hst_integration', 'clearinghouse_integration', 'accounting_integration', 'payroll_integration', 'inventory_integration', 'vendor_invoice_import', 'data_quality_framework', 'case_completeness_score', 'dq_financial_completeness', 'import_exception_queue', 'duplicate_matching_rules', 'source_provenance', 'reporting_architecture', 'daily_admin_brief', 'weekly_revenue_leakage_report', 'monthly_cfo_report', 'surgeon_scorecard_report', 'payer_scorecard_report', 'cpt_economics_report', 'or_block_report', 'denial_ar_report', 'board_package_report', 'master_qa_plan', 'golden_dataset', 'or_block_schedule', 'cancellations', 'or_model', 'room_staffing', 'block_schedule', 'block_releases', 'or_utilization', 'block_utilization', 'booking_accuracy', 'turnover_metrics', 'duration_prediction', 'recoverable_capacity', 'next_best_case', 'cp_sat_optimizer', 'surgeon_intelligence', 'surgeon_financial_scorecard', 'surgeon_implant_variance', 'ot_cost_manage', 'cpt_manage', 'medicare_rates', 'payer_master', 'payer', 'payer_intelligence', 'payer_contract_performance', 'cpt_intelligence', 'cpt_economics', 'cpt_denial_payment', 'vendor_cost_comparison', 'surgeons_manage', 'staff_manage', 'patients', 'scheduler', 'facility_management', 'user_management', 'role_management', 'audit_logs'].includes(activeTab) && (
+            {!['settings', 'profile', 'business_analysis', 'instruction', 'ai_agent', 'ai_ops_analyst', 'ai_analyst', 'ai_tool_gateway', 'ai_permissions', 'ai_tool_definitions', 'ai_evidence_citations', 'ai_hallucination_rules', 'ai_human_approval', 'ai_voice_architecture', 'ai_benchmark_evaluation', 'next_best_financial_action', 'recommendation_priority_model', 'recommendation_evidence', 'recommendation_approvals', 'decision_ledger', 'recommendation_outcomes', 'realized_value', 'management_pnl', 'budget_variance', 'rolling_forecast', 'cash_forecast', 'break_even', 'scenario_modeling', 'board_reporting', 'roi_value_report', 'integration_framework', 'import_validation', 'excel_csv_import', 'sis_integration', 'hst_integration', 'clearinghouse_integration', 'accounting_integration', 'payroll_integration', 'inventory_integration', 'vendor_invoice_import', 'data_quality_framework', 'case_completeness_score', 'dq_financial_completeness', 'import_exception_queue', 'duplicate_matching_rules', 'source_provenance', 'reporting_architecture', 'daily_admin_brief', 'weekly_revenue_leakage_report', 'monthly_cfo_report', 'surgeon_scorecard_report', 'payer_scorecard_report', 'cpt_economics_report', 'or_block_report', 'denial_ar_report', 'board_package_report', 'master_qa_plan', 'golden_dataset', 'financial_test_cases', 'payer_contract_test_cases', 'rls_tenant_isolation', 'rcm_test_cases', 'import_test_cases', 'ai_test_cases', 'scheduling_optimizer_tests', 'performance_test_plan', 'uat_plan', 'or_block_schedule', 'cancellations', 'or_model', 'room_staffing', 'block_schedule', 'block_releases', 'or_utilization', 'block_utilization', 'booking_accuracy', 'turnover_metrics', 'duration_prediction', 'recoverable_capacity', 'next_best_case', 'cp_sat_optimizer', 'surgeon_intelligence', 'surgeon_financial_scorecard', 'surgeon_implant_variance', 'ot_cost_manage', 'cpt_manage', 'medicare_rates', 'payer_master', 'payer', 'payer_intelligence', 'payer_contract_performance', 'cpt_intelligence', 'cpt_economics', 'cpt_denial_payment', 'vendor_cost_comparison', 'surgeons_manage', 'staff_manage', 'patients', 'scheduler', 'facility_management', 'user_management', 'role_management', 'audit_logs'].includes(activeTab) && (
               <>
 
                 {/* Toggle Group */}
@@ -6161,6 +6251,69 @@ export default function App() {
               ========================================== */}
               {activeTab === 'golden_dataset' && (
                 <GoldenDatasetView activeFacility={activeFacility} />
+              )}
+
+              {/* ==========================================
+              TAB: FINANCIAL TEST CASES (PHASE I2 - MODULE 18 QA & PRODUCTION)
+              ========================================== */}
+              {activeTab === 'financial_test_cases' && (
+                <FinancialTestCasesView facilityId={activeFacility} />
+              )}
+
+              {/* ==========================================
+              TAB: PAYER CONTRACT TEST CASES (PHASE I3 - MODULE 18 QA & PRODUCTION)
+              ========================================== */}
+              {activeTab === 'payer_contract_test_cases' && (
+                <PayerContractTestCasesView facilityId={activeFacility} />
+              )}
+
+              {/* ==========================================
+              TAB: RLS & TENANT ISOLATION TESTS (PHASE I4 - MODULE 18 QA & PRODUCTION)
+              ========================================== */}
+              {activeTab === 'rls_tenant_isolation' && (
+                <RlsTenantIsolationView facilityId={activeFacility} />
+              )}
+
+              {/* ==========================================
+              TAB: RCM TEST CASES (PHASE I5 - MODULE 18 QA & PRODUCTION)
+              ========================================== */}
+              {activeTab === 'rcm_test_cases' && (
+                <RcmTestCasesView facilityId={activeFacility} />
+              )}
+
+              {/* ==========================================
+              TAB: IMPORT TEST CASES (PHASE I6 - MODULE 18 QA & PRODUCTION)
+              ========================================== */}
+              {activeTab === 'import_test_cases' && (
+                <ImportTestCasesView facilityId={activeFacility} />
+              )}
+
+              {/* ==========================================
+              TAB: AI TEST CASES (PHASE I7 - MODULE 18 QA & PRODUCTION)
+              ========================================== */}
+              {activeTab === 'ai_test_cases' && (
+                <AiTestCasesView facilityId={activeFacility} />
+              )}
+
+              {/* ==========================================
+              TAB: SCHEDULING OPTIMIZER TESTS (PHASE I8 - MODULE 18 QA & PRODUCTION)
+              ========================================== */}
+              {activeTab === 'scheduling_optimizer_tests' && (
+                <SchedulingOptimizerTestsView facilityId={activeFacility} />
+              )}
+
+              {/* ==========================================
+              TAB: PERFORMANCE TEST PLAN (PHASE I9 - MODULE 18 QA & PRODUCTION)
+              ========================================== */}
+              {activeTab === 'performance_test_plan' && (
+                <PerformanceTestPlanView facilityId={activeFacility} />
+              )}
+
+              {/* ==========================================
+              TAB: UAT PLAN (PHASE IA - MODULE 18 QA & PRODUCTION)
+              ========================================== */}
+              {activeTab === 'uat_plan' && (
+                <UatPlanView facilityId={activeFacility} />
               )}
 
               {/* ==========================================
