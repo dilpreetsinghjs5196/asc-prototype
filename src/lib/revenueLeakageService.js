@@ -192,7 +192,7 @@ export const BASELINE_OPPORTUNITIES = [
     claim_id: 'c7a8b9c0-1111-4444-8888-000000000001',
     patient_id: 8401,
     patient_name: 'Eleanor Vance',
-    surgeon_name: 'Dr. Gardner Paul',
+    surgeon_name: 'Dr. George Arcos',
     specialty: 'Orthopedics',
     payer_name: 'Aetna Commercial',
     procedure_name: 'Total Knee Arthroplasty (27447)',
@@ -296,7 +296,7 @@ export const BASELINE_OPPORTUNITIES = [
     claim_id: 'c7a8b9c0-5555-4444-8888-000000000005',
     patient_id: 8280,
     patient_name: 'Clara Oswald',
-    surgeon_name: 'Dr. Baccaro Leopoldo',
+    surgeon_name: 'Dr. Mark Walsh',
     specialty: 'General Surgery',
     payer_name: 'Cigna Healthcare',
     procedure_name: 'Laparoscopic Inguinal Hernia (49505)',
@@ -322,7 +322,7 @@ export const BASELINE_OPPORTUNITIES = [
     claim_id: null,
     patient_id: 8530,
     patient_name: 'Robert Langdon',
-    surgeon_name: 'Dr. Gardner Paul',
+    surgeon_name: 'Dr. George Arcos',
     specialty: 'Orthopedics',
     payer_name: 'Aetna Medicare Adv',
     procedure_name: 'ACL Reconstruction (29888)',
@@ -337,7 +337,7 @@ export const BASELINE_OPPORTUNITIES = [
     detected_at: '2026-11-06T09:15:00Z',
     reviewed_at: null,
     reviewed_by: null,
-    action_notes: 'Surgery completed 7+ days ago; operative note unsigned. Automated query sent to Dr. Gardner via physician portal.'
+    action_notes: 'Surgery completed 7+ days ago; operative note unsigned. Automated query sent to Dr. Arcos via physician portal.'
   },
   {
     id: 'opp-007',

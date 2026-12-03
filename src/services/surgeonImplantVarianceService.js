@@ -226,8 +226,8 @@ export const SEED_SURGEON_IMPLANT_VARIANCES = [
   },
   {
     id: 'var-004',
-    surgeonId: 13,
-    surgeonName: 'Dr. Ben McManus',
+    surgeonId: 3,
+    surgeonName: 'Dr. George Arcos',
     specialty: 'Orthopedics',
     cptCode: '29827',
     procedureName: 'Shoulder Rotator Cuff Repair',

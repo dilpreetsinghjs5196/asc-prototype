@@ -1138,7 +1138,7 @@ export default function SurgeonPreferenceCards({
                   >
                     <option value="1">Dr. Kelly Malinoski (Orthopedics)</option>
                     <option value="2">Dr. Andrew Bonett (Ophthalmology)</option>
-                    <option value="3">Dr. Paul Gardner (Orthopedics)</option>
+                    <option value="3">Dr. George Arcos (Orthopedics)</option>
                   </select>
                 </div>
               </div>

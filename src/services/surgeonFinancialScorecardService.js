@@ -331,8 +331,8 @@ export const SEED_SURGEON_FINANCIAL_SCORECARDS = [
     ]
   },
   {
-    surgeonId: 13,
-    surgeonName: 'Dr. Ben McManus',
+    surgeonId: 3,
+    surgeonName: 'Dr. George Arcos',
     specialty: 'Orthopedics',
     npi: '1326180736',
     totalCases: 20,

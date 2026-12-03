@@ -263,7 +263,7 @@ function buildInitialFacilityStore(facilityId) {
 
   const surgeonRoster = [
     { id: 'sr-1', facility_id: facilityId, snapshot_id: snapId, surgeon_name: 'Dr. Malinoski Kelly', specialty: 'Orthopedic Surgery', scheduled_cases: 6, doc_hold_count: 0, implant_alert_count: 1, projected_margin_usd: 21450.00, readiness_flag: 'CRITICAL_MISSING' },
-    { id: 'sr-2', facility_id: facilityId, snapshot_id: snapId, surgeon_name: 'Dr. Gardner Paul', specialty: 'Sports Medicine', scheduled_cases: 5, doc_hold_count: 1, implant_alert_count: 0, projected_margin_usd: 14820.00, readiness_flag: 'HOLD_WARNING' },
+    { id: 'sr-2', facility_id: facilityId, snapshot_id: snapId, surgeon_name: 'Dr. Arcos George', specialty: 'Orthopedic Surgery', scheduled_cases: 5, doc_hold_count: 1, implant_alert_count: 0, projected_margin_usd: 14820.00, readiness_flag: 'HOLD_WARNING' },
     { id: 'sr-3', facility_id: facilityId, snapshot_id: snapId, surgeon_name: 'Dr. Bonett Andrew', specialty: 'Pain / Spine', scheduled_cases: 6, doc_hold_count: 1, implant_alert_count: 0, projected_margin_usd: 9860.00, readiness_flag: 'HOLD_WARNING' },
     { id: 'sr-4', facility_id: facilityId, snapshot_id: snapId, surgeon_name: 'Dr. Walsh Mark', specialty: 'Ophthalmology', scheduled_cases: 5, doc_hold_count: 0, implant_alert_count: 0, projected_margin_usd: 6050.00, readiness_flag: 'CLEARED' }
   ];

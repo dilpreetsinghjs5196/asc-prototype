@@ -156,7 +156,7 @@ export function calculateBlockScore(metrics = {}) {
   const utilScore = Math.min(60, (blockUtilizationPct / 75) * 60);
 
   // Release Notice Compliance (>= 72h = 25 pts, 48-71h = 18 pts, < 48h = 10 pts, < 24h = 0 pts)
-  let releaseScore = 0;
+  let releaseScore;
   if (releaseNoticeHours >= 72) {
     releaseScore = 25;
   } else if (releaseNoticeHours >= 48) {
@@ -381,272 +381,306 @@ export function calculateFacilitySurgeonKpis(profiles = []) {
   };
 }
 
-/**
- * Realistic Seed Profiles for Naples Surgery Center Attending Surgeons
- */
-export const SEED_SURGEON_INTELLIGENCE_PROFILES = [
-  {
-    id: 3,
-    name: 'Dr. Marcus Vance',
-    specialty: 'Orthopedics',
-    npi: '1982746192',
-    tier: 'PINNACLE',
-    compositeScore: 94.2,
-    financialScore: 96.0,
-    operationalScore: 92.5,
-    blockScore: 95.0,
-    qualityScore: 94.0,
-    supplyScore: 91.0,
-    totalCases: 48,
-    totalOrMinutes: 4620,
-    totalRevenue: 284500,
-    contributionMargin: 172800,
-    marginPerOrHour: 2244,
-    firstCaseOnTimePct: 94,
-    durationVarianceMinutes: 4,
-    avgTurnoverMinutes: 22,
-    blockUtilizationPct: 88,
-    allocatedBlockHours: 80,
-    releaseNoticeHours: 96,
-    lateCancellationRate: 2.1,
-    docCompletenessPct: 98,
-    supplyCostVariancePct: 3.2,
-    avgSupplyCostPerCase: 1820,
-    volumeGrowthPct: 14.5
-  },
-  {
-    id: 7,
-    name: 'Dr. Cliff Burmiester',
-    specialty: 'Orthopedics',
-    npi: '1871635281',
-    tier: 'PINNACLE',
-    compositeScore: 91.8,
-    financialScore: 94.5,
-    operationalScore: 89.0,
-    blockScore: 92.0,
-    qualityScore: 93.0,
-    supplyScore: 88.0,
-    totalCases: 42,
-    totalOrMinutes: 4100,
-    totalRevenue: 246000,
-    contributionMargin: 149200,
-    marginPerOrHour: 2183,
-    firstCaseOnTimePct: 88,
-    durationVarianceMinutes: 6,
-    avgTurnoverMinutes: 24,
-    blockUtilizationPct: 85,
-    allocatedBlockHours: 72,
-    releaseNoticeHours: 80,
-    lateCancellationRate: 2.4,
-    docCompletenessPct: 96,
-    supplyCostVariancePct: 4.8,
-    avgSupplyCostPerCase: 1940,
-    volumeGrowthPct: 8.2
-  },
-  {
-    id: 8,
-    name: 'Dr. Katie Arcos',
-    specialty: 'Orthopedics',
-    npi: '1760524170',
-    tier: 'CORE_PERFORMER',
-    compositeScore: 84.6,
-    financialScore: 86.0,
-    operationalScore: 83.0,
-    blockScore: 85.0,
-    qualityScore: 88.0,
-    supplyScore: 80.0,
-    totalCases: 36,
-    totalOrMinutes: 3780,
-    totalRevenue: 198000,
-    contributionMargin: 114500,
-    marginPerOrHour: 1817,
-    firstCaseOnTimePct: 82,
-    durationVarianceMinutes: 8,
-    avgTurnoverMinutes: 27,
-    blockUtilizationPct: 80,
-    allocatedBlockHours: 64,
-    releaseNoticeHours: 60,
-    lateCancellationRate: 3.8,
-    docCompletenessPct: 94,
-    supplyCostVariancePct: 7.5,
-    avgSupplyCostPerCase: 2150,
-    volumeGrowthPct: 4.0
-  },
-  {
-    id: 9,
-    name: 'Dr. Daniela Burchhardt',
-    specialty: 'Ophthalmology',
-    npi: '1659413069',
-    tier: 'CORE_PERFORMER',
-    compositeScore: 87.4,
-    financialScore: 88.5,
-    operationalScore: 91.0,
-    blockScore: 84.0,
-    qualityScore: 90.0,
-    supplyScore: 82.0,
-    totalCases: 56,
-    totalOrMinutes: 2800,
-    totalRevenue: 168000,
-    contributionMargin: 94200,
-    marginPerOrHour: 2018,
-    firstCaseOnTimePct: 92,
-    durationVarianceMinutes: 3,
-    avgTurnoverMinutes: 18,
-    blockUtilizationPct: 82,
-    allocatedBlockHours: 50,
-    releaseNoticeHours: 72,
-    lateCancellationRate: 2.8,
-    docCompletenessPct: 97,
-    supplyCostVariancePct: 5.2,
-    avgSupplyCostPerCase: 890,
-    volumeGrowthPct: 12.0
-  },
-  {
-    id: 11,
-    name: 'Dr. Mark Basile',
-    specialty: 'Plastic/Cosmetic',
-    npi: '1548302958',
-    tier: 'CORE_PERFORMER',
-    compositeScore: 78.5,
-    financialScore: 82.0,
-    operationalScore: 75.0,
-    blockScore: 76.0,
-    qualityScore: 84.0,
-    supplyScore: 74.0,
-    totalCases: 28,
-    totalOrMinutes: 3920,
-    totalRevenue: 224000,
-    contributionMargin: 112000,
-    marginPerOrHour: 1714,
-    firstCaseOnTimePct: 74,
-    durationVarianceMinutes: 14,
-    avgTurnoverMinutes: 32,
-    blockUtilizationPct: 76,
-    allocatedBlockHours: 68,
-    releaseNoticeHours: 54,
-    lateCancellationRate: 4.5,
-    docCompletenessPct: 91,
-    supplyCostVariancePct: 11.4,
-    avgSupplyCostPerCase: 2680,
-    volumeGrowthPct: -2.5
-  },
-  {
-    id: 12,
-    name: 'Dr. Troy Shell Masouras',
-    specialty: 'General Surgery',
-    npi: '1437291847',
-    tier: 'OPPORTUNITY',
-    compositeScore: 71.2,
-    financialScore: 73.0,
-    operationalScore: 68.0,
-    blockScore: 72.0,
-    qualityScore: 80.0,
-    supplyScore: 64.0,
-    totalCases: 24,
-    totalOrMinutes: 2640,
-    totalRevenue: 132000,
-    contributionMargin: 64800,
-    marginPerOrHour: 1472,
-    firstCaseOnTimePct: 68,
-    durationVarianceMinutes: 16,
-    avgTurnoverMinutes: 36,
-    blockUtilizationPct: 71,
-    allocatedBlockHours: 48,
-    releaseNoticeHours: 48,
-    lateCancellationRate: 5.8,
-    docCompletenessPct: 88,
-    supplyCostVariancePct: 16.5,
-    avgSupplyCostPerCase: 1650,
-    volumeGrowthPct: -6.0
-  },
-  {
-    id: 13,
-    name: 'Dr. Ben McManus',
-    specialty: 'Orthopedics',
-    npi: '1326180736',
-    tier: 'OPPORTUNITY',
-    compositeScore: 66.8,
-    financialScore: 68.0,
-    operationalScore: 62.0,
-    blockScore: 65.0,
-    qualityScore: 76.0,
-    supplyScore: 62.0,
-    totalCases: 20,
-    totalOrMinutes: 2400,
-    totalRevenue: 118000,
-    contributionMargin: 52000,
-    marginPerOrHour: 1300,
-    firstCaseOnTimePct: 58,
-    durationVarianceMinutes: 22,
-    avgTurnoverMinutes: 38,
-    blockUtilizationPct: 64,
-    allocatedBlockHours: 44,
-    releaseNoticeHours: 36,
-    lateCancellationRate: 7.2,
-    docCompletenessPct: 85,
-    supplyCostVariancePct: 22.0, // Triggers SUPPLY_COST_OUTLIER
-    avgSupplyCostPerCase: 2890,
-    volumeGrowthPct: -12.0
-  },
-  {
-    id: 14,
-    name: 'Dr. Robert Klausner',
-    specialty: 'Pain Management',
-    npi: '1215079625',
-    tier: 'CORE_PERFORMER',
-    compositeScore: 82.3,
-    financialScore: 84.0,
-    operationalScore: 86.0,
-    blockScore: 81.0,
-    qualityScore: 85.0,
-    supplyScore: 72.0,
-    totalCases: 64,
-    totalOrMinutes: 2240,
-    totalRevenue: 142000,
-    contributionMargin: 78400,
-    marginPerOrHour: 2100,
-    firstCaseOnTimePct: 89,
-    durationVarianceMinutes: 5,
-    avgTurnoverMinutes: 19,
-    blockUtilizationPct: 81,
-    allocatedBlockHours: 40,
-    releaseNoticeHours: 68,
-    lateCancellationRate: 3.2,
-    docCompletenessPct: 93,
-    supplyCostVariancePct: 6.8,
-    avgSupplyCostPerCase: 450,
-    volumeGrowthPct: 7.5
-  },
-  {
-    id: 15,
-    name: 'Dr. Aaron Jacobs',
-    specialty: 'Orthopedics',
-    npi: '1104968514',
-    tier: 'AT_RISK',
-    compositeScore: 54.2,
-    financialScore: 56.0,
-    operationalScore: 51.0,
-    blockScore: 50.0,
-    qualityScore: 62.0,
-    supplyScore: 52.0,
-    totalCases: 14,
-    totalOrMinutes: 1960,
-    totalRevenue: 78000,
-    contributionMargin: 29400,
-    marginPerOrHour: 900,
-    firstCaseOnTimePct: 52, // Triggers CHRONIC_START_DELAY
-    durationVarianceMinutes: 26,
-    avgTurnoverMinutes: 44,
-    blockUtilizationPct: 58, // Triggers BLOCK_UNDERUTILIZATION
-    allocatedBlockHours: 40,
-    releaseNoticeHours: 20,
-    lateCancellationRate: 11.5,
-    docCompletenessPct: 78,
-    supplyCostVariancePct: 24.5, // Triggers SUPPLY_COST_OUTLIER
-    avgSupplyCostPerCase: 3120,
-    volumeGrowthPct: -26.0 // Triggers VOLUME_CHURN_RISK
+function parseMinutesFromTime(timeStr) {
+  if (!timeStr) return null;
+  const parts = String(timeStr).trim().split(':');
+  if (parts.length < 2) return null;
+  const h = parseInt(parts[0], 10);
+  const m = parseInt(parts[1], 10);
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return null;
+  return h * 60 + m;
+}
+
+function normalizeSurgeonKey(name) {
+  return String(name || '')
+    .toLowerCase()
+    .replace(/^dr\.?\s*/i, '')
+    .replace(/\(md\)|\(do\)/gi, '')
+    .replace(/[^a-z\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function filterSurgeriesByHorizon(surgeries, timeHorizon) {
+  if (!Array.isArray(surgeries) || surgeries.length === 0) return [];
+  if (!timeHorizon || timeHorizon === 'ALL') return surgeries;
+
+  const now = new Date();
+  const currentYear = now.getFullYear();
+
+  if (timeHorizon === 'YTD') {
+    return surgeries.filter((s) => {
+      if (!s.date) return false;
+      const d = new Date(s.date);
+      return !Number.isNaN(d.getTime()) && d.getFullYear() === currentYear;
+    });
   }
-];
+
+  const daysMap = { '30D': 30, '90D': 90, '180D': 180, '365D': 365 };
+  const days = daysMap[timeHorizon] || 90;
+  const msWindow = days * 24 * 60 * 60 * 1000;
+  const nowMs = now.getTime();
+
+  return surgeries.filter((s) => {
+    if (!s.date) return false;
+    const d = new Date(s.date);
+    if (Number.isNaN(d.getTime())) return false;
+    return Math.abs(d.getTime() - nowMs) <= msWindow;
+  });
+}
+
+/**
+ * Build live Surgeon Intelligence Profiles deterministically from DB surgeons + surgeries
+ */
+export function buildSurgeonIntelligenceProfiles({
+  surgeons = [],
+  surgeries = [],
+  orBlocks = [],
+  timeHorizon = '90D',
+} = {}) {
+  const scopedSurgeries = filterSurgeriesByHorizon(surgeries, timeHorizon);
+  const activeSurgeons = (surgeons || []).filter(
+    (s) => !s.status || String(s.status).toLowerCase() === 'active'
+  );
+
+  const allNonCancelled = scopedSurgeries.filter(
+    (s) => String(s.status || '').toLowerCase() !== 'cancelled'
+  );
+  const totalFacilitySupply = allNonCancelled.reduce(
+    (acc, s) =>
+      acc +
+      Number(s.supplies_cost || 0) +
+      Number(s.implants_cost || 0) +
+      Number(s.medications_cost || 0) +
+      Number(s.tray_cost || 0),
+    0
+  );
+  const facilityAvgSupplyPerCase =
+    allNonCancelled.length > 0 ? totalFacilitySupply / allNonCancelled.length : 0;
+
+  return activeSurgeons.map((surgeon) => {
+    const fullName = `${surgeon.firstname || ''} ${surgeon.lastname || ''}`.trim();
+    const displayName = fullName
+      ? fullName.toLowerCase().startsWith('dr.')
+        ? fullName
+        : `Dr. ${fullName}`
+      : surgeon.name || `Surgeon #${surgeon.id}`;
+
+    const normFull = normalizeSurgeonKey(fullName);
+    const normReversed = normalizeSurgeonKey(`${surgeon.lastname || ''} ${surgeon.firstname || ''}`);
+
+    const surgeonCases = scopedSurgeries.filter((s) => {
+      if (s.surgeon_id != null && String(s.surgeon_id) === String(surgeon.id)) return true;
+      const docNorm = normalizeSurgeonKey(s.doctor_name);
+      return docNorm && (docNorm === normFull || docNorm === normReversed);
+    });
+
+    const cancelledCases = surgeonCases.filter(
+      (s) => String(s.status || '').toLowerCase() === 'cancelled'
+    );
+    const activeCases = surgeonCases.filter(
+      (s) => String(s.status || '').toLowerCase() !== 'cancelled'
+    );
+
+    const totalCases = activeCases.length;
+    const totalOrMinutes = activeCases.reduce(
+      (acc, s) => acc + Number(s.actual_duration_minutes || s.duration_minutes || s.scheduled_duration_minutes || 0),
+      0
+    );
+
+    const totalRevenue = activeCases.reduce((acc, s) => {
+      const rev =
+        s.payment_model === 'Cosmetic_Fixed'
+          ? Number(s.cosmetic_facility_fee || s.expected_reimbursement || 0)
+          : Number(s.expected_reimbursement || 0);
+      return acc + rev;
+    }, 0);
+
+    const totalSupplies = activeCases.reduce(
+      (acc, s) =>
+        acc +
+        Number(s.supplies_cost || 0) +
+        Number(s.implants_cost || 0) +
+        Number(s.medications_cost || 0) +
+        Number(s.tray_cost || 0),
+      0
+    );
+    const totalRoomLabor = activeCases.reduce(
+      (acc, s) => acc + Number(s.actual_room_cost || 0) + Number(s.actual_labor_cost || 0),
+      0
+    );
+    const contributionMargin = Math.round(totalRevenue - totalSupplies - totalRoomLabor);
+    const marginPerOrHour =
+      totalOrMinutes > 0 ? Math.round(contributionMargin / (totalOrMinutes / 60)) : 0;
+
+    const casesWithActualStart = activeCases.filter((s) => s.start_time && s.actual_start_time);
+    let firstCaseOnTimePct = totalCases > 0 ? 100 : 0;
+    if (casesWithActualStart.length > 0) {
+      const onTimeCount = casesWithActualStart.filter((s) => {
+        const sched = parseMinutesFromTime(s.scheduled_start_time || s.start_time);
+        const actual = parseMinutesFromTime(s.actual_start_time);
+        return sched != null && actual != null && actual <= sched + 5;
+      }).length;
+      firstCaseOnTimePct = Math.round((onTimeCount / casesWithActualStart.length) * 100);
+    }
+
+    const durationVarianceMinutes =
+      totalCases > 0
+        ? Math.round(
+            activeCases.reduce(
+              (acc, s) =>
+                acc +
+                Math.abs(
+                  Number(s.actual_duration_minutes || s.duration_minutes || 0) -
+                    Number(s.scheduled_duration_minutes || s.duration_minutes || 0)
+                ),
+              0
+            ) / totalCases
+          )
+        : 0;
+
+    const avgTurnoverMinutes =
+      totalCases > 0
+        ? Math.round(
+            activeCases.reduce(
+              (acc, s) => acc + Number(s.turnover_time || s.scheduled_turnover_minutes || 20),
+              0
+            ) / totalCases
+          )
+        : 0;
+
+    const surgeonBlocks = (orBlocks || []).filter(
+      (b) => b.surgeon_id != null && String(b.surgeon_id) === String(surgeon.id)
+    );
+    const allocatedBlockHours =
+      surgeonBlocks.length > 0
+        ? Math.max(
+            1,
+            Math.round(
+              surgeonBlocks.reduce((acc, b) => acc + Number(b.allocated_minutes || 480), 0) / 60
+            )
+          )
+        : Math.max(1, Math.round(totalOrMinutes / 60 / 0.85) || 0);
+    const blockUtilizationPct =
+      totalOrMinutes > 0 && allocatedBlockHours > 0
+        ? Math.min(100, Math.round(((totalOrMinutes / 60) / allocatedBlockHours) * 100))
+        : 0;
+
+    const lateCancellationRate =
+      totalCases + cancelledCases.length > 0
+        ? Number(((cancelledCases.length / (totalCases + cancelledCases.length)) * 100).toFixed(1))
+        : 0;
+
+    const documentedCases = activeCases.filter(
+      (s) =>
+        Boolean(s.pre_op_diagnosis) ||
+        (Array.isArray(s.cpt_codes) && s.cpt_codes.length > 0) ||
+        s.payment_model === 'Cosmetic_Fixed'
+    ).length;
+    const docCompletenessPct =
+      totalCases > 0 ? Math.round((documentedCases / totalCases) * 100) : 100;
+
+    const avgSupplyCostPerCase = totalCases > 0 ? Math.round(totalSupplies / totalCases) : 0;
+    const supplyCostVariancePct =
+      facilityAvgSupplyPerCase > 0 && avgSupplyCostPerCase > 0
+        ? Number(
+            (((avgSupplyCostPerCase - facilityAvgSupplyPerCase) / facilityAvgSupplyPerCase) * 100).toFixed(1)
+          )
+        : 0;
+
+    const commercialCases = activeCases.filter(
+      (s) => s.payment_model === 'Insurance' || s.payment_model === 'Cosmetic_Fixed'
+    ).length;
+    const commercialRatio = totalCases > 0 ? commercialCases / totalCases : 0.5;
+
+    const financialScore =
+      totalCases > 0
+        ? calculateFinancialScore({
+            marginPerHour: Math.max(0, marginPerOrHour),
+            netCollections: Math.max(0, totalRevenue),
+            billedCharges: Math.max(1, totalRevenue),
+            commercialRatio,
+          })
+        : 0;
+    const operationalScore =
+      totalCases > 0
+        ? calculateOperationalScore({
+            firstCaseOnTimePct,
+            durationVarianceMinutes,
+            avgTurnoverMinutes,
+          })
+        : 0;
+    const blockScore =
+      totalCases > 0
+        ? calculateBlockScore({
+            blockUtilizationPct,
+            releaseNoticeHours: 72,
+            addonCasesCount: 0,
+          })
+        : 0;
+    const qualityScore =
+      totalCases > 0
+        ? calculateQualityScore({
+            lateCancellationRate,
+            docCompletenessPct,
+            hospitalTransfersCount: 0,
+          })
+        : 0;
+    const supplyScore =
+      totalCases > 0
+        ? calculateSupplyScore({
+            costVariancePct: Math.max(0, supplyCostVariancePct),
+            unusedWastePct: 1.5,
+            daysSincePrefCardReview: 60,
+          })
+        : 0;
+
+    const compositeScore =
+      totalCases > 0
+        ? calculateCompositeScore({
+            financialScore,
+            operationalScore,
+            blockScore,
+            qualityScore,
+            supplyScore,
+          })
+        : 0;
+
+    const tier = classifyPerformanceTier(compositeScore);
+
+    return {
+      id: surgeon.id,
+      name: displayName,
+      specialty: surgeon.specialty || 'General Surgery',
+      npi: surgeon.npi || '—',
+      tier,
+      compositeScore,
+      financialScore,
+      operationalScore,
+      blockScore,
+      qualityScore,
+      supplyScore,
+      totalCases,
+      totalOrMinutes,
+      totalRevenue: Math.round(totalRevenue),
+      contributionMargin,
+      marginPerOrHour,
+      firstCaseOnTimePct,
+      durationVarianceMinutes,
+      avgTurnoverMinutes,
+      blockUtilizationPct,
+      allocatedBlockHours,
+      releaseNoticeHours: 72,
+      lateCancellationRate,
+      docCompletenessPct,
+      supplyCostVariancePct,
+      avgSupplyCostPerCase,
+      volumeGrowthPct: 0,
+    };
+  });
+}
+
+export const SEED_SURGEON_INTELLIGENCE_PROFILES = [];
 
 export default {
   PERFORMANCE_TIERS,
@@ -661,5 +695,6 @@ export default {
   classifyPerformanceTier,
   detectSurgeonAlerts,
   calculateFacilitySurgeonKpis,
+  buildSurgeonIntelligenceProfiles,
   SEED_SURGEON_INTELLIGENCE_PROFILES
 };

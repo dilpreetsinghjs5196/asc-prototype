@@ -54,7 +54,7 @@ const SAMPLE_CASES = [
   {
     id: 1044,
     patientName: 'Miller, Robert (MRN #8823)',
-    surgeonName: 'Dr. Gardner Paul',
+    surgeonName: 'Dr. George Arcos',
     cptCode: '66984',
     procedureName: 'Extracapsular Cataract Extraction with IOL',
     date: '2026-10-28',

@@ -5933,7 +5933,11 @@ export default function App() {
               TAB: SURGEON INTELLIGENCE FRAMEWORK (PHASE B0 - MODULE 11 SURGEON INTELLIGENCE)
               ========================================== */}
               {activeTab === 'surgeon_intelligence' && (
-                <SurgeonIntelligenceView />
+                <SurgeonIntelligenceView
+                  surgeons={surgeonsList}
+                  surgeries={filteredSurgeries}
+                  activeFacility={activeFacility}
+                />
               )}
 
               {/* ==========================================

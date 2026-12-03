@@ -220,7 +220,7 @@ function buildInitialStore(facilityId) {
     {
       id: 'blk-gar',
       block_owner_code: 'BLK-GAR',
-      block_owner_name: 'Dr. Gardner Paul Block',
+      block_owner_name: 'Dr. George Arcos Block',
       specialty: 'Sports Medicine',
       suite_name: 'OR Suite 2 (Sports)',
       allocated_minutes: 3600,

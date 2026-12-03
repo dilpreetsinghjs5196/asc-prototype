@@ -1,48 +1,87 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   Users,
-  Activity,
   Award,
   AlertTriangle,
   AlertCircle,
   TrendingUp,
-  DollarSign,
   Clock,
-  Calendar,
   CheckCircle2,
   Search,
-  Filter,
   RefreshCw,
   ChevronRight,
   X,
-  FileCheck,
-  ShieldCheck,
-  Sliders,
-  Sparkles,
-  BarChart2,
-  Package,
-  Layers,
-  ArrowUpRight,
-  ArrowDownRight
+  BarChart2
 } from 'lucide-react';
 import {
   PERFORMANCE_TIERS,
   ALERT_TYPES,
-  SEED_SURGEON_INTELLIGENCE_PROFILES,
+  buildSurgeonIntelligenceProfiles,
   calculateFacilitySurgeonKpis,
   detectSurgeonAlerts
 } from '../services/surgeonIntelligenceService';
+import { db } from '../lib/supabase';
 import './SurgeonIntelligenceView.css';
 
-export default function SurgeonIntelligenceView() {
+export default function SurgeonIntelligenceView({
+  surgeons: propSurgeons = [],
+  surgeries: propSurgeries = [],
+  orBlocks: propOrBlocks = [],
+  activeFacility = null
+}) {
   const [activeTab, setActiveTab] = useState('grid'); // 'grid', 'radar', 'alerts'
-  const [profiles, setProfiles] = useState(SEED_SURGEON_INTELLIGENCE_PROFILES);
+  const [liveSurgeons, setLiveSurgeons] = useState(propSurgeons);
+  const [liveSurgeries, setLiveSurgeries] = useState(propSurgeries);
+  const [liveOrBlocks, setLiveOrBlocks] = useState(propOrBlocks);
   const [selectedTier, setSelectedTier] = useState('ALL');
   const [selectedSpecialty, setSelectedSpecialty] = useState('ALL');
-  const [timeHorizon, setTimeHorizon] = useState('90D'); // '30D', '90D', '180D', '365D', 'YTD'
+  const [timeHorizon, setTimeHorizon] = useState('365D'); // '30D', '90D', '180D', '365D', 'YTD'
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedSurgeon, setSelectedSurgeon] = useState(null);
   const [toastMessage, setToastMessage] = useState(null);
+
+  useEffect(() => {
+    setLiveSurgeons(propSurgeons);
+  }, [propSurgeons]);
+
+  useEffect(() => {
+    setLiveSurgeries(propSurgeries);
+  }, [propSurgeries]);
+
+  const syncTelemetry = useCallback(async (showFeedback = false) => {
+    const facId = activeFacility?.id || db.getActiveFacility()?.id;
+    try {
+      const [srg, surg, blks] = await Promise.all([
+        db.getSurgeons(facId),
+        db.getSurgeries(facId),
+        db.getORBlockSchedule(facId)
+      ]);
+      if (Array.isArray(srg)) setLiveSurgeons(srg);
+      if (Array.isArray(surg)) setLiveSurgeries(surg);
+      if (Array.isArray(blks)) setLiveOrBlocks(blks);
+      if (showFeedback) {
+        setToastMessage(`Synced ${srg?.length || 0} active surgeons and ${surg?.length || 0} surgery case logs.`);
+        setTimeout(() => setToastMessage(null), 4000);
+      }
+    } catch (err) {
+      console.error('SurgeonIntelligenceView sync error:', err);
+    }
+  }, [activeFacility?.id]);
+
+  useEffect(() => {
+    if (!propSurgeons?.length || !propSurgeries?.length || !propOrBlocks?.length) {
+      syncTelemetry(false);
+    }
+  }, [activeFacility?.id, propSurgeons?.length, propSurgeries?.length, propOrBlocks?.length, syncTelemetry]);
+
+  const profiles = useMemo(() => {
+    return buildSurgeonIntelligenceProfiles({
+      surgeons: liveSurgeons,
+      surgeries: liveSurgeries,
+      orBlocks: liveOrBlocks,
+      timeHorizon
+    });
+  }, [liveSurgeons, liveSurgeries, liveOrBlocks, timeHorizon]);
 
   const showToast = (msg) => {
     setToastMessage(msg);
@@ -116,7 +155,7 @@ export default function SurgeonIntelligenceView() {
         <div className="si-header-actions">
           <button
             className="si-btn si-btn-outline"
-            onClick={() => showToast('Surgeon Intelligence model synchronized with live EHR and financial ledger.')}
+            onClick={() => syncTelemetry(true)}
           >
             <RefreshCw size={15} />
             <span>Sync Telemetry</span>

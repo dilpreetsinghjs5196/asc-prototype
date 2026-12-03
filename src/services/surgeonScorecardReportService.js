@@ -284,7 +284,7 @@ function buildInitialStore(facilityId) {
       facility_id: facilityId,
       edition_id: edNovId,
       surgeon_code: 'SRG-GAR',
-      surgeon_name: 'Dr. Gardner Paul',
+      surgeon_name: 'Dr. George Arcos',
       specialty: 'Sports Medicine',
       npi: '1456789012',
       completed_cases: 36,

@@ -14,7 +14,6 @@ export default function CPTAgentTestRunner({ surgeries, cptCodes }) {
     'Kelly Malinoski': 'Orthopedics',
     'Dr. Shell Masouras Troy': 'General Surgery',
     'Dr. Arcos George': 'Orthopedics',
-    'Dr. Baccaro Leopoldo': 'Cardiology',
     'Dr. Basile Andrea': 'Gastroenterology',
     'Dr. Bonett Andrew': 'Orthopedics',
     'Dr. Burchhardt Daniela': 'Otolaryngology',
