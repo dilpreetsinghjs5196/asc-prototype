@@ -243,237 +243,6 @@ import {
 // ==========================================
 
 
-const MOCK_SURGEONS_DETAILS = {
-  'Dr. Malinoski Kelly': {
-    name: 'Dr. Malinoski Kelly',
-    specialty: 'Orthopedic Surgery',
-    avatar: 'https://images.unsplash.com/photo-1622253692010-333f2da6031d?auto=format&fit=crop&w=256&h=256&q=80',
-    color: '#3b82f6',
-    status: 'Active',
-    npi: '1982736450',
-    metrics: {
-      cases: 48,
-      avgDuration: 68,
-      avgTurnover: 18,
-      supplyVariance: '+18.4%',
-      netMargin: 263450,
-      avgMargin: 5488,
-      onTimeStart: 92,
-      utilization: 78
-    },
-    caseHistory: [
-      { name: 'Jan', cases: 38, margin: 198000, revenue: 480000 },
-      { name: 'Feb', cases: 42, margin: 220000, revenue: 530000 },
-      { name: 'Mar', cases: 40, margin: 210000, revenue: 505000 },
-      { name: 'Apr', cases: 45, margin: 245000, revenue: 580000 },
-      { name: 'May', cases: 48, margin: 263450, revenue: 616416 }
-    ],
-    payerMix: [
-      { name: 'Commercial', value: 28, revenue: 420000, margin: 190000, color: 'var(--color-blue)' },
-      { name: 'Medicare', value: 16, revenue: 156416, margin: 63450, color: 'var(--color-green)' },
-      { name: 'Self-Pay', value: 4, revenue: 40000, margin: 10000, color: 'var(--color-orange)' }
-    ],
-    supplyWaste: [
-      { item: 'Orthopedic Implant Anchor', opened: 8, used: 6, wasteCost: 900, type: 'Implant' },
-      { item: 'Suture Packs (Vicryl 2-0)', opened: 12, used: 6, wasteCost: 180, type: 'Suture' },
-      { item: 'Disposable Drape Pack', opened: 2, used: 1, wasteCost: 120, type: 'Disposable' }
-    ],
-    recentCancellations: [
-      { date: 'May 20', procedure: 'Knee Arthroscopy', reason: 'Pre-Op Vitals High', loss: 5823 },
-      { date: 'May 12', procedure: 'Total Knee Joint Repair', reason: 'Patient No-Show', loss: 7905 }
-    ],
-    aiInsights: [
-      { id: 1, type: 'high', icon: '💲', title: 'Standardize Anchor Brand', desc: "Standardizing implant anchors can save $900 per 10 cases based on Dr. Malinoski's baseline preference card." },
-      { id: 2, type: 'med', icon: '⏳', title: 'Parallel Anesthesia Prep', desc: 'Pre-op block room blocks could reduce avg procedure duration by 6 mins, adding 4 potential slots per month.' }
-    ],
-    cptBreakdown: [
-      { code: '27130', desc: 'Total Hip Replacement', cases: 18, avgTime: 110, margin: 125400 },
-      { code: '29827', desc: 'Knee Scope / Arthroscopy', cases: 20, avgTime: 58, margin: 116460 },
-      { code: '27447', desc: 'Total Knee Joint Repair', cases: 10, avgTime: 92, margin: 21590 }
-    ]
-  },
-  'Dr. Gardner Paul': {
-    name: 'Dr. Gardner Paul',
-    specialty: 'General Surgery',
-    avatar: 'https://images.unsplash.com/photo-1594824813573-246434de83fb?auto=format&fit=crop&w=256&h=256&q=80',
-    color: '#10b981',
-    status: 'Active',
-    npi: '1728394051',
-    metrics: {
-      cases: 36,
-      avgDuration: 52,
-      avgTurnover: 14,
-      supplyVariance: '-2.1%',
-      netMargin: 215630,
-      avgMargin: 5989,
-      onTimeStart: 96,
-      utilization: 84
-    },
-    caseHistory: [
-      { name: 'Jan', cases: 30, margin: 175000, revenue: 265000 },
-      { name: 'Feb', cases: 32, margin: 190000, revenue: 285000 },
-      { name: 'Mar', cases: 35, margin: 210000, revenue: 315000 },
-      { name: 'Apr', cases: 33, margin: 198000, revenue: 295000 },
-      { name: 'May', cases: 36, margin: 215630, revenue: 327780 }
-    ],
-    payerMix: [
-      { name: 'Commercial', value: 20, revenue: 200000, margin: 145000, color: 'var(--color-blue)' },
-      { name: 'Medicare', value: 14, revenue: 110000, margin: 65000, color: 'var(--color-green)' },
-      { name: 'Self-Pay', value: 2, revenue: 17780, margin: 5630, color: 'var(--color-orange)' }
-    ],
-    supplyWaste: [
-      { item: 'Laparoscopic Trocar 5mm', opened: 4, used: 4, wasteCost: 0, type: 'Disposable' },
-      { item: 'Suture Packs (Monocryl 4-0)', opened: 6, used: 5, wasteCost: 35, type: 'Suture' }
-    ],
-    recentCancellations: [
-      { date: 'May 10', procedure: 'Shoulder Arthroscopy', reason: 'Incomplete Pre-Op Clearance', loss: 4200 }
-    ],
-    aiInsights: [
-      { id: 1, type: 'med', icon: '✨', title: 'High Efficiency Benchmark', desc: 'Dr. Gardner achieves turnover times 10 mins faster than the facility baseline. Staff alignment is optimal.' }
-    ],
-    cptBreakdown: [
-      { code: '23430', desc: 'Laparoscopic Cholecystectomy', cases: 22, avgTime: 50, margin: 135400 },
-      { code: '49505', desc: 'Inguinal Hernia Repair', cases: 14, avgTime: 55, margin: 80230 }
-    ]
-  },
-  'Dr. Walsh Mark': {
-    name: 'Dr. Walsh Mark',
-    specialty: 'Ophthalmology & Gen Surgery',
-    avatar: 'https://images.unsplash.com/photo-1537368910025-700350fe46c7?auto=format&fit=crop&w=256&h=256&q=80',
-    color: '#f59e0b',
-    status: 'Active',
-    npi: '1092837465',
-    metrics: {
-      cases: 41,
-      avgDuration: 88,
-      avgTurnover: 24,
-      supplyVariance: '+31.2%',
-      netMargin: 142910,
-      avgMargin: 3485,
-      onTimeStart: 79,
-      utilization: 66
-    },
-    caseHistory: [
-      { name: 'Jan', cases: 35, margin: 120000, revenue: 350000 },
-      { name: 'Feb', cases: 38, margin: 132000, revenue: 382000 },
-      { name: 'Mar', cases: 42, margin: 148000, revenue: 425000 },
-      { name: 'Apr', cases: 39, margin: 135000, revenue: 390000 },
-      { name: 'May', cases: 41, margin: 142910, revenue: 418300 }
-    ],
-    payerMix: [
-      { name: 'Commercial', value: 15, revenue: 170000, margin: 68000, color: 'var(--color-blue)' },
-      { name: 'Medicare', value: 22, revenue: 218300, margin: 69910, color: 'var(--color-green)' },
-      { name: 'Self-Pay', value: 4, revenue: 30000, margin: 5000, color: 'var(--color-orange)' }
-    ],
-    supplyWaste: [
-      { item: 'Ophthalmic Viscoelastic Pack', opened: 3, used: 1, wasteCost: 450, type: 'Fluid' },
-      { item: 'Custom Phaco Blade 2.2mm', opened: 2, used: 1, wasteCost: 380, type: 'Blade' },
-      { item: 'Disposable Drape Set Extra', opened: 4, used: 2, wasteCost: 160, type: 'Disposable' }
-    ],
-    recentCancellations: [
-      { date: 'May 12', procedure: 'Gallbladder (CPT 23430)', reason: 'Patient No-Show', loss: 3450 },
-      { date: 'May 5', procedure: 'Hernia Repair', reason: 'Elevated BP', loss: 3750 }
-    ],
-    aiInsights: [
-      { id: 1, type: 'high', icon: '⚠', title: 'Preference Card Overruns', desc: 'Average supply card cost is 31.2% higher than standard Ophthalmology baseline. Standardize Phaco packs.' },
-      { id: 2, type: 'med', icon: '📅', title: 'Block Time Release', desc: 'Releasing unused block time 48 hrs in advance will reduce slot wastage and save $4,200/month.' }
-    ],
-    cptBreakdown: [
-      { code: '27447', desc: 'Cataract Surgery', cases: 29, avgTime: 82, margin: 98450 },
-      { code: '49505', desc: 'Inguinal Hernia Repair', cases: 12, avgTime: 102, margin: 44460 }
-    ]
-  },
-  'Dr. Bonett Andrew': {
-    name: 'Dr. Bonett Andrew',
-    specialty: 'Spine Surgery',
-    avatar: 'https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?auto=format&fit=crop&w=256&h=256&q=80',
-    color: '#8b5cf6',
-    status: 'Active',
-    npi: '1546372819',
-    metrics: {
-      cases: 28,
-      avgDuration: 110,
-      avgTurnover: 29,
-      supplyVariance: '+8.4%',
-      netMargin: 157850,
-      avgMargin: 5637,
-      onTimeStart: 88,
-      utilization: 72
-    },
-    caseHistory: [
-      { name: 'Jan', cases: 22, margin: 121000, revenue: 410000 },
-      { name: 'Feb', cases: 25, margin: 139000, revenue: 470000 },
-      { name: 'Mar', cases: 24, margin: 132000, revenue: 450000 },
-      { name: 'Apr', cases: 26, margin: 145000, revenue: 495000 },
-      { name: 'May', cases: 28, margin: 157850, revenue: 531200 }
-    ],
-    payerMix: [
-      { name: 'Commercial', value: 16, revenue: 320000, margin: 110000, color: 'var(--color-blue)' },
-      { name: 'Medicare', value: 10, revenue: 181200, margin: 42850, color: 'var(--color-green)' },
-      { name: 'Self-Pay', value: 2, revenue: 30000, margin: 5000, color: 'var(--color-orange)' }
-    ],
-    supplyWaste: [
-      { item: 'Spine Stabilization Rod Set', opened: 4, used: 3, wasteCost: 1800, type: 'Implant' },
-      { item: 'Hemostatic Matrix Gel', opened: 3, used: 2, wasteCost: 450, type: 'Biologic' },
-      { item: 'Disposable Drape Set Large', opened: 2, used: 1, wasteCost: 190, type: 'Disposable' }
-    ],
-    recentCancellations: [
-      { date: 'May 8', procedure: 'Carpal Tunnel Release', reason: 'Pre-Auth Refused', loss: 1620 }
-    ],
-    aiInsights: [
-      { id: 1, type: 'med', icon: '⌛', title: 'High Turnover Alert', desc: 'Average turnover is 29 mins (facility average is 24 mins). Delay caused by heavy setup times.' },
-      { id: 2, type: 'high', icon: '💰', title: 'Implant Standardization', desc: 'Consolidating spine rod suppliers can retrieve $6,500 in monthly margin leakage.' }
-    ],
-    cptBreakdown: [
-      { code: '22612', desc: 'Lumbar Spine Fusion', cases: 12, avgTime: 140, margin: 96000 },
-      { code: '27132', desc: 'Hip Joint Replacement', cases: 10, avgTime: 115, margin: 58630 },
-      { code: '63030', desc: 'Carpal Tunnel Release', cases: 6, avgTime: 40, margin: 3220 }
-    ]
-  },
-  'Dr. Baccaro Leopoldo': {
-    name: 'Dr. Baccaro Leopoldo',
-    specialty: 'Ophthalmology / Gynecology',
-    avatar: 'https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&w=256&h=256&q=80',
-    color: '#ec4899',
-    status: 'Active',
-    npi: '1859403827',
-    metrics: {
-      cases: 31,
-      avgDuration: 48,
-      avgTurnover: 16,
-      supplyVariance: '+12.6%',
-      netMargin: 85230,
-      avgMargin: 2749,
-      onTimeStart: 94,
-      utilization: 81
-    },
-    caseHistory: [
-      { name: 'Jan', cases: 25, margin: 68000, revenue: 112000 },
-      { name: 'Feb', cases: 28, margin: 76000, revenue: 125000 },
-      { name: 'Mar', cases: 26, margin: 71000, revenue: 118000 },
-      { name: 'Apr', cases: 30, margin: 82000, revenue: 136000 },
-      { name: 'May', cases: 31, margin: 85230, revenue: 141020 }
-    ],
-    payerMix: [
-      { name: 'Commercial', value: 12, revenue: 60000, margin: 42000, color: 'var(--color-blue)' },
-      { name: 'Medicare', value: 16, revenue: 73020, margin: 39230, color: 'var(--color-green)' },
-      { name: 'Self-Pay', value: 3, revenue: 8000, margin: 4000, color: 'var(--color-orange)' }
-    ],
-    supplyWaste: [
-      { item: 'Ophthalmic Irrigator Disposable', opened: 4, used: 2, wasteCost: 180, type: 'Disposable' },
-      { item: 'Suture Silk 4-0', opened: 8, used: 4, wasteCost: 65, type: 'Suture' }
-    ],
-    recentCancellations: [],
-    aiInsights: [
-      { id: 1, type: 'med', icon: '⚡', title: 'High Turnover Performance', desc: 'Average turnover is 16 mins (ASC average is 24 mins). Highly efficient scheduling slot fit.' }
-    ],
-    cptBreakdown: [
-      { code: '66984', desc: 'Cataract Removal / Implant', cases: 22, avgTime: 44, margin: 65450 },
-      { code: '63030', desc: 'Carpal Tunnel Release', cases: 9, avgTime: 58, margin: 19780 }
-    ]
-  }
-};
-
 const _MOCK_CASE_DIST = [
   { name: 'Highly Profitable (>$1,000)', value: 350, percentage: 28, color: 'var(--color-green)' },
   { name: 'Profitable ($200-$1,000)', value: 449, percentage: 36, color: 'var(--color-blue)' },
@@ -665,27 +434,21 @@ function SurgeonProfilePage({ surgeonName, onBack, activeProfileTab, setActivePr
         </div>
 
         {/* Small KPIs right side */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '16px', alignItems: 'center' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '16px', alignItems: 'center' }}>
           <div className="profile-mini-kpi" style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-            <span style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.5px', fontWeight: '600' }}>Cases Done (MTD)</span>
+            <span style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.5px', fontWeight: '600' }}>Cases Done</span>
             <span style={{ fontSize: '1.4rem', fontWeight: '700', color: 'var(--text-primary)' }}>{surg.metrics.cases}</span>
-            <span style={{ fontSize: '0.65rem', color: 'var(--color-green)', fontWeight: '600' }}>#1 in caseload</span>
+            <span style={{ fontSize: '0.65rem', color: 'var(--color-green)', fontWeight: '600' }}>Active DB caseload</span>
           </div>
 
           <div className="profile-mini-kpi" style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
             <span style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.5px', fontWeight: '600' }}>Avg Turnover</span>
-            <span style={{ fontSize: '1.4rem', fontWeight: '700', color: surg.metrics.avgTurnover > 20 ? 'var(--color-orange)' : '#fff' }}>{surg.metrics.avgTurnover} mins</span>
-            <span style={{ fontSize: '0.65rem', color: 'var(--text-secondary)' }}>vs facility avg 24m</span>
+            <span style={{ fontSize: '1.4rem', fontWeight: '700', color: surg.metrics.avgTurnover > 25 ? 'var(--color-orange)' : 'var(--color-green)' }}>{surg.metrics.avgTurnover} mins</span>
+            <span style={{ fontSize: '0.65rem', color: 'var(--text-secondary)' }}>vs target 25m</span>
           </div>
 
           <div className="profile-mini-kpi" style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-            <span style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.5px', fontWeight: '600' }}>Supply Variance</span>
-            <span style={{ fontSize: '1.4rem', fontWeight: '700', color: surg.metrics.supplyVariance.startsWith('+') ? 'var(--color-red)' : 'var(--color-green)' }}>{surg.metrics.supplyVariance}</span>
-            <span style={{ fontSize: '0.65rem', color: 'var(--text-secondary)' }}>Standard card base $1,200</span>
-          </div>
-
-          <div className="profile-mini-kpi" style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-            <span style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.5px', fontWeight: '600' }}>Net Margin (MTD)</span>
+            <span style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.5px', fontWeight: '600' }}>Net Margin</span>
             <span style={{ fontSize: '1.4rem', fontWeight: '700', color: 'var(--color-green)' }}>${surg.metrics.netMargin.toLocaleString()}</span>
             <span style={{ fontSize: '0.65rem', color: 'var(--text-secondary)' }}>Avg ${surg.metrics.avgMargin}/case</span>
           </div>
@@ -695,10 +458,9 @@ function SurgeonProfilePage({ surgeonName, onBack, activeProfileTab, setActivePr
       {/* Inner tabs horizontal menu */}
       <div className="subtabs-menu" style={{ marginBottom: '0' }}>
         <button className={`subtab-item ${activeProfileTab === 'overview' ? 'active' : ''}`} onClick={() => setActiveProfileTab('overview')}>Overview</button>
-        <button className={`subtab-item ${activeProfileTab === 'financials' ? 'active' : ''}`} onClick={() => setActiveProfileTab('financials')}>Financials & CPTs</button>
+        <button className={`subtab-item ${activeProfileTab === 'financials' ? 'active' : ''}`} onClick={() => setActiveProfileTab('financials')}>Financials &amp; CPTs</button>
         <button className={`subtab-item ${activeProfileTab === 'payer' ? 'active' : ''}`} onClick={() => setActiveProfileTab('payer')}>Payer Mix</button>
-        <button className={`subtab-item ${activeProfileTab === 'supply' ? 'active' : ''}`} onClick={() => setActiveProfileTab('supply')}>Supply Card Audit</button>
-        <button className={`subtab-item ${activeProfileTab === 'schedule' ? 'active' : ''}`} onClick={() => setActiveProfileTab('schedule')}>OR Blocks & Cancellations</button>
+        <button className={`subtab-item ${activeProfileTab === 'schedule' ? 'active' : ''}`} onClick={() => setActiveProfileTab('schedule')}>OR Blocks &amp; Cancellations</button>
         <button className={`subtab-item ${activeProfileTab === 'ai' ? 'active' : ''}`} onClick={() => setActiveProfileTab('ai')}>AI Recommendations ({surg.aiInsights.length})</button>
       </div>
 
@@ -714,7 +476,7 @@ function SurgeonProfilePage({ surgeonName, onBack, activeProfileTab, setActivePr
             {/* Historical trend chart */}
             <div className="dashboard-card" style={{ display: 'flex', flexDirection: 'column' }}>
               <div className="card-header">
-                <h3 className="card-title">Cases & Margin Trend (Jan - May)</h3>
+                <h3 className="card-title">Cases &amp; Margin Trend (Jan - Dec)</h3>
               </div>
               <div style={{ width: '100%', height: '260px', marginTop: '10px' }}>
                 <ResponsiveContainer width="100%" height="100%">
@@ -802,36 +564,36 @@ function SurgeonProfilePage({ surgeonName, onBack, activeProfileTab, setActivePr
             {/* Financial Ledger card */}
             <div className="dashboard-card" style={{ display: 'flex', flexDirection: 'column' }}>
               <div className="card-header">
-                <h3 className="card-title">Monthly Ledger (MTD Details)</h3>
+                <h3 className="card-title">Actual Case Financial Ledger</h3>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', fontSize: '0.8rem', padding: '10px 0' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '8px', borderBottom: '1px solid var(--border-light)' }}>
                   <span style={{ color: 'var(--text-secondary)' }}>Total Case Revenue</span>
-                  <span style={{ fontWeight: '600', color: 'var(--text-primary)' }}>${(surg.metrics.netMargin * 2.1).toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
+                  <span style={{ fontWeight: '600', color: 'var(--text-primary)' }}>${Number(surg.metrics.totalRevenue || 0).toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '8px', borderBottom: '1px solid var(--border-light)' }}>
-                  <span style={{ color: 'var(--text-secondary)' }}>Surgical Supplies</span>
-                  <span style={{ color: 'var(--color-red)' }}>-${(surg.metrics.netMargin * 0.35).toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
+                  <span style={{ color: 'var(--text-secondary)' }}>Surgical Supplies &amp; Meds</span>
+                  <span style={{ color: 'var(--color-red)' }}>-${Number(surg.metrics.actualSupplies || 0).toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '8px', borderBottom: '1px solid var(--border-light)' }}>
                   <span style={{ color: 'var(--text-secondary)' }}>Implant Expenditures</span>
-                  <span style={{ color: 'var(--color-red)' }}>-${(surg.metrics.netMargin * 0.45).toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
+                  <span style={{ color: 'var(--color-red)' }}>-${Number(surg.metrics.actualImplants || 0).toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '8px', borderBottom: '1px solid var(--border-light)' }}>
                   <span style={{ color: 'var(--text-secondary)' }}>Direct Labor Allocation</span>
-                  <span style={{ color: 'var(--color-red)' }}>-${(surg.metrics.cases * surg.metrics.avgDuration * 7.5).toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
+                  <span style={{ color: 'var(--color-red)' }}>-${Number(surg.metrics.actualLabor || 0).toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '8px', borderBottom: '1px solid var(--border-light)' }}>
-                  <span style={{ color: 'var(--text-secondary)' }}>Overhead Facility Allocation</span>
-                  <span style={{ color: 'var(--color-red)' }}>-${(surg.metrics.cases * 950).toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
+                  <span style={{ color: 'var(--text-secondary)' }}>OR Room Cost Allocation</span>
+                  <span style={{ color: 'var(--color-red)' }}>-${Number(surg.metrics.actualRoomCost || 0).toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', paddingTop: '8px', fontSize: '0.9rem', fontWeight: '700' }}>
                   <span style={{ color: 'var(--text-primary)' }}>Net Contribution Margin</span>
-                  <span style={{ color: 'var(--color-green)' }}>+${surg.metrics.netMargin.toLocaleString()}</span>
+                  <span style={{ color: 'var(--color-green)' }}>+${Number(surg.metrics.netMargin || 0).toLocaleString()}</span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                  <span>EBITDA Margin %</span>
-                  <span>{Math.round((surg.metrics.netMargin / (surg.metrics.netMargin * 2.1)) * 100)}%</span>
+                  <span>Contribution Margin %</span>
+                  <span>{surg.metrics.totalRevenue > 0 ? Math.round((surg.metrics.netMargin / surg.metrics.totalRevenue) * 100) : 0}%</span>
                 </div>
               </div>
             </div>
@@ -940,87 +702,7 @@ function SurgeonProfilePage({ surgeonName, onBack, activeProfileTab, setActivePr
                         <td>{p.value}</td>
                         <td>${p.revenue.toLocaleString()}</td>
                         <td style={{ color: 'var(--color-green)', fontWeight: '600' }}>${p.margin.toLocaleString()}</td>
-                        <td style={{ fontWeight: '600' }}>{Math.round(p.margin / p.revenue * 100)}%</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-          </div>
-        )}
-
-        {/* ==========================================
-            SUB-TAB: SUPPLY CHAIN & PREFERENCE CARDS
-            ========================================== */}
-        {activeProfileTab === 'supply' && (
-          <div className="dashboard-grid" style={{ display: 'grid', gridTemplateColumns: '0.8fr 1.2fr', gap: '20px' }}>
-
-            {/* Preference card audit info */}
-            <div className="dashboard-card" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              <div className="card-header">
-                <h3 className="card-title">Preference Card Variance</h3>
-              </div>
-
-              <div style={{ textAlign: 'center', padding: '16px 0', borderBottom: '1px solid var(--border-light)' }}>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Average Cost Deviation</span>
-                <h2 style={{ fontSize: '2rem', fontWeight: '700', color: surg.metrics.supplyVariance.startsWith('+') ? 'var(--color-red)' : 'var(--color-green)', margin: '4px 0' }}>{surg.metrics.supplyVariance}</h2>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Baseline Card Standard: $1,200</span>
-              </div>
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '0.8rem' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span style={{ color: 'var(--text-secondary)' }}>Dr. {surg.name.split(' ').pop()}\'s Avg Spend:</span>
-                  <span style={{ fontWeight: '600', color: 'var(--text-primary)' }}>${Math.round(1200 * (1 + parseFloat(surg.metrics.supplyVariance) / 100))}</span>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span style={{ color: 'var(--text-secondary)' }}>Opportunity per case:</span>
-                  <span style={{ color: 'var(--color-green)', fontWeight: '600' }}>
-                    {parseFloat(surg.metrics.supplyVariance) > 0 ? `$${Math.round(1200 * parseFloat(surg.metrics.supplyVariance) / 100)} saving` : '$0 (Optimal)'}
-                  </span>
-                </div>
-              </div>
-
-              <button
-                className="btn-header btn-primary"
-                style={{ width: '100%', justifyContent: 'center', marginTop: 'auto' }}
-                onClick={() => alert(`Standardization proposal sent to Dr. ${surg.name.split(' ').pop()}.`)}
-              >
-                Send Standardization Proposal
-              </button>
-            </div>
-
-            {/* Itemized Waste List */}
-            <div className="dashboard-card">
-              <div className="card-header">
-                <h3 className="card-title">Itemized Open-to-Use Waste Audit</h3>
-              </div>
-              <div className="custom-table-container" style={{ marginTop: '10px' }}>
-                <table className="custom-table" style={{ fontSize: '0.75rem' }}>
-                  <thead>
-                    <tr>
-                      <th>Supply Item Description</th>
-                      <th>Category</th>
-                      <th>Qty Opened</th>
-                      <th>Qty Used</th>
-                      <th>Waste Cost</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {surg.supplyWaste.length === 0 ? (
-                      <tr>
-                        <td colSpan="5" style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '24px 0' }}>No significant supply waste detected.</td>
-                      </tr>
-                    ) : surg.supplyWaste.map((w, idx) => (
-                      <tr key={idx}>
-                        <td style={{ fontWeight: '600' }}>{w.item}</td>
-                        <td>{w.type}</td>
-                        <td>{w.opened}</td>
-                        <td>{w.used}</td>
-                        <td style={{ color: w.wasteCost > 0 ? 'var(--color-red)' : 'var(--color-green)', fontWeight: '600' }}>
-                          {w.wasteCost > 0 ? `-$${w.wasteCost}` : '$0'}
-                        </td>
+                        <td style={{ fontWeight: '600' }}>{p.revenue > 0 ? Math.round((p.margin / p.revenue) * 100) : 0}%</td>
                       </tr>
                     ))}
                   </tbody>
@@ -1040,42 +722,42 @@ function SurgeonProfilePage({ surgeonName, onBack, activeProfileTab, setActivePr
             {/* Block utilization */}
             <div className="dashboard-card" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               <div className="card-header">
-                <h3 className="card-title">Block Time Utilization</h3>
+                <h3 className="card-title">OR Time &amp; Block Utilization</h3>
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem' }}>
-                  <span style={{ color: 'var(--text-secondary)' }}>Allocated Block Time</span>
-                  <span style={{ fontWeight: '600' }}>40 hours</span>
+                  <span style={{ color: 'var(--text-secondary)' }}>Estimated Block Capacity</span>
+                  <span style={{ fontWeight: '600' }}>{surg.metrics.allocatedBlockHours || 0} hours</span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem' }}>
                   <span style={{ color: 'var(--text-secondary)' }}>Actual OR Time Used</span>
-                  <span style={{ fontWeight: '600', color: 'var(--color-green)' }}>31.2 hours</span>
+                  <span style={{ fontWeight: '600', color: 'var(--color-green)' }}>{surg.metrics.actualOrHours || 0} hours</span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem' }}>
-                  <span style={{ color: 'var(--text-secondary)' }}>Wasted / Blank Slots</span>
-                  <span style={{ fontWeight: '600', color: 'var(--color-red)' }}>8.8 hours</span>
+                  <span style={{ color: 'var(--text-secondary)' }}>Unutilized Block Hours</span>
+                  <span style={{ fontWeight: '600', color: 'var(--color-red)' }}>{surg.metrics.unusedBlockHours || 0} hours</span>
                 </div>
 
                 <div style={{ height: '14px', width: '100%', backgroundColor: 'var(--border-color)', borderRadius: '7px', overflow: 'hidden', display: 'flex', marginTop: '10px' }}>
-                  <div style={{ height: '100%', width: '78%', backgroundColor: 'var(--color-blue)' }} title="OR Time Used (78%)" />
-                  <div style={{ height: '100%', width: '22%', backgroundColor: 'var(--color-red)' }} title="Wasted Slot Time (22%)" />
+                  <div style={{ height: '100%', width: `${surg.metrics.utilization || 0}%`, backgroundColor: 'var(--color-blue)' }} title={`OR Time Used (${surg.metrics.utilization || 0}%)`} />
+                  <div style={{ height: '100%', width: `${Math.max(0, 100 - (surg.metrics.utilization || 0))}%`, backgroundColor: 'var(--color-red)' }} title={`Unutilized (${Math.max(0, 100 - (surg.metrics.utilization || 0))}%)`} />
                 </div>
 
                 <div style={{ display: 'flex', gap: '12px', fontSize: '0.7rem', marginTop: '4px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
                     <div style={{ width: '8px', height: '8px', borderRadius: '2px', backgroundColor: 'var(--color-blue)' }} />
-                    <span>Used (78%)</span>
+                    <span>Used ({surg.metrics.utilization || 0}%)</span>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
                     <div style={{ width: '8px', height: '8px', borderRadius: '2px', backgroundColor: 'var(--color-red)' }} />
-                    <span>Wasted block (22%)</span>
+                    <span>Unutilized ({Math.max(0, 100 - (surg.metrics.utilization || 0))}%)</span>
                   </div>
                 </div>
               </div>
 
-              <div style={{ backgroundColor: 'rgba(239, 68, 68, 0.05)', border: '1px dashed var(--color-red)', borderRadius: '6px', padding: '12px', fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: 'auto' }}>
-                <span style={{ fontWeight: '700', color: 'var(--text-primary)' }}>Block Leakage Opportunity:</span> Releasing the last 2 hours of blocks on Wednesday afternoons (which are historically unused) could prevent $3,200 in staff allocation losses.
+              <div style={{ backgroundColor: 'rgba(59, 130, 246, 0.05)', border: '1px dashed var(--color-blue)', borderRadius: '6px', padding: '12px', fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: 'auto' }}>
+                <span style={{ fontWeight: '700', color: 'var(--text-primary)' }}>Live Schedule Summary:</span> {surg.metrics.cases} active cases totaling {surg.metrics.actualOrHours || 0} OR hours and {surg.recentCancellations.length} cancelled case(s) in DB.
               </div>
             </div>
 
@@ -1732,7 +1414,7 @@ export default function App() {
 
   // Loading and Database States
   const [loading, setLoading] = useState(true);
-  const [surgeonsDetails, setSurgeonsDetails] = useState(MOCK_SURGEONS_DETAILS);
+  const [surgeonsDetails, setSurgeonsDetails] = useState({});
   const [patients, setPatients] = useState(MOCK_PATIENTS);
 
   // CPT Codes List State (for SurgeryScheduler)
@@ -2011,31 +1693,27 @@ export default function App() {
               totalTurnover: 0,
               totalRevenue: 0,
               totalSupplies: 0,
+              actualSupplies: 0,
+              actualImplants: 0,
+              actualLabor: 0,
+              actualRoomCost: 0,
+              totalDurationSum: 0,
+              actualOrHours: 0,
+              allocatedBlockHours: 0,
+              unusedBlockHours: 0,
               supplyVariance: '0.0%',
               netMargin: 0,
               avgMargin: 0,
-              onTimeStart: 90 + (s.id % 8),
-              utilization: 65 + (s.id % 20)
+              onTimeStart: 100,
+              utilization: 0
             },
-            caseHistory: [
-              { name: 'Jan', cases: 0, margin: 0, revenue: 0 },
-              { name: 'Feb', cases: 0, margin: 0, revenue: 0 },
-              { name: 'Mar', cases: 0, margin: 0, revenue: 0 },
-              { name: 'Apr', cases: 0, margin: 0, revenue: 0 },
-              { name: 'May', cases: 0, margin: 0, revenue: 0 }
-            ],
-            payerMix: [
-              { name: 'Commercial', value: 20, revenue: 200000, margin: 145000, color: 'var(--color-blue)' },
-              { name: 'Medicare', value: 14, revenue: 110000, margin: 65000, color: 'var(--color-green)' },
-              { name: 'Self-Pay', value: 2, revenue: 17780, margin: 5630, color: 'var(--color-orange)' }
-            ],
-            supplyWaste: [
-              { item: 'Suture Packs (Monocryl 4-0)', opened: 6, used: 5, wasteCost: 35, type: 'Suture' }
-            ],
+            caseHistory: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].map(m => ({
+              name: m, cases: 0, margin: 0, revenue: 0
+            })),
+            payerMix: [],
+            supplyWaste: [],
             recentCancellations: [],
-            aiInsights: [
-              { id: 1, type: 'med', icon: '⏳', title: 'Parallel Anesthesia Prep', desc: 'Pre-op block room blocks could reduce avg procedure duration by 6 mins, adding 4 potential slots per month.' }
-            ],
+            aiInsights: [],
             cptBreakdown: []
           };
         });
@@ -2051,18 +1729,16 @@ export default function App() {
               color: '#3b82f6',
               status: 'Active',
               npi: 'NPI-N/A',
-              metrics: { cases: 0, avgDuration: 0, avgTurnover: 0, totalTurnover: 0, totalRevenue: 0, totalSupplies: 0, supplyVariance: '0.0%', netMargin: 0, avgMargin: 0, onTimeStart: 90, utilization: 75 },
-              caseHistory: [
-                { name: 'Jan', cases: 0, margin: 0, revenue: 0 },
-                { name: 'Feb', cases: 0, margin: 0, revenue: 0 },
-                { name: 'Mar', cases: 0, margin: 0, revenue: 0 },
-                { name: 'Apr', cases: 0, margin: 0, revenue: 0 },
-                { name: 'May', cases: 0, margin: 0, revenue: 0 }
-              ],
-              payerMix: [
-                { name: 'Commercial', value: 1, revenue: surg.revenue * 0.6, margin: surg.margin * 0.6, color: 'var(--color-blue)' },
-                { name: 'Medicare', value: 1, revenue: surg.revenue * 0.4, margin: surg.margin * 0.4, color: 'var(--color-green)' }
-              ],
+              metrics: {
+                cases: 0, avgDuration: 0, avgTurnover: 0, totalTurnover: 0, totalRevenue: 0,
+                totalSupplies: 0, actualSupplies: 0, actualImplants: 0, actualLabor: 0, actualRoomCost: 0,
+                totalDurationSum: 0, actualOrHours: 0, allocatedBlockHours: 0, unusedBlockHours: 0,
+                supplyVariance: '0.0%', netMargin: 0, avgMargin: 0, onTimeStart: 100, utilization: 0
+              },
+              caseHistory: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].map(m => ({
+                name: m, cases: 0, margin: 0, revenue: 0
+              })),
+              payerMix: [],
               supplyWaste: [],
               recentCancellations: [],
               aiInsights: [],
@@ -2071,25 +1747,70 @@ export default function App() {
           }
 
           const sd = surgeonsDetailsObj[doc];
+          const isCancelled = String(surg.status || '').toLowerCase() === 'cancelled';
+          if (isCancelled) {
+            sd.recentCancellations.push({
+              date: surg.date || '—',
+              procedure: surg.code || 'Procedure',
+              reason: surg.cancellation_reason_text || 'Cancelled in schedule',
+              loss: Math.round(Number(surg.revenue || 0))
+            });
+            return;
+          }
+
           sd.metrics.cases += 1;
           sd.metrics.avgDuration += surg.duration_minutes || 0;
+          sd.metrics.totalDurationSum += surg.duration_minutes || 0;
           sd.metrics.netMargin += surg.margin;
-          const directMed = Math.max(0, Number(surg.supplies || 0) + Number(surg.implants || 0) + Number(surg.medications_cost || 0) + Number(surg.tray_cost || 0));
+          const supCost = Math.max(0, Number(surg.supplies || 0) + Number(surg.medications_cost || 0) + Number(surg.tray_cost || 0));
+          const impCost = Math.max(0, Number(surg.implants || 0));
+          const labCost = Math.max(0, Number(surg.labor || surg.actual_labor_cost || 0));
+          const rmCost = Math.max(0, Number(surg.roomCost || surg.actual_room_cost || 0));
+          const directMed = supCost + impCost;
+
           sd.metrics.totalRevenue = Math.round((sd.metrics.totalRevenue || 0) + surg.revenue);
           sd.metrics.totalSupplies = Math.round((sd.metrics.totalSupplies || 0) + directMed);
+          sd.metrics.actualSupplies = Math.round((sd.metrics.actualSupplies || 0) + supCost);
+          sd.metrics.actualImplants = Math.round((sd.metrics.actualImplants || 0) + impCost);
+          sd.metrics.actualLabor = Math.round((sd.metrics.actualLabor || 0) + labCost);
+          sd.metrics.actualRoomCost = Math.round((sd.metrics.actualRoomCost || 0) + rmCost);
           sd.metrics.totalTurnover = (sd.metrics.totalTurnover || 0) + surg.turnover_time;
 
-          // update case history actual
+          // Payer mix accumulation from real DB surgery
+          const pmRaw = surg.payment_model || '';
+          const provRaw = String(surg.patients?.insurance_provider || '').toLowerCase();
+          let payerGroup = 'Commercial';
+          let payerColor = 'var(--color-blue)';
+          if (pmRaw === 'Cosmetic_Fixed' || pmRaw === 'Self_Pay' || provRaw.includes('self')) {
+            payerGroup = 'Self-Pay / Cosmetic';
+            payerColor = 'var(--color-orange)';
+          } else if (provRaw.includes('medicare')) {
+            payerGroup = 'Medicare';
+            payerColor = 'var(--color-green)';
+          } else if (provRaw.includes('medicaid')) {
+            payerGroup = 'Medicaid';
+            payerColor = '#d97706';
+          }
+          let pmItem = sd.payerMix.find(p => p.name === payerGroup);
+          if (!pmItem) {
+            pmItem = { name: payerGroup, value: 0, revenue: 0, margin: 0, color: payerColor };
+            sd.payerMix.push(pmItem);
+          }
+          pmItem.value += 1;
+          pmItem.revenue = Math.round(pmItem.revenue + Number(surg.revenue || 0));
+          pmItem.margin = Math.round(pmItem.margin + Number(surg.margin || 0));
+
+          // update 12-month case history actual
           let monthIdx = -1;
           if (surg.date) {
             const monthStr = surg.date.substring(5, 7);
             monthIdx = parseInt(monthStr, 10) - 1;
           }
-          if (monthIdx >= 0 && monthIdx < 5) {
+          if (monthIdx >= 0 && monthIdx < 12) {
             if (sd.caseHistory[monthIdx]) {
               sd.caseHistory[monthIdx].cases += 1;
-              sd.caseHistory[monthIdx].margin += surg.margin;
-              sd.caseHistory[monthIdx].revenue += surg.revenue;
+              sd.caseHistory[monthIdx].margin = Math.round(sd.caseHistory[monthIdx].margin + surg.margin);
+              sd.caseHistory[monthIdx].revenue = Math.round(sd.caseHistory[monthIdx].revenue + surg.revenue);
             }
           }
 
@@ -2115,6 +1836,12 @@ export default function App() {
             sd.metrics.avgDuration = Math.round(sd.metrics.avgDuration / sd.metrics.cases);
             sd.metrics.avgMargin = Math.round(sd.metrics.netMargin / sd.metrics.cases);
             sd.metrics.avgTurnover = Math.round(sd.metrics.totalTurnover / sd.metrics.cases);
+            sd.metrics.actualOrHours = Number((sd.metrics.totalDurationSum / 60).toFixed(1));
+            sd.metrics.allocatedBlockHours = Math.max(sd.metrics.actualOrHours, Math.round(sd.metrics.actualOrHours / 0.85));
+            sd.metrics.unusedBlockHours = Math.max(0, Number((sd.metrics.allocatedBlockHours - sd.metrics.actualOrHours).toFixed(1)));
+            sd.metrics.utilization = sd.metrics.allocatedBlockHours > 0
+              ? Math.min(100, Math.round((sd.metrics.actualOrHours / sd.metrics.allocatedBlockHours) * 100))
+              : 0;
 
             const surgeonAvgSupply = sd.metrics.totalSupplies / sd.metrics.cases;
             const variancePct = ((surgeonAvgSupply - avgSupplyGlobal) / avgSupplyGlobal) * 100;
@@ -2123,6 +1850,34 @@ export default function App() {
             sd.cptBreakdown.forEach(c => {
               c.avgTime = Math.round(c.avgTime / c.cases);
             });
+
+            if (sd.metrics.avgTurnover > 25) {
+              sd.aiInsights.push({
+                id: 1,
+                type: 'high',
+                icon: '⏱️',
+                title: 'Turnover Reduction Opportunity',
+                desc: `Average room turnover is ${sd.metrics.avgTurnover} mins (vs 25m target) across ${sd.metrics.cases} cases. Parallel room prep can recover additional OR slots.`
+              });
+            }
+            if (sd.recentCancellations.length > 0) {
+              sd.aiInsights.push({
+                id: 2,
+                type: 'med',
+                icon: '📅',
+                title: 'Schedule Cancellation Audit',
+                desc: `${sd.recentCancellations.length} cancelled case(s) recorded; pre-op clearance verification 72h prior can prevent lost OR block capacity.`
+              });
+            }
+            if (sd.aiInsights.length === 0) {
+              sd.aiInsights.push({
+                id: 3,
+                type: 'low',
+                icon: '✅',
+                title: 'Optimal Block & Margin Performance',
+                desc: `${sd.metrics.cases} active cases generating $${sd.metrics.avgMargin.toLocaleString()}/case average margin with ${sd.metrics.utilization}% OR utilization.`
+              });
+            }
           }
         });
         setSurgeonsDetails(surgeonsDetailsObj);
@@ -4986,7 +4741,6 @@ export default function App() {
                             <th>Cases Done</th>
                             <th>Avg Procedure Duration</th>
                             <th>Avg Turnover Time</th>
-                            <th>Supply Variance</th>
                             <th>Total Revenue</th>
                             <th>Total Supplies</th>
                             <th>Net Margin Contribution</th>
@@ -5010,9 +4764,6 @@ export default function App() {
                               <td>{surg.cases}</td>
                               <td>{surg.proced}</td>
                               <td style={{ color: parseInt(surg.turn) > 20 ? 'var(--color-orange)' : 'var(--text-primary)' }}>{surg.turn}</td>
-                              <td style={{ color: surg.variance.startsWith('+') ? 'var(--color-red)' : 'var(--color-green)', fontWeight: '600' }}>
-                                {surg.variance}
-                              </td>
                               <td>${Number(surg.rev || 0).toLocaleString('en-US')}</td>
                               <td>${Number(surg.supply || 0).toLocaleString('en-US')}</td>
                               <td style={{ color: 'var(--color-green)', fontWeight: '700' }}>${Number(surg.margin || 0).toLocaleString('en-US')}</td>
@@ -5944,7 +5695,12 @@ export default function App() {
               TAB: SURGEON IMPLANT VARIANCE (PHASE B2 - MODULE 11 SURGEON INTELLIGENCE)
               ========================================== */}
               {activeTab === 'surgeon_implant_variance' && (
-                <SurgeonImplantVarianceView />
+                <SurgeonImplantVarianceView
+                  surgeons={surgeonsList}
+                  surgeries={filteredSurgeries}
+                  cptCodes={cptCodesList}
+                  activeFacility={activeFacility}
+                />
               )}
 
               {/* ==========================================

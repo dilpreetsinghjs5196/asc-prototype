@@ -1,43 +1,83 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   Package,
   DollarSign,
   TrendingUp,
   AlertTriangle,
-  AlertCircle,
   Search,
-  Filter,
   RefreshCw,
   ChevronRight,
   X,
   CheckCircle2,
-  Sliders,
   Layers,
   ArrowRight,
-  ShieldCheck,
-  Award,
-  Sparkles,
-  BarChart2,
   Trash2,
   FileCheck
 } from 'lucide-react';
 import {
   VARIANCE_STATUSES,
   IMPLANT_STANDARDS,
-  SEED_SURGEON_IMPLANT_VARIANCES,
+  buildSurgeonImplantVariances,
   calculateFacilityImplantKpis
 } from '../services/surgeonImplantVarianceService';
+import { db } from '../lib/supabase';
 import './SurgeonImplantVarianceView.css';
 
-export default function SurgeonImplantVarianceView() {
+export default function SurgeonImplantVarianceView({
+  surgeons: propSurgeons = [],
+  surgeries: propSurgeries = [],
+  cptCodes: propCptCodes = [],
+  activeFacility = null
+}) {
   const [activeTab, setActiveTab] = useState('matrix'); // 'matrix', 'savings', 'waste'
-  const [variances, setVariances] = useState(SEED_SURGEON_IMPLANT_VARIANCES);
+  const [liveSurgeons, setLiveSurgeons] = useState(propSurgeons);
+  const [liveSurgeries, setLiveSurgeries] = useState(propSurgeries);
+  const [liveCptCodes, setLiveCptCodes] = useState(propCptCodes);
   const [selectedSpecialty, setSelectedSpecialty] = useState('ALL');
   const [selectedStatus, setSelectedStatus] = useState('ALL');
-  const [timeHorizon, setTimeHorizon] = useState('90D');
+  const [timeHorizon, setTimeHorizon] = useState('365D');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedVariance, setSelectedVariance] = useState(null);
   const [toastMessage, setToastMessage] = useState(null);
+
+  useEffect(() => { setLiveSurgeons(propSurgeons); }, [propSurgeons]);
+  useEffect(() => { setLiveSurgeries(propSurgeries); }, [propSurgeries]);
+  useEffect(() => { setLiveCptCodes(propCptCodes); }, [propCptCodes]);
+
+  const syncImplantData = useCallback(async (showFeedback = false) => {
+    const facId = activeFacility?.id || db.getActiveFacility()?.id;
+    try {
+      const [srg, surg, cpts] = await Promise.all([
+        db.getSurgeons(facId),
+        db.getSurgeries(facId),
+        db.getCPTCodes()
+      ]);
+      if (Array.isArray(srg)) setLiveSurgeons(srg);
+      if (Array.isArray(surg)) setLiveSurgeries(surg);
+      if (Array.isArray(cpts)) setLiveCptCodes(cpts);
+      if (showFeedback) {
+        setToastMessage(`Synced ${srg?.length || 0} surgeons and ${surg?.length || 0} surgical cases from live DB.`);
+        setTimeout(() => setToastMessage(null), 4000);
+      }
+    } catch (err) {
+      console.error('SurgeonImplantVarianceView sync error:', err);
+    }
+  }, [activeFacility?.id]);
+
+  useEffect(() => {
+    if (!propSurgeons?.length || !propSurgeries?.length) {
+      syncImplantData(false);
+    }
+  }, [activeFacility?.id, propSurgeons?.length, propSurgeries?.length, syncImplantData]);
+
+  const variances = useMemo(() => {
+    return buildSurgeonImplantVariances({
+      surgeons: liveSurgeons,
+      surgeries: liveSurgeries,
+      cptCodes: liveCptCodes,
+      timeHorizon
+    });
+  }, [liveSurgeons, liveSurgeries, liveCptCodes, timeHorizon]);
 
   const showToast = (msg) => {
     setToastMessage(msg);

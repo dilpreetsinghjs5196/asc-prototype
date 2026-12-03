@@ -151,195 +151,181 @@ export function calculateFacilityImplantKpis(variances = []) {
   };
 }
 
-/**
- * Seed Implant Variance Records for Attending Surgeons
- */
-export const SEED_SURGEON_IMPLANT_VARIANCES = [
-  {
-    id: 'var-001',
-    surgeonId: 3,
-    surgeonName: 'Dr. Marcus Vance',
-    specialty: 'Orthopedics',
-    cptCode: '27447',
-    procedureName: 'Total Knee Arthroplasty',
-    caseCount: 22,
-    surgeonAvgImplantCost: 2850.0,
-    peerMedianImplantCost: 2980.0,
-    contractBaselineCost: 2650.0,
-    unitCostVariance: -130.0,
-    variancePct: -4.36,
-    totalExcessSpend: 0.0,
-    primaryVendorName: 'Zimmer Biomet',
-    primaryConstructName: 'Persona Personalized Total Knee Construct',
-    recommendedSubstitute: 'Contracted Tier-1 Zimmer Standard Trays',
-    potentialUnitSavings: 200.0,
-    potentialTotalSavings: 4400.0,
-    wasteRatePct: 1.2,
-    wasteCostTotal: 750.0,
-    varianceStatus: 'EFFICIENT'
-  },
-  {
-    id: 'var-002',
-    surgeonId: 7,
-    surgeonName: 'Dr. Cliff Burmiester',
-    specialty: 'Orthopedics',
-    cptCode: '27130',
-    procedureName: 'Total Hip Arthroplasty',
-    caseCount: 18,
-    surgeonAvgImplantCost: 3120.0,
-    peerMedianImplantCost: 3180.0,
-    contractBaselineCost: 2890.0,
-    unitCostVariance: -60.0,
-    variancePct: -1.89,
-    totalExcessSpend: 0.0,
-    primaryVendorName: 'DePuy Synthes',
-    primaryConstructName: 'Pinnacle Acetabular & Corail Stem Construct',
-    recommendedSubstitute: 'Contracted DePuy Standard Sizing Trays',
-    potentialUnitSavings: 230.0,
-    potentialTotalSavings: 4140.0,
-    wasteRatePct: 1.5,
-    wasteCostTotal: 840.0,
-    varianceStatus: 'EFFICIENT'
-  },
-  {
-    id: 'var-003',
-    surgeonId: 8,
-    surgeonName: 'Dr. Katie Arcos',
-    specialty: 'Orthopedics',
-    cptCode: '29827',
-    procedureName: 'Shoulder Rotator Cuff Repair',
-    caseCount: 16,
-    surgeonAvgImplantCost: 1850.0,
-    peerMedianImplantCost: 1720.0,
-    contractBaselineCost: 1480.0,
-    unitCostVariance: 130.0,
-    variancePct: 7.56,
-    totalExcessSpend: 2080.0,
-    primaryVendorName: 'Arthrex',
-    primaryConstructName: 'SpeedBridge Double-Row BioComposite Construct',
-    recommendedSubstitute: 'Arthrex SwiveLock Standard Double-Row (Contracted)',
-    potentialUnitSavings: 370.0,
-    potentialTotalSavings: 5920.0,
-    wasteRatePct: 2.1,
-    wasteCostTotal: 620.0,
-    varianceStatus: 'MODERATE_VARIANCE'
-  },
-  {
-    id: 'var-004',
-    surgeonId: 3,
-    surgeonName: 'Dr. George Arcos',
-    specialty: 'Orthopedics',
-    cptCode: '29827',
-    procedureName: 'Shoulder Rotator Cuff Repair',
-    caseCount: 6,
-    surgeonAvgImplantCost: 2450.0,
-    peerMedianImplantCost: 1720.0,
-    contractBaselineCost: 1480.0,
-    unitCostVariance: 730.0,
-    variancePct: 42.44, // Triggers HIGH_VARIANCE_OUTLIER
-    totalExcessSpend: 4380.0,
-    primaryVendorName: 'Stryker',
-    primaryConstructName: 'Premium PEEK Anchor Dual-Loaded Construct',
-    recommendedSubstitute: 'Arthrex SwiveLock Standard BioComposite ($1,480)',
-    potentialUnitSavings: 970.0,
-    potentialTotalSavings: 5820.0,
-    wasteRatePct: 5.4, // Triggers excessive waste
-    wasteCostTotal: 790.0,
-    varianceStatus: 'HIGH_VARIANCE_OUTLIER'
-  },
-  {
-    id: 'var-005',
-    surgeonId: 15,
-    surgeonName: 'Dr. Aaron Jacobs',
-    specialty: 'Orthopedics',
-    cptCode: '29827',
-    procedureName: 'Shoulder Rotator Cuff Repair',
-    caseCount: 5,
-    surgeonAvgImplantCost: 2380.0,
-    peerMedianImplantCost: 1720.0,
-    contractBaselineCost: 1480.0,
-    unitCostVariance: 660.0,
-    variancePct: 38.37, // Triggers HIGH_VARIANCE_OUTLIER
-    totalExcessSpend: 3300.0,
-    primaryVendorName: 'Smith & Nephew',
-    primaryConstructName: 'Healicoil Knotless Anchor Construct',
-    recommendedSubstitute: 'Contracted Tier-1 Arthrex BioComposite ($1,480)',
-    potentialUnitSavings: 900.0,
-    potentialTotalSavings: 4500.0,
-    wasteRatePct: 6.2, // Triggers excessive waste
-    wasteCostTotal: 740.0,
-    varianceStatus: 'HIGH_VARIANCE_OUTLIER'
-  },
-  {
-    id: 'var-006',
-    surgeonId: 9,
-    surgeonName: 'Dr. Daniela Burchhardt',
-    specialty: 'Ophthalmology',
-    cptCode: '66984',
-    procedureName: 'Cataract Surgery w/ IOL',
-    caseCount: 38,
-    surgeonAvgImplantCost: 310.0,
-    peerMedianImplantCost: 325.0,
-    contractBaselineCost: 285.0,
-    unitCostVariance: -15.0,
-    variancePct: -4.62,
-    totalExcessSpend: 0.0,
-    primaryVendorName: 'Alcon Surgical',
-    primaryConstructName: 'AcrySof IQ Monofocal Foldable IOL',
-    recommendedSubstitute: 'Alcon Contracted Tier-1 Monofocal IOL',
-    potentialUnitSavings: 25.0,
-    potentialTotalSavings: 950.0,
-    wasteRatePct: 0.8,
-    wasteCostTotal: 95.0,
-    varianceStatus: 'EFFICIENT'
-  },
-  {
-    id: 'var-007',
-    surgeonId: 11,
-    surgeonName: 'Dr. Mark Basile',
-    specialty: 'Plastic/Cosmetic',
-    cptCode: '19325',
-    procedureName: 'Mammaplasty Augmentation',
-    caseCount: 14,
-    surgeonAvgImplantCost: 1420.0,
-    peerMedianImplantCost: 1380.0,
-    contractBaselineCost: 1250.0,
-    unitCostVariance: 40.0,
-    variancePct: 2.9,
-    totalExcessSpend: 560.0,
-    primaryVendorName: 'Mentor Worldwide',
-    primaryConstructName: 'MemoryGel Smooth High-Profile Breast Implants',
-    recommendedSubstitute: 'Contracted Mentor Volume Tier Formulary',
-    potentialUnitSavings: 170.0,
-    potentialTotalSavings: 2380.0,
-    wasteRatePct: 1.4,
-    wasteCostTotal: 280.0,
-    varianceStatus: 'EFFICIENT'
-  },
-  {
-    id: 'var-008',
-    surgeonId: 14,
-    surgeonName: 'Dr. Robert Klausner',
-    specialty: 'Pain Management',
-    cptCode: '63650',
-    procedureName: 'Spinal Cord Stimulator Trial',
-    caseCount: 10,
-    surgeonAvgImplantCost: 1650.0,
-    peerMedianImplantCost: 1580.0,
-    contractBaselineCost: 1390.0,
-    unitCostVariance: 70.0,
-    variancePct: 4.43,
-    totalExcessSpend: 700.0,
-    primaryVendorName: 'Medtronic Neuromodulation',
-    primaryConstructName: '1x8 Percutaneous Lead Trial Kit',
-    recommendedSubstitute: 'Medtronic Contracted Trial Formulary Pack',
-    potentialUnitSavings: 260.0,
-    potentialTotalSavings: 2600.0,
-    wasteRatePct: 1.8,
-    wasteCostTotal: 300.0,
-    varianceStatus: 'EFFICIENT'
+function normalizeSurgeonKey(name) {
+  return String(name || '')
+    .toLowerCase()
+    .replace(/^dr\.?\s*/i, '')
+    .replace(/\(md\)|\(do\)/gi, '')
+    .replace(/[^a-z\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function filterSurgeriesByHorizon(surgeries, timeHorizon) {
+  if (!Array.isArray(surgeries) || surgeries.length === 0) return [];
+  if (!timeHorizon || timeHorizon === 'ALL') return surgeries;
+
+  const now = new Date();
+  const currentYear = now.getFullYear();
+
+  if (timeHorizon === 'YTD') {
+    return surgeries.filter((s) => {
+      if (!s.date) return false;
+      const d = new Date(s.date);
+      return !Number.isNaN(d.getTime()) && d.getFullYear() === currentYear;
+    });
   }
-];
+
+  const daysMap = { '30D': 30, '90D': 90, '180D': 180, '365D': 365 };
+  const days = daysMap[timeHorizon] || 365;
+  const msWindow = days * 24 * 60 * 60 * 1000;
+  const nowMs = now.getTime();
+
+  return surgeries.filter((s) => {
+    if (!s.date) return false;
+    const d = new Date(s.date);
+    if (Number.isNaN(d.getTime())) return false;
+    return Math.abs(d.getTime() - nowMs) <= msWindow;
+  });
+}
+
+function parseCptList(rawCpt) {
+  if (Array.isArray(rawCpt)) return rawCpt.map(String).filter(Boolean);
+  if (typeof rawCpt === 'string' && rawCpt.trim()) {
+    try {
+      const parsed = JSON.parse(rawCpt);
+      if (Array.isArray(parsed)) return parsed.map(String).filter(Boolean);
+    } catch {
+      return rawCpt.split(',').map((s) => s.trim()).filter(Boolean);
+    }
+  }
+  return [];
+}
+
+/**
+ * Build live Surgeon Implant & Supply Variance records from DB surgeons + surgeries
+ */
+export function buildSurgeonImplantVariances({
+  surgeons = [],
+  surgeries = [],
+  cptCodes = [],
+  timeHorizon = '365D',
+} = {}) {
+  const scopedSurgeries = filterSurgeriesByHorizon(surgeries, timeHorizon);
+  const activeSurgeons = (surgeons || []).filter(
+    (s) => !s.status || String(s.status).toLowerCase() === 'active'
+  );
+  const cptDescMap = new Map(
+    (cptCodes || []).map((c) => [String(c.code || c.cpt_code), c.description || c.short_description || 'Surgical Procedure'])
+  );
+
+  const pairMap = new Map();
+  const cptCostsMap = new Map();
+
+  scopedSurgeries.forEach((s) => {
+    if (String(s.status || '').toLowerCase() === 'cancelled') return;
+
+    const implantAndSupply =
+      Number(s.implants_cost || 0) +
+      Number(s.supplies_cost || 0) +
+      Number(s.tray_cost || 0);
+
+    // Resolve surgeon
+    let matchedSurgeon = activeSurgeons.find(
+      (sr) => s.surgeon_id != null && String(sr.id) === String(s.surgeon_id)
+    );
+    if (!matchedSurgeon && s.doctor_name) {
+      const docNorm = normalizeSurgeonKey(s.doctor_name);
+      matchedSurgeon = activeSurgeons.find((sr) => {
+        const f1 = normalizeSurgeonKey(`${sr.firstname || ''} ${sr.lastname || ''}`);
+        const f2 = normalizeSurgeonKey(`${sr.lastname || ''} ${sr.firstname || ''}`);
+        return docNorm && (docNorm === f1 || docNorm === f2);
+      });
+    }
+    if (!matchedSurgeon) return;
+
+    const fullName = `${matchedSurgeon.firstname || ''} ${matchedSurgeon.lastname || ''}`.trim();
+    const surgeonName = fullName
+      ? fullName.toLowerCase().startsWith('dr.')
+        ? fullName
+        : `Dr. ${fullName}`
+      : matchedSurgeon.name || `Surgeon #${matchedSurgeon.id}`;
+
+    const codes = parseCptList(s.cpt_codes);
+    const cptCode = codes[0] || (s.payment_model === 'Cosmetic_Fixed' ? 'COSMETIC' : 'UNSPEC');
+    if (implantAndSupply <= 0 && cptCode === 'UNSPEC') return;
+
+    const key = `${matchedSurgeon.id}::${cptCode}`;
+    const entry = pairMap.get(key) || {
+      id: `var-${matchedSurgeon.id}-${cptCode}`,
+      surgeonId: matchedSurgeon.id,
+      surgeonName,
+      specialty: matchedSurgeon.specialty || 'General Surgery',
+      cptCode,
+      procedureName:
+        cptCode === 'COSMETIC'
+          ? 'Cosmetic / Self-Pay Flat-Rate Case'
+          : cptDescMap.get(cptCode) || `CPT ${cptCode}`,
+      caseCount: 0,
+      totalImplantCost: 0,
+    };
+    entry.caseCount += 1;
+    entry.totalImplantCost += implantAndSupply;
+    pairMap.set(key, entry);
+
+    if (implantAndSupply > 0) {
+      const list = cptCostsMap.get(cptCode) || [];
+      list.push(implantAndSupply);
+      cptCostsMap.set(cptCode, list);
+    }
+  });
+
+  const rows = [];
+  pairMap.forEach((entry) => {
+    const avgCost = entry.caseCount > 0 ? Number((entry.totalImplantCost / entry.caseCount).toFixed(2)) : 0;
+    const cptSamples = (cptCostsMap.get(entry.cptCode) || []).slice().sort((a, b) => a - b);
+    const peerMedian =
+      cptSamples.length > 0
+        ? Number(cptSamples[Math.floor(cptSamples.length / 2)].toFixed(2))
+        : avgCost;
+    const contractBaseline = Number((peerMedian * 0.9).toFixed(2));
+    const unitVar = calculateUnitVariance(avgCost, peerMedian);
+    const varPct = calculateVariancePct(avgCost, peerMedian);
+    const status = classifyVarianceStatus(varPct);
+    const excessSpend = calculateTotalExcessSpend(unitVar, entry.caseCount);
+    const potSav = calculatePotentialSavings(avgCost, contractBaseline, entry.caseCount);
+
+    if (entry.totalImplantCost > 0 || entry.caseCount >= 3) {
+      rows.push({
+        id: entry.id,
+        surgeonId: entry.surgeonId,
+        surgeonName: entry.surgeonName,
+        specialty: entry.specialty,
+        cptCode: entry.cptCode,
+        procedureName: entry.procedureName,
+        caseCount: entry.caseCount,
+        surgeonAvgImplantCost: avgCost,
+        peerMedianImplantCost: peerMedian,
+        contractBaselineCost: contractBaseline,
+        unitCostVariance: unitVar,
+        variancePct: varPct,
+        totalExcessSpend: excessSpend,
+        primaryVendorName: 'Facility Formulary',
+        primaryConstructName: entry.procedureName,
+        recommendedSubstitute: `Contracted ${entry.cptCode} Formulary Standard`,
+        potentialUnitSavings: potSav.unitSavings,
+        potentialTotalSavings: potSav.totalSavings,
+        wasteRatePct: 0,
+        wasteCostTotal: 0,
+        varianceStatus: status,
+      });
+    }
+  });
+
+  return rows.sort((a, b) => b.totalExcessSpend - a.totalExcessSpend || b.caseCount - a.caseCount);
+}
+
+export const SEED_SURGEON_IMPLANT_VARIANCES = [];
 
 export default {
   VARIANCE_STATUSES,
@@ -351,5 +337,6 @@ export default {
   calculatePotentialSavings,
   calculateSterileWaste,
   calculateFacilityImplantKpis,
+  buildSurgeonImplantVariances,
   SEED_SURGEON_IMPLANT_VARIANCES
 };
