@@ -977,7 +977,9 @@ const SurgeryScheduler = ({
             duration_minutes: parseInt(formData.durationMinutes),
             turnover_time: parseInt(formData.turnoverTime),
             cpt_codes: formData.selectedCptCodes,
-            status: formData.status || (editingSurgery ? (editingSurgery.status || 'Scheduled') : 'Scheduled'),
+            ...(editingSurgery && editingSurgery.status === formData.status
+                ? {}
+                : { status: formData.status || (editingSurgery ? (editingSurgery.status || 'Scheduled') : 'Scheduled') }),
             payment_model: useCosmeticOverride && formData.paymentModel === 'Insurance' ? 'Cosmetic_Fixed' : (formData.paymentModel || (formData.isProbono ? 'Pro_Bono' : (useCosmeticOverride ? 'Cosmetic_Fixed' : 'Insurance'))),
             case_classification: formData.caseClassification || 'Elective',
             cosmetic_facility_fee: useCosmeticOverride ? parseFloat(formData.cosmeticFacilityFee || 0) : 0,

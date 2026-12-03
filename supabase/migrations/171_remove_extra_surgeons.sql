@@ -11,7 +11,7 @@ DECLARE
 BEGIN
   SELECT ARRAY_AGG(id) INTO target_ids
   FROM public.surgeons
-  WHERE (firstname || ' ' || lastname) ~* '(Arguelles|Baccaro|Backstrand|McManus|Gardner|Lieberman)';
+  WHERE (firstname || ' ' || lastname) ~* '(Arguelles|Baccaro|Backstrand|Gardner|Lieberman)';
 
   IF target_ids IS NOT NULL AND array_length(target_ids, 1) > 0 THEN
     DELETE FROM public.case_surgeons WHERE surgeon_id = ANY(target_ids);
