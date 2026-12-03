@@ -5923,6 +5923,7 @@ export default function App() {
                   surgeons={surgeonsList}
                   surgeries={filteredSurgeries}
                   activeFacility={activeFacility}
+                  onNavigateTab={(tab) => { setActiveTab(tab); setSelectedSurgeon(null); }}
                 />
               )}
 
@@ -5935,6 +5936,7 @@ export default function App() {
                   surgeries={filteredSurgeries}
                   cptCodes={cptCodesList}
                   activeFacility={activeFacility}
+                  onNavigateTab={(tab) => { setActiveTab(tab); setSelectedSurgeon(null); }}
                 />
               )}
 

@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import {
   Users,
   Award,
@@ -27,8 +27,10 @@ export default function SurgeonIntelligenceView({
   surgeons: propSurgeons = [],
   surgeries: propSurgeries = [],
   orBlocks: propOrBlocks = [],
-  activeFacility = null
+  activeFacility = null,
+  onNavigateTab = null
 }) {
+  const tabsNavRef = useRef(null);
   const [activeTab, setActiveTab] = useState('grid'); // 'grid', 'radar', 'alerts'
   const [liveSurgeons, setLiveSurgeons] = useState(propSurgeons);
   const [liveSurgeries, setLiveSurgeries] = useState(propSurgeries);
@@ -126,6 +128,15 @@ export default function SurgeonIntelligenceView({
     return calculateFacilitySurgeonKpis(profiles);
   }, [profiles]);
 
+  const topPerformerProfile = useMemo(() => {
+    return (
+      profiles
+        .filter((p) => p.totalCases > 0)
+        .slice()
+        .sort((a, b) => (b.marginPerOrHour || 0) - (a.marginPerOrHour || 0))[0] || null
+    );
+  }, [profiles]);
+
   // Dynamic 5-Pillar Radar & Benchmarks computed from live profiles + surgeries
   const radarBenchmarks = useMemo(() => {
     const withCases = profiles.filter((p) => p.totalCases > 0);
@@ -190,6 +201,13 @@ export default function SurgeonIntelligenceView({
     };
   }, [profiles, liveSurgeries]);
 
+  const jumpToTab = (tab) => {
+    setActiveTab(tab);
+    setTimeout(() => {
+      tabsNavRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 50);
+  };
+
   const handleResolveAlert = (alertId) => {
     showToast(`Alert ${alertId} marked as Resolved. Intervention noted in audit ledger.`);
   };
@@ -229,49 +247,127 @@ export default function SurgeonIntelligenceView({
 
       {/* 5-Card Operational Ribbon */}
       <div className="si-kpi-ribbon">
-        <div className="si-kpi-card">
+        <div
+          className="si-kpi-card si-kpi-clickable"
+          role="button"
+          tabIndex={0}
+          title="Open Surgeon Management Directory"
+          onClick={() => {
+            if (onNavigateTab) {
+              onNavigateTab('surgeons_manage');
+            } else {
+              jumpToTab('grid');
+              setSelectedTier('ALL');
+              setSelectedSpecialty('ALL');
+              setSearchQuery('');
+            }
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              if (onNavigateTab) {
+                onNavigateTab('surgeons_manage');
+              } else {
+                jumpToTab('grid');
+                setSelectedTier('ALL');
+                setSelectedSpecialty('ALL');
+                setSearchQuery('');
+              }
+            }
+          }}
+        >
           <div className="si-kpi-header">
             <span className="si-kpi-label">Active Surgeons</span>
             <Users className="si-kpi-icon si-icon-blue" size={18} />
           </div>
           <div className="si-kpi-value">{facilityKpis.totalSurgeons}</div>
-          <div className="si-kpi-meta">100% credentialed attendings</div>
+          <div className="si-kpi-meta">100% credentialed attendings →</div>
         </div>
 
-        <div className="si-kpi-card">
+        <div
+          className="si-kpi-card si-kpi-clickable"
+          role="button"
+          tabIndex={0}
+          title="View 5-Pillar Radar & Benchmarks"
+          onClick={() => jumpToTab('radar')}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              jumpToTab('radar');
+            }
+          }}
+        >
           <div className="si-kpi-header">
             <span className="si-kpi-label">Avg Composite Score</span>
             <Award className="si-kpi-icon si-icon-emerald" size={18} />
           </div>
           <div className="si-kpi-value">{facilityKpis.avgCompositeScore} <span className="si-unit">/ 100</span></div>
-          <div className="si-kpi-meta">5-pillar weighted benchmark</div>
+          <div className="si-kpi-meta">5-pillar weighted benchmark →</div>
         </div>
 
-        <div className="si-kpi-card">
+        <div
+          className="si-kpi-card si-kpi-clickable"
+          role="button"
+          tabIndex={0}
+          title="Inspect Top Performer Strategic Profile"
+          onClick={() => topPerformerProfile && setSelectedSurgeon(topPerformerProfile)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              if (topPerformerProfile) setSelectedSurgeon(topPerformerProfile);
+            }
+          }}
+        >
           <div className="si-kpi-header">
             <span className="si-kpi-label">Top Performer Margin</span>
             <TrendingUp className="si-kpi-icon si-icon-blue" size={18} />
           </div>
           <div className="si-kpi-value">${facilityKpis.topPerformerMargin.toLocaleString()} <span className="si-unit">/ OR-hr</span></div>
-          <div className="si-kpi-meta">Dr. Marcus Vance (Ortho)</div>
+          <div className="si-kpi-meta">
+            {topPerformerProfile ? `${topPerformerProfile.name} (${topPerformerProfile.specialty}) →` : 'No active cases'}
+          </div>
         </div>
 
-        <div className="si-kpi-card">
+        <div
+          className="si-kpi-card si-kpi-clickable"
+          role="button"
+          tabIndex={0}
+          title="View Anomaly Alerts & Retention Interventions"
+          onClick={() => jumpToTab('alerts')}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              jumpToTab('alerts');
+            }
+          }}
+        >
           <div className="si-kpi-header">
             <span className="si-kpi-label">At-Risk Churn Alerts</span>
             <AlertTriangle className="si-kpi-icon si-icon-crimson" size={18} />
           </div>
           <div className="si-kpi-value si-val-crimson">{facilityKpis.atRiskCount}</div>
-          <div className="si-kpi-meta">Volume & block drop &gt; 20%</div>
+          <div className="si-kpi-meta">Volume &amp; block drop &gt; 20% →</div>
         </div>
 
-        <div className="si-kpi-card">
+        <div
+          className="si-kpi-card si-kpi-clickable"
+          role="button"
+          tabIndex={0}
+          title="View OR Operational Efficiency Benchmarks"
+          onClick={() => jumpToTab('radar')}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              jumpToTab('radar');
+            }
+          }}
+        >
           <div className="si-kpi-header">
             <span className="si-kpi-label">FC On-Time Start Rate</span>
             <Clock className="si-kpi-icon si-icon-amber" size={18} />
           </div>
           <div className="si-kpi-value">{facilityKpis.avgOnTimeStartPct}%</div>
-          <div className="si-kpi-meta">Facility baseline: 85% target</div>
+          <div className="si-kpi-meta">Facility baseline: 85% target →</div>
         </div>
       </div>
 
@@ -335,7 +431,7 @@ export default function SurgeonIntelligenceView({
       </div>
 
       {/* Tab Navigation */}
-      <div className="si-tabs-nav">
+      <div className="si-tabs-nav" ref={tabsNavRef}>
         <button
           className={`si-tab-btn ${activeTab === 'grid' ? 'active' : ''}`}
           onClick={() => setActiveTab('grid')}

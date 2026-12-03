@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import {
   DollarSign,
   TrendingUp,
@@ -25,8 +25,10 @@ export default function SurgeonFinancialScorecardView({
   surgeons: propSurgeons = [],
   surgeries: propSurgeries = [],
   cptCodes: propCptCodes = [],
-  activeFacility = null
+  activeFacility = null,
+  onNavigateTab = null
 }) {
+  const tabsNavRef = useRef(null);
   const [activeTab, setActiveTab] = useState('ledger'); // 'ledger', 'payermix', 'cpt'
   const [liveSurgeons, setLiveSurgeons] = useState(propSurgeons);
   const [liveSurgeries, setLiveSurgeries] = useState(propSurgeries);
@@ -43,6 +45,13 @@ export default function SurgeonFinancialScorecardView({
       setToastMessage(null);
     }, 4000);
   }, []);
+
+  const jumpToTab = (tab) => {
+    setActiveTab(tab);
+    setTimeout(() => {
+      tabsNavRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 50);
+  };
 
   useEffect(() => {
     setLiveSurgeons(propSurgeons);
@@ -168,49 +177,127 @@ export default function SurgeonFinancialScorecardView({
 
       {/* 5-Card Financial Ribbon */}
       <div className="sfs-kpi-ribbon">
-        <div className="sfs-kpi-card">
+        <div
+          className="sfs-kpi-card sfs-kpi-clickable"
+          role="button"
+          tabIndex={0}
+          title="Open Surgical Case Log"
+          onClick={() => {
+            if (onNavigateTab) {
+              onNavigateTab('scheduler');
+            } else {
+              jumpToTab('ledger');
+              setSelectedSpecialty('ALL');
+              setSearchQuery('');
+            }
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              if (onNavigateTab) {
+                onNavigateTab('scheduler');
+              } else {
+                jumpToTab('ledger');
+                setSelectedSpecialty('ALL');
+                setSearchQuery('');
+              }
+            }
+          }}
+        >
           <div className="sfs-kpi-header">
             <span className="sfs-kpi-label">Total Surgical Cases</span>
             <Users className="sfs-kpi-icon sfs-icon-blue" size={18} />
           </div>
           <div className="sfs-kpi-value">{facilityKpis.totalCases}</div>
-          <div className="sfs-kpi-meta">Across {scorecards.length} attending surgeons</div>
+          <div className="sfs-kpi-meta">Across {scorecards.length} attending surgeons →</div>
         </div>
 
-        <div className="sfs-kpi-card">
+        <div
+          className="sfs-kpi-card sfs-kpi-clickable"
+          role="button"
+          tabIndex={0}
+          title="View Payer Mix & Realization Waterfall"
+          onClick={() => jumpToTab('payermix')}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              jumpToTab('payermix');
+            }
+          }}
+        >
           <div className="sfs-kpi-header">
             <span className="sfs-kpi-label">Net Cash Collections</span>
             <DollarSign className="sfs-kpi-icon sfs-icon-emerald" size={18} />
           </div>
           <div className="sfs-kpi-value">${(facilityKpis.totalNetCollections / 1000).toFixed(1)}k</div>
-          <div className="sfs-kpi-meta">Gross: ${(facilityKpis.totalGrossBilled / 1000).toFixed(1)}k billed</div>
+          <div className="sfs-kpi-meta">Gross: ${(facilityKpis.totalGrossBilled / 1000).toFixed(1)}k billed →</div>
         </div>
 
-        <div className="sfs-kpi-card">
+        <div
+          className="sfs-kpi-card sfs-kpi-clickable"
+          role="button"
+          tabIndex={0}
+          title="View CPT Procedural Economics Breakdown"
+          onClick={() => jumpToTab('cpt')}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              jumpToTab('cpt');
+            }
+          }}
+        >
           <div className="sfs-kpi-header">
             <span className="sfs-kpi-label">Net Contribution Margin</span>
             <TrendingUp className="sfs-kpi-icon sfs-icon-blue" size={18} />
           </div>
           <div className="sfs-kpi-value">${(facilityKpis.totalContributionMargin / 1000).toFixed(1)}k</div>
-          <div className="sfs-kpi-meta">Net of all direct costs</div>
+          <div className="sfs-kpi-meta">Net of all direct costs →</div>
         </div>
 
-        <div className="sfs-kpi-card">
+        <div
+          className="sfs-kpi-card sfs-kpi-clickable"
+          role="button"
+          tabIndex={0}
+          title="Inspect Top Margin / OR-Hour Surgeon"
+          onClick={() => {
+            const top = scorecards.filter(s => s.totalCases > 0).slice().sort((a, b) => (b.marginPerOrHour || 0) - (a.marginPerOrHour || 0))[0];
+            if (top) setSelectedSurgeon(top);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              const top = scorecards.filter(s => s.totalCases > 0).slice().sort((a, b) => (b.marginPerOrHour || 0) - (a.marginPerOrHour || 0))[0];
+              if (top) setSelectedSurgeon(top);
+            }
+          }}
+        >
           <div className="sfs-kpi-header">
             <span className="sfs-kpi-label">Avg Margin / OR-Hour</span>
             <Clock className="sfs-kpi-icon sfs-icon-emerald" size={18} />
           </div>
           <div className="sfs-kpi-value">${facilityKpis.avgMarginPerOrHour.toLocaleString()} <span className="sfs-unit">/ hr</span></div>
-          <div className="sfs-kpi-meta">Benchmark: $1,800 / OR-hr</div>
+          <div className="sfs-kpi-meta">Benchmark: $1,800 / OR-hr →</div>
         </div>
 
-        <div className="sfs-kpi-card">
+        <div
+          className="sfs-kpi-card sfs-kpi-clickable"
+          role="button"
+          tabIndex={0}
+          title="View Payer Mix & Realization Waterfall"
+          onClick={() => jumpToTab('payermix')}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              jumpToTab('payermix');
+            }
+          }}
+        >
           <div className="sfs-kpi-header">
             <span className="sfs-kpi-label">Collection Realization</span>
             <Percent className="sfs-kpi-icon sfs-icon-amber" size={18} />
           </div>
           <div className="sfs-kpi-value">{facilityKpis.facilityRealizationPct}%</div>
-          <div className="sfs-kpi-meta">Target: 70.0% net-to-gross</div>
+          <div className="sfs-kpi-meta">Target: 70.0% net-to-gross →</div>
         </div>
       </div>
 
@@ -259,7 +346,7 @@ export default function SurgeonFinancialScorecardView({
       </div>
 
       {/* Tabs Navigation */}
-      <div className="sfs-tabs-nav">
+      <div className="sfs-tabs-nav" ref={tabsNavRef}>
         <button
           className={`sfs-tab-btn ${activeTab === 'ledger' ? 'active' : ''}`}
           onClick={() => setActiveTab('ledger')}

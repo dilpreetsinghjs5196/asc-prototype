@@ -1045,3 +1045,14 @@
   background-color: #0d1626 !important;
   border-top-color: #1e293b !important;
 }
+
+.sfs-kpi-clickable {
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.sfs-kpi-clickable:hover {
+  transform: translateY(-2px);
+  border-color: #0284c7;
+  box-shadow: 0 6px 18px rgba(2, 132, 199, 0.12);
+}
