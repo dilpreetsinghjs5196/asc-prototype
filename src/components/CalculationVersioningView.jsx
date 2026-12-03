@@ -140,7 +140,7 @@ export default function CalculationVersioningView() {
       <div className="versioning-topbar">
         <div className="topbar-left">
           <div className="header-icon-badge">
-            <Lock className="w-5 h-5 text-emerald-400" />
+            <Lock className="w-5 h-5 text-emerald-600" />
           </div>
           <div>
             <h1 className="versioning-title">Financial Calculation Versioning & Freeze Engine</h1>
@@ -152,11 +152,11 @@ export default function CalculationVersioningView() {
 
         <div className="topbar-right">
           <button onClick={handleExecuteSimulation} className="action-btn sim-btn" title="Run Simulation Dry-Run">
-            <Play className="w-4 h-4 text-sky-400" />
+            <Play className="w-4 h-4 text-sky-600" />
             <span>Launch Dry-Run Simulator</span>
           </button>
           <button onClick={handleExportCsv} className="action-btn export-btn" title="Export Period Ledgers to CSV">
-            <Download className="w-4 h-4 text-emerald-400" />
+            <Download className="w-4 h-4 text-emerald-600" />
             <span>Export Closed Periods</span>
           </button>
         </div>
@@ -168,7 +168,7 @@ export default function CalculationVersioningView() {
         <div className="kpi-card highlight-card">
           <div className="kpi-header">
             <span className="kpi-label">Active Production Version</span>
-            <Layers className="w-4 h-4 text-sky-400" />
+            <Layers className="w-4 h-4 text-sky-600" />
           </div>
           <div className="kpi-value-row">
             <span className="kpi-version font-mono">{activeVersion.versionCode}</span>
@@ -183,7 +183,7 @@ export default function CalculationVersioningView() {
         <div className="kpi-card">
           <div className="kpi-header">
             <span className="kpi-label">Frozen Closed Periods</span>
-            <Lock className="w-4 h-4 text-emerald-400" />
+            <Lock className="w-4 h-4 text-emerald-600" />
           </div>
           <div className="kpi-value-row">
             <span className="kpi-value">
@@ -201,7 +201,7 @@ export default function CalculationVersioningView() {
         <div className="kpi-card">
           <div className="kpi-header">
             <span className="kpi-label">Protected Frozen Margin</span>
-            <DollarSign className="w-4 h-4 text-emerald-400" />
+            <DollarSign className="w-4 h-4 text-emerald-600" />
           </div>
           <div className="kpi-value-row">
             <span className="kpi-value">
@@ -218,10 +218,10 @@ export default function CalculationVersioningView() {
         <div className="kpi-card">
           <div className="kpi-header">
             <span className="kpi-label">Simulation Variance (FY2027)</span>
-            <TrendingUp className="w-4 h-4 text-sky-400" />
+            <TrendingUp className="w-4 h-4 text-sky-600" />
           </div>
           <div className="kpi-value-row">
-            <span className="kpi-value text-emerald-400">+$615.00</span>
+            <span className="kpi-value text-emerald-600">+$615.00</span>
             <span className="kpi-unit">(+5.69%)</span>
           </div>
           <div className="kpi-meta-row">
@@ -322,7 +322,7 @@ export default function CalculationVersioningView() {
 
         <div className="toolbar-right-controls">
           <span className="results-badge">
-            Showing <strong className="text-emerald-400 font-mono">{
+            Showing <strong className="text-emerald-600 font-mono">{
               activeTab === 'period_freezes' ? filteredPeriods.length :
               activeTab === 'version_inventory' ? filteredVersions.length :
               auditHistory.length
@@ -358,7 +358,7 @@ export default function CalculationVersioningView() {
                       <td>
                         <span className="period-pill font-mono font-bold">{p.periodName}</span>
                       </td>
-                      <td className="font-mono text-slate-300 text-xs">
+                      <td className="font-mono text-[var(--text-secondary)] text-xs">
                         {p.periodStartDate} <span className="text-slate-500">→</span> {p.periodEndDate}
                       </td>
                       <td>
@@ -371,16 +371,16 @@ export default function CalculationVersioningView() {
                           {statusConf.shortLabel}
                         </span>
                       </td>
-                      <td className="text-right font-mono text-slate-200">
+                      <td className="text-right font-mono text-[var(--text-primary)]">
                         {p.totalCasesFrozen > 0 ? p.totalCasesFrozen : 'In-Flight'}
                       </td>
-                      <td className="text-right font-mono text-slate-300">
+                      <td className="text-right font-mono text-[var(--text-secondary)]">
                         {p.totalFrozenRevenue > 0 ? `$${p.totalFrozenRevenue.toLocaleString('en-US', { minimumFractionDigits: 2 })}` : '—'}
                       </td>
-                      <td className="text-right font-mono text-slate-300">
+                      <td className="text-right font-mono text-[var(--text-secondary)]">
                         {p.totalFrozenDirectCosts > 0 ? `$${p.totalFrozenDirectCosts.toLocaleString('en-US', { minimumFractionDigits: 2 })}` : '—'}
                       </td>
-                      <td className="text-right font-mono font-bold text-emerald-400">
+                      <td className="text-right font-mono font-bold text-emerald-600">
                         {p.totalFrozenContributionMargin > 0 ? `$${p.totalFrozenContributionMargin.toLocaleString('en-US', { minimumFractionDigits: 2 })}` : '—'}
                       </td>
                       <td className="text-center">
@@ -394,11 +394,11 @@ export default function CalculationVersioningView() {
                             <span>Freeze Period</span>
                           </button>
                         ) : p.freezeStatus === FREEZE_STATUSES.FROZEN ? (
-                          <span className="locked-label font-mono text-xs text-slate-400">
+                          <span className="locked-label font-mono text-xs text-[var(--text-secondary)]">
                             Locked {p.frozenAt ? p.frozenAt.slice(0, 10) : ''}
                           </span>
                         ) : (
-                          <span className="reopened-label font-mono text-xs text-rose-400" title={p.unfreezeReason}>
+                          <span className="reopened-label font-mono text-xs text-rose-600" title={p.unfreezeReason}>
                             Reopened (Audit)
                           </span>
                         )}
@@ -434,12 +434,12 @@ export default function CalculationVersioningView() {
                     <tr key={v.id} className="versioning-row">
                       <td>
                         <span className="version-tag font-mono font-bold">{v.versionCode}</span>
-                        {v.isLocked && <Lock className="w-3 h-3 text-emerald-400 inline ml-1.5" title="Version is locked" />}
+                        {v.isLocked && <Lock className="w-3 h-3 text-emerald-600 inline ml-1.5" title="Version is locked" />}
                       </td>
                       <td>
-                        <div className="version-name font-semibold text-slate-100">{v.versionName}</div>
+                        <div className="version-name font-semibold text-[var(--text-primary)]">{v.versionName}</div>
                         {v.lockRationale && (
-                          <div className="lock-rationale-sub text-slate-400 text-xs">Note: {v.lockRationale}</div>
+                          <div className="lock-rationale-sub text-[var(--text-secondary)] text-xs">Note: {v.lockRationale}</div>
                         )}
                       </td>
                       <td className="text-center">
@@ -447,14 +447,14 @@ export default function CalculationVersioningView() {
                           {statusConf.shortLabel}
                         </span>
                       </td>
-                      <td className="font-mono text-slate-300 text-xs">
+                      <td className="font-mono text-[var(--text-secondary)] text-xs">
                         {v.effectiveFrom} <span className="text-slate-500">→</span> {v.effectiveTo || 'Present'}
                       </td>
                       <td>
-                        <div className="schedule-title text-sm text-slate-200">{v.scheduleName}</div>
+                        <div className="schedule-title text-sm text-[var(--text-primary)]">{v.scheduleName}</div>
                       </td>
-                      <td className="text-right font-mono text-slate-300">${v.orMinuteRate.toFixed(2)}/m</td>
-                      <td className="text-right font-mono text-slate-300">{v.laborBurdenMultiplier.toFixed(2)}x</td>
+                      <td className="text-right font-mono text-[var(--text-secondary)]">${v.orMinuteRate.toFixed(2)}/m</td>
+                      <td className="text-right font-mono text-[var(--text-secondary)]">{v.laborBurdenMultiplier.toFixed(2)}x</td>
                       <td className="text-center font-mono">
                         <span className={`count-pill ${v.totalPeriodsFrozen > 0 ? 'badge-emerald' : 'badge-slate'}`}>
                           {v.totalPeriodsFrozen} periods
@@ -489,7 +489,7 @@ export default function CalculationVersioningView() {
               <tbody>
                 {auditHistory.map(run => (
                   <tr key={run.id} className="versioning-row">
-                    <td className="font-mono text-slate-300 text-xs">
+                    <td className="font-mono text-[var(--text-secondary)] text-xs">
                       {run.executedAt.replace('T', ' ').slice(0, 19)}
                     </td>
                     <td>
@@ -497,27 +497,27 @@ export default function CalculationVersioningView() {
                         {run.runType.replace('_', ' ')}
                       </span>
                     </td>
-                    <td className="font-mono text-xs text-slate-300">{run.sourceVersion}</td>
-                    <td className="font-mono text-xs text-slate-300">{run.targetVersion}</td>
-                    <td className="text-right font-mono text-slate-200">{run.casesEvaluated}</td>
-                    <td className="text-right font-mono text-slate-300">
+                    <td className="font-mono text-xs text-[var(--text-secondary)]">{run.sourceVersion}</td>
+                    <td className="font-mono text-xs text-[var(--text-secondary)]">{run.targetVersion}</td>
+                    <td className="text-right font-mono text-[var(--text-primary)]">{run.casesEvaluated}</td>
+                    <td className="text-right font-mono text-[var(--text-secondary)]">
                       ${run.totalBaselineMargin.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                     </td>
-                    <td className="text-right font-mono text-slate-300">
+                    <td className="text-right font-mono text-[var(--text-secondary)]">
                       ${run.totalRecalculatedMargin.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                     </td>
                     <td className="text-right font-mono">
-                      <span className={run.variance >= 0 ? 'text-emerald-400 font-semibold' : 'text-rose-400 font-semibold'}>
+                      <span className={run.variance >= 0 ? 'text-emerald-600 font-semibold' : 'text-rose-600 font-semibold'}>
                         {run.variance >= 0 ? '+' : ''}${run.variance.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                       </span>
                     </td>
                     <td className="text-right font-mono">
-                      <span className={run.variancePct >= 0 ? 'text-emerald-400 font-semibold' : 'text-rose-400 font-semibold'}>
+                      <span className={run.variancePct >= 0 ? 'text-emerald-600 font-semibold' : 'text-rose-600 font-semibold'}>
                         {run.variancePct >= 0 ? '+' : ''}{run.variancePct.toFixed(2)}%
                       </span>
                     </td>
                     <td>
-                      <div className="operator-name text-xs text-slate-300">{run.user}</div>
+                      <div className="operator-name text-xs text-[var(--text-secondary)]">{run.user}</div>
                     </td>
                   </tr>
                 ))}
@@ -533,7 +533,7 @@ export default function CalculationVersioningView() {
           <div className="modal-dialog" onClick={e => e.stopPropagation()}>
             <div className="modal-header">
               <div className="modal-title-row">
-                <Lock className="w-5 h-5 text-emerald-400" />
+                <Lock className="w-5 h-5 text-emerald-600" />
                 <h3 className="modal-title">Pre-Freeze Accounting Gate: {preFreezeModalData.period.periodName}</h3>
               </div>
               <button onClick={() => setPreFreezeModalData(null)} className="modal-close-btn">
@@ -546,9 +546,9 @@ export default function CalculationVersioningView() {
               <div className={`gate-status-banner ${preFreezeModalData.gateEval.canFreeze ? 'gate-pass' : 'gate-block'}`}>
                 <div className="gate-icon">
                   {preFreezeModalData.gateEval.canFreeze ? (
-                    <CheckCircle2 className="w-6 h-6 text-emerald-400" />
+                    <CheckCircle2 className="w-6 h-6 text-emerald-600" />
                   ) : (
-                    <AlertTriangle className="w-6 h-6 text-amber-400" />
+                    <AlertTriangle className="w-6 h-6 text-amber-600" />
                   )}
                 </div>
                 <div>
@@ -573,15 +573,15 @@ export default function CalculationVersioningView() {
                 </div>
                 <div className="stat-box">
                   <div className="stat-label">Audit-Ready (≥90)</div>
-                  <div className="stat-value font-mono text-emerald-400">{preFreezeModalData.gateEval.auditReadyCount}</div>
+                  <div className="stat-value font-mono text-emerald-600">{preFreezeModalData.gateEval.auditReadyCount}</div>
                 </div>
                 <div className="stat-box">
                   <div className="stat-label">Blocked Incomplete</div>
-                  <div className="stat-value font-mono text-rose-400">{preFreezeModalData.gateEval.blockedCount}</div>
+                  <div className="stat-value font-mono text-rose-600">{preFreezeModalData.gateEval.blockedCount}</div>
                 </div>
                 <div className="stat-box">
                   <div className="stat-label">Pass Rate</div>
-                  <div className="stat-value font-mono text-sky-400">{preFreezeModalData.gateEval.passRatePct}%</div>
+                  <div className="stat-value font-mono text-sky-600">{preFreezeModalData.gateEval.passRatePct}%</div>
                 </div>
               </div>
 
@@ -594,9 +594,9 @@ export default function CalculationVersioningView() {
                       <div key={bc.caseId} className="blocked-case-row">
                         <div className="bc-info">
                           <span className="bc-patient font-semibold">{bc.patient}</span>
-                          <span className="bc-id font-mono text-xs text-slate-400"> (Case #{bc.caseId})</span>
+                          <span className="bc-id font-mono text-xs text-[var(--text-secondary)]"> (Case #{bc.caseId})</span>
                         </div>
-                        <span className="bc-score font-mono text-rose-400 font-bold">{bc.score} / 100</span>
+                        <span className="bc-score font-mono text-rose-600 font-bold">{bc.score} / 100</span>
                       </div>
                     ))}
                   </div>
@@ -642,7 +642,7 @@ export default function CalculationVersioningView() {
           <div className="modal-dialog large-dialog" onClick={e => e.stopPropagation()}>
             <div className="modal-header">
               <div className="modal-title-row">
-                <Play className="w-5 h-5 text-sky-400" />
+                <Play className="w-5 h-5 text-sky-600" />
                 <h3 className="modal-title">Dry-Run Simulation: {simResults.sourceVersionCode} vs {simResults.targetVersionCode}</h3>
               </div>
               <button onClick={() => setActiveSimulationModal(false)} className="modal-close-btn">
@@ -659,19 +659,19 @@ export default function CalculationVersioningView() {
                 </div>
                 <div className="sim-stat">
                   <div className="stat-label">Baseline Margin (2026.2)</div>
-                  <div className="stat-value font-mono text-slate-200">
+                  <div className="stat-value font-mono text-[var(--text-primary)]">
                     ${simResults.overallVariance.baselineMargin.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                   </div>
                 </div>
                 <div className="sim-stat">
                   <div className="stat-label">Simulated Margin (2027.0)</div>
-                  <div className="stat-value font-mono text-emerald-400 font-bold">
+                  <div className="stat-value font-mono text-emerald-600 font-bold">
                     ${simResults.overallVariance.recalculatedMargin.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                   </div>
                 </div>
                 <div className="sim-stat">
                   <div className="stat-label">Net Delta Variance</div>
-                  <div className="stat-value font-mono text-sky-400 font-bold">
+                  <div className="stat-value font-mono text-sky-600 font-bold">
                     +${simResults.overallVariance.variance.toLocaleString('en-US', { minimumFractionDigits: 2 })} ({simResults.overallVariance.variancePct}%)
                   </div>
                 </div>
@@ -696,20 +696,20 @@ export default function CalculationVersioningView() {
                   <tbody>
                     {simResults.caseDetails.map(cd => (
                       <tr key={cd.caseId} className="versioning-row">
-                        <td className="font-mono text-slate-400">#{cd.caseId}</td>
-                        <td className="font-semibold text-slate-200">{cd.patient}</td>
-                        <td className="text-slate-300 text-xs">{cd.procedure}</td>
-                        <td className="text-slate-300 text-xs">{cd.surgeonName}</td>
-                        <td className="text-right font-mono text-slate-300">
+                        <td className="font-mono text-[var(--text-secondary)]">#{cd.caseId}</td>
+                        <td className="font-semibold text-[var(--text-primary)]">{cd.patient}</td>
+                        <td className="text-[var(--text-secondary)] text-xs">{cd.procedure}</td>
+                        <td className="text-[var(--text-secondary)] text-xs">{cd.surgeonName}</td>
+                        <td className="text-right font-mono text-[var(--text-secondary)]">
                           ${cd.baselineMargin.toFixed(2)}
                         </td>
-                        <td className="text-right font-mono text-emerald-400 font-semibold">
+                        <td className="text-right font-mono text-emerald-600 font-semibold">
                           ${cd.recalculatedMargin.toFixed(2)}
                         </td>
-                        <td className="text-right font-mono text-sky-400">
+                        <td className="text-right font-mono text-sky-600">
                           +{cd.variance.toFixed(2)}
                         </td>
-                        <td className="text-right font-mono text-sky-400">
+                        <td className="text-right font-mono text-sky-600">
                           +{cd.variancePct.toFixed(2)}%
                         </td>
                       </tr>

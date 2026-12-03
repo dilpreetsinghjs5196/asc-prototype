@@ -235,18 +235,18 @@ export default function FinancialDictionaryView() {
 
               {/* Permitted Usage */}
               <div className="drawer-section">
-                <h3 className="section-label text-emerald-400">Permitted Usage</h3>
+                <h3 className="section-label text-emerald-600">Permitted Usage</h3>
                 <div className="rule-box permitted-box">
-                  <CheckCircle2 size={16} className="rule-icon text-emerald-400" />
+                  <CheckCircle2 size={16} className="rule-icon text-emerald-600" />
                   <span>{activeMetric.permittedUsage}</span>
                 </div>
               </div>
 
               {/* Prohibited Usage */}
               <div className="drawer-section">
-                <h3 className="section-label text-rose-400">Strictly Prohibited Usage</h3>
+                <h3 className="section-label text-rose-600">Strictly Prohibited Usage</h3>
                 <div className="rule-box prohibited-box">
-                  <AlertTriangle size={16} className="rule-icon text-rose-400" />
+                  <AlertTriangle size={16} className="rule-icon text-rose-600" />
                   <span>{activeMetric.prohibitedUsage}</span>
                 </div>
               </div>

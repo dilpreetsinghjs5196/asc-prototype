@@ -317,7 +317,7 @@ export default function CaseCostModelView() {
           </div>
           <div className="kpi-subtext">
             <span>Sum of all 8 direct cost categories</span>
-            <span className="font-semibold text-slate-300">
+            <span className="font-semibold text-[var(--text-secondary)]">
               {costBreakdown.totalItemCount} items logged
             </span>
           </div>
@@ -367,12 +367,12 @@ export default function CaseCostModelView() {
             <span className="kpi-title">PACU, CSSD & Equipment</span>
             <Package size={18} className="kpi-icon text-slate" />
           </div>
-          <div className="kpi-value text-slate-100">
+          <div className="kpi-value text-[var(--text-primary)]">
             {caseCostModelService.formatCurrency(pacuAndTrayTotal)}
           </div>
           <div className="kpi-subtext">
             <span>Recovery bay, sterile trays & towers</span>
-            <span className="text-slate-300 font-semibold">
+            <span className="text-[var(--text-secondary)] font-semibold">
               {costBreakdown.totalDirectCost > 0
                 ? `${((pacuAndTrayTotal / costBreakdown.totalDirectCost) * 100).toFixed(1)}%`
                 : '0.0%'}
@@ -446,7 +446,7 @@ export default function CaseCostModelView() {
               <h4>Central Sterile Supply Department (CSSD) — Instrument Tray Catalog</h4>
             </div>
             <button
-              className="alert-close text-slate-400 hover:text-white"
+              className="alert-close text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               onClick={() => setShowTrayCatalog(false)}
             >
               <X size={16} />
@@ -470,20 +470,20 @@ export default function CaseCostModelView() {
                 {trayCatalog.map(tray => (
                   <tr key={tray.trayCode}>
                     <td className="font-mono text-sky font-semibold">{tray.trayCode}</td>
-                    <td className="text-slate-100 font-medium">{tray.trayName}</td>
-                    <td className="text-slate-300">{tray.specialty}</td>
+                    <td className="text-[var(--text-primary)] font-medium">{tray.trayName}</td>
+                    <td className="text-[var(--text-secondary)]">{tray.specialty}</td>
                     <td>
                       <span className="tray-method-badge">
                         {tray.sterilizationMethod}
                       </span>
                     </td>
-                    <td className="text-slate-300">{tray.decontaminationMinutes} min</td>
-                    <td className="text-slate-300">{tray.sterilizationMinutes} min</td>
+                    <td className="text-[var(--text-secondary)]">{tray.decontaminationMinutes} min</td>
+                    <td className="text-[var(--text-secondary)]">{tray.sterilizationMinutes} min</td>
                     <td className="font-semibold text-emerald">
                       {caseCostModelService.formatCurrency(tray.perCycleCost)}
                     </td>
                     <td>
-                      <span className="status-pill bg-emerald-950/40 text-emerald-400 border-emerald-800">
+                      <span className="status-pill bg-emerald-950/40 text-emerald-600 border-emerald-800">
                         Active
                       </span>
                     </td>
@@ -559,7 +559,7 @@ export default function CaseCostModelView() {
                   <td colSpan="9" className="empty-table-cell">
                     <AlertCircle size={28} className="text-slate-500 mb-2" />
                     <div>No direct cost items match the selected criteria.</div>
-                    <span className="text-xs text-slate-400">
+                    <span className="text-xs text-[var(--text-secondary)]">
                       Try selecting another category or click "+ Add Cost Item" to record costs.
                     </span>
                   </td>
@@ -568,7 +568,7 @@ export default function CaseCostModelView() {
                 filteredItems.map(item => {
                   const config = COST_CATEGORY_CONFIG[item.cost_category] || {
                     shortLabel: item.cost_category,
-                    badgeClass: 'bg-slate-800 text-slate-300'
+                    badgeClass: 'bg-[var(--bg-subtab)] text-[var(--text-secondary)]'
                   };
 
                   return (
@@ -599,10 +599,10 @@ export default function CaseCostModelView() {
                           <span className="text-slate-500 text-xs italic">Direct Staff/Facility</span>
                         )}
                       </td>
-                      <td style={{ width: '80px' }} className="text-right font-mono font-medium text-slate-200">
+                      <td style={{ width: '80px' }} className="text-right font-mono font-medium text-[var(--text-primary)]">
                         {Number(item.quantity).toFixed(item.quantity % 1 === 0 ? 0 : 2)}
                       </td>
-                      <td style={{ width: '110px' }} className="text-right font-mono text-slate-300">
+                      <td style={{ width: '110px' }} className="text-right font-mono text-[var(--text-secondary)]">
                         {caseCostModelService.formatCurrency(item.unit_cost)}
                       </td>
                       <td style={{ width: '110px' }} className="text-right font-mono font-semibold text-emerald">
@@ -612,10 +612,10 @@ export default function CaseCostModelView() {
                         <span
                           className={`status-pill ${
                             item.completeness_flag === 'VERIFIED'
-                              ? 'bg-emerald-950/40 text-emerald-400 border-emerald-800'
+                              ? 'bg-emerald-950/40 text-emerald-600 border-emerald-800'
                               : item.completeness_flag === 'ESTIMATED'
-                              ? 'bg-sky-950/40 text-sky-400 border-sky-800'
-                              : 'bg-amber-950/40 text-amber-400 border-amber-800'
+                              ? 'bg-sky-950/40 text-sky-600 border-sky-800'
+                              : 'bg-amber-950/40 text-amber-600 border-amber-800'
                           }`}
                         >
                           {item.completeness_flag}
@@ -649,7 +649,7 @@ export default function CaseCostModelView() {
                 <h3>Add Direct Procedural Cost Item</h3>
               </div>
               <button
-                className="alert-close text-slate-400 hover:text-white"
+                className="alert-close text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                 onClick={() => setShowAddModal(false)}
               >
                 <X size={16} />
@@ -748,7 +748,7 @@ export default function CaseCostModelView() {
                   value={newItemInvoice}
                   onChange={(e) => setNewItemInvoice(e.target.value)}
                 />
-                <span className="text-xs text-slate-400 mt-1 block">
+                <span className="text-xs text-[var(--text-secondary)] mt-1 block">
                   Leave blank for internal facility suite, PACU, or clinical labor items.
                 </span>
               </div>

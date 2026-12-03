@@ -153,7 +153,7 @@ export default function FacilityFinancialSettingsView() {
               <Lock size={13} />
               Version: {activeSettings.versionNumber}
             </span>
-            <span className="status-pill bg-emerald-950/40 text-emerald-400 border-emerald-800">
+            <span className="status-pill bg-emerald-950/40 text-emerald-600 border-emerald-800">
               <ShieldCheck size={13} className="mr-1" />
               Active (Locked)
             </span>
@@ -242,11 +242,11 @@ export default function FacilityFinancialSettingsView() {
           </div>
           <div className="kpi-value text-emerald">
             {facilityFinancialSettingsService.formatCurrency(activeSettings.orMinuteRate)}
-            <span className="text-xs font-normal text-slate-400"> / min</span>
+            <span className="text-xs font-normal text-[var(--text-secondary)]"> / min</span>
           </div>
           <div className="kpi-subtext">
             <span>Operating suite baseline rate</span>
-            <span className="font-semibold text-slate-300">
+            <span className="font-semibold text-[var(--text-secondary)]">
               {facilityFinancialSettingsService.formatCurrency(activeSettings.orMinuteRate * 60)}/hr
             </span>
           </div>
@@ -260,7 +260,7 @@ export default function FacilityFinancialSettingsView() {
           </div>
           <div className="kpi-value text-sky">
             {facilityFinancialSettingsService.formatCurrency(activeSettings.pacuPhase1MinuteRate)}
-            <span className="text-xs font-normal text-slate-400"> / min (Phase I)</span>
+            <span className="text-xs font-normal text-[var(--text-secondary)]"> / min (Phase I)</span>
           </div>
           <div className="kpi-subtext">
             <span>Phase II Step-down rate</span>
@@ -293,13 +293,13 @@ export default function FacilityFinancialSettingsView() {
             <span className="kpi-title">Indirect Cost & Capital</span>
             <Box size={18} className="kpi-icon text-slate" />
           </div>
-          <div className="kpi-value text-slate-100">
+          <div className="kpi-value text-[var(--text-primary)]">
             {facilityFinancialSettingsService.formatCurrency(activeSettings.indirectCostPerCase)}
-            <span className="text-xs font-normal text-slate-400"> / case</span>
+            <span className="text-xs font-normal text-[var(--text-secondary)]"> / case</span>
           </div>
           <div className="kpi-subtext">
             <span>Capital equipment depreciation</span>
-            <span className="text-slate-300 font-semibold">
+            <span className="text-[var(--text-secondary)] font-semibold">
               {facilityFinancialSettingsService.formatCurrency(activeSettings.equipmentDepreciationHourlyRate)}/hr
             </span>
           </div>
@@ -355,7 +355,7 @@ export default function FacilityFinancialSettingsView() {
                     <td>
                       <span className="role-desc">{cfg.description}</span>
                     </td>
-                    <td className="text-right font-mono text-slate-200">
+                    <td className="text-right font-mono text-[var(--text-primary)]">
                       {facilityFinancialSettingsService.formatCurrency(roleItem.baseHourlyWage)}/hr
                     </td>
                     <td className="text-right font-mono text-amber">
@@ -365,7 +365,7 @@ export default function FacilityFinancialSettingsView() {
                       {facilityFinancialSettingsService.formatCurrency(roleItem.effectiveHourlyCost)}/hr
                     </td>
                     <td>
-                      <span className="status-pill bg-emerald-950/40 text-emerald-400 border-emerald-800">
+                      <span className="status-pill bg-emerald-950/40 text-emerald-600 border-emerald-800">
                         Active
                       </span>
                     </td>
@@ -411,7 +411,7 @@ export default function FacilityFinancialSettingsView() {
               {allSchedules.map(sched => {
                 const statusCfg = STATUS_CONFIG[sched.status] || {
                   label: sched.status,
-                  badgeClass: 'bg-slate-800 text-slate-300'
+                  badgeClass: 'bg-[var(--bg-subtab)] text-[var(--text-secondary)]'
                 };
 
                 return (
@@ -421,11 +421,11 @@ export default function FacilityFinancialSettingsView() {
                     </td>
                     <td>
                       <div className="sched-desc-cell">
-                        <span className="font-semibold text-slate-100">{sched.scheduleName}</span>
-                        <span className="text-xs text-slate-400">{sched.notes}</span>
+                        <span className="font-semibold text-[var(--text-primary)]">{sched.scheduleName}</span>
+                        <span className="text-xs text-[var(--text-secondary)]">{sched.notes}</span>
                       </div>
                     </td>
-                    <td className="font-mono text-xs text-slate-300 whitespace-nowrap">
+                    <td className="font-mono text-xs text-[var(--text-secondary)] whitespace-nowrap">
                       {sched.effectiveStartDate} ➔ {sched.effectiveEndDate || 'Present'}
                     </td>
                     <td className="text-right font-mono text-emerald">
@@ -445,8 +445,8 @@ export default function FacilityFinancialSettingsView() {
                     <td>
                       {sched.approvedBy ? (
                         <div className="approval-trace">
-                          <span className="text-xs text-slate-200 font-semibold">{sched.approvedBy}</span>
-                          <span className="text-2xs text-slate-400 font-mono">
+                          <span className="text-xs text-[var(--text-primary)] font-semibold">{sched.approvedBy}</span>
+                          <span className="text-2xs text-[var(--text-secondary)] font-mono">
                             {new Date(sched.approvedAt).toLocaleDateString()}
                           </span>
                         </div>
@@ -500,7 +500,7 @@ export default function FacilityFinancialSettingsView() {
                 <h3>Draft New Facility Cost Schedule</h3>
               </div>
               <button
-                className="alert-close text-slate-400 hover:text-white"
+                className="alert-close text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                 onClick={() => setShowDraftModal(false)}
               >
                 <X size={16} />

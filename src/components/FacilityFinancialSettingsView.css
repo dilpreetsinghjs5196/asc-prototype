@@ -7,8 +7,8 @@
 
 .facility-settings-container {
   padding: 16px 24px 40px 24px;
-  background-color: #0b1120;
-  color: #f8fafc;
+  background-color: var(--bg-main);
+  color: var(--text-primary);
   min-height: calc(100vh - 70px);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   box-sizing: border-box;
@@ -21,7 +21,7 @@
   align-items: center;
   margin-bottom: 16px;
   padding-bottom: 16px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid var(--border-card);
   flex-wrap: wrap;
   gap: 12px;
 }
@@ -42,15 +42,15 @@
 .selector-label {
   font-size: 12px;
   text-transform: uppercase;
-  color: #94a3b8;
+  color: var(--text-secondary);
   font-weight: 600;
   letter-spacing: 0.03em;
 }
 
 .facility-dropdown {
-  background: #111c30;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  color: #f8fafc;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
   padding: 8px 12px;
   border-radius: 8px;
   font-size: 13px;
@@ -61,7 +61,7 @@
 }
 
 .facility-dropdown:focus {
-  border-color: #38bdf8;
+  border-color: #0284c7;
 }
 
 .topbar-badges {
@@ -80,7 +80,7 @@
   font-size: 11px;
   font-weight: 600;
   background: rgba(56, 189, 248, 0.1);
-  color: #38bdf8;
+  color: #0284c7;
   border: 1px solid rgba(56, 189, 248, 0.25);
   letter-spacing: 0.02em;
 }
@@ -114,13 +114,13 @@
 }
 
 .btn-secondary {
-  background: #152238;
-  color: #cbd5e1;
-  border-color: rgba(255, 255, 255, 0.12);
+  background: var(--bg-card-hover);
+  color: var(--text-secondary);
+  border-color: var(--border-color);
 }
 
 .btn-secondary:hover {
-  background: #1c2e4c;
+  background: var(--bg-card-hover);
   color: #ffffff;
 }
 
@@ -162,8 +162,8 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background: #111c30;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--bg-card);
+  border: 1px solid var(--border-card);
   border-radius: 12px;
   padding: 16px 20px;
   margin-bottom: 20px;
@@ -181,8 +181,8 @@
   width: 48px;
   height: 48px;
   border-radius: 10px;
-  background: #1e314f;
-  color: #38bdf8;
+  background: var(--bg-card-hover);
+  color: #0284c7;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -205,14 +205,14 @@
 .facility-name {
   font-size: 16px;
   font-weight: 700;
-  color: #f8fafc;
+  color: var(--text-primary);
 }
 
 .facility-code {
   font-family: monospace;
   font-size: 12px;
-  color: #94a3b8;
-  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-secondary);
+  background: var(--bg-subtab);
   padding: 2px 6px;
   border-radius: 4px;
 }
@@ -232,7 +232,7 @@
   align-items: center;
   gap: 8px;
   font-size: 13px;
-  color: #cbd5e1;
+  color: var(--text-secondary);
 }
 
 .meta-separator {
@@ -263,7 +263,7 @@
 .attr-value {
   font-size: 13px;
   font-weight: 600;
-  color: #f8fafc;
+  color: var(--text-primary);
 }
 
 .status-pill {
@@ -286,8 +286,8 @@
 }
 
 .kpi-card {
-  background: #111c30;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--bg-card);
+  border: 1px solid var(--border-card);
   border-radius: 12px;
   padding: 16px;
   display: flex;
@@ -297,11 +297,11 @@
 }
 
 .kpi-card:hover {
-  border-color: rgba(255, 255, 255, 0.16);
+  border-color: var(--border-color);
 }
 
 .kpi-card.highlight-kpi {
-  background: linear-gradient(180deg, #12233c 0%, #111c30 100%);
+  background: var(--bg-card-hover);
   border-color: rgba(16, 185, 129, 0.3);
 }
 
@@ -313,7 +313,7 @@
 
 .kpi-title {
   font-size: 12px;
-  color: #94a3b8;
+  color: var(--text-secondary);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.03em;
@@ -332,7 +332,7 @@
   align-items: center;
   font-size: 11px;
   color: #64748b;
-  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  border-top: 1px solid var(--border-card);
   padding-top: 6px;
   margin-top: 2px;
 }
@@ -340,8 +340,8 @@
 /* Wage Matrix & History Sections */
 .wage-matrix-section,
 .history-section {
-  background: #111c30;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--bg-card);
+  border: 1px solid var(--border-card);
   border-radius: 12px;
   padding: 16px;
   margin-bottom: 24px;
@@ -354,7 +354,7 @@
   align-items: flex-end;
   margin-bottom: 14px;
   padding-bottom: 8px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 1px solid var(--border-card);
   flex-wrap: wrap;
   gap: 10px;
 }
@@ -368,13 +368,13 @@
 .section-title {
   font-size: 15px;
   font-weight: 700;
-  color: #f8fafc;
+  color: var(--text-primary);
   margin: 0;
 }
 
 .section-desc {
   font-size: 12px;
-  color: #94a3b8;
+  color: var(--text-secondary);
 }
 
 /* ==============================================================================
@@ -392,16 +392,16 @@
 }
 
 .facility-settings-container .table-responsive::-webkit-scrollbar-track {
-  background: #0b1120;
+  background: var(--bg-main);
 }
 
 .facility-settings-container .table-responsive::-webkit-scrollbar-thumb {
-  background: #1e314f;
+  background: var(--bg-card-hover);
   border-radius: 4px;
 }
 
 .facility-settings-container .table-responsive::-webkit-scrollbar-thumb:hover {
-  background: #38bdf8;
+  background: #0284c7;
 }
 
 .settings-table {
@@ -412,25 +412,25 @@
 }
 
 .settings-table thead th {
-  background: #0d1626;
+  background: var(--bg-card);
   padding: 12px 14px;
-  color: #94a3b8;
+  color: var(--text-secondary);
   font-size: 11px;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   text-align: left;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid var(--border-card);
   white-space: nowrap;
 }
 
 .settings-row {
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  border-bottom: 1px solid var(--border-card);
   transition: background-color 0.15s ease;
 }
 
 .settings-row:hover {
-  background-color: #152238;
+  background-color: var(--bg-card-hover);
 }
 
 .settings-table td {
@@ -446,7 +446,7 @@
 
 .role-name {
   font-weight: 600;
-  color: #f8fafc;
+  color: var(--text-primary);
   font-size: 13px;
 }
 
@@ -458,15 +458,15 @@
 
 .dept-tag {
   font-size: 11px;
-  color: #94a3b8;
-  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-secondary);
+  background: var(--bg-subtab);
   padding: 2px 6px;
   border-radius: 4px;
 }
 
 .role-desc {
   font-size: 11px;
-  color: #94a3b8;
+  color: var(--text-secondary);
   line-height: 1.35;
   max-width: 300px;
 }
@@ -495,7 +495,7 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(11, 17, 32, 0.85);
+  background: var(--bg-subtab);
   backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
@@ -505,8 +505,8 @@
 }
 
 .modal-card {
-  background: #111c30;
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
   border-radius: 14px;
   width: 100%;
   max-width: 580px;
@@ -524,7 +524,7 @@
   justify-content: space-between;
   align-items: center;
   padding: 16px 20px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid var(--border-card);
 }
 
 .modal-title-box {
@@ -536,7 +536,7 @@
 .modal-title-box h3 {
   font-size: 15px;
   font-weight: 700;
-  color: #f8fafc;
+  color: var(--text-primary);
   margin: 0;
 }
 
@@ -566,14 +566,14 @@
   font-size: 11px;
   font-weight: 600;
   text-transform: uppercase;
-  color: #94a3b8;
+  color: var(--text-secondary);
   letter-spacing: 0.03em;
 }
 
 .form-input {
-  background: #0d1626;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  color: #f8fafc;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
   padding: 8px 12px;
   border-radius: 6px;
   font-size: 13px;
@@ -582,7 +582,7 @@
 }
 
 .form-input:focus {
-  border-color: #38bdf8;
+  border-color: #0284c7;
 }
 
 .modal-footer {
@@ -590,7 +590,7 @@
   justify-content: flex-end;
   gap: 10px;
   padding-top: 12px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: 1px solid var(--border-card);
   margin-top: 6px;
 }
 

@@ -235,12 +235,12 @@ export default function ContributionMarginEngineView() {
             <span className="kpi-title">Breakeven Revenue Point</span>
             <Target size={18} className="kpi-icon text-slate" />
           </div>
-          <div className="kpi-value text-slate-100">
+          <div className="kpi-value text-[var(--text-primary)]">
             {contributionMarginEngineService.formatCurrency(marginMetrics.breakevenRevenueThreshold)}
           </div>
           <div className="kpi-subtext">
             <span>Minimum Viable Allowable</span>
-            <span className="text-slate-300 font-semibold">
+            <span className="text-[var(--text-secondary)] font-semibold">
               Covers 8 Direct Costs
             </span>
           </div>
@@ -294,7 +294,7 @@ export default function ContributionMarginEngineView() {
 
           <div className="bridge-step step-overhead">
             <span className="step-label">Indirect Overhead & Deprec.</span>
-            <span className="step-value text-slate-300">
+            <span className="step-value text-[var(--text-secondary)]">
               -{contributionMarginEngineService.formatCurrency(marginMetrics.totalIndirectCost)}
             </span>
             <span className="step-sub">Facility Square Ft & Equipment</span>
@@ -365,9 +365,9 @@ export default function ContributionMarginEngineView() {
                         <span className="specialty-sub">{row.specialty}</span>
                       </div>
                     </td>
-                    <td className="text-slate-200 font-medium">{row.surgeon}</td>
+                    <td className="text-[var(--text-primary)] font-medium">{row.surgeon}</td>
                     <td className="text-sky font-medium">{row.payer}</td>
-                    <td className="text-right font-mono text-slate-300">
+                    <td className="text-right font-mono text-[var(--text-secondary)]">
                       {contributionMarginEngineService.formatCurrency(row.grossBilledCharges)}
                     </td>
                     <td className="text-right font-mono text-sky font-semibold">
@@ -388,7 +388,7 @@ export default function ContributionMarginEngineView() {
                       </span>
                     </td>
                     <td>
-                      <span className="status-pill bg-emerald-950/40 text-emerald-400 border-emerald-800">
+                      <span className="status-pill bg-emerald-950/40 text-emerald-600 border-emerald-800">
                         {row.completenessStatus}
                       </span>
                     </td>

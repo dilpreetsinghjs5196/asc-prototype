@@ -169,7 +169,7 @@ export default function FinancialCompletenessView() {
       <div className="completeness-topbar">
         <div className="topbar-left">
           <div className="header-icon-badge">
-            <ShieldCheck className="w-5 h-5 text-emerald-400" />
+            <ShieldCheck className="w-5 h-5 text-emerald-600" />
           </div>
           <div>
             <h1 className="completeness-title">Financial Completeness Score & Trust Thresholds Engine</h1>
@@ -181,7 +181,7 @@ export default function FinancialCompletenessView() {
 
         <div className="topbar-right">
           <button onClick={handleExportCsv} className="action-btn export-btn" title="Export Completeness Report to CSV">
-            <Download className="w-4 h-4 text-emerald-400" />
+            <Download className="w-4 h-4 text-emerald-600" />
             <span>Export Audit Scorecard</span>
           </button>
         </div>
@@ -193,7 +193,7 @@ export default function FinancialCompletenessView() {
         <div className="kpi-card highlight-card">
           <div className="kpi-header">
             <span className="kpi-label">Facility Completeness Score</span>
-            <ShieldCheck className="w-4 h-4 text-emerald-400" />
+            <ShieldCheck className="w-4 h-4 text-emerald-600" />
           </div>
           <div className="kpi-value-row">
             <span className="kpi-value">{facilityKpis.avgScore}</span>
@@ -215,7 +215,7 @@ export default function FinancialCompletenessView() {
         <div className="kpi-card">
           <div className="kpi-header">
             <span className="kpi-label">Audit-Ready Case Share</span>
-            <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
           </div>
           <div className="kpi-value-row">
             <span className="kpi-value">{facilityKpis.auditReadyPct}%</span>
@@ -231,7 +231,7 @@ export default function FinancialCompletenessView() {
         <div className="kpi-card">
           <div className="kpi-header">
             <span className="kpi-label">Provisional Margin Exposure</span>
-            <AlertTriangle className="w-4 h-4 text-amber-400" />
+            <AlertTriangle className="w-4 h-4 text-amber-600" />
           </div>
           <div className="kpi-value-row">
             <span className="kpi-value">
@@ -248,7 +248,7 @@ export default function FinancialCompletenessView() {
         <div className="kpi-card">
           <div className="kpi-header">
             <span className="kpi-label">Unresolved Data Gaps</span>
-            <AlertCircle className="w-4 h-4 text-rose-400" />
+            <AlertCircle className="w-4 h-4 text-rose-600" />
           </div>
           <div className="kpi-value-row">
             <span className="kpi-value">{facilityKpis.totalMissingGaps}</span>
@@ -297,7 +297,7 @@ export default function FinancialCompletenessView() {
         {/* Filters */}
         <div className="filters-wrapper">
           <div className="search-box">
-            <Search className="w-4 h-4 text-slate-400 search-icon" />
+            <Search className="w-4 h-4 text-[var(--text-secondary)] search-icon" />
             <input
               type="text"
               placeholder="Search patient, surgeon, CPT, payer..."
@@ -388,7 +388,7 @@ export default function FinancialCompletenessView() {
                   <tr>
                     <td colSpan={13} className="empty-state-cell">
                       <div className="empty-state-box">
-                        <AlertTriangle className="w-8 h-8 text-amber-400 mb-2" />
+                        <AlertTriangle className="w-8 h-8 text-amber-600 mb-2" />
                         <p className="empty-title">No surgical cases match the selected filters.</p>
                         <p className="empty-subtitle">Try adjusting your search keywords, specialty, or trust tier filter.</p>
                       </div>
@@ -399,7 +399,7 @@ export default function FinancialCompletenessView() {
                     const e = financialCompletenessService.evaluateCaseCompleteness(c);
                     return (
                       <tr key={c.id} className="completeness-row">
-                        <td className="font-mono text-slate-400">#{c.id}</td>
+                        <td className="font-mono text-[var(--text-secondary)]">#{c.id}</td>
                         <td>
                           <div className="patient-name">{c.patient}</div>
                           <div className="patient-mrn">{c.mrn}</div>
@@ -436,13 +436,13 @@ export default function FinancialCompletenessView() {
                             </span>
                           )}
                         </td>
-                        <td className="text-right font-mono text-slate-300">
+                        <td className="text-right font-mono text-[var(--text-secondary)]">
                           {e.scores.reimbursement} <span className="text-slate-500">/25</span>
                         </td>
-                        <td className="text-right font-mono text-slate-300">
+                        <td className="text-right font-mono text-[var(--text-secondary)]">
                           {e.scores.directCost} <span className="text-slate-500">/25</span>
                         </td>
-                        <td className="text-right font-mono text-slate-300">
+                        <td className="text-right font-mono text-[var(--text-secondary)]">
                           {e.scores.timeStaffing} <span className="text-slate-500">/20</span>
                         </td>
                         <td className="text-center font-mono">
@@ -458,7 +458,7 @@ export default function FinancialCompletenessView() {
                             className="inspect-btn"
                             title="Inspect 6-Dimensional Breakdown"
                           >
-                            <Maximize2 className="w-3.5 h-3.5 text-sky-400" />
+                            <Maximize2 className="w-3.5 h-3.5 text-sky-600" />
                           </button>
                         </td>
                       </tr>
@@ -491,24 +491,24 @@ export default function FinancialCompletenessView() {
                     <td>
                       <span className="payer-pill font-semibold">{p.payerName}</span>
                     </td>
-                    <td className="text-right font-mono text-slate-200">{p.totalCases}</td>
+                    <td className="text-right font-mono text-[var(--text-primary)]">{p.totalCases}</td>
                     <td className="text-center font-mono font-bold">
                       <span className={`score-badge ${p.avgScore >= 90 ? 'badge-emerald' : p.avgScore >= 75 ? 'badge-sky' : 'badge-amber'}`}>
                         {p.avgScore}
                       </span>
                     </td>
-                    <td className="text-center font-mono text-emerald-400 font-semibold">{p.auditReadyCases}</td>
+                    <td className="text-center font-mono text-emerald-600 font-semibold">{p.auditReadyCases}</td>
                     <td className="text-center font-mono">
                       <span className={`status-pill ${p.auditReadinessPct >= 80 ? 'audit-yes' : 'audit-no'}`}>
                         {p.auditReadinessPct}%
                       </span>
                     </td>
-                    <td className="text-right font-mono text-amber-400 font-semibold">
+                    <td className="text-right font-mono text-amber-600 font-semibold">
                       ${p.provisionalMargin.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                     </td>
                     <td className="text-center font-mono">
                       {p.criticalCases > 0 ? (
-                        <span className="text-rose-400 font-bold">{p.criticalCases}</span>
+                        <span className="text-rose-600 font-bold">{p.criticalCases}</span>
                       ) : (
                         <span className="text-slate-500">0</span>
                       )}
@@ -544,13 +544,13 @@ export default function FinancialCompletenessView() {
                     <td>
                       <span className="specialty-pill">{s.specialty}</span>
                     </td>
-                    <td className="text-right font-mono text-slate-200">{s.totalCases}</td>
+                    <td className="text-right font-mono text-[var(--text-primary)]">{s.totalCases}</td>
                     <td className="text-center font-mono font-bold">
                       <span className={`score-badge ${s.avgScore >= 90 ? 'badge-emerald' : s.avgScore >= 75 ? 'badge-sky' : 'badge-amber'}`}>
                         {s.avgScore}
                       </span>
                     </td>
-                    <td className="text-center font-mono text-emerald-400 font-semibold">{s.auditReadyCases}</td>
+                    <td className="text-center font-mono text-emerald-600 font-semibold">{s.auditReadyCases}</td>
                     <td className="text-center font-mono">
                       <span className={`status-pill ${s.compliancePct >= 80 ? 'audit-yes' : 'audit-no'}`}>
                         {s.compliancePct}%
@@ -592,7 +592,7 @@ export default function FinancialCompletenessView() {
                   <tr>
                     <td colSpan={9} className="empty-state-cell">
                       <div className="empty-state-box">
-                        <CheckCircle2 className="w-8 h-8 text-emerald-400 mb-2" />
+                        <CheckCircle2 className="w-8 h-8 text-emerald-600 mb-2" />
                         <p className="empty-title">All evaluated cases are 100% complete!</p>
                         <p className="empty-subtitle">Zero unresolved financial documentation gaps found across active records.</p>
                       </div>
@@ -607,23 +607,23 @@ export default function FinancialCompletenessView() {
                         </span>
                       </td>
                       <td>
-                        <div className="gap-label font-medium text-slate-200">{gap.label}</div>
+                        <div className="gap-label font-medium text-[var(--text-primary)]">{gap.label}</div>
                         <div className="gap-code font-mono text-slate-500 text-xs">{gap.code}</div>
                       </td>
                       <td>
                         <span className="dimension-pill">{gap.dimension}</span>
                       </td>
-                      <td className="text-right font-mono text-rose-400 font-semibold">
+                      <td className="text-right font-mono text-rose-600 font-semibold">
                         -{gap.impactPoints.toFixed(1)} pts
                       </td>
-                      <td className="font-mono text-slate-400">#{gap.caseId}</td>
+                      <td className="font-mono text-[var(--text-secondary)]">#{gap.caseId}</td>
                       <td>
                         <div className="patient-name text-sm">{gap.patient}</div>
                       </td>
                       <td>
                         <div className="surgeon-name text-sm">{gap.surgeonName}</div>
                       </td>
-                      <td className="text-right font-mono text-slate-300">
+                      <td className="text-right font-mono text-[var(--text-secondary)]">
                         ${gap.margin.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                       </td>
                       <td className="text-center">
@@ -650,7 +650,7 @@ export default function FinancialCompletenessView() {
           <div className="modal-dialog" onClick={e => e.stopPropagation()}>
             <div className="modal-header">
               <div className="modal-title-row">
-                <ShieldCheck className="w-5 h-5 text-emerald-400" />
+                <ShieldCheck className="w-5 h-5 text-emerald-600" />
                 <h3 className="modal-title">Financial Audit Completeness Scorecard</h3>
               </div>
               <button onClick={() => setInspectedCase(null)} className="modal-close-btn">
@@ -688,7 +688,7 @@ export default function FinancialCompletenessView() {
                   <span className={`tier-badge large-badge ${inspectedCase.completeness.tierConfig.badgeClass}`}>
                     {inspectedCase.completeness.tierConfig.label}
                   </span>
-                  <div className="score-desc text-slate-300 mt-1">
+                  <div className="score-desc text-[var(--text-secondary)] mt-1">
                     {inspectedCase.completeness.tierConfig.description}
                   </div>
                 </div>
@@ -721,7 +721,7 @@ export default function FinancialCompletenessView() {
               <h4 className="audit-section-heading mt-4">Detected Documentation Gaps</h4>
               {inspectedCase.completeness.missingElements.length === 0 ? (
                 <div className="no-gaps-box">
-                  <CheckCircle2 className="w-5 h-5 text-emerald-400" />
+                  <CheckCircle2 className="w-5 h-5 text-emerald-600" />
                   <span>No missing documentation items. Case is fully verified for audit freeze.</span>
                 </div>
               ) : (

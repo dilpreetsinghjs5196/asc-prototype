@@ -154,7 +154,7 @@ export default function ContributionPerOrHourView() {
       <div className="or-yield-topbar">
         <div className="topbar-left">
           <div className="header-icon-badge">
-            <Clock className="w-5 h-5 text-sky-400" />
+            <Clock className="w-5 h-5 text-sky-600" />
           </div>
           <div>
             <h1 className="or-yield-title">Contribution Per OR Hour & Financial Yield Engine</h1>
@@ -182,7 +182,7 @@ export default function ContributionPerOrHourView() {
           </div>
 
           <button onClick={handleExportCsv} className="action-btn export-btn" title="Export Yield Data to CSV">
-            <Download className="w-4 h-4 text-emerald-400" />
+            <Download className="w-4 h-4 text-emerald-600" />
             <span>Export CSV</span>
           </button>
         </div>
@@ -194,7 +194,7 @@ export default function ContributionPerOrHourView() {
         <div className="kpi-card highlight-card">
           <div className="kpi-header">
             <span className="kpi-label">Facility Avg CM / OR Hour</span>
-            <DollarSign className="w-4 h-4 text-emerald-400" />
+            <DollarSign className="w-4 h-4 text-emerald-600" />
           </div>
           <div className="kpi-value-row">
             <span className="kpi-value">
@@ -214,7 +214,7 @@ export default function ContributionPerOrHourView() {
         <div className="kpi-card">
           <div className="kpi-header">
             <span className="kpi-label">Utilized OR Volume</span>
-            <Clock className="w-4 h-4 text-sky-400" />
+            <Clock className="w-4 h-4 text-sky-600" />
           </div>
           <div className="kpi-value-row">
             <span className="kpi-value">{facilityKpis.totalOrHours}</span>
@@ -230,7 +230,7 @@ export default function ContributionPerOrHourView() {
         <div className="kpi-card">
           <div className="kpi-header">
             <span className="kpi-label">Prime Yield Share (≥1.5x)</span>
-            <Award className="w-4 h-4 text-emerald-400" />
+            <Award className="w-4 h-4 text-emerald-600" />
           </div>
           <div className="kpi-value-row">
             <span className="kpi-value">{facilityKpis.primeYieldPct}%</span>
@@ -246,7 +246,7 @@ export default function ContributionPerOrHourView() {
         <div className="kpi-card">
           <div className="kpi-header">
             <span className="kpi-label">Turnover Drag Leakage</span>
-            <AlertTriangle className="w-4 h-4 text-amber-400" />
+            <AlertTriangle className="w-4 h-4 text-amber-600" />
           </div>
           <div className="kpi-value-row">
             <span className="kpi-value">
@@ -296,7 +296,7 @@ export default function ContributionPerOrHourView() {
         {/* Search and Filters */}
         <div className="filters-wrapper">
           <div className="search-box">
-            <Search className="w-4 h-4 text-slate-400 search-icon" />
+            <Search className="w-4 h-4 text-[var(--text-secondary)] search-icon" />
             <input
               type="text"
               placeholder="Search surgeon, patient, procedure, CPT, OR..."
@@ -387,7 +387,7 @@ export default function ContributionPerOrHourView() {
                   <tr>
                     <td colSpan={13} className="empty-state-cell">
                       <div className="empty-state-box">
-                        <AlertTriangle className="w-8 h-8 text-amber-400 mb-2" />
+                        <AlertTriangle className="w-8 h-8 text-amber-600 mb-2" />
                         <p className="empty-title">No surgical cases match the selected filters.</p>
                         <p className="empty-subtitle">Try adjusting your search keywords, specialty, or yield tier filter.</p>
                       </div>
@@ -398,7 +398,7 @@ export default function ContributionPerOrHourView() {
                     const y = contributionPerOrHourService.calculateCaseOrYield(c, targetHurdle);
                     return (
                       <tr key={c.id} className="yield-row">
-                        <td className="font-mono text-slate-400">#{c.id}</td>
+                        <td className="font-mono text-[var(--text-secondary)]">#{c.id}</td>
                         <td>
                           <div className="patient-name">{c.patient}</div>
                           <div className="patient-mrn">{c.mrn}</div>
@@ -414,21 +414,21 @@ export default function ContributionPerOrHourView() {
                         <td>
                           <span className="room-pill">{c.or_room}</span>
                         </td>
-                        <td className="text-right font-mono text-slate-200">
+                        <td className="text-right font-mono text-[var(--text-primary)]">
                           {y.orMinutes}m
                         </td>
                         <td className="text-right font-mono">
-                          <span className={y.turnoverMinutes > 20 ? 'text-amber-400 font-semibold' : 'text-slate-400'}>
+                          <span className={y.turnoverMinutes > 20 ? 'text-amber-600 font-semibold' : 'text-[var(--text-secondary)]'}>
                             {y.turnoverMinutes}m
                           </span>
                         </td>
                         <td className="text-right font-mono">
-                          <span className={y.expectedContributionMargin >= 0 ? 'text-emerald-400 font-semibold' : 'text-rose-400 font-semibold'}>
+                          <span className={y.expectedContributionMargin >= 0 ? 'text-emerald-600 font-semibold' : 'text-rose-600 font-semibold'}>
                             ${y.expectedContributionMargin.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                           </span>
                         </td>
                         <td className="text-right font-mono">
-                          <span className={`yield-highlight ${y.cmPerOrHour >= targetHurdle ? 'text-emerald-300' : y.cmPerOrHour >= 0 ? 'text-amber-300' : 'text-rose-400'}`}>
+                          <span className={`yield-highlight ${y.cmPerOrHour >= targetHurdle ? 'text-emerald-600' : y.cmPerOrHour >= 0 ? 'text-amber-600' : 'text-rose-600'}`}>
                             ${y.cmPerOrHour.toLocaleString('en-US', { minimumFractionDigits: 2 })}/hr
                           </span>
                           <div className="minute-subtext">(${y.cmPerOrMinute}/min)</div>
@@ -445,7 +445,7 @@ export default function ContributionPerOrHourView() {
                         </td>
                         <td className="text-right font-mono">
                           {y.turnoverDragCost > 0 ? (
-                            <span className="text-amber-400 font-medium">+${y.turnoverDragCost.toFixed(2)}</span>
+                            <span className="text-amber-600 font-medium">+${y.turnoverDragCost.toFixed(2)}</span>
                           ) : (
                             <span className="text-slate-500">$0.00</span>
                           )}
@@ -456,7 +456,7 @@ export default function ContributionPerOrHourView() {
                             className="inspect-btn"
                             title="Inspect Deterministic Formulas & Breakdown"
                           >
-                            <Maximize2 className="w-3.5 h-3.5 text-sky-400" />
+                            <Maximize2 className="w-3.5 h-3.5 text-sky-600" />
                           </button>
                         </td>
                       </tr>
@@ -489,20 +489,20 @@ export default function ContributionPerOrHourView() {
               <tbody>
                 {surgeonBenchmarks.map((s, idx) => (
                   <tr key={s.surgeonName} className="yield-row">
-                    <td className="font-mono text-slate-400">#{idx + 1}</td>
+                    <td className="font-mono text-[var(--text-secondary)]">#{idx + 1}</td>
                     <td>
                       <div className="surgeon-name font-semibold">{s.surgeonName}</div>
                     </td>
                     <td>
                       <span className="specialty-pill">{s.specialty}</span>
                     </td>
-                    <td className="text-right font-mono text-slate-200">{s.totalCases}</td>
-                    <td className="text-right font-mono text-slate-300">{s.totalOrHours} hrs</td>
-                    <td className="text-right font-mono text-emerald-400 font-semibold">
+                    <td className="text-right font-mono text-[var(--text-primary)]">{s.totalCases}</td>
+                    <td className="text-right font-mono text-[var(--text-secondary)]">{s.totalOrHours} hrs</td>
+                    <td className="text-right font-mono text-emerald-600 font-semibold">
                       ${s.totalExpectedCM.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                     </td>
                     <td className="text-right font-mono">
-                      <span className={`yield-highlight ${s.avgCmPerOrHour >= targetHurdle ? 'text-emerald-300' : 'text-amber-300'}`}>
+                      <span className={`yield-highlight ${s.avgCmPerOrHour >= targetHurdle ? 'text-emerald-600' : 'text-amber-600'}`}>
                         ${s.avgCmPerOrHour.toLocaleString('en-US', { minimumFractionDigits: 2 })}/hr
                       </span>
                     </td>
@@ -511,12 +511,12 @@ export default function ContributionPerOrHourView() {
                         {s.hurdleCompliancePct}%
                       </span>
                     </td>
-                    <td className="text-center font-mono text-emerald-400 font-medium">
+                    <td className="text-center font-mono text-emerald-600 font-medium">
                       {s.primeYieldCases}
                     </td>
                     <td className="text-center font-mono">
                       {s.dilutiveCases > 0 ? (
-                        <span className="text-rose-400 font-semibold">{s.dilutiveCases}</span>
+                        <span className="text-rose-600 font-semibold">{s.dilutiveCases}</span>
                       ) : (
                         <span className="text-slate-500">0</span>
                       )}
@@ -552,21 +552,21 @@ export default function ContributionPerOrHourView() {
                     <td>
                       <span className="room-pill large-pill">{rm.roomName}</span>
                     </td>
-                    <td className="text-right font-mono text-slate-200">{rm.totalCases}</td>
-                    <td className="text-right font-mono text-slate-300">{rm.totalOrHours} hrs</td>
-                    <td className="text-right font-mono text-amber-400 font-medium">
+                    <td className="text-right font-mono text-[var(--text-primary)]">{rm.totalCases}</td>
+                    <td className="text-right font-mono text-[var(--text-secondary)]">{rm.totalOrHours} hrs</td>
+                    <td className="text-right font-mono text-amber-600 font-medium">
                       {roundToTwo(rm.totalTurnoverMinutes / 60)} hrs
                     </td>
-                    <td className="text-right font-mono text-slate-400">{rm.totalOccupancyHours} hrs</td>
-                    <td className="text-right font-mono text-emerald-400 font-semibold">
+                    <td className="text-right font-mono text-[var(--text-secondary)]">{rm.totalOccupancyHours} hrs</td>
+                    <td className="text-right font-mono text-emerald-600 font-semibold">
                       ${rm.totalExpectedCM.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                     </td>
                     <td className="text-right font-mono">
-                      <span className="text-emerald-300 font-bold">
+                      <span className="text-emerald-600 font-bold">
                         ${rm.avgCmPerUtilizedHour.toLocaleString('en-US', { minimumFractionDigits: 2 })}/hr
                       </span>
                     </td>
-                    <td className="text-right font-mono text-slate-300">
+                    <td className="text-right font-mono text-[var(--text-secondary)]">
                       ${rm.avgCmPerOccupancyHour.toLocaleString('en-US', { minimumFractionDigits: 2 })}/hr
                     </td>
                     <td className="text-center font-mono">
@@ -574,7 +574,7 @@ export default function ContributionPerOrHourView() {
                         {rm.primeYieldPct}%
                       </span>
                     </td>
-                    <td className="text-right font-mono text-amber-400">
+                    <td className="text-right font-mono text-amber-600">
                       ${rm.totalTurnoverDrag.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                     </td>
                   </tr>
@@ -606,15 +606,15 @@ export default function ContributionPerOrHourView() {
                     <td>
                       <span className="specialty-pill font-semibold">{sp.specialty}</span>
                     </td>
-                    <td className="text-right font-mono text-slate-200">{sp.totalCases}</td>
-                    <td className="text-right font-mono text-slate-300">{sp.totalOrHours} hrs</td>
-                    <td className="text-right font-mono text-slate-300">{sp.avgCaseMinutes} mins</td>
-                    <td className="text-right font-mono text-slate-400">{sp.avgTurnoverMinutes} mins</td>
-                    <td className="text-right font-mono text-emerald-400 font-semibold">
+                    <td className="text-right font-mono text-[var(--text-primary)]">{sp.totalCases}</td>
+                    <td className="text-right font-mono text-[var(--text-secondary)]">{sp.totalOrHours} hrs</td>
+                    <td className="text-right font-mono text-[var(--text-secondary)]">{sp.avgCaseMinutes} mins</td>
+                    <td className="text-right font-mono text-[var(--text-secondary)]">{sp.avgTurnoverMinutes} mins</td>
+                    <td className="text-right font-mono text-emerald-600 font-semibold">
                       ${sp.totalExpectedCM.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                     </td>
                     <td className="text-right font-mono">
-                      <span className={`yield-highlight ${sp.avgCmPerOrHour >= targetHurdle ? 'text-emerald-300' : 'text-amber-300'}`}>
+                      <span className={`yield-highlight ${sp.avgCmPerOrHour >= targetHurdle ? 'text-emerald-600' : 'text-amber-600'}`}>
                         ${sp.avgCmPerOrHour.toLocaleString('en-US', { minimumFractionDigits: 2 })}/hr
                       </span>
                     </td>
@@ -637,7 +637,7 @@ export default function ContributionPerOrHourView() {
           <div className="modal-dialog" onClick={e => e.stopPropagation()}>
             <div className="modal-header">
               <div className="modal-title-row">
-                <CheckCircle2 className="w-5 h-5 text-emerald-400" />
+                <CheckCircle2 className="w-5 h-5 text-emerald-600" />
                 <h3 className="modal-title">Deterministic OR Yield Audit Breakdown</h3>
               </div>
               <button onClick={() => setInspectedCase(null)} className="modal-close-btn">
@@ -716,7 +716,7 @@ export default function ContributionPerOrHourView() {
                       Variance = ${inspectedCase.yieldMetrics.cmPerOrHour.toFixed(2)} - ${inspectedCase.yieldMetrics.targetHourlyHurdle.toFixed(2)} | Index = ${inspectedCase.yieldMetrics.cmPerOrHour.toFixed(2)} ÷ ${inspectedCase.yieldMetrics.targetHourlyHurdle.toFixed(2)}
                     </div>
                     <div className="step-result">
-                      Hourly Variance = <span className={inspectedCase.yieldMetrics.yieldVarianceHourly >= 0 ? 'text-emerald-400 font-semibold' : 'text-rose-400 font-semibold'}>
+                      Hourly Variance = <span className={inspectedCase.yieldMetrics.yieldVarianceHourly >= 0 ? 'text-emerald-600 font-semibold' : 'text-rose-600 font-semibold'}>
                         {inspectedCase.yieldMetrics.yieldVarianceHourly >= 0 ? '+' : ''}${inspectedCase.yieldMetrics.yieldVarianceHourly.toFixed(2)}/hr
                       </span> (Index: {inspectedCase.yieldMetrics.yieldIndex}x)
                     </div>
@@ -731,7 +731,7 @@ export default function ContributionPerOrHourView() {
                       Threshold = 20.0 minutes standard | Excess = GREATEST(0, {inspectedCase.yieldMetrics.turnoverMinutes} - 20) = {Math.max(0, inspectedCase.yieldMetrics.turnoverMinutes - 20)}m
                     </div>
                     <div className="step-result">
-                      Drag Cost @ $15.00/min = <span className="text-amber-400 font-semibold">${inspectedCase.yieldMetrics.turnoverDragCost.toFixed(2)}</span>
+                      Drag Cost @ $15.00/min = <span className="text-amber-600 font-semibold">${inspectedCase.yieldMetrics.turnoverDragCost.toFixed(2)}</span>
                     </div>
                   </div>
                 </div>
@@ -745,7 +745,7 @@ export default function ContributionPerOrHourView() {
                         {inspectedCase.yieldMetrics.tierConfig.label}
                       </span>
                     </div>
-                    <div className="step-desc text-slate-300 mt-1">
+                    <div className="step-desc text-[var(--text-secondary)] mt-1">
                       {inspectedCase.yieldMetrics.tierConfig.description}
                     </div>
                   </div>
