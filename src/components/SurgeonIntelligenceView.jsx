@@ -126,6 +126,70 @@ export default function SurgeonIntelligenceView({
     return calculateFacilitySurgeonKpis(profiles);
   }, [profiles]);
 
+  // Dynamic 5-Pillar Radar & Benchmarks computed from live profiles + surgeries
+  const radarBenchmarks = useMemo(() => {
+    const withCases = profiles.filter((p) => p.totalCases > 0);
+    const margins = withCases.map((p) => p.marginPerOrHour).sort((a, b) => a - b);
+    const medianMarginYield =
+      margins.length > 0
+        ? margins.length % 2 === 1
+          ? margins[Math.floor(margins.length / 2)]
+          : Math.round((margins[margins.length / 2 - 1] + margins[margins.length / 2]) / 2)
+        : 0;
+
+    const pinnacleMargins = withCases
+      .filter((p) => p.tier === 'PINNACLE')
+      .map((p) => p.marginPerOrHour);
+    const pinnacleRangeText =
+      pinnacleMargins.length > 0
+        ? `$${Math.min(...pinnacleMargins).toLocaleString()} – $${Math.max(...pinnacleMargins).toLocaleString()} / OR-hr`
+        : 'No Pinnacle surgeons in horizon';
+
+    const activeSurgs = (liveSurgeries || []).filter(
+      (s) => String(s.status || '').toLowerCase() !== 'cancelled'
+    );
+    const cancelledSurgs = (liveSurgeries || []).filter(
+      (s) => String(s.status || '').toLowerCase() === 'cancelled'
+    );
+    const commercialCount = activeSurgs.filter(
+      (s) => s.payment_model === 'Insurance' || s.payment_model === 'Cosmetic_Fixed'
+    ).length;
+    const commercialPct =
+      activeSurgs.length > 0 ? ((commercialCount / activeSurgs.length) * 100).toFixed(1) : '0.0';
+
+    const avg = (arr, fn) =>
+      arr.length > 0 ? (arr.reduce((s, x) => s + fn(x), 0) / arr.length).toFixed(1) : '0.0';
+
+    const avgTurnoverMins = avg(withCases, (p) => p.avgTurnoverMinutes);
+    const avgDurationVar = avg(withCases, (p) => p.durationVarianceMinutes);
+    const centerBlockUtil = avg(withCases, (p) => p.blockUtilizationPct);
+    const avgReleaseLead = avg(withCases, (p) => p.releaseNoticeHours);
+    const lateCancelPct =
+      liveSurgeries.length > 0
+        ? ((cancelledSurgs.length / liveSurgeries.length) * 100).toFixed(1)
+        : '0.0';
+    const avgDocReadiness = avg(withCases, (p) => p.docCompletenessPct);
+    const avgSupplyCost = Math.round(Number(avg(withCases, (p) => p.avgSupplyCostPerCase)));
+    const avgSupplyVar = avg(withCases, (p) => p.supplyCostVariancePct);
+
+    return {
+      medianMarginYield,
+      pinnacleRangeText,
+      commercialPct,
+      avgTurnoverMins,
+      avgDurationVar,
+      centerBlockUtil,
+      avgReleaseLead,
+      totalActiveCases: activeSurgs.length,
+      lateCancelPct,
+      avgDocReadiness,
+      cancelledCount: cancelledSurgs.length,
+      avgSupplyCost,
+      avgSupplyVar,
+      activeWithCasesCount: withCases.length,
+    };
+  }, [profiles, liveSurgeries]);
+
   const handleResolveAlert = (alertId) => {
     showToast(`Alert ${alertId} marked as Resolved. Intervention noted in audit ledger.`);
   };
@@ -425,18 +489,18 @@ export default function SurgeonIntelligenceView({
             <div className="si-pillar-body">
               <div className="si-pillar-stat-row">
                 <span className="si-pstat-label">Facility Median Margin Yield:</span>
-                <span className="si-pstat-val">$1,817 / OR-hr</span>
+                <span className="si-pstat-val">${radarBenchmarks.medianMarginYield.toLocaleString()} / OR-hr</span>
               </div>
               <div className="si-pillar-stat-row">
                 <span className="si-pstat-label">Pinnacle Tier Range:</span>
-                <span className="si-pstat-val">$2,183 – $2,244 / OR-hr</span>
+                <span className="si-pstat-val">{radarBenchmarks.pinnacleRangeText}</span>
               </div>
               <div className="si-pillar-stat-row">
-                <span className="si-pstat-label">Commercial Payer Concentration:</span>
-                <span className="si-pstat-val">68.4% Facility Average</span>
+                <span className="si-pstat-label">Commercial / Self-Pay Mix:</span>
+                <span className="si-pstat-val">{radarBenchmarks.commercialPct}% of Active Cases</span>
               </div>
               <div className="si-pillar-desc">
-                High-yield surgeons cluster in Orthopedic total joints and multi-level ophthalmic interventions, maintaining net collections realization &gt; 72%.
+                Computed live across {radarBenchmarks.activeWithCasesCount} active surgeons with scheduled/completed volume.
               </div>
             </div>
           </div>
@@ -456,14 +520,14 @@ export default function SurgeonIntelligenceView({
               </div>
               <div className="si-pillar-stat-row">
                 <span className="si-pstat-label">Avg Same-Surgeon Turnover:</span>
-                <span className="si-pstat-val">24.6 mins (Benchmark: 25m)</span>
+                <span className="si-pstat-val">{radarBenchmarks.avgTurnoverMins} mins (Benchmark: 25m)</span>
               </div>
               <div className="si-pillar-stat-row">
-                <span className="si-pstat-label">P80 Duration Variance:</span>
-                <span className="si-pstat-val">± 7.2 mins center-wide</span>
+                <span className="si-pstat-label">Duration Variance vs Scheduled:</span>
+                <span className="si-pstat-val">± {radarBenchmarks.avgDurationVar} mins center-wide</span>
               </div>
               <div className="si-pillar-desc">
-                Surgeons with &gt; 90% on-time starts reduce daily nursing shift end delays by an average of 38 minutes per surgical suite.
+                Surgeons with &gt; 90% on-time starts minimize downstream nursing and OR room turnover delays.
               </div>
             </div>
           </div>
@@ -479,18 +543,18 @@ export default function SurgeonIntelligenceView({
             <div className="si-pillar-body">
               <div className="si-pillar-stat-row">
                 <span className="si-pstat-label">Center Block Utilization:</span>
-                <span className="si-pstat-val">79.2% Allocated Hours</span>
+                <span className="si-pstat-val">{radarBenchmarks.centerBlockUtil}% Allocated Hours</span>
               </div>
               <div className="si-pillar-stat-row">
                 <span className="si-pstat-label">Average Surrender Lead-Time:</span>
-                <span className="si-pstat-val">62.8 hours prior to case</span>
+                <span className="si-pstat-val">{radarBenchmarks.avgReleaseLead} hours prior to case</span>
               </div>
               <div className="si-pillar-stat-row">
-                <span className="si-pstat-label">Open-Pool Add-On Rate:</span>
-                <span className="si-pstat-val">18.4% of Total Cases</span>
+                <span className="si-pstat-label">Active Surgical Volume:</span>
+                <span className="si-pstat-val">{radarBenchmarks.totalActiveCases} Active Cases</span>
               </div>
               <div className="si-pillar-desc">
-                Surgeons surrendering unused blocks &gt; 72h enable high-margin backlog backfill via the Phase AA Next Best Case engine.
+                Surgeons surrendering unused blocks &gt; 72h enable high-margin backlog backfill via the Next Best Case engine.
               </div>
             </div>
           </div>
@@ -505,19 +569,19 @@ export default function SurgeonIntelligenceView({
             </div>
             <div className="si-pillar-body">
               <div className="si-pillar-stat-row">
-                <span className="si-pstat-label">Facility Late Cancel Rate:</span>
-                <span className="si-pstat-val">4.2% (&lt; 24h notice)</span>
+                <span className="si-pstat-label">Facility Cancellation Rate:</span>
+                <span className="si-pstat-val">{radarBenchmarks.lateCancelPct}% ({radarBenchmarks.cancelledCount} cancelled)</span>
               </div>
               <div className="si-pillar-stat-row">
-                <span className="si-pstat-label">H&P / Consent Readiness:</span>
-                <span className="si-pstat-val">93.1% 24h prior to surgery</span>
+                <span className="si-pstat-label">Diagnosis / CPT Documentation:</span>
+                <span className="si-pstat-val">{radarBenchmarks.avgDocReadiness}% Case Completeness</span>
               </div>
               <div className="si-pillar-stat-row">
-                <span className="si-pstat-label">Unplanned Hospital Transfers:</span>
-                <span className="si-pstat-val">0 Incidents (Past 180 days)</span>
+                <span className="si-pstat-label">Active Surgeons Tracked:</span>
+                <span className="si-pstat-val">{profiles.length} Credentialed Attendings</span>
               </div>
               <div className="si-pillar-desc">
-                High-scoring quality attendings maintain active surgical consent protocols and zero same-day medical clearance disqualifications.
+                High-scoring quality attendings maintain complete pre-op diagnosis, CPT coding, and low cancellation rates.
               </div>
             </div>
           </div>
@@ -532,19 +596,19 @@ export default function SurgeonIntelligenceView({
             </div>
             <div className="si-pillar-body">
               <div className="si-pillar-stat-row">
-                <span className="si-pstat-label">Center Supply Cost Variance:</span>
-                <span className="si-pstat-val">+8.6% vs Peer Median</span>
+                <span className="si-pstat-label">Center Avg Supply Cost Variance:</span>
+                <span className="si-pstat-val">{Number(radarBenchmarks.avgSupplyVar) >= 0 ? `+${radarBenchmarks.avgSupplyVar}` : radarBenchmarks.avgSupplyVar}% vs Facility Avg</span>
               </div>
               <div className="si-pillar-stat-row">
-                <span className="si-pstat-label">Unused Sterile Waste Rate:</span>
-                <span className="si-pstat-val">1.9% Opened Packages</span>
+                <span className="si-pstat-label">Avg Direct Supply / Implant Cost:</span>
+                <span className="si-pstat-val">${radarBenchmarks.avgSupplyCost.toLocaleString()} / Case</span>
               </div>
               <div className="si-pillar-stat-row">
-                <span className="si-pstat-label">Preference Card Currency:</span>
-                <span className="si-pstat-val">84% Reviewed in &lt; 180 Days</span>
+                <span className="si-pstat-label">Surgeons with Cost Telemetry:</span>
+                <span className="si-pstat-val">{radarBenchmarks.activeWithCasesCount} of {profiles.length} Surgeons</span>
               </div>
               <div className="si-pillar-desc">
-                Preference card standardization on generic screws and standardized anchors saves an estimated $410 per orthopedic shoulder arthroscopy.
+                Preference card standardization across high-volume suites reduces per-case implant and supply variance.
               </div>
             </div>
           </div>

@@ -243,14 +243,6 @@ import {
 // ==========================================
 
 
-const MOCK_SURGEON_PERF = [
-  { name: 'Dr. Malinoski Kelly', netMargin: 263450, marginCase: 5488 },
-  { name: 'Dr. Gardner Paul', netMargin: 215630, marginCase: 5989 },
-  { name: 'Dr. Bonett Andrew', netMargin: 157850, marginCase: 5637 },
-  { name: 'Dr. Walsh Mark', netMargin: 142910, marginCase: 3485 },
-  { name: 'Dr. Baccaro Leopoldo', netMargin: 85230, marginCase: 2749 }
-];
-
 const MOCK_SURGEONS_DETAILS = {
   'Dr. Malinoski Kelly': {
     name: 'Dr. Malinoski Kelly',
@@ -1749,13 +1741,7 @@ export default function App() {
   // Surgeon Management State
   const [surgeonsList, setSurgeonsList] = useState([]);
 
-  const [surgeonTableData, setSurgeonTableData] = useState([
-    { name: 'Dr. Malinoski Kelly', cases: 48, proced: '68 mins', turn: '18 mins', variance: '+18.4%', rev: 616416, supply: 163200, margin: 263450, avg: 5488, color: '#3b82f6' },
-    { name: 'Dr. Gardner Paul', cases: 36, proced: '52 mins', turn: '14 mins', variance: '-2.1%', rev: 327780, supply: 34200, margin: 215630, avg: 5989, color: '#10b981' },
-    { name: 'Dr. Walsh Mark', cases: 41, proced: '88 mins', turn: '24 mins', variance: '+31.2%', rev: 418300, supply: 122100, margin: 142910, avg: 3485, color: '#f59e0b' },
-    { name: 'Dr. Bonett Andrew', cases: 28, proced: '110 mins', turn: '29 mins', variance: '+8.4%', rev: 531200, supply: 184500, margin: 157850, avg: 5637, color: '#8b5cf6' },
-    { name: 'Dr. Baccaro Leopoldo', cases: 31, proced: '48 mins', turn: '16 mins', variance: '+12.6%', rev: 141020, supply: 32000, margin: 85230, avg: 2749, color: '#ec4899' }
-  ]);
+  const [surgeonTableData, setSurgeonTableData] = useState([]);
 
   const [cptTableData, setCptTableData] = useState([
     { code: '27130', desc: 'Total Knee Replacement', time: 120, turn: 25, fee: 22125, med: 18500, labor: 1800, supply: 11000, margin: 9325, pct: 42.1 },
@@ -1767,7 +1753,7 @@ export default function App() {
     { code: '49505', desc: 'Inguinal Hernia Repair', time: 90, turn: 20, fee: 10200, med: 8200, labor: 1350, supply: 3000, margin: 5850, pct: 57.3 }
   ]);
 
-  const [_surgeonPerf, setSurgeonPerf] = useState(MOCK_SURGEON_PERF);
+  const [_surgeonPerf, setSurgeonPerf] = useState([]);
   const [supplyBreakdown] = useState(MOCK_SUPPLY_BREAKDOWN);
 
   // ASC Analyst Modal State
@@ -2159,7 +2145,7 @@ export default function App() {
             color: sd.color
           };
         }).filter(s => s.cases > 0);
-        setSurgeonTableData(surgeonTableMapped.length > 0 ? surgeonTableMapped : MOCK_SURGEON_PERF);
+        setSurgeonTableData(surgeonTableMapped);
 
         // 4. Update Recharts Surgeon Performance list
         const surgeonPerfMapped = surgeonTableMapped.map(s => ({
@@ -2167,7 +2153,7 @@ export default function App() {
           netMargin: s.margin,
           marginCase: s.avg
         }));
-        setSurgeonPerf(surgeonPerfMapped.length > 0 ? surgeonPerfMapped : MOCK_SURGEON_PERF);
+        setSurgeonPerf(surgeonPerfMapped);
 
         // 5. Process Case Profitability (CPT) performance
         const cptGroups = {};
@@ -5944,7 +5930,12 @@ export default function App() {
               TAB: SURGEON FINANCIAL SCORECARD (PHASE B1 - MODULE 11 SURGEON INTELLIGENCE)
               ========================================== */}
               {activeTab === 'surgeon_financial_scorecard' && (
-                <SurgeonFinancialScorecardView />
+                <SurgeonFinancialScorecardView
+                  surgeons={surgeonsList}
+                  surgeries={filteredSurgeries}
+                  cptCodes={cptCodesList}
+                  activeFacility={activeFacility}
+                />
               )}
 
               {/* ==========================================

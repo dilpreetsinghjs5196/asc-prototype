@@ -1,50 +1,95 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   DollarSign,
   TrendingUp,
   Clock,
-  Calendar,
   Users,
   Search,
-  Filter,
   RefreshCw,
   ChevronRight,
   X,
   PieChart,
   BarChart2,
   CheckCircle2,
-  AlertTriangle,
-  ArrowUpRight,
-  ArrowDownRight,
-  ShieldCheck,
-  FileText,
-  Activity,
-  Layers,
   Percent
 } from 'lucide-react';
 import {
   PAYER_CATEGORIES,
-  FINANCIAL_BENCHMARKS,
-  SEED_SURGEON_FINANCIAL_SCORECARDS,
+  buildSurgeonFinancialScorecards,
   calculateFacilityFinancialKpis
 } from '../services/surgeonFinancialScorecardService';
+import { db } from '../lib/supabase';
 import './SurgeonFinancialScorecardView.css';
 
-export default function SurgeonFinancialScorecardView() {
+export default function SurgeonFinancialScorecardView({
+  surgeons: propSurgeons = [],
+  surgeries: propSurgeries = [],
+  cptCodes: propCptCodes = [],
+  activeFacility = null
+}) {
   const [activeTab, setActiveTab] = useState('ledger'); // 'ledger', 'payermix', 'cpt'
-  const [scorecards, setScorecards] = useState(SEED_SURGEON_FINANCIAL_SCORECARDS);
+  const [liveSurgeons, setLiveSurgeons] = useState(propSurgeons);
+  const [liveSurgeries, setLiveSurgeries] = useState(propSurgeries);
+  const [liveCptCodes, setLiveCptCodes] = useState(propCptCodes);
   const [selectedSpecialty, setSelectedSpecialty] = useState('ALL');
-  const [timeHorizon, setTimeHorizon] = useState('90D');
+  const [timeHorizon, setTimeHorizon] = useState('365D');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedSurgeon, setSelectedSurgeon] = useState(null);
   const [toastMessage, setToastMessage] = useState(null);
 
-  const showToast = (msg) => {
+  const showToast = useCallback((msg) => {
     setToastMessage(msg);
     setTimeout(() => {
       setToastMessage(null);
     }, 4000);
-  };
+  }, []);
+
+  useEffect(() => {
+    setLiveSurgeons(propSurgeons);
+  }, [propSurgeons]);
+
+  useEffect(() => {
+    setLiveSurgeries(propSurgeries);
+  }, [propSurgeries]);
+
+  useEffect(() => {
+    setLiveCptCodes(propCptCodes);
+  }, [propCptCodes]);
+
+  const syncFinancialLedger = useCallback(async (showFeedback = false) => {
+    const facId = activeFacility?.id || db.getActiveFacility()?.id;
+    try {
+      const [srg, surg, cpts] = await Promise.all([
+        db.getSurgeons(facId),
+        db.getSurgeries(facId),
+        db.getCPTCodes()
+      ]);
+      if (Array.isArray(srg)) setLiveSurgeons(srg);
+      if (Array.isArray(surg)) setLiveSurgeries(surg);
+      if (Array.isArray(cpts)) setLiveCptCodes(cpts);
+      if (showFeedback) {
+        setToastMessage(`Synchronized ${srg?.length || 0} surgeons and ${surg?.length || 0} surgical cases from live DB.`);
+        setTimeout(() => setToastMessage(null), 4000);
+      }
+    } catch (err) {
+      console.error('SurgeonFinancialScorecardView sync error:', err);
+    }
+  }, [activeFacility?.id]);
+
+  useEffect(() => {
+    if (!propSurgeons?.length || !propSurgeries?.length) {
+      syncFinancialLedger(false);
+    }
+  }, [activeFacility?.id, propSurgeons?.length, propSurgeries?.length, syncFinancialLedger]);
+
+  const scorecards = useMemo(() => {
+    return buildSurgeonFinancialScorecards({
+      surgeons: liveSurgeons,
+      surgeries: liveSurgeries,
+      cptCodes: liveCptCodes,
+      timeHorizon
+    });
+  }, [liveSurgeons, liveSurgeries, liveCptCodes, timeHorizon]);
 
   // Derive unique specialties
   const specialties = useMemo(() => {
@@ -113,7 +158,7 @@ export default function SurgeonFinancialScorecardView() {
         <div className="sfs-header-actions">
           <button
             className="sfs-btn sfs-btn-outline"
-            onClick={() => showToast('Financial scorecards synchronized with clearinghouse 835 remittance ledger.')}
+            onClick={() => syncFinancialLedger(true)}
           >
             <RefreshCw size={15} />
             <span>Sync Claims & Remits</span>
@@ -129,7 +174,7 @@ export default function SurgeonFinancialScorecardView() {
             <Users className="sfs-kpi-icon sfs-icon-blue" size={18} />
           </div>
           <div className="sfs-kpi-value">{facilityKpis.totalCases}</div>
-          <div className="sfs-kpi-meta">Across 9 attending surgeons</div>
+          <div className="sfs-kpi-meta">Across {scorecards.length} attending surgeons</div>
         </div>
 
         <div className="sfs-kpi-card">
