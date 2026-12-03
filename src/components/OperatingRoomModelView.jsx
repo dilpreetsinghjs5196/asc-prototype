@@ -1,27 +1,22 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   Building2,
-  Sliders,
-  CheckCircle2,
   AlertTriangle,
   Clock,
   ShieldCheck,
   Search,
-  Filter,
   Plus,
   Wrench,
   Activity,
   Layers,
   Sparkles,
   Info,
-  DollarSign,
   Maximize2,
   Scale,
   Wind,
   Check,
   X,
-  FileText,
-  RefreshCw
+  FileText
 } from 'lucide-react';
 import {
   ROOM_TYPES,
@@ -30,21 +25,64 @@ import {
   SPECIALTIES,
   EQUIPMENT_CATALOG,
   BARIATRIC_SAFETY_MARGIN_LBS,
-  SEED_OPERATING_ROOMS,
   evaluateCaseCompatibility,
   transitionRoomStatus,
   calculateFacilityOrKpis,
   filterOperatingRooms
 } from '../services/operatingRoomModelService';
+import { db } from '../lib/supabase';
 import './OperatingRoomModelView.css';
 
-export default function OperatingRoomModelView() {
-  const [rooms, setRooms] = useState(SEED_OPERATING_ROOMS);
+function normalizeDbRoom(r) {
+  const numStr = r.room_number != null ? String(r.room_number).trim() : '';
+  const displayNumber = numStr
+    ? (/^(OR|PROC|ENDO|SUITE)/i.test(numStr) ? numStr : `OR-${numStr}`)
+    : (r.name || 'OR');
+  return {
+    ...r,
+    room_number: displayNumber,
+    room_name: r.room_name || r.name || displayNumber,
+    suite_designation: r.suite_designation || 'Main Surgical Suite',
+    room_type: r.room_type || 'STANDARD_OR',
+    square_footage: Number(r.square_footage || 450),
+    table_weight_capacity_lbs: Number(r.table_weight_capacity_lbs || 500),
+    hvac_cleanroom_class: r.hvac_cleanroom_class || 'ISO_CLASS_7',
+    positive_pressure_pa: Number(r.positive_pressure_pa || 2.5),
+    air_changes_per_hour: Number(r.air_changes_per_hour || 20),
+    laminar_flow_enabled: r.laminar_flow_enabled !== false,
+    hourly_cost_rate: Number(r.hourly_cost_rate || 1500),
+    standard_turnover_minutes: Number(r.standard_turnover_minutes || 25),
+    operating_status: r.operating_status || 'OPERATIONAL',
+    specialties: Array.isArray(r.specialties) ? r.specialties : [],
+    equipment: Array.isArray(r.equipment) ? r.equipment : []
+  };
+}
+
+export default function OperatingRoomModelView({ activeFacility = null }) {
+  const [rooms, setRooms] = useState([]);
+  const [_loadingRooms, setLoadingRooms] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedSuite, setSelectedSuite] = useState('ALL');
   const [selectedStatus, setSelectedStatus] = useState('ALL');
   const [selectedSpecialty, setSelectedSpecialty] = useState('ALL');
   const [viewMode, setViewMode] = useState('grid'); // 'grid' | 'table'
+
+  const loadRooms = useCallback(async () => {
+    setLoadingRooms(true);
+    try {
+      const facId = activeFacility?.id || db.getActiveFacility()?.id;
+      const data = await db.getOperatingRooms(facId);
+      setRooms((data || []).map(normalizeDbRoom));
+    } catch (err) {
+      console.error('OperatingRoomModelView loadRooms error:', err);
+    } finally {
+      setLoadingRooms(false);
+    }
+  }, [activeFacility?.id]);
+
+  useEffect(() => {
+    loadRooms();
+  }, [loadRooms]);
 
   // Modals state
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -85,9 +123,11 @@ export default function OperatingRoomModelView() {
 
   // Handle open Add/Edit Room Modal
   const handleOpenAddRoom = () => {
+    const facId = activeFacility?.id || db.getActiveFacility()?.id || '00000000-0000-0000-0000-000000000002';
     setEditingRoom({
       id: `room-custom-${Date.now()}`,
-      facility_id: 'default-facility-1',
+      isNew: true,
+      facility_id: facId,
       room_number: `OR-${rooms.length + 1}`,
       room_name: 'New Surgical Suite',
       suite_designation: 'Main Surgical Suite',
@@ -117,19 +157,47 @@ export default function OperatingRoomModelView() {
     setIsEditModalOpen(true);
   };
 
-  const handleSaveRoom = (e) => {
+  const handleSaveRoom = async (e) => {
     e.preventDefault();
     if (!editingRoom) return;
 
-    setRooms(prev => {
-      const exists = prev.find(r => r.id === editingRoom.id);
-      if (exists) {
-        return prev.map(r => r.id === editingRoom.id ? editingRoom : r);
+    const facId = editingRoom.facility_id || activeFacility?.id || db.getActiveFacility()?.id;
+    const numericRoomNum = parseInt(String(editingRoom.room_number || '').replace(/\D/g, ''), 10);
+    const dbPayload = {
+      facility_id: facId,
+      name: editingRoom.room_name || editingRoom.room_number,
+      room_name: editingRoom.room_name || editingRoom.room_number,
+      room_number: Number.isFinite(numericRoomNum) ? String(numericRoomNum) : String(editingRoom.room_number || rooms.length + 1),
+      suite_designation: editingRoom.suite_designation || 'Main Surgical Suite',
+      room_type: editingRoom.room_type || 'STANDARD_OR',
+      square_footage: Number(editingRoom.square_footage || 450),
+      table_weight_capacity_lbs: Number(editingRoom.table_weight_capacity_lbs || 500),
+      hvac_cleanroom_class: editingRoom.hvac_cleanroom_class || 'ISO_CLASS_7',
+      positive_pressure_pa: Number(editingRoom.positive_pressure_pa || 2.5),
+      air_changes_per_hour: Number(editingRoom.air_changes_per_hour || 20),
+      laminar_flow_enabled: Boolean(editingRoom.laminar_flow_enabled),
+      hourly_cost_rate: Number(editingRoom.hourly_cost_rate || 1500),
+      standard_turnover_minutes: Number(editingRoom.standard_turnover_minutes || 25),
+      operating_status: editingRoom.operating_status || 'OPERATIONAL',
+      is_active: true
+    };
+
+    try {
+      const existsInDb = !editingRoom.isNew && rooms.some(r => r.id === editingRoom.id);
+      if (existsInDb) {
+        const updated = await db.updateOperatingRoom(editingRoom.id, dbPayload);
+        const normalized = updated ? normalizeDbRoom({ ...editingRoom, ...updated }) : editingRoom;
+        setRooms(prev => prev.map(r => r.id === editingRoom.id ? normalized : r));
+      } else {
+        const inserted = await db.addOperatingRoom(dbPayload);
+        const normalized = inserted ? normalizeDbRoom({ ...editingRoom, ...inserted }) : editingRoom;
+        setRooms(prev => [...prev, normalized]);
       }
-      return [...prev, editingRoom];
-    });
-    setIsEditModalOpen(false);
-    setEditingRoom(null);
+      setIsEditModalOpen(false);
+      setEditingRoom(null);
+    } catch (err) {
+      alert(`Failed to save operating room to database: ${err.message}`);
+    }
   };
 
   // Status transition handler
@@ -139,7 +207,7 @@ export default function OperatingRoomModelView() {
     setStatusReason('');
   };
 
-  const handleConfirmStatusChange = () => {
+  const handleConfirmStatusChange = async () => {
     if (!statusChangeRoom) return;
     const res = transitionRoomStatus(statusChangeRoom.operating_status, targetStatus, statusReason);
     if (!res.success) {
@@ -147,19 +215,27 @@ export default function OperatingRoomModelView() {
       return;
     }
 
-    setRooms(prev => prev.map(r => {
-      if (r.id === statusChangeRoom.id) {
-        return {
-          ...r,
-          operating_status: targetStatus,
-          notes: statusReason ? `Status changed to ${targetStatus}: ${statusReason}` : r.notes
-        };
-      }
-      return r;
-    }));
-
-    setStatusChangeRoom(null);
-    setStatusReason('');
+    const nextNotes = statusReason ? `Status changed to ${targetStatus}: ${statusReason}` : statusChangeRoom.notes;
+    try {
+      await db.updateOperatingRoom(statusChangeRoom.id, {
+        operating_status: targetStatus,
+        notes: nextNotes
+      });
+      setRooms(prev => prev.map(r => {
+        if (r.id === statusChangeRoom.id) {
+          return {
+            ...r,
+            operating_status: targetStatus,
+            notes: nextNotes
+          };
+        }
+        return r;
+      }));
+      setStatusChangeRoom(null);
+      setStatusReason('');
+    } catch (err) {
+      alert(`Failed to update operating room status in database: ${err.message}`);
+    }
   };
 
   // Compatibility simulation calculations across all rooms

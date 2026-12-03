@@ -5074,7 +5074,23 @@ export default function App() {
                       </div>
                       <div className="kpi-card">
                         <span className="kpi-label">Avg Lead Notification Time</span>
-                        <span className="kpi-value">{cancelledCount > 0 ? '4.5 hours' : '0 hours'}</span>
+                        <span className="kpi-value">
+                          {(() => {
+                            if (cancelledCount === 0) return '0 hours';
+                            const leads = cancelledSurgeriesList
+                              .map(c => {
+                                if (!c.cancelled_at || !c.date) return null;
+                                const sched = new Date(`${c.date}T${c.start_time || '08:00:00'}`);
+                                const canc = new Date(c.cancelled_at);
+                                if (Number.isNaN(sched.getTime()) || Number.isNaN(canc.getTime())) return null;
+                                return Math.max(0, (sched.getTime() - canc.getTime()) / (1000 * 60 * 60));
+                              })
+                              .filter(v => v !== null);
+                            if (leads.length === 0) return 'N/A';
+                            const avg = leads.reduce((a, b) => a + b, 0) / leads.length;
+                            return `${avg.toFixed(1)} hours`;
+                          })()}
+                        </span>
                         <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Time before scheduled start</span>
                       </div>
                     </div>
@@ -5171,7 +5187,7 @@ export default function App() {
                     <div className="dashboard-grid" style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr', gap: '20px' }}>
                       <div className="dashboard-card">
                         <div className="card-header">
-                          <h3 className="card-title">Recent Updates &amp; Schedule Log</h3>
+                          <h3 className="card-title">Cancelled Surgeries Log ({cancelledCount})</h3>
                         </div>
                         <div className="custom-table-container">
                           <table className="custom-table">
@@ -5180,67 +5196,42 @@ export default function App() {
                                 <th>Date</th>
                                 <th>Procedure</th>
                                 <th>Surgeon</th>
-                                <th>Status / Reason</th>
+                                <th>Cancellation Reason</th>
                                 <th>Estimated Margin Impact</th>
                               </tr>
                             </thead>
                             <tbody>
-                              {filteredSurgeries
-                                .slice(0, 10)
-                                .map((c, i) => {
-                                  const statusLower = c.status?.toLowerCase() || 'scheduled';
-                                  const isCancelled = statusLower === 'cancelled' || statusLower === 'canceled';
-                                  const isRescheduled = statusLower === 'rescheduled';
-                                  const isCompleted = statusLower === 'completed';
+                              {cancelledSurgeriesList.map((c, i) => {
+                                const reasonDisplay =
+                                  c.cancellation_reason_text ||
+                                  c.cancellation_reason ||
+                                  (c.notes && !c.notes.includes('Facility')
+                                    ? c.notes.replace(/^Cancelled:\s*/i, '')
+                                    : 'Cancelled in schedule');
 
-                                  let statusDisplay = 'Scheduled (On Time)';
-                                  let statusColor = 'var(--color-blue)';
-                                  if (isCancelled) {
-                                    statusDisplay = `Cancelled: ${c.cancellation_reason_text || c.cancellation_reason || (c.notes && !c.notes.includes('Facility') ? c.notes.replace(/^Cancelled:\s*/i, '') : 'Medical / Pre-op clearance issue')}`;
-                                    statusColor = 'var(--color-red)';
-                                  } else if (isRescheduled) {
-                                    statusDisplay = `Rescheduled ${c.notes && !c.notes.includes('Facility') ? `(${c.notes})` : ''}`;
-                                    statusColor = 'var(--color-orange)';
-                                  } else if (isCompleted) {
-                                    statusDisplay = 'Completed (Procedure Successful)';
-                                    statusColor = 'var(--color-green)';
-                                  } else if (statusLower === 'in-or' || statusLower === 'in progress') {
-                                    statusDisplay = 'In-OR (Procedure In Progress)';
-                                    statusColor = 'var(--color-orange)';
-                                  } else if (statusLower === 'pre-op') {
-                                    statusDisplay = 'Pre-Op (Patient Arrived)';
-                                    statusColor = 'var(--color-blue)';
-                                  } else if (statusLower === 'pacu') {
-                                    statusDisplay = 'PACU (Post-Anesthesia Recovery)';
-                                    statusColor = '#0d9488';
-                                  } else if (statusLower === 'billed') {
-                                    statusDisplay = 'Billed (Claim Submitted)';
-                                    statusColor = '#6366f1';
-                                  }
-
-                                  return (
-                                    <tr
-                                      key={c.id || i}
-                                      onClick={() => { setSelectedSurgeon(c.doctor); setProfileTab('schedule'); }}
-                                      style={{ cursor: 'pointer' }}
-                                      className="clickable-row"
-                                    >
-                                      <td>{c.date ? new Date(c.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'N/A'}</td>
-                                      <td style={{ fontWeight: '600' }}>{c.label}</td>
-                                      <td style={{ fontWeight: '600', color: 'var(--color-blue)' }}>{c.doctor}</td>
-                                      <td style={{ color: statusColor, fontWeight: '600' }}>
-                                        {statusDisplay}
-                                      </td>
-                                      <td style={{ color: isCancelled ? 'var(--color-red)' : 'var(--color-green)', fontWeight: '600' }}>
-                                        {isCancelled ? '-' : '+'}${Math.abs(Number(c.margin || 0)).toLocaleString('en-US', { maximumFractionDigits: 0 })}
-                                      </td>
-                                    </tr>
-                                  );
-                                })}
-                              {filteredSurgeries.length === 0 && (
+                                return (
+                                  <tr
+                                    key={c.id || i}
+                                    onClick={() => { setSelectedSurgeon(c.doctor); setProfileTab('schedule'); }}
+                                    style={{ cursor: 'pointer' }}
+                                    className="clickable-row"
+                                  >
+                                    <td>{c.date ? new Date(c.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'N/A'}</td>
+                                    <td style={{ fontWeight: '600' }}>{c.label}</td>
+                                    <td style={{ fontWeight: '600', color: 'var(--color-blue)' }}>{c.doctor}</td>
+                                    <td style={{ color: 'var(--color-red)', fontWeight: '600' }}>
+                                      {reasonDisplay}
+                                    </td>
+                                    <td style={{ color: 'var(--color-red)', fontWeight: '600' }}>
+                                      -${Math.abs(Number(c.margin || 0)).toLocaleString('en-US', { maximumFractionDigits: 0 })}
+                                    </td>
+                                  </tr>
+                                );
+                              })}
+                              {cancelledSurgeriesList.length === 0 && (
                                 <tr>
-                                  <td colSpan="5" style={{ textAlign: 'center', padding: '20px', color: 'var(--text-secondary)' }}>
-                                    No records found for selected timeframe
+                                  <td colSpan="5" style={{ textAlign: 'center', padding: '24px', color: 'var(--text-secondary)' }}>
+                                    No cancelled surgeries recorded in your surgery logs for the selected timeframe.
                                   </td>
                                 </tr>
                               )}
@@ -5257,40 +5248,40 @@ export default function App() {
                           {cancelledCount === 0 && (
                             <div style={{ backgroundColor: 'rgba(16, 185, 129, 0.1)', border: '1px solid var(--color-green)', padding: '10px 14px', borderRadius: '8px', fontSize: '0.85rem', color: 'var(--color-green)', display: 'flex', alignItems: 'center', gap: '8px' }}>
                               <CheckCircle size={16} />
-                              <span><strong>100% Schedule Adherence:</strong> Zero cancellations recorded in current dataset. Showing facility benchmarks below:</span>
+                              <span><strong>100% Schedule Adherence:</strong> Zero cancellations recorded in your surgery logs.</span>
                             </div>
                           )}
 
                           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
                             <span>Medical Issues (Pre-Op clearance / elevated vitals)</span>
-                            <span style={{ fontWeight: '600' }}>{cancelledCount > 0 ? `${medCount} (${medPct}%)` : 'Facility Baseline: 42%'}</span>
+                            <span style={{ fontWeight: '600' }}>{`${medCount} (${medPct}%)`}</span>
                           </div>
                           <div style={{ height: '6px', width: '100%', backgroundColor: 'var(--border-color)', borderRadius: '3px', overflow: 'hidden' }}>
-                            <div style={{ height: '100%', width: `${cancelledCount > 0 ? medPct : 42}%`, backgroundColor: 'var(--color-red)', opacity: cancelledCount > 0 ? 1 : 0.4 }} />
+                            <div style={{ height: '100%', width: `${medPct}%`, backgroundColor: 'var(--color-red)' }} />
                           </div>
 
                           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
                             <span>Insurance / Authorization issues</span>
-                            <span style={{ fontWeight: '600' }}>{cancelledCount > 0 ? `${insCount} (${insPct}%)` : 'Facility Baseline: 28%'}</span>
+                            <span style={{ fontWeight: '600' }}>{`${insCount} (${insPct}%)`}</span>
                           </div>
                           <div style={{ height: '6px', width: '100%', backgroundColor: 'var(--border-color)', borderRadius: '3px', overflow: 'hidden' }}>
-                            <div style={{ height: '100%', width: `${cancelledCount > 0 ? insPct : 28}%`, backgroundColor: 'var(--color-red)', opacity: cancelledCount > 0 ? 1 : 0.4 }} />
+                            <div style={{ height: '100%', width: `${insPct}%`, backgroundColor: 'var(--color-red)' }} />
                           </div>
 
                           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
                             <span>Patient No-Show / Late cancellation</span>
-                            <span style={{ fontWeight: '600' }}>{cancelledCount > 0 ? `${noShowCount} (${noShowPct}%)` : 'Facility Baseline: 20%'}</span>
+                            <span style={{ fontWeight: '600' }}>{`${noShowCount} (${noShowPct}%)`}</span>
                           </div>
                           <div style={{ height: '6px', width: '100%', backgroundColor: 'var(--border-color)', borderRadius: '3px', overflow: 'hidden' }}>
-                            <div style={{ height: '100%', width: `${cancelledCount > 0 ? noShowPct : 20}%`, backgroundColor: 'var(--color-orange)', opacity: cancelledCount > 0 ? 1 : 0.4 }} />
+                            <div style={{ height: '100%', width: `${noShowPct}%`, backgroundColor: 'var(--color-orange)' }} />
                           </div>
 
                           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
                             <span>Administrative / Scheduling conflict</span>
-                            <span style={{ fontWeight: '600' }}>{cancelledCount > 0 ? `${adminCount} (${adminPct}%)` : 'Facility Baseline: 10%'}</span>
+                            <span style={{ fontWeight: '600' }}>{`${adminCount} (${adminPct}%)`}</span>
                           </div>
                           <div style={{ height: '6px', width: '100%', backgroundColor: 'var(--border-color)', borderRadius: '3px', overflow: 'hidden' }}>
-                            <div style={{ height: '100%', width: `${cancelledCount > 0 ? adminPct : 10}%`, backgroundColor: 'var(--color-grey)', opacity: cancelledCount > 0 ? 1 : 0.4 }} />
+                            <div style={{ height: '100%', width: `${adminPct}%`, backgroundColor: 'var(--color-grey)' }} />
                           </div>
                         </div>
                       </div>
@@ -5586,21 +5577,21 @@ export default function App() {
               TAB: OPERATING ROOM MODEL (PHASE A0 - MODULE 10 OR SCHEDULING)
               ========================================== */}
               {activeTab === 'or_model' && (
-                <OperatingRoomModelView />
+                <OperatingRoomModelView activeFacility={activeFacility} />
               )}
 
               {/* ==========================================
               TAB: ROOM STAFFING WINDOWS (PHASE A1 - MODULE 10 OR SCHEDULING)
               ========================================== */}
               {activeTab === 'room_staffing' && (
-                <RoomStaffingWindowsView />
+                <RoomStaffingWindowsView activeFacility={activeFacility} />
               )}
 
               {/* ==========================================
               TAB: BLOCK SCHEDULE MODEL (PHASE A2 - MODULE 10 OR SCHEDULING)
               ========================================== */}
               {activeTab === 'block_schedule' && (
-                <BlockScheduleModelView />
+                <BlockScheduleModelView activeFacility={activeFacility} />
               )}
 
               {/* ==========================================

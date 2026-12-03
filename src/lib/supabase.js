@@ -3213,6 +3213,161 @@ export const db = {
     return data?.[0] || null;
   },
 
+  // Room Staffing Windows, Closures & Exceptions (Phase A1)
+  async getRoomStaffingWindows(facilityId) {
+    try {
+      const activeFac = facilityId || this.getActiveFacility()?.id;
+      let query = supabase
+        .from('room_staffing_windows')
+        .select('*')
+        .eq('is_active', true)
+        .order('day_of_week', { ascending: true });
+      if (activeFac) query = query.eq('facility_id', activeFac);
+      const { data, error } = await query;
+      if (!error && Array.isArray(data)) return data;
+    } catch (err) {
+      console.warn('getRoomStaffingWindows warning:', err);
+    }
+    return [];
+  },
+
+  async saveRoomStaffingWindow(windowObj) {
+    const payload = {
+      ...windowObj,
+      facility_id: windowObj.facility_id || this.getActiveFacility()?.id,
+      updated_at: new Date().toISOString()
+    };
+    const { data, error } = await supabase
+      .from('room_staffing_windows')
+      .upsert([payload], { onConflict: 'operating_room_id,day_of_week,shift_name' })
+      .select();
+    if (error) throw error;
+    return data?.[0] || null;
+  },
+
+  async updateRoomStaffingWindow(id, updates) {
+    const { data, error } = await supabase
+      .from('room_staffing_windows')
+      .update({ ...updates, updated_at: new Date().toISOString() })
+      .eq('id', id)
+      .select();
+    if (error) throw error;
+    return data?.[0] || null;
+  },
+
+  async deleteRoomStaffingWindow(id) {
+    const { error } = await supabase
+      .from('room_staffing_windows')
+      .delete()
+      .eq('id', id);
+    if (error) throw error;
+    return true;
+  },
+
+  async getRoomClosureEvents(facilityId) {
+    try {
+      const activeFac = facilityId || this.getActiveFacility()?.id;
+      let query = supabase
+        .from('room_closure_events')
+        .select('*')
+        .order('closure_date', { ascending: false });
+      if (activeFac) query = query.eq('facility_id', activeFac);
+      const { data, error } = await query;
+      if (!error && Array.isArray(data)) return data;
+    } catch (err) {
+      console.warn('getRoomClosureEvents warning:', err);
+    }
+    return [];
+  },
+
+  async addRoomClosureEvent(closureObj) {
+    const payload = {
+      ...closureObj,
+      facility_id: closureObj.facility_id || this.getActiveFacility()?.id
+    };
+    const { data, error } = await supabase
+      .from('room_closure_events')
+      .insert([payload])
+      .select();
+    if (error) throw error;
+    return data?.[0] || null;
+  },
+
+  async deleteRoomClosureEvent(id) {
+    const { error } = await supabase
+      .from('room_closure_events')
+      .delete()
+      .eq('id', id);
+    if (error) throw error;
+    return true;
+  },
+
+  async getRoomStaffingExceptions(facilityId) {
+    try {
+      const activeFac = facilityId || this.getActiveFacility()?.id;
+      let query = supabase
+        .from('room_staffing_exceptions')
+        .select('*')
+        .order('exception_date', { ascending: false });
+      if (activeFac) query = query.eq('facility_id', activeFac);
+      const { data, error } = await query;
+      if (!error && Array.isArray(data)) return data;
+    } catch (err) {
+      console.warn('getRoomStaffingExceptions warning:', err);
+    }
+    return [];
+  },
+
+  // OR Block Definitions (Phase A2 - Master Block Allocations)
+  async getORBlockDefinitions(facilityId) {
+    try {
+      const activeFac = facilityId || this.getActiveFacility()?.id;
+      let query = supabase
+        .from('or_block_definitions')
+        .select('*')
+        .eq('is_active', true)
+        .order('day_of_week', { ascending: true });
+      if (activeFac) query = query.eq('facility_id', activeFac);
+      const { data, error } = await query;
+      if (!error && Array.isArray(data)) return data;
+    } catch (err) {
+      console.warn('getORBlockDefinitions warning:', err);
+    }
+    return [];
+  },
+
+  async addORBlockDefinition(blockObj) {
+    const payload = {
+      ...blockObj,
+      facility_id: blockObj.facility_id || this.getActiveFacility()?.id
+    };
+    const { data, error } = await supabase
+      .from('or_block_definitions')
+      .insert([payload])
+      .select();
+    if (error) throw error;
+    return data?.[0] || null;
+  },
+
+  async updateORBlockDefinition(id, updates) {
+    const { data, error } = await supabase
+      .from('or_block_definitions')
+      .update({ ...updates, updated_at: new Date().toISOString() })
+      .eq('id', id)
+      .select();
+    if (error) throw error;
+    return data?.[0] || null;
+  },
+
+  async deleteORBlockDefinition(id) {
+    const { error } = await supabase
+      .from('or_block_definitions')
+      .delete()
+      .eq('id', id);
+    if (error) throw error;
+    return true;
+  },
+
   // Normalized Surgery Procedures (1NF)
   async getSurgeryProcedures(surgeryId) {
     try {

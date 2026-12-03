@@ -1,20 +1,11 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   Clock,
-  Calendar,
-  Building2,
   Plus,
   AlertTriangle,
-  CheckCircle2,
-  ShieldAlert,
-  Info,
   CalendarDays,
-  Filter,
-  Layers,
   Sparkles,
-  FileText,
   UserCheck,
-  Check,
   X,
   Trash2,
   Edit2
@@ -23,22 +14,36 @@ import {
   DAYS_OF_WEEK,
   CLOSURE_TYPES,
   EXCEPTION_TYPES,
-  SEED_STAFFING_WINDOWS,
-  SEED_ROOM_CLOSURES,
-  SEED_ROOM_EXCEPTIONS,
   calculateShiftMinutes,
   calculateNetStaffedMinutes,
   calculateFacilityStaffingKpis,
   validateStaffingWindow
 } from '../services/roomStaffingWindowService';
-import { SEED_OPERATING_ROOMS } from '../services/operatingRoomModelService';
+import { db } from '../lib/supabase';
 import './RoomStaffingWindowsView.css';
 
-export default function RoomStaffingWindowsView() {
-  const [windows, setWindows] = useState(SEED_STAFFING_WINDOWS);
-  const [closures, setClosures] = useState(SEED_ROOM_CLOSURES);
-  const [exceptions, setExceptions] = useState(SEED_ROOM_EXCEPTIONS);
+const normalizeRoom = (r) => ({
+  id: r.id,
+  room_number: r.room_number != null ? String(r.room_number) : (r.name || r.room_name || 'OR'),
+  room_name: r.room_name || r.name || `OR ${r.room_number || ''}`.trim(),
+  suite_designation: r.suite_designation || 'Surgical Suite',
+  operating_status: r.operating_status || 'OPERATIONAL'
+});
+
+const formatDbTime = (t) => {
+  if (!t) return '07:00';
+  return String(t).slice(0, 5);
+};
+
+export default function RoomStaffingWindowsView({ activeFacility }) {
+  const [operatingRooms, setOperatingRooms] = useState([]);
+  const [staffList, setStaffList] = useState([]);
+  const [windows, setWindows] = useState([]);
+  const [closures, setClosures] = useState([]);
+  const [exceptions, setExceptions] = useState([]);
   const [activeSubTab, setActiveSubTab] = useState('matrix'); // 'matrix' | 'closures' | 'exceptions'
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
 
   // Modals state
   const [isWindowModalOpen, setIsWindowModalOpen] = useState(false);
@@ -54,15 +59,73 @@ export default function RoomStaffingWindowsView() {
   });
   const [isSimModalOpen, setIsSimModalOpen] = useState(false);
 
-  // Denominator simulation state
-  const [simStartDate, setSimStartDate] = useState('2026-11-01');
-  const [simEndDate, setSimEndDate] = useState('2026-11-30');
+  // Denominator simulation state (default to current month)
+  const [simStartDate, setSimStartDate] = useState(() => {
+    const d = new Date();
+    return new Date(d.getFullYear(), d.getMonth(), 1).toISOString().split('T')[0];
+  });
+  const [simEndDate, setSimEndDate] = useState(() => {
+    const d = new Date();
+    return new Date(d.getFullYear(), d.getMonth() + 1, 0).toISOString().split('T')[0];
+  });
   const [simRoomFilter, setSimRoomFilter] = useState('ALL');
+
+  const loadData = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const facId = activeFacility?.id || db.getActiveFacility()?.id;
+      const [roomsRes, windowsRes, closuresRes, exceptionsRes, staffRes] = await Promise.all([
+        db.getOperatingRooms(facId),
+        db.getRoomStaffingWindows(facId),
+        db.getRoomClosureEvents(facId),
+        db.getRoomStaffingExceptions(facId),
+        db.getStaff(facId)
+      ]);
+
+      setOperatingRooms((roomsRes || []).map(normalizeRoom));
+      setWindows(
+        (windowsRes || []).map(w => ({
+          ...w,
+          start_time: formatDbTime(w.start_time),
+          end_time: formatDbTime(w.end_time)
+        }))
+      );
+      setClosures(closuresRes || []);
+      setExceptions(exceptionsRes || []);
+      setStaffList((staffRes || []).filter(s => !s.status || String(s.status).toLowerCase() === 'active'));
+    } catch (err) {
+      console.error('Failed to load Room Staffing Windows data:', err);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [activeFacility?.id]);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  // Live Workforce Breakdown from Supabase `staff` table
+  const workforceSummary = useMemo(() => {
+    const total = staffList.length;
+    const rns = staffList.filter(s => {
+      const role = `${s.role || ''} ${s.staff_type || ''} ${s.department || ''}`.toLowerCase();
+      return role.includes('rn') || role.includes('nurse') || role.includes('pre-op') || role.includes('pacu') || role.includes('circulat');
+    }).length;
+    const techs = staffList.filter(s => {
+      const role = `${s.role || ''} ${s.staff_type || ''} ${s.department || ''}`.toLowerCase();
+      return role.includes('tech') || role.includes('scrub');
+    }).length;
+    const anesthesia = staffList.filter(s => {
+      const role = `${s.role || ''} ${s.staff_type || ''} ${s.department || ''}`.toLowerCase();
+      return role.includes('anesth') || role.includes('crna');
+    }).length;
+    return { total, rns, techs, anesthesia };
+  }, [staffList]);
 
   // Facility-wide KPIs
   const kpis = useMemo(() => {
-    return calculateFacilityStaffingKpis(SEED_OPERATING_ROOMS, windows, closures);
-  }, [windows, closures]);
+    return calculateFacilityStaffingKpis(operatingRooms, windows, closures);
+  }, [operatingRooms, windows, closures]);
 
   // Denominator simulation calculation
   const simResult = useMemo(() => {
@@ -78,7 +141,7 @@ export default function RoomStaffingWindowsView() {
 
   // Room by room denominator breakdown for simulator
   const roomBreakdowns = useMemo(() => {
-    return SEED_OPERATING_ROOMS.map(room => {
+    return operatingRooms.map(room => {
       const res = calculateNetStaffedMinutes(
         room.id,
         simStartDate,
@@ -92,13 +155,14 @@ export default function RoomStaffingWindowsView() {
         ...res
       };
     });
-  }, [simStartDate, simEndDate, windows, closures, exceptions]);
+  }, [operatingRooms, simStartDate, simEndDate, windows, closures, exceptions]);
 
   // Handle open Add/Edit Window Modal
-  const handleOpenAddWindow = (roomId = 'room-or-1', dayOfWeek = 1) => {
+  const handleOpenAddWindow = (roomId = '', dayOfWeek = 1) => {
+    const defaultRoomId = roomId || operatingRooms[0]?.id || '';
     setEditingWindow({
-      id: `w-${Date.now()}`,
-      operating_room_id: roomId,
+      id: null,
+      operating_room_id: defaultRoomId,
       day_of_week: dayOfWeek,
       shift_name: 'Standard Surgical Day',
       start_time: '07:00',
@@ -114,11 +178,15 @@ export default function RoomStaffingWindowsView() {
   };
 
   const handleOpenEditWindow = (win) => {
-    setEditingWindow(JSON.parse(JSON.stringify(win)));
+    setEditingWindow({
+      ...win,
+      start_time: formatDbTime(win.start_time),
+      end_time: formatDbTime(win.end_time)
+    });
     setIsWindowModalOpen(true);
   };
 
-  const handleSaveWindow = (e) => {
+  const handleSaveWindow = async (e) => {
     e.preventDefault();
     if (!editingWindow) return;
 
@@ -129,61 +197,123 @@ export default function RoomStaffingWindowsView() {
     }
 
     const calculatedMinutes = calculateShiftMinutes(editingWindow.start_time, editingWindow.end_time);
-    const updated = {
-      ...editingWindow,
-      gross_staffed_minutes: calculatedMinutes
-    };
+    const facId = activeFacility?.id || db.getActiveFacility()?.id;
 
-    setWindows(prev => {
-      const idx = prev.findIndex(w => w.id === updated.id);
-      if (idx >= 0) {
-        return prev.map(w => w.id === updated.id ? updated : w);
+    setIsSaving(true);
+    try {
+      const payload = {
+        facility_id: facId,
+        operating_room_id: editingWindow.operating_room_id,
+        day_of_week: Number(editingWindow.day_of_week),
+        shift_name: editingWindow.shift_name.trim(),
+        start_time: `${formatDbTime(editingWindow.start_time)}:00`,
+        end_time: `${formatDbTime(editingWindow.end_time)}:00`,
+        gross_staffed_minutes: calculatedMinutes,
+        circulator_rn_count: Number(editingWindow.circulator_rn_count) || 1,
+        scrub_tech_count: Number(editingWindow.scrub_tech_count) || 1,
+        anesthesia_provider_count: Number(editingWindow.anesthesia_provider_count) || 0,
+        is_active: true,
+        notes: editingWindow.notes || ''
+      };
+
+      if (editingWindow.id) {
+        const saved = await db.updateRoomStaffingWindow(editingWindow.id, payload);
+        if (saved) {
+          const normalized = {
+            ...saved,
+            start_time: formatDbTime(saved.start_time),
+            end_time: formatDbTime(saved.end_time)
+          };
+          setWindows(prev => prev.map(w => (w.id === normalized.id ? normalized : w)));
+        }
+      } else {
+        const saved = await db.saveRoomStaffingWindow(payload);
+        if (saved) {
+          const normalized = {
+            ...saved,
+            start_time: formatDbTime(saved.start_time),
+            end_time: formatDbTime(saved.end_time)
+          };
+          setWindows(prev => {
+            const exists = prev.some(w => w.id === normalized.id);
+            return exists
+              ? prev.map(w => (w.id === normalized.id ? normalized : w))
+              : [...prev, normalized];
+          });
+        }
       }
-      return [...prev, updated];
-    });
 
-    setIsWindowModalOpen(false);
-    setEditingWindow(null);
+      setIsWindowModalOpen(false);
+      setEditingWindow(null);
+    } catch (err) {
+      console.error('Failed to save staffing window:', err);
+      alert(`Failed to save staffing window: ${err.message || 'Database error'}`);
+    } finally {
+      setIsSaving(false);
+    }
   };
 
-  const handleDeleteWindow = (id) => {
-    if (window.confirm('Are you sure you want to remove this recurring shift window?')) {
+  const handleDeleteWindow = async (id) => {
+    if (!window.confirm('Are you sure you want to remove this recurring shift window?')) return;
+    try {
+      await db.deleteRoomStaffingWindow(id);
       setWindows(prev => prev.filter(w => w.id !== id));
+    } catch (err) {
+      console.error('Failed to delete staffing window:', err);
+      alert(`Failed to remove staffing window: ${err.message || 'Database error'}`);
     }
   };
 
   // Handle Save Closure
-  const handleSaveClosure = (e) => {
+  const handleSaveClosure = async (e) => {
     e.preventDefault();
     if (!newClosure.reason.trim()) {
       alert('A clinical or operational reason is required for closures.');
       return;
     }
 
-    const closureRecord = {
-      id: `c-${Date.now()}`,
-      operating_room_id: newClosure.operating_room_id ? newClosure.operating_room_id : null,
-      closure_date: newClosure.closure_date,
-      closure_type: newClosure.closure_type,
-      reason: newClosure.reason.trim(),
-      deducted_denominator_minutes: Number(newClosure.deducted_denominator_minutes) || 480,
-      is_all_day: Boolean(newClosure.is_all_day)
-    };
+    const facId = activeFacility?.id || db.getActiveFacility()?.id;
+    setIsSaving(true);
+    try {
+      const payload = {
+        facility_id: facId,
+        operating_room_id: newClosure.operating_room_id ? newClosure.operating_room_id : null,
+        closure_date: newClosure.closure_date,
+        closure_type: newClosure.closure_type,
+        reason: newClosure.reason.trim(),
+        deducted_denominator_minutes: Number(newClosure.deducted_denominator_minutes) || 480,
+        is_all_day: Boolean(newClosure.is_all_day)
+      };
 
-    setClosures(prev => [closureRecord, ...prev]);
-    setIsClosureModalOpen(false);
-    setNewClosure({
-      operating_room_id: '',
-      closure_date: new Date().toISOString().split('T')[0],
-      closure_type: 'FACILITY_HOLIDAY',
-      reason: '',
-      deducted_denominator_minutes: 480,
-      is_all_day: true
-    });
+      const saved = await db.addRoomClosureEvent(payload);
+      if (saved) {
+        setClosures(prev => [saved, ...prev]);
+      }
+      setIsClosureModalOpen(false);
+      setNewClosure({
+        operating_room_id: '',
+        closure_date: new Date().toISOString().split('T')[0],
+        closure_type: 'FACILITY_HOLIDAY',
+        reason: '',
+        deducted_denominator_minutes: 480,
+        is_all_day: true
+      });
+    } catch (err) {
+      console.error('Failed to log closure event:', err);
+      alert(`Failed to log closure event: ${err.message || 'Database error'}`);
+    } finally {
+      setIsSaving(false);
+    }
   };
 
-  const handleDeleteClosure = (id) => {
-    setClosures(prev => prev.filter(c => c.id !== id));
+  const handleDeleteClosure = async (id) => {
+    try {
+      await db.deleteRoomClosureEvent(id);
+      setClosures(prev => prev.filter(c => c.id !== id));
+    } catch (err) {
+      console.error('Failed to delete closure event:', err);
+      alert(`Failed to delete closure event: ${err.message || 'Database error'}`);
+    }
   };
 
   return (
@@ -223,6 +353,7 @@ export default function RoomStaffingWindowsView() {
             type="button"
             className="staffing-btn staffing-btn-primary"
             onClick={() => handleOpenAddWindow()}
+            disabled={operatingRooms.length === 0}
           >
             <Plus size={16} />
             <span>Add Staffing Window</span>
@@ -230,7 +361,7 @@ export default function RoomStaffingWindowsView() {
         </div>
       </div>
 
-      {/* 2. Operational Metric Ribbon (5 Cards) */}
+      {/* 2. Operational Metric Ribbon (6 Cards including Live Workforce) */}
       <div className="staffing-kpi-grid">
         <div className="staffing-kpi-card">
           <div className="staffing-kpi-label">WEEKLY STAFFED CAPACITY</div>
@@ -240,8 +371,19 @@ export default function RoomStaffingWindowsView() {
 
         <div className="staffing-kpi-card">
           <div className="staffing-kpi-label">ACTIVE STAFFED ROOMS</div>
-          <div className="staffing-kpi-value staffing-text-emerald">{kpis.staffed_rooms_count} of {SEED_OPERATING_ROOMS.length}</div>
-          <div className="staffing-kpi-subtext">Operating Suites with Assigned Teams</div>
+          <div className="staffing-kpi-value staffing-text-emerald">{kpis.staffed_rooms_count} of {operatingRooms.length}</div>
+          <div className="staffing-kpi-subtext">Operating Suites with Assigned Shifts</div>
+        </div>
+
+        <div className="staffing-kpi-card">
+          <div className="staffing-kpi-label">LIVE CLINICAL WORKFORCE</div>
+          <div className="staffing-kpi-value staffing-text-sky">
+            <UserCheck size={18} style={{ display: 'inline', marginRight: '6px', verticalAlign: 'middle' }} />
+            {workforceSummary.total} <span className="staffing-kpi-unit">staff</span>
+          </div>
+          <div className="staffing-kpi-subtext">
+            {workforceSummary.rns} RN · {workforceSummary.techs} Tech · {workforceSummary.anesthesia} Anesth
+          </div>
         </div>
 
         <div className="staffing-kpi-card">
@@ -302,114 +444,125 @@ export default function RoomStaffingWindowsView() {
           </div>
 
           <div className="staffing-table-wrapper">
-            <table className="staffing-matrix-table">
-              <thead>
-                <tr>
-                  <th style={{ width: '180px' }}>Operating Room</th>
-                  {DAYS_OF_WEEK.slice(1, 7).map(d => (
-                    <th key={d.day}>{d.label}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {SEED_OPERATING_ROOMS.map(room => {
-                  return (
-                    <tr key={room.id}>
-                      <td className="staffing-room-cell">
-                        <div className="staffing-room-num">{room.room_number}</div>
-                        <div className="staffing-room-name">{room.room_name}</div>
-                        <div className="staffing-suite-badge">{room.suite_designation}</div>
-                      </td>
+            {isLoading ? (
+              <div style={{ padding: '32px', textAlign: 'center', color: '#64748b' }}>
+                Loading operating rooms and staffing windows from database...
+              </div>
+            ) : operatingRooms.length === 0 ? (
+              <div style={{ padding: '32px', textAlign: 'center', color: '#64748b' }}>
+                No operating rooms found in database for this facility. Add rooms in Operating Room Master first.
+              </div>
+            ) : (
+              <table className="staffing-matrix-table">
+                <thead>
+                  <tr>
+                    <th style={{ width: '180px' }}>Operating Room</th>
+                    {DAYS_OF_WEEK.slice(1, 7).map(d => (
+                      <th key={d.day}>{d.label}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {operatingRooms.map(room => {
+                    return (
+                      <tr key={room.id}>
+                        <td className="staffing-room-cell">
+                          <div className="staffing-room-num">{room.room_number}</div>
+                          <div className="staffing-room-name">{room.room_name}</div>
+                          <div className="staffing-suite-badge">{room.suite_designation}</div>
+                        </td>
 
-                      {/* Days Mon (1) to Sat (6) */}
-                      {DAYS_OF_WEEK.slice(1, 7).map(d => {
-                        const shift = windows.find(w => w.operating_room_id === room.id && w.day_of_week === d.day && w.is_active);
+                        {/* Days Mon (1) to Sat (6) */}
+                        {DAYS_OF_WEEK.slice(1, 7).map(d => {
+                          const shift = windows.find(w => w.operating_room_id === room.id && w.day_of_week === d.day && w.is_active);
 
-                        return (
-                          <td key={d.day} className="staffing-shift-cell">
-                            {shift ? (
-                              <div className="staffing-shift-card">
-                                <div className="staffing-shift-top">
-                                  <span className="staffing-shift-hours">
-                                    {shift.start_time} - {shift.end_time}
-                                  </span>
-                                  <span className="staffing-shift-duration">
-                                    {Math.round(shift.gross_staffed_minutes / 60 * 10) / 10}h
-                                  </span>
-                                </div>
-
-                                <div className="staffing-shift-name">{shift.shift_name}</div>
-
-                                <div className="staffing-crew-row">
-                                  <span className="staffing-crew-chip" title="Circulating RN">
-                                    {shift.circulator_rn_count} RN
-                                  </span>
-                                  <span className="staffing-crew-chip" title="Surgical Technologist">
-                                    {shift.scrub_tech_count} Tech
-                                  </span>
-                                  {shift.anesthesia_provider_count > 0 && (
-                                    <span className="staffing-crew-chip" title="Anesthesia Provider">
-                                      {shift.anesthesia_provider_count} Anesth
+                          return (
+                            <td key={d.day} className="staffing-shift-cell">
+                              {shift ? (
+                                <div className="staffing-shift-card">
+                                  <div className="staffing-shift-top">
+                                    <span className="staffing-shift-hours">
+                                      {shift.start_time} - {shift.end_time}
                                     </span>
-                                  )}
-                                </div>
+                                    <span className="staffing-shift-duration">
+                                      {Math.round(shift.gross_staffed_minutes / 60 * 10) / 10}h
+                                    </span>
+                                  </div>
 
-                                <div className="staffing-shift-actions">
-                                  <button
-                                    type="button"
-                                    className="staffing-icon-btn"
-                                    onClick={() => handleOpenEditWindow(shift)}
-                                    title="Edit shift"
-                                  >
-                                    <Edit2 size={12} />
-                                  </button>
-                                  <button
-                                    type="button"
-                                    className="staffing-icon-btn delete"
-                                    onClick={() => handleDeleteWindow(shift.id)}
-                                    title="Delete shift"
-                                  >
-                                    <Trash2 size={12} />
-                                  </button>
+                                  <div className="staffing-shift-name">{shift.shift_name}</div>
+
+                                  <div className="staffing-crew-row">
+                                    <span className="staffing-crew-chip" title="Circulating RN">
+                                      {shift.circulator_rn_count} RN
+                                    </span>
+                                    <span className="staffing-crew-chip" title="Surgical Technologist">
+                                      {shift.scrub_tech_count} Tech
+                                    </span>
+                                    {shift.anesthesia_provider_count > 0 && (
+                                      <span className="staffing-crew-chip" title="Anesthesia Provider">
+                                        {shift.anesthesia_provider_count} Anesth
+                                      </span>
+                                    )}
+                                  </div>
+
+                                  <div className="staffing-shift-actions">
+                                    <button
+                                      type="button"
+                                      className="staffing-icon-btn"
+                                      title="Edit Staffing Window"
+                                      onClick={() => handleOpenEditWindow(shift)}
+                                    >
+                                      <Edit2 size={12} />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="staffing-icon-btn delete"
+                                      title="Delete Shift"
+                                      onClick={() => handleDeleteWindow(shift.id)}
+                                    >
+                                      <Trash2 size={12} />
+                                    </button>
+                                  </div>
                                 </div>
-                              </div>
-                            ) : (
-                              <button
-                                type="button"
-                                className="staffing-unstaffed-btn"
-                                onClick={() => handleOpenAddWindow(room.id, d.day)}
-                              >
-                                <Plus size={13} />
-                                <span>Unstaffed</span>
-                              </button>
-                            )}
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                              ) : (
+                                <button
+                                  type="button"
+                                  className="staffing-add-slot-btn"
+                                  onClick={() => handleOpenAddWindow(room.id, d.day)}
+                                  title={`Add shift for ${room.room_name} on ${d.label}`}
+                                >
+                                  <Plus size={14} />
+                                  <span>Add Shift</span>
+                                </button>
+                              )}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
           </div>
         </div>
       )}
 
-      {/* 5. Tab 2: Closures & Downtime Log */}
+      {/* 5. Tab 2: Planned Closures & Downtime */}
       {activeSubTab === 'closures' && (
         <div className="staffing-matrix-card">
           <div className="staffing-matrix-header">
             <div>
-              <h3>Planned Operating Room Closures & Downtime</h3>
-              <p>Holidays, preventive bio-cleaning, HVAC certifications, and training events deducted from the utilization denominator.</p>
+              <h3>Planned Room Closures & Holidays</h3>
+              <p>Approved deductions from recurring staffed hours to maintain accurate utilization denominators.</p>
             </div>
             <button
               type="button"
               className="staffing-btn staffing-btn-primary"
               onClick={() => setIsClosureModalOpen(true)}
             >
-              <Plus size={15} />
-              <span>Log Closure</span>
+              <Plus size={16} />
+              <span>Log New Closure</span>
             </button>
           </div>
 
@@ -426,44 +579,52 @@ export default function RoomStaffingWindowsView() {
               </tr>
             </thead>
             <tbody>
-              {closures.map(c => {
-                const typeObj = CLOSURE_TYPES[c.closure_type] || CLOSURE_TYPES.FACILITY_HOLIDAY;
-                const roomObj = SEED_OPERATING_ROOMS.find(r => r.id === c.operating_room_id);
+              {closures.length === 0 ? (
+                <tr>
+                  <td colSpan={7} style={{ textAlign: 'center', padding: '24px', color: '#64748b' }}>
+                    No planned closures or downtime events recorded in the database.
+                  </td>
+                </tr>
+              ) : (
+                closures.map(c => {
+                  const typeObj = CLOSURE_TYPES[c.closure_type] || CLOSURE_TYPES.FACILITY_HOLIDAY;
+                  const roomObj = operatingRooms.find(r => r.id === c.operating_room_id);
 
-                return (
-                  <tr key={c.id}>
-                    <td>
-                      <span className="staffing-date-pill">{c.closure_date}</span>
-                    </td>
-                    <td>
-                      {roomObj ? (
-                        <strong>{roomObj.room_number}: {roomObj.room_name}</strong>
-                      ) : (
-                        <span className="staffing-badge-all">All Facility Rooms</span>
-                      )}
-                    </td>
-                    <td>
-                      <span className="staffing-closure-type-badge">
-                        {typeObj.label}
-                      </span>
-                    </td>
-                    <td>{c.reason}</td>
-                    <td>
-                      <strong>-{c.deducted_denominator_minutes}m</strong> ({Math.round(c.deducted_denominator_minutes / 60 * 10) / 10}h)
-                    </td>
-                    <td>{c.is_all_day ? 'Yes' : 'Partial'}</td>
-                    <td>
-                      <button
-                        type="button"
-                        className="staffing-icon-btn delete"
-                        onClick={() => handleDeleteClosure(c.id)}
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
+                  return (
+                    <tr key={c.id}>
+                      <td>
+                        <span className="staffing-date-pill">{c.closure_date}</span>
+                      </td>
+                      <td>
+                        {roomObj ? (
+                          <strong>{roomObj.room_number}: {roomObj.room_name}</strong>
+                        ) : (
+                          <span className="staffing-badge-all">All Facility Rooms</span>
+                        )}
+                      </td>
+                      <td>
+                        <span className="staffing-closure-type-badge">
+                          {typeObj.label}
+                        </span>
+                      </td>
+                      <td>{c.reason}</td>
+                      <td>
+                        <strong>-{c.deducted_denominator_minutes}m</strong> ({Math.round(c.deducted_denominator_minutes / 60 * 10) / 10}h)
+                      </td>
+                      <td>{c.is_all_day ? 'Yes' : 'Partial'}</td>
+                      <td>
+                        <button
+                          type="button"
+                          className="staffing-icon-btn delete"
+                          onClick={() => handleDeleteClosure(c.id)}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
         </div>
@@ -491,27 +652,35 @@ export default function RoomStaffingWindowsView() {
               </tr>
             </thead>
             <tbody>
-              {exceptions.map(e => {
-                const roomObj = SEED_OPERATING_ROOMS.find(r => r.id === e.operating_room_id);
-                return (
-                  <tr key={e.id}>
-                    <td><span className="staffing-date-pill">{e.exception_date}</span></td>
-                    <td><strong>{roomObj ? roomObj.room_number : 'OR'}</strong></td>
-                    <td>{EXCEPTION_TYPES[e.exception_type]?.label || e.exception_type}</td>
-                    <td>
-                      <strong className="staffing-text-emerald">+{e.adjustment_minutes}m</strong> ({e.adjustment_minutes / 60}h)
-                    </td>
-                    <td>{e.reason}</td>
-                    <td>
-                      {e.is_overtime_burden ? (
-                        <span className="staffing-badge-warning">1.5x Overtime</span>
-                      ) : (
-                        'Standard'
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
+              {exceptions.length === 0 ? (
+                <tr>
+                  <td colSpan={6} style={{ textAlign: 'center', padding: '24px', color: '#64748b' }}>
+                    No staffing exceptions or overtime extensions recorded in the database.
+                  </td>
+                </tr>
+              ) : (
+                exceptions.map(e => {
+                  const roomObj = operatingRooms.find(r => r.id === e.operating_room_id);
+                  return (
+                    <tr key={e.id}>
+                      <td><span className="staffing-date-pill">{e.exception_date}</span></td>
+                      <td><strong>{roomObj ? roomObj.room_number : 'OR'}</strong></td>
+                      <td>{EXCEPTION_TYPES[e.exception_type]?.label || e.exception_type}</td>
+                      <td>
+                        <strong className="staffing-text-emerald">+{e.adjustment_minutes}m</strong> ({Math.round(e.adjustment_minutes / 60 * 10) / 10}h)
+                      </td>
+                      <td>{e.reason}</td>
+                      <td>
+                        {e.is_overtime_burden ? (
+                          <span className="staffing-badge-warning">1.5x Overtime</span>
+                        ) : (
+                          'Standard'
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
         </div>
@@ -548,7 +717,7 @@ export default function RoomStaffingWindowsView() {
                       value={editingWindow.operating_room_id}
                       onChange={(e) => setEditingWindow({ ...editingWindow, operating_room_id: e.target.value })}
                     >
-                      {SEED_OPERATING_ROOMS.map(r => (
+                      {operatingRooms.map(r => (
                         <option key={r.id} value={r.id}>{r.room_number}: {r.room_name}</option>
                       ))}
                     </select>
@@ -605,7 +774,7 @@ export default function RoomStaffingWindowsView() {
 
                 <div className="staffing-form-grid-3">
                   <div className="staffing-form-group">
-                    <label className="staffing-form-label">Circulator RNs</label>
+                    <label className="staffing-form-label">Circulator RNs (Avail: {workforceSummary.rns})</label>
                     <input
                       type="number"
                       min="1"
@@ -616,7 +785,7 @@ export default function RoomStaffingWindowsView() {
                   </div>
 
                   <div className="staffing-form-group">
-                    <label className="staffing-form-label">Scrub Techs</label>
+                    <label className="staffing-form-label">Scrub Techs (Avail: {workforceSummary.techs})</label>
                     <input
                       type="number"
                       min="1"
@@ -627,7 +796,7 @@ export default function RoomStaffingWindowsView() {
                   </div>
 
                   <div className="staffing-form-group">
-                    <label className="staffing-form-label">Anesthesia</label>
+                    <label className="staffing-form-label">Anesthesia (Avail: {workforceSummary.anesthesia})</label>
                     <input
                       type="number"
                       min="0"
@@ -650,8 +819,9 @@ export default function RoomStaffingWindowsView() {
                 <button
                   type="submit"
                   className="staffing-btn staffing-btn-primary"
+                  disabled={isSaving}
                 >
-                  Save Staffing Window
+                  {isSaving ? 'Saving...' : 'Save Staffing Window'}
                 </button>
               </div>
             </form>
@@ -691,7 +861,7 @@ export default function RoomStaffingWindowsView() {
                       onChange={(e) => setNewClosure({ ...newClosure, operating_room_id: e.target.value })}
                     >
                       <option value="">Facility-Wide Closure (All Rooms)</option>
-                      {SEED_OPERATING_ROOMS.map(r => (
+                      {operatingRooms.map(r => (
                         <option key={r.id} value={r.id}>{r.room_number}: {r.room_name}</option>
                       ))}
                     </select>
@@ -761,8 +931,9 @@ export default function RoomStaffingWindowsView() {
                 <button
                   type="submit"
                   className="staffing-btn staffing-btn-primary"
+                  disabled={isSaving}
                 >
-                  Log Closure Event
+                  {isSaving ? 'Saving...' : 'Log Closure Event'}
                 </button>
               </div>
             </form>
@@ -827,7 +998,7 @@ export default function RoomStaffingWindowsView() {
                       onChange={(e) => setSimRoomFilter(e.target.value)}
                     >
                       <option value="ALL">All Operating Rooms (Facility Baseline)</option>
-                      {SEED_OPERATING_ROOMS.map(r => (
+                      {operatingRooms.map(r => (
                         <option key={r.id} value={r.id}>{r.room_number}: {r.room_name}</option>
                       ))}
                     </select>
@@ -920,4 +1091,3 @@ export default function RoomStaffingWindowsView() {
     </div>
   );
 }
-

@@ -124,6 +124,13 @@ const SurgeryScheduler = ({
         }).catch(console.error);
     }, [activeFacility?.id]);
 
+    const getOperatingRoomOptionValue = (room) => {
+        if (!room) return '';
+        const rawName = room.name || room.room_name;
+        const rawNum = room.room_number != null ? String(room.room_number).trim() : '';
+        return rawName || (rawNum ? (rawNum.toUpperCase().startsWith('OR') ? rawNum : `OR ${rawNum}`) : '');
+    };
+
     const orRoomOptions = useMemo(() => {
         const seen = new Set();
         const options = [];
@@ -134,20 +141,26 @@ const SurgeryScheduler = ({
             options.push({ value: key, label: label || key });
         };
 
-        // 1. Rooms from Supabase operating_rooms / facility master
-        (operatingRoomsList || []).forEach((room) => {
+        // 1. Rooms from Supabase operating_rooms / facility master (exclude decommissioned)
+        const activeDbRooms = (operatingRoomsList || []).filter(
+            (room) => String(room.operating_status || 'OPERATIONAL').toUpperCase() !== 'DECOMMISSIONED'
+        );
+
+        activeDbRooms.forEach((room) => {
             const rawName = room.name || room.room_name;
             const rawNum = room.room_number != null ? String(room.room_number).trim() : '';
-            const value = rawName || (rawNum ? (rawNum.toUpperCase().startsWith('OR') ? rawNum : `OR ${rawNum}`) : '');
+            const value = getOperatingRoomOptionValue(room);
             if (value) {
                 addOption(value, rawName && rawNum && !rawName.includes(rawNum) ? `${rawName} (Room ${rawNum})` : value);
             }
         });
 
-        // 2. Ensure standard ASC rooms from Operating Room Master are always available
-        ['OR 1', 'OR 2', 'OR 3', 'OR 4', 'Procedure Room', 'Endoscopy Suite'].forEach((fallbackName) => {
-            addOption(fallbackName, fallbackName);
-        });
+        // 2. Fallback only when no DB operating rooms exist for the facility
+        if (options.length === 0) {
+            ['OR 1', 'OR 2', 'OR 3', 'OR 4'].forEach((fallbackName) => {
+                addOption(fallbackName, fallbackName);
+            });
+        }
 
         return options;
     }, [operatingRoomsList]);
@@ -498,7 +511,17 @@ const SurgeryScheduler = ({
             actualDurationMinutes: resolvedActualDur,
             writeOff: surgery.write_off || 0,
             isProbono: surgery.payment_model === 'Pro_Bono' || !!surgery.is_probono,
-            orRoom: surgery.or_room ? (String(surgery.or_room).startsWith('OR') ? surgery.or_room : `OR ${surgery.or_room}`) : 'OR 1',
+            orRoom: (() => {
+                const matchedById = surgery.operating_room_id
+                    ? operatingRoomsList.find(r => r.id === surgery.operating_room_id)
+                    : null;
+                if (matchedById) return getOperatingRoomOptionValue(matchedById);
+                if (surgery.operating_rooms) {
+                    const fromJoined = getOperatingRoomOptionValue(surgery.operating_rooms);
+                    if (fromJoined) return fromJoined;
+                }
+                return surgery.or_room ? (String(surgery.or_room).startsWith('OR') ? surgery.or_room : `OR ${surgery.or_room}`) : (orRoomOptions[0]?.value || 'OR 1');
+            })(),
             cptExpenses: calcCptExpenses,
             applyFixedCosmeticFee: surgery.payment_model === 'Cosmetic_Fixed' || parseFloat(surgery.cosmetic_facility_fee || 0) > 0,
             cosmeticFacilityFee: parseFloat(surgery.cosmetic_facility_fee) || calculateCosmeticFees(surgery.duration_minutes || 60).facilityFee,
@@ -1004,7 +1027,7 @@ const SurgeryScheduler = ({
             write_off: parseFloat(formData.writeOff || 0),
             is_probono: formData.paymentModel === 'Pro_Bono' || formData.isProbono,
             or_room: (() => {
-                const matched = operatingRoomsList.find(r => (r.name || r.room_name || `OR ${r.room_number}`) === formData.orRoom);
+                const matched = operatingRoomsList.find(r => getOperatingRoomOptionValue(r) === formData.orRoom);
                 if (matched && matched.room_number != null) {
                     const parsed = parseInt(String(matched.room_number).replace(/\D/g, ''), 10);
                     if (Number.isFinite(parsed)) return parsed;
@@ -1012,7 +1035,7 @@ const SurgeryScheduler = ({
                 return formData.orRoom ? parseInt(formData.orRoom.replace(/\D/g, ''), 10) || null : null;
             })(),
             operating_room_id: (() => {
-                const matched = operatingRoomsList.find(r => (r.name || r.room_name || `OR ${r.room_number}`) === formData.orRoom);
+                const matched = operatingRoomsList.find(r => getOperatingRoomOptionValue(r) === formData.orRoom);
                 if (matched?.id) return matched.id;
                 const num = formData.orRoom ? parseInt(formData.orRoom.replace(/\D/g, ''), 10) : 1;
                 const orMap = {
