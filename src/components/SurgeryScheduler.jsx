@@ -95,6 +95,7 @@ const SurgeryScheduler = ({
     const [otExtraCosts, setOtExtraCosts] = useState([]);
     const [orBlocks, setOrBlocks] = useState([]);
     const [staffList, setStaffList] = useState([]);
+    const [operatingRoomsList, setOperatingRoomsList] = useState([]);
     const [facilitiesList, setFacilitiesList] = useState(facilities || []);
     const [timelineSurgery, setTimelineSurgery] = useState(null);
     const [prebillSurgery, setPrebillSurgery] = useState(null);
@@ -118,7 +119,38 @@ const SurgeryScheduler = ({
         db.getOTExtraCosts(targetFac).then(setOtExtraCosts).catch(console.error);
         db.getORBlockSchedule(targetFac).then(setOrBlocks).catch(console.error);
         db.getStaff(targetFac).then(setStaffList).catch(console.error);
+        db.getOperatingRooms(targetFac).then(rooms => {
+            if (Array.isArray(rooms)) setOperatingRoomsList(rooms);
+        }).catch(console.error);
     }, [activeFacility?.id]);
+
+    const orRoomOptions = useMemo(() => {
+        const seen = new Set();
+        const options = [];
+        const addOption = (value, label = value) => {
+            const key = String(value || '').trim();
+            if (!key || seen.has(key.toLowerCase())) return;
+            seen.add(key.toLowerCase());
+            options.push({ value: key, label: label || key });
+        };
+
+        // 1. Rooms from Supabase operating_rooms / facility master
+        (operatingRoomsList || []).forEach((room) => {
+            const rawName = room.name || room.room_name;
+            const rawNum = room.room_number != null ? String(room.room_number).trim() : '';
+            const value = rawName || (rawNum ? (rawNum.toUpperCase().startsWith('OR') ? rawNum : `OR ${rawNum}`) : '');
+            if (value) {
+                addOption(value, rawName && rawNum && !rawName.includes(rawNum) ? `${rawName} (Room ${rawNum})` : value);
+            }
+        });
+
+        // 2. Ensure standard ASC rooms from Operating Room Master are always available
+        ['OR 1', 'OR 2', 'OR 3', 'OR 4', 'Procedure Room', 'Endoscopy Suite'].forEach((fallbackName) => {
+            addOption(fallbackName, fallbackName);
+        });
+
+        return options;
+    }, [operatingRoomsList]);
 
     const [actualTimingManuallyEdited, setActualTimingManuallyEdited] = useState(false);
     const [formData, setFormData] = useState({
@@ -152,7 +184,7 @@ const SurgeryScheduler = ({
         cptExpenses: {},
         applyFixedCosmeticFee: false,
         cosmeticFacilityFee: calculateCosmeticFees(60).facilityFee,
-        cosmeticAnesthesiaFee: calculateCosmeticFees(60).anesthesiaFee,
+        cosmeticAnesthesiaFee: 0,
         circulatorStaffId: '',
         scrubStaffId: '',
         anesthesiaStaffId: '',
@@ -234,13 +266,12 @@ const SurgeryScheduler = ({
             const fees = calculateCosmeticFees(formData.durationMinutes);
             const timer = setTimeout(() => {
                 setFormData(prev => {
-                    if (prev.cosmeticFacilityFee === fees.facilityFee && prev.cosmeticAnesthesiaFee === fees.anesthesiaFee) {
+                    if (prev.cosmeticFacilityFee === fees.facilityFee) {
                         return prev;
                     }
                     return {
                         ...prev,
-                        cosmeticFacilityFee: fees.facilityFee,
-                        cosmeticAnesthesiaFee: fees.anesthesiaFee
+                        cosmeticFacilityFee: fees.facilityFee
                     };
                 });
             }, 0);
@@ -283,7 +314,7 @@ const SurgeryScheduler = ({
             cptExpenses: {},
             applyFixedCosmeticFee: false,
             cosmeticFacilityFee: calculateCosmeticFees(60).facilityFee,
-            cosmeticAnesthesiaFee: calculateCosmeticFees(60).anesthesiaFee,
+            cosmeticAnesthesiaFee: 0,
             circulatorStaffId: '',
             scrubStaffId: '',
             anesthesiaStaffId: '',
@@ -471,7 +502,7 @@ const SurgeryScheduler = ({
             cptExpenses: calcCptExpenses,
             applyFixedCosmeticFee: surgery.payment_model === 'Cosmetic_Fixed' || parseFloat(surgery.cosmetic_facility_fee || 0) > 0,
             cosmeticFacilityFee: parseFloat(surgery.cosmetic_facility_fee) || calculateCosmeticFees(surgery.duration_minutes || 60).facilityFee,
-            cosmeticAnesthesiaFee: parseFloat(surgery.cosmetic_anesthesia_fee) || calculateCosmeticFees(surgery.duration_minutes || 60).anesthesiaFee,
+            cosmeticAnesthesiaFee: parseFloat(surgery.cosmetic_anesthesia_fee || 0),
             circulatorStaffId: '',
             scrubStaffId: '',
             anesthesiaStaffId: '',
@@ -857,8 +888,7 @@ const SurgeryScheduler = ({
         const useCosmeticOverride = Boolean(
             formData.applyFixedCosmeticFee ||
             formData.paymentModel === 'Cosmetic_Fixed' ||
-            (formData.paymentModel === 'Self_Pay' && parseFloat(formData.cosmeticFacilityFee || 0) > 0) ||
-            (isCosmeticSurgeon && formData.selectedCptCodes.length === 0 && parseFloat(formData.cosmeticFacilityFee || 0) > 0)
+            (formData.paymentModel === 'Self_Pay' && parseFloat(formData.cosmeticFacilityFee || 0) > 0)
         );
 
         // Expected Reimbursement logic
@@ -971,9 +1001,18 @@ const SurgeryScheduler = ({
             expected_reimbursement: parseFloat(reimbursementSum),
             write_off: parseFloat(formData.writeOff || 0),
             is_probono: formData.paymentModel === 'Pro_Bono' || formData.isProbono,
-            or_room: formData.orRoom ? parseInt(formData.orRoom.replace(/\D/g, '')) || null : null,
+            or_room: (() => {
+                const matched = operatingRoomsList.find(r => (r.name || r.room_name || `OR ${r.room_number}`) === formData.orRoom);
+                if (matched && matched.room_number != null) {
+                    const parsed = parseInt(String(matched.room_number).replace(/\D/g, ''), 10);
+                    if (Number.isFinite(parsed)) return parsed;
+                }
+                return formData.orRoom ? parseInt(formData.orRoom.replace(/\D/g, ''), 10) || null : null;
+            })(),
             operating_room_id: (() => {
-                const num = formData.orRoom ? parseInt(formData.orRoom.replace(/\D/g, '')) : 1;
+                const matched = operatingRoomsList.find(r => (r.name || r.room_name || `OR ${r.room_number}`) === formData.orRoom);
+                if (matched?.id) return matched.id;
+                const num = formData.orRoom ? parseInt(formData.orRoom.replace(/\D/g, ''), 10) : 1;
                 const orMap = {
                     1: '10000000-0000-0000-0000-000000000001',
                     2: '10000000-0000-0000-0000-000000000002',
@@ -1987,8 +2026,12 @@ const SurgeryScheduler = ({
                                             value={formData.orRoom}
                                             onChange={(e) => setFormData({ ...formData, orRoom: e.target.value })}
                                         >
-                                            <option value="OR 1">OR 1</option>
-                                            <option value="Procedure Room">Procedure Room</option>
+                                            {orRoomOptions.map((opt) => (
+                                                <option key={opt.value} value={opt.value}>{opt.label}</option>
+                                            ))}
+                                            {formData.orRoom && !orRoomOptions.some(o => o.value === formData.orRoom) && (
+                                                <option value={formData.orRoom}>{formData.orRoom}</option>
+                                            )}
                                         </select>
                                     </div>
                                 </div>
@@ -2238,15 +2281,35 @@ const SurgeryScheduler = ({
                                         background: 'rgba(249, 115, 22, 0.08)',
                                         border: '1px solid rgba(249, 115, 22, 0.3)'
                                     }}>
-                                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-                                            <span style={{ fontSize: '0.78rem', fontWeight: '700', color: '#ea580c', textTransform: 'uppercase' }}>
-                                                Cosmetic & Self-Pay Fee Overrides
-                                            </span>
+                                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px', gap: '12px', flexWrap: 'wrap' }}>
+                                            <label htmlFor="applyFixedCosmeticFee" style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', margin: 0 }}>
+                                                <input
+                                                    id="applyFixedCosmeticFee"
+                                                    type="checkbox"
+                                                    checked={Boolean(formData.applyFixedCosmeticFee)}
+                                                    onChange={(e) => {
+                                                        const checked = e.target.checked;
+                                                        setFormData(prev => ({
+                                                            ...prev,
+                                                            applyFixedCosmeticFee: checked,
+                                                            paymentModel: checked
+                                                                ? (prev.paymentModel === 'Insurance' ? 'Cosmetic_Fixed' : prev.paymentModel)
+                                                                : (prev.paymentModel === 'Cosmetic_Fixed' ? 'Insurance' : prev.paymentModel)
+                                                        }));
+                                                    }}
+                                                    style={{ width: '16px', height: '16px', cursor: 'pointer', accentColor: '#ea580c' }}
+                                                />
+                                                <span style={{ fontSize: '0.78rem', fontWeight: '700', color: '#ea580c', textTransform: 'uppercase' }}>
+                                                    Cosmetic &amp; Self-Pay Fee Overrides
+                                                </span>
+                                            </label>
                                             <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
-                                                Applied to facility revenue calculations
+                                                {formData.applyFixedCosmeticFee
+                                                    ? 'Applied to facility revenue calculations'
+                                                    : 'Unchecked — using CPT codes for total'}
                                             </span>
                                         </div>
-                                        <div className="form-row" style={{ gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                                        <div className="form-row" style={{ gridTemplateColumns: '1fr 1fr', gap: '12px', opacity: formData.applyFixedCosmeticFee ? 1 : 0.65 }}>
                                             <div className="form-group">
                                                 <label htmlFor="cosmeticFacilityFee">Facility Fee Override ($)</label>
                                                 <div style={{ position: 'relative' }}>
@@ -2275,8 +2338,8 @@ const SurgeryScheduler = ({
                                                         min="0"
                                                         className="form-input"
                                                         style={{ paddingLeft: '28px' }}
-                                                        placeholder="e.g. 750.00"
-                                                        value={formData.cosmeticAnesthesiaFee || ''}
+                                                        placeholder="0"
+                                                        value={formData.cosmeticAnesthesiaFee ?? 0}
                                                         onChange={(e) => setFormData({ ...formData, cosmeticAnesthesiaFee: parseFloat(e.target.value) || 0, selfPayAnesthesiaFee: parseFloat(e.target.value) || 0 })}
                                                     />
                                                 </div>
@@ -3239,12 +3302,11 @@ const SurgeryScheduler = ({
                             </div>
 
                             {/* Financial Projection Box */}
-                            {(formData.selectedCptCodes.length > 0 || formData.applyFixedCosmeticFee || formData.paymentModel === 'Cosmetic_Fixed' || formData.paymentModel === 'Self_Pay' || (isCosmeticSurgeon && parseFloat(formData.cosmeticFacilityFee || 0) > 0) || formData.isProbono) && (() => {
+                            {(formData.selectedCptCodes.length > 0 || formData.applyFixedCosmeticFee || formData.paymentModel === 'Cosmetic_Fixed' || formData.paymentModel === 'Self_Pay' || formData.isProbono) && (() => {
                                 const useCosmeticSummary = Boolean(
                                     formData.applyFixedCosmeticFee ||
                                     formData.paymentModel === 'Cosmetic_Fixed' ||
-                                    (formData.paymentModel === 'Self_Pay' && parseFloat(formData.cosmeticFacilityFee || 0) > 0) ||
-                                    (isCosmeticSurgeon && formData.selectedCptCodes.length === 0 && parseFloat(formData.cosmeticFacilityFee || 0) > 0)
+                                    (formData.paymentModel === 'Self_Pay' && parseFloat(formData.cosmeticFacilityFee || 0) > 0)
                                 );
                                 return (
                                 <div style={{
