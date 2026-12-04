@@ -7,7 +7,7 @@ import {
     DollarSign, AlertCircle, Check, ChevronDown, ChevronUp, Wand2, MessageSquare,
     ArrowUp, ArrowDown, Tag, Star, Users, ShieldCheck
 } from 'lucide-react';
-import { calculateMedicareRevenue, validateProcedureLineClient, computeEndTime } from '../utils/hospitalUtils';
+import { validateProcedureLineClient, computeEndTime } from '../utils/hospitalUtils';
 import ORBlockSchedule from './ORBlockSchedule';
 import CaseTimelineModal from './CaseTimelineModal';
 import CodingAssistantModal from './CodingAssistantModal';
@@ -920,12 +920,18 @@ const SurgeryScheduler = ({
             reimbursementSum = parseFloat(formData.cosmeticFacilityFee || 0);
             noteText += (noteText ? '; ' : '') + `Fixed Facility Fee Case - Facility: $${reimbursementSum.toLocaleString()}, Anesthesia: $${parseFloat(formData.cosmeticAnesthesiaFee || 0).toLocaleString()}`;
         } else if (formData.procedureLines && formData.procedureLines.length > 0) {
-            reimbursementSum = calculateMedicareRevenue(formData.procedureLines, cptCodes, false);
+            formData.procedureLines.forEach(line => {
+                const cpt = cptCodes.find(c => String(c.code) === String(line.cpt_code || line.code));
+                if (cpt) {
+                    const units = parseFloat(line.units || 1);
+                    reimbursementSum += parseFloat(cpt.gross_charge || 0) * (Number.isFinite(units) && units > 0 ? units : 1);
+                }
+            });
         } else {
             formData.selectedCptCodes.forEach(code => {
                 const cpt = cptCodes.find(c => String(c.code) === String(code));
                 if (cpt) {
-                    reimbursementSum += parseFloat(cpt.wage_adjusted_rate ?? cpt.contracted_reimbursement ?? cpt.reimbursement ?? 0);
+                    reimbursementSum += parseFloat(cpt.gross_charge || 0);
                 }
             });
         }
@@ -972,7 +978,8 @@ const SurgeryScheduler = ({
         let netProfit = reimbursementSum - writeOff - (roomCost + laborCost + calculatedStaffFee + suppliesCostTotal);
         if (formData.isProbono) netProfit = 0;
 
-        // Save into notes to ensure they are captured in DB
+        // Replace any previous [Full Total: ...] tag so stale totals never stick in notes
+        noteText = noteText.replace(/\s*\[Full Total:\s*[\d.]+\]/g, '').trim();
         noteText += (noteText ? ' ' : '') + `[Full Total: ${patientBillTotal}]`;
 
         const enhancedCptExpenses = {
@@ -1701,9 +1708,9 @@ const SurgeryScheduler = ({
         // Parse persisted Full Total fallback from cpt_expenses or notes
         let persistedFullTotal = parseFloat(surgery.cpt_expenses?._full_total || 0);
         if (persistedFullTotal <= 0 && surgery.notes) {
-            const ftMatch = surgery.notes.match(/\[Full Total:\s*([\d.]+)\]/);
-            if (ftMatch) {
-                persistedFullTotal = parseFloat(ftMatch[1]);
+            const ftMatches = [...surgery.notes.matchAll(/\[Full Total:\s*([\d.]+)\]/g)];
+            if (ftMatches.length > 0) {
+                persistedFullTotal = parseFloat(ftMatches[ftMatches.length - 1][1]);
             }
         }
 
@@ -3418,6 +3425,14 @@ const SurgeryScheduler = ({
                                         let revenue = 0;
                                         if (useCosmeticSummary) {
                                             revenue = parseFloat(formData.cosmeticFacilityFee || 0);
+                                        } else if (formData.procedureLines && formData.procedureLines.length > 0) {
+                                            formData.procedureLines.forEach(line => {
+                                                const cpt = cptCodes.find(c => String(c.code) === String(line.cpt_code || line.code));
+                                                if (cpt) {
+                                                    const units = parseFloat(line.units || 1);
+                                                    revenue += parseFloat(cpt.gross_charge || 0) * (Number.isFinite(units) && units > 0 ? units : 1);
+                                                }
+                                            });
                                         } else {
                                             formData.selectedCptCodes.forEach(code => {
                                                 const cpt = cptCodes.find(c => String(c.code) === String(code));
