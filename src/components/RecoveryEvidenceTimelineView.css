@@ -2,7 +2,7 @@
    RECOVERY EVIDENCE & TIMELINE VIEW STYLES
    Phase 93B — Revenue Cycle Management
    MAESTRO CLINICAL DESIGN SYSTEM: ZERO PROHIBITED COLOR PALETTES
-   Canvas: #0b1120 !important | Cards: #0f172a !important | Headers: #ffffff
+   Canvas: var(--bg-main) !important | Cards: var(--bg-card) !important | Headers: #ffffff
    ============================================================================== */
 
 .recovery-view-container {
@@ -10,8 +10,8 @@
   flex-direction: column;
   gap: 20px;
   padding: 24px;
-  background-color: #0b1120 !important;
-  color: #f8fafc;
+  background-color: var(--bg-main) !important;
+  color: var(--text-primary);
   min-height: 100vh;
   box-sizing: border-box;
 }
@@ -24,8 +24,8 @@
   flex-wrap: wrap;
   gap: 16px;
   padding: 18px 24px;
-  background-color: #0f172a !important;
-  border: 1px solid #1e293b;
+  background-color: var(--bg-card) !important;
+  border: 1px solid var(--bg-card-hover);
   border-radius: 12px;
 }
 
@@ -46,7 +46,7 @@
   letter-spacing: 0.05em;
   text-transform: uppercase;
   background: rgba(14, 165, 233, 0.15);
-  color: #38bdf8;
+  color: #0284c7;
   border: 1px solid rgba(14, 165, 233, 0.3);
 }
 
@@ -54,13 +54,13 @@
   margin: 0;
   font-size: 1.4rem;
   font-weight: 700;
-  color: #ffffff;
+  color: var(--text-primary);
 }
 
 .recovery-header-subtitle {
   margin: 4px 0 0 0;
   font-size: 0.85rem;
-  color: #94a3b8;
+  color: var(--text-secondary);
 }
 
 .recovery-header-actions {
@@ -92,14 +92,14 @@
 }
 
 .recovery-btn-secondary {
-  background-color: #1e293b;
-  color: #cbd5e1;
-  border-color: #334155;
+  background-color: var(--bg-card-hover);
+  color: var(--text-secondary);
+  border-color: var(--bg-card-hover);
 }
 
 .recovery-btn-secondary:hover {
-  background-color: #334155;
-  color: #ffffff;
+  background-color: var(--bg-card-hover);
+  color: var(--text-primary);
 }
 
 .recovery-btn-success {
@@ -114,14 +114,14 @@
 /* 5-Card KPI Ribbon */
 .recovery-kpi-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
   gap: 16px;
 }
 
 .recovery-kpi-card {
   padding: 18px 20px;
-  background-color: #0f172a !important;
-  border: 1px solid #1e293b;
+  background-color: var(--bg-card) !important;
+  border: 1px solid var(--bg-card-hover);
   border-radius: 12px;
   display: flex;
   flex-direction: column;
@@ -151,7 +151,7 @@
   justify-content: space-between;
   font-size: 0.8rem;
   font-weight: 600;
-  color: #94a3b8;
+  color: var(--text-secondary);
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
@@ -159,7 +159,7 @@
 .recovery-kpi-value {
   font-size: 1.6rem;
   font-weight: 700;
-  color: #ffffff;
+  color: var(--text-primary);
   margin: 0;
 }
 
@@ -173,7 +173,7 @@
 .recovery-tabs-bar {
   display: flex;
   gap: 8px;
-  border-bottom: 1px solid #1e293b;
+  border-bottom: 1px solid var(--bg-card-hover);
   padding-bottom: 8px;
 }
 
@@ -186,15 +186,15 @@
   font-weight: 600;
   border-radius: 8px;
   background: transparent;
-  color: #94a3b8;
+  color: var(--text-secondary);
   border: 1px solid transparent;
   cursor: pointer;
   transition: all 0.2s ease;
 }
 
 .recovery-tab-btn:hover {
-  background-color: #1e293b;
-  color: #f8fafc;
+  background-color: var(--bg-card-hover);
+  color: var(--text-primary);
 }
 
 .recovery-tab-btn.active {
@@ -205,8 +205,8 @@
 
 /* Workbench Section Panels */
 .recovery-panel {
-  background-color: #0f172a !important;
-  border: 1px solid #1e293b;
+  background-color: var(--bg-card) !important;
+  border: 1px solid var(--bg-card-hover);
   border-radius: 12px;
   padding: 20px;
   display: flex;
@@ -225,7 +225,7 @@
 .recovery-panel-title {
   font-size: 1.1rem;
   font-weight: 700;
-  color: #ffffff;
+  color: var(--text-primary);
   margin: 0;
   display: flex;
   align-items: center;
@@ -241,12 +241,12 @@
 }
 
 .recovery-search-input {
-  background-color: #1e293b;
-  border: 1px solid #334155;
+  background-color: var(--bg-card-hover);
+  border: 1px solid var(--bg-card-hover);
   border-radius: 8px;
   padding: 8px 12px;
   font-size: 0.85rem;
-  color: #f8fafc;
+  color: var(--text-primary);
   min-width: 240px;
 }
 
@@ -256,12 +256,12 @@
 }
 
 .recovery-select {
-  background-color: #1e293b;
-  border: 1px solid #334155;
+  background-color: var(--bg-card-hover);
+  border: 1px solid var(--bg-card-hover);
   border-radius: 8px;
   padding: 8px 12px;
   font-size: 0.85rem;
-  color: #f8fafc;
+  color: var(--text-primary);
   cursor: pointer;
 }
 
@@ -273,7 +273,7 @@
 /* Table Styles */
 .recovery-table-container {
   overflow-x: auto;
-  border: 1px solid #1e293b;
+  border: 1px solid var(--bg-card-hover);
   border-radius: 8px;
 }
 
@@ -285,18 +285,18 @@
 }
 
 .recovery-table th {
-  background-color: #1e293b;
-  color: #94a3b8;
+  background-color: var(--bg-card-hover);
+  color: var(--text-secondary);
   font-weight: 600;
   padding: 12px 14px;
-  border-bottom: 1px solid #334155;
+  border-bottom: 1px solid var(--bg-card-hover);
   white-space: nowrap;
 }
 
 .recovery-table td {
   padding: 12px 14px;
-  border-bottom: 1px solid #1e293b;
-  color: #cbd5e1;
+  border-bottom: 1px solid var(--bg-card-hover);
+  color: var(--text-secondary);
   vertical-align: middle;
 }
 
@@ -336,7 +336,7 @@
   bottom: 8px;
   left: 8px;
   width: 2px;
-  background-color: #334155;
+  background-color: var(--bg-card-hover);
 }
 
 .recovery-timeline-item {
@@ -344,10 +344,10 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  background-color: #1e293b;
+  background-color: var(--bg-card-hover);
   padding: 14px 16px;
   border-radius: 8px;
-  border: 1px solid #334155;
+  border: 1px solid var(--bg-card-hover);
 }
 
 .recovery-timeline-dot {
@@ -358,7 +358,7 @@
   height: 12px;
   border-radius: 50%;
   background-color: #0284c7;
-  border: 2px solid #0f172a;
+  border: 2px solid var(--bg-card);
 }
 
 .recovery-timeline-header {
@@ -366,18 +366,18 @@
   justify-content: space-between;
   align-items: center;
   font-size: 0.8rem;
-  color: #94a3b8;
+  color: var(--text-secondary);
 }
 
 .recovery-timeline-action {
   font-weight: 700;
-  color: #ffffff;
+  color: var(--text-primary);
   font-size: 0.9rem;
 }
 
 .recovery-timeline-notes {
   font-size: 0.85rem;
-  color: #cbd5e1;
+  color: var(--text-secondary);
   line-height: 1.4;
 }
 
@@ -396,8 +396,8 @@
 }
 
 .recovery-evidence-card {
-  background-color: #1e293b;
-  border: 1px solid #334155;
+  background-color: var(--bg-card-hover);
+  border: 1px solid var(--bg-card-hover);
   border-radius: 8px;
   padding: 14px;
   display: flex;
@@ -422,16 +422,16 @@
 .recovery-evidence-title {
   font-size: 0.85rem;
   font-weight: 700;
-  color: #ffffff;
+  color: var(--text-primary);
   margin: 0;
 }
 
 .recovery-evidence-hash {
   font-family: monospace;
   font-size: 0.7rem;
-  color: #94a3b8;
+  color: var(--text-secondary);
   word-break: break-all;
-  background-color: #0f172a;
+  background-color: var(--bg-card);
   padding: 4px 6px;
   border-radius: 4px;
 }
@@ -453,8 +453,8 @@
 }
 
 .recovery-modal-content {
-  background-color: #0f172a !important;
-  border: 1px solid #334155;
+  background-color: var(--bg-card) !important;
+  border: 1px solid var(--bg-card-hover);
   border-radius: 12px;
   width: 100%;
   max-width: 640px;
@@ -470,14 +470,14 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  border-bottom: 1px solid #1e293b;
+  border-bottom: 1px solid var(--bg-card-hover);
   padding-bottom: 12px;
 }
 
 .recovery-modal-title {
   font-size: 1.2rem;
   font-weight: 700;
-  color: #ffffff;
+  color: var(--text-primary);
   margin: 0;
 }
 
@@ -490,16 +490,16 @@
 .recovery-form-label {
   font-size: 0.8rem;
   font-weight: 600;
-  color: #cbd5e1;
+  color: var(--text-secondary);
 }
 
 .recovery-form-input,
 .recovery-form-textarea {
-  background-color: #1e293b;
-  border: 1px solid #334155;
+  background-color: var(--bg-card-hover);
+  border: 1px solid var(--bg-card-hover);
   border-radius: 8px;
   padding: 10px 12px;
-  color: #ffffff;
+  color: var(--text-primary);
   font-size: 0.85rem;
 }
 
@@ -519,6 +519,6 @@
   display: flex;
   justify-content: flex-end;
   gap: 10px;
-  border-top: 1px solid #1e293b;
+  border-top: 1px solid var(--bg-card-hover);
   padding-top: 14px;
 }

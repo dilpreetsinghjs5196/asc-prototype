@@ -192,8 +192,8 @@ export default function ArAgingView() {
     <div
       className="ar-aging-container"
       style={{
-        backgroundColor: '#0b1120',
-        color: '#f8fafc',
+        backgroundColor: 'var(--bg-main)',
+        color: 'var(--text-primary)',
         minHeight: 'calc(100vh - 70px)',
         borderRadius: '12px',
         padding: '16px 24px 40px 24px',
@@ -204,10 +204,10 @@ export default function ArAgingView() {
       <div
         className="ar-aging-topbar"
         style={{
-          backgroundColor: '#0f172a',
+          backgroundColor: 'var(--bg-main)',
           padding: '16px 20px',
           borderRadius: '12px',
-          border: '1px solid rgba(255, 255, 255, 0.08)',
+          border: '1px solid var(--border-card)',
           marginBottom: '16px',
           boxShadow: '0 4px 12px rgba(0, 0, 0, 0.25)'
         }}
@@ -220,7 +220,7 @@ export default function ArAgingView() {
             <h1
               className="ar-aging-title"
               style={{
-                color: '#ffffff',
+                color: 'var(--text-primary)',
                 fontSize: '20px',
                 fontWeight: 700,
                 margin: '0 0 4px 0',
@@ -234,7 +234,7 @@ export default function ArAgingView() {
             <p
               className="ar-aging-subtitle"
               style={{
-                color: '#94a3b8',
+                color: 'var(--text-secondary)',
                 fontSize: '13px',
                 margin: 0,
                 display: 'block'
@@ -298,7 +298,7 @@ export default function ArAgingView() {
             {kpis.pctArOver90Days}%
           </div>
           <div className="ar-kpi-subtext">
-            <span className={`ar-badge ${kpis.benchmarkPassed ? 'bg-emerald-950/40 text-emerald-400 border-emerald-800' : 'bg-rose-950/40 text-rose-400 border-rose-800'}`}>
+            <span className={`ar-badge ${kpis.benchmarkPassed ? 'bg-emerald-950/40 text-emerald-600 border-emerald-800' : 'bg-rose-950/40 text-rose-600 border-rose-800'}`}>
               ASC Target: &lt; 15.0% {kpis.benchmarkPassed ? '✓ Passed' : '⚠ Exceeded'}
             </span>
           </div>
@@ -310,11 +310,11 @@ export default function ArAgingView() {
             <span className="ar-kpi-label">DAYS SALES OUTSTANDING (DSO)</span>
             <Clock size={18} className="text-sky" />
           </div>
-          <div className="ar-kpi-number text-slate-200">
-            {kpis.daysSalesOutstanding} <span style={{ fontSize: '14px', fontWeight: 500, color: '#94a3b8' }}>Days</span>
+          <div className="ar-kpi-number text-[var(--text-primary)]">
+            {kpis.daysSalesOutstanding} <span style={{ fontSize: '14px', fontWeight: 500, color: 'var(--text-secondary)' }}>Days</span>
           </div>
           <div className="ar-kpi-subtext">
-            <span className="ar-badge bg-sky-950/40 text-sky-400 border-sky-800">
+            <span className="ar-badge bg-sky-950/40 text-sky-600 border-sky-800">
               ASC Normal: 30–42 Days
             </span>
           </div>
@@ -339,10 +339,10 @@ export default function ArAgingView() {
       <div
         className="ar-tabs-header"
         style={{
-          backgroundColor: '#0f172a',
+          backgroundColor: 'var(--bg-main)',
           padding: '4px 8px',
           borderRadius: '8px',
-          border: '1px solid rgba(255, 255, 255, 0.08)',
+          border: '1px solid var(--border-card)',
           marginBottom: '16px'
         }}
       >
@@ -412,7 +412,7 @@ export default function ArAgingView() {
           <div className="ar-filter-toolbar">
             <div className="flex items-center gap-3">
               <div className="ar-search-box">
-                <Search size={15} className="text-slate-400" />
+                <Search size={15} className="text-[var(--text-secondary)]" />
                 <input
                   type="text"
                   placeholder="Search claim, patient, or payer..."
@@ -444,7 +444,7 @@ export default function ArAgingView() {
               )}
             </div>
 
-            <div className="text-xs text-slate-400">
+            <div className="text-xs text-[var(--text-secondary)]">
               Showing <span className="text-sky font-mono font-bold">{filteredMatrixClaims.length}</span> of {claimsList.length} claims
             </div>
           </div>
@@ -485,15 +485,15 @@ export default function ArAgingView() {
                       <tr key={claim.id}>
                         <td>
                           <div className="font-bold text-sky font-mono">{claim.claimNumber}</div>
-                          <div className="text-xs text-slate-400">DOS: {claim.surgeryDate}</div>
+                          <div className="text-xs text-[var(--text-secondary)]">DOS: {claim.surgeryDate}</div>
                         </td>
                         <td>
-                          <div className="font-semibold text-slate-200">{claim.patientName}</div>
-                          <div className="text-xs font-mono text-slate-400">{claim.patientMrn}</div>
+                          <div className="font-semibold text-[var(--text-primary)]">{claim.patientName}</div>
+                          <div className="text-xs font-mono text-[var(--text-secondary)]">{claim.patientMrn}</div>
                         </td>
                         <td>
-                          <div className="text-slate-200">{claim.primaryPayerName}</div>
-                          <span className={`ar-badge ${FINANCIAL_CLASSES[claim.financialClass]?.badgeClass || 'bg-slate-800 text-slate-300'}`}>
+                          <div className="text-[var(--text-primary)]">{claim.primaryPayerName}</div>
+                          <span className={`ar-badge ${FINANCIAL_CLASSES[claim.financialClass]?.badgeClass || 'bg-[var(--bg-subtab)] text-[var(--text-secondary)]'}`}>
                             {FINANCIAL_CLASSES[claim.financialClass]?.label || claim.financialClass}
                           </span>
                         </td>
@@ -506,7 +506,7 @@ export default function ArAgingView() {
                           </div>
                         </td>
                         <td>
-                          <div className="font-mono font-bold text-slate-200">
+                          <div className="font-mono font-bold text-[var(--text-primary)]">
                             {days} Days
                           </div>
                           <span className={`ar-badge ${bucket.badgeClass}`}>
@@ -519,7 +519,7 @@ export default function ArAgingView() {
                           </span>
                         </td>
                         <td>
-                          <div className="text-xs text-slate-300">
+                          <div className="text-xs text-[var(--text-secondary)]">
                             {claim.lastTouchAction ? TOUCH_ACTION_TYPES[claim.lastTouchAction]?.label || claim.lastTouchAction : 'No Touch'}
                           </div>
                           <div className="text-xs text-slate-500">
@@ -611,29 +611,29 @@ export default function ArAgingView() {
                         </td>
                         <td>
                           <div className="font-bold text-sky font-mono">{claim.claimNumber}</div>
-                          <div className="text-xs text-slate-300">{claim.procedureDescription}</div>
+                          <div className="text-xs text-[var(--text-secondary)]">{claim.procedureDescription}</div>
                           <div className="text-xs text-slate-500">{claim.surgeonName}</div>
                         </td>
                         <td>
-                          <div className="font-semibold text-slate-200">{claim.primaryPayerName}</div>
-                          <div className="text-xs text-slate-400">Patient: {claim.patientName}</div>
+                          <div className="font-semibold text-[var(--text-primary)]">{claim.primaryPayerName}</div>
+                          <div className="text-xs text-[var(--text-secondary)]">Patient: {claim.patientName}</div>
                         </td>
                         <td>
                           <div className="text-emerald font-mono font-bold text-sm">
                             ${claim.outstandingArBalance.toFixed(2)}
                           </div>
-                          <span className="ar-badge bg-slate-800 text-slate-400">
+                          <span className="ar-badge bg-[var(--bg-subtab)] text-[var(--text-secondary)]">
                             {claim.rcmStatus}
                           </span>
                         </td>
                         <td>
-                          <div className="font-mono font-bold text-slate-200">{days} Days</div>
+                          <div className="font-mono font-bold text-[var(--text-primary)]">{days} Days</div>
                           <span className={`ar-badge ${bucket.badgeClass}`}>
                             {bucket.label}
                           </span>
                         </td>
                         <td>
-                          <span className={`font-mono font-semibold ${claim.daysUntouched >= 14 ? 'text-rose' : 'text-slate-300'}`}>
+                          <span className={`font-mono font-semibold ${claim.daysUntouched >= 14 ? 'text-rose' : 'text-[var(--text-secondary)]'}`}>
                             {claim.daysUntouched} Days
                           </span>
                           <div className="text-xs text-slate-500">
@@ -641,7 +641,7 @@ export default function ArAgingView() {
                           </div>
                         </td>
                         <td>
-                          <div className="text-xs text-slate-300 max-w-xs truncate" title={claim.lastTouchNotes}>
+                          <div className="text-xs text-[var(--text-secondary)] max-w-xs truncate" title={claim.lastTouchNotes}>
                             {claim.lastTouchNotes || 'No notes logged yet.'}
                           </div>
                         </td>
@@ -719,20 +719,20 @@ export default function ArAgingView() {
                   return (
                     <tr key={fc.id}>
                       <td>
-                        <div className="font-semibold text-slate-200">{fc.label}</div>
-                        <div className="text-xs text-slate-400">{fc.description}</div>
+                        <div className="font-semibold text-[var(--text-primary)]">{fc.label}</div>
+                        <div className="text-xs text-[var(--text-secondary)]">{fc.description}</div>
                       </td>
                       <td className="font-mono font-bold">{data.count}</td>
                       <td className="font-mono font-bold text-emerald">
                         ${data.dollars.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </td>
                       <td className="font-mono text-sky">{pct}%</td>
-                      <td className="font-mono text-slate-300">${b0_30.toFixed(0)}</td>
-                      <td className="font-mono text-slate-300">${b31_60.toFixed(0)}</td>
+                      <td className="font-mono text-[var(--text-secondary)]">${b0_30.toFixed(0)}</td>
+                      <td className="font-mono text-[var(--text-secondary)]">${b31_60.toFixed(0)}</td>
                       <td className="font-mono text-amber">${b61_90.toFixed(0)}</td>
                       <td className="font-mono text-rose font-bold">${bOver90.toFixed(0)}</td>
                       <td>
-                        <span className={`ar-badge ${bOver90 > 0 ? 'bg-amber-950/40 text-amber-300 border-amber-800' : 'bg-emerald-950/40 text-emerald-400 border-emerald-800'}`}>
+                        <span className={`ar-badge ${bOver90 > 0 ? 'bg-amber-950/40 text-amber-600 border-amber-800' : 'bg-emerald-950/40 text-emerald-600 border-emerald-800'}`}>
                           {bOver90 > 0 ? 'Action Required' : 'Compliant'}
                         </span>
                       </td>
@@ -766,22 +766,22 @@ export default function ArAgingView() {
               <tbody>
                 {touchHistory.map(tch => (
                   <tr key={tch.id}>
-                    <td className="text-xs font-mono text-slate-400">
+                    <td className="text-xs font-mono text-[var(--text-secondary)]">
                       {new Date(tch.timestamp).toLocaleString()}
                     </td>
                     <td>
                       <div className="font-bold text-sky font-mono">{tch.claimNumber}</div>
-                      <div className="text-xs text-slate-400">{tch.payerName}</div>
+                      <div className="text-xs text-[var(--text-secondary)]">{tch.payerName}</div>
                     </td>
                     <td>
-                      <span className="ar-badge bg-sky-950/40 text-sky-400 border-sky-800">
+                      <span className="ar-badge bg-sky-950/40 text-sky-600 border-sky-800">
                         {TOUCH_ACTION_TYPES[tch.actionType]?.label || tch.actionType}
                       </span>
                       <div className="text-xs text-slate-500 mt-1">{tch.actionBy}</div>
                     </td>
                     <td>
-                      <div className="text-slate-200 text-xs font-semibold">{tch.contactPerson}</div>
-                      <div className="text-xs font-mono text-slate-400">{tch.referenceNumber}</div>
+                      <div className="text-[var(--text-primary)] text-xs font-semibold">{tch.contactPerson}</div>
+                      <div className="text-xs font-mono text-[var(--text-secondary)]">{tch.referenceNumber}</div>
                     </td>
                     <td>
                       {tch.promisedAmount > 0 ? (
@@ -789,7 +789,7 @@ export default function ArAgingView() {
                           <div className="text-emerald font-mono font-bold text-xs">
                             ${tch.promisedAmount.toFixed(2)}
                           </div>
-                          <div className="text-xs text-slate-400">Due: {tch.promisedDate || 'Pending'}</div>
+                          <div className="text-xs text-[var(--text-secondary)]">Due: {tch.promisedDate || 'Pending'}</div>
                         </div>
                       ) : (
                         <span className="text-xs text-slate-500">—</span>
@@ -797,14 +797,14 @@ export default function ArAgingView() {
                     </td>
                     <td>
                       {tch.followUpDate ? (
-                        <span className="ar-badge bg-amber-950/40 text-amber-300 border-amber-800">
+                        <span className="ar-badge bg-amber-950/40 text-amber-600 border-amber-800">
                           {tch.followUpDate}
                         </span>
                       ) : (
                         <span className="text-xs text-slate-500">—</span>
                       )}
                     </td>
-                    <td className="text-xs text-slate-300 max-w-sm">
+                    <td className="text-xs text-[var(--text-secondary)] max-w-sm">
                       {tch.outcomeNotes}
                     </td>
                   </tr>
@@ -828,7 +828,7 @@ export default function ArAgingView() {
               </h2>
               <button
                 type="button"
-                className="text-slate-400 hover:text-white"
+                className="text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                 onClick={() => setTouchModalClaim(null)}
               >
                 <X size={18} />
@@ -838,17 +838,17 @@ export default function ArAgingView() {
             <form onSubmit={handleTouchSubmit}>
               <div className="ar-modal-body">
                 {/* Claim Summary Strip */}
-                <div style={{ background: '#111c30', border: '1px solid rgba(255, 255, 255, 0.08)', borderRadius: '8px', padding: '12px' }}>
+                <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-card)', borderRadius: '8px', padding: '12px' }}>
                   <div className="flex justify-between items-center text-xs mb-1">
-                    <span className="text-slate-400">Payer:</span>
-                    <span className="text-slate-200 font-semibold">{touchModalClaim.primaryPayerName}</span>
+                    <span className="text-[var(--text-secondary)]">Payer:</span>
+                    <span className="text-[var(--text-primary)] font-semibold">{touchModalClaim.primaryPayerName}</span>
                   </div>
                   <div className="flex justify-between items-center text-xs mb-1">
-                    <span className="text-slate-400">Patient:</span>
-                    <span className="text-slate-200">{touchModalClaim.patientName} ({touchModalClaim.patientMrn})</span>
+                    <span className="text-[var(--text-secondary)]">Patient:</span>
+                    <span className="text-[var(--text-primary)]">{touchModalClaim.patientName} ({touchModalClaim.patientMrn})</span>
                   </div>
                   <div className="flex justify-between items-center text-xs">
-                    <span className="text-slate-400">Outstanding AR:</span>
+                    <span className="text-[var(--text-secondary)]">Outstanding AR:</span>
                     <span className="text-emerald font-mono font-bold">${touchModalClaim.outstandingArBalance.toFixed(2)}</span>
                   </div>
                 </div>

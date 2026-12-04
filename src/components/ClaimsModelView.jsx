@@ -191,7 +191,7 @@ export default function ClaimsModelView() {
       <div className="claims-topbar">
         <div className="topbar-left">
           <div className="header-icon-badge">
-            <FileText size={22} className="text-emerald-400" />
+            <FileText size={22} className="text-emerald-600" />
           </div>
           <div>
             <h1 className="claims-title">Claims Management & RCM Lifecycle</h1>
@@ -203,7 +203,7 @@ export default function ClaimsModelView() {
 
         <div className="topbar-right">
           <button onClick={handleExportCsv} className="action-btn export-btn" title="Export Claims to CSV">
-            <Download size={15} className="text-emerald-400" />
+            <Download size={15} className="text-emerald-600" />
             <span>Export Claims CSV</span>
           </button>
         </div>
@@ -215,10 +215,10 @@ export default function ClaimsModelView() {
         <div className="kpi-card highlight-card">
           <div className="kpi-header">
             <span className="kpi-label">Active Outstanding AR</span>
-            <DollarSign size={16} className="text-sky-400" />
+            <DollarSign size={16} className="text-sky-600" />
           </div>
           <div className="kpi-value-row">
-            <span className="kpi-value text-sky-400">
+            <span className="kpi-value text-sky-600">
               ${kpis.totalActiveAr.toLocaleString('en-US', { minimumFractionDigits: 2 })}
             </span>
           </div>
@@ -232,10 +232,10 @@ export default function ClaimsModelView() {
         <div className="kpi-card">
           <div className="kpi-header">
             <span className="kpi-label">Clean Claim Rate</span>
-            <CheckCircle2 size={16} className="text-emerald-400" />
+            <CheckCircle2 size={16} className="text-emerald-600" />
           </div>
           <div className="kpi-value-row">
-            <span className="kpi-value text-emerald-400">{kpis.cleanClaimRate}%</span>
+            <span className="kpi-value text-emerald-600">{kpis.cleanClaimRate}%</span>
           </div>
           <div className="kpi-meta-row">
             <span className="kpi-badge badge-emerald">Zero Scrub Edits</span>
@@ -247,10 +247,10 @@ export default function ClaimsModelView() {
         <div className="kpi-card">
           <div className="kpi-header">
             <span className="kpi-label">In Payer Adjudication</span>
-            <Clock size={16} className="text-amber-400" />
+            <Clock size={16} className="text-amber-600" />
           </div>
           <div className="kpi-value-row">
-            <span className="kpi-value text-amber-400">
+            <span className="kpi-value text-amber-600">
               ${kpis.pendingAdjudicationAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })}
             </span>
           </div>
@@ -264,10 +264,10 @@ export default function ClaimsModelView() {
         <div className="kpi-card">
           <div className="kpi-header">
             <span className="kpi-label">Denied / At-Risk AR</span>
-            <AlertCircle size={16} className="text-rose-400" />
+            <AlertCircle size={16} className="text-rose-600" />
           </div>
           <div className="kpi-value-row">
-            <span className="kpi-value text-rose-400">
+            <span className="kpi-value text-rose-600">
               ${kpis.deniedAtRiskAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })}
             </span>
           </div>
@@ -438,7 +438,7 @@ export default function ClaimsModelView() {
 
         <div className="toolbar-right-controls">
           <span className="results-badge">
-            Showing <strong className="text-emerald-400 font-mono">{
+            Showing <strong className="text-emerald-600 font-mono">{
               activeTab === 'all_claims' ? filteredClaims.length :
               activeTab === 'claim_lines' ? filteredLines.length :
               auditHistory.length
@@ -479,22 +479,22 @@ export default function ClaimsModelView() {
                   return (
                     <tr key={c.id} className="hover-row" onClick={() => setSelectedClaim(c)}>
                       <td>
-                        <div className="font-mono font-semibold text-sky-400">{c.patientControlNumber}</div>
-                        <div className="text-xs text-slate-400 mt-0.5">{c.claimFrequencyType === '1' ? 'Original (1)' : 'Replaced (7)'}</div>
+                        <div className="font-mono font-semibold text-sky-600">{c.patientControlNumber}</div>
+                        <div className="text-xs text-[var(--text-secondary)] mt-0.5">{c.claimFrequencyType === '1' ? 'Original (1)' : 'Replaced (7)'}</div>
                       </td>
                       <td>
-                        <div className="font-medium text-slate-200">{c.patientName}</div>
-                        <div className="text-xs text-slate-400">{c.patientMrn} • DOS: {c.dateOfService}</div>
+                        <div className="font-medium text-[var(--text-primary)]">{c.patientName}</div>
+                        <div className="text-xs text-[var(--text-secondary)]">{c.patientMrn} • DOS: {c.dateOfService}</div>
                       </td>
                       <td>
-                        <div className="font-medium text-slate-300 text-truncate" title={c.procedureName}>
+                        <div className="font-medium text-[var(--text-secondary)] text-truncate" title={c.procedureName}>
                           {c.procedureName}
                         </div>
-                        <div className="text-xs text-slate-400">{c.surgeonName}</div>
+                        <div className="text-xs text-[var(--text-secondary)]">{c.surgeonName}</div>
                       </td>
                       <td>
-                        <div className="font-medium text-slate-300">{c.primaryPayerName}</div>
-                        <div className="text-xs text-slate-400 font-mono">
+                        <div className="font-medium text-[var(--text-secondary)]">{c.primaryPayerName}</div>
+                        <div className="text-xs text-[var(--text-secondary)] font-mono">
                           {c.billingFormat === BILLING_FORMATS.UB04_INSTITUTIONAL ? 'UB-04 (837I)' : 'CMS-1500 (837P)'}
                         </div>
                       </td>
@@ -503,17 +503,17 @@ export default function ClaimsModelView() {
                           {statusCfg.label || c.rcmStatus}
                         </span>
                       </td>
-                      <td style={{ textAlign: 'right' }} className="font-mono text-slate-200 font-semibold">
+                      <td style={{ textAlign: 'right' }} className="font-mono text-[var(--text-primary)] font-semibold">
                         ${c.totalGrossCharge.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                       </td>
-                      <td style={{ textAlign: 'right' }} className="font-mono text-slate-300">
+                      <td style={{ textAlign: 'right' }} className="font-mono text-[var(--text-secondary)]">
                         ${c.totalAllowedAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                       </td>
-                      <td style={{ textAlign: 'right' }} className="font-mono text-emerald-400 font-semibold">
+                      <td style={{ textAlign: 'right' }} className="font-mono text-emerald-600 font-semibold">
                         ${c.totalPaidAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                       </td>
                       <td style={{ textAlign: 'right' }} className="font-mono">
-                        <span className={c.outstandingArBalance > 0 ? 'text-amber-400 font-bold' : 'text-slate-400'}>
+                        <span className={c.outstandingArBalance > 0 ? 'text-amber-600 font-bold' : 'text-[var(--text-secondary)]'}>
                           ${c.outstandingArBalance.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                         </span>
                       </td>
@@ -524,7 +524,7 @@ export default function ClaimsModelView() {
                           className="claims-inspect-btn"
                           title="Inspect Claim & Lines"
                         >
-                          <Eye size={13} style={{ color: '#38bdf8' }} />
+                          <Eye size={13} style={{ color: '#0284c7' }} />
                           <span>Inspect</span>
                         </button>
                       </td>
@@ -567,15 +567,15 @@ export default function ClaimsModelView() {
               ) : (
                 filteredLines.map(l => (
                   <tr key={l.id} className="hover-row">
-                    <td className="font-mono text-sky-400 font-semibold">{l.claimControlNumber}</td>
+                    <td className="font-mono text-sky-600 font-semibold">{l.claimControlNumber}</td>
                     <td style={{ textAlign: 'center' }} className="font-mono">{l.lineNumber}</td>
                     <td>
-                      <span className="font-mono text-amber-300 font-semibold">{l.revenueCode || '0490'}</span>
-                      <div className="text-2xs text-slate-400">
+                      <span className="font-mono text-amber-600 font-semibold">{l.revenueCode || '0490'}</span>
+                      <div className="text-2xs text-[var(--text-secondary)]">
                         {ASC_REVENUE_CODES[l.revenueCode]?.name.slice(0, 20) || 'ASC Surgical'}
                       </div>
                     </td>
-                    <td className="font-mono text-slate-200 font-bold">{l.cptCode}</td>
+                    <td className="font-mono text-[var(--text-primary)] font-bold">{l.cptCode}</td>
                     <td style={{ textAlign: 'center' }}>
                       {l.modifiers && l.modifiers.length > 0 ? (
                         <div className="tag-group">
@@ -587,19 +587,19 @@ export default function ClaimsModelView() {
                         <span className="text-slate-500">—</span>
                       )}
                     </td>
-                    <td className="text-slate-300 text-truncate" title={l.procedureDescription}>
+                    <td className="text-[var(--text-secondary)] text-truncate" title={l.procedureDescription}>
                       {l.procedureDescription}
                     </td>
-                    <td style={{ textAlign: 'right' }} className="font-mono text-slate-200 font-semibold">
+                    <td style={{ textAlign: 'right' }} className="font-mono text-[var(--text-primary)] font-semibold">
                       ${l.grossCharge.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                     </td>
-                    <td style={{ textAlign: 'right' }} className="font-mono text-slate-300">
+                    <td style={{ textAlign: 'right' }} className="font-mono text-[var(--text-secondary)]">
                       ${l.allowedAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                     </td>
-                    <td style={{ textAlign: 'right' }} className="font-mono text-emerald-400 font-semibold">
+                    <td style={{ textAlign: 'right' }} className="font-mono text-emerald-600 font-semibold">
                       ${l.paidAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                     </td>
-                    <td style={{ textAlign: 'right' }} className="font-mono text-slate-400">
+                    <td style={{ textAlign: 'right' }} className="font-mono text-[var(--text-secondary)]">
                       ${l.contractualAdjustment.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                     </td>
                     <td style={{ textAlign: 'center' }}>
@@ -642,20 +642,20 @@ export default function ClaimsModelView() {
                 const yieldPct = c.totalGrossCharge > 0 ? Math.round((c.totalPaidAmount / c.totalGrossCharge) * 100) : 0;
                 return (
                   <tr key={c.id} className="hover-row" onClick={() => setSelectedClaim(c)}>
-                    <td className="font-mono font-semibold text-sky-400">{c.patientControlNumber}</td>
-                    <td className="text-slate-300 font-medium">{c.primaryPayerName}</td>
-                    <td className="font-mono text-slate-300">{c.clearinghouseClaimId || 'Pending Batch'}</td>
-                    <td className="font-mono text-slate-300">{c.payerClaimControlNumber || 'Awaiting 277CA'}</td>
-                    <td className="text-slate-400 text-xs">{c.initialSubmittedAt ? new Date(c.initialSubmittedAt).toLocaleDateString() : 'Unsubmitted'}</td>
+                    <td className="font-mono font-semibold text-sky-600">{c.patientControlNumber}</td>
+                    <td className="text-[var(--text-secondary)] font-medium">{c.primaryPayerName}</td>
+                    <td className="font-mono text-[var(--text-secondary)]">{c.clearinghouseClaimId || 'Pending Batch'}</td>
+                    <td className="font-mono text-[var(--text-secondary)]">{c.payerClaimControlNumber || 'Awaiting 277CA'}</td>
+                    <td className="text-[var(--text-secondary)] text-xs">{c.initialSubmittedAt ? new Date(c.initialSubmittedAt).toLocaleDateString() : 'Unsubmitted'}</td>
                     <td style={{ textAlign: 'center' }}>
                       <span className={`kpi-badge ${statusCfg.badgeClass || 'badge-slate'}`}>
                         {statusCfg.label || c.rcmStatus}
                       </span>
                     </td>
-                    <td style={{ textAlign: 'right' }} className="font-mono text-slate-200">
+                    <td style={{ textAlign: 'right' }} className="font-mono text-[var(--text-primary)]">
                       ${c.totalGrossCharge.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                     </td>
-                    <td style={{ textAlign: 'right' }} className="font-mono font-bold text-amber-400">
+                    <td style={{ textAlign: 'right' }} className="font-mono font-bold text-amber-600">
                       ${c.outstandingArBalance.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                     </td>
                     <td style={{ textAlign: 'center' }} className="font-mono">
@@ -689,9 +689,9 @@ export default function ClaimsModelView() {
             <tbody>
               {auditHistory.map(a => (
                 <tr key={a.id} className="hover-row">
-                  <td className="font-mono text-xs text-slate-300">{new Date(a.timestamp).toLocaleString()}</td>
-                  <td className="font-mono text-sky-400 font-semibold">{a.claimId}</td>
-                  <td className="font-mono font-semibold text-emerald-400">{a.transitionEvent}</td>
+                  <td className="font-mono text-xs text-[var(--text-secondary)]">{new Date(a.timestamp).toLocaleString()}</td>
+                  <td className="font-mono text-sky-600 font-semibold">{a.claimId}</td>
+                  <td className="font-mono font-semibold text-emerald-600">{a.transitionEvent}</td>
                   <td>
                     <span className="kpi-badge badge-slate">{a.fromStatus}</span>
                   </td>
@@ -701,7 +701,7 @@ export default function ClaimsModelView() {
                   <td style={{ textAlign: 'center' }}>
                     <span className="role-tag">{a.actorRole}</span>
                   </td>
-                  <td className="text-slate-300 text-xs">{a.notes}</td>
+                  <td className="text-[var(--text-secondary)] text-xs">{a.notes}</td>
                 </tr>
               ))}
             </tbody>
@@ -715,10 +715,10 @@ export default function ClaimsModelView() {
           <div className="claim-modal-card" onClick={e => e.stopPropagation()}>
             <div className="modal-header">
               <div className="modal-title-left">
-                <FileText size={20} className="text-emerald-400" />
+                <FileText size={20} className="text-emerald-600" />
                 <div>
                   <h3 className="modal-title">
-                    Claim Detail: <span className="font-mono text-sky-400">{selectedClaim.patientControlNumber}</span>
+                    Claim Detail: <span className="font-mono text-sky-600">{selectedClaim.patientControlNumber}</span>
                   </h3>
                   <p className="modal-subtitle">
                     {selectedClaim.procedureName} • {selectedClaim.patientName} ({selectedClaim.patientMrn})
@@ -735,11 +735,11 @@ export default function ClaimsModelView() {
               <div className="claim-meta-grid">
                 <div className="meta-item">
                   <span className="meta-label">Primary Payer</span>
-                  <span className="meta-val font-semibold text-slate-200">{selectedClaim.primaryPayerName}</span>
+                  <span className="meta-val font-semibold text-[var(--text-primary)]">{selectedClaim.primaryPayerName}</span>
                 </div>
                 <div className="meta-item">
                   <span className="meta-label">Billing Format</span>
-                  <span className="meta-val font-mono text-sky-400">
+                  <span className="meta-val font-mono text-sky-600">
                     {selectedClaim.billingFormat === BILLING_FORMATS.UB04_INSTITUTIONAL ? 'UB-04 (837I Facility)' : 'CMS-1500 (837P)'}
                   </span>
                 </div>
@@ -751,15 +751,15 @@ export default function ClaimsModelView() {
                 </div>
                 <div className="meta-item">
                   <span className="meta-label">Clearinghouse Trace</span>
-                  <span className="meta-val font-mono text-slate-300">{selectedClaim.clearinghouseClaimId || 'Unassigned'}</span>
+                  <span className="meta-val font-mono text-[var(--text-secondary)]">{selectedClaim.clearinghouseClaimId || 'Unassigned'}</span>
                 </div>
                 <div className="meta-item">
                   <span className="meta-label">Payer ICN / DCN</span>
-                  <span className="meta-val font-mono text-slate-300">{selectedClaim.payerClaimControlNumber || 'Pending'}</span>
+                  <span className="meta-val font-mono text-[var(--text-secondary)]">{selectedClaim.payerClaimControlNumber || 'Pending'}</span>
                 </div>
                 <div className="meta-item">
                   <span className="meta-label">Batch Identifier</span>
-                  <span className="meta-val font-mono text-slate-300">{selectedClaim.transmissionBatchId || 'None'}</span>
+                  <span className="meta-val font-mono text-[var(--text-secondary)]">{selectedClaim.transmissionBatchId || 'None'}</span>
                 </div>
               </div>
 
@@ -767,27 +767,27 @@ export default function ClaimsModelView() {
               <div className="claim-financial-strip">
                 <div className="fin-box">
                   <span className="fin-lbl">Gross Billed</span>
-                  <span className="fin-num font-mono text-slate-200">${selectedClaim.totalGrossCharge.toFixed(2)}</span>
+                  <span className="fin-num font-mono text-[var(--text-primary)]">${selectedClaim.totalGrossCharge.toFixed(2)}</span>
                 </div>
                 <div className="fin-box">
                   <span className="fin-lbl">Allowed</span>
-                  <span className="fin-num font-mono text-slate-300">${selectedClaim.totalAllowedAmount.toFixed(2)}</span>
+                  <span className="fin-num font-mono text-[var(--text-secondary)]">${selectedClaim.totalAllowedAmount.toFixed(2)}</span>
                 </div>
                 <div className="fin-box">
                   <span className="fin-lbl">Paid Amount</span>
-                  <span className="fin-num font-mono text-emerald-400 font-bold">${selectedClaim.totalPaidAmount.toFixed(2)}</span>
+                  <span className="fin-num font-mono text-emerald-600 font-bold">${selectedClaim.totalPaidAmount.toFixed(2)}</span>
                 </div>
                 <div className="fin-box">
                   <span className="fin-lbl">Contractual Adj</span>
-                  <span className="fin-num font-mono text-slate-400">${selectedClaim.totalContractualAdjustment.toFixed(2)}</span>
+                  <span className="fin-num font-mono text-[var(--text-secondary)]">${selectedClaim.totalContractualAdjustment.toFixed(2)}</span>
                 </div>
                 <div className="fin-box">
                   <span className="fin-lbl">Patient Due</span>
-                  <span className="fin-num font-mono text-amber-300">${selectedClaim.totalPatientBalance.toFixed(2)}</span>
+                  <span className="fin-num font-mono text-amber-600">${selectedClaim.totalPatientBalance.toFixed(2)}</span>
                 </div>
                 <div className="fin-box highlight-fin">
                   <span className="fin-lbl">Outstanding AR</span>
-                  <span className="fin-num font-mono text-amber-400 font-bold">${selectedClaim.outstandingArBalance.toFixed(2)}</span>
+                  <span className="fin-num font-mono text-amber-600 font-bold">${selectedClaim.outstandingArBalance.toFixed(2)}</span>
                 </div>
               </div>
 
@@ -812,15 +812,15 @@ export default function ClaimsModelView() {
                   <tbody>
                     {selectedClaim.lines.map(l => (
                       <tr key={l.id}>
-                        <td className="font-mono text-slate-400">{l.lineNumber}</td>
-                        <td className="font-mono text-amber-300 font-semibold">{l.revenueCode || '0490'}</td>
-                        <td className="font-mono font-bold text-slate-200">{l.cptCode}</td>
+                        <td className="font-mono text-[var(--text-secondary)]">{l.lineNumber}</td>
+                        <td className="font-mono text-amber-600 font-semibold">{l.revenueCode || '0490'}</td>
+                        <td className="font-mono font-bold text-[var(--text-primary)]">{l.cptCode}</td>
                         <td className="font-mono text-xs">{l.modifiers?.join(',') || '—'}</td>
-                        <td className="text-slate-300 text-xs">{l.procedureDescription}</td>
-                        <td style={{ textAlign: 'right' }} className="font-mono text-slate-200">${l.grossCharge.toFixed(2)}</td>
-                        <td style={{ textAlign: 'right' }} className="font-mono text-slate-300">${l.allowedAmount.toFixed(2)}</td>
-                        <td style={{ textAlign: 'right' }} className="font-mono text-emerald-400 font-semibold">${l.paidAmount.toFixed(2)}</td>
-                        <td style={{ textAlign: 'right' }} className="font-mono text-amber-300">${l.patientCoinsurance.toFixed(2)}</td>
+                        <td className="text-[var(--text-secondary)] text-xs">{l.procedureDescription}</td>
+                        <td style={{ textAlign: 'right' }} className="font-mono text-[var(--text-primary)]">${l.grossCharge.toFixed(2)}</td>
+                        <td style={{ textAlign: 'right' }} className="font-mono text-[var(--text-secondary)]">${l.allowedAmount.toFixed(2)}</td>
+                        <td style={{ textAlign: 'right' }} className="font-mono text-emerald-600 font-semibold">${l.paidAmount.toFixed(2)}</td>
+                        <td style={{ textAlign: 'right' }} className="font-mono text-amber-600">${l.patientCoinsurance.toFixed(2)}</td>
                         <td style={{ textAlign: 'center' }}>
                           <span className="kpi-badge badge-sky text-2xs">{l.lineRcmStatus}</span>
                         </td>

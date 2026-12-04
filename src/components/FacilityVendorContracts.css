@@ -28,7 +28,7 @@
 .contracts-title-group h2 {
   font-size: 1.5rem;
   font-weight: 700;
-  color: #f8fafc;
+  color: var(--text-primary);
   margin: 0;
   display: flex;
   align-items: center;
@@ -77,7 +77,7 @@
   border-radius: 0.375rem;
   font-size: 0.875rem;
   font-weight: 500;
-  border: 1px solid #334155;
+  border: 1px solid var(--border-color);
   cursor: pointer;
   transition: all 0.15s ease-in-out;
 }
@@ -168,28 +168,28 @@
   pointer-events: none;
 }
 
-.search-input {
+.contracts-container .search-input {
   width: 100%;
-  background-color: #0f172a;
-  border: 1px solid #334155;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
   border-radius: 0.375rem;
   padding: 0.5rem 0.75rem 0.5rem 2.25rem;
-  color: #f8fafc;
+  color: var(--text-primary);
   font-size: 0.875rem;
   box-sizing: border-box;
 }
 
-.search-input:focus {
+.contracts-container .search-input:focus {
   outline: none;
   border-color: #0284c7;
 }
 
-.filter-select {
-  background-color: #0f172a;
-  border: 1px solid #334155;
+.contracts-container .filter-select {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
   border-radius: 0.375rem;
   padding: 0.5rem 0.75rem;
-  color: #f8fafc;
+  color: var(--text-primary);
   font-size: 0.875rem;
   cursor: pointer;
 }
@@ -210,7 +210,7 @@
   cursor: pointer;
   background-color: #1e293b;
   color: #94a3b8;
-  border: 1px solid #334155;
+  border: 1px solid var(--border-color);
   transition: all 0.15s ease-in-out;
 }
 
@@ -239,7 +239,7 @@
 }
 
 .contracts-table th {
-  background-color: #0f172a;
+  background-color: var(--bg-card);
   color: #94a3b8;
   font-weight: 600;
   font-size: 0.75rem;
@@ -272,7 +272,7 @@
 
 .contract-name-title {
   font-weight: 600;
-  color: #f8fafc;
+  color: var(--text-primary);
 }
 
 .contract-vendor-text {
@@ -340,13 +340,13 @@
   border-radius: 0.25rem;
   font-size: 0.75rem;
   font-weight: 500;
-  border: 1px solid #334155;
+  border: 1px solid var(--border-color);
   cursor: pointer;
 }
 
 .count-pill:hover {
   background-color: #334155;
-  color: #f8fafc;
+  color: var(--text-primary);
 }
 
 /* Action Buttons in Table */
@@ -358,7 +358,7 @@
 
 .btn-icon-action {
   background: none;
-  border: 1px solid #334155;
+  border: 1px solid var(--border-color);
   color: #94a3b8;
   padding: 0.375rem;
   border-radius: 0.25rem;
@@ -371,7 +371,7 @@
 
 .btn-icon-action:hover {
   background-color: #1e293b;
-  color: #f8fafc;
+  color: var(--text-primary);
   border-color: #64748b;
 }
 
@@ -464,7 +464,7 @@
   display: flex;
   justify-content: flex-end;
   gap: 0.75rem;
-  background-color: #0f172a;
+  background-color: var(--bg-card);
   flex-shrink: 0;
 }
 
@@ -583,8 +583,8 @@
   justify-content: space-between;
   align-items: center;
   padding: 0.625rem 0.875rem;
-  background-color: #0f172a;
-  border: 1px solid #334155;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
   border-radius: 0.375rem;
 }
 

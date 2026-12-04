@@ -6,8 +6,8 @@
 
 .edi837-container {
   padding: 16px 24px 40px 24px;
-  background-color: #0b1120;
-  color: #f8fafc;
+  background-color: var(--bg-main);
+  color: var(--text-primary);
   min-height: calc(100vh - 70px);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   box-sizing: border-box;
@@ -20,7 +20,7 @@
   align-items: center;
   margin-bottom: 20px;
   padding-bottom: 16px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid var(--border-card);
   flex-wrap: wrap;
   gap: 16px;
 }
@@ -47,14 +47,14 @@
   margin: 0;
   font-size: 20px;
   font-weight: 700;
-  color: #f8fafc;
+  color: var(--text-primary);
   letter-spacing: -0.01em;
 }
 
 .edi837-subtitle {
   margin: 4px 0 0 0;
   font-size: 13px;
-  color: #94a3b8;
+  color: var(--text-secondary);
 }
 
 .edi837-topbar-right {
@@ -79,7 +79,7 @@
 .edi837-primary-btn {
   background: #0284c7;
   color: #ffffff;
-  border-color: #38bdf8;
+  border-color: #0284c7;
 }
 
 .edi837-primary-btn:hover {
@@ -90,7 +90,7 @@
 .edi837-export-btn {
   background: rgba(16, 185, 129, 0.12);
   border: 1px solid rgba(16, 185, 129, 0.3);
-  color: #34d399;
+  color: #059669;
 }
 
 .edi837-export-btn:hover {
@@ -118,18 +118,18 @@
 }
 
 .edi837-kpi-card {
-  background: #111c30;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--bg-card);
+  border: 1px solid var(--border-card);
   border-radius: 10px;
   padding: 16px 18px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+  box-shadow: var(--shadow-sm);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
 }
 
 .edi837-kpi-card.edi837-highlight-card {
-  border-left: 3px solid #38bdf8;
+  border-left: 3px solid #0284c7;
 }
 
 .edi837-kpi-card.edi837-success-card {
@@ -137,7 +137,7 @@
 }
 
 .edi837-kpi-card.edi837-warning-card {
-  border-left: 3px solid #fbbf24;
+  border-left: 3px solid #d97706;
 }
 
 .edi837-kpi-card.edi837-danger-card {
@@ -156,7 +156,7 @@
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: #94a3b8;
+  color: var(--text-secondary);
 }
 
 .edi837-kpi-value-row {
@@ -168,7 +168,7 @@
 .edi837-kpi-value {
   font-size: 24px;
   font-weight: 700;
-  color: #f8fafc;
+  color: var(--text-primary);
   font-feature-settings: "tnum";
 }
 
@@ -183,7 +183,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  border-bottom: 1px solid var(--border-color);
   margin-bottom: 16px;
   flex-wrap: wrap;
   gap: 12px;
@@ -202,7 +202,7 @@
   background: transparent;
   border: none;
   border-bottom: 2px solid transparent;
-  color: #94a3b8;
+  color: var(--text-secondary);
   font-size: 13.5px;
   font-weight: 500;
   padding: 10px 16px;
@@ -211,12 +211,12 @@
 }
 
 .edi837-tab-btn:hover {
-  color: #f8fafc;
+  color: var(--text-primary);
 }
 
 .edi837-tab-btn.active {
-  color: #38bdf8;
-  border-bottom-color: #38bdf8;
+  color: #0284c7;
+  border-bottom-color: #0284c7;
   font-weight: 600;
 }
 
@@ -227,8 +227,8 @@
   align-items: center;
   gap: 16px;
   margin-bottom: 16px;
-  background: #111c30;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--bg-card);
+  border: 1px solid var(--border-card);
   border-radius: 10px;
   padding: 10px 16px;
   flex-wrap: wrap;
@@ -261,9 +261,9 @@
 
 .edi837-search-input {
   width: 100%;
-  background: #0b1120;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  color: #f8fafc;
+  background: var(--bg-main);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
   padding: 8px 34px 8px 36px;
   border-radius: 7px;
   font-size: 13px;
@@ -273,7 +273,7 @@
 }
 
 .edi837-search-input:focus {
-  border-color: #38bdf8;
+  border-color: #0284c7;
   box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.15);
 }
 
@@ -287,7 +287,7 @@
   right: 10px;
   background: transparent;
   border: none;
-  color: #94a3b8;
+  color: var(--text-secondary);
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -296,7 +296,7 @@
 }
 
 .edi837-clear-btn:hover {
-  color: #f8fafc;
+  color: var(--text-primary);
 }
 
 .edi837-filter-group {
@@ -309,15 +309,15 @@
 .edi837-filter-label {
   font-size: 11px;
   font-weight: 600;
-  color: #94a3b8;
+  color: var(--text-secondary);
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
 
 .edi837-select {
-  background: #0b1120;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  color: #f8fafc;
+  background: var(--bg-main);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
   padding: 7px 12px;
   border-radius: 7px;
   font-size: 12.5px;
@@ -327,7 +327,7 @@
 }
 
 .edi837-select:focus {
-  border-color: #38bdf8;
+  border-color: #0284c7;
 }
 
 .edi837-reset-btn {
@@ -355,9 +355,9 @@
 
 .edi837-results-badge {
   font-size: 12px;
-  color: #94a3b8;
-  background: #0b1120;
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  color: var(--text-secondary);
+  background: var(--bg-main);
+  border: 1px solid var(--border-card);
   padding: 6px 12px;
   border-radius: 6px;
 }
@@ -367,8 +367,8 @@
   width: 100%;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
-  background: #111c30;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--bg-card);
+  border: 1px solid var(--border-card);
   border-radius: 10px;
 }
 
@@ -381,21 +381,21 @@
 }
 
 .edi837-table th {
-  background: #16243d;
-  color: #94a3b8;
+  background: var(--bg-card-hover);
+  color: var(--text-secondary);
   font-weight: 600;
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   padding: 12px 14px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid var(--border-card);
   white-space: nowrap;
 }
 
 .edi837-table td {
   padding: 12px 14px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-  color: #cbd5e1;
+  border-bottom: 1px solid var(--border-card);
+  color: var(--text-secondary);
   vertical-align: middle;
 }
 
@@ -414,7 +414,7 @@
   font-weight: 600 !important;
   border: 1px solid rgba(56, 189, 248, 0.35) !important;
   background: rgba(56, 189, 248, 0.12) !important;
-  color: #38bdf8 !important;
+  color: #0284c7 !important;
   cursor: pointer !important;
   transition: all 0.15s ease !important;
   width: auto !important;
@@ -425,7 +425,7 @@
 
 .edi837-inspect-btn:hover {
   background: rgba(56, 189, 248, 0.22) !important;
-  border-color: #38bdf8 !important;
+  border-color: #0284c7 !important;
 }
 
 .edi837-resolve-btn {
@@ -438,7 +438,7 @@
   font-weight: 600 !important;
   border: 1px solid rgba(16, 185, 129, 0.35) !important;
   background: rgba(16, 185, 129, 0.14) !important;
-  color: #34d399 !important;
+  color: #059669 !important;
   cursor: pointer !important;
   height: 28px !important;
 }
@@ -461,19 +461,19 @@
 
 .edi837-badge-emerald {
   background: rgba(16, 185, 129, 0.14);
-  color: #34d399;
+  color: #059669;
   border: 1px solid rgba(16, 185, 129, 0.28);
 }
 
 .edi837-badge-sky {
   background: rgba(56, 189, 248, 0.14);
-  color: #38bdf8;
+  color: #0284c7;
   border: 1px solid rgba(56, 189, 248, 0.28);
 }
 
 .edi837-badge-amber {
   background: rgba(251, 191, 36, 0.14);
-  color: #fbbf24;
+  color: #d97706;
   border: 1px solid rgba(251, 191, 36, 0.28);
 }
 
@@ -485,7 +485,7 @@
 
 .edi837-badge-slate {
   background: rgba(148, 163, 184, 0.14);
-  color: #94a3b8;
+  color: var(--text-secondary);
   border: 1px solid rgba(148, 163, 184, 0.28);
 }
 
@@ -503,14 +503,14 @@
 }
 
 .edi837-modal {
-  background: #111c30;
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
   border-radius: 12px;
   width: 100%;
   max-width: 760px;
   max-height: 90vh;
   overflow-y: auto;
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5);
+  box-shadow: var(--shadow-lg);
   padding: 24px;
   display: flex;
   flex-direction: column;
@@ -521,7 +521,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  border-bottom: 1px solid var(--border-color);
   padding-bottom: 12px;
 }
 
@@ -529,29 +529,29 @@
   margin: 0;
   font-size: 18px;
   font-weight: 700;
-  color: #f8fafc;
+  color: var(--text-primary);
 }
 
 .edi837-modal-close {
   background: transparent;
   border: none;
-  color: #94a3b8;
+  color: var(--text-secondary);
   cursor: pointer;
   padding: 4px;
 }
 
 .edi837-modal-close:hover {
-  color: #f8fafc;
+  color: var(--text-primary);
 }
 
 .edi837-code-block {
-  background: #070d17;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--bg-main);
+  border: 1px solid var(--border-card);
   border-radius: 8px;
   padding: 12px;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 12px;
-  color: #38bdf8;
+  color: #0284c7;
   white-space: pre-wrap;
   word-break: break-all;
   max-height: 240px;

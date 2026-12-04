@@ -1,7 +1,7 @@
 /* ==============================================================================
    PAYMENT VARIANCE VALIDATION VIEW STYLES
    Phase 93A: Payment Variance Validation (Extends Phase 93)
-   Design System: Maestro Clinical High-Contrast Dark (#0b1120 canvas)
+   Design System: Maestro Clinical High-Contrast Dark (var(--bg-main) canvas)
    Strict Maestro Compliance: Zero Disallowed Palette Tokens
    ============================================================================== */
 
@@ -10,8 +10,8 @@
   flex-direction: column;
   gap: 1.5rem;
   padding: 1.5rem;
-  background-color: #0b1120 !important;
-  color: #f8fafc;
+  background-color: var(--bg-main) !important;
+  color: var(--text-primary);
   min-height: 100vh;
   box-sizing: border-box;
 }
@@ -24,8 +24,8 @@
   align-items: center;
   gap: 1rem;
   padding: 1.25rem 1.5rem;
-  background-color: #0f172a !important;
-  border: 1px solid #334155;
+  background-color: var(--bg-card) !important;
+  border: 1px solid var(--bg-card-hover);
   border-radius: 0.75rem;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
 }
@@ -50,7 +50,7 @@
   border-radius: 9999px;
   background: #0284c7;
   color: #f0f9ff;
-  border: 1px solid #38bdf8;
+  border: 1px solid #0284c7;
   text-transform: uppercase;
 }
 
@@ -58,22 +58,22 @@
   font-size: 0.75rem;
   padding: 0.2rem 0.55rem;
   border-radius: 9999px;
-  background: #1e293b;
-  color: #94a3b8;
-  border: 1px solid #334155;
+  background: var(--bg-card-hover);
+  color: var(--text-secondary);
+  border: 1px solid var(--bg-card-hover);
 }
 
 .variance-validation-heading {
   font-size: 1.5rem;
   font-weight: 700;
-  color: #ffffff !important;
+  color: var(--text-primary) !important;
   margin: 0;
   letter-spacing: -0.02em;
 }
 
 .variance-validation-subheading {
   font-size: 0.85rem;
-  color: #94a3b8;
+  color: var(--text-secondary);
   margin: 0;
 }
 
@@ -88,19 +88,19 @@
   align-items: center;
   gap: 0.5rem;
   padding: 0.5rem 0.9rem;
-  background-color: #1e293b;
-  color: #e2e8f0;
+  background-color: var(--bg-card-hover);
+  color: var(--text-secondary);
   font-size: 0.825rem;
   font-weight: 600;
-  border: 1px solid #334155;
+  border: 1px solid var(--bg-card-hover);
   border-radius: 0.5rem;
   cursor: pointer;
   transition: all 0.15s ease-in-out;
 }
 
 .btn-secondary-variance-validation:hover {
-  background-color: #334155;
-  color: #ffffff;
+  background-color: var(--bg-card-hover);
+  color: var(--text-primary);
 }
 
 .btn-primary-variance-validation {
@@ -112,7 +112,7 @@
   color: #ffffff;
   font-size: 0.825rem;
   font-weight: 600;
-  border: 1px solid #38bdf8;
+  border: 1px solid #0284c7;
   border-radius: 0.5rem;
   cursor: pointer;
   transition: all 0.15s ease-in-out;
@@ -125,14 +125,14 @@
 /* Executive KPI Ribbon */
 .variance-validation-kpi-ribbon {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
   gap: 1rem;
 }
 
 .variance-validation-kpi-card {
   padding: 1.15rem;
-  background-color: #0f172a;
-  border: 1px solid #1e293b;
+  background-color: var(--bg-card);
+  border: 1px solid var(--bg-card-hover);
   border-radius: 0.75rem;
   display: flex;
   flex-direction: column;
@@ -149,7 +149,7 @@
   left: 0;
   right: 0;
   height: 3px;
-  background-color: #334155;
+  background-color: var(--bg-card-hover);
 }
 
 .variance-validation-kpi-card.kpi-amber::before { background-color: #f59e0b; }
@@ -164,7 +164,7 @@
   justify-content: space-between;
   font-size: 0.75rem;
   font-weight: 600;
-  color: #94a3b8;
+  color: var(--text-secondary);
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
@@ -172,7 +172,7 @@
 .variance-validation-kpi-value {
   font-size: 1.55rem;
   font-weight: 700;
-  color: #ffffff;
+  color: var(--text-primary);
   font-feature-settings: 'tnum';
 }
 
@@ -186,7 +186,7 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  border-bottom: 1px solid #1e293b;
+  border-bottom: 1px solid var(--bg-card-hover);
   padding-bottom: 0.25rem;
 }
 
@@ -198,7 +198,7 @@
   font-size: 0.85rem;
   font-weight: 600;
   background: transparent;
-  color: #94a3b8;
+  color: var(--text-secondary);
   border: none;
   border-bottom: 2px solid transparent;
   border-radius: 0.35rem 0.35rem 0 0;
@@ -207,13 +207,13 @@
 }
 
 .variance-validation-tab-btn:hover {
-  color: #e2e8f0;
-  background-color: rgba(30, 41, 59, 0.4);
+  color: var(--text-secondary);
+  background-color: var(--bg-subtab);
 }
 
 .variance-validation-tab-btn.active {
-  color: #38bdf8;
-  border-bottom-color: #38bdf8;
+  color: #0284c7;
+  border-bottom-color: #0284c7;
   background-color: rgba(14, 165, 233, 0.08);
 }
 
@@ -221,14 +221,14 @@
   font-size: 0.7rem;
   padding: 0.15rem 0.45rem;
   border-radius: 9999px;
-  background-color: #1e293b;
-  color: #cbd5e1;
+  background-color: var(--bg-card-hover);
+  color: var(--text-secondary);
 }
 
 /* Tab Content Canvas */
 .variance-validation-tab-canvas {
-  background-color: #0f172a;
-  border: 1px solid #1e293b;
+  background-color: var(--bg-card);
+  border: 1px solid var(--bg-card-hover);
   border-radius: 0.75rem;
   padding: 1.25rem;
   display: flex;
@@ -244,9 +244,9 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  background-color: #0b1120;
+  background-color: var(--bg-main);
   padding: 0.85rem 1rem;
-  border: 1px solid #1e293b;
+  border: 1px solid var(--bg-card-hover);
   border-radius: 0.5rem;
 }
 
@@ -254,8 +254,8 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  background-color: #1e293b;
-  border: 1px solid #334155;
+  background-color: var(--bg-card-hover);
+  border: 1px solid var(--bg-card-hover);
   border-radius: 0.45rem;
   padding: 0.4rem 0.75rem;
   min-width: 280px;
@@ -265,7 +265,7 @@
   background: transparent;
   border: none;
   outline: none;
-  color: #f8fafc;
+  color: var(--text-primary);
   font-size: 0.825rem;
   width: 100%;
 }
@@ -278,9 +278,9 @@
 }
 
 .variance-validation-filter-select {
-  background-color: #1e293b;
-  color: #f8fafc;
-  border: 1px solid #334155;
+  background-color: var(--bg-card-hover);
+  color: var(--text-primary);
+  border: 1px solid var(--bg-card-hover);
   border-radius: 0.45rem;
   padding: 0.45rem 0.75rem;
   font-size: 0.8rem;
@@ -305,25 +305,25 @@
 }
 
 .variance-validation-clinical-table th {
-  background-color: #0b1120;
-  color: #94a3b8;
+  background-color: var(--bg-main);
+  color: var(--text-secondary);
   font-weight: 600;
   text-transform: uppercase;
   font-size: 0.725rem;
   letter-spacing: 0.03em;
   padding: 0.75rem 1rem;
-  border-bottom: 1px solid #334155;
+  border-bottom: 1px solid var(--bg-card-hover);
 }
 
 .variance-validation-clinical-table td {
   padding: 0.85rem 1rem;
-  border-bottom: 1px solid #1e293b;
-  color: #e2e8f0;
+  border-bottom: 1px solid var(--bg-card-hover);
+  color: var(--text-secondary);
   vertical-align: middle;
 }
 
 .variance-validation-clinical-table tr:hover td {
-  background-color: rgba(30, 41, 59, 0.6);
+  background-color: var(--bg-subtab);
 }
 
 /* Action Button Small */
@@ -332,9 +332,9 @@
   font-size: 0.75rem;
   font-weight: 600;
   border-radius: 0.35rem;
-  border: 1px solid #334155;
-  background-color: #1e293b;
-  color: #cbd5e1;
+  border: 1px solid var(--bg-card-hover);
+  background-color: var(--bg-card-hover);
+  color: var(--text-secondary);
   cursor: pointer;
   transition: all 0.15s ease-in-out;
 }
@@ -342,13 +342,13 @@
 .btn-variance-validation-action:hover {
   background-color: #0284c7;
   color: #ffffff;
-  border-color: #38bdf8;
+  border-color: #0284c7;
 }
 
 /* Line-Level Evidence Box */
 .claim-line-evidence-card {
-  background-color: #0b1120;
-  border: 1px solid #1e293b;
+  background-color: var(--bg-main);
+  border: 1px solid var(--bg-card-hover);
   border-radius: 0.65rem;
   padding: 1.25rem;
   display: flex;
@@ -367,7 +367,7 @@
   justify-content: space-between;
   padding: 0.4rem 0.75rem;
   border-radius: 0.35rem;
-  background-color: #0f172a;
+  background-color: var(--bg-card);
   font-size: 0.8rem;
 }
 
@@ -384,12 +384,12 @@
 }
 
 .variance-validation-modal-card {
-  background-color: #0f172a;
-  border: 1px solid #334155;
+  background-color: var(--bg-card);
+  border: 1px solid var(--bg-card-hover);
   border-radius: 0.75rem;
   width: 100%;
   max-width: 640px;
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.6);
+  box-shadow: var(--shadow-lg);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -400,27 +400,27 @@
   align-items: center;
   justify-content: space-between;
   padding: 1.15rem 1.5rem;
-  border-bottom: 1px solid #1e293b;
-  background-color: #0b1120;
+  border-bottom: 1px solid var(--bg-card-hover);
+  background-color: var(--bg-main);
 }
 
 .variance-validation-modal-title {
   font-size: 1.15rem;
   font-weight: 700;
-  color: #ffffff;
+  color: var(--text-primary);
   margin: 0;
 }
 
 .variance-validation-modal-close-btn {
   background: transparent;
   border: none;
-  color: #94a3b8;
+  color: var(--text-secondary);
   font-size: 1.25rem;
   cursor: pointer;
 }
 
 .variance-validation-modal-close-btn:hover {
-  color: #ffffff;
+  color: var(--text-primary);
 }
 
 .variance-validation-modal-body {
@@ -441,16 +441,16 @@
 .variance-validation-form-label {
   font-size: 0.775rem;
   font-weight: 600;
-  color: #94a3b8;
+  color: var(--text-secondary);
   text-transform: uppercase;
   letter-spacing: 0.02em;
 }
 
 .variance-validation-form-input, .variance-validation-form-textarea, .variance-validation-form-select {
-  background-color: #0b1120;
-  border: 1px solid #334155;
+  background-color: var(--bg-main);
+  border: 1px solid var(--bg-card-hover);
   border-radius: 0.45rem;
-  color: #f8fafc;
+  color: var(--text-primary);
   padding: 0.5rem 0.75rem;
   font-size: 0.85rem;
   outline: none;
@@ -466,7 +466,7 @@
   justify-content: flex-end;
   gap: 0.75rem;
   padding: 1rem 1.5rem;
-  border-top: 1px solid #1e293b;
-  background-color: #0b1120;
+  border-top: 1px solid var(--bg-card-hover);
+  background-color: var(--bg-main);
 }
 

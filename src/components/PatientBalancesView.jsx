@@ -250,8 +250,8 @@ export default function PatientBalancesView() {
     <div
       className="patient-balances-container"
       style={{
-        backgroundColor: '#0b1120',
-        color: '#f8fafc',
+        backgroundColor: 'var(--bg-main)',
+        color: 'var(--text-primary)',
         minHeight: 'calc(100vh - 70px)',
         borderRadius: '12px',
         padding: '16px 24px 40px 24px',
@@ -262,10 +262,10 @@ export default function PatientBalancesView() {
       <div
         className="patient-balances-topbar"
         style={{
-          backgroundColor: '#0f172a',
+          backgroundColor: 'var(--bg-main)',
           padding: '16px 20px',
           borderRadius: '12px',
-          border: '1px solid rgba(255, 255, 255, 0.08)',
+          border: '1px solid var(--border-card)',
           marginBottom: '16px',
           boxShadow: '0 4px 12px rgba(0, 0, 0, 0.25)'
         }}
@@ -278,7 +278,7 @@ export default function PatientBalancesView() {
             <h1
               className="patient-balances-title"
               style={{
-                color: '#ffffff',
+                color: 'var(--text-primary)',
                 fontSize: '20px',
                 fontWeight: 700,
                 margin: '0 0 4px 0',
@@ -292,7 +292,7 @@ export default function PatientBalancesView() {
             <p
               className="patient-balances-subtitle"
               style={{
-                color: '#94a3b8',
+                color: 'var(--text-secondary)',
                 fontSize: '13px',
                 margin: 0,
                 display: 'block'
@@ -365,10 +365,10 @@ export default function PatientBalancesView() {
       <div
         className="patient-balances-tabs-header"
         style={{
-          backgroundColor: '#0f172a',
+          backgroundColor: 'var(--bg-main)',
           padding: '4px 8px',
           borderRadius: '8px',
-          border: '1px solid rgba(255, 255, 255, 0.08)',
+          border: '1px solid var(--border-card)',
           marginBottom: '16px'
         }}
       >
@@ -462,7 +462,7 @@ export default function PatientBalancesView() {
                     <td colSpan="9" className="empty-cell">
                       <CheckCircle2 size={32} className="text-emerald mb-2" />
                       <div>No patient balances match the selected filter criteria.</div>
-                      <span className="text-xs text-slate-400">All patient responsibilities settled or clear.</span>
+                      <span className="text-xs text-[var(--text-secondary)]">All patient responsibilities settled or clear.</span>
                     </td>
                   </tr>
                 ) : (
@@ -470,16 +470,16 @@ export default function PatientBalancesView() {
                     <tr key={item.id} className="patient-balances-row">
                       <td style={{ width: '135px' }}>
                         <div className="font-semibold text-sky">{item.balanceControlNumber}</div>
-                        <span className={`status-pill ${RESPONSIBILITY_TYPES[item.responsibilityType]?.badgeClass || 'bg-slate-800 text-slate-300'}`}>
+                        <span className={`status-pill ${RESPONSIBILITY_TYPES[item.responsibilityType]?.badgeClass || 'bg-[var(--bg-subtab)] text-[var(--text-secondary)]'}`}>
                           {RESPONSIBILITY_TYPES[item.responsibilityType]?.code || item.responsibilityType}
                         </span>
                       </td>
                       <td style={{ width: '140px' }}>
-                        <div className="font-medium text-slate-200">{item.patientName}</div>
-                        <div className="text-xs text-slate-400">Guarantor: {item.guarantorName}</div>
+                        <div className="font-medium text-[var(--text-primary)]">{item.patientName}</div>
+                        <div className="text-xs text-[var(--text-secondary)]">Guarantor: {item.guarantorName}</div>
                         <div className="text-xs font-mono text-slate-500">{item.patientMrn}</div>
                       </td>
-                      <td style={{ width: '120px' }} className="text-right font-mono font-bold text-slate-200">
+                      <td style={{ width: '120px' }} className="text-right font-mono font-bold text-[var(--text-primary)]">
                         ${item.originalBalanceAmount.toFixed(2)}
                       </td>
                       <td style={{ width: '110px' }} className="text-right font-mono text-emerald">
@@ -500,7 +500,7 @@ export default function PatientBalancesView() {
                         <div className="text-xs text-slate-500 mt-0.5">Stmt #{item.statementCount}</div>
                       </td>
                       <td style={{ width: '120px' }} className="text-center">
-                        <span className={`status-pill ${BALANCE_STATUSES[item.status]?.badgeClass || 'bg-slate-800 text-slate-300'}`}>
+                        <span className={`status-pill ${BALANCE_STATUSES[item.status]?.badgeClass || 'bg-[var(--bg-subtab)] text-[var(--text-secondary)]'}`}>
                           {BALANCE_STATUSES[item.status]?.label || item.status}
                         </span>
                       </td>
@@ -521,7 +521,7 @@ export default function PatientBalancesView() {
                               </button>
                               <button
                                 className="table-action-btn"
-                                style={{ background: 'rgba(245, 158, 11, 0.12)', borderColor: 'rgba(245, 158, 11, 0.3)', color: '#fbbf24' }}
+                                style={{ background: 'rgba(245, 158, 11, 0.12)', borderColor: 'rgba(245, 158, 11, 0.3)', color: '#d97706' }}
                                 onClick={() => setDiscountModalItem(item)}
                                 title="Offer prompt-pay discount"
                               >
@@ -543,8 +543,8 @@ export default function PatientBalancesView() {
           </div>
 
           <div className="patient-balances-table-footer">
-            <span className="text-xs text-slate-400">
-              Showing <strong className="text-slate-200">{filteredQueue.length}</strong> of <strong className="text-slate-200">{processedBalances.length}</strong> patient accounts
+            <span className="text-xs text-[var(--text-secondary)]">
+              Showing <strong className="text-[var(--text-primary)]">{filteredQueue.length}</strong> of <strong className="text-[var(--text-primary)]">{processedBalances.length}</strong> patient accounts
             </span>
             <span className="text-xs text-sky font-medium">
               ↓ Scroll table vertically or apply responsibility filters above
@@ -564,15 +564,15 @@ export default function PatientBalancesView() {
                 onClick={() => setSelectedAgingBucket(prev => prev === b.id ? 'ALL' : b.id)}
               >
                 <div className="flex justify-between items-center mb-1">
-                  <span className="text-xs font-bold text-slate-300">{b.label}</span>
+                  <span className="text-xs font-bold text-[var(--text-secondary)]">{b.label}</span>
                   <span className={`text-xs font-mono font-bold px-1.5 py-0.5 rounded ${b.badgeClass}`}>
                     {b.count} accts
                   </span>
                 </div>
-                <div className="text-lg font-bold font-mono text-slate-100">
+                <div className="text-lg font-bold font-mono text-[var(--text-primary)]">
                   ${b.dollars.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </div>
-                <div className="text-xs text-slate-400 mt-1">
+                <div className="text-xs text-[var(--text-secondary)] mt-1">
                   {selectedAgingBucket === b.id ? 'Filtered (click to clear)' : 'Click to filter'}
                 </div>
               </div>
@@ -600,7 +600,7 @@ export default function PatientBalancesView() {
                       <span className="font-semibold text-sky">{item.balanceControlNumber}</span>
                     </td>
                     <td style={{ width: '140px' }}>
-                      <div className="font-medium text-slate-200">{item.patientName}</div>
+                      <div className="font-medium text-[var(--text-primary)]">{item.patientName}</div>
                       <div className="text-xs font-mono text-slate-500">{item.patientMrn}</div>
                     </td>
                     <td style={{ width: '130px' }}>
@@ -609,7 +609,7 @@ export default function PatientBalancesView() {
                       </span>
                     </td>
                     <td style={{ width: '130px' }}>
-                      <span className="text-xs text-slate-300">{item.statementDate || 'Unbilled'}</span>
+                      <span className="text-xs text-[var(--text-secondary)]">{item.statementDate || 'Unbilled'}</span>
                     </td>
                     <td style={{ width: '110px' }} className="text-center font-mono font-bold">
                       {item.agingDays} days
@@ -644,10 +644,10 @@ export default function PatientBalancesView() {
       {activeTab === 'plans' && (
         <div className="patient-balances-content-section">
           <div className="patient-balances-toolbar">
-            <div className="text-sm font-semibold text-slate-300">
+            <div className="text-sm font-semibold text-[var(--text-secondary)]">
               Active Patient Installment Payment Plans
             </div>
-            <div className="text-xs text-slate-400">
+            <div className="text-xs text-[var(--text-secondary)]">
               Structured recurring monthly terms with auto-debit monitoring
             </div>
           </div>
@@ -679,15 +679,15 @@ export default function PatientBalancesView() {
                     <tr key={plan.id} className="patient-balances-row">
                       <td style={{ width: '140px' }}>
                         <div className="font-semibold text-sky">{plan.balanceControlNumber}</div>
-                        <span className="status-pill bg-emerald-950/40 text-emerald-400 border-emerald-800">
+                        <span className="status-pill bg-emerald-950/40 text-emerald-600 border-emerald-800">
                           Auto-Debit Active
                         </span>
                       </td>
                       <td style={{ width: '150px' }}>
-                        <div className="font-medium text-slate-200">{plan.patientName}</div>
-                        <div className="text-xs text-slate-400">{plan.guarantorName}</div>
+                        <div className="font-medium text-[var(--text-primary)]">{plan.patientName}</div>
+                        <div className="text-xs text-[var(--text-secondary)]">{plan.guarantorName}</div>
                       </td>
-                      <td style={{ width: '130px' }} className="text-right font-mono font-bold text-slate-200">
+                      <td style={{ width: '130px' }} className="text-right font-mono font-bold text-[var(--text-primary)]">
                         ${plan.originalBalanceAmount.toFixed(2)}
                       </td>
                       <td style={{ width: '120px' }} className="text-right font-mono font-bold text-emerald">
@@ -703,7 +703,7 @@ export default function PatientBalancesView() {
                         ${plan.currentBalanceAmount.toFixed(2)}
                       </td>
                       <td style={{ width: '100px' }} className="text-center">
-                        <span className="status-pill bg-emerald-950/40 text-emerald-400 border-emerald-800">
+                        <span className="status-pill bg-emerald-950/40 text-emerald-600 border-emerald-800">
                           COMPLIANT
                         </span>
                       </td>
@@ -720,10 +720,10 @@ export default function PatientBalancesView() {
       {activeTab === 'collections' && (
         <div className="patient-balances-content-section">
           <div className="patient-balances-toolbar">
-            <div className="text-sm font-semibold text-slate-300">
+            <div className="text-sm font-semibold text-[var(--text-secondary)]">
               Delinquent Accounts & Third-Party Collections Queue
             </div>
-            <div className="text-xs text-slate-400">
+            <div className="text-xs text-[var(--text-secondary)]">
               Accounts exceeding 60 days past due or queued for bad debt authorization
             </div>
           </div>
@@ -758,7 +758,7 @@ export default function PatientBalancesView() {
                         <div className="text-xs text-slate-500">{c.claimNumber}</div>
                       </td>
                       <td style={{ width: '150px' }}>
-                        <div className="font-medium text-slate-200">{c.patientName}</div>
+                        <div className="font-medium text-[var(--text-primary)]">{c.patientName}</div>
                         <div className="text-xs font-mono text-slate-500">{c.patientMrn}</div>
                       </td>
                       <td style={{ width: '120px' }}>
@@ -778,7 +778,7 @@ export default function PatientBalancesView() {
                         </span>
                       </td>
                       <td style={{ width: '150px' }}>
-                        <div className="text-xs text-slate-300 truncate" title={c.notes}>
+                        <div className="text-xs text-[var(--text-secondary)] truncate" title={c.notes}>
                           {c.notes || 'No collection notes recorded.'}
                         </div>
                       </td>
@@ -902,15 +902,15 @@ export default function PatientBalancesView() {
                   </select>
                 </div>
 
-                <div style={{ background: '#111c30', border: '1px solid rgba(255, 255, 255, 0.08)', borderRadius: '8px', padding: '12px' }}>
+                <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-card)', borderRadius: '8px', padding: '12px' }}>
                   <div className="flex justify-between items-center text-xs mb-1">
-                    <span className="text-slate-400">Discount Amount:</span>
+                    <span className="text-[var(--text-secondary)]">Discount Amount:</span>
                     <span className="text-emerald font-mono font-bold">
                       -${calculatePromptPayDiscount(discountModalItem.currentBalanceAmount, discountPct).discountAmount.toFixed(2)}
                     </span>
                   </div>
                   <div className="flex justify-between items-center text-xs">
-                    <span className="text-slate-300 font-semibold">New Settled Amount to Pay:</span>
+                    <span className="text-[var(--text-secondary)] font-semibold">New Settled Amount to Pay:</span>
                     <span className="text-sky font-mono font-bold">
                       ${calculatePromptPayDiscount(discountModalItem.currentBalanceAmount, discountPct).settledAmount.toFixed(2)}
                     </span>
@@ -961,9 +961,9 @@ export default function PatientBalancesView() {
                   </select>
                 </div>
 
-                <div style={{ background: '#111c30', border: '1px solid rgba(255, 255, 255, 0.08)', borderRadius: '8px', padding: '12px' }}>
+                <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-card)', borderRadius: '8px', padding: '12px' }}>
                   <div className="flex justify-between items-center text-xs">
-                    <span className="text-slate-300 font-semibold">Monthly Installment Amount:</span>
+                    <span className="text-[var(--text-secondary)] font-semibold">Monthly Installment Amount:</span>
                     <span className="text-emerald font-mono font-bold text-sm">
                       ${(planModalItem.currentBalanceAmount / (parseInt(planTermsMonths) || 6)).toFixed(2)} / month
                     </span>

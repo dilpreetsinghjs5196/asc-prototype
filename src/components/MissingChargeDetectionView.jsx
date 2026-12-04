@@ -177,8 +177,8 @@ export default function MissingChargeDetectionView() {
           top: '1.5rem',
           right: '1.5rem',
           zIndex: 10000,
-          backgroundColor: '#0f172a',
-          color: '#38bdf8',
+          backgroundColor: 'var(--bg-main)',
+          color: '#0284c7',
           border: '1px solid #0284c7',
           padding: '0.85rem 1.25rem',
           borderRadius: '0.5rem',
@@ -189,7 +189,7 @@ export default function MissingChargeDetectionView() {
           fontSize: '0.85rem',
           fontWeight: 600
         }}>
-          <CheckCircle2 size={18} className="text-emerald-400" />
+          <CheckCircle2 size={18} className="text-emerald-600" />
           <span>{toastMessage}</span>
         </div>
       )}
@@ -233,7 +233,7 @@ export default function MissingChargeDetectionView() {
         <div className="missing-charge-kpi-card kpi-amber">
           <div className="missing-charge-kpi-header">
             <span>Missing Charge Alerts</span>
-            <AlertTriangle size={16} className="text-amber-400" />
+            <AlertTriangle size={16} className="text-amber-600" />
           </div>
           <div className="missing-charge-kpi-value">{summaryMetrics.totalAlerts}</div>
           <div className="missing-charge-kpi-subtext">Active algorithmic triggers</div>
@@ -242,7 +242,7 @@ export default function MissingChargeDetectionView() {
         <div className="missing-charge-kpi-card kpi-rose">
           <div className="missing-charge-kpi-header">
             <span>Potential Lost Charges</span>
-            <DollarSign size={16} className="text-rose-400" />
+            <DollarSign size={16} className="text-rose-600" />
           </div>
           <div className="missing-charge-kpi-value">
             ${summaryMetrics.totalLostCharges.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
@@ -253,7 +253,7 @@ export default function MissingChargeDetectionView() {
         <div className="missing-charge-kpi-card kpi-emerald">
           <div className="missing-charge-kpi-header">
             <span>Est. Net Recoverable Cash</span>
-            <Activity size={16} className="text-emerald-400" />
+            <Activity size={16} className="text-emerald-600" />
           </div>
           <div className="missing-charge-kpi-value">
             ${summaryMetrics.estimatedNetRecovery.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
@@ -264,7 +264,7 @@ export default function MissingChargeDetectionView() {
         <div className="missing-charge-kpi-card kpi-sky">
           <div className="missing-charge-kpi-header">
             <span>Confirmed Pipeline</span>
-            <CheckCircle2 size={16} className="text-sky-400" />
+            <CheckCircle2 size={16} className="text-sky-600" />
           </div>
           <div className="missing-charge-kpi-value">
             ${summaryMetrics.confirmedPipeline.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
@@ -333,7 +333,7 @@ export default function MissingChargeDetectionView() {
             {/* Filter Toolbar */}
             <div className="missing-charge-filter-toolbar">
               <div className="missing-charge-search-box">
-                <Search size={15} className="text-slate-400" />
+                <Search size={15} className="text-[var(--text-secondary)]" />
                 <input
                   type="text"
                   placeholder="Search alert #, patient, surgeon, CPT/HCPCS code..."
@@ -344,8 +344,8 @@ export default function MissingChargeDetectionView() {
 
               <div className="missing-charge-filter-group">
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                  <Filter size={13} className="text-slate-400" />
-                  <span style={{ fontSize: '0.75rem', color: '#94a3b8', textTransform: 'uppercase' }}>Category:</span>
+                  <Filter size={13} className="text-[var(--text-secondary)]" />
+                  <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Category:</span>
                 </div>
                 <select
                   className="missing-charge-filter-select"
@@ -359,7 +359,7 @@ export default function MissingChargeDetectionView() {
                 </select>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', marginLeft: '0.5rem' }}>
-                  <span style={{ fontSize: '0.75rem', color: '#94a3b8', textTransform: 'uppercase' }}>Status:</span>
+                  <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Status:</span>
                 </div>
                 <select
                   className="missing-charge-filter-select"
@@ -394,7 +394,7 @@ export default function MissingChargeDetectionView() {
                 <tbody>
                   {filteredCharges.length === 0 ? (
                     <tr>
-                      <td colSpan={10} style={{ textAlign: 'center', padding: '3rem', color: '#94a3b8' }}>
+                      <td colSpan={10} style={{ textAlign: 'center', padding: '3rem', color: 'var(--text-secondary)' }}>
                         No missing charge alerts match the current filter criteria.
                       </td>
                     </tr>
@@ -414,7 +414,7 @@ export default function MissingChargeDetectionView() {
                               {c.priority_score.toFixed(1)}
                             </span>
                           </td>
-                          <td style={{ fontWeight: 600, color: '#f8fafc' }}>
+                          <td style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
                             {c.charge_alert_number}
                           </td>
                           <td>
@@ -423,17 +423,17 @@ export default function MissingChargeDetectionView() {
                               fontWeight: 600,
                               padding: '0.2rem 0.5rem',
                               borderRadius: '0.35rem',
-                              backgroundColor: '#1e293b',
-                              color: '#cbd5e1',
-                              border: '1px solid #334155'
+                              backgroundColor: 'var(--bg-subtab)',
+                              color: 'var(--text-secondary)',
+                              border: '1px solid var(--border-card)'
                             }}>
                               {catInfo.label}
                             </span>
                           </td>
                           <td>
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
-                              <span style={{ fontWeight: 700, color: '#38bdf8' }}>{c.item_code}</span>
-                              <span style={{ fontSize: '0.75rem', color: '#94a3b8', maxWidth: '280px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={c.item_description}>
+                              <span style={{ fontWeight: 700, color: '#0284c7' }}>{c.item_code}</span>
+                              <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', maxWidth: '280px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={c.item_description}>
                                 {c.item_description}
                               </span>
                             </div>
@@ -447,7 +447,7 @@ export default function MissingChargeDetectionView() {
                           <td>
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
                               <span style={{ fontWeight: 600 }}>{c.surgeon_name}</span>
-                              <span style={{ fontSize: '0.725rem', color: '#94a3b8' }}>{c.procedure_name}</span>
+                              <span style={{ fontSize: '0.725rem', color: 'var(--text-secondary)' }}>{c.procedure_name}</span>
                             </div>
                           </td>
                           <td style={{ fontWeight: 600, color: '#f43f5e' }}>
@@ -464,14 +464,14 @@ export default function MissingChargeDetectionView() {
                               borderRadius: '9999px',
                               backgroundColor: statInfo.colorToken === 'emerald' ? 'rgba(16, 185, 129, 0.2)' :
                                 statInfo.colorToken === 'amber' ? 'rgba(245, 158, 11, 0.2)' :
-                                statInfo.colorToken === 'sky' ? 'rgba(14, 165, 233, 0.2)' : 'rgba(51, 65, 85, 0.5)',
-                              color: statInfo.colorToken === 'emerald' ? '#34d399' :
-                                statInfo.colorToken === 'amber' ? '#fbbf24' :
-                                statInfo.colorToken === 'sky' ? '#38bdf8' : '#94a3b8',
+                                statInfo.colorToken === 'sky' ? 'rgba(14, 165, 233, 0.2)' : 'var(--bg-subtab)',
+                              color: statInfo.colorToken === 'emerald' ? '#059669' :
+                                statInfo.colorToken === 'amber' ? '#d97706' :
+                                statInfo.colorToken === 'sky' ? '#0284c7' : 'var(--text-secondary)',
                               border: '1px solid ' + (
                                 statInfo.colorToken === 'emerald' ? 'rgba(16, 185, 129, 0.4)' :
                                 statInfo.colorToken === 'amber' ? 'rgba(245, 158, 11, 0.4)' :
-                                statInfo.colorToken === 'sky' ? 'rgba(14, 165, 233, 0.4)' : 'rgba(51, 65, 85, 0.8)'
+                                statInfo.colorToken === 'sky' ? 'rgba(14, 165, 233, 0.4)' : 'var(--bg-subtab)'
                               )
                             }}>
                               {statInfo.label}
@@ -494,7 +494,7 @@ export default function MissingChargeDetectionView() {
                                     className="btn-missing-charge-action"
                                     onClick={() => handleOpenModal(c, 'amend')}
                                     title="Create replacement 837 claim (frequency code 7)"
-                                    style={{ borderColor: '#0ea5e9', color: '#38bdf8' }}
+                                    style={{ borderColor: '#0ea5e9', color: '#0284c7' }}
                                   >
                                     Amend
                                   </button>
@@ -503,7 +503,7 @@ export default function MissingChargeDetectionView() {
                                     className="btn-missing-charge-action"
                                     onClick={() => handleOpenModal(c, 'dismiss')}
                                     title="Dismiss as non-billable or bundled"
-                                    style={{ color: '#94a3b8' }}
+                                    style={{ color: 'var(--text-secondary)' }}
                                   >
                                     Dismiss
                                   </button>
@@ -545,20 +545,20 @@ export default function MissingChargeDetectionView() {
                       textTransform: 'uppercase',
                       padding: '0.2rem 0.5rem',
                       borderRadius: '0.35rem',
-                      backgroundColor: '#1e293b',
-                      color: '#38bdf8'
+                      backgroundColor: 'var(--bg-subtab)',
+                      color: '#0284c7'
                     }}>
                       {cat.id}
                     </span>
-                    <span style={{ fontSize: '0.75rem', color: '#94a3b8' }}>
+                    <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
                       {cat.count} alerts
                     </span>
                   </div>
                   <h3 className="charge-category-title">{cat.label}</h3>
-                  <p style={{ fontSize: '0.775rem', color: '#94a3b8', margin: 0, minHeight: '36px' }}>
+                  <p style={{ fontSize: '0.775rem', color: 'var(--text-secondary)', margin: 0, minHeight: '36px' }}>
                     {info ? info.description : ''}
                   </p>
-                  <div style={{ marginTop: '0.75rem', paddingTop: '0.75rem', borderTop: '1px solid #1e293b', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
+                  <div style={{ marginTop: '0.75rem', paddingTop: '0.75rem', borderTop: '1px solid var(--border-card)', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
                     <div>
                       <div style={{ fontSize: '0.7rem', color: '#64748b', textTransform: 'uppercase' }}>Omitted Gross</div>
                       <div style={{ fontSize: '1rem', fontWeight: 700, color: '#f43f5e' }}>
@@ -582,10 +582,10 @@ export default function MissingChargeDetectionView() {
         {activeTab === 'evidence' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h2 style={{ fontSize: '1rem', fontWeight: 700, color: '#ffffff', margin: 0 }}>
+              <h2 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
                 Intraoperative Documentation Cross-Audits
               </h2>
-              <span style={{ fontSize: '0.8rem', color: '#94a3b8' }}>
+              <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
                 Reconciling Dictations, Nursing Sheets & MAR Pharmacy Records
               </span>
             </div>
@@ -595,8 +595,8 @@ export default function MissingChargeDetectionView() {
                 <div
                   key={c.id}
                   style={{
-                    backgroundColor: '#0b1120',
-                    border: '1px solid #1e293b',
+                    backgroundColor: 'var(--bg-main)',
+                    border: '1px solid var(--border-card)',
                     borderRadius: '0.65rem',
                     padding: '1.25rem',
                     display: 'flex',
@@ -606,15 +606,15 @@ export default function MissingChargeDetectionView() {
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                      <span style={{ fontWeight: 700, color: '#f8fafc', fontSize: '0.9rem' }}>
+                      <span style={{ fontWeight: 700, color: 'var(--text-primary)', fontSize: '0.9rem' }}>
                         {c.charge_alert_number}
                       </span>
                       <span style={{
                         fontSize: '0.7rem',
                         padding: '0.15rem 0.45rem',
                         borderRadius: '0.25rem',
-                        backgroundColor: '#1e293b',
-                        color: '#38bdf8'
+                        backgroundColor: 'var(--bg-subtab)',
+                        color: '#0284c7'
                       }}>
                         {c.item_code}
                       </span>
@@ -624,7 +624,7 @@ export default function MissingChargeDetectionView() {
                     </span>
                   </div>
 
-                  <div style={{ fontSize: '0.8rem', color: '#cbd5e1' }}>
+                  <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
                     <strong>Encounter:</strong> {c.patient_name} • {c.procedure_name} ({c.date_of_service})
                   </div>
 
@@ -638,7 +638,7 @@ export default function MissingChargeDetectionView() {
                   </div>
 
                   {c.resolution_notes && (
-                    <div style={{ fontSize: '0.75rem', color: '#94a3b8', fontStyle: 'italic', borderTop: '1px solid #1e293b', paddingTop: '0.5rem' }}>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontStyle: 'italic', borderTop: '1px solid var(--border-card)', paddingTop: '0.5rem' }}>
                       <strong>Audit Trail:</strong> {c.resolution_notes}
                     </div>
                   )}
@@ -652,10 +652,10 @@ export default function MissingChargeDetectionView() {
         {activeTab === 'scorecards' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h2 style={{ fontSize: '1rem', fontWeight: 700, color: '#ffffff', margin: 0 }}>
+              <h2 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
                 Surgeon Charge Accuracy & Omission Scorecard
               </h2>
-              <span style={{ fontSize: '0.8rem', color: '#94a3b8' }}>
+              <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
                 Documentation and charge-capture variance by surgical provider
               </span>
             </div>
@@ -676,14 +676,14 @@ export default function MissingChargeDetectionView() {
                 <tbody>
                   {surgeonScorecards.map(s => (
                     <tr key={s.name}>
-                      <td style={{ fontWeight: 700, color: '#ffffff' }}>{s.name}</td>
+                      <td style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{s.name}</td>
                       <td>
                         <span style={{
                           fontSize: '0.725rem',
                           padding: '0.15rem 0.5rem',
                           borderRadius: '0.35rem',
-                          backgroundColor: '#1e293b',
-                          color: '#cbd5e1'
+                          backgroundColor: 'var(--bg-subtab)',
+                          color: 'var(--text-secondary)'
                         }}>
                           {s.specialty}
                         </span>
@@ -711,7 +711,7 @@ export default function MissingChargeDetectionView() {
                           padding: '0.2rem 0.5rem',
                           borderRadius: '9999px',
                           backgroundColor: s.count >= 2 ? 'rgba(244, 63, 94, 0.2)' : 'rgba(16, 185, 129, 0.2)',
-                          color: s.count >= 2 ? '#f43f5e' : '#34d399',
+                          color: s.count >= 2 ? '#f43f5e' : '#059669',
                           border: '1px solid ' + (s.count >= 2 ? 'rgba(244, 63, 94, 0.4)' : 'rgba(16, 185, 129, 0.4)')
                         }}>
                           {s.count >= 2 ? 'Target for CDI Education' : 'Low Omission Rate'}
@@ -749,8 +749,8 @@ export default function MissingChargeDetectionView() {
               <div className="missing-charge-modal-body">
                 {/* Summary of alert */}
                 <div style={{
-                  backgroundColor: '#0b1120',
-                  border: '1px solid #1e293b',
+                  backgroundColor: 'var(--bg-main)',
+                  border: '1px solid var(--border-card)',
                   borderRadius: '0.5rem',
                   padding: '0.85rem 1rem',
                   display: 'flex',
@@ -759,12 +759,12 @@ export default function MissingChargeDetectionView() {
                   fontSize: '0.8rem'
                 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span style={{ color: '#94a3b8' }}>Patient: <strong>{selectedCharge.patient_name}</strong></span>
-                    <span style={{ color: '#94a3b8' }}>DOS: <strong>{selectedCharge.date_of_service}</strong></span>
+                    <span style={{ color: 'var(--text-secondary)' }}>Patient: <strong>{selectedCharge.patient_name}</strong></span>
+                    <span style={{ color: 'var(--text-secondary)' }}>DOS: <strong>{selectedCharge.date_of_service}</strong></span>
                   </div>
                   <div>
-                    <span style={{ color: '#94a3b8' }}>Omitted Item: </span>
-                    <strong style={{ color: '#38bdf8' }}>{selectedCharge.item_code}</strong> - {selectedCharge.item_description}
+                    <span style={{ color: 'var(--text-secondary)' }}>Omitted Item: </span>
+                    <strong style={{ color: '#0284c7' }}>{selectedCharge.item_code}</strong> - {selectedCharge.item_description}
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.25rem' }}>
                     <span style={{ color: '#f43f5e' }}>Omitted Fee: ${selectedCharge.estimated_lost_charge.toFixed(2)}</span>

@@ -162,8 +162,8 @@ export default function CarcRarcModelView() {
     <div
       className="carc-rarc-container"
       style={{
-        backgroundColor: '#0b1120',
-        color: '#f8fafc',
+        backgroundColor: 'var(--bg-main)',
+        color: 'var(--text-primary)',
         minHeight: 'calc(100vh - 70px)',
         borderRadius: '12px',
         padding: '16px 24px 40px 24px',
@@ -174,10 +174,10 @@ export default function CarcRarcModelView() {
       <div
         className="carc-topbar"
         style={{
-          backgroundColor: '#0f172a',
+          backgroundColor: 'var(--bg-main)',
           padding: '16px 20px',
           borderRadius: '12px',
-          border: '1px solid rgba(255, 255, 255, 0.08)',
+          border: '1px solid var(--border-card)',
           marginBottom: '16px',
           boxShadow: '0 4px 12px rgba(0, 0, 0, 0.25)'
         }}
@@ -190,7 +190,7 @@ export default function CarcRarcModelView() {
             <h1
               className="carc-title"
               style={{
-                color: '#ffffff',
+                color: 'var(--text-primary)',
                 fontSize: '20px',
                 fontWeight: 700,
                 margin: '0 0 4px 0',
@@ -204,7 +204,7 @@ export default function CarcRarcModelView() {
             <p
               className="carc-subtitle"
               style={{
-                color: '#94a3b8',
+                color: 'var(--text-secondary)',
                 fontSize: '13px',
                 margin: 0,
                 display: 'block'
@@ -269,10 +269,10 @@ export default function CarcRarcModelView() {
       <div
         className="carc-tabs-header"
         style={{
-          backgroundColor: '#0f172a',
+          backgroundColor: 'var(--bg-main)',
           padding: '4px 8px',
           borderRadius: '8px',
-          border: '1px solid rgba(255, 255, 255, 0.08)',
+          border: '1px solid var(--border-card)',
           marginBottom: '16px'
         }}
       >
@@ -366,7 +366,7 @@ export default function CarcRarcModelView() {
                     <td colSpan="9" className="empty-cell">
                       <CheckCircle2 size={32} className="text-emerald mb-2" />
                       <div>No active denials matching the selected filters.</div>
-                      <span className="text-xs text-slate-400">All claims are clean or settled.</span>
+                      <span className="text-xs text-[var(--text-secondary)]">All claims are clean or settled.</span>
                     </td>
                   </tr>
                 ) : (
@@ -374,16 +374,16 @@ export default function CarcRarcModelView() {
                     <tr key={item.id} className="carc-row">
                       <td style={{ width: '130px' }}>
                         <div className="font-semibold text-sky">{item.claimNumber}</div>
-                        <div className="text-xs text-slate-300">{item.patientName}</div>
+                        <div className="text-xs text-[var(--text-secondary)]">{item.patientName}</div>
                         <div className="text-xs text-slate-500 font-mono">{item.patientMrn}</div>
                       </td>
                       <td style={{ width: '130px' }}>
-                        <div className="font-medium text-slate-200">{item.payerName}</div>
-                        <div className="text-xs text-slate-400">{item.dateOfService}</div>
+                        <div className="font-medium text-[var(--text-primary)]">{item.payerName}</div>
+                        <div className="text-xs text-[var(--text-secondary)]">{item.dateOfService}</div>
                       </td>
                       <td style={{ width: '120px' }}>
                         <div className="flex items-center gap-1">
-                          <span className={`px-1.5 py-0.5 rounded text-xs font-mono font-bold ${CARC_GROUP_CODES[item.groupCode]?.badgeClass || 'bg-slate-800 text-slate-300'}`}>
+                          <span className={`px-1.5 py-0.5 rounded text-xs font-mono font-bold ${CARC_GROUP_CODES[item.groupCode]?.badgeClass || 'bg-[var(--bg-subtab)] text-[var(--text-secondary)]'}`}>
                             {item.groupCode}
                           </span>
                           <span className="font-mono text-amber font-bold">-{item.carcCode}</span>
@@ -396,7 +396,7 @@ export default function CarcRarcModelView() {
                         <span className={`status-pill ${item.rootCauseDetails.badgeClass}`}>
                           {item.rootCauseDetails.label}
                         </span>
-                        <div className="text-xs text-slate-400 mt-1 line-clamp-1" title={item.guidanceText}>
+                        <div className="text-xs text-[var(--text-secondary)] mt-1 line-clamp-1" title={item.guidanceText}>
                           {item.guidanceText}
                         </div>
                       </td>
@@ -409,16 +409,16 @@ export default function CarcRarcModelView() {
                         </span>
                       </td>
                       <td style={{ width: '170px' }}>
-                        <div className="text-xs font-medium text-slate-200">{item.actionDetails.label}</div>
-                        <div className="text-xs text-slate-400">{item.actionDetails.description}</div>
+                        <div className="text-xs font-medium text-[var(--text-primary)]">{item.actionDetails.label}</div>
+                        <div className="text-xs text-[var(--text-secondary)]">{item.actionDetails.description}</div>
                       </td>
                       <td style={{ width: '110px' }} className="text-center">
                         <span className={`status-pill ${
-                          item.status === 'APPEAL_INITIATED' ? 'bg-amber-950/40 text-amber-400 border-amber-800' :
-                          item.status === 'REBILLED' ? 'bg-sky-950/40 text-sky-400 border-sky-800' :
-                          item.status === 'PATIENT_BILLED' ? 'bg-emerald-950/40 text-emerald-400 border-emerald-800' :
-                          item.status === 'WRITTEN_OFF' ? 'bg-slate-800 text-slate-400 border-slate-700' :
-                          'bg-rose-950/40 text-rose-400 border-rose-800'
+                          item.status === 'APPEAL_INITIATED' ? 'bg-amber-950/40 text-amber-600 border-amber-800' :
+                          item.status === 'REBILLED' ? 'bg-sky-950/40 text-sky-600 border-sky-800' :
+                          item.status === 'PATIENT_BILLED' ? 'bg-emerald-950/40 text-emerald-600 border-emerald-800' :
+                          item.status === 'WRITTEN_OFF' ? 'bg-[var(--bg-subtab)] text-[var(--text-secondary)] border-slate-700' :
+                          'bg-rose-950/40 text-rose-600 border-rose-800'
                         }`}>
                           {item.status}
                         </span>
@@ -440,10 +440,10 @@ export default function CarcRarcModelView() {
             </table>
           </div>
           <div className="carc-table-footer">
-            <span className="text-xs text-slate-400">
-              Showing <strong className="text-slate-200">{filteredQueue.length}</strong> actionable claim denials
+            <span className="text-xs text-[var(--text-secondary)]">
+              Showing <strong className="text-[var(--text-primary)]">{filteredQueue.length}</strong> actionable claim denials
             </span>
-            <span className="text-xs text-slate-400">
+            <span className="text-xs text-[var(--text-secondary)]">
               Scroll table vertically to review full queue
             </span>
           </div>
@@ -502,7 +502,7 @@ export default function CarcRarcModelView() {
                     <td colSpan="7" className="empty-cell">
                       <Search size={32} className="text-sky mb-2" />
                       <div>No CARC reason codes found matching "{searchQuery}".</div>
-                      <span className="text-xs text-slate-400">Try selecting "All Group Codes" or clearing the search box.</span>
+                      <span className="text-xs text-[var(--text-secondary)]">Try selecting "All Group Codes" or clearing the search box.</span>
                     </td>
                   </tr>
                 ) : (
@@ -512,18 +512,18 @@ export default function CarcRarcModelView() {
                         <span className="font-mono font-bold text-amber">{c.code}</span>
                       </td>
                       <td style={{ width: '75px' }}>
-                        <span className={`px-2 py-0.5 rounded text-xs font-mono font-semibold ${CARC_GROUP_CODES[c.groupCode]?.badgeClass || 'bg-slate-800 text-slate-300'}`}>
+                        <span className={`px-2 py-0.5 rounded text-xs font-mono font-semibold ${CARC_GROUP_CODES[c.groupCode]?.badgeClass || 'bg-[var(--bg-subtab)] text-[var(--text-secondary)]'}`}>
                           {c.groupCode}
                         </span>
                       </td>
                       <td style={{ width: '200px' }}>
-                        <div className="font-medium text-slate-200">{c.shortDescription}</div>
+                        <div className="font-medium text-[var(--text-primary)]">{c.shortDescription}</div>
                       </td>
                       <td style={{ width: '280px' }}>
-                        <div className="text-xs text-slate-400">{c.formalTitle}</div>
+                        <div className="text-xs text-[var(--text-secondary)]">{c.formalTitle}</div>
                       </td>
                       <td style={{ width: '130px' }}>
-                        <span className="status-pill bg-slate-800 text-slate-300 border-slate-700">
+                        <span className="status-pill bg-[var(--bg-subtab)] text-[var(--text-secondary)] border-slate-700">
                           {c.category}
                         </span>
                       </td>
@@ -533,7 +533,7 @@ export default function CarcRarcModelView() {
                         </span>
                       </td>
                       <td style={{ width: '160px' }}>
-                        <span className={`status-pill ${ACTION_WORKFLOWS[c.defaultAction]?.badgeClass || 'bg-slate-800 text-slate-300'}`}>
+                        <span className={`status-pill ${ACTION_WORKFLOWS[c.defaultAction]?.badgeClass || 'bg-[var(--bg-subtab)] text-[var(--text-secondary)]'}`}>
                           {ACTION_WORKFLOWS[c.defaultAction]?.label || c.defaultAction}
                         </span>
                       </td>
@@ -544,8 +544,8 @@ export default function CarcRarcModelView() {
             </table>
           </div>
           <div className="carc-table-footer">
-            <span className="text-xs text-slate-400">
-              Showing <strong className="text-slate-200">{carcList.length}</strong> of <strong className="text-slate-200">{Object.keys(CARC_CATALOG).length}</strong> official ASC CARC reason codes
+            <span className="text-xs text-[var(--text-secondary)]">
+              Showing <strong className="text-[var(--text-primary)]">{carcList.length}</strong> of <strong className="text-[var(--text-primary)]">{Object.keys(CARC_CATALOG).length}</strong> official ASC CARC reason codes
             </span>
             <span className="text-xs text-sky font-medium">
               ↓ Scroll table vertically or use filters above to review all {carcList.length} codes
@@ -558,7 +558,7 @@ export default function CarcRarcModelView() {
       {activeTab === 'rarc_master' && (
         <div className="carc-content-section">
           <div className="carc-toolbar">
-            <div className="text-sm font-semibold text-slate-300">
+            <div className="text-sm font-semibold text-[var(--text-secondary)]">
               Official Remittance Advice Remark Codes (RARC) Master Catalog
             </div>
             <div className="search-box-wrap">
@@ -589,7 +589,7 @@ export default function CarcRarcModelView() {
                     <td colSpan="4" className="empty-cell">
                       <Search size={32} className="text-sky mb-2" />
                       <div>No RARC remark codes found matching "{searchQuery}".</div>
-                      <span className="text-xs text-slate-400">Try adjusting your search query.</span>
+                      <span className="text-xs text-[var(--text-secondary)]">Try adjusting your search query.</span>
                     </td>
                   </tr>
                 ) : (
@@ -599,15 +599,15 @@ export default function CarcRarcModelView() {
                         <span className="font-mono font-bold text-sky">{r.code}</span>
                       </td>
                       <td style={{ width: '140px' }}>
-                        <span className={`status-pill ${r.codeType === 'SUPPLEMENTAL' ? 'bg-sky-950/40 text-sky-400 border-sky-800' : 'bg-slate-800 text-slate-300 border-slate-700'}`}>
+                        <span className={`status-pill ${r.codeType === 'SUPPLEMENTAL' ? 'bg-sky-950/40 text-sky-600 border-sky-800' : 'bg-[var(--bg-subtab)] text-[var(--text-secondary)] border-slate-700'}`}>
                           {r.codeType}
                         </span>
                       </td>
                       <td style={{ width: '260px' }}>
-                        <div className="font-medium text-slate-200">{r.shortDescription}</div>
+                        <div className="font-medium text-[var(--text-primary)]">{r.shortDescription}</div>
                       </td>
                       <td style={{ width: '450px' }}>
-                        <div className="text-xs text-slate-300">{r.fullText}</div>
+                        <div className="text-xs text-[var(--text-secondary)]">{r.fullText}</div>
                       </td>
                     </tr>
                   ))
@@ -616,8 +616,8 @@ export default function CarcRarcModelView() {
             </table>
           </div>
           <div className="carc-table-footer">
-            <span className="text-xs text-slate-400">
-              Showing <strong className="text-slate-200">{rarcList.length}</strong> of <strong className="text-slate-200">{Object.keys(RARC_CATALOG).length}</strong> official ASC RARC remark codes
+            <span className="text-xs text-[var(--text-secondary)]">
+              Showing <strong className="text-[var(--text-primary)]">{rarcList.length}</strong> of <strong className="text-[var(--text-primary)]">{Object.keys(RARC_CATALOG).length}</strong> official ASC RARC remark codes
             </span>
             <span className="text-xs text-sky font-medium">
               Scroll table vertically to view all codes ↓
@@ -736,7 +736,7 @@ export default function CarcRarcModelView() {
                 <div className="diag-kpi">
                   <span className="diag-label">Priority Level</span>
                   <div className="mt-1">
-                    <span className={`status-pill ${simulationResult.priorityLevel === 'CRITICAL' || simulationResult.priorityLevel === 'HIGH' ? 'bg-rose-950/40 text-rose-400 border-rose-800' : 'bg-slate-800 text-slate-300'}`}>
+                    <span className={`status-pill ${simulationResult.priorityLevel === 'CRITICAL' || simulationResult.priorityLevel === 'HIGH' ? 'bg-rose-950/40 text-rose-600 border-rose-800' : 'bg-[var(--bg-subtab)] text-[var(--text-secondary)]'}`}>
                       {simulationResult.priorityLevel}
                     </span>
                   </div>
@@ -791,15 +791,15 @@ export default function CarcRarcModelView() {
             <div className="modal-body">
               <div className="modal-claim-banner">
                 <div>
-                  <span className="text-xs text-slate-400 uppercase">Target Claim</span>
+                  <span className="text-xs text-[var(--text-secondary)] uppercase">Target Claim</span>
                   <div className="font-semibold text-sky">{actionModalItem.claimNumber}</div>
                 </div>
                 <div>
-                  <span className="text-xs text-slate-400 uppercase">Patient</span>
-                  <div className="font-medium text-slate-200">{actionModalItem.patientName}</div>
+                  <span className="text-xs text-[var(--text-secondary)] uppercase">Patient</span>
+                  <div className="font-medium text-[var(--text-primary)]">{actionModalItem.patientName}</div>
                 </div>
                 <div>
-                  <span className="text-xs text-slate-400 uppercase">Denied Amount</span>
+                  <span className="text-xs text-[var(--text-secondary)] uppercase">Denied Amount</span>
                   <div className="font-bold font-mono text-rose">${actionModalItem.amount.toFixed(2)}</div>
                 </div>
               </div>

@@ -237,7 +237,7 @@ export default function Edi835RemittanceView() {
         <div className="edi835-kpi-card edi835-highlight-card">
           <div className="edi835-kpi-header">
             <span className="edi835-kpi-label">Total Remittance Deposited</span>
-            <DollarSign size={16} style={{ color: '#38bdf8' }} />
+            <DollarSign size={16} style={{ color: '#0284c7' }} />
           </div>
           <div className="edi835-kpi-value-row">
             <span className="edi835-kpi-value">${kpis.totalRemittanceAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
@@ -251,7 +251,7 @@ export default function Edi835RemittanceView() {
             <CheckCircle2 size={16} style={{ color: '#10b981' }} />
           </div>
           <div className="edi835-kpi-value-row">
-            <span className="edi835-kpi-value" style={{ color: '#34d399' }}>{kpis.autoPostMatchRatePct}%</span>
+            <span className="edi835-kpi-value" style={{ color: '#059669' }}>{kpis.autoPostMatchRatePct}%</span>
           </div>
           <div className="edi835-kpi-footnote">Exact Patient Control # reassociation</div>
         </div>
@@ -259,10 +259,10 @@ export default function Edi835RemittanceView() {
         <div className="edi835-kpi-card edi835-highlight-card">
           <div className="edi835-kpi-header">
             <span className="edi835-kpi-label">Adjudicated Claims</span>
-            <FileCheck2 size={16} style={{ color: '#38bdf8' }} />
+            <FileCheck2 size={16} style={{ color: '#0284c7' }} />
           </div>
           <div className="edi835-kpi-value-row">
-            <span className="edi835-kpi-value" style={{ color: '#38bdf8' }}>{kpis.totalClaimsAdjudicated}</span>
+            <span className="edi835-kpi-value" style={{ color: '#0284c7' }}>{kpis.totalClaimsAdjudicated}</span>
           </div>
           <div className="edi835-kpi-footnote">CLP Claim-level payments processed</div>
         </div>
@@ -270,10 +270,10 @@ export default function Edi835RemittanceView() {
         <div className="edi835-kpi-card edi835-warning-card">
           <div className="edi835-kpi-header">
             <span className="edi835-kpi-label">Open Remittance Exceptions</span>
-            <AlertTriangle size={16} style={{ color: '#fbbf24' }} />
+            <AlertTriangle size={16} style={{ color: '#d97706' }} />
           </div>
           <div className="edi835-kpi-value-row">
-            <span className="edi835-kpi-value" style={{ color: '#fbbf24' }}>{kpis.openExceptionsCount}</span>
+            <span className="edi835-kpi-value" style={{ color: '#d97706' }}>{kpis.openExceptionsCount}</span>
           </div>
           <div className="edi835-kpi-footnote">${kpis.unappliedAtRiskAmount.toLocaleString()} unapplied cash</div>
         </div>
@@ -382,7 +382,7 @@ export default function Edi835RemittanceView() {
 
         <div className="edi835-toolbar-right">
           <span className="edi835-results-badge">
-            Showing <strong style={{ color: '#34d399' }}>{
+            Showing <strong style={{ color: '#059669' }}>{
               activeTab === 'batches' ? filteredBatches.length :
               activeTab === 'claims' ? filteredClaims.length :
               activeTab === 'lines' ? filteredLines.length :
@@ -413,7 +413,7 @@ export default function Edi835RemittanceView() {
             <tbody>
               {filteredBatches.length === 0 ? (
                 <tr>
-                  <td colSpan={10} style={{ textAlign: 'center', padding: '36px', color: '#94a3b8' }}>
+                  <td colSpan={10} style={{ textAlign: 'center', padding: '36px', color: 'var(--text-secondary)' }}>
                     No remittance batches match active filter criteria.
                   </td>
                 </tr>
@@ -423,26 +423,26 @@ export default function Edi835RemittanceView() {
                   return (
                     <tr key={b.id}>
                       <td>
-                        <div style={{ fontWeight: 600, color: '#38bdf8', fontFamily: 'monospace' }}>{b.batchNumber}</div>
+                        <div style={{ fontWeight: 600, color: '#0284c7', fontFamily: 'monospace' }}>{b.batchNumber}</div>
                         <div style={{ fontSize: '11px', color: '#64748b' }}>{new Date(b.ingestedAt).toLocaleString()}</div>
                       </td>
                       <td>
-                        <div style={{ fontWeight: 600, color: '#f8fafc', fontFamily: 'monospace' }}>{b.checkEftTraceNumber}</div>
+                        <div style={{ fontWeight: 600, color: 'var(--text-primary)', fontFamily: 'monospace' }}>{b.checkEftTraceNumber}</div>
                         <div style={{ fontSize: '11px', color: '#64748b' }}>File: {b.fileName}</div>
                       </td>
                       <td style={{ textAlign: 'center' }}>
                         <span className="edi835-badge edi835-badge-sky">{b.paymentMethodCode}</span>
                       </td>
                       <td>
-                        <div style={{ fontSize: '12.5px', color: '#cbd5e1' }}>{b.payerName}</div>
+                        <div style={{ fontSize: '12.5px', color: 'var(--text-secondary)' }}>{b.payerName}</div>
                         <div style={{ fontSize: '11px', color: '#64748b' }}>Payer ID: {b.payerIdentifier || 'N/A'}</div>
                       </td>
                       <td>{b.paymentEffectiveDate}</td>
-                      <td style={{ textAlign: 'right', fontWeight: 600, fontFamily: 'monospace', color: '#34d399' }}>
+                      <td style={{ textAlign: 'right', fontWeight: 600, fontFamily: 'monospace', color: '#059669' }}>
                         ${b.totalPaymentAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                       </td>
                       <td style={{ textAlign: 'center', fontWeight: 600 }}>{b.totalClaimsCount}</td>
-                      <td style={{ textAlign: 'center', fontWeight: 600, color: '#34d399' }}>{b.matchedClaimsCount}</td>
+                      <td style={{ textAlign: 'center', fontWeight: 600, color: '#059669' }}>{b.matchedClaimsCount}</td>
                       <td style={{ textAlign: 'center' }}>
                         <span className={`edi835-badge ${
                           b.status === REMITTANCE_BATCH_STATUSES.BALANCED_POSTED ? 'edi835-badge-emerald' :
@@ -454,7 +454,7 @@ export default function Edi835RemittanceView() {
                       </td>
                       <td style={{ textAlign: 'center' }}>
                         <button onClick={() => setSelectedBatch(b)} className="edi835-inspect-btn">
-                          <Eye size={13} style={{ color: '#38bdf8' }} />
+                          <Eye size={13} style={{ color: '#0284c7' }} />
                           <span>Inspect</span>
                         </button>
                       </td>
@@ -487,7 +487,7 @@ export default function Edi835RemittanceView() {
             <tbody>
               {filteredClaims.length === 0 ? (
                 <tr>
-                  <td colSpan={9} style={{ textAlign: 'center', padding: '36px', color: '#94a3b8' }}>
+                  <td colSpan={9} style={{ textAlign: 'center', padding: '36px', color: 'var(--text-secondary)' }}>
                     No claim payments match the active filter criteria.
                   </td>
                 </tr>
@@ -498,11 +498,11 @@ export default function Edi835RemittanceView() {
                   return (
                     <tr key={c.id}>
                       <td>
-                        <div style={{ fontWeight: 600, color: '#38bdf8', fontFamily: 'monospace' }}>{c.patientControlNumber}</div>
+                        <div style={{ fontWeight: 600, color: '#0284c7', fontFamily: 'monospace' }}>{c.patientControlNumber}</div>
                         <div style={{ fontSize: '11px', color: '#64748b' }}>ICN: {c.payerClaimControlNumber || 'N/A'}</div>
                       </td>
                       <td>
-                        <div style={{ fontWeight: 500, color: '#f8fafc' }}>{c.patientName}</div>
+                        <div style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{c.patientName}</div>
                         <div style={{ fontSize: '11px', color: '#64748b', fontFamily: 'monospace' }}>ID: {c.subscriberMemberId}</div>
                       </td>
                       <td style={{ textAlign: 'center' }}>
@@ -513,10 +513,10 @@ export default function Edi835RemittanceView() {
                       <td style={{ textAlign: 'right', fontWeight: 600, fontFamily: 'monospace' }}>
                         ${c.totalClaimChargeAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                       </td>
-                      <td style={{ textAlign: 'right', fontWeight: 600, fontFamily: 'monospace', color: '#34d399' }}>
+                      <td style={{ textAlign: 'right', fontWeight: 600, fontFamily: 'monospace', color: '#059669' }}>
                         ${c.totalClaimPaidAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                       </td>
-                      <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#fbbf24' }}>
+                      <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#d97706' }}>
                         ${c.contractualAdjustmentAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                       </td>
                       <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>
@@ -529,7 +529,7 @@ export default function Edi835RemittanceView() {
                       </td>
                       <td style={{ textAlign: 'center' }}>
                         <button onClick={() => setSelectedClaim(c)} className="edi835-inspect-btn">
-                          <Eye size={13} style={{ color: '#38bdf8' }} />
+                          <Eye size={13} style={{ color: '#0284c7' }} />
                           <span>Inspect</span>
                         </button>
                       </td>
@@ -562,7 +562,7 @@ export default function Edi835RemittanceView() {
             <tbody>
               {filteredLines.length === 0 ? (
                 <tr>
-                  <td colSpan={9} style={{ textAlign: 'center', padding: '36px', color: '#94a3b8' }}>
+                  <td colSpan={9} style={{ textAlign: 'center', padding: '36px', color: 'var(--text-secondary)' }}>
                     No itemized service line remittances found.
                   </td>
                 </tr>
@@ -571,15 +571,15 @@ export default function Edi835RemittanceView() {
                   const carcMeta = COMMON_CARC_CODES[l.carcCode] || {};
                   return (
                     <tr key={l.id}>
-                      <td style={{ fontWeight: 600, color: '#38bdf8', fontFamily: 'monospace' }}>
+                      <td style={{ fontWeight: 600, color: '#0284c7', fontFamily: 'monospace' }}>
                         {l.claimControlNumber}
                       </td>
                       <td>{l.patientName}</td>
                       <td><span className="edi835-badge edi835-badge-slate">{l.revenueCode || '0490'}</span></td>
                       <td>
-                        <span style={{ fontWeight: 600, color: '#38bdf8' }}>{l.cptCode}</span>
+                        <span style={{ fontWeight: 600, color: '#0284c7' }}>{l.cptCode}</span>
                         {l.modifiers && l.modifiers.length > 0 && (
-                          <span style={{ fontSize: '11px', color: '#94a3b8', marginLeft: '4px' }}>
+                          <span style={{ fontSize: '11px', color: 'var(--text-secondary)', marginLeft: '4px' }}>
                             ({l.modifiers.join(',')})
                           </span>
                         )}
@@ -587,14 +587,14 @@ export default function Edi835RemittanceView() {
                       <td style={{ textAlign: 'right', fontWeight: 600, fontFamily: 'monospace' }}>
                         ${l.lineChargeAmount.toFixed(2)}
                       </td>
-                      <td style={{ textAlign: 'right', fontWeight: 600, fontFamily: 'monospace', color: '#34d399' }}>
+                      <td style={{ textAlign: 'right', fontWeight: 600, fontFamily: 'monospace', color: '#059669' }}>
                         ${l.linePaidAmount.toFixed(2)}
                       </td>
                       <td>
-                        <div style={{ fontWeight: 600, color: '#fbbf24' }}>{l.carcCode}</div>
-                        <div style={{ fontSize: '11px', color: '#94a3b8' }}>{carcMeta.name || 'Contractual Adjustment'}</div>
+                        <div style={{ fontWeight: 600, color: '#d97706' }}>{l.carcCode}</div>
+                        <div style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>{carcMeta.name || 'Contractual Adjustment'}</div>
                       </td>
-                      <td style={{ textAlign: 'right', fontWeight: 600, fontFamily: 'monospace', color: '#fbbf24' }}>
+                      <td style={{ textAlign: 'right', fontWeight: 600, fontFamily: 'monospace', color: '#d97706' }}>
                         ${(l.carcAmount || 0).toFixed(2)}
                       </td>
                       <td style={{ textAlign: 'center' }}>{l.unitsPaid}</td>
@@ -626,7 +626,7 @@ export default function Edi835RemittanceView() {
             <tbody>
               {filteredExceptions.length === 0 ? (
                 <tr>
-                  <td colSpan={8} style={{ textAlign: 'center', padding: '36px', color: '#94a3b8' }}>
+                  <td colSpan={8} style={{ textAlign: 'center', padding: '36px', color: 'var(--text-secondary)' }}>
                     Remittance exceptions queue is clear! All payments balanced and posted.
                   </td>
                 </tr>
@@ -634,12 +634,12 @@ export default function Edi835RemittanceView() {
                 filteredExceptions.map(exc => (
                   <tr key={exc.id}>
                     <td>
-                      <div style={{ fontWeight: 600, color: '#f8fafc', fontFamily: 'monospace' }}>{exc.checkEftTraceNumber}</div>
+                      <div style={{ fontWeight: 600, color: 'var(--text-primary)', fontFamily: 'monospace' }}>{exc.checkEftTraceNumber}</div>
                       <div style={{ fontSize: '11px', color: '#64748b' }}>{exc.batchNumber}</div>
                     </td>
                     <td>
-                      <div style={{ fontWeight: 600, color: '#38bdf8', fontFamily: 'monospace' }}>{exc.patientControlNumber}</div>
-                      <div style={{ fontSize: '12px', color: '#f8fafc' }}>{exc.patientName}</div>
+                      <div style={{ fontWeight: 600, color: '#0284c7', fontFamily: 'monospace' }}>{exc.patientControlNumber}</div>
+                      <div style={{ fontSize: '12px', color: 'var(--text-primary)' }}>{exc.patientName}</div>
                     </td>
                     <td>{exc.payerName}</td>
                     <td>
@@ -648,9 +648,9 @@ export default function Edi835RemittanceView() {
                       </span>
                     </td>
                     <td>
-                      <div style={{ fontSize: '12.5px', color: '#cbd5e1' }}>{exc.errorMessage}</div>
+                      <div style={{ fontSize: '12.5px', color: 'var(--text-secondary)' }}>{exc.errorMessage}</div>
                     </td>
-                    <td style={{ textAlign: 'right', fontWeight: 600, fontFamily: 'monospace', color: '#34d399' }}>
+                    <td style={{ textAlign: 'right', fontWeight: 600, fontFamily: 'monospace', color: '#059669' }}>
                       ${Number(exc.totalClaimPaidAmount || 0).toFixed(2)}
                     </td>
                     <td style={{ textAlign: 'center' }}>
@@ -665,7 +665,7 @@ export default function Edi835RemittanceView() {
                           <span>Remediate</span>
                         </button>
                       ) : (
-                        <span style={{ fontSize: '11px', color: '#34d399' }}>{exc.resolutionAction}</span>
+                        <span style={{ fontSize: '11px', color: '#059669' }}>{exc.resolutionAction}</span>
                       )}
                     </td>
                   </tr>
@@ -695,7 +695,7 @@ export default function Edi835RemittanceView() {
                 <div><strong>Effective Date:</strong> {selectedBatch.paymentEffectiveDate}</div>
                 <div><strong>Status:</strong> {selectedBatch.status}</div>
               </div>
-              <h4 style={{ margin: '18px 0 8px 0', fontSize: '13px', color: '#38bdf8' }}>Raw ANSI X12 835 Envelope Stream:</h4>
+              <h4 style={{ margin: '18px 0 8px 0', fontSize: '13px', color: '#0284c7' }}>Raw ANSI X12 835 Envelope Stream:</h4>
               <pre className="edi835-code-block">{selectedBatch.rawPayloadPreview}</pre>
             </div>
           </div>
@@ -713,26 +713,26 @@ export default function Edi835RemittanceView() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', fontSize: '13px' }}>
               <div><strong>Patient:</strong> {selectedClaim.patientName} | <strong>Member ID:</strong> {selectedClaim.subscriberMemberId}</div>
               <div><strong>Payer ICN / Trace:</strong> {selectedClaim.payerClaimControlNumber || 'N/A'}</div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px', background: '#0b1120', padding: '12px', borderRadius: '8px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px', background: 'var(--bg-main)', padding: '12px', borderRadius: '8px' }}>
                 <div>
-                  <div style={{ fontSize: '11px', color: '#94a3b8' }}>TOTAL CHARGE</div>
+                  <div style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>TOTAL CHARGE</div>
                   <div style={{ fontWeight: 600, fontSize: '15px' }}>${selectedClaim.totalClaimChargeAmount.toFixed(2)}</div>
                 </div>
                 <div>
-                  <div style={{ fontSize: '11px', color: '#94a3b8' }}>PAID AMOUNT</div>
-                  <div style={{ fontWeight: 600, fontSize: '15px', color: '#34d399' }}>${selectedClaim.totalClaimPaidAmount.toFixed(2)}</div>
+                  <div style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>PAID AMOUNT</div>
+                  <div style={{ fontWeight: 600, fontSize: '15px', color: '#059669' }}>${selectedClaim.totalClaimPaidAmount.toFixed(2)}</div>
                 </div>
                 <div>
-                  <div style={{ fontSize: '11px', color: '#94a3b8' }}>CONTRACTUAL (CO)</div>
-                  <div style={{ fontWeight: 600, fontSize: '15px', color: '#fbbf24' }}>${selectedClaim.contractualAdjustmentAmount.toFixed(2)}</div>
+                  <div style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>CONTRACTUAL (CO)</div>
+                  <div style={{ fontWeight: 600, fontSize: '15px', color: '#d97706' }}>${selectedClaim.contractualAdjustmentAmount.toFixed(2)}</div>
                 </div>
                 <div>
-                  <div style={{ fontSize: '11px', color: '#94a3b8' }}>PATIENT SHARE (PR)</div>
+                  <div style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>PATIENT SHARE (PR)</div>
                   <div style={{ fontWeight: 600, fontSize: '15px' }}>${selectedClaim.patientResponsibilityAmount.toFixed(2)}</div>
                 </div>
               </div>
 
-              <h4 style={{ margin: '14px 0 6px 0', fontSize: '13px', color: '#38bdf8' }}>Service Line Adjustments:</h4>
+              <h4 style={{ margin: '14px 0 6px 0', fontSize: '13px', color: '#0284c7' }}>Service Line Adjustments:</h4>
               <div className="table-responsive">
                 <table className="edi835-table">
                   <thead>
@@ -749,11 +749,11 @@ export default function Edi835RemittanceView() {
                     {(selectedClaim.lines || []).map((l, i) => (
                       <tr key={i}>
                         <td>{l.revenueCode}</td>
-                        <td style={{ fontWeight: 600, color: '#38bdf8' }}>{l.cptCode}</td>
+                        <td style={{ fontWeight: 600, color: '#0284c7' }}>{l.cptCode}</td>
                         <td style={{ textAlign: 'right', fontWeight: 600 }}>${l.lineChargeAmount.toFixed(2)}</td>
-                        <td style={{ textAlign: 'right', fontWeight: 600, color: '#34d399' }}>${l.linePaidAmount.toFixed(2)}</td>
+                        <td style={{ textAlign: 'right', fontWeight: 600, color: '#059669' }}>${l.linePaidAmount.toFixed(2)}</td>
                         <td>{l.carcCode}</td>
-                        <td style={{ textAlign: 'right', fontWeight: 600, color: '#fbbf24' }}>${(l.carcAmount || 0).toFixed(2)}</td>
+                        <td style={{ textAlign: 'right', fontWeight: 600, color: '#d97706' }}>${(l.carcAmount || 0).toFixed(2)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -775,7 +775,7 @@ export default function Edi835RemittanceView() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', fontSize: '13px' }}>
               <div style={{ background: 'rgba(251, 113, 133, 0.1)', border: '1px solid rgba(251, 113, 133, 0.3)', borderRadius: '8px', padding: '12px' }}>
                 <div style={{ color: '#fb7185', fontWeight: 600 }}>{selectedException.exceptionType}</div>
-                <div style={{ color: '#cbd5e1', marginTop: '4px' }}>{selectedException.errorMessage}</div>
+                <div style={{ color: 'var(--text-secondary)', marginTop: '4px' }}>{selectedException.errorMessage}</div>
               </div>
 
               <div>

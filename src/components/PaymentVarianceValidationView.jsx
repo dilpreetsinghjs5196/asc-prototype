@@ -159,8 +159,8 @@ export default function PaymentVarianceValidationView() {
           top: '1.5rem',
           right: '1.5rem',
           zIndex: 10000,
-          backgroundColor: '#0f172a',
-          color: '#38bdf8',
+          backgroundColor: 'var(--bg-main)',
+          color: '#0284c7',
           border: '1px solid #0284c7',
           padding: '0.85rem 1.25rem',
           borderRadius: '0.5rem',
@@ -171,7 +171,7 @@ export default function PaymentVarianceValidationView() {
           fontSize: '0.85rem',
           fontWeight: 600
         }}>
-          <CheckCircle2 size={18} className="text-emerald-400" />
+          <CheckCircle2 size={18} className="text-emerald-600" />
           <span>{toastMessage}</span>
         </div>
       )}
@@ -215,7 +215,7 @@ export default function PaymentVarianceValidationView() {
         <div className="variance-validation-kpi-card kpi-amber">
           <div className="variance-validation-kpi-header">
             <span>Total Variances Audited</span>
-            <AlertTriangle size={16} className="text-amber-400" />
+            <AlertTriangle size={16} className="text-amber-600" />
           </div>
           <div className="variance-validation-kpi-value">{summaryMetrics.totalVariances}</div>
           <div className="variance-validation-kpi-subtext">Active remittance discrepancies</div>
@@ -224,7 +224,7 @@ export default function PaymentVarianceValidationView() {
         <div className="variance-validation-kpi-card kpi-rose">
           <div className="variance-validation-kpi-header">
             <span>Valid Underpayments</span>
-            <DollarSign size={16} className="text-rose-400" />
+            <DollarSign size={16} className="text-rose-600" />
           </div>
           <div className="variance-validation-kpi-value">
             ${summaryMetrics.validUnderpaymentAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
@@ -235,7 +235,7 @@ export default function PaymentVarianceValidationView() {
         <div className="variance-validation-kpi-card kpi-slate">
           <div className="variance-validation-kpi-header">
             <span>Contractual Allowances</span>
-            <FileCheck size={16} className="text-slate-400" />
+            <FileCheck size={16} className="text-[var(--text-secondary)]" />
           </div>
           <div className="variance-validation-kpi-value">
             ${summaryMetrics.contractualAllowanceAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
@@ -246,7 +246,7 @@ export default function PaymentVarianceValidationView() {
         <div className="variance-validation-kpi-card kpi-emerald">
           <div className="variance-validation-kpi-header">
             <span>Patient Liability (PR)</span>
-            <Building2 size={16} className="text-emerald-400" />
+            <Building2 size={16} className="text-emerald-600" />
           </div>
           <div className="variance-validation-kpi-value">
             ${summaryMetrics.patientLiabilityAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
@@ -257,7 +257,7 @@ export default function PaymentVarianceValidationView() {
         <div className="variance-validation-kpi-card kpi-sky">
           <div className="variance-validation-kpi-header">
             <span>Pending Review / Ambiguous</span>
-            <Clock size={16} className="text-sky-400" />
+            <Clock size={16} className="text-sky-600" />
           </div>
           <div className="variance-validation-kpi-value">
             ${summaryMetrics.pendingReviewAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
@@ -315,7 +315,7 @@ export default function PaymentVarianceValidationView() {
             {/* Filter Toolbar */}
             <div className="variance-validation-filter-toolbar">
               <div className="variance-validation-search-box">
-                <Search size={15} className="text-slate-400" />
+                <Search size={15} className="text-[var(--text-secondary)]" />
                 <input
                   type="text"
                   placeholder="Search claim, patient, payer, CPT, procedure..."
@@ -326,8 +326,8 @@ export default function PaymentVarianceValidationView() {
 
               <div className="variance-validation-filter-group">
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                  <Filter size={13} className="text-slate-400" />
-                  <span style={{ fontSize: '0.75rem', color: '#94a3b8', textTransform: 'uppercase' }}>Payer:</span>
+                  <Filter size={13} className="text-[var(--text-secondary)]" />
+                  <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Payer:</span>
                 </div>
                 <select
                   className="variance-validation-filter-select"
@@ -341,7 +341,7 @@ export default function PaymentVarianceValidationView() {
                 </select>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', marginLeft: '0.5rem' }}>
-                  <span style={{ fontSize: '0.75rem', color: '#94a3b8', textTransform: 'uppercase' }}>Confidence:</span>
+                  <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Confidence:</span>
                 </div>
                 <select
                   className="variance-validation-filter-select"
@@ -355,7 +355,7 @@ export default function PaymentVarianceValidationView() {
                 </select>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', marginLeft: '0.5rem' }}>
-                  <span style={{ fontSize: '0.75rem', color: '#94a3b8', textTransform: 'uppercase' }}>Outcome:</span>
+                  <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Outcome:</span>
                 </div>
                 <select
                   className="variance-validation-filter-select"
@@ -368,7 +368,7 @@ export default function PaymentVarianceValidationView() {
                   ))}
                 </select>
 
-                <label style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.775rem', color: '#f8fafc', marginLeft: '0.75rem', cursor: 'pointer' }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.775rem', color: 'var(--text-primary)', marginLeft: '0.75rem', cursor: 'pointer' }}>
                   <input
                     type="checkbox"
                     checked={recoveryOnlyFilter}
@@ -400,7 +400,7 @@ export default function PaymentVarianceValidationView() {
                 <tbody>
                   {filteredVariances.length === 0 ? (
                     <tr>
-                      <td colSpan={11} style={{ textAlign: 'center', padding: '3rem', color: '#94a3b8' }}>
+                      <td colSpan={11} style={{ textAlign: 'center', padding: '3rem', color: 'var(--text-secondary)' }}>
                         No payment variance records match the current filter criteria.
                       </td>
                     </tr>
@@ -419,14 +419,14 @@ export default function PaymentVarianceValidationView() {
                               borderRadius: '0.35rem',
                               backgroundColor: pv.confidence_level === 'HIGH' ? 'rgba(16, 185, 129, 0.2)' :
                                 pv.confidence_level === 'MEDIUM' ? 'rgba(14, 165, 233, 0.2)' :
-                                pv.confidence_level === 'LOW' ? 'rgba(245, 158, 11, 0.2)' : 'rgba(51, 65, 85, 0.5)',
-                              color: pv.confidence_level === 'HIGH' ? '#34d399' :
-                                pv.confidence_level === 'MEDIUM' ? '#38bdf8' :
-                                pv.confidence_level === 'LOW' ? '#fbbf24' : '#94a3b8',
+                                pv.confidence_level === 'LOW' ? 'rgba(245, 158, 11, 0.2)' : 'var(--bg-subtab)',
+                              color: pv.confidence_level === 'HIGH' ? '#059669' :
+                                pv.confidence_level === 'MEDIUM' ? '#0284c7' :
+                                pv.confidence_level === 'LOW' ? '#d97706' : 'var(--text-secondary)',
                               border: '1px solid ' + (
                                 pv.confidence_level === 'HIGH' ? 'rgba(16, 185, 129, 0.4)' :
                                 pv.confidence_level === 'MEDIUM' ? 'rgba(14, 165, 233, 0.4)' :
-                                pv.confidence_level === 'LOW' ? 'rgba(245, 158, 11, 0.4)' : 'rgba(51, 65, 85, 0.8)'
+                                pv.confidence_level === 'LOW' ? 'rgba(245, 158, 11, 0.4)' : 'var(--bg-subtab)'
                               )
                             }}>
                               {confInfo.label}
@@ -434,17 +434,17 @@ export default function PaymentVarianceValidationView() {
                           </td>
                           <td>
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
-                              <span style={{ fontWeight: 600, color: '#f8fafc' }}>{pv.claim_id.slice(0, 8)}...</span>
+                              <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{pv.claim_id.slice(0, 8)}...</span>
                               <span style={{ fontSize: '0.725rem', color: '#64748b' }}>Case: #{pv.case_id}</span>
                             </div>
                           </td>
                           <td>
-                            <span style={{ fontWeight: 600, color: '#38bdf8' }}>{pv.payer_name}</span>
+                            <span style={{ fontWeight: 600, color: '#0284c7' }}>{pv.payer_name}</span>
                           </td>
                           <td>
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
                               <span style={{ fontWeight: 600 }}>CPT {pv.cpt_code}</span>
-                              <span style={{ fontSize: '0.725rem', color: '#94a3b8', maxWidth: '220px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={pv.procedure_name}>
+                              <span style={{ fontSize: '0.725rem', color: 'var(--text-secondary)', maxWidth: '220px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={pv.procedure_name}>
                                 {pv.procedure_name}
                               </span>
                             </div>
@@ -455,13 +455,13 @@ export default function PaymentVarianceValidationView() {
                               <span style={{ fontSize: '0.725rem', color: '#64748b' }}>DOS: {pv.date_of_service}</span>
                             </div>
                           </td>
-                          <td style={{ fontWeight: 600, color: '#34d399' }}>
+                          <td style={{ fontWeight: 600, color: '#059669' }}>
                             ${pv.expected_allowed.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                           </td>
-                          <td style={{ fontWeight: 600, color: '#cbd5e1' }}>
+                          <td style={{ fontWeight: 600, color: 'var(--text-secondary)' }}>
                             ${(pv.actual_allowed || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                           </td>
-                          <td style={{ fontWeight: 700, color: pv.variance_amount > 0 ? '#f43f5e' : '#34d399' }}>
+                          <td style={{ fontWeight: 700, color: pv.variance_amount > 0 ? '#f43f5e' : '#059669' }}>
                             ${pv.variance_amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                           </td>
                           <td>
@@ -472,14 +472,14 @@ export default function PaymentVarianceValidationView() {
                               borderRadius: '9999px',
                               backgroundColor: statInfo.colorToken === 'rose' ? 'rgba(244, 63, 94, 0.2)' :
                                 statInfo.colorToken === 'amber' ? 'rgba(245, 158, 11, 0.2)' :
-                                statInfo.colorToken === 'sky' ? 'rgba(14, 165, 233, 0.2)' : 'rgba(51, 65, 85, 0.5)',
+                                statInfo.colorToken === 'sky' ? 'rgba(14, 165, 233, 0.2)' : 'var(--bg-subtab)',
                               color: statInfo.colorToken === 'rose' ? '#f43f5e' :
-                                statInfo.colorToken === 'amber' ? '#fbbf24' :
-                                statInfo.colorToken === 'sky' ? '#38bdf8' : '#94a3b8',
+                                statInfo.colorToken === 'amber' ? '#d97706' :
+                                statInfo.colorToken === 'sky' ? '#0284c7' : 'var(--text-secondary)',
                               border: '1px solid ' + (
                                 statInfo.colorToken === 'rose' ? 'rgba(244, 63, 94, 0.4)' :
                                 statInfo.colorToken === 'amber' ? 'rgba(245, 158, 11, 0.4)' :
-                                statInfo.colorToken === 'sky' ? 'rgba(14, 165, 233, 0.4)' : 'rgba(51, 65, 85, 0.8)'
+                                statInfo.colorToken === 'sky' ? 'rgba(14, 165, 233, 0.4)' : 'var(--bg-subtab)'
                               )
                             }}>
                               {statInfo.label}
@@ -487,7 +487,7 @@ export default function PaymentVarianceValidationView() {
                           </td>
                           <td>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                              <span style={{ fontSize: '0.75rem', fontWeight: 700, color: pv.data_completeness_score >= 90 ? '#34d399' : '#fbbf24' }}>
+                              <span style={{ fontSize: '0.75rem', fontWeight: 700, color: pv.data_completeness_score >= 90 ? '#059669' : '#d97706' }}>
                                 {pv.data_completeness_score || 0}%
                               </span>
                             </div>
@@ -508,7 +508,7 @@ export default function PaymentVarianceValidationView() {
                                   className="btn-variance-validation-action"
                                   onClick={() => handleOpenModal(pv, 'advance')}
                                   title="Advance to Phase 93 recovery workflow"
-                                  style={{ borderColor: '#10b981', color: '#34d399' }}
+                                  style={{ borderColor: '#10b981', color: '#059669' }}
                                 >
                                   Advance
                                 </button>
@@ -519,7 +519,7 @@ export default function PaymentVarianceValidationView() {
                                   className="btn-variance-validation-action"
                                   onClick={() => handleOpenModal(pv, 'flag_review')}
                                   title="Flag for manual review"
-                                  style={{ color: '#94a3b8' }}
+                                  style={{ color: 'var(--text-secondary)' }}
                                 >
                                   Review
                                 </button>
@@ -540,10 +540,10 @@ export default function PaymentVarianceValidationView() {
         {activeTab === 'claim_lines' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h2 style={{ fontSize: '1rem', fontWeight: 700, color: '#ffffff', margin: 0 }}>
+              <h2 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
                 Claim-Line Adjudication Evidence Trace
               </h2>
-              <span style={{ fontSize: '0.8rem', color: '#94a3b8' }}>
+              <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
                 Linking expected contract fee calculation to exact 835 line adjudication
               </span>
             </div>
@@ -553,10 +553,10 @@ export default function PaymentVarianceValidationView() {
                 <div key={pv.id} className="claim-line-evidence-card">
                   <div className="claim-line-evidence-header">
                     <div>
-                      <span style={{ fontWeight: 700, color: '#38bdf8', fontSize: '0.9rem' }}>
+                      <span style={{ fontWeight: 700, color: '#0284c7', fontSize: '0.9rem' }}>
                         {pv.payer_name}
                       </span>
-                      <span style={{ fontSize: '0.75rem', color: '#94a3b8', marginLeft: '0.5rem' }}>
+                      <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginLeft: '0.5rem' }}>
                         Claim #{pv.claim_id.slice(0, 8)} • Case #{pv.case_id}
                       </span>
                     </div>
@@ -565,14 +565,14 @@ export default function PaymentVarianceValidationView() {
                       fontWeight: 700,
                       padding: '0.15rem 0.45rem',
                       borderRadius: '0.25rem',
-                      backgroundColor: '#1e293b',
-                      color: pv.variance_amount > 0 ? '#f43f5e' : '#34d399'
+                      backgroundColor: 'var(--bg-subtab)',
+                      color: pv.variance_amount > 0 ? '#f43f5e' : '#059669'
                     }}>
                       Variance: ${pv.variance_amount.toFixed(2)}
                     </span>
                   </div>
 
-                  <div style={{ fontSize: '0.775rem', color: '#cbd5e1' }}>
+                  <div style={{ fontSize: '0.775rem', color: 'var(--text-secondary)' }}>
                     <strong>Procedure:</strong> {pv.procedure_name} (DOS: {pv.date_of_service})
                   </div>
 
@@ -584,17 +584,17 @@ export default function PaymentVarianceValidationView() {
                     {(pv.lines || []).map(line => (
                       <div key={line.id} className="claim-line-detail-row">
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                          <span style={{ fontWeight: 700, color: '#38bdf8' }}>{line.cpt_hcpcs_code}</span>
+                          <span style={{ fontWeight: 700, color: '#0284c7' }}>{line.cpt_hcpcs_code}</span>
                           {(line.modifiers || []).map(m => (
-                            <span key={m} style={{ fontSize: '0.7rem', padding: '0.1rem 0.35rem', borderRadius: '0.2rem', backgroundColor: '#1e293b', color: '#cbd5e1' }}>
+                            <span key={m} style={{ fontSize: '0.7rem', padding: '0.1rem 0.35rem', borderRadius: '0.2rem', backgroundColor: 'var(--bg-subtab)', color: 'var(--text-secondary)' }}>
                               -{m}
                             </span>
                           ))}
                         </div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                          <span style={{ color: '#34d399' }}>Exp: ${line.expected_allowed.toFixed(2)}</span>
-                          <span style={{ color: '#cbd5e1' }}>Act: ${line.actual_allowed.toFixed(2)}</span>
-                          <span style={{ fontWeight: 700, color: line.line_variance > 0 ? '#f43f5e' : '#34d399' }}>
+                          <span style={{ color: '#059669' }}>Exp: ${line.expected_allowed.toFixed(2)}</span>
+                          <span style={{ color: 'var(--text-secondary)' }}>Act: ${line.actual_allowed.toFixed(2)}</span>
+                          <span style={{ fontWeight: 700, color: line.line_variance > 0 ? '#f43f5e' : '#059669' }}>
                             Var: ${line.line_variance.toFixed(2)}
                           </span>
                         </div>
@@ -602,7 +602,7 @@ export default function PaymentVarianceValidationView() {
                     ))}
                   </div>
 
-                  <div style={{ fontSize: '0.75rem', color: '#94a3b8', fontStyle: 'italic', borderTop: '1px solid #1e293b', paddingTop: '0.5rem' }}>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontStyle: 'italic', borderTop: '1px solid var(--border-card)', paddingTop: '0.5rem' }}>
                     <strong>Audit Trace:</strong> {pv.resolution_notes}
                   </div>
                 </div>
@@ -615,10 +615,10 @@ export default function PaymentVarianceValidationView() {
         {activeTab === 'outcomes' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h2 style={{ fontSize: '1rem', fontWeight: 700, color: '#ffffff', margin: 0 }}>
+              <h2 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
                 Deterministic 12-State Validation Taxonomy
               </h2>
-              <span style={{ fontSize: '0.8rem', color: '#94a3b8' }}>
+              <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
                 Only recovery-eligible verified states advance to Phase 93 dispute work queues
               </span>
             </div>
@@ -628,8 +628,8 @@ export default function PaymentVarianceValidationView() {
                 <div
                   key={d.id}
                   style={{
-                    backgroundColor: '#0b1120',
-                    border: '1px solid #1e293b',
+                    backgroundColor: 'var(--bg-main)',
+                    border: '1px solid var(--border-card)',
                     borderRadius: '0.65rem',
                     padding: '1.15rem',
                     display: 'flex',
@@ -643,27 +643,27 @@ export default function PaymentVarianceValidationView() {
                       fontWeight: 700,
                       padding: '0.2rem 0.5rem',
                       borderRadius: '0.35rem',
-                      backgroundColor: d.isRecoveryEligible ? 'rgba(244, 63, 94, 0.2)' : 'rgba(51, 65, 85, 0.5)',
-                      color: d.isRecoveryEligible ? '#f43f5e' : '#94a3b8',
-                      border: '1px solid ' + (d.isRecoveryEligible ? 'rgba(244, 63, 94, 0.4)' : 'rgba(51, 65, 85, 0.8)')
+                      backgroundColor: d.isRecoveryEligible ? 'rgba(244, 63, 94, 0.2)' : 'var(--bg-subtab)',
+                      color: d.isRecoveryEligible ? '#f43f5e' : 'var(--text-secondary)',
+                      border: '1px solid ' + (d.isRecoveryEligible ? 'rgba(244, 63, 94, 0.4)' : 'var(--bg-subtab)')
                     }}>
                       {d.isRecoveryEligible ? 'Recovery Eligible' : 'Non-Actionable / Review'}
                     </span>
-                    <span style={{ fontSize: '0.75rem', color: '#94a3b8' }}>
+                    <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
                       {d.count} variances
                     </span>
                   </div>
 
-                  <h3 style={{ fontSize: '0.95rem', fontWeight: 700, color: '#ffffff', margin: 0 }}>
+                  <h3 style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
                     {d.label}
                   </h3>
-                  <p style={{ fontSize: '0.775rem', color: '#94a3b8', margin: 0, minHeight: '36px' }}>
+                  <p style={{ fontSize: '0.775rem', color: 'var(--text-secondary)', margin: 0, minHeight: '36px' }}>
                     {d.description}
                   </p>
 
-                  <div style={{ marginTop: '0.5rem', paddingTop: '0.5rem', borderTop: '1px solid #1e293b', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div style={{ marginTop: '0.5rem', paddingTop: '0.5rem', borderTop: '1px solid var(--border-card)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <span style={{ fontSize: '0.7rem', color: '#64748b', textTransform: 'uppercase' }}>Total Variance:</span>
-                    <span style={{ fontSize: '1.1rem', fontWeight: 700, color: d.isRecoveryEligible ? '#f43f5e' : '#38bdf8' }}>
+                    <span style={{ fontSize: '1.1rem', fontWeight: 700, color: d.isRecoveryEligible ? '#f43f5e' : '#0284c7' }}>
                       ${d.total_variance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </span>
                   </div>
@@ -677,10 +677,10 @@ export default function PaymentVarianceValidationView() {
         {activeTab === 'lineage' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h2 style={{ fontSize: '1rem', fontWeight: 700, color: '#ffffff', margin: 0 }}>
+              <h2 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
                 Contract Lineage & Calculation Version Provenance
               </h2>
-              <span style={{ fontSize: '0.8rem', color: '#94a3b8' }}>
+              <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
                 Immutable snapshots tying every variance to governing contract versions and 835 transactions
               </span>
             </div>
@@ -701,37 +701,37 @@ export default function PaymentVarianceValidationView() {
                 <tbody>
                   {variances.map(pv => (
                     <tr key={pv.id}>
-                      <td style={{ fontWeight: 600, color: '#ffffff' }}>
+                      <td style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
                         #{pv.claim_id.slice(0, 8)} (Case #{pv.case_id})
                       </td>
                       <td>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
-                          <span style={{ fontWeight: 600, color: '#38bdf8' }}>{pv.payer_name}</span>
+                          <span style={{ fontWeight: 600, color: '#0284c7' }}>{pv.payer_name}</span>
                           <span style={{ fontSize: '0.725rem', color: '#64748b' }}>Plan: {pv.plan_id || 'N/A'}</span>
                         </div>
                       </td>
                       <td>
-                        <span style={{ fontSize: '0.75rem', fontFamily: 'monospace', color: pv.contract_version_id ? '#34d399' : '#f43f5e' }}>
+                        <span style={{ fontSize: '0.75rem', fontFamily: 'monospace', color: pv.contract_version_id ? '#059669' : '#f43f5e' }}>
                           {pv.contract_version_id || 'UNINDEXED'}
                         </span>
                       </td>
                       <td>
-                        <span style={{ fontSize: '0.75rem', fontFamily: 'monospace', color: '#cbd5e1' }}>
+                        <span style={{ fontSize: '0.75rem', fontFamily: 'monospace', color: 'var(--text-secondary)' }}>
                           {pv.calculation_version_id || 'NONE'}
                         </span>
                       </td>
                       <td>
-                        <span style={{ fontSize: '0.75rem', color: '#38bdf8' }}>
+                        <span style={{ fontSize: '0.75rem', color: '#0284c7' }}>
                           {pv.source_835_id || 'UNMATCHED'}
                         </span>
                       </td>
                       <td>
-                        <span style={{ fontSize: '0.725rem', color: '#fbbf24', fontWeight: 600 }}>
+                        <span style={{ fontSize: '0.725rem', color: '#d97706', fontWeight: 600 }}>
                           {pv.root_cause_code || 'UNCLASSIFIED'}
                         </span>
                       </td>
                       <td>
-                        <span style={{ fontSize: '0.75rem', color: pv.days_until_deadline !== null && pv.days_until_deadline <= 30 ? '#f43f5e' : '#cbd5e1', fontWeight: 600 }}>
+                        <span style={{ fontSize: '0.75rem', color: pv.days_until_deadline !== null && pv.days_until_deadline <= 30 ? '#f43f5e' : 'var(--text-secondary)', fontWeight: 600 }}>
                           {pv.filing_deadline || 'N/A'}
                         </span>
                       </td>
@@ -768,8 +768,8 @@ export default function PaymentVarianceValidationView() {
               <div className="variance-validation-modal-body">
                 {/* Variance Context Card */}
                 <div style={{
-                  backgroundColor: '#0b1120',
-                  border: '1px solid #1e293b',
+                  backgroundColor: 'var(--bg-main)',
+                  border: '1px solid var(--border-card)',
                   borderRadius: '0.5rem',
                   padding: '0.85rem 1rem',
                   display: 'flex',
@@ -778,15 +778,15 @@ export default function PaymentVarianceValidationView() {
                   fontSize: '0.8rem'
                 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span style={{ color: '#94a3b8' }}>Payer: <strong style={{ color: '#38bdf8' }}>{selectedVariance.payer_name}</strong></span>
-                    <span style={{ color: '#94a3b8' }}>DOS: <strong>{selectedVariance.date_of_service}</strong></span>
+                    <span style={{ color: 'var(--text-secondary)' }}>Payer: <strong style={{ color: '#0284c7' }}>{selectedVariance.payer_name}</strong></span>
+                    <span style={{ color: 'var(--text-secondary)' }}>DOS: <strong>{selectedVariance.date_of_service}</strong></span>
                   </div>
                   <div>
-                    <span style={{ color: '#94a3b8' }}>Encounter: </span>
+                    <span style={{ color: 'var(--text-secondary)' }}>Encounter: </span>
                     <strong>{selectedVariance.patient_name}</strong> — {selectedVariance.procedure_name} (CPT {selectedVariance.cpt_code})
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.25rem' }}>
-                    <span style={{ color: '#34d399' }}>Expected: ${selectedVariance.expected_allowed.toFixed(2)}</span>
+                    <span style={{ color: '#059669' }}>Expected: ${selectedVariance.expected_allowed.toFixed(2)}</span>
                     <span style={{ color: '#f43f5e' }}>Variance: ${selectedVariance.variance_amount.toFixed(2)} ({selectedVariance.variance_percent}%)</span>
                   </div>
                 </div>

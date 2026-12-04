@@ -187,7 +187,7 @@ export default function UnbilledCaseDetectionView() {
   };
 
   return (
-    <div className="unbilled-case-container" style={{ backgroundColor: '#0b1120' }}>
+    <div className="unbilled-case-container" style={{ backgroundColor: 'var(--bg-main)' }}>
       {/* 1. Executive Topbar */}
       <div className="unbilled-case-topbar">
         <div className="unbilled-case-title-section">
@@ -195,7 +195,7 @@ export default function UnbilledCaseDetectionView() {
             <span className="phase-pill-unbilled">Phase 91 • RCM</span>
             <span className="facility-pill-unbilled">Facility Tenancy Active</span>
           </div>
-          <h1 className="unbilled-case-heading" style={{ color: '#ffffff', fontWeight: 700 }}>
+          <h1 className="unbilled-case-heading" style={{ color: 'var(--text-primary)', fontWeight: 700 }}>
             Unbilled Case Detection Engine
           </h1>
           <p className="unbilled-case-subheading">
@@ -220,7 +220,7 @@ export default function UnbilledCaseDetectionView() {
         <div className="unbilled-kpi-card kpi-rose">
           <div className="unbilled-kpi-header">
             <span>Total Unbilled Encounters</span>
-            <Clock size={16} className="text-rose-400" />
+            <Clock size={16} className="text-rose-600" />
           </div>
           <div className="unbilled-kpi-value">{summaryMetrics.totalCases} cases</div>
           <div className="unbilled-kpi-subtext">Completed OR surgeries unreleased</div>
@@ -229,7 +229,7 @@ export default function UnbilledCaseDetectionView() {
         <div className="unbilled-kpi-card kpi-amber">
           <div className="unbilled-kpi-header">
             <span>Unbilled Gross Charges</span>
-            <AlertTriangle size={16} className="text-amber-400" />
+            <AlertTriangle size={16} className="text-amber-600" />
           </div>
           <div className="unbilled-kpi-value">
             ${summaryMetrics.totalGrossCharges.toLocaleString('en-US', { minimumFractionDigits: 2 })}
@@ -240,7 +240,7 @@ export default function UnbilledCaseDetectionView() {
         <div className="unbilled-kpi-card kpi-emerald">
           <div className="unbilled-kpi-header">
             <span>Expected Collectible Cash</span>
-            <DollarSign size={16} className="text-emerald-400" />
+            <DollarSign size={16} className="text-emerald-600" />
           </div>
           <div className="unbilled-kpi-value">
             ${summaryMetrics.totalExpectedRevenue.toLocaleString('en-US', { minimumFractionDigits: 2 })}
@@ -251,7 +251,7 @@ export default function UnbilledCaseDetectionView() {
         <div className="unbilled-kpi-card kpi-rose">
           <div className="unbilled-kpi-header">
             <span>Critical Timely Filing Risk</span>
-            <ShieldAlert size={16} className="text-rose-400" />
+            <ShieldAlert size={16} className="text-rose-600" />
           </div>
           <div className="unbilled-kpi-value" style={{ color: '#f43f5e' }}>
             ${summaryMetrics.criticalExposureDollars.toLocaleString('en-US', { minimumFractionDigits: 2 })}
@@ -262,7 +262,7 @@ export default function UnbilledCaseDetectionView() {
         <div className="unbilled-kpi-card kpi-sky">
           <div className="unbilled-kpi-header">
             <span>Average Days Unbilled</span>
-            <Activity size={16} className="text-sky-400" />
+            <Activity size={16} className="text-sky-600" />
           </div>
           <div className="unbilled-kpi-value">{summaryMetrics.avgDaysUnbilled} days</div>
           <div className="unbilled-kpi-subtext">From surgery encounter to today</div>
@@ -315,7 +315,7 @@ export default function UnbilledCaseDetectionView() {
           {/* Filter Bar */}
           <div className="unbilled-filter-toolbar">
             <div className="unbilled-search-box">
-              <Search size={16} className="text-slate-400" />
+              <Search size={16} className="text-[var(--text-secondary)]" />
               <input
                 type="text"
                 placeholder="Search patient, CPT, surgeon, case #..."
@@ -325,7 +325,7 @@ export default function UnbilledCaseDetectionView() {
             </div>
 
             <div className="unbilled-filter-group">
-              <Filter size={15} className="text-slate-400" />
+              <Filter size={15} className="text-[var(--text-secondary)]" />
               <select
                 className="unbilled-filter-select"
                 value={holdFilter}
@@ -400,11 +400,11 @@ export default function UnbilledCaseDetectionView() {
                             {c.priority_score.toFixed(1)}
                           </span>
                         </td>
-                        <td style={{ fontWeight: 600, color: '#38bdf8' }}>
+                        <td style={{ fontWeight: 600, color: '#0284c7' }}>
                           {c.case_number}
                         </td>
                         <td>
-                          <span style={{ fontWeight: 700, color: c.days_unbilled >= 60 ? '#f43f5e' : c.days_unbilled >= 30 ? '#f59e0b' : '#e2e8f0' }}>
+                          <span style={{ fontWeight: 700, color: c.days_unbilled >= 60 ? '#f43f5e' : c.days_unbilled >= 30 ? '#f59e0b' : 'var(--text-secondary)' }}>
                             {c.days_unbilled}d
                           </span>
                         </td>
@@ -414,16 +414,16 @@ export default function UnbilledCaseDetectionView() {
                           </span>
                         </td>
                         <td>
-                          <div style={{ fontWeight: 600, color: '#ffffff' }}>{c.patient_name}</div>
-                          <div style={{ fontSize: '0.75rem', color: '#94a3b8' }}>
+                          <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{c.patient_name}</div>
+                          <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
                             {c.procedure_name} (CPT {c.primary_cpt})
                           </div>
                         </td>
                         <td>
-                          <div style={{ fontWeight: 600, color: '#f8fafc' }}>{c.surgeon_name}</div>
+                          <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{c.surgeon_name}</div>
                           <div style={{ fontSize: '0.75rem', color: '#64748b' }}>{c.specialty}</div>
                         </td>
-                        <td style={{ fontWeight: 700, color: '#ffffff' }}>
+                        <td style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
                           ${c.total_charges.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                         </td>
                         <td style={{ fontWeight: 700, color: '#10b981' }}>
@@ -435,10 +435,10 @@ export default function UnbilledCaseDetectionView() {
                           </span>
                         </td>
                         <td>
-                          <div style={{ fontSize: '0.8rem', color: c.days_remaining <= 30 ? '#f43f5e' : '#cbd5e1' }}>
+                          <div style={{ fontSize: '0.8rem', color: c.days_remaining <= 30 ? '#f43f5e' : 'var(--text-secondary)' }}>
                             {c.filing_deadline}
                           </div>
-                          <div style={{ fontSize: '0.7rem', color: c.days_remaining <= 15 ? '#f43f5e' : '#94a3b8' }}>
+                          <div style={{ fontSize: '0.7rem', color: c.days_remaining <= 15 ? '#f43f5e' : 'var(--text-secondary)' }}>
                             {c.days_remaining}d remaining ({riskMeta.label})
                           </div>
                         </td>
@@ -456,7 +456,7 @@ export default function UnbilledCaseDetectionView() {
                             {c.unbilled_status === 'HOLD_RESOLVED' ? (
                               <button
                                 className="btn-unbilled-action"
-                                style={{ backgroundColor: '#0284c7', color: '#ffffff', borderColor: '#38bdf8' }}
+                                style={{ backgroundColor: '#0284c7', color: '#ffffff', borderColor: '#0284c7' }}
                                 onClick={() => openModal(c, 'release')}
                               >
                                 Release
@@ -466,7 +466,7 @@ export default function UnbilledCaseDetectionView() {
                             {c.unbilled_status !== 'CLAIM_RELEASED' && c.unbilled_status !== 'WRITTEN_OFF_TIMELY_FILING' ? (
                               <button
                                 className="btn-unbilled-action"
-                                style={{ color: '#94a3b8' }}
+                                style={{ color: 'var(--text-secondary)' }}
                                 onClick={() => openModal(c, 'writeoff')}
                               >
                                 Write-Off
@@ -488,10 +488,10 @@ export default function UnbilledCaseDetectionView() {
       {activeTab === 'aging' && (
         <div className="unbilled-tab-canvas">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <h2 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#ffffff', margin: 0 }}>
+            <h2 style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
               Unbilled Aging Schedule & Timely Filing Distribution
             </h2>
-            <span style={{ fontSize: '0.8rem', color: '#94a3b8' }}>
+            <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
               Stratified by Days Elapsed from Surgery
             </span>
           </div>
@@ -527,10 +527,10 @@ export default function UnbilledCaseDetectionView() {
       {activeTab === 'diagnostics' && (
         <div className="unbilled-tab-canvas">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <h2 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#ffffff', margin: 0 }}>
+            <h2 style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
               Root-Cause Hold Reason Breakdown
             </h2>
-            <span style={{ fontSize: '0.8rem', color: '#94a3b8' }}>
+            <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
               Where Unbilled Dollars are Blocked
             </span>
           </div>
@@ -539,13 +539,13 @@ export default function UnbilledCaseDetectionView() {
             {holdBreakdown.map(h => (
               <div key={h.id} className="hold-reason-card">
                 <div className="hold-reason-header">
-                  <span style={{ fontWeight: 600, color: '#ffffff' }}>{h.label}</span>
+                  <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{h.label}</span>
                   <span className="unbilled-tab-badge">{h.count} cases</span>
                 </div>
-                <div style={{ fontSize: '1.25rem', fontWeight: 700, color: '#38bdf8' }}>
+                <div style={{ fontSize: '1.25rem', fontWeight: 700, color: '#0284c7' }}>
                   ${h.expectedRevenue.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                 </div>
-                <div style={{ fontSize: '0.75rem', color: '#94a3b8' }}>
+                <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
                   {HOLD_REASONS[h.id]?.description}
                 </div>
               </div>
@@ -558,10 +558,10 @@ export default function UnbilledCaseDetectionView() {
       {activeTab === 'scorecard' && (
         <div className="unbilled-tab-canvas">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <h2 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#ffffff', margin: 0 }}>
+            <h2 style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
               Surgeon Unbilled Documentation & Hold Scorecards
             </h2>
-            <span style={{ fontSize: '0.8rem', color: '#94a3b8' }}>
+            <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
               Attributing Unreleased Revenue by Operating Surgeon
             </span>
           </div>
@@ -610,22 +610,22 @@ export default function UnbilledCaseDetectionView() {
 
             <form onSubmit={handleExecuteAction}>
               <div className="unbilled-modal-body">
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', backgroundColor: '#0b1120', padding: '0.75rem', borderRadius: '0.4rem', border: '1px solid #1e293b' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', backgroundColor: 'var(--bg-main)', padding: '0.75rem', borderRadius: '0.4rem', border: '1px solid var(--border-card)' }}>
                   <div>
                     <span style={{ fontSize: '0.7rem', color: '#64748b' }}>PATIENT</span>
-                    <div style={{ fontSize: '0.85rem', fontWeight: 600, color: '#ffffff' }}>{selectedCase.patient_name}</div>
+                    <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)' }}>{selectedCase.patient_name}</div>
                   </div>
                   <div>
                     <span style={{ fontSize: '0.7rem', color: '#64748b' }}>PROCEDURE</span>
-                    <div style={{ fontSize: '0.85rem', fontWeight: 600, color: '#ffffff' }}>{selectedCase.procedure_name}</div>
+                    <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)' }}>{selectedCase.procedure_name}</div>
                   </div>
                   <div>
                     <span style={{ fontSize: '0.7rem', color: '#64748b' }}>SURGEON</span>
-                    <div style={{ fontSize: '0.85rem', color: '#cbd5e1' }}>{selectedCase.surgeon_name}</div>
+                    <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>{selectedCase.surgeon_name}</div>
                   </div>
                   <div>
                     <span style={{ fontSize: '0.7rem', color: '#64748b' }}>PAYER</span>
-                    <div style={{ fontSize: '0.85rem', color: '#cbd5e1' }}>{selectedCase.payer_name}</div>
+                    <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>{selectedCase.payer_name}</div>
                   </div>
                 </div>
 

@@ -6,8 +6,8 @@
 
 .rcm-payments-container {
   padding: 16px 24px 40px 24px;
-  background-color: #0b1120;
-  color: #f8fafc;
+  background-color: var(--bg-main);
+  color: var(--text-primary);
   min-height: calc(100vh - 70px);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   box-sizing: border-box;
@@ -20,7 +20,7 @@
   align-items: center;
   margin-bottom: 20px;
   padding-bottom: 16px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid var(--border-card);
   flex-wrap: wrap;
   gap: 16px;
 }
@@ -47,14 +47,14 @@
   margin: 0;
   font-size: 20px;
   font-weight: 700;
-  color: #f8fafc;
+  color: var(--text-primary);
   letter-spacing: -0.01em;
 }
 
 .rcm-payments-subtitle {
   margin: 4px 0 0 0;
   font-size: 13px;
-  color: #94a3b8;
+  color: var(--text-secondary);
 }
 
 .rcm-payments-topbar-right {
@@ -74,13 +74,13 @@
   font-weight: 600;
   cursor: pointer;
   transition: all 0.15s ease;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: #111c30;
-  color: #f8fafc;
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  color: var(--text-primary);
 }
 
 .rcm-payments-btn:hover {
-  background: #16243d;
+  background: var(--bg-card-hover);
   border-color: rgba(16, 185, 129, 0.4);
 }
 
@@ -109,21 +109,21 @@
 /* KPI Banner Grid */
 .rcm-payments-kpi-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
   gap: 16px;
   margin-bottom: 20px;
 }
 
 .rcm-payments-kpi-card {
-  background: #111c30;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--bg-card);
+  border: 1px solid var(--border-card);
   border-radius: 10px;
   padding: 16px 18px;
   display: flex;
   flex-direction: column;
   position: relative;
   overflow: hidden;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.2);
+  box-shadow: var(--shadow-sm);
 }
 
 .rcm-payments-kpi-card::before {
@@ -150,7 +150,7 @@
 .rcm-payments-kpi-label {
   font-size: 12px;
   font-weight: 600;
-  color: #94a3b8;
+  color: var(--text-secondary);
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
@@ -158,7 +158,7 @@
 .rcm-payments-kpi-value {
   font-size: 24px;
   font-weight: 700;
-  color: #f8fafc;
+  color: var(--text-primary);
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
@@ -173,7 +173,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid var(--border-card);
   margin-bottom: 18px;
   gap: 12px;
   overflow-x: auto;
@@ -192,7 +192,7 @@
   background: transparent;
   border: none;
   border-bottom: 2px solid transparent;
-  color: #94a3b8;
+  color: var(--text-secondary);
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
@@ -201,8 +201,8 @@
 }
 
 .rcm-payments-tab-btn:hover {
-  color: #f8fafc;
-  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-primary);
+  background: var(--bg-subtab);
 }
 
 .rcm-payments-tab-btn.active {
@@ -247,10 +247,10 @@
 .rcm-payments-search-input {
   width: 100%;
   padding: 8px 36px 8px 36px;
-  background: #111c30;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
   border-radius: 8px;
-  color: #f8fafc;
+  color: var(--text-primary);
   font-size: 13px;
   outline: none;
   transition: border-color 0.15s ease;
@@ -268,7 +268,7 @@
   transform: translateY(-50%);
   background: transparent;
   border: none;
-  color: #94a3b8;
+  color: var(--text-secondary);
   cursor: pointer;
   padding: 2px;
 }
@@ -281,16 +281,16 @@
 
 .rcm-payments-filter-label {
   font-size: 12px;
-  color: #94a3b8;
+  color: var(--text-secondary);
   font-weight: 500;
 }
 
 .rcm-payments-select {
   padding: 7px 12px;
-  background: #111c30;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
   border-radius: 8px;
-  color: #f8fafc;
+  color: var(--text-primary);
   font-size: 12px;
   outline: none;
   cursor: pointer;
@@ -305,10 +305,10 @@
   width: 100%;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
-  background: #111c30;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--bg-card);
+  border: 1px solid var(--border-card);
   border-radius: 10px;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.2);
+  box-shadow: var(--shadow-sm);
 }
 
 .rcm-payments-table {
@@ -320,21 +320,21 @@
 }
 
 .rcm-payments-table th {
-  background: #16243d;
-  color: #94a3b8;
+  background: var(--bg-card-hover);
+  color: var(--text-secondary);
   font-weight: 600;
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   padding: 12px 14px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid var(--border-card);
   white-space: nowrap;
 }
 
 .rcm-payments-table td {
   padding: 12px 14px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-  color: #cbd5e1;
+  border-bottom: 1px solid var(--border-card);
+  color: var(--text-secondary);
   vertical-align: middle;
 }
 
@@ -356,19 +356,19 @@
 
 .badge-emerald {
   background: rgba(16, 185, 129, 0.12);
-  color: #34d399;
+  color: #059669;
   border: 1px solid rgba(16, 185, 129, 0.3);
 }
 
 .badge-sky {
   background: rgba(14, 165, 233, 0.12);
-  color: #38bdf8;
+  color: #0284c7;
   border: 1px solid rgba(14, 165, 233, 0.3);
 }
 
 .badge-amber {
   background: rgba(245, 158, 11, 0.12);
-  color: #fbbf24;
+  color: #d97706;
   border: 1px solid rgba(245, 158, 11, 0.3);
 }
 
@@ -380,7 +380,7 @@
 
 .badge-slate {
   background: rgba(148, 163, 184, 0.12);
-  color: #cbd5e1;
+  color: var(--text-secondary);
   border: 1px solid rgba(148, 163, 184, 0.3);
 }
 
@@ -391,7 +391,7 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(11, 17, 32, 0.85);
+  background: var(--bg-subtab);
   backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
@@ -401,21 +401,21 @@
 }
 
 .rcm-payments-modal {
-  background: #111c30;
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
   border-radius: 12px;
   width: 100%;
   max-width: 680px;
   max-height: 90vh;
   overflow-y: auto;
-  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5);
+  box-shadow: var(--shadow-lg);
   display: flex;
   flex-direction: column;
 }
 
 .rcm-payments-modal-header {
   padding: 16px 20px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid var(--border-card);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -425,7 +425,7 @@
   margin: 0;
   font-size: 16px;
   font-weight: 700;
-  color: #f8fafc;
+  color: var(--text-primary);
 }
 
 .rcm-payments-modal-body {
@@ -437,11 +437,11 @@
 
 .rcm-payments-modal-footer {
   padding: 14px 20px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: 1px solid var(--border-card);
   display: flex;
   justify-content: flex-end;
   gap: 10px;
-  background: #0d1525;
+  background: var(--bg-card);
 }
 
 /* Forms */
@@ -454,17 +454,17 @@
 .rcm-form-label {
   font-size: 12px;
   font-weight: 600;
-  color: #94a3b8;
+  color: var(--text-secondary);
 }
 
 .rcm-form-input,
 .rcm-form-select,
 .rcm-form-textarea {
   padding: 8px 12px;
-  background: #0b1120;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: var(--bg-main);
+  border: 1px solid var(--border-color);
   border-radius: 6px;
-  color: #f8fafc;
+  color: var(--text-primary);
   font-size: 13px;
   outline: none;
   box-sizing: border-box;
@@ -495,7 +495,7 @@
 .rcm-alert-amber {
   background: rgba(245, 158, 11, 0.12);
   border: 1px solid rgba(245, 158, 11, 0.3);
-  color: #fbbf24;
+  color: #d97706;
 }
 
 .rcm-alert-rose {
@@ -507,7 +507,7 @@
 .rcm-alert-sky {
   background: rgba(14, 165, 233, 0.12);
   border: 1px solid rgba(14, 165, 233, 0.3);
-  color: #38bdf8;
+  color: #0284c7;
 }
 
 /* Action button for table rows */
@@ -516,10 +516,10 @@
   align-items: center;
   gap: 4px;
   padding: 4px 10px;
-  background: #16243d;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--bg-card-hover);
+  border: 1px solid var(--border-color);
   border-radius: 6px;
-  color: #38bdf8;
+  color: #0284c7;
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
@@ -527,6 +527,6 @@
 }
 
 .rcm-table-btn:hover {
-  background: #1e3a5f;
-  border-color: #38bdf8;
+  background: var(--bg-card-hover);
+  border-color: #0284c7;
 }

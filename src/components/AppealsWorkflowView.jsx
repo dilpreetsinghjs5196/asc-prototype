@@ -305,8 +305,8 @@ export default function AppealsWorkflowView() {
     <div
       className="appeals-container"
       style={{
-        backgroundColor: '#0b1120',
-        color: '#f8fafc',
+        backgroundColor: 'var(--bg-main)',
+        color: 'var(--text-primary)',
         minHeight: 'calc(100vh - 70px)',
         borderRadius: '12px',
         padding: '16px 24px 40px 24px',
@@ -317,10 +317,10 @@ export default function AppealsWorkflowView() {
       <div
         className="appeals-topbar"
         style={{
-          backgroundColor: '#0f172a',
+          backgroundColor: 'var(--bg-main)',
           padding: '16px 20px',
           borderRadius: '12px',
-          border: '1px solid rgba(255, 255, 255, 0.08)',
+          border: '1px solid var(--border-card)',
           marginBottom: '16px',
           boxShadow: '0 4px 12px rgba(0, 0, 0, 0.25)'
         }}
@@ -333,7 +333,7 @@ export default function AppealsWorkflowView() {
             <h1
               className="appeals-title"
               style={{
-                color: '#ffffff',
+                color: 'var(--text-primary)',
                 fontSize: '20px',
                 fontWeight: 700,
                 margin: '0 0 4px 0',
@@ -347,7 +347,7 @@ export default function AppealsWorkflowView() {
             <p
               className="appeals-subtitle"
               style={{
-                color: '#94a3b8',
+                color: 'var(--text-secondary)',
                 fontSize: '13px',
                 margin: 0,
                 display: 'block'
@@ -426,10 +426,10 @@ export default function AppealsWorkflowView() {
       <div
         className="appeals-tabs-header"
         style={{
-          backgroundColor: '#0f172a',
+          backgroundColor: 'var(--bg-main)',
           padding: '4px 8px',
           borderRadius: '8px',
-          border: '1px solid rgba(255, 255, 255, 0.08)',
+          border: '1px solid var(--border-card)',
           marginBottom: '16px'
         }}
       >
@@ -523,7 +523,7 @@ export default function AppealsWorkflowView() {
                     <td colSpan="9" className="empty-cell">
                       <CheckCircle2 size={32} className="text-emerald mb-2" />
                       <div>No appeals match the selected filters.</div>
-                      <span className="text-xs text-slate-400">All dispute cases are processed or cleared.</span>
+                      <span className="text-xs text-[var(--text-secondary)]">All dispute cases are processed or cleared.</span>
                     </td>
                   </tr>
                 ) : (
@@ -531,18 +531,18 @@ export default function AppealsWorkflowView() {
                     <tr key={item.id} className="appeals-row">
                       <td style={{ width: '135px' }}>
                         <div className="font-semibold text-sky">{item.appealControlNumber}</div>
-                        <span className={`status-pill ${APPEAL_LEVELS[item.appealLevel]?.badgeClass || 'bg-slate-800 text-slate-300'}`}>
+                        <span className={`status-pill ${APPEAL_LEVELS[item.appealLevel]?.badgeClass || 'bg-[var(--bg-subtab)] text-[var(--text-secondary)]'}`}>
                           {APPEAL_LEVELS[item.appealLevel]?.shortLabel}
                         </span>
                       </td>
                       <td style={{ width: '130px' }}>
-                        <div className="font-medium text-slate-200">{item.claimNumber}</div>
-                        <div className="text-xs text-slate-300">{item.patientName}</div>
+                        <div className="font-medium text-[var(--text-primary)]">{item.claimNumber}</div>
+                        <div className="text-xs text-[var(--text-secondary)]">{item.patientName}</div>
                         <div className="text-xs text-slate-500 font-mono">{item.patientMrn}</div>
                       </td>
                       <td style={{ width: '160px' }}>
-                        <div className="font-semibold text-slate-200">{item.payerName}</div>
-                        <div className="text-xs text-slate-400 line-clamp-1" title={item.procedureName}>
+                        <div className="font-semibold text-[var(--text-primary)]">{item.payerName}</div>
+                        <div className="text-xs text-[var(--text-secondary)] line-clamp-1" title={item.procedureName}>
                           {item.procedureName}
                         </div>
                       </td>
@@ -553,7 +553,7 @@ export default function AppealsWorkflowView() {
                         </div>
                       </td>
                       <td style={{ width: '130px' }}>
-                        <div className="text-xs font-medium text-slate-300">{SUBMISSION_CHANNELS[item.submissionChannel]?.label || item.submissionChannel}</div>
+                        <div className="text-xs font-medium text-[var(--text-secondary)]">{SUBMISSION_CHANNELS[item.submissionChannel]?.label || item.submissionChannel}</div>
                         <div className="text-xs font-mono text-sky truncate" title={item.carrierTrackingNumber || 'Pending submission'}>
                           {item.carrierTrackingNumber || 'No tracking ID'}
                         </div>
@@ -578,7 +578,7 @@ export default function AppealsWorkflowView() {
                         </button>
                       </td>
                       <td style={{ width: '110px' }} className="text-center">
-                        <span className={`status-pill ${APPEAL_STATUSES[item.status]?.badgeClass || 'bg-slate-800 text-slate-300'}`}>
+                        <span className={`status-pill ${APPEAL_STATUSES[item.status]?.badgeClass || 'bg-[var(--bg-subtab)] text-[var(--text-secondary)]'}`}>
                           {APPEAL_STATUSES[item.status]?.label || item.status}
                         </span>
                       </td>
@@ -596,7 +596,7 @@ export default function AppealsWorkflowView() {
                           ) : item.status === 'UPHELD_DENIED' && APPEAL_LEVELS[item.appealLevel]?.escalationTarget ? (
                             <button
                               className="table-action-btn"
-                              style={{ background: 'rgba(245, 158, 11, 0.12)', borderColor: 'rgba(245, 158, 11, 0.3)', color: '#fbbf24' }}
+                              style={{ background: 'rgba(245, 158, 11, 0.12)', borderColor: 'rgba(245, 158, 11, 0.3)', color: '#d97706' }}
                               onClick={() => handleEscalateLevel(item)}
                               title="Escalate to next statutory appeal level"
                             >
@@ -604,7 +604,7 @@ export default function AppealsWorkflowView() {
                               <ChevronRight size={11} />
                             </button>
                           ) : (
-                            <span className="text-xs text-slate-400 font-medium">Settled</span>
+                            <span className="text-xs text-[var(--text-secondary)] font-medium">Settled</span>
                           )}
                         </div>
                       </td>
@@ -616,8 +616,8 @@ export default function AppealsWorkflowView() {
           </div>
 
           <div className="appeals-table-footer">
-            <span className="text-xs text-slate-400">
-              Showing <strong className="text-slate-200">{filteredQueue.length}</strong> active appeal cases
+            <span className="text-xs text-[var(--text-secondary)]">
+              Showing <strong className="text-[var(--text-primary)]">{filteredQueue.length}</strong> active appeal cases
             </span>
             <span className="text-xs text-sky font-medium">
               ↓ Scroll table vertically or use filters above to review all cases
@@ -632,7 +632,7 @@ export default function AppealsWorkflowView() {
           <div className="evidence-packet-layout">
             {/* Left: Appeal Selector List */}
             <div className="appeal-picker-card">
-              <div className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">
+              <div className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider mb-2">
                 Select Case for Evidence Review
               </div>
               {processedAppeals.map(a => (
@@ -645,8 +645,8 @@ export default function AppealsWorkflowView() {
                     <span className="font-semibold text-sky text-xs">{a.appealControlNumber}</span>
                     <span className="text-xs font-mono font-bold text-rose">${a.appealedAmount.toFixed(2)}</span>
                   </div>
-                  <div className="text-xs text-slate-200 font-medium mt-1">{a.patientName}</div>
-                  <div className="text-xs text-slate-400">{a.payerName}</div>
+                  <div className="text-xs text-[var(--text-primary)] font-medium mt-1">{a.patientName}</div>
+                  <div className="text-xs text-[var(--text-secondary)]">{a.payerName}</div>
                 </div>
               ))}
             </div>
@@ -655,10 +655,10 @@ export default function AppealsWorkflowView() {
             <div className="evidence-checklist-card">
               <div className="flex justify-between items-center mb-3">
                 <div>
-                  <h3 className="text-sm font-bold text-slate-100 m-0">
+                  <h3 className="text-sm font-bold text-[var(--text-primary)] m-0">
                     Evidence Packet: {selectedAppeal.appealControlNumber}
                   </h3>
-                  <p className="text-xs text-slate-400 m-0 mt-0.5">
+                  <p className="text-xs text-[var(--text-secondary)] m-0 mt-0.5">
                     {selectedAppeal.patientName} ({selectedAppeal.patientMrn}) — {selectedAppeal.procedureName}
                   </p>
                 </div>
@@ -673,18 +673,18 @@ export default function AppealsWorkflowView() {
               </div>
 
               {/* Clinical Rationale Brief */}
-              <div style={{ background: '#111c30', border: '1px solid rgba(255, 255, 255, 0.08)', borderRadius: '8px', padding: '12px', marginBottom: '16px' }}>
+              <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-card)', borderRadius: '8px', padding: '12px', marginBottom: '16px' }}>
                 <div className="text-xs font-bold text-sky uppercase tracking-wider mb-1 flex items-center gap-1">
                   <FileText size={13} />
                   <span>Clinical Appeal Rationale & Defense Statement</span>
                 </div>
-                <p className="text-xs text-slate-300 leading-relaxed m-0">
+                <p className="text-xs text-[var(--text-secondary)] leading-relaxed m-0">
                   {selectedAppeal.clinicalRationale}
                 </p>
               </div>
 
               {/* Exhibits Checklist */}
-              <div className="text-xs font-bold text-slate-300 uppercase tracking-wider mb-2">
+              <div className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider mb-2">
                 Attached Clinical & Technical Exhibits
               </div>
 
@@ -695,8 +695,8 @@ export default function AppealsWorkflowView() {
                       #{idx + 1}
                     </span>
                     <div>
-                      <div className="text-xs font-semibold text-slate-200">{ex.title}</div>
-                      <div className="text-xs text-slate-400 mt-0.5">
+                      <div className="text-xs font-semibold text-[var(--text-primary)]">{ex.title}</div>
+                      <div className="text-xs text-[var(--text-secondary)] mt-0.5">
                         {EVIDENCE_EXHIBIT_TYPES[ex.type]?.label || ex.type}
                       </div>
                       {ex.verifiedAt && (
@@ -714,7 +714,7 @@ export default function AppealsWorkflowView() {
                       style={{
                         background: ex.isVerified ? 'rgba(16, 185, 129, 0.15)' : 'rgba(56, 189, 248, 0.12)',
                         borderColor: ex.isVerified ? '#10b981' : 'rgba(56, 189, 248, 0.3)',
-                        color: ex.isVerified ? '#10b981' : '#38bdf8'
+                        color: ex.isVerified ? '#10b981' : '#0284c7'
                       }}
                     >
                       {ex.isVerified ? <CheckCircle2 size={12} /> : <AlertCircle size={12} />}
@@ -735,41 +735,41 @@ export default function AppealsWorkflowView() {
             <div className="aging-bucket-card">
               <div className="flex justify-between items-center mb-2">
                 <span className="text-xs font-bold text-emerald uppercase">0–15 Days Remaining</span>
-                <span className="text-xs font-mono font-bold bg-emerald-950/40 text-emerald-400 border border-emerald-800 px-1.5 py-0.5 rounded">
+                <span className="text-xs font-mono font-bold bg-emerald-950/40 text-emerald-600 border border-emerald-800 px-1.5 py-0.5 rounded">
                   {processedAppeals.filter(a => a.daysRemaining !== null && a.daysRemaining >= 0 && a.daysRemaining <= 15).length} Cases
                 </span>
               </div>
-              <p className="text-xs text-slate-400 m-0">Early carrier adjudication stage; prompt follow-up recommended.</p>
+              <p className="text-xs text-[var(--text-secondary)] m-0">Early carrier adjudication stage; prompt follow-up recommended.</p>
             </div>
 
             <div className="aging-bucket-card">
               <div className="flex justify-between items-center mb-2">
                 <span className="text-xs font-bold text-sky uppercase">16–30 Days Remaining</span>
-                <span className="text-xs font-mono font-bold bg-sky-950/40 text-sky-400 border border-sky-800 px-1.5 py-0.5 rounded">
+                <span className="text-xs font-mono font-bold bg-sky-950/40 text-sky-600 border border-sky-800 px-1.5 py-0.5 rounded">
                   {processedAppeals.filter(a => a.daysRemaining !== null && a.daysRemaining > 15 && a.daysRemaining <= 30).length} Cases
                 </span>
               </div>
-              <p className="text-xs text-slate-400 m-0">In-review by carrier medical director or peer clinician.</p>
+              <p className="text-xs text-[var(--text-secondary)] m-0">In-review by carrier medical director or peer clinician.</p>
             </div>
 
             <div className="aging-bucket-card">
               <div className="flex justify-between items-center mb-2">
                 <span className="text-xs font-bold text-amber uppercase">31–45 Days Remaining</span>
-                <span className="text-xs font-mono font-bold bg-amber-950/40 text-amber-400 border border-amber-800 px-1.5 py-0.5 rounded">
+                <span className="text-xs font-mono font-bold bg-amber-950/40 text-amber-600 border border-amber-800 px-1.5 py-0.5 rounded">
                   {processedAppeals.filter(a => a.daysRemaining !== null && a.daysRemaining > 30 && a.daysRemaining <= 45).length} Cases
                 </span>
               </div>
-              <p className="text-xs text-slate-400 m-0">Standard statutory response review period in effect.</p>
+              <p className="text-xs text-[var(--text-secondary)] m-0">Standard statutory response review period in effect.</p>
             </div>
 
             <div className="aging-bucket-card">
               <div className="flex justify-between items-center mb-2">
                 <span className="text-xs font-bold text-rose uppercase">Carrier Overdue (&lt;0 Days)</span>
-                <span className="text-xs font-mono font-bold bg-rose-950/40 text-rose-400 border border-rose-800 px-1.5 py-0.5 rounded">
+                <span className="text-xs font-mono font-bold bg-rose-950/40 text-rose-600 border border-rose-800 px-1.5 py-0.5 rounded">
                   {processedAppeals.filter(a => a.daysRemaining !== null && a.daysRemaining < 0).length} Cases
                 </span>
               </div>
-              <p className="text-xs text-slate-400 m-0">Exceeded statutory response deadline; immediate escalation trigger.</p>
+              <p className="text-xs text-[var(--text-secondary)] m-0">Exceeded statutory response deadline; immediate escalation trigger.</p>
             </div>
           </div>
 
@@ -792,16 +792,16 @@ export default function AppealsWorkflowView() {
                   <tr key={a.id} className="appeals-row">
                     <td style={{ width: '135px' }}>
                       <div className="font-semibold text-sky">{a.appealControlNumber}</div>
-                      <div className="text-xs text-slate-400">{a.claimNumber}</div>
+                      <div className="text-xs text-[var(--text-secondary)]">{a.claimNumber}</div>
                     </td>
                     <td style={{ width: '130px' }}>
-                      <div className="font-medium text-slate-200">{a.payerName}</div>
+                      <div className="font-medium text-[var(--text-primary)]">{a.payerName}</div>
                     </td>
                     <td style={{ width: '140px' }}>
-                      <div className="text-xs text-slate-300">{a.submissionDate || 'Not Submitted'}</div>
+                      <div className="text-xs text-[var(--text-secondary)]">{a.submissionDate || 'Not Submitted'}</div>
                     </td>
                     <td style={{ width: '140px' }}>
-                      <div className="text-xs font-mono text-slate-200">{a.payerResponseDueDate || 'Pending Submission'}</div>
+                      <div className="text-xs font-mono text-[var(--text-primary)]">{a.payerResponseDueDate || 'Pending Submission'}</div>
                     </td>
                     <td style={{ width: '120px' }} className="text-center">
                       <span className="font-mono font-bold text-xs">
@@ -833,10 +833,10 @@ export default function AppealsWorkflowView() {
       {activeTab === 'analytics' && (
         <div className="appeals-content-section">
           <div className="appeals-toolbar">
-            <div className="text-sm font-semibold text-slate-300">
+            <div className="text-sm font-semibold text-[var(--text-secondary)]">
               Payer Settlement Performance & Overturn Yield Matrix
             </div>
-            <div className="text-xs text-slate-400">
+            <div className="text-xs text-[var(--text-secondary)]">
               Deterministic financial recovery by health plan
             </div>
           </div>
@@ -859,7 +859,7 @@ export default function AppealsWorkflowView() {
                 {analyticsByPayer.map(p => (
                   <tr key={p.payerName} className="appeals-row">
                     <td style={{ width: '200px' }}>
-                      <div className="font-semibold text-slate-200">{p.payerName}</div>
+                      <div className="font-semibold text-[var(--text-primary)]">{p.payerName}</div>
                     </td>
                     <td style={{ width: '100px' }} className="text-center font-mono font-bold">
                       {p.totalAppeals}

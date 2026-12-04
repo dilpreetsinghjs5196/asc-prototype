@@ -163,7 +163,7 @@ export default function RevenueLeakageView() {
   };
 
   return (
-    <div className="revenue-leakage-container" style={{ backgroundColor: '#0b1120' }}>
+    <div className="revenue-leakage-container" style={{ backgroundColor: 'var(--bg-main)' }}>
       {/* 1. Executive Topbar */}
       <div className="revenue-leakage-topbar">
         <div className="revenue-leakage-title-section">
@@ -171,7 +171,7 @@ export default function RevenueLeakageView() {
             <span className="phase-pill">Phase 90 • RCM</span>
             <span className="facility-pill">Facility Tenancy Active</span>
           </div>
-          <h1 className="revenue-leakage-heading" style={{ color: '#ffffff', fontWeight: 700 }}>
+          <h1 className="revenue-leakage-heading" style={{ color: 'var(--text-primary)', fontWeight: 700 }}>
             Master Revenue Leakage Engine
           </h1>
           <p className="revenue-leakage-subheading">
@@ -196,7 +196,7 @@ export default function RevenueLeakageView() {
         <div className="kpi-card kpi-rose">
           <div className="kpi-header">
             <span>Total Detected Leakage</span>
-            <AlertTriangle size={16} className="text-rose-400" />
+            <AlertTriangle size={16} className="text-rose-600" />
           </div>
           <div className="kpi-value">${summaryMetrics.totalDetectedLeakage.toLocaleString('en-US', { minimumFractionDigits: 2 })}</div>
           <div className="kpi-subtext">{summaryMetrics.totalCases} identified case opportunities</div>
@@ -205,7 +205,7 @@ export default function RevenueLeakageView() {
         <div className="kpi-card kpi-amber">
           <div className="kpi-header">
             <span>Validated Recovery Pipeline</span>
-            <ShieldAlert size={16} className="text-amber-400" />
+            <ShieldAlert size={16} className="text-amber-600" />
           </div>
           <div className="kpi-value">${summaryMetrics.validatedPipeline.toLocaleString('en-US', { minimumFractionDigits: 2 })}</div>
           <div className="kpi-subtext">Probability-weighted expected cash</div>
@@ -214,7 +214,7 @@ export default function RevenueLeakageView() {
         <div className="kpi-card kpi-emerald">
           <div className="kpi-header">
             <span>Realized Recovered Cash</span>
-            <DollarSign size={16} className="text-emerald-400" />
+            <DollarSign size={16} className="text-emerald-600" />
           </div>
           <div className="kpi-value">${summaryMetrics.realizedRecovered.toLocaleString('en-US', { minimumFractionDigits: 2 })}</div>
           <div className="kpi-subtext">Remittance posted & balanced</div>
@@ -223,7 +223,7 @@ export default function RevenueLeakageView() {
         <div className="kpi-card kpi-sky">
           <div className="kpi-header">
             <span>Active Rebill Submissions</span>
-            <Send size={16} className="text-sky-400" />
+            <Send size={16} className="text-sky-600" />
           </div>
           <div className="kpi-value">${summaryMetrics.activeRebills.toLocaleString('en-US', { minimumFractionDigits: 2 })}</div>
           <div className="kpi-subtext">Corrected 837 claims in adjudication</div>
@@ -285,7 +285,7 @@ export default function RevenueLeakageView() {
           {/* Filter Toolbar */}
           <div className="filter-toolbar">
             <div className="search-box">
-              <Search size={16} className="text-slate-400" />
+              <Search size={16} className="text-[var(--text-secondary)]" />
               <input
                 type="text"
                 placeholder="Search patient, CPT, surgeon, opp #..."
@@ -295,7 +295,7 @@ export default function RevenueLeakageView() {
             </div>
 
             <div className="filter-group">
-              <Filter size={15} className="text-slate-400" />
+              <Filter size={15} className="text-[var(--text-secondary)]" />
               <select
                 className="filter-select"
                 value={categoryFilter}
@@ -359,7 +359,7 @@ export default function RevenueLeakageView() {
                             {opp.priority_score.toFixed(1)}
                           </span>
                         </td>
-                        <td style={{ fontWeight: 600, color: '#38bdf8' }}>
+                        <td style={{ fontWeight: 600, color: '#0284c7' }}>
                           {opp.opportunity_number}
                         </td>
                         <td>
@@ -368,20 +368,20 @@ export default function RevenueLeakageView() {
                           </span>
                         </td>
                         <td>
-                          <div style={{ fontWeight: 600, color: '#ffffff' }}>{opp.patient_name}</div>
-                          <div style={{ fontSize: '0.75rem', color: '#94a3b8' }}>{opp.procedure_name}</div>
+                          <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{opp.patient_name}</div>
+                          <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{opp.procedure_name}</div>
                         </td>
                         <td>
-                          <div style={{ fontWeight: 600, color: '#f8fafc' }}>{opp.surgeon_name}</div>
+                          <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{opp.surgeon_name}</div>
                           <div style={{ fontSize: '0.75rem', color: '#64748b' }}>{opp.specialty}</div>
                         </td>
-                        <td style={{ fontWeight: 700, color: '#ffffff' }}>
+                        <td style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
                           ${opp.potential_recovery_amount.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                         </td>
-                        <td style={{ color: '#cbd5e1' }}>
+                        <td style={{ color: 'var(--text-secondary)' }}>
                           {opp.recovery_probability}%
                         </td>
-                        <td style={{ fontWeight: 700, color: '#38bdf8' }}>
+                        <td style={{ fontWeight: 700, color: '#0284c7' }}>
                           ${exp.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                         </td>
                         <td>
@@ -389,7 +389,7 @@ export default function RevenueLeakageView() {
                             {statusMeta.label}
                           </span>
                         </td>
-                        <td style={{ fontSize: '0.75rem', color: opp.status === 'UNDER_REVIEW' && opp.filing_deadline && opp.filing_deadline < '2026-12-01' ? '#f43f5e' : '#94a3b8' }}>
+                        <td style={{ fontSize: '0.75rem', color: opp.status === 'UNDER_REVIEW' && opp.filing_deadline && opp.filing_deadline < '2026-12-01' ? '#f43f5e' : 'var(--text-secondary)' }}>
                           {opp.filing_deadline || 'N/A'}
                         </td>
                         <td>
@@ -406,7 +406,7 @@ export default function RevenueLeakageView() {
                             {opp.status === 'VALIDATED_OPPORTUNITY' ? (
                               <button
                                 className="btn-action-small"
-                                style={{ backgroundColor: '#0284c7', color: '#ffffff', borderColor: '#38bdf8' }}
+                                style={{ backgroundColor: '#0284c7', color: '#ffffff', borderColor: '#0284c7' }}
                                 onClick={() => openActionModal(opp, 'rebill')}
                               >
                                 Rebill
@@ -416,7 +416,7 @@ export default function RevenueLeakageView() {
                             {opp.status === 'REBILL_SUBMITTED' ? (
                               <button
                                 className="btn-action-small"
-                                style={{ backgroundColor: '#065f46', color: '#34d399', borderColor: '#059669' }}
+                                style={{ backgroundColor: '#065f46', color: '#059669', borderColor: '#059669' }}
                                 onClick={() => openActionModal(opp, 'recover')}
                               >
                                 Settle
@@ -426,7 +426,7 @@ export default function RevenueLeakageView() {
                             {opp.status !== 'RECOVERED' && opp.status !== 'DISMISSED_VALID_ADJ' ? (
                               <button
                                 className="btn-action-small"
-                                style={{ color: '#94a3b8' }}
+                                style={{ color: 'var(--text-secondary)' }}
                                 onClick={() => openActionModal(opp, 'dismiss')}
                               >
                                 Dismiss
@@ -448,10 +448,10 @@ export default function RevenueLeakageView() {
       {activeTab === 'rules' && (
         <div className="tab-canvas">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <h2 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#ffffff', margin: 0 }}>
+            <h2 style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
               Master Revenue Leakage Detection Rules
             </h2>
-            <span style={{ fontSize: '0.8rem', color: '#94a3b8' }}>
+            <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
               6 Authoritative Surgical ASC Auditing Rules
             </span>
           </div>
@@ -481,9 +481,9 @@ export default function RevenueLeakageView() {
                     <button
                       className="btn-action-small"
                       style={{
-                        backgroundColor: rule.is_active ? '#065f46' : '#1e293b',
-                        color: rule.is_active ? '#34d399' : '#64748b',
-                        borderColor: rule.is_active ? '#059669' : '#334155'
+                        backgroundColor: rule.is_active ? '#065f46' : 'var(--bg-subtab)',
+                        color: rule.is_active ? '#059669' : '#64748b',
+                        borderColor: rule.is_active ? '#059669' : 'var(--bg-subtab)'
                       }}
                       onClick={() => handleToggleRule(rule.id)}
                     >
@@ -501,10 +501,10 @@ export default function RevenueLeakageView() {
       {activeTab === 'scorecard' && (
         <div className="tab-canvas">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <h2 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#ffffff', margin: 0 }}>
+            <h2 style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
               Surgeon Leakage & Clinical Documentation Scorecards
             </h2>
-            <span style={{ fontSize: '0.8rem', color: '#94a3b8' }}>
+            <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
               Root-Cause Variance by Surgeon & Procedure
             </span>
           </div>
@@ -519,7 +519,7 @@ export default function RevenueLeakageView() {
 
                 <div className="scorecard-metrics-row">
                   <span>Total Opportunities Flagged:</span>
-                  <span style={{ fontWeight: 700, color: '#ffffff' }}>{sc.total_opportunities} cases</span>
+                  <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{sc.total_opportunities} cases</span>
                 </div>
 
                 <div className="scorecard-metrics-row">
@@ -536,24 +536,24 @@ export default function RevenueLeakageView() {
                   </span>
                 </div>
 
-                <div style={{ borderTop: '1px solid #1e293b', paddingTop: '0.5rem', display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+                <div style={{ borderTop: '1px solid var(--border-card)', paddingTop: '0.5rem', display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
                   {sc.unbilled_implant_cases > 0 && (
-                    <span className="status-pill bg-rose-950/40 text-rose-300 border-rose-800">
+                    <span className="status-pill bg-rose-950/40 text-rose-600 border-rose-800">
                       {sc.unbilled_implant_cases} Implants Missed
                     </span>
                   )}
                   {sc.unbilled_procedure_cases > 0 && (
-                    <span className="status-pill bg-amber-950/40 text-amber-300 border-amber-800">
+                    <span className="status-pill bg-amber-950/40 text-amber-600 border-amber-800">
                       {sc.unbilled_procedure_cases} Secondary CPT
                     </span>
                   )}
                   {sc.modifier_omission_cases > 0 && (
-                    <span className="status-pill bg-sky-950/40 text-sky-300 border-sky-800">
+                    <span className="status-pill bg-sky-950/40 text-sky-600 border-sky-800">
                       {sc.modifier_omission_cases} Modifiers
                     </span>
                   )}
                   {sc.doc_deficiency_cases > 0 && (
-                    <span className="status-pill bg-slate-800 text-slate-300 border-slate-700">
+                    <span className="status-pill bg-[var(--bg-subtab)] text-[var(--text-secondary)] border-slate-700">
                       {sc.doc_deficiency_cases} Missing Dictation
                     </span>
                   )}
@@ -568,10 +568,10 @@ export default function RevenueLeakageView() {
       {activeTab === 'lifecycle' && (
         <div className="tab-canvas">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <h2 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#ffffff', margin: 0 }}>
+            <h2 style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
               End-to-End Recovery Lifecycle State Machine
             </h2>
-            <span style={{ fontSize: '0.8rem', color: '#94a3b8' }}>
+            <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
               Deterministic 7-State Transition Model
             </span>
           </div>
@@ -620,7 +620,7 @@ export default function RevenueLeakageView() {
             <div className="lifecycle-step">
               <span className="step-number" style={{ color: '#64748b' }}>Exit A</span>
               <span className="step-label">Dismissed</span>
-              <span className="step-count" style={{ color: '#94a3b8' }}>
+              <span className="step-count" style={{ color: 'var(--text-secondary)' }}>
                 {opportunities.filter(o => o.status === 'DISMISSED_VALID_ADJ').length}
               </span>
             </div>
@@ -634,15 +634,15 @@ export default function RevenueLeakageView() {
             </div>
           </div>
 
-          <div style={{ marginTop: '1.5rem', padding: '1rem', backgroundColor: '#0b1120', borderRadius: '0.5rem', border: '1px solid #1e293b' }}>
-            <h3 style={{ fontSize: '0.9rem', fontWeight: 600, color: '#f8fafc', marginBottom: '0.5rem' }}>
+          <div style={{ marginTop: '1.5rem', padding: '1rem', backgroundColor: 'var(--bg-main)', borderRadius: '0.5rem', border: '1px solid var(--border-card)' }}>
+            <h3 style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.5rem' }}>
               Audit Trail & Operational Notes
             </h3>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
               {opportunities.map(opp => (
-                <div key={opp.id} style={{ fontSize: '0.8rem', color: '#94a3b8', borderBottom: '1px solid #1e293b', paddingBottom: '0.5rem' }}>
-                  <span style={{ color: '#38bdf8', fontWeight: 600 }}>{opp.opportunity_number}</span> ({opp.patient_name} - {opp.surgeon_name}):{' '}
-                  <span style={{ color: '#e2e8f0' }}>{opp.action_notes || 'Detected by automated rules; pending review.'}</span>
+                <div key={opp.id} style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', borderBottom: '1px solid var(--border-card)', paddingBottom: '0.5rem' }}>
+                  <span style={{ color: '#0284c7', fontWeight: 600 }}>{opp.opportunity_number}</span> ({opp.patient_name} - {opp.surgeon_name}):{' '}
+                  <span style={{ color: 'var(--text-secondary)' }}>{opp.action_notes || 'Detected by automated rules; pending review.'}</span>
                 </div>
               ))}
             </div>
@@ -668,22 +668,22 @@ export default function RevenueLeakageView() {
 
             <form onSubmit={handleExecuteAction}>
               <div className="modal-body">
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', backgroundColor: '#0b1120', padding: '0.75rem', borderRadius: '0.4rem', border: '1px solid #1e293b' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', backgroundColor: 'var(--bg-main)', padding: '0.75rem', borderRadius: '0.4rem', border: '1px solid var(--border-card)' }}>
                   <div>
                     <span style={{ fontSize: '0.7rem', color: '#64748b' }}>PATIENT</span>
-                    <div style={{ fontSize: '0.85rem', fontWeight: 600, color: '#ffffff' }}>{selectedOpp.patient_name}</div>
+                    <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)' }}>{selectedOpp.patient_name}</div>
                   </div>
                   <div>
                     <span style={{ fontSize: '0.7rem', color: '#64748b' }}>PROCEDURE</span>
-                    <div style={{ fontSize: '0.85rem', fontWeight: 600, color: '#ffffff' }}>{selectedOpp.procedure_name}</div>
+                    <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)' }}>{selectedOpp.procedure_name}</div>
                   </div>
                   <div>
                     <span style={{ fontSize: '0.7rem', color: '#64748b' }}>SURGEON</span>
-                    <div style={{ fontSize: '0.85rem', color: '#cbd5e1' }}>{selectedOpp.surgeon_name}</div>
+                    <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>{selectedOpp.surgeon_name}</div>
                   </div>
                   <div>
                     <span style={{ fontSize: '0.7rem', color: '#64748b' }}>PAYER</span>
-                    <div style={{ fontSize: '0.85rem', color: '#cbd5e1' }}>{selectedOpp.payer_name}</div>
+                    <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>{selectedOpp.payer_name}</div>
                   </div>
                 </div>
 

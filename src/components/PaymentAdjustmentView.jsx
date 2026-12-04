@@ -345,9 +345,9 @@ export default function PaymentAdjustmentView() {
         <div className="rcm-payments-kpi-card rcm-payments-kpi-emerald">
           <div className="rcm-payments-kpi-header">
             <span className="rcm-payments-kpi-label">Total Cash Collected</span>
-            <DollarSign size={16} className="text-emerald-400" />
+            <DollarSign size={16} className="text-emerald-600" />
           </div>
-          <div className="rcm-payments-kpi-value text-emerald-400">
+          <div className="rcm-payments-kpi-value text-emerald-600">
             ${kpis.totalCashCollected.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </div>
           <div className="rcm-payments-kpi-sub">
@@ -358,9 +358,9 @@ export default function PaymentAdjustmentView() {
         <div className="rcm-payments-kpi-card rcm-payments-kpi-amber">
           <div className="rcm-payments-kpi-header">
             <span className="rcm-payments-kpi-label">Contractual Write-Offs</span>
-            <Layers size={16} className="text-amber-400" />
+            <Layers size={16} className="text-amber-600" />
           </div>
-          <div className="rcm-payments-kpi-value text-amber-400">
+          <div className="rcm-payments-kpi-value text-amber-600">
             ${kpis.totalContractualAdjustments.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </div>
           <div className="rcm-payments-kpi-sub">
@@ -371,9 +371,9 @@ export default function PaymentAdjustmentView() {
         <div className="rcm-payments-kpi-card rcm-payments-kpi-sky">
           <div className="rcm-payments-kpi-header">
             <span className="rcm-payments-kpi-label">Active Unapplied Cash</span>
-            <Clock size={16} className="text-sky-400" />
+            <Clock size={16} className="text-sky-600" />
           </div>
-          <div className="rcm-payments-kpi-value text-sky-400">
+          <div className="rcm-payments-kpi-value text-sky-600">
             ${kpis.totalUnappliedCash.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </div>
           <div className="rcm-payments-kpi-sub">
@@ -384,9 +384,9 @@ export default function PaymentAdjustmentView() {
         <div className="rcm-payments-kpi-card rcm-payments-kpi-rose">
           <div className="rcm-payments-kpi-header">
             <span className="rcm-payments-kpi-label">Refunds & Recoupments</span>
-            <RotateCcw size={16} className="text-rose-400" />
+            <RotateCcw size={16} className="text-rose-600" />
           </div>
-          <div className="rcm-payments-kpi-value text-rose-400">
+          <div className="rcm-payments-kpi-value text-rose-600">
             ${kpis.totalRefundsRecoupments.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </div>
           <div className="rcm-payments-kpi-sub">
@@ -512,30 +512,30 @@ export default function PaymentAdjustmentView() {
                   return (
                     <tr key={tx.id}>
                       <td>
-                        <div style={{ fontWeight: 600, color: '#38bdf8', fontFamily: 'monospace' }}>{tx.id}</div>
-                        <div style={{ fontSize: '11px', color: '#94a3b8' }}>{tx.transactionDate}</div>
+                        <div style={{ fontWeight: 600, color: '#0284c7', fontFamily: 'monospace' }}>{tx.id}</div>
+                        <div style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>{tx.transactionDate}</div>
                       </td>
                       <td>
-                        <div style={{ fontWeight: 600, color: '#f8fafc' }}>{tx.claimControlNumber}</div>
+                        <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{tx.claimControlNumber}</div>
                         <div style={{ fontSize: '11px', color: '#64748b' }}>Batch: {tx.batchId}</div>
                       </td>
                       <td>
-                        <div style={{ fontWeight: 500, color: '#f1f5f9' }}>{tx.patientName}</div>
-                        <div style={{ fontSize: '11px', color: '#94a3b8' }}>{tx.patientMrn}</div>
+                        <div style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{tx.patientName}</div>
+                        <div style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>{tx.patientMrn}</div>
                       </td>
                       <td>
                         <span className={`rcm-payments-badge ${typeCfg.badgeClass}`}>
                           {typeCfg.label}
                         </span>
                       </td>
-                      <td style={{ color: '#cbd5e1', fontWeight: 500 }}>
+                      <td style={{ color: 'var(--text-secondary)', fontWeight: 500 }}>
                         {tx.paymentMethod}
                       </td>
-                      <td style={{ fontFamily: 'monospace', color: '#94a3b8' }}>
+                      <td style={{ fontFamily: 'monospace', color: 'var(--text-secondary)' }}>
                         {tx.referenceNumber}
                       </td>
                       <td style={{ textAlign: 'right', fontWeight: 700, fontFamily: 'monospace' }}>
-                        <span style={{ color: typeCfg.isCredit ? '#34d399' : '#fb7185' }}>
+                        <span style={{ color: typeCfg.isCredit ? '#059669' : '#fb7185' }}>
                           {typeCfg.isCredit ? '+' : '-'}${Number(tx.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </span>
                       </td>
@@ -599,13 +599,13 @@ export default function PaymentAdjustmentView() {
                   const variance = Math.abs(Number(b.batchAmount) - Number(b.postedAmount));
                   return (
                     <tr key={b.id}>
-                      <td style={{ fontWeight: 600, color: '#38bdf8', fontFamily: 'monospace' }}>
+                      <td style={{ fontWeight: 600, color: '#0284c7', fontFamily: 'monospace' }}>
                         {b.batchNumber}
                       </td>
-                      <td style={{ color: '#94a3b8' }}>
+                      <td style={{ color: 'var(--text-secondary)' }}>
                         {b.depositDate}
                       </td>
-                      <td style={{ color: '#cbd5e1' }}>
+                      <td style={{ color: 'var(--text-secondary)' }}>
                         {b.bankAccount}
                       </td>
                       <td>
@@ -613,14 +613,14 @@ export default function PaymentAdjustmentView() {
                           {b.batchType}
                         </span>
                       </td>
-                      <td style={{ textAlign: 'right', fontWeight: 600, fontFamily: 'monospace', color: '#f8fafc' }}>
+                      <td style={{ textAlign: 'right', fontWeight: 600, fontFamily: 'monospace', color: 'var(--text-primary)' }}>
                         ${Number(b.batchAmount).toLocaleString('en-US', { minimumFractionDigits: 2 })}
                       </td>
-                      <td style={{ textAlign: 'right', fontWeight: 600, fontFamily: 'monospace', color: '#34d399' }}>
+                      <td style={{ textAlign: 'right', fontWeight: 600, fontFamily: 'monospace', color: '#059669' }}>
                         ${Number(b.postedAmount).toLocaleString('en-US', { minimumFractionDigits: 2 })}
                       </td>
                       <td style={{ textAlign: 'right', fontWeight: 600, fontFamily: 'monospace' }}>
-                        <span style={{ color: Number(b.unappliedAmount) > 0 ? '#38bdf8' : '#64748b' }}>
+                        <span style={{ color: Number(b.unappliedAmount) > 0 ? '#0284c7' : '#64748b' }}>
                           ${Number(b.unappliedAmount).toLocaleString('en-US', { minimumFractionDigits: 2 })}
                         </span>
                       </td>
@@ -681,10 +681,10 @@ export default function PaymentAdjustmentView() {
                       <td style={{ fontWeight: 600, color: '#fb7185', fontFamily: 'monospace' }}>
                         {r.id}
                       </td>
-                      <td style={{ fontWeight: 600, color: '#f8fafc' }}>
+                      <td style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
                         {r.claimControlNumber}
                       </td>
-                      <td style={{ color: '#94a3b8', fontFamily: 'monospace' }}>
+                      <td style={{ color: 'var(--text-secondary)', fontFamily: 'monospace' }}>
                         {r.disbursementReference}
                       </td>
                       <td>
@@ -692,7 +692,7 @@ export default function PaymentAdjustmentView() {
                           {r.type}
                         </span>
                       </td>
-                      <td style={{ color: '#cbd5e1' }}>
+                      <td style={{ color: 'var(--text-secondary)' }}>
                         {r.reasonCode}
                       </td>
                       <td style={{ textAlign: 'right', fontWeight: 700, fontFamily: 'monospace', color: '#fb7185' }}>
@@ -704,9 +704,9 @@ export default function PaymentAdjustmentView() {
                         </span>
                       </td>
                       <td>
-                        <div style={{ fontSize: '11px', color: '#94a3b8' }}>By: {r.requestedBy}</div>
+                        <div style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>By: {r.requestedBy}</div>
                         {r.approvedBy && (
-                          <div style={{ fontSize: '11px', color: '#34d399' }}>Appr: {r.approvedBy}</div>
+                          <div style={{ fontSize: '11px', color: '#059669' }}>Appr: {r.approvedBy}</div>
                         )}
                       </td>
                       <td style={{ textAlign: 'center' }}>
@@ -714,7 +714,7 @@ export default function PaymentAdjustmentView() {
                           <button
                             type="button"
                             className="rcm-table-btn"
-                            style={{ borderColor: '#f59e0b', color: '#fbbf24' }}
+                            style={{ borderColor: '#f59e0b', color: '#d97706' }}
                             onClick={() => setSelectedRefundForApproval(r)}
                           >
                             <ShieldCheck size={13} />
@@ -759,7 +759,7 @@ export default function PaymentAdjustmentView() {
             <tbody>
               {unappliedBatches.length === 0 ? (
                 <tr>
-                  <td colSpan={8} style={{ textAlign: 'center', padding: '40px', color: '#34d399' }}>
+                  <td colSpan={8} style={{ textAlign: 'center', padding: '40px', color: '#059669' }}>
                     <CheckCircle2 size={28} style={{ margin: '0 auto 8px auto', display: 'block' }} />
                     All deposit batches are 100% balanced and fully posted! Zero suspense balance.
                   </td>
@@ -767,22 +767,22 @@ export default function PaymentAdjustmentView() {
               ) : (
                 unappliedBatches.map(b => (
                   <tr key={b.id}>
-                    <td style={{ fontWeight: 600, color: '#38bdf8', fontFamily: 'monospace' }}>
+                    <td style={{ fontWeight: 600, color: '#0284c7', fontFamily: 'monospace' }}>
                       {b.batchNumber}
                     </td>
-                    <td style={{ color: '#94a3b8' }}>
+                    <td style={{ color: 'var(--text-secondary)' }}>
                       {b.depositDate}
                     </td>
-                    <td style={{ color: '#cbd5e1' }}>
+                    <td style={{ color: 'var(--text-secondary)' }}>
                       {b.bankAccount}
                     </td>
-                    <td style={{ textAlign: 'right', fontWeight: 600, fontFamily: 'monospace', color: '#f8fafc' }}>
+                    <td style={{ textAlign: 'right', fontWeight: 600, fontFamily: 'monospace', color: 'var(--text-primary)' }}>
                       ${Number(b.batchAmount).toLocaleString('en-US', { minimumFractionDigits: 2 })}
                     </td>
-                    <td style={{ textAlign: 'right', fontWeight: 600, fontFamily: 'monospace', color: '#34d399' }}>
+                    <td style={{ textAlign: 'right', fontWeight: 600, fontFamily: 'monospace', color: '#059669' }}>
                       ${Number(b.postedAmount).toLocaleString('en-US', { minimumFractionDigits: 2 })}
                     </td>
-                    <td style={{ textAlign: 'right', fontWeight: 700, fontFamily: 'monospace', color: '#38bdf8' }}>
+                    <td style={{ textAlign: 'right', fontWeight: 700, fontFamily: 'monospace', color: '#0284c7' }}>
                       ${Number(b.unappliedAmount).toLocaleString('en-US', { minimumFractionDigits: 2 })}
                     </td>
                     <td style={{ textAlign: 'center' }}>
@@ -1114,7 +1114,7 @@ export default function PaymentAdjustmentView() {
                 </div>
               </div>
 
-              <div style={{ background: '#0b1120', padding: '12px', borderRadius: '8px', fontSize: '13px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <div style={{ background: 'var(--bg-main)', padding: '12px', borderRadius: '8px', fontSize: '13px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                 <div><strong>Refund ID:</strong> <span style={{ fontFamily: 'monospace' }}>{selectedRefundForApproval.id}</span></div>
                 <div><strong>Type:</strong> {selectedRefundForApproval.type}</div>
                 <div><strong>Reason:</strong> {selectedRefundForApproval.reasonCode}</div>
@@ -1164,12 +1164,12 @@ export default function PaymentAdjustmentView() {
             </div>
             <div className="rcm-payments-modal-body">
               <pre style={{
-                background: '#0b1120',
+                background: 'var(--bg-main)',
                 padding: '16px',
                 borderRadius: '8px',
                 fontSize: '12px',
                 fontFamily: 'monospace',
-                color: '#38bdf8',
+                color: '#0284c7',
                 overflowX: 'auto',
                 margin: 0
               }}>

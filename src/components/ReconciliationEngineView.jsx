@@ -134,8 +134,8 @@ export default function ReconciliationEngineView() {
     <div
       className="recon-container"
       style={{
-        backgroundColor: '#0b1120',
-        color: '#f8fafc',
+        backgroundColor: 'var(--bg-main)',
+        color: 'var(--text-primary)',
         minHeight: 'calc(100vh - 70px)',
         borderRadius: '12px',
         padding: '16px 24px 40px 24px',
@@ -146,10 +146,10 @@ export default function ReconciliationEngineView() {
       <div
         className="recon-topbar"
         style={{
-          backgroundColor: '#0f172a',
+          backgroundColor: 'var(--bg-main)',
           padding: '16px 20px',
           borderRadius: '12px',
-          border: '1px solid rgba(255, 255, 255, 0.08)',
+          border: '1px solid var(--border-card)',
           marginBottom: '16px',
           boxShadow: '0 4px 12px rgba(0, 0, 0, 0.25)'
         }}
@@ -162,7 +162,7 @@ export default function ReconciliationEngineView() {
             <h1
               className="recon-title"
               style={{
-                color: '#ffffff',
+                color: 'var(--text-primary)',
                 fontSize: '20px',
                 fontWeight: 700,
                 margin: '0 0 4px 0',
@@ -176,7 +176,7 @@ export default function ReconciliationEngineView() {
             <p
               className="recon-subtitle"
               style={{
-                color: '#94a3b8',
+                color: 'var(--text-secondary)',
                 fontSize: '13px',
                 margin: 0,
                 display: 'block'
@@ -224,7 +224,7 @@ export default function ReconciliationEngineView() {
             {kpis.cleanMatchRatePct}%
           </div>
           <div className="recon-kpi-subtext">
-            <span className={`recon-badge ${kpis.benchmarkPassed ? 'bg-emerald-950/40 text-emerald-400 border-emerald-800' : 'bg-rose-950/40 text-rose-400 border-rose-800'}`}>
+            <span className={`recon-badge ${kpis.benchmarkPassed ? 'bg-emerald-950/40 text-emerald-600 border-emerald-800' : 'bg-rose-950/40 text-rose-600 border-rose-800'}`}>
               ASC Target: ≥ 98.0% {kpis.benchmarkPassed ? '✓ Compliant' : '⚠ Action Needed'}
             </span>
           </div>
@@ -263,10 +263,10 @@ export default function ReconciliationEngineView() {
       <div
         className="recon-tabs-header"
         style={{
-          backgroundColor: '#0f172a',
+          backgroundColor: 'var(--bg-main)',
           padding: '4px 8px',
           borderRadius: '8px',
-          border: '1px solid rgba(255, 255, 255, 0.08)',
+          border: '1px solid var(--border-card)',
           marginBottom: '16px'
         }}
       >
@@ -312,7 +312,7 @@ export default function ReconciliationEngineView() {
           <div className="recon-filter-toolbar">
             <div className="flex items-center gap-3">
               <div className="recon-search-box">
-                <Search size={15} className="text-slate-400" />
+                <Search size={15} className="text-[var(--text-secondary)]" />
                 <input
                   type="text"
                   placeholder="Search control #, claim, patient, payer..."
@@ -334,7 +334,7 @@ export default function ReconciliationEngineView() {
               </select>
             </div>
 
-            <div className="text-xs text-slate-400">
+            <div className="text-xs text-[var(--text-secondary)]">
               Showing <span className="text-sky font-mono font-bold">{filteredRecords.length}</span> of {recordsList.length} reconciliation records
             </div>
           </div>
@@ -370,20 +370,20 @@ export default function ReconciliationEngineView() {
                       <tr key={item.id}>
                         <td>
                           <div className="font-bold text-sky font-mono">{item.reconciliationControlNumber}</div>
-                          <div className="text-xs font-mono text-slate-400">{item.claimNumber}</div>
+                          <div className="text-xs font-mono text-[var(--text-secondary)]">{item.claimNumber}</div>
                         </td>
                         <td>
-                          <div className="font-semibold text-slate-200">{item.patientName}</div>
-                          <div className="text-xs text-slate-400">DOS: {item.dateOfService}</div>
+                          <div className="font-semibold text-[var(--text-primary)]">{item.patientName}</div>
+                          <div className="text-xs text-[var(--text-secondary)]">DOS: {item.dateOfService}</div>
                         </td>
                         <td>
-                          <div className="text-slate-200">{item.primaryPayerName}</div>
-                          <span className="recon-badge bg-slate-800 text-slate-300">
+                          <div className="text-[var(--text-primary)]">{item.primaryPayerName}</div>
+                          <span className="recon-badge bg-[var(--bg-subtab)] text-[var(--text-secondary)]">
                             {item.financialClass}
                           </span>
                         </td>
                         <td>
-                          <div className="font-mono text-slate-200">
+                          <div className="font-mono text-[var(--text-primary)]">
                             ${item.billedAmount.toFixed(2)}
                           </div>
                           <div className="text-xs font-mono text-slate-500">
@@ -399,7 +399,7 @@ export default function ReconciliationEngineView() {
                           </div>
                         </td>
                         <td>
-                          <div className="font-mono text-xs text-slate-300">
+                          <div className="font-mono text-xs text-[var(--text-secondary)]">
                             CO: ${item.contractualAdjustmentAmount.toFixed(2)}
                           </div>
                           <div className="font-mono text-xs text-amber">
@@ -472,14 +472,14 @@ export default function ReconciliationEngineView() {
                     <tr key={item.id}>
                       <td>
                         <div className="font-bold text-sky font-mono">{item.reconciliationControlNumber}</div>
-                        <div className="text-xs font-mono text-slate-400">{item.claimNumber}</div>
+                        <div className="text-xs font-mono text-[var(--text-secondary)]">{item.claimNumber}</div>
                       </td>
                       <td>
-                        <div className="font-semibold text-slate-200">{item.primaryPayerName}</div>
-                        <div className="text-xs text-slate-400">{item.patientName}</div>
+                        <div className="font-semibold text-[var(--text-primary)]">{item.primaryPayerName}</div>
+                        <div className="text-xs text-[var(--text-secondary)]">{item.patientName}</div>
                       </td>
                       <td>
-                        <span className="recon-badge bg-amber-950/50 text-amber-300 border-amber-700">
+                        <span className="recon-badge bg-amber-950/50 text-amber-600 border-amber-700">
                           {item.status}
                         </span>
                       </td>
@@ -488,7 +488,7 @@ export default function ReconciliationEngineView() {
                           ${(item.underpaymentAmount || Math.abs(item.varianceAmount) || Math.abs(item.bankDepositVariance)).toFixed(2)}
                         </div>
                       </td>
-                      <td className="text-xs text-slate-300 max-w-xs">
+                      <td className="text-xs text-[var(--text-secondary)] max-w-xs">
                         {item.notes}
                       </td>
                       <td>
@@ -564,26 +564,26 @@ export default function ReconciliationEngineView() {
               <tbody>
                 {recordsList.map(rec => (
                   <tr key={rec.id}>
-                    <td className="font-mono text-slate-200">
+                    <td className="font-mono text-[var(--text-primary)]">
                       {rec.depositBatchNumber || 'UNBATCHED'}
                     </td>
                     <td className="font-mono text-sky font-semibold">
                       {rec.eftTraceNumber}
                     </td>
-                    <td className="text-slate-200">
+                    <td className="text-[var(--text-primary)]">
                       {rec.primaryPayerName}
                     </td>
                     <td className="font-mono font-bold text-emerald">
                       ${rec.bankDepositAmount.toFixed(2)}
                     </td>
-                    <td className="font-mono text-slate-300">
+                    <td className="font-mono text-[var(--text-secondary)]">
                       ${rec.remittancePaidAmount.toFixed(2)}
                     </td>
                     <td className={`font-mono font-bold ${rec.bankDepositVariance === 0 ? 'text-emerald' : 'text-rose'}`}>
                       ${rec.bankDepositVariance.toFixed(2)}
                     </td>
                     <td>
-                      <span className={`recon-badge ${rec.bankDepositVariance === 0 ? 'bg-emerald-950/40 text-emerald-400 border-emerald-800' : 'bg-rose-950/40 text-rose-400 border-rose-800'}`}>
+                      <span className={`recon-badge ${rec.bankDepositVariance === 0 ? 'bg-emerald-950/40 text-emerald-600 border-emerald-800' : 'bg-rose-950/40 text-rose-600 border-rose-800'}`}>
                         {rec.bankDepositVariance === 0 ? 'Balanced' : 'Discrepancy Flagged'}
                       </span>
                     </td>
@@ -616,24 +616,24 @@ export default function ReconciliationEngineView() {
               <tbody>
                 {auditLog.map(aud => (
                   <tr key={aud.id}>
-                    <td className="text-xs font-mono text-slate-400">
+                    <td className="text-xs font-mono text-[var(--text-secondary)]">
                       {new Date(aud.timestamp).toLocaleString()}
                     </td>
                     <td>
                       <div className="font-bold text-sky font-mono">{aud.recordCtrl}</div>
-                      <div className="text-xs text-slate-400">{aud.claimNumber}</div>
+                      <div className="text-xs text-[var(--text-secondary)]">{aud.claimNumber}</div>
                     </td>
-                    <td className="text-slate-200">{aud.payerName}</td>
+                    <td className="text-[var(--text-primary)]">{aud.payerName}</td>
                     <td>
-                      <span className="recon-badge bg-sky-950/40 text-sky-400 border-sky-800">
+                      <span className="recon-badge bg-sky-950/40 text-sky-600 border-sky-800">
                         {DISPOSITION_ACTIONS[aud.action]?.label || aud.action}
                       </span>
                     </td>
                     <td className="font-mono font-bold text-emerald">
                       ${aud.amount.toFixed(2)}
                     </td>
-                    <td className="text-xs text-slate-300">{aud.user}</td>
-                    <td className="text-xs text-slate-300 max-w-sm">{aud.notes}</td>
+                    <td className="text-xs text-[var(--text-secondary)]">{aud.user}</td>
+                    <td className="text-xs text-[var(--text-secondary)] max-w-sm">{aud.notes}</td>
                   </tr>
                 ))}
               </tbody>
@@ -655,7 +655,7 @@ export default function ReconciliationEngineView() {
               </h2>
               <button
                 type="button"
-                className="text-slate-400 hover:text-white"
+                className="text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                 onClick={() => setResolveModalRecord(null)}
               >
                 <X size={18} />
@@ -665,21 +665,21 @@ export default function ReconciliationEngineView() {
             <form onSubmit={handleResolutionSubmit}>
               <div className="recon-modal-body">
                 {/* Variance Context Strip */}
-                <div style={{ background: '#111c30', border: '1px solid rgba(255, 255, 255, 0.08)', borderRadius: '8px', padding: '12px' }}>
+                <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-card)', borderRadius: '8px', padding: '12px' }}>
                   <div className="flex justify-between items-center text-xs mb-1">
-                    <span className="text-slate-400">Claim / Patient:</span>
-                    <span className="text-slate-200 font-semibold">{resolveModalRecord.claimNumber} ({resolveModalRecord.patientName})</span>
+                    <span className="text-[var(--text-secondary)]">Claim / Patient:</span>
+                    <span className="text-[var(--text-primary)] font-semibold">{resolveModalRecord.claimNumber} ({resolveModalRecord.patientName})</span>
                   </div>
                   <div className="flex justify-between items-center text-xs mb-1">
-                    <span className="text-slate-400">Payer / Plan:</span>
-                    <span className="text-slate-200">{resolveModalRecord.primaryPayerName}</span>
+                    <span className="text-[var(--text-secondary)]">Payer / Plan:</span>
+                    <span className="text-[var(--text-primary)]">{resolveModalRecord.primaryPayerName}</span>
                   </div>
                   <div className="flex justify-between items-center text-xs mb-1">
-                    <span className="text-slate-400">Expected vs Remit Paid:</span>
-                    <span className="text-slate-300 font-mono">${resolveModalRecord.expectedReimbursement.toFixed(2)} / ${resolveModalRecord.remittancePaidAmount.toFixed(2)}</span>
+                    <span className="text-[var(--text-secondary)]">Expected vs Remit Paid:</span>
+                    <span className="text-[var(--text-secondary)] font-mono">${resolveModalRecord.expectedReimbursement.toFixed(2)} / ${resolveModalRecord.remittancePaidAmount.toFixed(2)}</span>
                   </div>
                   <div className="flex justify-between items-center text-xs">
-                    <span className="text-slate-400">Discrepancy Variance:</span>
+                    <span className="text-[var(--text-secondary)]">Discrepancy Variance:</span>
                     <span className="text-rose font-mono font-bold text-sm">
                       ${(resolveModalRecord.underpaymentAmount || Math.abs(resolveModalRecord.varianceAmount) || Math.abs(resolveModalRecord.bankDepositVariance)).toFixed(2)}
                     </span>

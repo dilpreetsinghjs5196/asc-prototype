@@ -363,7 +363,7 @@
   border-radius: 10px;
   border: 1px solid var(--border-card);
   overflow: hidden;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+  box-shadow: var(--shadow-sm);
 }
 
 .case-ledger-container .table-responsive {
@@ -598,7 +598,7 @@
   border-radius: 12px;
   width: 520px;
   max-width: 90vw;
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5);
+  box-shadow: var(--shadow-lg);
   overflow: hidden;
 }
 

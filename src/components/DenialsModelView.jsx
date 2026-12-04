@@ -191,8 +191,8 @@ export default function DenialsModelView() {
     <div
       className="denials-container"
       style={{
-        backgroundColor: '#0b1120',
-        color: '#f8fafc',
+        backgroundColor: 'var(--bg-main)',
+        color: 'var(--text-primary)',
         minHeight: 'calc(100vh - 70px)',
         borderRadius: '12px',
         padding: '16px 24px 40px 24px',
@@ -203,10 +203,10 @@ export default function DenialsModelView() {
       <div
         className="denials-topbar"
         style={{
-          backgroundColor: '#0f172a',
+          backgroundColor: 'var(--bg-main)',
           padding: '16px 20px',
           borderRadius: '12px',
-          border: '1px solid rgba(255, 255, 255, 0.08)',
+          border: '1px solid var(--border-card)',
           marginBottom: '16px',
           boxShadow: '0 4px 12px rgba(0, 0, 0, 0.25)'
         }}
@@ -219,7 +219,7 @@ export default function DenialsModelView() {
             <h1
               className="denials-title"
               style={{
-                color: '#ffffff',
+                color: 'var(--text-primary)',
                 fontSize: '20px',
                 fontWeight: 700,
                 margin: '0 0 4px 0',
@@ -233,7 +233,7 @@ export default function DenialsModelView() {
             <p
               className="denials-subtitle"
               style={{
-                color: '#94a3b8',
+                color: 'var(--text-secondary)',
                 fontSize: '13px',
                 margin: 0,
                 display: 'block'
@@ -306,10 +306,10 @@ export default function DenialsModelView() {
       <div
         className="denials-tabs-header"
         style={{
-          backgroundColor: '#0f172a',
+          backgroundColor: 'var(--bg-main)',
           padding: '4px 8px',
           borderRadius: '8px',
-          border: '1px solid rgba(255, 255, 255, 0.08)',
+          border: '1px solid var(--border-card)',
           marginBottom: '16px'
         }}
       >
@@ -404,7 +404,7 @@ export default function DenialsModelView() {
                     <td colSpan="10" className="empty-cell">
                       <CheckCircle2 size={32} className="text-emerald mb-2" />
                       <div>No active denials matching the selected filters.</div>
-                      <span className="text-xs text-slate-400">All denials are resolved or written off.</span>
+                      <span className="text-xs text-[var(--text-secondary)]">All denials are resolved or written off.</span>
                     </td>
                   </tr>
                 ) : (
@@ -415,20 +415,20 @@ export default function DenialsModelView() {
                         <div className="text-xs text-sky font-mono">{d.claimNumber}</div>
                       </td>
                       <td style={{ width: '130px' }}>
-                        <div className="font-medium text-slate-200">{d.patientName}</div>
-                        <div className="text-xs text-slate-400 font-mono">{d.patientMrn}</div>
+                        <div className="font-medium text-[var(--text-primary)]">{d.patientName}</div>
+                        <div className="text-xs text-[var(--text-secondary)] font-mono">{d.patientMrn}</div>
                       </td>
                       <td style={{ width: '140px' }}>
-                        <div className="font-medium text-slate-200">{d.payerName}</div>
+                        <div className="font-medium text-[var(--text-primary)]">{d.payerName}</div>
                         <div className="text-xs font-mono text-amber mt-0.5">
                           {d.groupCode}-{d.carcCode} {d.rarcCode ? `(${d.rarcCode})` : ''}
                         </div>
                       </td>
                       <td style={{ width: '170px' }}>
-                        <span className={`status-pill ${DENIAL_CATEGORIES[d.denialCategory]?.badgeClass || 'bg-slate-800 text-slate-300'}`}>
+                        <span className={`status-pill ${DENIAL_CATEGORIES[d.denialCategory]?.badgeClass || 'bg-[var(--bg-subtab)] text-[var(--text-secondary)]'}`}>
                           {DENIAL_CATEGORIES[d.denialCategory]?.label || d.denialCategory}
                         </span>
-                        <div className="text-xs text-slate-400 mt-1 line-clamp-1" title={d.notes}>
+                        <div className="text-xs text-[var(--text-secondary)] mt-1 line-clamp-1" title={d.notes}>
                           {d.notes}
                         </div>
                       </td>
@@ -441,7 +441,7 @@ export default function DenialsModelView() {
                         <div className="font-mono font-bold text-emerald">
                           ${d.expectedRecovery.toFixed(2)}
                         </div>
-                        <span className="text-xs text-slate-400 font-mono">({d.recoveryProbabilityPct}%)</span>
+                        <span className="text-xs text-[var(--text-secondary)] font-mono">({d.recoveryProbabilityPct}%)</span>
                       </td>
                       <td style={{ width: '130px' }} className="text-center">
                         <span className={`urgency-pill ${d.urgency.badgeClass}`}>
@@ -449,18 +449,18 @@ export default function DenialsModelView() {
                             ? `${Math.abs(d.daysRemaining)}d OVERDUE`
                             : `${d.daysRemaining}d remaining`}
                         </span>
-                        <div className="text-xs text-slate-400 mt-1 font-mono">{d.appealDeadlineDate}</div>
+                        <div className="text-xs text-[var(--text-secondary)] mt-1 font-mono">{d.appealDeadlineDate}</div>
                       </td>
                       <td style={{ width: '140px' }}>
-                        <div className="text-xs font-semibold text-slate-200">
+                        <div className="text-xs font-semibold text-[var(--text-primary)]">
                           {ASSIGNED_TEAMS[d.assignedTeam]?.name.split('&')[0] || d.assignedTeam}
                         </div>
-                        <div className="text-xs text-slate-400 truncate" title={d.assignedUser}>
+                        <div className="text-xs text-[var(--text-secondary)] truncate" title={d.assignedUser}>
                           {d.assignedUser}
                         </div>
                       </td>
                       <td style={{ width: '110px' }} className="text-center">
-                        <span className={`status-pill ${DENIAL_STATUSES[d.status]?.badgeClass || 'bg-slate-800 text-slate-300'}`}>
+                        <span className={`status-pill ${DENIAL_STATUSES[d.status]?.badgeClass || 'bg-[var(--bg-subtab)] text-[var(--text-secondary)]'}`}>
                           {DENIAL_STATUSES[d.status]?.label || d.status}
                         </span>
                       </td>
@@ -481,8 +481,8 @@ export default function DenialsModelView() {
             </table>
           </div>
           <div className="denials-table-footer">
-            <span className="text-xs text-slate-400">
-              Showing <strong className="text-slate-200">{filteredDenials.length}</strong> of <strong className="text-slate-200">{denials.length}</strong> ASC denials
+            <span className="text-xs text-[var(--text-secondary)]">
+              Showing <strong className="text-[var(--text-primary)]">{filteredDenials.length}</strong> of <strong className="text-[var(--text-primary)]">{denials.length}</strong> ASC denials
             </span>
             <span className="text-xs text-sky font-medium">
               Scroll table vertically to review full queue ↓
@@ -511,7 +511,7 @@ export default function DenialsModelView() {
                   <div className="bucket-dollars font-mono">
                     ${tierDollars.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </div>
-                  <p className="bucket-desc text-xs text-slate-400">
+                  <p className="bucket-desc text-xs text-[var(--text-secondary)]">
                     {tierKey === 'CRITICAL_OVERDUE' && 'Statutory deadline expired. Requires executive dispute or write-off.'}
                     {tierKey === 'URGENT_UNDER_15_DAYS' && 'Immediate action required. Escalate to clinical or coding lead.'}
                     {tierKey === 'APPROACHING_30_DAYS' && 'Standard appeal window. Evidence gathering in progress.'}
@@ -521,8 +521,8 @@ export default function DenialsModelView() {
                     {tierItems.slice(0, 3).map(item => (
                       <div key={item.id} className="bucket-mini-row">
                         <div>
-                          <div className="font-semibold text-slate-200">{item.claimNumber}</div>
-                          <div className="text-xs text-slate-400">{item.patientName}</div>
+                          <div className="font-semibold text-[var(--text-primary)]">{item.claimNumber}</div>
+                          <div className="text-xs text-[var(--text-secondary)]">{item.patientName}</div>
                         </div>
                         <div className="text-right">
                           <div className="font-mono text-rose">${item.deniedAmount.toFixed(2)}</div>
@@ -536,7 +536,7 @@ export default function DenialsModelView() {
                       </div>
                     ))}
                     {tierItems.length > 3 && (
-                      <div className="text-xs text-slate-400 text-center pt-2">
+                      <div className="text-xs text-[var(--text-secondary)] text-center pt-2">
                         + {tierItems.length - 3} more items in this tier
                       </div>
                     )}
@@ -561,7 +561,7 @@ export default function DenialsModelView() {
                 <div key={teamKey} className="team-queue-card">
                   <div className="team-card-header">
                     <div>
-                      <h3 className="team-title text-slate-200">{team.name}</h3>
+                      <h3 className="team-title text-[var(--text-primary)]">{team.name}</h3>
                       <div className="text-xs text-sky mt-0.5">{team.leadRole}</div>
                     </div>
                     <span className="team-count-badge font-mono">{teamItems.length} active</span>
@@ -569,7 +569,7 @@ export default function DenialsModelView() {
                   <div className="team-exposure font-mono text-emerald mt-2">
                     ${teamDollars.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </div>
-                  <p className="team-desc text-xs text-slate-400 mt-1">
+                  <p className="team-desc text-xs text-[var(--text-secondary)] mt-1">
                     {team.description}
                   </p>
 
@@ -577,13 +577,13 @@ export default function DenialsModelView() {
                     {teamItems.map(item => (
                       <div key={item.id} className="team-claim-row">
                         <div>
-                          <div className="font-semibold text-slate-200">{item.claimNumber}</div>
+                          <div className="font-semibold text-[var(--text-primary)]">{item.claimNumber}</div>
                           <div className="text-xs text-amber font-mono">
                             {DENIAL_CATEGORIES[item.denialCategory]?.label}
                           </div>
                         </div>
                         <div className="text-right">
-                          <div className="font-mono text-slate-200">${item.deniedAmount.toFixed(2)}</div>
+                          <div className="font-mono text-[var(--text-primary)]">${item.deniedAmount.toFixed(2)}</div>
                           <button
                             className="text-xs text-sky hover:underline mt-1"
                             onClick={() => {
@@ -608,7 +608,7 @@ export default function DenialsModelView() {
       {activeTab === 'analytics' && (
         <div className="denials-content-section">
           <div className="denials-toolbar">
-            <div className="text-sm font-semibold text-slate-300">
+            <div className="text-sm font-semibold text-[var(--text-secondary)]">
               ASC Denial Root Cause Financial Impact & Recovery Matrix
             </div>
           </div>
@@ -636,14 +636,14 @@ export default function DenialsModelView() {
                   return (
                     <tr key={catKey} className="denial-row">
                       <td style={{ width: '220px' }}>
-                        <div className="font-medium text-slate-200">{cat.label}</div>
+                        <div className="font-medium text-[var(--text-primary)]">{cat.label}</div>
                       </td>
                       <td style={{ width: '120px' }}>
-                        <span className="status-pill bg-slate-800 text-slate-300 border-slate-700">
+                        <span className="status-pill bg-[var(--bg-subtab)] text-[var(--text-secondary)] border-slate-700">
                           {cat.type}
                         </span>
                       </td>
-                      <td style={{ width: '110px' }} className="text-right font-mono font-semibold text-slate-200">
+                      <td style={{ width: '110px' }} className="text-right font-mono font-semibold text-[var(--text-primary)]">
                         {catItems.length}
                       </td>
                       <td style={{ width: '140px' }} className="text-right font-mono text-rose">
@@ -655,11 +655,11 @@ export default function DenialsModelView() {
                       <td style={{ width: '130px' }} className="text-center font-mono font-bold text-sky">
                         {cat.defaultProbability}%
                       </td>
-                      <td style={{ width: '140px' }} className="text-center text-xs text-slate-300">
+                      <td style={{ width: '140px' }} className="text-center text-xs text-[var(--text-secondary)]">
                         {cat.defaultFilingDays} days
                       </td>
                       <td style={{ width: '160px' }}>
-                        <div className="text-xs text-slate-300 truncate">
+                        <div className="text-xs text-[var(--text-secondary)] truncate">
                           {ASSIGNED_TEAMS[cat.defaultTeam]?.name.split('&')[0]}
                         </div>
                       </td>
@@ -694,11 +694,11 @@ export default function DenialsModelView() {
                   </div>
                   <div>
                     <span className="meta-label">Patient:</span>
-                    <strong className="text-slate-200">{appealModalItem.patientName}</strong>
+                    <strong className="text-[var(--text-primary)]">{appealModalItem.patientName}</strong>
                   </div>
                   <div>
                     <span className="meta-label">Payer:</span>
-                    <strong className="text-slate-200">{appealModalItem.payerName}</strong>
+                    <strong className="text-[var(--text-primary)]">{appealModalItem.payerName}</strong>
                   </div>
                   <div>
                     <span className="meta-label">Denied Face Amount:</span>
@@ -776,7 +776,7 @@ export default function DenialsModelView() {
             </div>
             <form onSubmit={handleExecuteReassign}>
               <div className="modal-body">
-                <p className="text-xs text-slate-400 mb-3">
+                <p className="text-xs text-[var(--text-secondary)] mb-3">
                   Reassign claim <strong>{reassignModalItem.claimNumber}</strong> to a specialized team queue.
                 </p>
 

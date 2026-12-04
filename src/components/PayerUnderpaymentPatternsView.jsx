@@ -423,7 +423,7 @@ export default function PayerUnderpaymentPatternsView() {
                         style={{ cursor: 'pointer' }}
                       >
                         <td>
-                          <div style={{ fontWeight: 700, color: '#38bdf8', fontFamily: 'monospace' }}>
+                          <div style={{ fontWeight: 700, color: '#0284c7', fontFamily: 'monospace' }}>
                             {item.pattern_code}
                           </div>
                           <div style={{ fontSize: '0.7rem', color: '#64748b' }}>
@@ -431,8 +431,8 @@ export default function PayerUnderpaymentPatternsView() {
                           </div>
                         </td>
                         <td>
-                          <div style={{ fontWeight: 600, color: '#ffffff' }}>{item.payer_name}</div>
-                          <div style={{ fontSize: '0.75rem', color: '#94a3b8' }}>{item.plan_name}</div>
+                          <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{item.payer_name}</div>
+                          <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{item.plan_name}</div>
                         </td>
                         <td>
                           <span
@@ -447,7 +447,7 @@ export default function PayerUnderpaymentPatternsView() {
                           </span>
                         </td>
                         <td>
-                          <span style={{ fontWeight: 700, fontFamily: 'monospace', color: '#cbd5e1' }}>
+                          <span style={{ fontWeight: 700, fontFamily: 'monospace', color: 'var(--text-secondary)' }}>
                             {item.cpt_hcpcs_code || 'Multiple'}
                           </span>
                           <div style={{ fontSize: '0.75rem', color: '#64748b', maxWidth: '180px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
@@ -455,7 +455,7 @@ export default function PayerUnderpaymentPatternsView() {
                           </div>
                         </td>
                         <td>
-                          <div style={{ fontWeight: 700, color: '#ffffff' }}>
+                          <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
                             {item.validated_claim_count} / {item.claim_count}
                           </div>
                           <div style={{ fontSize: '0.7rem', color: '#10b981' }}>validated cases</div>
@@ -527,7 +527,7 @@ export default function PayerUnderpaymentPatternsView() {
               <h2 className="patterns-panel-title">
                 <FileText size={18} color="#0284c7" /> Pattern Deep-Dive: {selectedPattern.pattern_code}
               </h2>
-              <p style={{ margin: '4px 0 0 0', fontSize: '0.8rem', color: '#94a3b8' }}>
+              <p style={{ margin: '4px 0 0 0', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
                 {selectedPattern.notes}
               </p>
             </div>
@@ -552,20 +552,20 @@ export default function PayerUnderpaymentPatternsView() {
           {/* Statistical Impact Sub-Ribbon */}
           {selectedImpact && (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' }}>
-              <div style={{ padding: '12px 14px', background: '#1e293b', borderRadius: '8px', border: '1px solid #334155' }}>
-                <div style={{ fontSize: '0.75rem', color: '#94a3b8' }}>Avg Variance Per Encounter</div>
-                <div style={{ fontSize: '1.2rem', fontWeight: 700, color: '#ffffff' }}>${selectedImpact.averageShortPayPerCase.toFixed(2)}</div>
+              <div style={{ padding: '12px 14px', background: 'var(--bg-subtab)', borderRadius: '8px', border: '1px solid var(--border-card)' }}>
+                <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Avg Variance Per Encounter</div>
+                <div style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-primary)' }}>${selectedImpact.averageShortPayPerCase.toFixed(2)}</div>
               </div>
-              <div style={{ padding: '12px 14px', background: '#1e293b', borderRadius: '8px', border: '1px solid #334155' }}>
-                <div style={{ fontSize: '0.75rem', color: '#94a3b8' }}>Estimated Monthly Frequency</div>
-                <div style={{ fontSize: '1.2rem', fontWeight: 700, color: '#38bdf8' }}>{selectedImpact.monthlyFrequency} cases / mo</div>
+              <div style={{ padding: '12px 14px', background: 'var(--bg-subtab)', borderRadius: '8px', border: '1px solid var(--border-card)' }}>
+                <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Estimated Monthly Frequency</div>
+                <div style={{ fontSize: '1.2rem', fontWeight: 700, color: '#0284c7' }}>{selectedImpact.monthlyFrequency} cases / mo</div>
               </div>
-              <div style={{ padding: '12px 14px', background: '#1e293b', borderRadius: '8px', border: '1px solid #334155' }}>
-                <div style={{ fontSize: '0.75rem', color: '#94a3b8' }}>Projected Annual Leakage</div>
+              <div style={{ padding: '12px 14px', background: 'var(--bg-subtab)', borderRadius: '8px', border: '1px solid var(--border-card)' }}>
+                <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Projected Annual Leakage</div>
                 <div style={{ fontSize: '1.2rem', fontWeight: 700, color: '#ef4444' }}>${selectedImpact.projectedAnnualExposure.toLocaleString('en-US', { minimumFractionDigits: 2 })}</div>
               </div>
-              <div style={{ padding: '12px 14px', background: '#1e293b', borderRadius: '8px', border: '1px solid #334155' }}>
-                <div style={{ fontSize: '0.75rem', color: '#94a3b8' }}>Earliest Filing Deadline</div>
+              <div style={{ padding: '12px 14px', background: 'var(--bg-subtab)', borderRadius: '8px', border: '1px solid var(--border-card)' }}>
+                <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Earliest Filing Deadline</div>
                 <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#f59e0b' }}>{selectedPattern.earliest_filing_deadline || 'N/A'}</div>
               </div>
             </div>
@@ -589,14 +589,14 @@ export default function PayerUnderpaymentPatternsView() {
               <tbody>
                 {selectedPattern.claims.map(c => (
                   <tr key={c.payment_variance_id}>
-                    <td style={{ fontWeight: 600, color: '#ffffff' }}>{c.claim_number}</td>
-                    <td style={{ color: '#cbd5e1' }}>{c.date_of_service}</td>
-                    <td style={{ color: '#f8fafc' }}>{c.patient_name}</td>
-                    <td style={{ color: '#cbd5e1' }}>${c.expected_allowed.toFixed(2)}</td>
+                    <td style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{c.claim_number}</td>
+                    <td style={{ color: 'var(--text-secondary)' }}>{c.date_of_service}</td>
+                    <td style={{ color: 'var(--text-primary)' }}>{c.patient_name}</td>
+                    <td style={{ color: 'var(--text-secondary)' }}>${c.expected_allowed.toFixed(2)}</td>
                     <td style={{ color: '#64748b' }}>${c.actual_allowed.toFixed(2)}</td>
                     <td style={{ fontWeight: 700, color: '#10b981' }}>${c.variance_amount.toFixed(2)}</td>
                     <td>
-                      <span className="patterns-badge" style={{ backgroundColor: 'rgba(16, 185, 129, 0.15)', color: '#34d399', border: '1px solid rgba(16, 185, 129, 0.3)' }}>
+                      <span className="patterns-badge" style={{ backgroundColor: 'rgba(16, 185, 129, 0.15)', color: '#059669', border: '1px solid rgba(16, 185, 129, 0.3)' }}>
                         {c.validation_status}
                       </span>
                     </td>
@@ -616,7 +616,7 @@ export default function PayerUnderpaymentPatternsView() {
             <h2 className="patterns-panel-title">
               <Send size={18} color="#0284c7" /> Active Batch Recovery Opportunities
             </h2>
-            <p style={{ margin: 0, fontSize: '0.85rem', color: '#94a3b8' }}>
+            <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
               Multi-claim dispute packages prepared for formal submission to payer contracting leadership
             </p>
           </div>
@@ -647,13 +647,13 @@ export default function PayerUnderpaymentPatternsView() {
                 ) : (
                   batchOpportunities.map(b => (
                     <tr key={b.id}>
-                      <td style={{ fontWeight: 700, color: '#38bdf8', fontFamily: 'monospace' }}>
+                      <td style={{ fontWeight: 700, color: '#0284c7', fontFamily: 'monospace' }}>
                         {b.batch_number}
                       </td>
-                      <td style={{ color: '#cbd5e1' }}>{b.pattern.pattern_code}</td>
-                      <td style={{ fontWeight: 600, color: '#ffffff' }}>{b.pattern.payer_name}</td>
-                      <td style={{ fontWeight: 700, color: '#ffffff' }}>{b.claim_count}</td>
-                      <td style={{ color: '#94a3b8' }}>${b.potential_recovery.toFixed(2)}</td>
+                      <td style={{ color: 'var(--text-secondary)' }}>{b.pattern.pattern_code}</td>
+                      <td style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{b.pattern.payer_name}</td>
+                      <td style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{b.claim_count}</td>
+                      <td style={{ color: 'var(--text-secondary)' }}>${b.potential_recovery.toFixed(2)}</td>
                       <td style={{ fontWeight: 700, color: '#10b981' }}>${b.validated_recovery.toFixed(2)}</td>
                       <td style={{ fontSize: '0.8rem', color: '#f59e0b' }}>{b.filing_deadline_earliest}</td>
                       <td>
@@ -662,7 +662,7 @@ export default function PayerUnderpaymentPatternsView() {
                         </span>
                       </td>
                       <td>
-                        <span className="patterns-badge" style={{ backgroundColor: 'rgba(2, 132, 199, 0.2)', color: '#38bdf8', border: '1px solid rgba(2, 132, 199, 0.4)' }}>
+                        <span className="patterns-badge" style={{ backgroundColor: 'rgba(2, 132, 199, 0.2)', color: '#0284c7', border: '1px solid rgba(2, 132, 199, 0.4)' }}>
                           {b.status.replace(/_/g, ' ')}
                         </span>
                       </td>
@@ -698,12 +698,12 @@ export default function PayerUnderpaymentPatternsView() {
                 const claimSum = payerPatterns.reduce((sum, p) => sum + p.claim_count, 0);
 
                 return (
-                  <div key={id} style={{ padding: '12px 14px', background: '#1e293b', borderRadius: '8px', border: '1px solid #334155' }}>
+                  <div key={id} style={{ padding: '12px 14px', background: 'var(--bg-subtab)', borderRadius: '8px', border: '1px solid var(--border-card)' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
-                      <span style={{ fontWeight: 700, color: '#ffffff' }}>{name}</span>
+                      <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{name}</span>
                       <span style={{ fontWeight: 700, color: '#10b981' }}>${totalExposure.toFixed(2)}</span>
                     </div>
-                    <div style={{ fontSize: '0.75rem', color: '#94a3b8' }}>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
                       {payerPatterns.length} systemic pattern(s) across {claimSum} surgical cases
                     </div>
                   </div>
@@ -723,12 +723,12 @@ export default function PayerUnderpaymentPatternsView() {
                 const totalVal = matching.reduce((sum, p) => sum + p.validated_recoverable_amount, 0);
 
                 return (
-                  <div key={rc} style={{ padding: '12px 14px', background: '#1e293b', borderRadius: '8px', border: '1px solid #334155' }}>
+                  <div key={rc} style={{ padding: '12px 14px', background: 'var(--bg-subtab)', borderRadius: '8px', border: '1px solid var(--border-card)' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
-                      <span style={{ fontWeight: 700, color: '#ffffff' }}>{PATTERN_ROOT_CAUSES[rc].label}</span>
+                      <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{PATTERN_ROOT_CAUSES[rc].label}</span>
                       <span style={{ fontWeight: 700, color: '#f59e0b' }}>${totalVal.toFixed(2)}</span>
                     </div>
-                    <div style={{ fontSize: '0.75rem', color: '#94a3b8' }}>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
                       {matching.length} pattern cohort(s) | {PATTERN_ROOT_CAUSES[rc].description}
                     </div>
                   </div>
@@ -751,14 +751,14 @@ export default function PayerUnderpaymentPatternsView() {
               <h3 className="patterns-modal-title">Create Batch Recovery Dispute Packet</h3>
               <button
                 onClick={() => setBatchModalOpen(false)}
-                style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer' }}
+                style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer' }}
               >
                 <X size={18} />
               </button>
             </div>
             <form onSubmit={handleCreateBatch}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                <div style={{ padding: '12px', background: '#1e293b', borderRadius: '8px', fontSize: '0.8rem', color: '#cbd5e1' }}>
+                <div style={{ padding: '12px', background: 'var(--bg-subtab)', borderRadius: '8px', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
                   <div><strong>Pattern:</strong> {selectedPattern.pattern_code} | <strong>Payer:</strong> {selectedPattern.payer_name}</div>
                   <div><strong>Included Claims:</strong> {selectedPattern.validated_claim_count} validated surgical encounters</div>
                   <div><strong>Aggregate Recovery Target:</strong> ${selectedPattern.validated_recoverable_amount.toFixed(2)}</div>
@@ -815,14 +815,14 @@ export default function PayerUnderpaymentPatternsView() {
               </h3>
               <button
                 onClick={() => setDemandLetterModalOpen(false)}
-                style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer' }}
+                style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer' }}
               >
                 <X size={18} />
               </button>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              <div style={{ fontSize: '0.75rem', color: '#94a3b8', padding: '8px 12px', background: '#1e293b', borderRadius: '6px' }}>
-                <strong style={{ color: '#38bdf8' }}>Executive Notice:</strong> This demand package bundles all constituent claims into an authoritative consolidated appeal letter for payer contracting departments.
+              <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', padding: '8px 12px', background: 'var(--bg-subtab)', borderRadius: '6px' }}>
+                <strong style={{ color: '#0284c7' }}>Executive Notice:</strong> This demand package bundles all constituent claims into an authoritative consolidated appeal letter for payer contracting departments.
               </div>
               <textarea
                 className="patterns-form-textarea"

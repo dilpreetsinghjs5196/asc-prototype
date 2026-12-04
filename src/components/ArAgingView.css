@@ -5,8 +5,8 @@
 
 .ar-aging-container {
   padding: 16px 24px 40px 24px;
-  background-color: #0b1120 !important;
-  color: #f8fafc !important;
+  background-color: var(--bg-main) !important;
+  color: var(--text-primary) !important;
   min-height: calc(100vh - 70px);
   border-radius: 12px;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -20,10 +20,10 @@
   align-items: center;
   margin-bottom: 16px;
   padding: 16px 20px;
-  background: #0f172a !important;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--bg-card) !important;
+  border: 1px solid var(--border-card);
   border-radius: 12px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+  box-shadow: var(--shadow-sm);
   flex-wrap: wrap;
   gap: 16px;
 }
@@ -46,7 +46,7 @@
 }
 
 .ar-aging-title {
-  color: #ffffff !important;
+  color: var(--text-primary) !important;
   font-size: 20px;
   font-weight: 700;
   margin: 0 0 4px 0;
@@ -55,7 +55,7 @@
 }
 
 .ar-aging-subtitle {
-  color: #94a3b8;
+  color: var(--text-secondary);
   font-size: 13px;
   margin: 0;
   display: block;
@@ -70,8 +70,8 @@
 /* Toggle Pill for DOS vs Bill Date */
 .ar-basis-toggle {
   display: inline-flex;
-  background: #111c30;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   padding: 3px;
 }
@@ -83,7 +83,7 @@
   font-weight: 600;
   border: none;
   background: transparent;
-  color: #94a3b8;
+  color: var(--text-secondary);
   cursor: pointer;
   transition: all 0.15s ease;
 }
@@ -95,7 +95,7 @@
 }
 
 .ar-basis-btn:hover:not(.active) {
-  color: #f8fafc;
+  color: var(--text-primary);
 }
 
 /* Buttons */
@@ -123,14 +123,14 @@
 }
 
 .ar-btn-secondary {
-  background: #1e293b;
-  color: #cbd5e1;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: var(--bg-card-hover);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-color);
 }
 
 .ar-btn-secondary:hover {
-  background: #334155;
-  color: #ffffff;
+  background: var(--bg-card-hover);
+  color: var(--text-primary);
 }
 
 .ar-btn-emerald {
@@ -157,8 +157,8 @@
 }
 
 .ar-kpi-card {
-  background: #111c30;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--bg-card);
+  border: 1px solid var(--border-card);
   border-radius: 10px;
   padding: 12px 14px;
   display: flex;
@@ -178,7 +178,7 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: #94a3b8;
+  color: var(--text-secondary);
 }
 
 .ar-kpi-number {
@@ -200,8 +200,8 @@
 .ar-tabs-header {
   display: flex;
   gap: 6px;
-  background: #0f172a;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--bg-card);
+  border: 1px solid var(--border-card);
   border-radius: 8px;
   padding: 4px 8px;
   margin-bottom: 16px;
@@ -217,7 +217,7 @@
   background: transparent;
   border: none;
   border-radius: 6px;
-  color: #94a3b8;
+  color: var(--text-secondary);
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
@@ -226,13 +226,13 @@
 }
 
 .ar-nav-tab:hover {
-  color: #f8fafc;
-  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-primary);
+  background: var(--bg-subtab);
 }
 
 .ar-nav-tab.active {
   background: rgba(56, 189, 248, 0.12);
-  color: #38bdf8;
+  color: #0284c7;
 }
 
 /* 4. Filter Toolbar */
@@ -248,8 +248,8 @@
 .ar-search-box {
   display: flex;
   align-items: center;
-  background: #111c30;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   padding: 6px 12px;
   gap: 8px;
@@ -259,18 +259,18 @@
 .ar-search-input {
   background: transparent;
   border: none;
-  color: #f8fafc;
+  color: var(--text-primary);
   font-size: 13px;
   outline: none;
   width: 100%;
 }
 
 .ar-select {
-  background: #111c30;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   padding: 7px 12px;
-  color: #cbd5e1;
+  color: var(--text-secondary);
   font-size: 12px;
   font-weight: 500;
   outline: none;
@@ -292,8 +292,8 @@
 }
 
 .ar-bucket-card {
-  background: #0f172a;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--bg-card);
+  border: 1px solid var(--border-card);
   border-radius: 8px;
   padding: 10px 12px;
   cursor: pointer;
@@ -302,11 +302,11 @@
 
 .ar-bucket-card:hover {
   border-color: rgba(56, 189, 248, 0.4);
-  background: #131d33;
+  background: var(--bg-card);
 }
 
 .ar-bucket-card.active {
-  border-color: #38bdf8;
+  border-color: #0284c7;
   background: rgba(56, 189, 248, 0.08);
 }
 
@@ -314,7 +314,7 @@
   font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
-  color: #94a3b8;
+  color: var(--text-secondary);
   margin-bottom: 4px;
 }
 
@@ -340,8 +340,8 @@
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: #0f172a;
+  border: 1px solid var(--border-card);
+  background: var(--bg-card);
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
 }
 
@@ -354,14 +354,14 @@
 }
 
 .ar-table th {
-  background: #111c30;
-  color: #94a3b8;
+  background: var(--bg-card);
+  color: var(--text-secondary);
   font-weight: 700;
   text-transform: uppercase;
   font-size: 11px;
   letter-spacing: 0.06em;
   padding: 12px 14px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  border-bottom: 1px solid var(--border-color);
   white-space: nowrap;
   position: sticky;
   top: 0;
@@ -371,8 +371,8 @@
 .ar-table td {
   padding: 12px 14px;
   font-size: 13px;
-  color: #cbd5e1;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  color: var(--text-secondary);
+  border-bottom: 1px solid var(--border-card);
   vertical-align: middle;
 }
 
@@ -434,8 +434,8 @@
 }
 
 .ar-modal-card {
-  background: #0f172a;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
   border-radius: 12px;
   width: 95%;
   max-width: 560px;
@@ -450,11 +450,11 @@
   justify-content: space-between;
   align-items: center;
   padding: 16px 20px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid var(--border-card);
 }
 
 .ar-modal-title {
-  color: #ffffff;
+  color: var(--text-primary);
   font-size: 16px;
   font-weight: 700;
   margin: 0;
@@ -472,8 +472,8 @@
   justify-content: flex-end;
   gap: 10px;
   padding: 14px 20px;
-  background: #0b1120;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--bg-main);
+  border-top: 1px solid var(--border-card);
 }
 
 .ar-form-label {
@@ -481,16 +481,16 @@
   font-size: 12px;
   font-weight: 600;
   margin-bottom: 6px;
-  color: #cbd5e1;
+  color: var(--text-secondary);
 }
 
 .ar-form-input,
 .ar-form-select,
 .ar-form-textarea {
-  background: #111c30;
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
   border-radius: 6px;
-  color: #f8fafc;
+  color: var(--text-primary);
   padding: 8px 12px;
   font-size: 13px;
   outline: none;
@@ -501,16 +501,16 @@
 .ar-form-input:focus,
 .ar-form-select:focus,
 .ar-form-textarea:focus {
-  border-color: #38bdf8;
+  border-color: #0284c7;
 }
 
 /* Palette utility text colors */
-.text-sky { color: #38bdf8; }
+.text-sky { color: #0284c7; }
 .text-emerald { color: #10b981; }
 .text-amber { color: #f59e0b; }
 .text-rose { color: #f43f5e; }
-.text-slate-200 { color: #e2e8f0; }
-.text-slate-300 { color: #cbd5e1; }
-.text-slate-400 { color: #94a3b8; }
+.text-slate-200 { color: var(--text-secondary); }
+.text-slate-300 { color: var(--text-secondary); }
+.text-slate-400 { color: var(--text-secondary); }
 .text-slate-500 { color: #64748b; }
 
