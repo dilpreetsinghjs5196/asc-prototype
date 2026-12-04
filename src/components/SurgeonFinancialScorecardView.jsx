@@ -6,6 +6,7 @@ import {
   Users,
   Search,
   RefreshCw,
+  Download,
   ChevronRight,
   X,
   PieChart,
@@ -165,6 +166,55 @@ export default function SurgeonFinancialScorecardView({
           </p>
         </div>
         <div className="sfs-header-actions">
+          <button
+            className="sfs-btn sfs-btn-outline"
+            onClick={() => {
+              const headers = [
+                'Surgeon Name',
+                'Specialty',
+                'NPI',
+                'Total Cases',
+                'Total OR Minutes',
+                'Avg Case Minutes',
+                'Gross Billed Charges ($)',
+                'Net Collections ($)',
+                'Collection Realization (%)',
+                'Total Direct Cost ($)',
+                'Contribution Margin ($)',
+                'Margin / OR-Hour ($)'
+              ];
+              const escapeCsv = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+              const rows = filteredScorecards.map((s) =>
+                [
+                  s.surgeonName,
+                  s.specialty,
+                  s.npi,
+                  s.totalCases,
+                  s.totalOrMinutes,
+                  s.avgCaseMinutes,
+                  s.grossBilledCharges,
+                  s.netCollections,
+                  s.collectionRealizationPct,
+                  s.totalDirectCost,
+                  s.contributionMargin ?? '',
+                  s.marginPerOrHour ?? ''
+                ].map(escapeCsv).join(',')
+              );
+              const csvContent = [headers.join(','), ...rows].join('\n');
+              const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+              const url = URL.createObjectURL(blob);
+              const link = document.createElement('a');
+              link.href = url;
+              link.download = `surgeon-financial-scorecard-${new Date().toISOString().slice(0, 10)}.csv`;
+              document.body.appendChild(link);
+              link.click();
+              document.body.removeChild(link);
+              URL.revokeObjectURL(url);
+            }}
+          >
+            <Download size={15} />
+            <span>Download CSV</span>
+          </button>
           <button
             className="sfs-btn sfs-btn-outline"
             onClick={() => syncFinancialLedger(true)}

@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   Search,
   RefreshCw,
+  Download,
   ChevronRight,
   X,
   BarChart2
@@ -235,6 +236,50 @@ export default function SurgeonIntelligenceView({
           </p>
         </div>
         <div className="si-header-actions">
+          <button
+            className="si-btn si-btn-outline"
+            onClick={() => {
+              const headers = [
+                'Surgeon Name',
+                'Specialty',
+                'NPI',
+                'Performance Tier',
+                'Composite Score',
+                'Financial Score',
+                'Contribution Margin ($)',
+                'Margin / OR-Hr ($)',
+                'Total Cases'
+              ];
+              const escapeCsv = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+              const rows = filteredProfiles.map((p) => {
+                const tierLabel = (PERFORMANCE_TIERS[p.tier] || PERFORMANCE_TIERS.CORE_PERFORMER)?.label || p.tier;
+                return [
+                  p.name,
+                  p.specialty,
+                  p.npi,
+                  tierLabel,
+                  p.compositeScore,
+                  p.financialScore,
+                  p.contributionMargin,
+                  p.marginPerOrHour ?? '',
+                  p.totalCases ?? p.caseCount ?? ''
+                ].map(escapeCsv).join(',');
+              });
+              const csvContent = [headers.join(','), ...rows].join('\n');
+              const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+              const url = URL.createObjectURL(blob);
+              const link = document.createElement('a');
+              link.href = url;
+              link.download = `surgeon-intelligence-${new Date().toISOString().slice(0, 10)}.csv`;
+              document.body.appendChild(link);
+              link.click();
+              document.body.removeChild(link);
+              URL.revokeObjectURL(url);
+            }}
+          >
+            <Download size={15} />
+            <span>Download CSV</span>
+          </button>
           <button
             className="si-btn si-btn-outline"
             onClick={() => syncTelemetry(true)}

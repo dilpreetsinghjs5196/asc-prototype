@@ -6,6 +6,7 @@ import {
   AlertTriangle,
   Search,
   RefreshCw,
+  Download,
   ChevronRight,
   X,
   CheckCircle2,
@@ -151,6 +152,54 @@ export default function SurgeonImplantVarianceView({
           </p>
         </div>
         <div className="siv-header-actions">
+          <button
+            className="siv-btn siv-btn-outline"
+            onClick={() => {
+              const headers = [
+                'Surgeon Name',
+                'Specialty',
+                'CPT Code',
+                'Procedure Name',
+                'Case Count',
+                'Surgeon Avg Implant Cost ($)',
+                'Peer Median Implant Cost ($)',
+                'Contract Baseline Cost ($)',
+                'Unit Cost Variance ($)',
+                'Variance (%)',
+                'Status'
+              ];
+              const escapeCsv = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+              const rows = filteredVariances.map((v) => {
+                const statusLabel = (VARIANCE_STATUSES[v.varianceStatus] || VARIANCE_STATUSES.EFFICIENT)?.label || v.varianceStatus;
+                return [
+                  v.surgeonName,
+                  v.specialty,
+                  v.cptCode,
+                  v.procedureName,
+                  v.caseCount,
+                  v.surgeonAvgImplantCost,
+                  v.peerMedianImplantCost,
+                  v.contractBaselineCost,
+                  v.unitCostVariance,
+                  v.variancePct,
+                  statusLabel
+                ].map(escapeCsv).join(',');
+              });
+              const csvContent = [headers.join(','), ...rows].join('\n');
+              const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+              const url = URL.createObjectURL(blob);
+              const link = document.createElement('a');
+              link.href = url;
+              link.download = `surgeon-implant-variance-${new Date().toISOString().slice(0, 10)}.csv`;
+              document.body.appendChild(link);
+              link.click();
+              document.body.removeChild(link);
+              URL.revokeObjectURL(url);
+            }}
+          >
+            <Download size={15} />
+            <span>Download CSV</span>
+          </button>
           <button
             className="siv-btn siv-btn-outline"
             onClick={() => showToast('Vendor pricing and preference card catalogs synchronized with materials management.')}

@@ -4730,7 +4730,56 @@ export default function App() {
                   <div className="dashboard-card">
                     <div className="card-header">
                       <h3 className="card-title">Surgeon Efficiency & Financial Contribution</h3>
-                      <button className="btn-header">Print Reports</button>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <button
+                          type="button"
+                          className="btn-header"
+                          onClick={() => {
+                            const headers = [
+                              'Surgeon',
+                              'Cases Done',
+                              'Avg Procedure Duration',
+                              'Avg Turnover Time',
+                              'Total Revenue ($)',
+                              'Total Supplies ($)',
+                              'Net Margin Contribution ($)',
+                              'Avg Margin / Case ($)'
+                            ];
+                            const escapeCsv = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+                            const rows = (dynamicSurgeonTableData || []).map((surg) =>
+                              [
+                                surg.name,
+                                surg.cases,
+                                surg.proced,
+                                surg.turn,
+                                Number(surg.rev || 0),
+                                Number(surg.supply || 0),
+                                Number(surg.margin || 0),
+                                Number(surg.avg || 0)
+                              ].map(escapeCsv).join(',')
+                            );
+                            const csvContent = [headers.join(','), ...rows].join('\n');
+                            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+                            const url = URL.createObjectURL(blob);
+                            const link = document.createElement('a');
+                            link.href = url;
+                            link.download = `surgeon-performance-${new Date().toISOString().slice(0, 10)}.csv`;
+                            document.body.appendChild(link);
+                            link.click();
+                            document.body.removeChild(link);
+                            URL.revokeObjectURL(url);
+                          }}
+                        >
+                          Download CSV
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-header"
+                          onClick={() => window.print()}
+                        >
+                          Print Reports
+                        </button>
+                      </div>
                     </div>
 
                     <div className="custom-table-container">
