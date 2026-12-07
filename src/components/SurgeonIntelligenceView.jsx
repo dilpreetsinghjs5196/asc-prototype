@@ -10,6 +10,8 @@ import {
   Search,
   RefreshCw,
   Download,
+  Sparkles,
+  ArrowLeft,
   ChevronRight,
   X,
   BarChart2
@@ -46,6 +48,8 @@ export default function SurgeonIntelligenceView({
   useEffect(() => {
     setLiveSurgeons(propSurgeons);
   }, [propSurgeons]);
+
+  const [showOverview, setShowOverview] = useState(false);
 
   useEffect(() => {
     setLiveSurgeries(propSurgeries);
@@ -213,6 +217,96 @@ export default function SurgeonIntelligenceView({
     showToast(`Alert ${alertId} marked as Resolved. Intervention noted in audit ledger.`);
   };
 
+  if (showOverview) {
+    const totalSurgeons = profiles.length;
+    const avgComposite = facilityKpis?.avgCompositeScore ?? 0;
+    const topMarginHr = facilityKpis?.topPerformer?.marginPerOrHour ?? 0;
+    const topName = facilityKpis?.topPerformer?.name || 'N/A';
+    const churnCount = allAlerts?.length ?? 0;
+    const onTimeRate = facilityKpis?.facilityOnTimeRate ?? 0;
+    const topTierCount = profiles.filter(p => p.tier === 'TOP_PERFORMER' || p.tier === 'ELITE').length;
+    const atRiskNames = (allAlerts || []).slice(0, 3).map(a => a.surgeonName).filter(Boolean);
+
+    return (
+      <div className="si-container">
+        <div className="si-header-banner">
+          <div className="si-header-main">
+            <div className="si-header-title-row" style={{ gap: '10px' }}>
+              <button
+                type="button"
+                className="si-btn si-btn-outline"
+                onClick={() => setShowOverview(false)}
+              >
+                <ArrowLeft size={15} />
+                <span>Back to Surgeon Intelligence</span>
+              </button>
+              <h1 className="si-title" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Sparkles size={18} style={{ color: 'var(--color-blue)' }} />
+                <span>Surgeon Intelligence — Overview &amp; AI Analysis</span>
+              </h1>
+            </div>
+          </div>
+        </div>
+
+        <div className="si-kpi-ribbon">
+          <div className="si-kpi-card">
+            <div className="si-kpi-label">ACTIVE SURGEONS</div>
+            <div className="si-kpi-value">{totalSurgeons}</div>
+            <div className="si-kpi-sub">{topTierCount} Top / Elite Performers</div>
+          </div>
+          <div className="si-kpi-card">
+            <div className="si-kpi-label">AVG COMPOSITE SCORE</div>
+            <div className="si-kpi-value">{avgComposite} <span style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>/ 100</span></div>
+            <div className="si-kpi-sub">5-pillar weighted benchmark</div>
+          </div>
+          <div className="si-kpi-card">
+            <div className="si-kpi-label">TOP PERFORMER MARGIN</div>
+            <div className="si-kpi-value">${Number(topMarginHr).toLocaleString()}</div>
+            <div className="si-kpi-sub">{topName} / OR-hr</div>
+          </div>
+          <div className="si-kpi-card">
+            <div className="si-kpi-label">CHURN / VARIANCE ALERTS</div>
+            <div className="si-kpi-value" style={{ color: churnCount > 0 ? 'var(--color-red)' : 'var(--color-green)' }}>{churnCount}</div>
+            <div className="si-kpi-sub">Volume &amp; block drop &gt; 20%</div>
+          </div>
+        </div>
+
+        <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-card)', borderRadius: '10px', padding: '18px', marginBottom: '16px' }}>
+          <h4 style={{ margin: '0 0 10px 0', fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)' }}>How Surgeon Intelligence Works</h4>
+          <ul style={{ margin: 0, paddingLeft: '18px', color: 'var(--text-secondary)', fontSize: '13.5px', lineHeight: 1.7 }}>
+            <li><strong>5-Pillar Composite Scoring:</strong> Evaluates each surgeon across Financial Yield, Operational Efficiency (On-Time Starts &amp; Turnover), Block Fidelity, Quality/Cancellations, and Supply Variance.</li>
+            <li><strong>Live Telemetry Sync:</strong> Aggregates real-time data from <code>surgeons</code>, <code>surgeries</code>, and <code>or_block_schedule</code> for the active facility.</li>
+            <li><strong>Churn &amp; Risk Detection:</strong> Flags surgeons with &gt;20% volume or block utilization drops for proactive retention outreach.</li>
+            <li><strong>Export &amp; Drilldown:</strong> Supports horizon filtering (30D–YTD), tier filtering, and CSV export.</li>
+          </ul>
+        </div>
+
+        <div style={{ background: 'var(--bg-card)', border: '1px solid rgba(37, 99, 235, 0.25)', borderRadius: '10px', padding: '18px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
+            <Sparkles size={17} style={{ color: 'var(--color-blue)' }} />
+            <h4 style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)' }}>AI Performance &amp; Retention Analysis</h4>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '13.5px', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+            <div>
+              <strong style={{ color: 'var(--text-primary)' }}>1. Composite Benchmark:</strong>{' '}
+              Facility average composite score is <strong>{avgComposite}/100</strong> across {totalSurgeons} active surgeons, led by <strong>{topName}</strong> at <strong>${Number(topMarginHr).toLocaleString()}/OR-hr</strong>.
+            </div>
+            <div>
+              <strong style={{ color: 'var(--text-primary)' }}>2. On-Time Start Opportunity:</strong>{' '}
+              Facility On-Time Start Rate is <strong>{onTimeRate}%</strong> (vs. 85% target). Improving first-case on-time starts will directly lift Operational Efficiency scores and OR capacity.
+            </div>
+            <div>
+              <strong style={{ color: 'var(--text-primary)' }}>3. Retention &amp; Churn Risk:</strong>{' '}
+              {churnCount > 0
+                ? `${churnCount} active churn alert${churnCount > 1 ? 's' : ''} detected${atRiskNames.length ? ` (${atRiskNames.join(', ')})` : ''}. Prioritize block review and surgeon outreach.`
+                : 'Zero active churn alerts — surgeon volume and block fidelity are stable.'}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="si-container">
       {/* Toast Notification */}
@@ -236,6 +330,13 @@ export default function SurgeonIntelligenceView({
           </p>
         </div>
         <div className="si-header-actions">
+          <button
+            className="si-btn si-btn-outline"
+            onClick={() => setShowOverview(true)}
+          >
+            <Sparkles size={15} />
+            <span>Overview &amp; AI Analysis</span>
+          </button>
           <button
             className="si-btn si-btn-outline"
             onClick={() => {

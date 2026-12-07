@@ -5,7 +5,7 @@ import jsPDF from 'jspdf';
 import {
     Search, Edit, Trash2, Clock,
     DollarSign, AlertCircle, Check, ChevronDown, ChevronUp, Wand2, MessageSquare,
-    ArrowUp, ArrowDown, Tag, Star, Users, ShieldCheck
+    ArrowUp, ArrowDown, Tag, Star, Users, ShieldCheck, Sparkles, ArrowLeft
 } from 'lucide-react';
 import { validateProcedureLineClient, computeEndTime } from '../utils/hospitalUtils';
 import ORBlockSchedule from './ORBlockSchedule';
@@ -84,6 +84,7 @@ const SurgeryScheduler = ({
     // ----- State -----------------------------------------------------------
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [showSchedule, setShowSchedule] = useState(false);
+    const [showOverview, setShowOverview] = useState(false);
     const [editingSurgery, setEditingSurgery] = useState(null);
     const [expandedMonths, setExpandedMonths] = useState(new Set());
     const [monthPages, setMonthPages] = useState({});
@@ -1865,6 +1866,93 @@ const SurgeryScheduler = ({
         return Array.from(parts).sort();
     }, [cptCodes]);
 
+    if (showOverview) {
+        const totalCases = surgeries.length;
+        const completedCases = surgeries.filter(s => String(s.status || '').toLowerCase() === 'completed').length;
+        const scheduledCases = surgeries.filter(s => String(s.status || '').toLowerCase() === 'scheduled').length;
+        const otherCases = totalCases - completedCases - scheduledCases;
+        const completionRate = totalCases > 0 ? Math.round((completedCases / totalCases) * 100) : 0;
+
+        const surgeonCounts = {};
+        surgeries.forEach(s => {
+            const name = s.doctor_name || s.surgeon_name || 'Unassigned';
+            surgeonCounts[name] = (surgeonCounts[name] || 0) + 1;
+        });
+        const topSurgeonEntry = Object.entries(surgeonCounts).sort((a, b) => b[1] - a[1])[0];
+
+        return (
+            <div className="management-container fade-in">
+                <div className="management-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--border-color)', paddingBottom: '16px', marginBottom: '20px' }}>
+                    <div>
+                        <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: '700', color: 'var(--text-primary, #0f172a)' }}>
+                            Surgery Log & OR Schedule — Overview & AI Analysis
+                        </h3>
+                        <p style={{ margin: '4px 0 0', fontSize: '0.85rem', color: 'var(--text-secondary, #64748b)' }}>
+                            Operational guide and live AI synthesis of surgical case volume, completion status, and OR utilization
+                        </p>
+                    </div>
+                    <button
+                        className="btn-add"
+                        onClick={() => setShowOverview(false)}
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: '600' }}
+                    >
+                        <ArrowLeft size={15} />
+                        <span>Back to Surgical Case Log</span>
+                    </button>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px', marginBottom: '24px' }}>
+                    <div className="content-card" style={{ padding: '16px' }}>
+                        <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary, #64748b)', fontWeight: '600', textTransform: 'uppercase' }}>Total Cases</div>
+                        <div style={{ fontSize: '1.6rem', fontWeight: '700', color: 'var(--text-primary, #0f172a)', marginTop: '4px' }}>{totalCases}</div>
+                    </div>
+                    <div className="content-card" style={{ padding: '16px' }}>
+                        <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary, #64748b)', fontWeight: '600', textTransform: 'uppercase' }}>Completed</div>
+                        <div style={{ fontSize: '1.6rem', fontWeight: '700', color: '#059669', marginTop: '4px' }}>{completedCases}</div>
+                    </div>
+                    <div className="content-card" style={{ padding: '16px' }}>
+                        <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary, #64748b)', fontWeight: '600', textTransform: 'uppercase' }}>Scheduled</div>
+                        <div style={{ fontSize: '1.6rem', fontWeight: '700', color: '#2563eb', marginTop: '4px' }}>{scheduledCases}</div>
+                    </div>
+                    <div className="content-card" style={{ padding: '16px' }}>
+                        <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary, #64748b)', fontWeight: '600', textTransform: 'uppercase' }}>Completion Rate</div>
+                        <div style={{ fontSize: '1.6rem', fontWeight: '700', color: '#7c3aed', marginTop: '4px' }}>{completionRate}%</div>
+                    </div>
+                </div>
+
+                <div className="content-card" style={{ padding: '20px', marginBottom: '20px' }}>
+                    <h4 style={{ margin: '0 0 10px', fontSize: '1rem', fontWeight: '700', color: 'var(--text-primary, #0f172a)' }}>
+                        How Surgical Case Log Works
+                    </h4>
+                    <ul style={{ margin: 0, paddingLeft: '18px', color: 'var(--text-secondary, #475569)', fontSize: '0.9rem', lineHeight: '1.6' }}>
+                        <li><strong>Monthly Case Logs:</strong> Groups surgical cases by calendar month with quick search by MRN, surgeon, or CPT code.</li>
+                        <li><strong>OR Occupancy & Turnover:</strong> Tracks procedure duration alongside turnover minutes to surface room utilization and bottlenecks.</li>
+                        <li><strong>Financial & Coding Integrity:</strong> Captures tray/implant costs, total case price, and pre-bill/coding completeness per case.</li>
+                        <li><strong>OR Calendar Integration:</strong> Toggle <em>View OR Calendar</em> to inspect block schedules or use <em>+ Schedule Surgery</em> to book new cases.</li>
+                    </ul>
+                </div>
+
+                <div className="content-card" style={{ padding: '20px', borderLeft: '4px solid #6366f1' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
+                        <Sparkles size={18} color="#6366f1" />
+                        <h4 style={{ margin: 0, fontSize: '1rem', fontWeight: '700', color: 'var(--text-primary, #0f172a)' }}>
+                            AI Surgical Schedule & Case Analysis
+                        </h4>
+                    </div>
+                    <p style={{ margin: '0 0 10px', color: 'var(--text-secondary, #475569)', fontSize: '0.9rem', lineHeight: '1.6' }}>
+                        Out of <strong>{totalCases}</strong> logged cases, <strong>{completedCases}</strong> ({completionRate}%) are completed and <strong>{scheduledCases}</strong> remain scheduled{otherCases > 0 ? ` (${otherCases} in other statuses)` : ''}.
+                        {topSurgeonEntry ? ` ${topSurgeonEntry[0]} currently leads case volume with ${topSurgeonEntry[1]} cases.` : ''}
+                    </p>
+                    <p style={{ margin: 0, color: 'var(--text-secondary, #475569)', fontSize: '0.9rem', lineHeight: '1.6' }}>
+                        <strong>Recommendation:</strong> {scheduledCases > completedCases
+                            ? 'Monitor upcoming scheduled cases for OR turnover bottlenecks and verify pre-bill/CPT coding completeness before day-of-surgery.'
+                            : 'Case completion throughput is strong; review high-occupancy procedures and tray costs to protect per-case margin.'}
+                    </p>
+                </div>
+            </div>
+        );
+    }
+
     return (
         <div className="management-container fade-in">
             <div className="management-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--border-color)', paddingBottom: '16px', marginBottom: '20px' }}>
@@ -1892,6 +1980,19 @@ const SurgeryScheduler = ({
                 </div>
 
                 <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+                    <button
+                        className="btn-add"
+                        onClick={() => setShowOverview(true)}
+                        style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                            fontWeight: '600'
+                        }}
+                    >
+                        <Sparkles size={15} />
+                        <span>Overview & AI Analysis</span>
+                    </button>
                     <button
                         className="btn-add"
                         onClick={() => setShowSchedule(!showSchedule)}

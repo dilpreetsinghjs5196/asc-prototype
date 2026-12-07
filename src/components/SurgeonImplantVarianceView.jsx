@@ -7,6 +7,8 @@ import {
   Search,
   RefreshCw,
   Download,
+  Sparkles,
+  ArrowLeft,
   ChevronRight,
   X,
   CheckCircle2,
@@ -114,6 +116,8 @@ export default function SurgeonImplantVarianceView({
     return calculateFacilityImplantKpis(variances);
   }, [variances]);
 
+  const [showOverview, setShowOverview] = useState(false);
+
   // Savings opportunities (sorted by total savings descending)
   const savingsOpportunities = useMemo(() => {
     return [...variances].sort((a, b) => b.potentialTotalSavings - a.potentialTotalSavings);
@@ -128,6 +132,95 @@ export default function SurgeonImplantVarianceView({
     showToast(`Preference card for ${v.surgeonName} (${v.cptCode}) submitted for standardization to ${v.recommendedSubstitute}.`);
     if (selectedVariance) setSelectedVariance(null);
   };
+
+  if (showOverview) {
+    const totalProcs = facilityKpis?.totalProcedures ?? 0;
+    const totalSpend = facilityKpis?.totalImplantSpend ?? 0;
+    const excessSpend = facilityKpis?.totalExcessSpend ?? 0;
+    const outliersCount = facilityKpis?.outliersCount ?? 0;
+    const savings = facilityKpis?.totalRealizableSavings ?? 0;
+    const wastePct = facilityKpis?.avgSterileWastePct ?? 0;
+    const topOutlier = [...variances].sort((a, b) => (b.unitCostVariance || 0) - (a.unitCostVariance || 0))[0];
+
+    return (
+      <div className="siv-container">
+        <div className="siv-header-banner">
+          <div className="siv-header-main">
+            <div className="siv-header-title-row" style={{ gap: '10px' }}>
+              <button
+                type="button"
+                className="siv-btn siv-btn-outline"
+                onClick={() => setShowOverview(false)}
+              >
+                <ArrowLeft size={15} />
+                <span>Back to Implant Variance</span>
+              </button>
+              <h1 className="siv-title" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Sparkles size={18} style={{ color: 'var(--color-blue)' }} />
+                <span>Surgeon Implant Variance — Overview &amp; AI Analysis</span>
+              </h1>
+            </div>
+          </div>
+        </div>
+
+        <div className="siv-kpi-ribbon">
+          <div className="siv-kpi-card">
+            <div className="siv-kpi-label">EVALUATED PROCEDURES</div>
+            <div className="siv-kpi-value">{totalProcs}</div>
+            <div className="siv-kpi-meta">High-volume device CPTs</div>
+          </div>
+          <div className="siv-kpi-card">
+            <div className="siv-kpi-label">TOTAL IMPLANT SPEND</div>
+            <div className="siv-kpi-value">${(totalSpend / 1000).toFixed(1)}k</div>
+            <div className="siv-kpi-meta">Acquisition invoice total</div>
+          </div>
+          <div className="siv-kpi-card">
+            <div className="siv-kpi-label">EXCESS SPEND OVER PEER</div>
+            <div className="siv-kpi-value siv-val-crimson">${excessSpend.toLocaleString()}</div>
+            <div className="siv-kpi-meta">{outliersCount} high variance outliers</div>
+          </div>
+          <div className="siv-kpi-card">
+            <div className="siv-kpi-label">REALIZABLE SAVINGS</div>
+            <div className="siv-kpi-value">${(savings / 1000).toFixed(1)}k</div>
+            <div className="siv-kpi-meta">Avg sterile waste: {wastePct}%</div>
+          </div>
+        </div>
+
+        <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-card)', borderRadius: '10px', padding: '18px', marginBottom: '16px' }}>
+          <h4 style={{ margin: '0 0 10px 0', fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)' }}>How Surgeon Implant Variance Works</h4>
+          <ul style={{ margin: 0, paddingLeft: '18px', color: 'var(--text-secondary)', fontSize: '13.5px', lineHeight: 1.7 }}>
+            <li><strong>CPT-Level Benchmarking:</strong> Compares each surgeon&apos;s average implant/device cost per CPT against peer median and GPO contract baselines.</li>
+            <li><strong>Outlier &amp; Excess Spend Detection:</strong> Flags high-variance cases where construct choices exceed peer or contracted pricing.</li>
+            <li><strong>Sterile Waste Auditing:</strong> Tracks opened-unused preference card hold items against the &lt;3.0% facility benchmark.</li>
+            <li><strong>Sourcing &amp; Export:</strong> Supports specialty/status filtering, sourcing matrix sync, and CSV export.</li>
+          </ul>
+        </div>
+
+        <div style={{ background: 'var(--bg-card)', border: '1px solid rgba(37, 99, 235, 0.25)', borderRadius: '10px', padding: '18px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
+            <Sparkles size={17} style={{ color: 'var(--color-blue)' }} />
+            <h4 style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)' }}>AI Sourcing &amp; Cost Standardization Analysis</h4>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '13.5px', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+            <div>
+              <strong style={{ color: 'var(--text-primary)' }}>1. Spend &amp; Variance Summary:</strong>{' '}
+              Across {totalProcs} evaluated procedures (${(totalSpend / 1000).toFixed(1)}k total implant spend), excess spend over peer median is <strong>${excessSpend.toLocaleString()}</strong> with <strong>{outliersCount}</strong> high-variance outlier{outliersCount === 1 ? '' : 's'}.
+            </div>
+            <div>
+              <strong style={{ color: 'var(--text-primary)' }}>2. Highest Variance Opportunity:</strong>{' '}
+              {topOutlier && topOutlier.unitCostVariance > 0
+                ? `${topOutlier.surgeonName} on CPT ${topOutlier.cptCode} (${topOutlier.procedureName}) shows +$${topOutlier.unitCostVariance.toLocaleString()} (+${topOutlier.variancePct}%) vs. peer median.`
+                : 'All evaluated procedures are currently within peer median cost bounds.'}
+            </div>
+            <div>
+              <strong style={{ color: 'var(--text-primary)' }}>3. Sterile Waste &amp; GPO Compliance:</strong>{' '}
+              Current sterile waste rate is <strong>{wastePct}%</strong> (benchmark &lt;3.0%), with <strong>${(savings / 1000).toFixed(1)}k</strong> in realizable Tier-1 construct standardization savings.
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="siv-container">
@@ -152,6 +245,13 @@ export default function SurgeonImplantVarianceView({
           </p>
         </div>
         <div className="siv-header-actions">
+          <button
+            className="siv-btn siv-btn-outline"
+            onClick={() => setShowOverview(true)}
+          >
+            <Sparkles size={15} />
+            <span>Overview &amp; AI Analysis</span>
+          </button>
           <button
             className="siv-btn siv-btn-outline"
             onClick={() => {

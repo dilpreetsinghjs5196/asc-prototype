@@ -7,6 +7,8 @@ import {
   Search,
   RefreshCw,
   Download,
+  Sparkles,
+  ArrowLeft,
   ChevronRight,
   X,
   PieChart,
@@ -107,6 +109,8 @@ export default function SurgeonFinancialScorecardView({
     return ['ALL', ...Array.from(new Set(list))];
   }, [scorecards]);
 
+  const [showOverview, setShowOverview] = useState(false);
+
   // Filter scorecards
   const filteredScorecards = useMemo(() => {
     return scorecards.filter(s => {
@@ -143,6 +147,95 @@ export default function SurgeonFinancialScorecardView({
     return list.sort((a, b) => (b.marginPerOrHour || 0) - (a.marginPerOrHour || 0));
   }, [scorecards]);
 
+  if (showOverview) {
+    const totalCases = facilityKpis?.totalCases ?? 0;
+    const netCollections = facilityKpis?.totalNetCollections ?? 0;
+    const grossBilled = facilityKpis?.totalGrossBilled ?? 0;
+    const netMargin = facilityKpis?.totalContributionMargin ?? 0;
+    const avgMarginHr = facilityKpis?.avgMarginPerOrHour ?? 0;
+    const realizationPct = facilityKpis?.collectionRealizationPct ?? 0;
+    const topSurgeon = [...scorecards].sort((a, b) => (b.contributionMargin || 0) - (a.contributionMargin || 0))[0];
+
+    return (
+      <div className="sfs-container">
+        <div className="sfs-header-banner">
+          <div className="sfs-header-main">
+            <div className="sfs-header-title-row" style={{ gap: '10px' }}>
+              <button
+                type="button"
+                className="sfs-btn sfs-btn-outline"
+                onClick={() => setShowOverview(false)}
+              >
+                <ArrowLeft size={15} />
+                <span>Back to Financial Scorecard</span>
+              </button>
+              <h1 className="sfs-title" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Sparkles size={18} style={{ color: 'var(--color-blue)' }} />
+                <span>Surgeon Financial Scorecard — Overview &amp; AI Analysis</span>
+              </h1>
+            </div>
+          </div>
+        </div>
+
+        <div className="sfs-kpi-ribbon">
+          <div className="sfs-kpi-card">
+            <div className="sfs-kpi-label">TOTAL SURGICAL CASES</div>
+            <div className="sfs-kpi-value">{totalCases}</div>
+            <div className="sfs-kpi-sub">Across {scorecards.length} attending surgeons</div>
+          </div>
+          <div className="sfs-kpi-card">
+            <div className="sfs-kpi-label">NET CASH COLLECTIONS</div>
+            <div className="sfs-kpi-value">${(netCollections / 1000).toFixed(1)}k</div>
+            <div className="sfs-kpi-sub">Gross: ${(grossBilled / 1000).toFixed(1)}k billed</div>
+          </div>
+          <div className="sfs-kpi-card">
+            <div className="sfs-kpi-label">NET CONTRIBUTION MARGIN</div>
+            <div className="sfs-kpi-value">${(netMargin / 1000).toFixed(1)}k</div>
+            <div className="sfs-kpi-sub">Net of all direct costs</div>
+          </div>
+          <div className="sfs-kpi-card">
+            <div className="sfs-kpi-label">COLLECTION REALIZATION</div>
+            <div className="sfs-kpi-value">{realizationPct}%</div>
+            <div className="sfs-kpi-sub">Target: 70.0% net-to-gross</div>
+          </div>
+        </div>
+
+        <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-card)', borderRadius: '10px', padding: '18px', marginBottom: '16px' }}>
+          <h4 style={{ margin: '0 0 10px 0', fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)' }}>How Surgeon Financial Scorecard Works</h4>
+          <ul style={{ margin: 0, paddingLeft: '18px', color: 'var(--text-secondary)', fontSize: '13.5px', lineHeight: 1.7 }}>
+            <li><strong>Procedural Economics:</strong> Correlates each surgeon&apos;s operative OR minutes with gross billed charges, net collections, and direct surgical costs.</li>
+            <li><strong>Contribution Margin / OR-Hour:</strong> Measures true profitability per hour of OR capacity against the facility benchmark ($1,800/OR-hr).</li>
+            <li><strong>Collection Realization:</strong> Tracks net-to-gross cash realization (%) to highlight payer mix or underpayment gaps.</li>
+            <li><strong>Live Ledger Sync &amp; Export:</strong> Syncs directly with <code>surgeries</code>, <code>surgeons</code>, and <code>cpt_codes</code>, with CSV export.</li>
+          </ul>
+        </div>
+
+        <div style={{ background: 'var(--bg-card)', border: '1px solid rgba(37, 99, 235, 0.25)', borderRadius: '10px', padding: '18px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
+            <Sparkles size={17} style={{ color: 'var(--color-blue)' }} />
+            <h4 style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)' }}>AI Financial Yield &amp; Margin Analysis</h4>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '13.5px', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+            <div>
+              <strong style={{ color: 'var(--text-primary)' }}>1. Top Margin Contributor:</strong>{' '}
+              {topSurgeon
+                ? `${topSurgeon.surgeonName} (${topSurgeon.specialty}) leads with $${Number(topSurgeon.contributionMargin || 0).toLocaleString()} net contribution margin across ${topSurgeon.totalCases} cases.`
+                : 'No surgeon financial data available yet.'}
+            </div>
+            <div>
+              <strong style={{ color: 'var(--text-primary)' }}>2. OR-Hour Yield vs. Benchmark:</strong>{' '}
+              Facility average margin per OR-hour is <strong>${Number(avgMarginHr).toLocaleString()}/hr</strong> (benchmark: $1,800/hr).
+            </div>
+            <div>
+              <strong style={{ color: 'var(--text-primary)' }}>3. Collection Realization Gap:</strong>{' '}
+              Current realization is <strong>{realizationPct}%</strong> vs. 70.0% target — auditing underpayments and high-write-off payers can recover additional net cash.
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="sfs-container">
       {/* Toast Notification */}
@@ -166,6 +259,13 @@ export default function SurgeonFinancialScorecardView({
           </p>
         </div>
         <div className="sfs-header-actions">
+          <button
+            className="sfs-btn sfs-btn-outline"
+            onClick={() => setShowOverview(true)}
+          >
+            <Sparkles size={15} />
+            <span>Overview &amp; AI Analysis</span>
+          </button>
           <button
             className="sfs-btn sfs-btn-outline"
             onClick={() => {

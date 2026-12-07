@@ -13,7 +13,9 @@ import {
   AlertTriangle,
   Activity,
   CheckCircle2,
-  AlertCircle
+  AlertCircle,
+  Sparkles,
+  ArrowLeft
 } from 'lucide-react';
 import Swal from 'sweetalert2';
 import './StaffManagement.css';
@@ -533,6 +535,93 @@ const StaffManagement = ({ activeFacility, facilities = [], isSuperAdmin: propIs
     }).length;
   }, [credentialsList]);
 
+  const [showOverview, setShowOverview] = useState(false);
+
+  if (showOverview) {
+    const totalStaff = staffList.length;
+    const activeStaff = staffList.filter(s => !s.status || String(s.status).toLowerCase() === 'active').length;
+    const deptMap = {};
+    staffList.forEach(s => {
+      const dept = s.department || s.role || 'Other';
+      deptMap[dept] = (deptMap[dept] || 0) + 1;
+    });
+    const topDept = Object.entries(deptMap).sort((a, b) => b[1] - a[1])[0];
+    const credCount = credentialsList.length;
+    const timeOffCount = timeOffList.length;
+
+    return (
+      <div className="dashboard-card staff-management-container" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+        <div className="card-header" style={{ flexWrap: 'wrap', gap: '12px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <button
+              type="button"
+              className="btn-header"
+              onClick={() => setShowOverview(false)}
+              style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
+            >
+              <ArrowLeft size={14} /> Back to Workforce Management
+            </button>
+            <h3 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: 0 }}>
+              <Sparkles size={18} style={{ color: 'var(--color-blue)' }} />
+              <span>Nurses &amp; Clinical Workforce — Overview &amp; AI Analysis</span>
+            </h3>
+          </div>
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))', gap: '14px' }}>
+          <div style={{ background: 'var(--bg-subtab)', border: '1px solid var(--border-card)', borderRadius: '10px', padding: '16px' }}>
+            <div style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>Total Workforce</div>
+            <div style={{ fontSize: '24px', fontWeight: 700, color: 'var(--text-primary)', marginTop: '4px' }}>{totalStaff}</div>
+            <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px' }}>{activeStaff} Active staff members</div>
+          </div>
+          <div style={{ background: 'var(--bg-subtab)', border: '1px solid var(--border-card)', borderRadius: '10px', padding: '16px' }}>
+            <div style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>Licensing &amp; Credentials</div>
+            <div style={{ fontSize: '24px', fontWeight: 700, color: expiringCredentialsCount > 0 ? 'var(--color-orange)' : 'var(--color-green)', marginTop: '4px' }}>{credCount}</div>
+            <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px' }}>{expiringCredentialsCount} expiring within 60 days</div>
+          </div>
+          <div style={{ background: 'var(--bg-subtab)', border: '1px solid var(--border-card)', borderRadius: '10px', padding: '16px' }}>
+            <div style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>Availability &amp; Time-Off</div>
+            <div style={{ fontSize: '24px', fontWeight: 700, color: 'var(--color-blue)', marginTop: '4px' }}>{timeOffCount}</div>
+            <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px' }}>Scheduled leave requests</div>
+          </div>
+          <div style={{ background: 'var(--bg-subtab)', border: '1px solid var(--border-card)', borderRadius: '10px', padding: '16px' }}>
+            <div style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>Largest Department</div>
+            <div style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-primary)', marginTop: '6px' }}>{topDept ? topDept[0] : 'N/A'}</div>
+            <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px' }}>{topDept ? `${topDept[1]} staff members` : 'No data'}</div>
+          </div>
+        </div>
+
+        <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-card)', borderRadius: '10px', padding: '18px' }}>
+          <h4 style={{ margin: '0 0 10px 0', fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)' }}>How Workforce Management Works</h4>
+          <ul style={{ margin: 0, paddingLeft: '18px', color: 'var(--text-secondary)', fontSize: '13.5px', lineHeight: 1.7 }}>
+            <li><strong>Workforce Directory:</strong> Manages RNs, Scrub Techs, Anesthesia Providers, and Administrative staff in Supabase (<code>staff</code> table), including pay rates and benefits.</li>
+            <li><strong>Licensing &amp; Credentials:</strong> Tracks nursing/medical licenses, BLS/ACLS/PALS, DEA, and expiration dates with 60-day renewal alerts.</li>
+            <li><strong>Availability &amp; Time-Off:</strong> Coordinates staff leave and shift coverage across OR rooms and Room Staffing Windows.</li>
+          </ul>
+        </div>
+
+        <div style={{ background: 'var(--bg-card)', border: '1px solid rgba(37, 99, 235, 0.25)', borderRadius: '10px', padding: '18px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
+            <Sparkles size={17} style={{ color: 'var(--color-blue)' }} />
+            <h4 style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)' }}>AI Workforce &amp; Compliance Analysis</h4>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '13.5px', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+            <div>
+              <strong style={{ color: 'var(--text-primary)' }}>1. Staffing Readiness:</strong>{' '}
+              {activeStaff} of {totalStaff} staff members are Active{topDept ? `, with ${topDept[0]} (${topDept[1]}) as the largest group` : ''}.
+            </div>
+            <div>
+              <strong style={{ color: 'var(--text-primary)' }}>2. Credential Compliance:</strong>{' '}
+              {expiringCredentialsCount > 0
+                ? `${expiringCredentialsCount} credential${expiringCredentialsCount > 1 ? 's are' : ' is'} expiring within 60 days — prioritize renewal to avoid OR staffing gaps.`
+                : `All ${credCount} tracked credentials are current with zero upcoming 60-day expirations.`}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="dashboard-card staff-management-container" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
       {/* Header */}
@@ -578,6 +667,14 @@ const StaffManagement = ({ activeFacility, facilities = [], isSuperAdmin: propIs
             style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 'fit-content' }}
           >
             <Download size={14} /> Export CSV
+          </button>
+
+          <button
+            className="btn-header"
+            onClick={() => setShowOverview(true)}
+            style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 'fit-content' }}
+          >
+            <Sparkles size={14} /> Overview &amp; AI Analysis
           </button>
 
           <button

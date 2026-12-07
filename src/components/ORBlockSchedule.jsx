@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { ChevronLeft, ChevronRight, X, Edit2, Trash2, Loader2, Building2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, X, Edit2, Trash2, Loader2, Building2, Sparkles, ArrowLeft } from 'lucide-react';
 import { db } from '../lib/supabase';
 import './ORBlockSchedule.css';
 
@@ -29,6 +29,7 @@ const ORBlockSchedule = ({ activeFacility, facilities = [], isSuperAdmin: propIs
   const [isLoading, setIsLoading] = useState(true);
   const [facilitiesList, setFacilitiesList] = useState(facilities || []);
   const [newFacilityId, setNewFacilityId] = useState('');
+  const [showOverview, setShowOverview] = useState(false);
 
   const session = db.getSession();
   const isSuperAdmin = propIsSuperAdmin !== undefined ? propIsSuperAdmin : (session?.role === 'super_admin');
@@ -262,6 +263,88 @@ const ORBlockSchedule = ({ activeFacility, facilities = [], isSuperAdmin: propIs
 
   const selectedDateBlocks = allActiveBlocks.filter(b => b.dateStr === selectedDate && b.or === selectedOR);
 
+  if (showOverview) {
+    const totalBlocks = allActiveBlocks.length;
+    const uniqueSurgeons = new Set(allActiveBlocks.map(b => b.surgeon).filter(Boolean)).size;
+    const uniqueRooms = new Set(allActiveBlocks.map(b => b.or).filter(Boolean)).size;
+    const surgeonBlockCounts = {};
+    allActiveBlocks.forEach(b => {
+      if (b.surgeon) surgeonBlockCounts[b.surgeon] = (surgeonBlockCounts[b.surgeon] || 0) + 1;
+    });
+    const topSurgeon = Object.entries(surgeonBlockCounts).sort((a, b) => b[1] - a[1])[0];
+
+    return (
+      <div className="or-block-container fade-in">
+        <div className="or-block-header-top" style={{ marginBottom: '20px' }}>
+          <div className="or-block-title-section">
+            <h1>OR Block Schedule — Overview & AI Analysis</h1>
+            <p style={{ margin: '4px 0 0', fontSize: '0.85rem', color: 'var(--text-secondary, #64748b)' }}>
+              Operational guide and live AI synthesis of OR block allocations across surgeons and rooms
+            </p>
+          </div>
+          <button
+            className="stat-badge"
+            onClick={() => setShowOverview(false)}
+            style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: '600' }}
+          >
+            <ArrowLeft size={15} />
+            <span>Back to OR Block Schedule</span>
+          </button>
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px', marginBottom: '24px' }}>
+          <div className="or-schedule-table" style={{ padding: '16px' }}>
+            <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary, #64748b)', fontWeight: '600', textTransform: 'uppercase' }}>Total Active Blocks</div>
+            <div style={{ fontSize: '1.6rem', fontWeight: '700', color: 'var(--text-primary, #0f172a)', marginTop: '4px' }}>{totalBlocks}</div>
+          </div>
+          <div className="or-schedule-table" style={{ padding: '16px' }}>
+            <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary, #64748b)', fontWeight: '600', textTransform: 'uppercase' }}>Surgeons Scheduled</div>
+            <div style={{ fontSize: '1.6rem', fontWeight: '700', color: '#2563eb', marginTop: '4px' }}>{uniqueSurgeons}</div>
+          </div>
+          <div className="or-schedule-table" style={{ padding: '16px' }}>
+            <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary, #64748b)', fontWeight: '600', textTransform: 'uppercase' }}>OR Rooms Active</div>
+            <div style={{ fontSize: '1.6rem', fontWeight: '700', color: '#059669', marginTop: '4px' }}>{uniqueRooms}</div>
+          </div>
+          <div className="or-schedule-table" style={{ padding: '16px' }}>
+            <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary, #64748b)', fontWeight: '600', textTransform: 'uppercase' }}>Top Block Holder</div>
+            <div style={{ fontSize: '1.1rem', fontWeight: '700', color: '#7c3aed', marginTop: '8px' }}>
+              {topSurgeon ? `${topSurgeon[0]} (${topSurgeon[1]})` : 'N/A'}
+            </div>
+          </div>
+        </div>
+
+        <div className="or-schedule-table" style={{ padding: '20px', marginBottom: '20px' }}>
+          <h4 style={{ margin: '0 0 10px', fontSize: '1rem', fontWeight: '700', color: 'var(--text-primary, #0f172a)' }}>
+            How OR Block Schedule Works
+          </h4>
+          <ul style={{ margin: 0, paddingLeft: '18px', color: 'var(--text-secondary, #475569)', fontSize: '0.9rem', lineHeight: '1.6' }}>
+            <li><strong>Monthly Block Grid:</strong> Organizes operating room time blocks by weekday and date across all active ORs.</li>
+            <li><strong>Interactive Assignment:</strong> Click any open slot (<em>+ Click to add blocks</em>) or existing block to assign, edit, or release surgeon block time.</li>
+            <li><strong>Month Navigation:</strong> Switch months using the top-right navigator to review upcoming capacity or historical block coverage.</li>
+          </ul>
+        </div>
+
+        <div className="or-schedule-table" style={{ padding: '20px', borderLeft: '4px solid #6366f1' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
+            <Sparkles size={18} color="#6366f1" />
+            <h4 style={{ margin: 0, fontSize: '1rem', fontWeight: '700', color: 'var(--text-primary, #0f172a)' }}>
+              AI Block Utilization & Allocation Analysis
+            </h4>
+          </div>
+          <p style={{ margin: '0 0 10px', color: 'var(--text-secondary, #475569)', fontSize: '0.9rem', lineHeight: '1.6' }}>
+            There are currently <strong>{totalBlocks}</strong> active OR blocks distributed across <strong>{uniqueRooms}</strong> operating room(s) and <strong>{uniqueSurgeons}</strong> surgeon(s).
+            {topSurgeon ? ` ${topSurgeon[0]} holds the highest allocation with ${topSurgeon[1]} block(s).` : ''}
+          </p>
+          <p style={{ margin: 0, color: 'var(--text-secondary, #475569)', fontSize: '0.9rem', lineHeight: '1.6' }}>
+            <strong>Recommendation:</strong> {totalBlocks > 0
+              ? 'Cross-check high-frequency block holders against actual case-log utilization to release underused blocks early for add-on cases.'
+              : 'Add OR blocks to establish baseline room capacity for surgeon scheduling.'}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="or-block-container">
       {/* Header */}
@@ -271,6 +354,15 @@ const ORBlockSchedule = ({ activeFacility, facilities = [], isSuperAdmin: propIs
           <div className="or-block-stats">
             <span className="stat-badge">Total Blocks: {allActiveBlocks.length}</span>
             <span className="stat-badge">Daily Pie chart</span>
+            <button
+              type="button"
+              className="stat-badge"
+              onClick={() => setShowOverview(true)}
+              style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px', fontWeight: '600' }}
+            >
+              <Sparkles size={14} />
+              <span>Overview & AI Analysis</span>
+            </button>
           </div>
         </div>
 

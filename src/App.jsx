@@ -235,7 +235,8 @@ import {
   Code2,
   Send,
   Landmark,
-  Database
+  Database,
+  ArrowLeft
 } from 'lucide-react';
 
 // ==========================================
@@ -1407,10 +1408,12 @@ export default function App() {
 
   const [selectedCase, setSelectedCase] = useState(null);
   const [selectedSurgeon, setSelectedSurgeon] = useState(null);
+  const [showPerformanceOverview, setShowPerformanceOverview] = useState(false);
   const [profileTab, setProfileTab] = useState('overview');
 
   // Schedule Optimizer Simulation State
   const [showAutoSuggest, setShowAutoSuggest] = useState(false);
+  const [showCancellationsOverview, setShowCancellationsOverview] = useState(false);
 
   // Loading and Database States
   const [loading, setLoading] = useState(true);
@@ -4728,9 +4731,101 @@ export default function App() {
               {(activeTab === 'surgeons' || (activeTab === 'dashboard' && dashboardSubTab === 'surgeons')) && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
                   <div className="dashboard-card">
-                    <div className="card-header">
-                      <h3 className="card-title">Surgeon Efficiency & Financial Contribution</h3>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    {showPerformanceOverview ? (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                        <div className="card-header" style={{ flexWrap: 'wrap', gap: '12px' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                            <button
+                              type="button"
+                              className="btn-header"
+                              onClick={() => setShowPerformanceOverview(false)}
+                            >
+                              ← Back to Surgeon Performance
+                            </button>
+                            <h3 className="card-title" style={{ margin: 0 }}>
+                              Surgeon Performance — Overview &amp; AI Analysis
+                            </h3>
+                          </div>
+                        </div>
+
+                        {(() => {
+                          const list = dynamicSurgeonTableData || [];
+                          const totalCases = list.reduce((s, r) => s + Number(r.cases || 0), 0);
+                          const totalRev = list.reduce((s, r) => s + Number(r.rev || 0), 0);
+                          const totalMargin = list.reduce((s, r) => s + Number(r.margin || 0), 0);
+                          const avgTurnover = list.length
+                            ? Math.round(list.reduce((s, r) => s + (parseInt(r.turn, 10) || 0), 0) / list.length)
+                            : 0;
+                          const topMarg = [...list].sort((a, b) => Number(b.margin || 0) - Number(a.margin || 0))[0];
+                          const highTurn = list.filter(r => (parseInt(r.turn, 10) || 0) > 20);
+
+                          return (
+                            <>
+                              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))', gap: '14px' }}>
+                                <div style={{ background: 'var(--bg-subtab)', border: '1px solid var(--border-card)', borderRadius: '10px', padding: '16px' }}>
+                                  <div style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>Active Surgeons</div>
+                                  <div style={{ fontSize: '24px', fontWeight: 700, color: 'var(--text-primary)', marginTop: '4px' }}>{list.length}</div>
+                                  <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px' }}>{totalCases} total cases done</div>
+                                </div>
+                                <div style={{ background: 'var(--bg-subtab)', border: '1px solid var(--border-card)', borderRadius: '10px', padding: '16px' }}>
+                                  <div style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>Total Revenue</div>
+                                  <div style={{ fontSize: '24px', fontWeight: 700, color: 'var(--color-blue)', marginTop: '4px' }}>${totalRev.toLocaleString('en-US')}</div>
+                                  <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px' }}>Gross facility surgical revenue</div>
+                                </div>
+                                <div style={{ background: 'var(--bg-subtab)', border: '1px solid var(--border-card)', borderRadius: '10px', padding: '16px' }}>
+                                  <div style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>Net Margin Contribution</div>
+                                  <div style={{ fontSize: '24px', fontWeight: 700, color: 'var(--color-green)', marginTop: '4px' }}>${totalMargin.toLocaleString('en-US')}</div>
+                                  <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px' }}>Net of supply costs</div>
+                                </div>
+                                <div style={{ background: 'var(--bg-subtab)', border: '1px solid var(--border-card)', borderRadius: '10px', padding: '16px' }}>
+                                  <div style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>Avg Turnover Time</div>
+                                  <div style={{ fontSize: '24px', fontWeight: 700, color: avgTurnover > 20 ? 'var(--color-orange)' : 'var(--color-green)', marginTop: '4px' }}>{avgTurnover} mins</div>
+                                  <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px' }}>Target: ≤ 20 mins</div>
+                                </div>
+                              </div>
+
+                              <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-card)', borderRadius: '10px', padding: '18px' }}>
+                                <h4 style={{ margin: '0 0 10px 0', fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)' }}>How Surgeon Performance Works</h4>
+                                <ul style={{ margin: 0, paddingLeft: '18px', color: 'var(--text-secondary)', fontSize: '13.5px', lineHeight: 1.7 }}>
+                                  <li><strong>Efficiency &amp; Financial Rollup:</strong> Aggregates each surgeon&apos;s completed/scheduled cases, average procedure duration, room turnover time, revenue, supplies, and net margin contribution.</li>
+                                  <li><strong>Surgeon 360° Profile Drilldown:</strong> Clicking any surgeon row opens their full profile (Overview, Financials &amp; CPTs, Payer Mix, Supply Card Audit, OR Blocks).</li>
+                                  <li><strong>Reporting &amp; Export:</strong> Supports one-click CSV download and browser print reporting.</li>
+                                </ul>
+                              </div>
+
+                              <div style={{ background: 'var(--bg-card)', border: '1px solid rgba(37, 99, 235, 0.25)', borderRadius: '10px', padding: '18px' }}>
+                                <h4 style={{ margin: '0 0 10px 0', fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)' }}>AI Efficiency &amp; Margin Analysis</h4>
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '13.5px', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+                                  <div>
+                                    <strong style={{ color: 'var(--text-primary)' }}>1. Top Margin Leader:</strong>{' '}
+                                    {topMarg
+                                      ? `${topMarg.name} leads with $${Number(topMarg.margin || 0).toLocaleString('en-US')} net margin across ${topMarg.cases} cases ($${Number(topMarg.avg || 0).toLocaleString('en-US')}/case).`
+                                      : 'No surgeon performance data available yet.'}
+                                  </div>
+                                  <div>
+                                    <strong style={{ color: 'var(--text-primary)' }}>2. Turnover Bottleneck:</strong>{' '}
+                                    {highTurn.length > 0
+                                      ? `${highTurn.length} of ${list.length} surgeons exceed the 20-min turnover target (facility avg: ${avgTurnover} mins). Streamlining room-flip protocols can unlock extra daily case capacity.`
+                                      : 'All surgeons are meeting the ≤20-min room turnover target.'}
+                                  </div>
+                                </div>
+                              </div>
+                            </>
+                          );
+                        })()}
+                      </div>
+                    ) : (
+                      <>
+                        <div className="card-header">
+                          <h3 className="card-title">Surgeon Efficiency & Financial Contribution</h3>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                            <button
+                              type="button"
+                              className="btn-header"
+                              onClick={() => setShowPerformanceOverview(true)}
+                            >
+                              Overview &amp; AI Analysis
+                            </button>
                         <button
                           type="button"
                           className="btn-header"
@@ -4822,6 +4917,8 @@ export default function App() {
                         </tbody>
                       </table>
                     </div>
+                      </>
+                    )}
                   </div>
                 </div>
               )}
@@ -5103,6 +5200,88 @@ export default function App() {
                 const noShowPct = cancelledCount > 0 ? Math.round((noShowCount / cancelledCount) * 100) : 0;
                 const adminPct = cancelledCount > 0 ? Math.max(0, 100 - medPct - insPct - noShowPct) : 0;
 
+                if (showCancellationsOverview) {
+                  const reasons = [
+                    { label: 'Medical / Pre-Op Clearance', count: medCount },
+                    { label: 'Insurance / Authorization', count: insCount },
+                    { label: 'Patient No-Show / Late', count: noShowCount },
+                    { label: 'Administrative / Scheduling', count: adminCount }
+                  ].sort((a, b) => b.count - a.count);
+                  const topReason = reasons[0];
+
+                  return (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--border-color)', paddingBottom: '14px' }}>
+                        <div>
+                          <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: '700', color: 'var(--text-primary)' }}>
+                            Cancellations — Overview & AI Analysis
+                          </h3>
+                          <p style={{ margin: '4px 0 0', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+                            Operational guide and live AI synthesis of cancellation rate, lost margin, and standby backfill readiness
+                          </p>
+                        </div>
+                        <button
+                          className="btn-header"
+                          onClick={() => setShowCancellationsOverview(false)}
+                          style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: '600' }}
+                        >
+                          <ArrowLeft size={14} />
+                          <span>Back to Cancellations</span>
+                        </button>
+                      </div>
+
+                      <div className="kpi-row" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
+                        <div className="kpi-card">
+                          <span className="kpi-label">Total Cases</span>
+                          <span className="kpi-value">{totalCases}</span>
+                        </div>
+                        <div className="kpi-card">
+                          <span className="kpi-label">Cancelled Cases</span>
+                          <span className="kpi-value" style={{ color: cancelledCount > 0 ? 'var(--color-red)' : 'var(--color-green)' }}>{cancelledCount}</span>
+                        </div>
+                        <div className="kpi-card">
+                          <span className="kpi-label">Cancellation Rate</span>
+                          <span className="kpi-value" style={{ color: cancelledCount > 0 ? 'var(--color-red)' : 'var(--color-green)' }}>{cancelRate}%</span>
+                        </div>
+                        <div className="kpi-card">
+                          <span className="kpi-label">Lost Contrib. Margin</span>
+                          <span className="kpi-value" style={{ color: totalLostMargin > 0 ? 'var(--color-red)' : 'var(--color-green)' }}>${totalLostMargin.toLocaleString('en-US')}</span>
+                        </div>
+                      </div>
+
+                      <div className="dashboard-card" style={{ padding: '20px' }}>
+                        <h4 style={{ margin: '0 0 10px', fontSize: '1rem', fontWeight: '700', color: 'var(--text-primary)' }}>
+                          How Case Cancellations Works
+                        </h4>
+                        <ul style={{ margin: 0, paddingLeft: '18px', color: 'var(--text-secondary)', fontSize: '0.9rem', lineHeight: '1.6' }}>
+                          <li><strong>Cancellation Rate & Target:</strong> Tracks cancelled surgeries against total cases, benchmarked against the facility target of &lt; 5.0%.</li>
+                          <li><strong>Revenue Leakage Tracking:</strong> Quantifies lost contribution margin from cancelled procedures in the active filter.</li>
+                          <li><strong>Root-Cause Breakdown:</strong> Categorizes cancellations across Medical/Pre-Op, Insurance/Auth, Patient No-Show, and Administrative causes.</li>
+                          <li><strong>Proactive Standby Pool:</strong> Surfaces high-margin waitlist candidates to backfill vacant OR slots immediately.</li>
+                        </ul>
+                      </div>
+
+                      <div className="dashboard-card" style={{ padding: '20px', borderLeft: '4px solid #6366f1' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
+                          <Sparkles size={18} color="#6366f1" />
+                          <h4 style={{ margin: 0, fontSize: '1rem', fontWeight: '700', color: 'var(--text-primary)' }}>
+                            AI Cancellation & Revenue Leakage Analysis
+                          </h4>
+                        </div>
+                        <p style={{ margin: '0 0 10px', color: 'var(--text-secondary)', fontSize: '0.9rem', lineHeight: '1.6' }}>
+                          Across <strong>{totalCases}</strong> filtered cases, <strong>{cancelledCount}</strong> cancellation(s) were recorded ({cancelRate}% rate), representing <strong>${totalLostMargin.toLocaleString('en-US')}</strong> in lost contribution margin.
+                          {cancelledCount > 0 && topReason.count > 0 ? ` Primary driver: ${topReason.label} (${topReason.count} case(s)).` : ''}
+                        </p>
+                        <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.9rem', lineHeight: '1.6' }}>
+                          <strong>Recommendation:</strong> {cancelledCount > 0
+                            ? 'Use the Proactive Standby Pool / Action Engine to backfill open OR slots and enforce 72-hour pre-op clearance and authorization checks.'
+                            : 'Schedule adherence is at 100% with zero cancellation leakage; keep the standby pool ready to protect OR block utilization.'}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                }
+
                 return (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
                     <div className="kpi-row" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
@@ -5173,13 +5352,23 @@ export default function App() {
                         </div>
                       </div>
 
-                      <button
-                        className="btn-header btn-primary"
-                        onClick={() => setShowAutoSuggest(!showAutoSuggest)}
-                      >
-                        <Sparkles size={14} style={{ marginRight: '6px' }} />
-                        {activeCancelledCase ? 'Run Action Engine' : (showAutoSuggest ? 'Hide Action Engine' : 'Proactive Standby Pool')}
-                      </button>
+                      <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                        <button
+                          className="btn-header"
+                          onClick={() => setShowCancellationsOverview(true)}
+                          style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: '600' }}
+                        >
+                          <Sparkles size={14} />
+                          Overview & AI Analysis
+                        </button>
+                        <button
+                          className="btn-header btn-primary"
+                          onClick={() => setShowAutoSuggest(!showAutoSuggest)}
+                        >
+                          <Sparkles size={14} style={{ marginRight: '6px' }} />
+                          {activeCancelledCase ? 'Run Action Engine' : (showAutoSuggest ? 'Hide Action Engine' : 'Proactive Standby Pool')}
+                        </button>
+                      </div>
                     </div>
 
                     {showAutoSuggest && (

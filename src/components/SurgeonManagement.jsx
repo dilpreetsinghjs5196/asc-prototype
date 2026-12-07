@@ -9,7 +9,9 @@ import {
   Trash2,
   X,
   Building2,
-  Award
+  Award,
+  Sparkles,
+  ArrowLeft
 } from 'lucide-react';
 import Swal from 'sweetalert2';
 
@@ -41,6 +43,7 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
   const [sortDirection, setSortDirection] = useState('asc');
 
   // Modal State
+  const [showOverview, setShowOverview] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalTab, setModalTab] = useState('profile'); // 'profile' | 'affiliations' | 'privileges'
   const [editingSurgeon, setEditingSurgeon] = useState(null);
@@ -396,6 +399,118 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
     return filteredSurgeons.slice(start, start + pageSize);
   }, [filteredSurgeons, page, pageSize]);
 
+  if (showOverview) {
+    const totalCount = surgeonsList.length;
+    const activeCount = surgeonsList.filter(s => s.is_active !== false).length;
+    const inactiveCount = totalCount - activeCount;
+    const withNpiCount = surgeonsList.filter(s => String(s.npi || '').trim().length > 0).length;
+    const withLicenseCount = surgeonsList.filter(s => String(s.license_number || '').trim().length > 0).length;
+    const withContactCount = surgeonsList.filter(s => String(s.email || '').trim() && String(s.phone || '').trim()).length;
+
+    const specialtyMap = {};
+    surgeonsList.forEach(s => {
+      const spec = s.specialty || 'Unspecified';
+      specialtyMap[spec] = (specialtyMap[spec] || 0) + 1;
+    });
+    const specialtyEntries = Object.entries(specialtyMap).sort((a, b) => b[1] - a[1]);
+    const topSpecialty = specialtyEntries[0];
+    const singleSurgeonSpecs = specialtyEntries.filter(([, count]) => count === 1).map(([name]) => name);
+
+    const npiPct = totalCount ? Math.round((withNpiCount / totalCount) * 100) : 0;
+    const licensePct = totalCount ? Math.round((withLicenseCount / totalCount) * 100) : 0;
+    const contactPct = totalCount ? Math.round((withContactCount / totalCount) * 100) : 0;
+
+    return (
+      <div className="dashboard-card" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+        <div className="card-header" style={{ flexWrap: 'wrap', gap: '12px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <button
+              type="button"
+              className="btn-header"
+              onClick={() => setShowOverview(false)}
+              style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
+            >
+              <ArrowLeft size={14} /> Back to Surgeon Management
+            </button>
+            <h3 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: 0 }}>
+              <Sparkles size={18} style={{ color: 'var(--color-blue)' }} />
+              <span>Surgeon Management — Overview &amp; AI Analysis</span>
+            </h3>
+          </div>
+        </div>
+
+        {/* Live Roster KPIs */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))', gap: '14px' }}>
+          <div style={{ background: 'var(--bg-subtab)', border: '1px solid var(--border-card)', borderRadius: '10px', padding: '16px' }}>
+            <div style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>Total Surgeons</div>
+            <div style={{ fontSize: '24px', fontWeight: 700, color: 'var(--text-primary)', marginTop: '4px' }}>{totalCount}</div>
+            <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px' }}>{activeCount} Active · {inactiveCount} Inactive</div>
+          </div>
+          <div style={{ background: 'var(--bg-subtab)', border: '1px solid var(--border-card)', borderRadius: '10px', padding: '16px' }}>
+            <div style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>NPI &amp; License Readiness</div>
+            <div style={{ fontSize: '24px', fontWeight: 700, color: 'var(--color-green)', marginTop: '4px' }}>{npiPct}%</div>
+            <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px' }}>{withNpiCount}/{totalCount} NPI · {licensePct}% License</div>
+          </div>
+          <div style={{ background: 'var(--bg-subtab)', border: '1px solid var(--border-card)', borderRadius: '10px', padding: '16px' }}>
+            <div style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>Contact Completeness</div>
+            <div style={{ fontSize: '24px', fontWeight: 700, color: 'var(--color-blue)', marginTop: '4px' }}>{contactPct}%</div>
+            <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px' }}>{withContactCount}/{totalCount} Email &amp; Phone</div>
+          </div>
+          <div style={{ background: 'var(--bg-subtab)', border: '1px solid var(--border-card)', borderRadius: '10px', padding: '16px' }}>
+            <div style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>Top Specialty</div>
+            <div style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-primary)', marginTop: '6px' }}>{topSpecialty ? topSpecialty[0] : 'N/A'}</div>
+            <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px' }}>{topSpecialty ? `${topSpecialty[1]} surgeons (${Math.round((topSpecialty[1] / (totalCount || 1)) * 100)}%)` : 'No data'}</div>
+          </div>
+        </div>
+
+        {/* Page Working Overview */}
+        <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-card)', borderRadius: '10px', padding: '18px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          <h4 style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)' }}>How Surgeon Management Works</h4>
+          <ul style={{ margin: 0, paddingLeft: '18px', color: 'var(--text-secondary)', fontSize: '13.5px', lineHeight: 1.7 }}>
+            <li><strong>Authoritative Provider Directory:</strong> Stores and manages all credentialed surgeons for the selected facility in Supabase (<code>surgeons</code> table).</li>
+            <li><strong>Credentialing &amp; Compliance:</strong> Tracks NPI numbers, state medical licenses, credentials (MD/DO/DPM), primary specialty, and subspecialties.</li>
+            <li><strong>Facility Affiliations &amp; Privileges:</strong> Links surgeons to facility-specific privileges and active/inactive status used across Scheduling, Block Schedules, and Financial Scorecards.</li>
+            <li><strong>Search, Filter &amp; Export:</strong> Supports real-time search by name/NPI/license, filtering by specialty and status, and one-click CSV export.</li>
+          </ul>
+        </div>
+
+        {/* AI Analysis */}
+        <div style={{ background: 'var(--bg-card)', border: '1px solid rgba(37, 99, 235, 0.25)', borderRadius: '10px', padding: '18px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <Sparkles size={17} style={{ color: 'var(--color-blue)' }} />
+            <h4 style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)' }}>AI Roster &amp; Credentialing Analysis</h4>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '13.5px', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+            <div>
+              <strong style={{ color: 'var(--text-primary)' }}>1. Specialty Concentration:</strong>{' '}
+              {topSpecialty
+                ? `${topSpecialty[0]} is the largest service line with ${topSpecialty[1]} of ${totalCount} surgeons (${Math.round((topSpecialty[1] / (totalCount || 1)) * 100)}%).`
+                : 'No specialty data available yet.'}
+            </div>
+            <div>
+              <strong style={{ color: 'var(--text-primary)' }}>2. Single-Surgeon Coverage Risk:</strong>{' '}
+              {singleSurgeonSpecs.length > 0
+                ? `${singleSurgeonSpecs.length} ${singleSurgeonSpecs.length === 1 ? 'specialty has' : 'specialties have'} only 1 assigned surgeon (${singleSurgeonSpecs.join(', ')}). Consider cross-credentialing backup coverage to prevent schedule gaps.`
+                : 'All active specialties have multi-surgeon coverage.'}
+            </div>
+            <div>
+              <strong style={{ color: 'var(--text-primary)' }}>3. Credentialing &amp; Directory Hygiene:</strong>{' '}
+              {npiPct === 100 && licensePct === 100 && contactPct === 100
+                ? '100% of surgeons have complete NPI, license, email, and phone records — ready for billing and scheduling.'
+                : `${totalCount - withNpiCount} missing NPI, ${totalCount - withLicenseCount} missing license #, and ${totalCount - withContactCount} missing full contact details. Completing these prevents claim scrubbing holds.`}
+            </div>
+            <div>
+              <strong style={{ color: 'var(--text-primary)' }}>4. Active Capacity Status:</strong>{' '}
+              {inactiveCount > 0
+                ? `${activeCount} surgeons are currently Active and ${inactiveCount} are Inactive. Review inactive profiles if block time needs reallocation.`
+                : `All ${activeCount} surgeons in the directory are Active and available for OR block & case scheduling.`}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="dashboard-card" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
       {/* Header & Controls */}
@@ -486,6 +601,14 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
           </button>
 
           <button
+            className="btn-header"
+            onClick={() => setShowOverview(true)}
+            style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 'fit-content' }}
+          >
+            <Sparkles size={14} /> Overview &amp; AI Analysis
+          </button>
+
+          <button
             className="btn-header btn-primary"
             onClick={handleOpenAdd}
             style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 'fit-content' }}
@@ -530,7 +653,7 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
                   ? surgeon.subspecialties.join(', ')
                   : null;
 
-                return (
+  return (
                   <tr key={surgeon.id} className="clickable-row">
                     <td>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
