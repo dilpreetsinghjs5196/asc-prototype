@@ -8,7 +8,8 @@ import {
   UserCheck,
   X,
   Trash2,
-  Edit2
+  Edit2,
+  ArrowLeft
 } from 'lucide-react';
 import {
   DAYS_OF_WEEK,
@@ -58,6 +59,7 @@ export default function RoomStaffingWindowsView({ activeFacility }) {
     is_all_day: true
   });
   const [isSimModalOpen, setIsSimModalOpen] = useState(false);
+  const [showOverview, setShowOverview] = useState(false);
 
   // Denominator simulation state (default to current month)
   const [simStartDate, setSimStartDate] = useState(() => {
@@ -316,6 +318,87 @@ export default function RoomStaffingWindowsView({ activeFacility }) {
     }
   };
 
+  if (showOverview) {
+    return (
+      <div className="staffing-view-container">
+        <div className="staffing-header">
+          <div className="staffing-header-title">
+            <div className="staffing-icon-box">
+              <Clock size={24} className="staffing-icon-primary" />
+            </div>
+            <div>
+              <h1>Room Staffing Windows — Overview & AI Analysis</h1>
+              <p>
+                Operational guide and live AI synthesis of staffed OR capacity, shift coverage, and clinical workforce readiness.
+              </p>
+            </div>
+          </div>
+          <div className="staffing-header-actions">
+            <button
+              type="button"
+              className="staffing-btn staffing-btn-secondary"
+              onClick={() => setShowOverview(false)}
+            >
+              <ArrowLeft size={16} />
+              <span>Back to Staffing Windows</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="staffing-kpi-grid" style={{ marginBottom: '20px' }}>
+          <div className="staffing-kpi-card">
+            <div className="staffing-kpi-label">WEEKLY STAFFED CAPACITY</div>
+            <div className="staffing-kpi-value">{kpis.weekly_staffed_hours} <span className="staffing-kpi-unit">hrs/wk</span></div>
+            <div className="staffing-kpi-subtext">Total Gross Operating Minutes: {kpis.weekly_staffed_minutes.toLocaleString()}m</div>
+          </div>
+          <div className="staffing-kpi-card">
+            <div className="staffing-kpi-label">ACTIVE STAFFED ROOMS</div>
+            <div className="staffing-kpi-value staffing-text-emerald">{kpis.staffed_rooms_count} of {operatingRooms.length}</div>
+            <div className="staffing-kpi-subtext">Operating Suites with Assigned Shifts</div>
+          </div>
+          <div className="staffing-kpi-card">
+            <div className="staffing-kpi-label">LIVE CLINICAL WORKFORCE</div>
+            <div className="staffing-kpi-value staffing-text-sky">{workforceSummary.total} <span className="staffing-kpi-unit">staff</span></div>
+            <div className="staffing-kpi-subtext">{workforceSummary.rns} RN · {workforceSummary.techs} Tech · {workforceSummary.anesthesia} Anesth</div>
+          </div>
+          <div className="staffing-kpi-card">
+            <div className="staffing-kpi-label">AVG DAILY SHIFT LENGTH</div>
+            <div className="staffing-kpi-value">{kpis.avg_daily_shift_hours} <span className="staffing-kpi-unit">hrs/day</span></div>
+            <div className="staffing-kpi-subtext">Across {kpis.total_weekly_shifts} Weekly Surgical Shifts</div>
+          </div>
+        </div>
+
+        <div style={{ background: 'var(--bg-card, #ffffff)', border: '1px solid var(--border-color, #e2e8f0)', borderRadius: '12px', padding: '20px', marginBottom: '20px' }}>
+          <h4 style={{ margin: '0 0 10px', fontSize: '1rem', fontWeight: '700', color: 'var(--text-primary, #0f172a)' }}>
+            How Room Staffing Windows Works
+          </h4>
+          <ul style={{ margin: 0, paddingLeft: '18px', color: 'var(--text-secondary, #475569)', fontSize: '0.9rem', lineHeight: '1.6' }}>
+            <li><strong>Weekly Staffing Matrix:</strong> Defines recurring operational shift windows per operating room to establish utilization denominators.</li>
+            <li><strong>Closures & Overtime Exceptions:</strong> Deducts planned holidays/maintenance and adds ad-hoc overtime to compute net staffed minutes.</li>
+            <li><strong>Denominator Simulator:</strong> Models how shift adjustments or room closures impact facility-wide staffed capacity.</li>
+          </ul>
+        </div>
+
+        <div style={{ background: 'var(--bg-card, #ffffff)', border: '1px solid var(--border-color, #e2e8f0)', borderLeft: '4px solid #6366f1', borderRadius: '12px', padding: '20px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
+            <Sparkles size={18} color="#6366f1" />
+            <h4 style={{ margin: 0, fontSize: '1rem', fontWeight: '700', color: 'var(--text-primary, #0f172a)' }}>
+              AI Staffing Capacity & Denominator Analysis
+            </h4>
+          </div>
+          <p style={{ margin: '0 0 10px', color: 'var(--text-secondary, #475569)', fontSize: '0.9rem', lineHeight: '1.6' }}>
+            Currently <strong>{kpis.staffed_rooms_count}</strong> of <strong>{operatingRooms.length}</strong> operating room(s) have assigned staffing windows, delivering <strong>{kpis.weekly_staffed_hours} hrs/wk</strong> ({kpis.total_weekly_shifts} weekly shifts) supported by <strong>{workforceSummary.total}</strong> clinical staff.
+          </p>
+          <p style={{ margin: 0, color: 'var(--text-secondary, #475569)', fontSize: '0.9rem', lineHeight: '1.6' }}>
+            <strong>Recommendation:</strong> {kpis.staffed_rooms_count === 0
+              ? 'Add recurring staffing windows for your active operating rooms so OR utilization and block-efficiency denominators are accurately calculated.'
+              : 'Review planned closures and overtime exceptions weekly to keep net staffed denominator hours aligned with scheduled surgical volume.'}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="staffing-view-container">
       {/* 1. Header Bar */}
@@ -333,6 +416,14 @@ export default function RoomStaffingWindowsView({ activeFacility }) {
         </div>
 
         <div className="staffing-header-actions">
+          <button
+            type="button"
+            className="staffing-btn staffing-btn-secondary"
+            onClick={() => setShowOverview(true)}
+          >
+            <Sparkles size={16} />
+            <span>Overview & AI Analysis</span>
+          </button>
           <button
             type="button"
             className="staffing-btn staffing-btn-secondary"

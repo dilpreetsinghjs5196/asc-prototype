@@ -15,7 +15,9 @@ import {
   Grid,
   List,
   UserCheck,
-  Sliders
+  Sliders,
+  Sparkles,
+  ArrowLeft
 } from 'lucide-react';
 import {
   OWNER_TYPES,
@@ -106,6 +108,7 @@ export default function BlockScheduleModelView({ activeFacility }) {
   const [surgeonsList, setSurgeonsList] = useState([]);
   const [blocks, setBlocks] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [showOverview, setShowOverview] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [viewMode, setViewMode] = useState('grid'); // 'grid' | 'table'
   const [toastMessage, setToastMessage] = useState(null);
@@ -477,6 +480,94 @@ export default function BlockScheduleModelView({ activeFacility }) {
   // Schedule Days Mon-Sat for Matrix View
   const operatingDays = DAYS_OF_WEEK.filter((d) => d.day >= 1 && d.day <= 6);
 
+  if (showOverview) {
+    return (
+      <div className="or-block-container">
+        <div className="or-block-header">
+          <div className="header-titles">
+            <div className="badge-ribbon">
+              <span className="clinical-badge badge-teal">MODULE 10: OR SCHEDULING</span>
+              <span className="clinical-badge badge-blue">OVERVIEW & AI ANALYSIS</span>
+            </div>
+            <h1>Operating Room Block Schedule Master — Overview & AI Analysis</h1>
+            <p className="subtitle">
+              Operational guide and live AI synthesis of block allocations, staffed-hour coverage, and owner distribution.
+            </p>
+          </div>
+          <div className="header-actions">
+            <button type="button" className="btn-secondary" onClick={() => setShowOverview(false)}>
+              <ArrowLeft size={14} />
+              <span>Back to Block Schedule Master</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="metrics-ribbon" style={{ marginBottom: '20px' }}>
+          <div className="metric-card card-accent-blue">
+            <div className="metric-header">
+              <span className="metric-title">Active Block Allocations</span>
+              <CalendarDays size={18} className="text-blue" />
+            </div>
+            <div className="metric-value">{kpis.totalActiveBlocks}</div>
+            <div className="metric-footer">Across {kpis.blockedRoomsCount} surgical suites</div>
+          </div>
+          <div className="metric-card card-accent-teal">
+            <div className="metric-header">
+              <span className="metric-title">Total Blocked Hours</span>
+              <Clock size={18} className="text-teal" />
+            </div>
+            <div className="metric-value">{kpis.totalBlockedHours} hrs</div>
+            <div className="metric-footer">{kpis.totalBlockedMinutes.toLocaleString()} allocated minutes/wk</div>
+          </div>
+          <div className="metric-card card-accent-emerald">
+            <div className="metric-header">
+              <span className="metric-title">Block vs Staffed Ratio</span>
+              <ShieldCheck size={18} className="text-emerald" />
+            </div>
+            <div className="metric-value">{kpis.blockAllocationRatioPct}%</div>
+            <div className="metric-footer">Of {kpis.totalStaffedHours} total staffed room hrs</div>
+          </div>
+          <div className="metric-card card-accent-amber">
+            <div className="metric-header">
+              <span className="metric-title">Unique Block Owners</span>
+              <UserCheck size={18} className="text-amber" />
+            </div>
+            <div className="metric-value">{kpis.uniqueOwnersCount}</div>
+            <div className="metric-footer">Surgeons, groups, and service lines</div>
+          </div>
+        </div>
+
+        <div style={{ background: 'var(--bg-card, #ffffff)', border: '1px solid var(--border-color, #e2e8f0)', borderRadius: '12px', padding: '20px', marginBottom: '20px' }}>
+          <h4 style={{ margin: '0 0 10px', fontSize: '1rem', fontWeight: '700', color: 'var(--text-primary, #0f172a)' }}>
+            How Operating Room Block Schedule Master Works
+          </h4>
+          <ul style={{ margin: 0, paddingLeft: '18px', color: 'var(--text-secondary, #475569)', fontSize: '0.9rem', lineHeight: '1.6' }}>
+            <li><strong>Authoritative Block Registry:</strong> Manages recurring surgical block allocations across surgeons, groups, and service lines.</li>
+            <li><strong>Collision & Staffing Validation:</strong> Detects overlapping room/time blocks and checks containment against Room Staffing Windows.</li>
+            <li><strong>Auto-Release Lead Times:</strong> Configures release-day thresholds so unused block time flows into the open pool on schedule.</li>
+          </ul>
+        </div>
+
+        <div style={{ background: 'var(--bg-card, #ffffff)', border: '1px solid var(--border-color, #e2e8f0)', borderLeft: '4px solid #6366f1', borderRadius: '12px', padding: '20px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
+            <Sparkles size={18} color="#6366f1" />
+            <h4 style={{ margin: 0, fontSize: '1rem', fontWeight: '700', color: 'var(--text-primary, #0f172a)' }}>
+              AI Block Allocation & Capacity Analysis
+            </h4>
+          </div>
+          <p style={{ margin: '0 0 10px', color: 'var(--text-secondary, #475569)', fontSize: '0.9rem', lineHeight: '1.6' }}>
+            Currently <strong>{kpis.totalActiveBlocks}</strong> active block allocation(s) are assigned across <strong>{kpis.blockedRoomsCount}</strong> surgical suite(s) and <strong>{kpis.uniqueOwnersCount}</strong> unique owner(s), totaling <strong>{kpis.totalBlockedHours} hrs</strong> ({kpis.blockAllocationRatioPct}% of staffed room hours).
+          </p>
+          <p style={{ margin: 0, color: 'var(--text-secondary, #475569)', fontSize: '0.9rem', lineHeight: '1.6' }}>
+            <strong>Recommendation:</strong> {kpis.totalStaffedHours === 0
+              ? 'Define Room Staffing Windows for your operating suites so the Block vs Staffed Ratio denominator reflects true facility capacity.'
+              : 'Monitor high-allocation owners and enforce auto-release lead times to prevent unutilized block hours.'}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="or-block-container">
       {/* Toast Notification */}
@@ -501,6 +592,10 @@ export default function BlockScheduleModelView({ activeFacility }) {
           </p>
         </div>
         <div className="header-actions">
+          <button type="button" className="btn-secondary" onClick={() => setShowOverview(true)}>
+            <Sparkles size={14} />
+            <span>Overview & AI Analysis</span>
+          </button>
           <button type="button" className="btn-secondary" onClick={loadData} disabled={isLoading}>
             <RefreshCw size={14} />
             <span>{isLoading ? 'Syncing...' : 'Refresh DB'}</span>
