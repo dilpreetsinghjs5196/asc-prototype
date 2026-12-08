@@ -422,7 +422,7 @@ export default function SurgeonIntelligenceView({
             }
           }}
         >
-          <div className="si-kpi-header">
+          <div className="si-kpi-header" title="Active Surgeons: Total number of credentialed attending surgeons with active privileges and/or surgical cases in the selected timeframe.">
             <span className="si-kpi-label">Active Surgeons</span>
             <Users className="si-kpi-icon si-icon-blue" size={18} />
           </div>
@@ -434,7 +434,7 @@ export default function SurgeonIntelligenceView({
           className="si-kpi-card si-kpi-clickable"
           role="button"
           tabIndex={0}
-          title="View 5-Pillar Radar & Benchmarks"
+          title="Avg Composite Score: 5-pillar weighted score (0–100) combining Financial Yield, Operational Efficiency, Block Fidelity, Quality/Cancel, and Supply Variance."
           onClick={() => jumpToTab('radar')}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') {
@@ -455,7 +455,7 @@ export default function SurgeonIntelligenceView({
           className="si-kpi-card si-kpi-clickable"
           role="button"
           tabIndex={0}
-          title="Inspect Top Performer Strategic Profile"
+          title="Top Performer Margin: Highest net contribution margin generated per OR-hour among active surgeons in the selected horizon."
           onClick={() => topPerformerProfile && setSelectedSurgeon(topPerformerProfile)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') {
@@ -478,7 +478,7 @@ export default function SurgeonIntelligenceView({
           className="si-kpi-card si-kpi-clickable"
           role="button"
           tabIndex={0}
-          title="View Anomaly Alerts & Retention Interventions"
+          title="At-Risk Churn Alerts: Number of surgeons showing >20% drop in surgical volume or OR block utilization, indicating potential case leakage."
           onClick={() => jumpToTab('alerts')}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') {
@@ -499,7 +499,7 @@ export default function SurgeonIntelligenceView({
           className="si-kpi-card si-kpi-clickable"
           role="button"
           tabIndex={0}
-          title="View OR Operational Efficiency Benchmarks"
+          title="FC On-Time Start Rate: Percentage of First-Case (FC) surgeries that begin at or before their scheduled start time (facility target: 85%)."
           onClick={() => jumpToTab('radar')}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') {
@@ -626,14 +626,14 @@ export default function SurgeonIntelligenceView({
             <table className="si-table">
               <thead>
                 <tr>
-                  <th>Surgeon & Specialty</th>
-                  <th>Tier & Composite</th>
-                  <th>Financial Yield</th>
-                  <th>Operational Efficiency</th>
-                  <th>Block Fidelity</th>
-                  <th>Quality / Cancel</th>
-                  <th>Supply Variance</th>
-                  <th>Margin / OR-Hr</th>
+                  <th style={{ cursor: 'help' }} title="Surgeon name, primary clinical specialty, and NPI identifier.">Surgeon & Specialty</th>
+                  <th style={{ cursor: 'help' }} title="Tier & Composite: Performance tier badge and overall 5-pillar weighted composite score (0–100).">Tier & Composite</th>
+                  <th style={{ cursor: 'help' }} title="Financial Yield: Score (0–100) based on net contribution margin (CM) and revenue generated per OR-hour.">Financial Yield</th>
+                  <th style={{ cursor: 'help' }} title="Operational Efficiency: Score (0–100) measuring On-Time Start Rate (OTSR), turnover speed, and incision duration predictability.">Operational Efficiency</th>
+                  <th style={{ cursor: 'help' }} title="Block Fidelity: Score (0–100) measuring how consistently the surgeon uses their allocated OR block time (% Util) without last-minute releases.">Block Fidelity</th>
+                  <th style={{ cursor: 'help' }} title="Quality / Cancel: Score (0–100) reflecting case cancellation rate (% Cancel) and schedule adherence.">Quality / Cancel</th>
+                  <th style={{ cursor: 'help' }} title="Supply Variance: Score (0–100) comparing surgeon implant and supply spend per case against peer specialty benchmarks.">Supply Variance</th>
+                  <th style={{ cursor: 'help' }} title="Margin / OR-Hr: Net contribution margin earned per hour of operating room occupancy.">Margin / OR-Hr</th>
                   <th style={{ textAlign: 'right' }}>Actions</th>
                 </tr>
               </thead>

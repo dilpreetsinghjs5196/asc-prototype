@@ -614,7 +614,7 @@ export default function BlockScheduleModelView({ activeFacility }) {
 
       {/* 5-Card Metrics Ribbon */}
       <div className="metrics-ribbon">
-        <div className="metric-card card-accent-blue">
+        <div className="metric-card card-accent-blue" style={{ cursor: 'help' }} title="Active Block Allocations: Total number of active recurring surgical block allocations across all operating rooms.">
           <div className="metric-header">
             <span className="metric-title">Active Block Allocations</span>
             <CalendarDays size={18} className="text-blue" />
@@ -625,7 +625,7 @@ export default function BlockScheduleModelView({ activeFacility }) {
           </div>
         </div>
 
-        <div className="metric-card card-accent-teal">
+        <div className="metric-card card-accent-teal" style={{ cursor: 'help' }} title="Total Blocked Hours: Cumulative operating room hours reserved under active block allocations.">
           <div className="metric-header">
             <span className="metric-title">Total Blocked Hours</span>
             <Clock size={18} className="text-teal" />
@@ -636,7 +636,7 @@ export default function BlockScheduleModelView({ activeFacility }) {
           </div>
         </div>
 
-        <div className="metric-card card-accent-emerald">
+        <div className="metric-card card-accent-emerald" style={{ cursor: 'help' }} title="Block vs Staffed Ratio: Percentage of total staffed OR hours currently allocated to surgeon/group blocks.">
           <div className="metric-header">
             <span className="metric-title">Block vs Staffed Ratio</span>
             <ShieldCheck size={18} className="text-emerald" />
@@ -647,7 +647,7 @@ export default function BlockScheduleModelView({ activeFacility }) {
           </div>
         </div>
 
-        <div className="metric-card card-accent-amber">
+        <div className="metric-card card-accent-amber" style={{ cursor: 'help' }} title="Unique Block Owners: Number of distinct surgeons, medical groups, or service lines holding OR block time.">
           <div className="metric-header">
             <span className="metric-title">Unique Block Owners</span>
             <UserCheck size={18} className="text-amber" />
@@ -658,7 +658,7 @@ export default function BlockScheduleModelView({ activeFacility }) {
           </div>
         </div>
 
-        <div className="metric-card card-accent-slate">
+        <div className="metric-card card-accent-slate" style={{ cursor: 'help' }} title="Avg Release Lead Time: Average number of days before surgery that unused block time is automatically released to the open pool.">
           <div className="metric-header">
             <span className="metric-title">Avg Release Lead Time</span>
             <Sliders size={18} className="text-slate" />

@@ -390,13 +390,13 @@ export default function OperatingRoomModelView({ activeFacility = null }) {
 
       {/* 2. Operational Metric Ribbon (5 Cards) */}
       <div className="or-kpi-grid">
-        <div className="or-kpi-card">
+        <div className="or-kpi-card" style={{ cursor: 'help' }} title="Total Operating Rooms: Total number of physical operating rooms configured across all surgical suites.">
           <div className="or-kpi-label">TOTAL OPERATING ROOMS</div>
           <div className="or-kpi-value">{kpis.total_rooms}</div>
           <div className="or-kpi-subtext">{kpis.unique_suites_count} Active Surgical Suites</div>
         </div>
 
-        <div className="or-kpi-card">
+        <div className="or-kpi-card" style={{ cursor: 'help' }} title="Operational Availability: Percentage of operating rooms currently in OPERATIONAL status and available for scheduling.">
           <div className="or-kpi-label">OPERATIONAL AVAILABILITY</div>
           <div className="or-kpi-value or-text-emerald">
             {kpis.operational_rate_pct}%
@@ -406,19 +406,19 @@ export default function OperatingRoomModelView({ activeFacility = null }) {
           </div>
         </div>
 
-        <div className="or-kpi-card">
+        <div className="or-kpi-card" style={{ cursor: 'help' }} title="Avg Turnover Target: Standard facility benchmark (in minutes) for cleaning and resetting an OR between consecutive cases.">
           <div className="or-kpi-label">AVG TURNOVER TARGET</div>
           <div className="or-kpi-value">{kpis.avg_standard_turnover_min} <span className="or-kpi-unit">min</span></div>
           <div className="or-kpi-subtext">Standard Target Benchmark</div>
         </div>
 
-        <div className="or-kpi-card">
+        <div className="or-kpi-card" style={{ cursor: 'help' }} title="Avg OR Hourly Overhead: Baseline facility operating cost per OR-hour used for procedural margin calculations.">
           <div className="or-kpi-label">AVG OR HOURLY OVERHEAD</div>
           <div className="or-kpi-value">${kpis.avg_hourly_cost_rate.toLocaleString()} <span className="or-kpi-unit">/hr</span></div>
           <div className="or-kpi-subtext">${Math.round(kpis.avg_hourly_cost_rate / 60)}/minute facility baseline</div>
         </div>
 
-        <div className="or-kpi-card">
+        <div className="or-kpi-card" style={{ cursor: 'help' }} title="High-Tech & Laminar Rooms: Count of operating rooms equipped with laminar airflow canopies, robotic systems, or hybrid imaging.">
           <div className="or-kpi-label">HIGH-TECH & LAMINAR ROOMS</div>
           <div className="or-kpi-value or-text-sky">{kpis.high_tech_rooms_count}</div>
           <div className="or-kpi-subtext">Laminar Flow / Robotic / Hybrid</div>

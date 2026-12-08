@@ -1957,21 +1957,21 @@ const SurgeryScheduler = ({
         <div className="management-container fade-in">
             <div className="management-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--border-color)', paddingBottom: '16px', marginBottom: '20px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-secondary, #64748b)', fontSize: '0.85rem' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-secondary, #64748b)', fontSize: '0.85rem', cursor: 'help' }} title="Total Cases: Total number of surgical cases logged in the active facility.">
                         <span style={{ fontWeight: '700', color: 'var(--text-primary, #0f172a)', fontSize: '1.1rem' }}>
                             {surgeries.length}
                         </span>
                         <span>Total Cases</span>
                     </div>
                     <div style={{ width: '1px', height: '16px', backgroundColor: 'var(--border-color, #e2e8f0)' }}></div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-secondary, #64748b)', fontSize: '0.85rem' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-secondary, #64748b)', fontSize: '0.85rem', cursor: 'help' }} title="Completed: Number of surgical cases marked as completed.">
                         <span style={{ fontWeight: '700', color: '#059669', fontSize: '1.1rem' }}>
                             {surgeries.filter(s => String(s.status || '').toLowerCase() === 'completed').length}
                         </span>
                         <span>Completed</span>
                     </div>
                     <div style={{ width: '1px', height: '16px', backgroundColor: 'var(--border-color, #e2e8f0)' }}></div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-secondary, #64748b)', fontSize: '0.85rem' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-secondary, #64748b)', fontSize: '0.85rem', cursor: 'help' }} title="Scheduled: Number of upcoming surgical cases currently scheduled.">
                         <span style={{ fontWeight: '700', color: '#2563eb', fontSize: '1.1rem' }}>
                             {surgeries.filter(s => String(s.status || '').toLowerCase() === 'scheduled').length}
                         </span>
@@ -3771,15 +3771,15 @@ const SurgeryScheduler = ({
                                                 <table className="data-table">
                                                     <thead>
                                                         <tr>
-                                                            <th style={{ width: '100px' }}>Patient MRN</th>
-                                                            <th style={{ width: '110px' }}>Date</th>
-                                                            <th style={{ width: '85px' }}>Time</th>
-                                                            <th style={{ minWidth: '160px' }}>Surgeon</th>
-                                                            <th style={{ minWidth: '130px' }}>CPT Code(s)</th>
-                                                            <th style={{ width: '140px' }}>Occupancy</th>
-                                                            <th style={{ width: '100px', textAlign: 'right' }}>Tray Cost</th>
-                                                            <th style={{ width: '110px', textAlign: 'right' }}>Total Price</th>
-                                                            <th style={{ width: '120px', textAlign: 'center' }}>Status</th>
+                                                            <th style={{ width: '100px', cursor: 'help' }} title="Patient MRN: Unique Medical Record Number identifying the patient.">Patient MRN</th>
+                                                            <th style={{ width: '110px', cursor: 'help' }} title="Date: Scheduled or completed date of the surgical procedure.">Date</th>
+                                                            <th style={{ width: '85px', cursor: 'help' }} title="Time: Scheduled start time of the surgical case.">Time</th>
+                                                            <th style={{ minWidth: '160px', cursor: 'help' }} title="Surgeon: Primary attending surgeon performing the procedure.">Surgeon</th>
+                                                            <th style={{ minWidth: '130px', cursor: 'help' }} title="CPT Code(s): Current Procedural Terminology code(s) or procedure category billed for the case.">CPT Code(s)</th>
+                                                            <th style={{ width: '140px', cursor: 'help' }} title="Occupancy: Estimated/actual procedure duration plus OR turnover minutes.">Occupancy</th>
+                                                            <th style={{ width: '100px', textAlign: 'right', cursor: 'help' }} title="Tray Cost: Direct surgical tray, implant, and supply cost for the case.">Tray Cost</th>
+                                                            <th style={{ width: '110px', textAlign: 'right', cursor: 'help' }} title="Total Price: Total billed/contracted price for the surgical case.">Total Price</th>
+                                                            <th style={{ width: '120px', textAlign: 'center', cursor: 'help' }} title="Status: Current case status (Scheduled, Completed, or Cancelled).">Status</th>
                                                             <th style={{ width: '220px', textAlign: 'right', paddingRight: '16px' }}>Actions</th>
                                                         </tr>
                                                     </thead>

@@ -454,19 +454,19 @@ export default function RoomStaffingWindowsView({ activeFacility }) {
 
       {/* 2. Operational Metric Ribbon (6 Cards including Live Workforce) */}
       <div className="staffing-kpi-grid">
-        <div className="staffing-kpi-card">
+        <div className="staffing-kpi-card" style={{ cursor: 'help' }} title="Weekly Staffed Capacity: Total recurring staffed OR hours per week across all operating rooms (used as the utilization denominator).">
           <div className="staffing-kpi-label">WEEKLY STAFFED CAPACITY</div>
           <div className="staffing-kpi-value">{kpis.weekly_staffed_hours} <span className="staffing-kpi-unit">hrs/wk</span></div>
           <div className="staffing-kpi-subtext">Total Gross Operating Minutes: {kpis.weekly_staffed_minutes.toLocaleString()}m</div>
         </div>
 
-        <div className="staffing-kpi-card">
+        <div className="staffing-kpi-card" style={{ cursor: 'help' }} title="Active Staffed Rooms: Number of operating rooms that have at least one recurring weekly staffing shift assigned.">
           <div className="staffing-kpi-label">ACTIVE STAFFED ROOMS</div>
           <div className="staffing-kpi-value staffing-text-emerald">{kpis.staffed_rooms_count} of {operatingRooms.length}</div>
           <div className="staffing-kpi-subtext">Operating Suites with Assigned Shifts</div>
         </div>
 
-        <div className="staffing-kpi-card">
+        <div className="staffing-kpi-card" style={{ cursor: 'help' }} title="Live Clinical Workforce: Total active clinical staff (RNs, Surgical Techs, and Anesthesia providers) available to staff OR shifts.">
           <div className="staffing-kpi-label">LIVE CLINICAL WORKFORCE</div>
           <div className="staffing-kpi-value staffing-text-sky">
             <UserCheck size={18} style={{ display: 'inline', marginRight: '6px', verticalAlign: 'middle' }} />
@@ -477,19 +477,19 @@ export default function RoomStaffingWindowsView({ activeFacility }) {
           </div>
         </div>
 
-        <div className="staffing-kpi-card">
+        <div className="staffing-kpi-card" style={{ cursor: 'help' }} title="Avg Daily Shift Length: Average duration (in hours) of each scheduled surgical room shift.">
           <div className="staffing-kpi-label">AVG DAILY SHIFT LENGTH</div>
           <div className="staffing-kpi-value">{kpis.avg_daily_shift_hours} <span className="staffing-kpi-unit">hrs/day</span></div>
           <div className="staffing-kpi-subtext">Across {kpis.total_weekly_shifts} Weekly Surgical Shifts</div>
         </div>
 
-        <div className="staffing-kpi-card">
+        <div className="staffing-kpi-card" style={{ cursor: 'help' }} title="Scheduled Downtime (Month): Total hours deducted from staffed capacity due to planned holidays, maintenance, or room closures.">
           <div className="staffing-kpi-label">SCHEDULED DOWNTIME (MONTH)</div>
           <div className="staffing-kpi-value staffing-text-amber">{kpis.scheduled_closure_hours} <span className="staffing-kpi-unit">hrs</span></div>
           <div className="staffing-kpi-subtext">{closures.length} Planned Holidays & Maintenance Cycles</div>
         </div>
 
-        <div className="staffing-kpi-card">
+        <div className="staffing-kpi-card" style={{ cursor: 'help' }} title="Peak Operating Day: Weekday with the highest total staffed operating room hours.">
           <div className="staffing-kpi-label">PEAK OPERATING DAY</div>
           <div className="staffing-kpi-value staffing-text-sky">{kpis.peak_day_name}</div>
           <div className="staffing-kpi-subtext">{kpis.peak_day_hours} Total Staffed Operating Hours</div>

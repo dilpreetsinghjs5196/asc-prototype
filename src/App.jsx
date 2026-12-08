@@ -4881,14 +4881,14 @@ export default function App() {
                       <table className="custom-table">
                         <thead>
                           <tr>
-                            <th>Surgeon</th>
-                            <th>Cases Done</th>
-                            <th>Avg Procedure Duration</th>
-                            <th>Avg Turnover Time</th>
-                            <th>Total Revenue</th>
-                            <th>Total Supplies</th>
-                            <th>Net Margin Contribution</th>
-                            <th>Avg Margin / Case</th>
+                            <th style={{ cursor: 'help' }} title="Attending surgeon name.">Surgeon</th>
+                            <th style={{ cursor: 'help' }} title="Cases Done: Total number of surgical cases completed by the surgeon in the selected timeframe.">Cases Done</th>
+                            <th style={{ cursor: 'help' }} title="Avg Procedure Duration: Mean operative time (in minutes) per surgical case.">Avg Procedure Duration</th>
+                            <th style={{ cursor: 'help' }} title="Avg Turnover Time: Mean OR room turnover duration (in minutes) between consecutive cases.">Avg Turnover Time</th>
+                            <th style={{ cursor: 'help' }} title="Total Revenue: Gross/net revenue generated across all cases performed by the surgeon.">Total Revenue</th>
+                            <th style={{ cursor: 'help' }} title="Total Supplies: Total direct supply and implant costs incurred across the surgeon's cases.">Total Supplies</th>
+                            <th style={{ cursor: 'help' }} title="Net Margin Contribution: Total Revenue minus Total Supplies and direct case costs.">Net Margin Contribution</th>
+                            <th style={{ cursor: 'help' }} title="Avg Margin / Case: Average net margin contribution earned per surgical case.">Avg Margin / Case</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -5285,22 +5285,22 @@ export default function App() {
                 return (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
                     <div className="kpi-row" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
-                      <div className="kpi-card">
+                      <div className="kpi-card" style={{ cursor: 'help' }} title="Cancellation Rate: Percentage of total scheduled surgical cases that were cancelled (facility target: < 5.0%).">
                         <span className="kpi-label">Cancellation Rate</span>
                         <span className="kpi-value" style={{ color: cancelledCount > 0 ? 'var(--color-red)' : 'var(--color-green)' }}>{cancelRate}%</span>
                         <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Facility average target &lt; 5.0%</span>
                       </div>
-                      <div className="kpi-card">
+                      <div className="kpi-card" style={{ cursor: 'help' }} title="Lost Contrib. Margin: Total estimated contribution margin lost from cancelled surgeries in the active filter.">
                         <span className="kpi-label">Lost Contrib. Margin</span>
                         <span className="kpi-value" style={{ color: totalLostMargin > 0 ? 'var(--color-red)' : 'var(--color-green)' }}>${totalLostMargin.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
                         <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Based on total recorded cancellations</span>
                       </div>
-                      <div className="kpi-card">
+                      <div className="kpi-card" style={{ cursor: 'help' }} title="Cancelled Cases: Total count of cancelled surgical cases recorded in the selected timeframe.">
                         <span className="kpi-label">Cancelled Cases</span>
                         <span className="kpi-value" style={{ color: cancelledCount > 0 ? 'var(--color-red)' : 'var(--text-primary)' }}>{cancelledCount} Cases</span>
                         <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Total recorded cancelled cases</span>
                       </div>
-                      <div className="kpi-card">
+                      <div className="kpi-card" style={{ cursor: 'help' }} title="Avg Lead Notification Time: Average hours of advance notice received before the scheduled surgery start time.">
                         <span className="kpi-label">Avg Lead Notification Time</span>
                         <span className="kpi-value">
                           {(() => {
@@ -5431,11 +5431,11 @@ export default function App() {
                           <table className="custom-table">
                             <thead>
                               <tr>
-                                <th>Date</th>
-                                <th>Procedure</th>
-                                <th>Surgeon</th>
-                                <th>Cancellation Reason</th>
-                                <th>Estimated Margin Impact</th>
+                                <th style={{ cursor: 'help' }} title="Date: Scheduled date of the cancelled surgical case.">Date</th>
+                                <th style={{ cursor: 'help' }} title="Procedure: Surgical procedure or CPT description that was cancelled.">Procedure</th>
+                                <th style={{ cursor: 'help' }} title="Surgeon: Attending surgeon scheduled for the cancelled case.">Surgeon</th>
+                                <th style={{ cursor: 'help' }} title="Cancellation Reason: Recorded clinical, insurance, patient, or administrative reason for cancellation.">Cancellation Reason</th>
+                                <th style={{ cursor: 'help' }} title="Estimated Margin Impact: Projected contribution margin lost due to the case cancellation.">Estimated Margin Impact</th>
                               </tr>
                             </thead>
                             <tbody>

@@ -354,7 +354,7 @@ export default function SurgeonFinancialScorecardView({
             }
           }}
         >
-          <div className="sfs-kpi-header">
+          <div className="sfs-kpi-header" title="Total Surgical Cases: Total number of completed or billed surgical cases across all attending surgeons in the selected horizon.">
             <span className="sfs-kpi-label">Total Surgical Cases</span>
             <Users className="sfs-kpi-icon sfs-icon-blue" size={18} />
           </div>
@@ -366,7 +366,7 @@ export default function SurgeonFinancialScorecardView({
           className="sfs-kpi-card sfs-kpi-clickable"
           role="button"
           tabIndex={0}
-          title="View Payer Mix & Realization Waterfall"
+          title="Net Cash Collections: Total actual cash collected from payers and patients after contractual allowances and adjustments."
           onClick={() => jumpToTab('payermix')}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') {
@@ -387,7 +387,7 @@ export default function SurgeonFinancialScorecardView({
           className="sfs-kpi-card sfs-kpi-clickable"
           role="button"
           tabIndex={0}
-          title="View CPT Procedural Economics Breakdown"
+          title="Net Contribution Margin: Net Cash Collections minus all direct surgical costs (implants, supplies, and direct case expenses)."
           onClick={() => jumpToTab('cpt')}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') {
@@ -408,7 +408,7 @@ export default function SurgeonFinancialScorecardView({
           className="sfs-kpi-card sfs-kpi-clickable"
           role="button"
           tabIndex={0}
-          title="Inspect Top Margin / OR-Hour Surgeon"
+          title="Avg Margin / OR-Hour: Facility-wide net contribution margin generated per hour of operating room occupancy (benchmark: $1,800/OR-hr)."
           onClick={() => {
             const top = scorecards.filter(s => s.totalCases > 0).slice().sort((a, b) => (b.marginPerOrHour || 0) - (a.marginPerOrHour || 0))[0];
             if (top) setSelectedSurgeon(top);
@@ -433,7 +433,7 @@ export default function SurgeonFinancialScorecardView({
           className="sfs-kpi-card sfs-kpi-clickable"
           role="button"
           tabIndex={0}
-          title="View Payer Mix & Realization Waterfall"
+          title="Collection Realization %: Ratio of Net Cash Collections to Gross Billed Charges (facility target: 70.0%)."
           onClick={() => jumpToTab('payermix')}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') {
@@ -541,14 +541,14 @@ export default function SurgeonFinancialScorecardView({
             <table className="sfs-table">
               <thead>
                 <tr>
-                  <th>Surgeon & Specialty</th>
-                  <th>Cases / OR Mins</th>
-                  <th>Gross Billed</th>
-                  <th>Net Collected</th>
-                  <th>Realization %</th>
-                  <th>Direct Cost</th>
-                  <th>Contribution Margin</th>
-                  <th>Margin / OR-Hr</th>
+                  <th style={{ cursor: 'help' }} title="Surgeon name, primary clinical specialty, and NPI identifier.">Surgeon & Specialty</th>
+                  <th style={{ cursor: 'help' }} title="Cases / OR Mins: Total surgical cases performed and total/average operating room minutes occupied.">Cases / OR Mins</th>
+                  <th style={{ cursor: 'help' }} title="Gross Billed: Total chargemaster/gross charges billed before contractual write-offs.">Gross Billed</th>
+                  <th style={{ cursor: 'help' }} title="Net Collected: Actual cash payments received from payers and patients.">Net Collected</th>
+                  <th style={{ cursor: 'help' }} title="Realization %: Percentage of Gross Billed charges actually collected (Net Collected / Gross Billed).">Realization %</th>
+                  <th style={{ cursor: 'help' }} title="Direct Cost: Total direct surgical expenses (implants, supplies, and consumables) and average cost per case.">Direct Cost</th>
+                  <th style={{ cursor: 'help' }} title="Contribution Margin: Net Collected minus Direct Cost, plus margin percentage of collections.">Contribution Margin</th>
+                  <th style={{ cursor: 'help' }} title="Margin / OR-Hr: Net contribution margin earned per hour of OR time and peer percentile rank.">Margin / OR-Hr</th>
                   <th style={{ textAlign: 'right' }}>Actions</th>
                 </tr>
               </thead>

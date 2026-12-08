@@ -312,7 +312,7 @@ export default function SurgeonImplantVarianceView({
 
       {/* 5-Card Operational Ribbon */}
       <div className="siv-kpi-ribbon">
-        <div className="siv-kpi-card">
+        <div className="siv-kpi-card" title="Evaluated Procedures: Total number of distinct surgeon-CPT procedure pairs with implant or device spend analyzed.">
           <div className="siv-kpi-header">
             <span className="siv-kpi-label">Evaluated Procedures</span>
             <Package className="siv-kpi-icon siv-icon-blue" size={18} />
@@ -321,7 +321,7 @@ export default function SurgeonImplantVarianceView({
           <div className="siv-kpi-meta">High-volume device CPTs</div>
         </div>
 
-        <div className="siv-kpi-card">
+        <div className="siv-kpi-card" title="Total Implant Spend: Aggregate acquisition invoice spend on implants and procedural devices across all evaluated cases.">
           <div className="siv-kpi-header">
             <span className="siv-kpi-label">Total Implant Spend</span>
             <DollarSign className="siv-kpi-icon siv-icon-emerald" size={18} />
@@ -330,7 +330,7 @@ export default function SurgeonImplantVarianceView({
           <div className="siv-kpi-meta">Acquisition invoice total</div>
         </div>
 
-        <div className="siv-kpi-card">
+        <div className="siv-kpi-card" title="Excess Spend Over Peer: Total dollars spent above the specialty peer median cost for identical CPT codes.">
           <div className="siv-kpi-header">
             <span className="siv-kpi-label">Excess Spend Over Peer</span>
             <AlertTriangle className="siv-kpi-icon siv-icon-crimson" size={18} />
@@ -339,7 +339,7 @@ export default function SurgeonImplantVarianceView({
           <div className="siv-kpi-meta">{facilityKpis.outliersCount} high variance outliers</div>
         </div>
 
-        <div className="siv-kpi-card">
+        <div className="siv-kpi-card" title="Realizable Savings: Estimated cost reduction achievable by standardizing high-variance constructs to contracted Tier-1 GPO equivalents.">
           <div className="siv-kpi-header">
             <span className="siv-kpi-label">Realizable Savings</span>
             <TrendingUp className="siv-kpi-icon siv-icon-blue" size={18} />
@@ -348,7 +348,7 @@ export default function SurgeonImplantVarianceView({
           <div className="siv-kpi-meta">Contracted Tier-1 substitution</div>
         </div>
 
-        <div className="siv-kpi-card">
+        <div className="siv-kpi-card" title="Avg Sterile Waste Rate: Percentage of opened sterile implants/supplies unused during procedures (benchmark: < 3.0%).">
           <div className="siv-kpi-header">
             <span className="siv-kpi-label">Avg Sterile Waste Rate</span>
             <Trash2 className="siv-kpi-icon siv-icon-amber" size={18} />
@@ -465,15 +465,15 @@ export default function SurgeonImplantVarianceView({
             <table className="siv-table">
               <thead>
                 <tr>
-                  <th>Surgeon & Specialty</th>
-                  <th>CPT & Procedure</th>
-                  <th>Cases</th>
-                  <th>Surgeon Cost</th>
-                  <th>Peer Median</th>
-                  <th>Contract Baseline</th>
-                  <th>Variance ($ / %)</th>
-                  <th>Excess Spend</th>
-                  <th>Status</th>
+                  <th style={{ cursor: 'help' }} title="Surgeon name and primary clinical specialty.">Surgeon & Specialty</th>
+                  <th style={{ cursor: 'help' }} title="CPT & Procedure: Specific CPT code and surgical procedure description being benchmarked.">CPT & Procedure</th>
+                  <th style={{ cursor: 'help' }} title="Cases: Number of cases performed by this surgeon for this CPT in the selected horizon.">Cases</th>
+                  <th style={{ cursor: 'help' }} title="Surgeon Cost: Average implant/device cost per case for this surgeon.">Surgeon Cost</th>
+                  <th style={{ cursor: 'help' }} title="Peer Median: Median implant/device cost per case across peer surgeons performing the same CPT.">Peer Median</th>
+                  <th style={{ cursor: 'help' }} title="Contract Baseline: Target contracted GPO Tier-1 formulary price for this CPT construct.">Contract Baseline</th>
+                  <th style={{ cursor: 'help' }} title="Variance ($ / %): Dollar and percentage difference between Surgeon Cost and Peer Median.">Variance ($ / %)</th>
+                  <th style={{ cursor: 'help' }} title="Excess Spend: Total cumulative dollars spent above Peer Median across all cases.">Excess Spend</th>
+                  <th style={{ cursor: 'help' }} title="Status: Cost efficiency classification (Efficient, Watch, or High Variance Outlier).">Status</th>
                   <th style={{ textAlign: 'right' }}>Actions</th>
                 </tr>
               </thead>
