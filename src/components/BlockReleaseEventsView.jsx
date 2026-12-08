@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   CalendarDays,
   Clock,
@@ -32,18 +32,107 @@ import {
   calculateDownstaffingSavings,
   calculateReleaseKpis,
   filterReleaseEvents,
-  SEED_BLOCK_RELEASES,
-  SEED_BLOCK_REALLOCATIONS,
   blockReleaseStore
 } from '../services/blockReleaseEventsService';
-import { SEED_OR_BLOCKS } from '../services/blockScheduleModelService';
-import { SEED_OPERATING_ROOMS } from '../services/operatingRoomModelService';
+import { db } from '../lib/supabase';
 import './BlockReleaseEventsView.css';
 
 export default function BlockReleaseEventsView() {
-  const [releases, setReleases] = useState(SEED_BLOCK_RELEASES);
-  const [reallocations, setReallocations] = useState(SEED_BLOCK_REALLOCATIONS);
+  const [releases, setReleases] = useState([]);
+  const [reallocations, setReallocations] = useState([]);
+  const [operatingRooms, setOperatingRooms] = useState([]);
+  const [orBlocks, setOrBlocks] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [toastMessage, setToastMessage] = useState(null);
+
+  const loadData = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const session = db.getSession();
+      const facilityId = session?.facility_id || null;
+      const [roomsRes, blocksRes, surgeriesRes] = await Promise.all([
+        db.getOperatingRooms(facilityId).catch(() => []),
+        db.getORBlockSchedule(facilityId).catch(() => []),
+        db.getSurgeries(facilityId).catch(() => [])
+      ]);
+
+      const normRooms = (roomsRes || []).map(r => ({
+        id: r.id,
+        room_number: r.room_number != null ? String(r.room_number) : (r.name || r.room_name || 'OR'),
+        room_name: r.room_name || r.name || `OR ${r.room_number || ''}`.trim()
+      }));
+      setOperatingRooms(normRooms);
+
+      const normBlocks = (blocksRes || []).map(b => {
+        const start = b.start_time ? String(b.start_time).slice(0, 5) : '07:00';
+        const end = b.end_time ? String(b.end_time).slice(0, 5) : '15:00';
+        const matchedRoom = normRooms.find(r => r.room_name === b.room_name || r.room_number === b.room_name);
+        return {
+          id: b.id,
+          block_name: `${b.provider_name || 'Surgeon'} — ${b.room_name || 'OR'}`,
+          owner_name: b.provider_name || 'Unassigned',
+          owner_type: 'INDIVIDUAL',
+          specialty_code: b.specialty || 'GENERAL',
+          operating_room_id: matchedRoom?.id || b.room_name || 'OR-1',
+          room_number: matchedRoom?.room_number || b.room_name || 'OR-1',
+          room_name: b.room_name || matchedRoom?.room_name || 'Operating Room',
+          start_time: start,
+          end_time: end,
+          auto_release_lead_days: 5
+        };
+      });
+      setOrBlocks(normBlocks);
+
+      const cancelledSurgeries = (surgeriesRes || []).filter(s => {
+        const st = String(s.status || '').toLowerCase();
+        return st === 'cancelled' || st === 'canceled';
+      });
+
+      const dbReleases = cancelledSurgeries.map((s, idx) => {
+        const durationHours = Math.max(1, Number(s.duration || 120) / 60);
+        const start = s.start_time ? String(s.start_time).slice(0, 5) : '08:00';
+        const leadHours = s.cancelled_at && s.date
+          ? Math.max(0, (new Date(`${s.date}T${start}:00`).getTime() - new Date(s.cancelled_at).getTime()) / 3600000)
+          : 0;
+        const requiredLeadHours = 120;
+        return {
+          id: s.id || `db-rel-${idx}`,
+          block_definition_id: normBlocks[0]?.id || '',
+          block_name: `${s.doctor_name || s.surgeon_name || 'Surgeon'} — ${s.cpt_code || 'Cancelled Case'}`,
+          operating_room_id: s.or_room || normRooms[0]?.id || 'OR-1',
+          room_number: s.or_room || normRooms[0]?.room_number || 'OR-1',
+          room_name: s.or_room || normRooms[0]?.room_name || 'Operating Room',
+          surrendering_owner_name: s.doctor_name || s.surgeon_name || 'Attending Surgeon',
+          owner_type: 'INDIVIDUAL',
+          specialty_code: s.specialty || 'GENERAL',
+          surgery_date: s.date || new Date().toISOString().slice(0, 10),
+          block_start_time: start,
+          block_end_time: '15:00',
+          released_hours: Number(durationHours.toFixed(1)),
+          release_trigger: 'VOLUNTARY_SURGEON',
+          release_reason_code: 'INSUFFICIENT_VOLUME',
+          release_timestamp: s.cancelled_at || new Date().toISOString(),
+          required_lead_time_hours: requiredLeadHours,
+          actual_lead_time_hours: Number(leadHours.toFixed(1)),
+          timeliness_status: determineTimelinessStatus(leadHours, requiredLeadHours),
+          reallocation_status: 'OPEN_POOL',
+          reallocated_hours: 0,
+          downstaffed_savings_amount: 0,
+          notes: s.cancellation_reason || s.notes || 'Derived from cancelled surgical case in DB'
+        };
+      });
+      setReleases(dbReleases);
+      setReallocations([]);
+    } catch (err) {
+      console.error('Failed to load block release data:', err);
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
 
   // Filters
   const [searchQuery, setSearchQuery] = useState('');
@@ -60,7 +149,7 @@ export default function BlockReleaseEventsView() {
 
   // Form: Create Release
   const [releaseFormData, setReleaseFormData] = useState({
-    block_definition_id: SEED_OR_BLOCKS[0]?.id || '',
+    block_definition_id: '',
     surgery_date: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
     release_trigger: 'VOLUNTARY_SURGEON',
     release_reason_code: 'PHYSICIAN_VACATION',
@@ -105,7 +194,7 @@ export default function BlockReleaseEventsView() {
   // Lead-Time Preview for Release Modal
   const releaseLeadPreview = useMemo(() => {
     if (!showReleaseModal) return null;
-    const selectedBlock = SEED_OR_BLOCKS.find(b => b.id === releaseFormData.block_definition_id) || SEED_OR_BLOCKS[0];
+    const selectedBlock = orBlocks.find(b => b.id === releaseFormData.block_definition_id) || orBlocks[0];
     const startTime = selectedBlock?.start_time || '07:00:00';
     const hours = calculateLeadTimeHours(releaseFormData.surgery_date, startTime, new Date().toISOString());
     const timeliness = determineTimelinessStatus(hours, selectedBlock?.auto_release_lead_hours || 120);
@@ -120,7 +209,7 @@ export default function BlockReleaseEventsView() {
   // Handlers
   const handleOpenReleaseModal = () => {
     setReleaseFormData({
-      block_definition_id: SEED_OR_BLOCKS[0]?.id || '',
+      block_definition_id: '',
       surgery_date: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
       release_trigger: 'VOLUNTARY_SURGEON',
       release_reason_code: 'PHYSICIAN_VACATION',
@@ -131,7 +220,7 @@ export default function BlockReleaseEventsView() {
 
   const handleSaveRelease = (e) => {
     e.preventDefault();
-    const selectedBlock = SEED_OR_BLOCKS.find(b => b.id === releaseFormData.block_definition_id);
+    const selectedBlock = orBlocks.find(b => b.id === releaseFormData.block_definition_id);
     if (!selectedBlock) return;
 
     const leadHours = calculateLeadTimeHours(
@@ -265,11 +354,8 @@ export default function BlockReleaseEventsView() {
   };
 
   const handleResetDefaults = () => {
-    if (window.confirm('Reset all release events and open-pool reallocations to facility baseline?')) {
-      setReleases([...SEED_BLOCK_RELEASES]);
-      setReallocations([...SEED_BLOCK_REALLOCATIONS]);
-      showToast('Block releases reset to default baseline.');
-    }
+    loadData();
+    showToast('Reloaded live block release data from database.');
   };
 
   return (
@@ -380,7 +466,7 @@ export default function BlockReleaseEventsView() {
         <div className="filters-group">
           <select value={roomFilter} onChange={(e) => setRoomFilter(e.target.value)}>
             <option value="ALL">All Operating Rooms</option>
-            {SEED_OPERATING_ROOMS.map(r => (
+            {operatingRooms.map(r => (
               <option key={r.id} value={r.id}>{r.room_name || r.name || r.room_number}</option>
             ))}
           </select>
@@ -590,7 +676,7 @@ export default function BlockReleaseEventsView() {
                     onChange={(e) => setReleaseFormData({ ...releaseFormData, block_definition_id: e.target.value })}
                     className="release-form-control"
                   >
-                    {SEED_OR_BLOCKS.map(b => (
+                    {orBlocks.map(b => (
                       <option key={b.id} value={b.id}>
                         {b.block_name} ({b.owner_name} — {b.room_name})
                       </option>

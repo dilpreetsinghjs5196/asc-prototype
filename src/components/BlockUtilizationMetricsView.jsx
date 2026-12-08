@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   ShieldCheck,
   Clock,
@@ -33,17 +33,97 @@ import {
   calculateSbpiScore,
   determineRightsizingRecommendation,
   calculateFacilityBlockSummaryKpis,
-  filterBlockLedgers,
-  SEED_BLOCK_UTILIZATION_LEDGERS,
-  SEED_BLOCK_GOVERNANCE_ACTIONS
+  filterBlockLedgers
 } from '../services/blockUtilizationMetricsService';
+import { db } from '../lib/supabase';
 import './BlockUtilizationMetricsView.css';
 
 export default function BlockUtilizationMetricsView() {
   const [activeSubTab, setActiveSubTab] = useState('performance'); // 'performance', 'wastage', 'governance'
-  const [ledgers, setLedgers] = useState(SEED_BLOCK_UTILIZATION_LEDGERS);
-  const [governanceActions, setGovernanceActions] = useState(SEED_BLOCK_GOVERNANCE_ACTIONS);
+  const [ledgers, setLedgers] = useState([]);
+  const [governanceActions, setGovernanceActions] = useState([]);
   const [toastMessage, setToastMessage] = useState(null);
+
+  const loadData = useCallback(async () => {
+    try {
+      const session = db.getSession();
+      const facilityId = session?.facility_id || null;
+      const [blocksRes, surgeriesRes] = await Promise.all([
+        db.getORBlockSchedule(facilityId).catch(() => []),
+        db.getSurgeries(facilityId).catch(() => [])
+      ]);
+
+      const activeSurgeries = (surgeriesRes || []).filter(s => {
+        const st = String(s.status || '').toLowerCase();
+        return st !== 'cancelled' && st !== 'canceled';
+      });
+
+      const surgeonMap = new Map();
+      activeSurgeries.forEach(s => {
+        const name = s.doctor_name || s.surgeon_name || 'Unassigned Surgeon';
+        if (!surgeonMap.has(name)) {
+          surgeonMap.set(name, {
+            surgeon_name: name,
+            specialty_code: s.specialty || 'GENERAL',
+            utilized_minutes: 0,
+            case_count: 0
+          });
+        }
+        const entry = surgeonMap.get(name);
+        entry.utilized_minutes += Number(s.duration || 90);
+        entry.case_count += 1;
+      });
+
+      const builtLedgers = Array.from(surgeonMap.values()).map((entry, idx) => {
+        const surgeonBlocks = (blocksRes || []).filter(b => String(b.provider_name || '').toLowerCase() === entry.surgeon_name.toLowerCase());
+        const firstBlock = surgeonBlocks[0];
+        const allocatedMinutes = surgeonBlocks.length > 0 ? surgeonBlocks.length * 480 : Math.max(480, entry.utilized_minutes);
+        const onTimeRel = 0;
+        const lateRel = 0;
+        const rawPct = calculateRawBlockUtilization(entry.utilized_minutes, allocatedMinutes);
+        const adjResult = calculateAdjustedBlockUtilization(entry.utilized_minutes, allocatedMinutes, onTimeRel);
+        const adjPct = typeof adjResult === 'object' && adjResult !== null ? adjResult.utilizationPct : Number(adjResult || 0);
+        const unusedMins = calculateUnusedBlockMinutes(allocatedMinutes, entry.utilized_minutes, onTimeRel);
+        const oppCost = calculateOpportunityCost(unusedMins, DEFAULT_HOURLY_CONTRIBUTION_MARGIN);
+        const compliancePct = calculateReleaseCompliance(onTimeRel, onTimeRel + lateRel);
+        const sbpi = calculateSbpiScore(adjPct, compliancePct, 0);
+        const recAction = determineRightsizingRecommendation(adjPct, sbpi);
+
+        return {
+          id: `bu-ledger-${idx}`,
+          owner_name: entry.surgeon_name,
+          surgeon_name: entry.surgeon_name,
+          block_title: firstBlock ? `${firstBlock.provider_name || entry.surgeon_name} Block` : `${entry.surgeon_name} Block`,
+          block_name: firstBlock ? `${firstBlock.provider_name || entry.surgeon_name} Block` : `${entry.surgeon_name} Block`,
+          specialty_code: entry.specialty_code,
+          room_number: firstBlock?.room_name || 'OR-1',
+          allocated_minutes: allocatedMinutes,
+          utilized_minutes: entry.utilized_minutes,
+          on_time_released_minutes: onTimeRel,
+          late_released_minutes: lateRel,
+          raw_utilization_pct: rawPct,
+          adjusted_utilization_pct: adjPct,
+          unused_block_minutes: unusedMins,
+          unused_abandoned_minutes: unusedMins,
+          opportunity_cost: oppCost,
+          wastage_opportunity_cost: oppCost,
+          release_compliance_pct: compliancePct,
+          sbpi_score: sbpi,
+          recommended_action: recAction,
+          case_count: entry.case_count
+        };
+      });
+
+      setLedgers(builtLedgers);
+      setGovernanceActions([]);
+    } catch (err) {
+      console.error('Failed to load block utilization metrics:', err);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
 
   // Filters for Performance View
   const [searchTerm, setSearchTerm] = useState('');
@@ -138,11 +218,8 @@ export default function BlockUtilizationMetricsView() {
 
   // Reset to Baseline
   const handleResetBaseline = () => {
-    if (window.confirm('Reset all block utilization ledgers and committee actions to baseline?')) {
-      setLedgers([...SEED_BLOCK_UTILIZATION_LEDGERS]);
-      setGovernanceActions([...SEED_BLOCK_GOVERNANCE_ACTIONS]);
-      showToast('Block utilization metrics reset to baseline.');
-    }
+    loadData();
+    showToast('Reloaded live block utilization metrics from database.');
   };
 
   return (
