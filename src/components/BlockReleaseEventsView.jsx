@@ -395,7 +395,7 @@ export default function BlockReleaseEventsView() {
 
       {/* 5-Card Operational Ribbon */}
       <div className="metrics-ribbon">
-        <div className="metric-card card-accent-blue">
+        <div className="metric-card card-accent-blue" style={{ cursor: 'help' }} title="Total Released Hours: Cumulative operating room hours surrendered or released back to the open pool.">
           <div className="metric-header">
             <span className="metric-title">Total Released Hours</span>
             <Clock size={18} className="text-blue" />
@@ -406,7 +406,7 @@ export default function BlockReleaseEventsView() {
           </div>
         </div>
 
-        <div className="metric-card card-accent-emerald">
+        <div className="metric-card card-accent-emerald" style={{ cursor: 'help' }} title="On-Time Release Rate: Percentage of block releases submitted before the statutory lead-time cutoff.">
           <div className="metric-header">
             <span className="metric-title">On-Time Release Rate</span>
             <ShieldCheck size={18} className="text-emerald" />
@@ -417,7 +417,7 @@ export default function BlockReleaseEventsView() {
           </div>
         </div>
 
-        <div className="metric-card card-accent-teal">
+        <div className="metric-card card-accent-teal" style={{ cursor: 'help' }} title="Open Pool Reallocation: Percentage of released block hours successfully re-booked by another surgeon or service line.">
           <div className="metric-header">
             <span className="metric-title">Open Pool Reallocation</span>
             <ArrowRightLeft size={18} className="text-teal" />
@@ -428,7 +428,7 @@ export default function BlockReleaseEventsView() {
           </div>
         </div>
 
-        <div className="metric-card card-accent-amber">
+        <div className="metric-card card-accent-amber" style={{ cursor: 'help' }} title="Downstaffed Savings: Clinical labor overhead avoided by downstaffing unbooked OR shifts.">
           <div className="metric-header">
             <span className="metric-title">Downstaffed Savings</span>
             <DollarSign size={18} className="text-amber" />
@@ -439,7 +439,7 @@ export default function BlockReleaseEventsView() {
           </div>
         </div>
 
-        <div className="metric-card card-accent-slate">
+        <div className="metric-card card-accent-slate" style={{ cursor: 'help' }} title="Pending Open Pool: Number of released OR block slots currently open and available for immediate booking.">
           <div className="metric-header">
             <span className="metric-title">Pending Open Pool</span>
             <CalendarDays size={18} className="text-slate" />
@@ -506,14 +506,14 @@ export default function BlockReleaseEventsView() {
           <table className="or-release-table">
             <thead>
               <tr>
-                <th>Surgery Date</th>
-                <th>Operating Suite</th>
-                <th>Block & Surrendering Owner</th>
-                <th>Release Trigger & Reason</th>
-                <th>Notice Lead Time</th>
-                <th>Timeliness Rating</th>
-                <th>Open Pool Reallocation</th>
-                <th>Financial / Savings</th>
+                <th style={{ cursor: 'help' }} title="Surgery Date: Scheduled date and time window of the released OR block.">Surgery Date</th>
+                <th style={{ cursor: 'help' }} title="Operating Suite: Operating room number and suite name.">Operating Suite</th>
+                <th style={{ cursor: 'help' }} title="Block & Surrendering Owner: Block title and the surgeon or group releasing the time.">Block & Surrendering Owner</th>
+                <th style={{ cursor: 'help' }} title="Release Trigger & Reason: Whether the release was voluntary or automated, and the documented reason.">Release Trigger & Reason</th>
+                <th style={{ cursor: 'help' }} title="Notice Lead Time: Actual hours of advance notice provided vs. required statutory lead time.">Notice Lead Time</th>
+                <th style={{ cursor: 'help' }} title="Timeliness Rating: Compliance status (On-Time vs. Late) based on the lead-time cutoff.">Timeliness Rating</th>
+                <th style={{ cursor: 'help' }} title="Open Pool Reallocation: Current status of the released slot (Open Pool, Reallocated, or Downstaffed).">Open Pool Reallocation</th>
+                <th style={{ cursor: 'help' }} title="Financial / Savings: Labor savings recovered through downstaffing or re-booked case value.">Financial / Savings</th>
                 <th className="actions-col">Actions</th>
               </tr>
             </thead>

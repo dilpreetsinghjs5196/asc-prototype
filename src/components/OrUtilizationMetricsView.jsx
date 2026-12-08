@@ -266,7 +266,7 @@ export default function OrUtilizationMetricsView() {
 
       {/* 5-Card Operational Ribbon */}
       <div className="metrics-ribbon">
-        <div className="metric-card card-accent-blue">
+        <div className="metric-card card-accent-blue" style={{ cursor: 'help' }} title="Gross Staffed Util: Percentage of total staffed operating room hours spent in-room with a patient.">
           <div className="metric-header">
             <span className="metric-title">Gross Staffed Util</span>
             <Activity size={18} className="text-blue" />
@@ -277,7 +277,7 @@ export default function OrUtilizationMetricsView() {
           </div>
         </div>
 
-        <div className="metric-card card-accent-emerald">
+        <div className="metric-card card-accent-emerald" style={{ cursor: 'help' }} title="Prime-Time Util: Percentage of core shift hours (07:00–15:00) occupied by active surgical cases.">
           <div className="metric-header">
             <span className="metric-title">Prime-Time Util</span>
             <Clock size={18} className="text-emerald" />
@@ -288,7 +288,7 @@ export default function OrUtilizationMetricsView() {
           </div>
         </div>
 
-        <div className="metric-card card-accent-teal">
+        <div className="metric-card card-accent-teal" style={{ cursor: 'help' }} title="Turnover Occupancy: Percentage of staffed OR hours occupied by both in-room case time and capped room turnover time.">
           <div className="metric-header">
             <span className="metric-title">Turnover Occupancy</span>
             <Layers size={18} className="text-teal" />
@@ -299,7 +299,7 @@ export default function OrUtilizationMetricsView() {
           </div>
         </div>
 
-        <div className="metric-card card-accent-amber">
+        <div className="metric-card card-accent-amber" style={{ cursor: 'help' }} title="Block Compliance: Percentage of surgeons meeting or exceeding the >= 75.0% block utilization benchmark.">
           <div className="metric-header">
             <span className="metric-title">Block Compliance</span>
             <ShieldCheck size={18} className="text-amber" />
@@ -310,7 +310,7 @@ export default function OrUtilizationMetricsView() {
           </div>
         </div>
 
-        <div className="metric-card card-accent-slate">
+        <div className="metric-card card-accent-slate" style={{ cursor: 'help' }} title="Margin / Staffed Hour: Net facility contribution margin generated per staffed operating room hour.">
           <div className="metric-header">
             <span className="metric-title">Margin / Staffed Hour</span>
             <DollarSign size={18} className="text-slate" />
@@ -393,15 +393,15 @@ export default function OrUtilizationMetricsView() {
               <table className="or-util-table">
                 <thead>
                   <tr>
-                    <th>Operating Suite</th>
-                    <th>Staffed Shift</th>
-                    <th>In-Room Case Time</th>
-                    <th>Turnover Time</th>
-                    <th>Idle Staffed Time</th>
-                    <th>Raw Util %</th>
-                    <th>Turnover-Inclusive %</th>
-                    <th>Prime-Time Util %</th>
-                    <th>Cases</th>
+                    <th style={{ cursor: 'help' }} title="Operating Suite: Operating room number and suite name.">Operating Suite</th>
+                    <th style={{ cursor: 'help' }} title="Staffed Shift: Total staffed operating room hours and minutes available.">Staffed Shift</th>
+                    <th style={{ cursor: 'help' }} title="In-Room Case Time: Total wheels-in to wheels-out surgical case time.">In-Room Case Time</th>
+                    <th style={{ cursor: 'help' }} title="Turnover Time: Total changeover time between consecutive cases.">Turnover Time</th>
+                    <th style={{ cursor: 'help' }} title="Idle Staffed Time: Unutilized staffed OR time remaining after case and turnover minutes.">Idle Staffed Time</th>
+                    <th style={{ cursor: 'help' }} title="Raw Util %: In-Room Case Time divided by Staffed Shift time.">Raw Util %</th>
+                    <th style={{ cursor: 'help' }} title="Turnover-Inclusive %: (In-Room Case Time + Turnover Time) divided by Staffed Shift time.">Turnover-Inclusive %</th>
+                    <th style={{ cursor: 'help' }} title="Prime-Time Util %: Case utilization within the core 07:00–15:00 prime-time window.">Prime-Time Util %</th>
+                    <th style={{ cursor: 'help' }} title="Cases: Total number of non-cancelled surgical cases performed in this room.">Cases</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -538,14 +538,14 @@ export default function OrUtilizationMetricsView() {
               <table className="or-util-table">
                 <thead>
                   <tr>
-                    <th>Surgeon / Block Owner</th>
-                    <th>Assigned Block & Room</th>
-                    <th>Allocated vs On-Time Released</th>
-                    <th>Net Denominator</th>
-                    <th>Utilized In-Block</th>
-                    <th>Block Util %</th>
-                    <th>Benchmark Status</th>
-                    <th>Rightsizing Action</th>
+                    <th style={{ cursor: 'help' }} title="Surgeon / Block Owner: Attending surgeon and primary specialty.">Surgeon / Block Owner</th>
+                    <th style={{ cursor: 'help' }} title="Assigned Block & Room: Block schedule title and assigned operating room.">Assigned Block & Room</th>
+                    <th style={{ cursor: 'help' }} title="Allocated vs On-Time Released: Total allocated block hours minus hours surrendered before the lead-time cutoff.">Allocated vs On-Time Released</th>
+                    <th style={{ cursor: 'help' }} title="Net Denominator: Adjusted block hours remaining after deducting on-time releases.">Net Denominator</th>
+                    <th style={{ cursor: 'help' }} title="Utilized In-Block: Actual surgical case hours completed within the block.">Utilized In-Block</th>
+                    <th style={{ cursor: 'help' }} title="Block Util %: Utilized In-Block hours divided by Net Denominator hours.">Block Util %</th>
+                    <th style={{ cursor: 'help' }} title="Benchmark Status: Performance tier relative to the 75% block utilization target.">Benchmark Status</th>
+                    <th style={{ cursor: 'help' }} title="Rightsizing Action: Automated governance recommendation (Maintain, Expand, or Rightsize Down).">Rightsizing Action</th>
                     <th className="actions-col">Review</th>
                   </tr>
                 </thead>
@@ -655,14 +655,14 @@ export default function OrUtilizationMetricsView() {
               <table className="or-util-table">
                 <thead>
                   <tr>
-                    <th>Surgeon & Specialty</th>
-                    <th>Block Allocation</th>
-                    <th>Net Revenue Generated</th>
-                    <th>Contribution Margin</th>
-                    <th>Utilized Hours</th>
-                    <th>Margin / Utilized Hour</th>
-                    <th>Margin / Staffed Block Hour</th>
-                    <th>Financial Efficiency</th>
+                    <th style={{ cursor: 'help' }} title="Surgeon & Specialty: Attending surgeon name and clinical specialty.">Surgeon & Specialty</th>
+                    <th style={{ cursor: 'help' }} title="Block Allocation: Assigned block schedule and operating room.">Block Allocation</th>
+                    <th style={{ cursor: 'help' }} title="Net Revenue Generated: Total surgical revenue generated by the surgeon.">Net Revenue Generated</th>
+                    <th style={{ cursor: 'help' }} title="Contribution Margin: Net revenue minus direct surgical supply and implant costs.">Contribution Margin</th>
+                    <th style={{ cursor: 'help' }} title="Utilized Hours: Total operating room hours utilized by the surgeon.">Utilized Hours</th>
+                    <th style={{ cursor: 'help' }} title="Margin / Utilized Hour: Contribution margin divided by actual utilized OR hours.">Margin / Utilized Hour</th>
+                    <th style={{ cursor: 'help' }} title="Margin / Staffed Block Hour: Contribution margin divided by net staffed block hours.">Margin / Staffed Block Hour</th>
+                    <th style={{ cursor: 'help' }} title="Financial Efficiency: Overall financial yield rating per OR hour.">Financial Efficiency</th>
                   </tr>
                 </thead>
                 <tbody>
