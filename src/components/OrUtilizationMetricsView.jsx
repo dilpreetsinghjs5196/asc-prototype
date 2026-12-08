@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   Activity,
   Clock,
@@ -33,17 +33,129 @@ import {
   calculateFinancialYieldMetrics,
   calculateFacilityUtilizationKpis,
   filterRoomUtilization,
-  filterSurgeonBlockUtilization,
-  SEED_DAILY_ROOM_UTILIZATION,
-  SEED_SURGEON_BLOCK_UTILIZATION
+  filterSurgeonBlockUtilization
 } from '../services/orUtilizationMetricsService';
+import { db } from '../lib/supabase';
 import './OrUtilizationMetricsView.css';
 
 export default function OrUtilizationMetricsView() {
   const [activeSubTab, setActiveSubTab] = useState('rooms'); // 'rooms', 'surgeons', 'financial'
-  const [roomSnapshots, setRoomSnapshots] = useState(SEED_DAILY_ROOM_UTILIZATION);
-  const [surgeonSnapshots, setSurgeonSnapshots] = useState(SEED_SURGEON_BLOCK_UTILIZATION);
+  const [roomSnapshots, setRoomSnapshots] = useState([]);
+  const [surgeonSnapshots, setSurgeonSnapshots] = useState([]);
   const [toastMessage, setToastMessage] = useState(null);
+
+  const loadData = useCallback(async () => {
+    try {
+      const session = db.getSession();
+      const facilityId = session?.facility_id || null;
+      const [roomsRes, surgeriesRes, blocksRes] = await Promise.all([
+        db.getOperatingRooms(facilityId).catch(() => []),
+        db.getSurgeries(facilityId).catch(() => []),
+        db.getORBlockSchedule(facilityId).catch(() => [])
+      ]);
+
+      const activeSurgeries = (surgeriesRes || []).filter(s => {
+        const st = String(s.status || '').toLowerCase();
+        return st !== 'cancelled' && st !== 'canceled';
+      });
+
+      const normRooms = (roomsRes || []).map((r, idx) => ({
+        id: r.id || `or-${idx}`,
+        room_number: r.room_number != null ? String(r.room_number) : (r.name || r.room_name || `OR-${idx + 1}`),
+        room_name: r.room_name || r.name || `Operating Room ${idx + 1}`
+      }));
+
+      const builtRooms = normRooms.map(room => {
+        const roomCases = activeSurgeries.filter(s => {
+          const rName = String(s.or_room || s.room_name || '').toLowerCase();
+          return rName === room.room_name.toLowerCase() || rName === room.room_number.toLowerCase();
+        });
+        const uniqueDates = new Set(roomCases.map(c => c.date).filter(Boolean)).size || 1;
+        const staffedMinutes = 480 * uniqueDates;
+        const inRoomMinutes = roomCases.reduce((sum, c) => sum + Number(c.duration || 90), 0);
+        const turnoverMinutes = roomCases.length * 20;
+        const idleMinutes = Math.max(0, staffedMinutes - inRoomMinutes - turnoverMinutes);
+        const totalMargin = roomCases.reduce((sum, c) => sum + Number(c.margin || (Number(c.total_price || 0) - Number(c.tray_cost || 0))), 0);
+
+        return {
+          id: room.id,
+          operating_room_id: room.id,
+          room_number: room.room_number,
+          room_name: room.room_name,
+          staffed_minutes: staffedMinutes,
+          in_room_case_minutes: inRoomMinutes,
+          turnover_minutes: turnoverMinutes,
+          unutilized_staffed_minutes: idleMinutes,
+          raw_utilization_pct: calculateRawUtilizationPct(inRoomMinutes, staffedMinutes),
+          turnover_inclusive_utilization_pct: calculateTurnoverInclusivePct(inRoomMinutes, turnoverMinutes, staffedMinutes),
+          prime_time_utilization_pct: calculatePrimeTimeUtilizationPct(inRoomMinutes, staffedMinutes),
+          total_margin: totalMargin,
+          margin_per_staffed_hour: staffedMinutes > 0 ? Number((totalMargin / (staffedMinutes / 60)).toFixed(2)) : 0,
+          case_count: roomCases.length
+        };
+      });
+      setRoomSnapshots(builtRooms);
+
+      const surgeonMap = new Map();
+      activeSurgeries.forEach(s => {
+        const name = s.doctor_name || s.surgeon_name || 'Unassigned Surgeon';
+        if (!surgeonMap.has(name)) {
+          surgeonMap.set(name, {
+            surgeon_name: name,
+            specialty_code: s.specialty || 'GENERAL',
+            case_count: 0,
+            actual_case_minutes: 0,
+            total_margin: 0
+          });
+        }
+        const entry = surgeonMap.get(name);
+        entry.case_count += 1;
+        entry.actual_case_minutes += Number(s.duration || 90);
+        const rev = Number(s.total_price || s.revenue || 0);
+        const cost = Number(s.tray_cost || s.supply_cost || 0);
+        const margin = s.margin != null ? Number(s.margin) : (rev - cost);
+        entry.net_revenue = (entry.net_revenue || 0) + rev;
+        entry.total_margin += Number.isFinite(margin) ? margin : 0;
+      });
+
+      const builtSurgeons = Array.from(surgeonMap.values()).map((entry, idx) => {
+        const surgeonBlocks = (blocksRes || []).filter(b => String(b.provider_name || '').toLowerCase() === entry.surgeon_name.toLowerCase());
+        const allocatedMinutes = surgeonBlocks.length > 0 ? surgeonBlocks.length * 480 : Math.max(480, entry.actual_case_minutes);
+        const utilResult = calculateBlockUtilization(entry.actual_case_minutes, allocatedMinutes);
+        const utilPct = typeof utilResult === 'object' && utilResult !== null ? utilResult.utilizationPct : Number(utilResult || 0);
+        const firstBlock = surgeonBlocks[0];
+        return {
+          id: `surg-util-${idx}`,
+          surgeon_name: entry.surgeon_name,
+          specialty_code: entry.specialty_code,
+          block_name: firstBlock ? `${firstBlock.provider_name || entry.surgeon_name} Block` : `${entry.surgeon_name} Block`,
+          room_number: firstBlock?.room_name || 'OR-1',
+          case_count: entry.case_count,
+          allocated_block_minutes: allocatedMinutes,
+          on_time_released_minutes: 0,
+          net_adjusted_denominator_minutes: allocatedMinutes,
+          utilized_in_block_minutes: entry.actual_case_minutes,
+          actual_case_minutes: entry.actual_case_minutes,
+          block_utilization_pct: utilPct,
+          utilization_tier: determineUtilizationTier(utilPct),
+          total_margin: entry.total_margin,
+          net_revenue: entry.net_revenue || 0,
+          contribution_margin: entry.total_margin || 0,
+          net_revenue_generated: entry.net_revenue || 0,
+          contribution_margin_generated: entry.total_margin || 0,
+          margin_per_or_hour: entry.actual_case_minutes > 0 ? Number((entry.total_margin / (entry.actual_case_minutes / 60)).toFixed(2)) : 0,
+          recommended_action: utilPct < 60 ? 'RIGHTSIZE_DOWN' : utilPct > 90 ? 'EXPAND_BLOCK' : 'MAINTAIN_BLOCK'
+        };
+      });
+      setSurgeonSnapshots(builtSurgeons);
+    } catch (err) {
+      console.error('Failed to load OR utilization metrics:', err);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
 
   // Filters for Room View
   const [roomSearch, setRoomSearch] = useState('');
@@ -117,11 +229,8 @@ export default function OrUtilizationMetricsView() {
 
   // Reset to Baseline
   const handleResetBaseline = () => {
-    if (window.confirm('Reset all utilization snapshots and governance actions to facility baseline?')) {
-      setRoomSnapshots([...SEED_DAILY_ROOM_UTILIZATION]);
-      setSurgeonSnapshots([...SEED_SURGEON_BLOCK_UTILIZATION]);
-      showToast('Facility utilization metrics reset to baseline.');
-    }
+    loadData();
+    showToast('Reloaded live OR utilization metrics from database.');
   };
 
   return (
