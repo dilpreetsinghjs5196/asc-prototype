@@ -287,6 +287,13 @@ export default function OperatingRoomModelView({ activeFacility = null }) {
               <ArrowLeft size={16} />
               <span>Back to OR Master Model</span>
             </button>
+            <button
+              type="button"
+              className="or-btn or-btn-secondary"
+              onClick={() => window.print()}
+            >
+              <span>Print</span>
+            </button>
           </div>
         </div>
 

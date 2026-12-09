@@ -342,6 +342,13 @@ export default function RoomStaffingWindowsView({ activeFacility }) {
               <ArrowLeft size={16} />
               <span>Back to Staffing Windows</span>
             </button>
+            <button
+              type="button"
+              className="staffing-btn staffing-btn-secondary"
+              onClick={() => window.print()}
+            >
+              <span>Print</span>
+            </button>
           </div>
         </div>
 

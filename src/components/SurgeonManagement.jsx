@@ -432,6 +432,13 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
             >
               <ArrowLeft size={14} /> Back to Surgeon Management
             </button>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '8px 14px', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#ffffff', color: '#334155', fontWeight: '600', fontSize: '0.85rem', cursor: 'pointer' }}
+            >
+              Print
+            </button>
             <h3 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: 0 }}>
               <Sparkles size={18} style={{ color: 'var(--color-blue)' }} />
               <span>Surgeon Management — Overview &amp; AI Analysis</span>

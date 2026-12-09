@@ -499,6 +499,9 @@ export default function BlockScheduleModelView({ activeFacility }) {
               <ArrowLeft size={14} />
               <span>Back to Block Schedule Master</span>
             </button>
+            <button type="button" className="btn-secondary" onClick={() => window.print()}>
+              <span>Print</span>
+            </button>
           </div>
         </div>
 

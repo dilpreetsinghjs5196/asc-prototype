@@ -4742,6 +4742,13 @@ export default function App() {
                             >
                               ← Back to Surgeon Performance
                             </button>
+                            <button
+                              type="button"
+                              className="btn-header"
+                              onClick={() => window.print()}
+                            >
+                              Print
+                            </button>
                             <h3 className="card-title" style={{ margin: 0 }}>
                               Surgeon Performance — Overview &amp; AI Analysis
                             </h3>
@@ -5220,14 +5227,24 @@ export default function App() {
                             Operational guide and live AI synthesis of cancellation rate, lost margin, and standby backfill readiness
                           </p>
                         </div>
-                        <button
-                          className="btn-header"
-                          onClick={() => setShowCancellationsOverview(false)}
-                          style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: '600' }}
-                        >
-                          <ArrowLeft size={14} />
-                          <span>Back to Cancellations</span>
-                        </button>
+                        <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                          <button
+                            className="btn-header"
+                            onClick={() => setShowCancellationsOverview(false)}
+                            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: '600' }}
+                          >
+                            <ArrowLeft size={14} />
+                            <span>Back to Cancellations</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-header"
+                            onClick={() => window.print()}
+                            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: '600' }}
+                          >
+                            <span>Print</span>
+                          </button>
+                        </div>
                       </div>
 
                       <div className="kpi-row" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>

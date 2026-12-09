@@ -155,6 +155,13 @@ export default function SurgeonImplantVarianceView({
                 <ArrowLeft size={15} />
                 <span>Back to Implant Variance</span>
               </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '8px 14px', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#ffffff', color: '#334155', fontWeight: '600', fontSize: '0.85rem', cursor: 'pointer' }}
+              >
+                <span>Print</span>
+              </button>
               <h1 className="siv-title" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <Sparkles size={18} style={{ color: 'var(--color-blue)' }} />
                 <span>Surgeon Implant Variance — Overview &amp; AI Analysis</span>

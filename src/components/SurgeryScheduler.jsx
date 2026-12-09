@@ -1891,14 +1891,24 @@ const SurgeryScheduler = ({
                             Operational guide and live AI synthesis of surgical case volume, completion status, and OR utilization
                         </p>
                     </div>
-                    <button
-                        className="btn-add"
-                        onClick={() => setShowOverview(false)}
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: '600' }}
-                    >
-                        <ArrowLeft size={15} />
-                        <span>Back to Surgical Case Log</span>
-                    </button>
+                    <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                        <button
+                            className="btn-add"
+                            onClick={() => setShowOverview(false)}
+                            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: '600' }}
+                        >
+                            <ArrowLeft size={15} />
+                            <span>Back to Surgical Case Log</span>
+                        </button>
+                        <button
+                            type="button"
+                            className="btn-add"
+                            onClick={() => window.print()}
+                            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: '600' }}
+                        >
+                            <span>Print</span>
+                        </button>
+                    </div>
                 </div>
 
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px', marginBottom: '24px' }}>

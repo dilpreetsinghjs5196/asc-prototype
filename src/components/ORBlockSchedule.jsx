@@ -282,14 +282,24 @@ const ORBlockSchedule = ({ activeFacility, facilities = [], isSuperAdmin: propIs
               Operational guide and live AI synthesis of OR block allocations across surgeons and rooms
             </p>
           </div>
-          <button
-            className="stat-badge"
-            onClick={() => setShowOverview(false)}
-            style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: '600' }}
-          >
-            <ArrowLeft size={15} />
-            <span>Back to OR Block Schedule</span>
-          </button>
+          <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+            <button
+              className="stat-badge"
+              onClick={() => setShowOverview(false)}
+              style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: '600' }}
+            >
+              <ArrowLeft size={15} />
+              <span>Back to OR Block Schedule</span>
+            </button>
+            <button
+              type="button"
+              className="stat-badge"
+              onClick={() => window.print()}
+              style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: '600' }}
+            >
+              <span>Print</span>
+            </button>
+          </div>
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px', marginBottom: '24px' }}>
