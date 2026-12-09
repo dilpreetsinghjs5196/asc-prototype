@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   ShieldCheck,
   Clock,
@@ -36,19 +36,129 @@ import {
   determineSchedulingTendency,
   calculateOverrunLaborCost,
   calculateFacilityAccuracyKpis,
-  filterBookingAccuracyLogs,
-  SEED_BOOKING_ACCURACY_LOGS,
-  SEED_SURGEON_BOOKING_PROFILES,
-  SEED_CPT_CALIBRATION_BENCHMARKS
+  filterBookingAccuracyLogs
 } from '../services/bookingAccuracyService';
+import { db } from '../lib/supabase';
 import './BookingAccuracyView.css';
 
 export default function BookingAccuracyView() {
   const [activeSubTab, setActiveSubTab] = useState('ledger'); // 'ledger', 'tendency', 'benchmarks'
-  const [caseLogs, setCaseLogs] = useState(SEED_BOOKING_ACCURACY_LOGS);
-  const [surgeonProfiles, setSurgeonProfiles] = useState(SEED_SURGEON_BOOKING_PROFILES);
-  const [cptBenchmarks, setCptBenchmarks] = useState(SEED_CPT_CALIBRATION_BENCHMARKS);
+  const [caseLogs, setCaseLogs] = useState([]);
+  const [surgeonProfiles, setSurgeonProfiles] = useState([]);
+  const [cptBenchmarks, setCptBenchmarks] = useState([]);
   const [toastMessage, setToastMessage] = useState(null);
+
+  const loadData = useCallback(async () => {
+    try {
+      const session = db.getSession();
+      const facilityId = session?.facility_id || null;
+      const surgeriesRes = await db.getSurgeries(facilityId).catch(() => []);
+      const activeSurgeries = (surgeriesRes || []).filter(s => {
+        const st = String(s.status || '').toLowerCase();
+        return st !== 'cancelled' && st !== 'canceled';
+      });
+
+      const logs = activeSurgeries.map((s, idx) => {
+        const scheduledMins = Number(s.scheduled_duration || s.duration || 90);
+        const actualMins = Number(s.actual_duration || s.duration || scheduledMins);
+        const variance = calculateDurationVariance(scheduledMins, actualMins);
+        const status = classifyAccuracyStatus(variance, DEFAULT_TOLERANCE_MINUTES);
+        const overrunCost = variance > 0 ? calculateOverrunLaborCost(variance, DEFAULT_OVERTIME_HOURLY_RATE) : 0;
+
+        return {
+          id: s.id || `bacc-case-${idx}`,
+          case_id: s.case_number || `CASE-${idx + 1}`,
+          surgery_date: s.date || new Date().toISOString().slice(0, 10),
+          surgeon_name: s.doctor_name || s.surgeon_name || 'Unassigned Surgeon',
+          specialty_code: s.specialty || 'GENERAL',
+          specialtyCode: s.specialty || 'GENERAL',
+          cpt_code: s.cpt_code || 'GENERAL',
+          procedure_name: s.label || s.procedure_name || 'Surgical Procedure',
+          room_number: s.or_room || 'OR-1',
+          scheduled_duration_minutes: scheduledMins,
+          actual_duration_minutes: actualMins,
+          variance_minutes: variance,
+          accuracy_status: status,
+          downstream_delay_minutes: variance > 15 ? variance : 0,
+          overtime_labor_cost: overrunCost
+        };
+      });
+      setCaseLogs(logs);
+
+      const surgeonMap = new Map();
+      logs.forEach(l => {
+        if (!surgeonMap.has(l.surgeon_name)) {
+          surgeonMap.set(l.surgeon_name, {
+            surgeon_name: l.surgeon_name,
+            specialty_code: l.specialty_code,
+            variances: [],
+            case_count: 0,
+            accurate_count: 0
+          });
+        }
+        const entry = surgeonMap.get(l.surgeon_name);
+        entry.variances.push(l.variance_minutes);
+        entry.case_count += 1;
+        if (Math.abs(l.variance_minutes) <= DEFAULT_TOLERANCE_MINUTES) entry.accurate_count += 1;
+      });
+
+      const profiles = Array.from(surgeonMap.values()).map((entry, idx) => {
+        const mdb = calculateMeanDurationBias(entry.variances);
+        const tendency = determineSchedulingTendency(mdb);
+        const accuracyPct = entry.case_count > 0 ? Math.round((entry.accurate_count / entry.case_count) * 100) : 100;
+        return {
+          id: `bacc-prof-${idx}`,
+          surgeon_name: entry.surgeon_name,
+          specialty_code: entry.specialty_code,
+          specialtyCode: entry.specialty_code,
+          total_cases: entry.case_count,
+          accuracy_rate_pct: accuracyPct,
+          mean_duration_bias_minutes: mdb,
+          scheduling_tendency: tendency,
+          netFinancialDelayImpact: logs.filter(l => l.surgeon_name === entry.surgeon_name).reduce((sum, l) => sum + (l.overtime_labor_cost || 0), 0),
+          recommended_action: Math.abs(mdb) > 15 ? 'MANDATORY_CPT_MEDIAN' : 'NO_ACTION_REQUIRED'
+        };
+      });
+      setSurgeonProfiles(profiles);
+
+      const cptMap = new Map();
+      logs.forEach(l => {
+        if (!cptMap.has(l.cpt_code)) {
+          cptMap.set(l.cpt_code, {
+            cpt_code: l.cpt_code,
+            procedure_name: l.procedure_name,
+            specialty_code: l.specialty_code,
+            durations: []
+          });
+        }
+        cptMap.get(l.cpt_code).durations.push(l.actual_duration_minutes);
+      });
+
+      const benchmarks = Array.from(cptMap.values()).map((entry, idx) => {
+        const sorted = [...entry.durations].sort((a, b) => a - b);
+        const median = sorted[Math.floor(sorted.length / 2)] || 60;
+        const avg = Math.round(sorted.reduce((a, b) => a + b, 0) / sorted.length);
+        return {
+          id: `bacc-cpt-${idx}`,
+          cpt_code: entry.cpt_code,
+          procedure_name: entry.procedure_name,
+          specialty_code: entry.specialty_code,
+          specialtyCode: entry.specialty_code,
+          sample_size: sorted.length,
+          historical_median_minutes: median,
+          historical_mean_minutes: avg,
+          p80_duration_minutes: sorted[Math.floor(sorted.length * 0.8)] || median
+        };
+      });
+      setCptBenchmarks(benchmarks);
+    } catch (err) {
+      console.error('Failed to load booking accuracy data:', err);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
 
   // Filters
   const [searchTerm, setSearchTerm] = useState('');
@@ -160,9 +270,8 @@ export default function BookingAccuracyView() {
             type="button" 
             className="bacc-btn bacc-btn-secondary"
             onClick={() => {
-              setCaseLogs(SEED_BOOKING_ACCURACY_LOGS);
-              setSurgeonProfiles(SEED_SURGEON_BOOKING_PROFILES);
-              showToast('Data reset to baseline clinical seeds.');
+              loadData();
+              showToast('Reloaded live booking accuracy data from database.');
             }}
           >
             <RefreshCw size={14} />
