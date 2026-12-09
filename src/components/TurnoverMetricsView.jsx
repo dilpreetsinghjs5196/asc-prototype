@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   Clock,
   CheckCircle2,
@@ -35,17 +35,77 @@ import {
   calculateTurnoverFinancialImpact,
   calculateFacilityTurnoverKpis,
   calculateDelayReasonPareto,
-  filterTurnoverEvents,
-  SEED_TURNOVER_EVENTS,
-  SEED_TURNOVER_BENCHMARKS
+  filterTurnoverEvents
 } from '../services/turnoverMetricsService';
+import { db } from '../lib/supabase';
 import './TurnoverMetricsView.css';
 
 export default function TurnoverMetricsView() {
   const [activeSubTab, setActiveSubTab] = useState('ledger'); // 'ledger', 'pareto', 'benchmarks'
-  const [turnoverEvents, setTurnoverEvents] = useState(SEED_TURNOVER_EVENTS);
-  const [benchmarks, setBenchmarks] = useState(SEED_TURNOVER_BENCHMARKS);
+  const [turnoverEvents, setTurnoverEvents] = useState([]);
+  const [benchmarks, setBenchmarks] = useState([]);
   const [toastMessage, setToastMessage] = useState(null);
+
+  const loadData = useCallback(async () => {
+    try {
+      const session = db.getSession();
+      const facilityId = session?.facility_id || null;
+      const surgeriesRes = await db.getSurgeries(facilityId).catch(() => []);
+      const activeSurgeries = (surgeriesRes || []).filter(s => {
+        const st = String(s.status || '').toLowerCase();
+        return st !== 'cancelled' && st !== 'canceled';
+      });
+
+      const events = activeSurgeries.map((s, idx) => {
+        const turnMins = Number(s.turnover_minutes || s.turnover_time || 20);
+        const sameSurgeon = idx > 0 && activeSurgeries[idx - 1]?.doctor_name === s.doctor_name;
+        const type = sameSurgeon ? 'SAME_SURGEON' : 'DIFFERENT_SURGEON';
+        const targetMins = sameSurgeon ? 20 : 35;
+        const variance = calculateTurnoverVariance(turnMins, targetMins);
+        const status = classifyTurnoverStatus(variance);
+        const excessCost = variance > 0 ? calculateTurnoverFinancialImpact(variance, DEFAULT_HOURLY_RUN_RATE) : 0;
+        const spec = s.specialty || 'GENERAL';
+
+        return {
+          id: s.id || `to-evt-${idx}`,
+          surgeryDate: s.date || new Date().toISOString().slice(0, 10),
+          roomNumber: s.or_room || 'OR-1',
+          precedingSurgeon: idx > 0 ? (activeSurgeries[idx - 1]?.doctor_name || 'Prior Surgeon') : 'First Case',
+          followingSurgeon: s.doctor_name || s.surgeon_name || 'Attending Surgeon',
+          specialtyCode: spec,
+          turnoverType: type,
+          wheelsOutTime: s.start_time || '08:00',
+          wheelsInTime: s.start_time || '08:20',
+          turnoverDurationMinutes: turnMins,
+          benchmarkTargetMinutes: targetMins,
+          varianceMinutes: variance,
+          status,
+          delayReasonCode: variance > 10 ? 'ROOM_CLEANING_STERILIZATION' : 'NONE',
+          excessCost,
+          excessDelayCost: excessCost
+        };
+      });
+      setTurnoverEvents(events);
+
+      const specSet = Array.from(new Set(events.map(e => e.specialtyCode)));
+      const builtBenchmarks = specSet.map((spec, idx) => ({
+        id: `to-bench-${idx}`,
+        specialtyCode: spec,
+        sameSurgeonTargetMinutes: 20,
+        differentSurgeonTargetMinutes: 35,
+        prolongedThresholdMinutes: 10,
+        hourlyIdleRunRate: DEFAULT_HOURLY_RUN_RATE,
+        hourlyRunRateCost: DEFAULT_HOURLY_RUN_RATE
+      }));
+      setBenchmarks(builtBenchmarks);
+    } catch (err) {
+      console.error('Failed to load turnover metrics:', err);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
 
   // Filters
   const [searchTerm, setSearchTerm] = useState('');
@@ -169,9 +229,8 @@ export default function TurnoverMetricsView() {
             type="button"
             className="to-btn to-btn-secondary"
             onClick={() => {
-              setTurnoverEvents(SEED_TURNOVER_EVENTS);
-              setBenchmarks(SEED_TURNOVER_BENCHMARKS);
-              showToast('Data reset to baseline clinical seeds.');
+              loadData();
+              showToast('Reloaded live turnover metrics from database.');
             }}
           >
             <RefreshCw size={14} />
