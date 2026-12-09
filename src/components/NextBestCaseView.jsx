@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   Award,
   Sparkles,
@@ -42,17 +42,86 @@ import {
   calculateCompositeFitScore,
   rankCandidatesForSlot,
   calculateFacilityNbcKpis,
-  filterNbcRecommendations,
-  SEED_OPEN_SLOTS,
-  SEED_BACKLOG_CASES
+  filterNbcRecommendations
 } from '../services/nextBestCaseService';
+import { db } from '../lib/supabase';
 import './NextBestCaseView.css';
 
 export default function NextBestCaseView() {
   const [activeTab, setActiveTab] = useState('ranked'); // 'ranked', 'radar', 'backlog'
-  const [slots] = useState(SEED_OPEN_SLOTS);
-  const [selectedSlotId, setSelectedSlotId] = useState(SEED_OPEN_SLOTS[0].id);
-  const [backlogCases, setBacklogCases] = useState(SEED_BACKLOG_CASES);
+  const [slots, setSlots] = useState([]);
+  const [selectedSlotId, setSelectedSlotId] = useState('');
+  const [backlogCases, setBacklogCases] = useState([]);
+
+  const loadData = useCallback(async () => {
+    try {
+      const session = db.getSession();
+      const facilityId = session?.facility_id || null;
+      const [roomsRes, surgeriesRes] = await Promise.all([
+        db.getOperatingRooms(facilityId).catch(() => []),
+        db.getSurgeries(facilityId).catch(() => [])
+      ]);
+
+      const builtSlots = (roomsRes || []).map((r, idx) => {
+        const roomName = r.room_name || r.name || `OR ${r.room_number || idx + 1}`;
+        const roomNum = r.room_number != null ? String(r.room_number) : roomName;
+        return {
+          id: `nbc-slot-${r.id || idx}`,
+          roomName,
+          roomNumber: roomNum,
+          targetDate: new Date().toISOString().slice(0, 10),
+          slotDate: new Date().toISOString().slice(0, 10),
+          dayOfWeek: new Date().toLocaleDateString('en-US', { weekday: 'long' }),
+          windowStart: '08:00',
+          windowEnd: '12:00',
+          durationMinutes: 240,
+          slotDurationMinutes: 240,
+          leadTimeHours: 72,
+          specialtyFocus: 'GENERAL',
+          notes: `Open capacity window in ${roomName}`
+        };
+      });
+      setSlots(builtSlots);
+      if (builtSlots.length > 0) {
+        setSelectedSlotId(prev => prev || builtSlots[0].id);
+      }
+
+      const scheduledSurgeries = (surgeriesRes || []).filter(s => String(s.status || '').toLowerCase() === 'scheduled');
+      const builtBacklog = scheduledSurgeries.map((s, idx) => {
+        const dur = Number(s.duration_minutes || s.duration || 90);
+        const rev = Number(s.total_price || s.revenue || 3500);
+        const cost = Number(s.tray_cost || 500);
+        const margin = s.margin != null ? Number(s.margin) : Math.max(1000, rev - cost);
+        const cpt = Array.isArray(s.cpt_codes) && s.cpt_codes.length > 0 ? String(s.cpt_codes[0]) : (s.cpt_code || 'GENERAL');
+        return {
+          id: s.id || `nbc-case-${idx}`,
+          caseId: s.case_number || `WAIT-${idx + 1}`,
+          patientName: s.patient_name || `Patient #${s.patient_id || idx + 1}`,
+          surgeonName: s.doctor_name || s.surgeon_name || 'Attending Surgeon',
+          cptCode: cpt,
+          procedureName: s.label || s.procedure_name || 'Surgical Procedure',
+          specialtyCode: s.specialty || 'GENERAL',
+          estimatedDurationMinutes: dur,
+          estimatedMargin: margin,
+          projectedContributionMargin: margin,
+          priorAuthStatus: 'APPROVED',
+          hpCompleted: true,
+          labsCompleted: true,
+          consentSigned: true,
+          patientFlexibilityScore: 85,
+          daysWaiting: 10,
+          recommendationStatus: 'PENDING'
+        };
+      });
+      setBacklogCases(builtBacklog);
+    } catch (err) {
+      console.error('Failed to load next best case data:', err);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
   const [weights, setWeights] = useState(DEFAULT_SCORING_WEIGHTS);
   const [benchmarkMargin, setBenchmarkMargin] = useState(DEFAULT_BENCHMARK_MARGIN);
   const [toastMessage, setToastMessage] = useState(null);
@@ -81,7 +150,20 @@ export default function NextBestCaseView() {
 
   // Currently Selected Target Open Slot
   const currentSlot = useMemo(() => {
-    return slots.find(s => s.id === selectedSlotId) || slots[0];
+    return slots.find(s => s.id === selectedSlotId) || slots[0] || {
+      id: '',
+      roomName: 'Loading...',
+      roomNumber: '',
+      slotDate: '',
+      dayOfWeek: '',
+      windowStart: '',
+      windowEnd: '',
+      durationMinutes: 0,
+      slotDurationMinutes: 0,
+      leadTimeHours: 0,
+      specialtyFocus: '',
+      notes: ''
+    };
   }, [slots, selectedSlotId]);
 
   // Dynamically compute rankings for currentSlot with active weights
@@ -160,10 +242,10 @@ export default function NextBestCaseView() {
   };
 
   const handleResetData = () => {
-    setBacklogCases(SEED_BACKLOG_CASES);
+    loadData();
     setWeights(DEFAULT_SCORING_WEIGHTS);
     setBenchmarkMargin(DEFAULT_BENCHMARK_MARGIN);
-    showToast('Simulation waitlist and scoring weights reset to baseline.');
+    showToast('Reloaded live waitlist and capacity slots from database.');
   };
 
   return (
