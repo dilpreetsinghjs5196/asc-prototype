@@ -20,7 +20,9 @@ import {
   Layers,
   ArrowRightLeft,
   Percent,
-  FileText
+  FileText,
+  Sparkles,
+  ArrowLeft
 } from 'lucide-react';
 import {
   BENCHMARK_TIERS,
@@ -43,6 +45,7 @@ export default function OrUtilizationMetricsView() {
   const [roomSnapshots, setRoomSnapshots] = useState([]);
   const [surgeonSnapshots, setSurgeonSnapshots] = useState([]);
   const [toastMessage, setToastMessage] = useState(null);
+  const [showOverview, setShowOverview] = useState(false);
 
   const loadData = useCallback(async () => {
     try {
@@ -233,6 +236,97 @@ export default function OrUtilizationMetricsView() {
     showToast('Reloaded live OR utilization metrics from database.');
   };
 
+  if (showOverview) {
+    return (
+      <div className="or-util-container">
+        <div className="or-util-header">
+          <div className="header-titles">
+            <div className="badge-ribbon">
+              <span className="clinical-badge badge-teal">MODULE 10: OR SCHEDULING</span>
+              <span className="clinical-badge badge-blue">OVERVIEW & AI ANALYSIS</span>
+            </div>
+            <h1>Operating Room Utilization Metrics & Governance — Overview & AI Analysis</h1>
+            <p className="subtitle">
+              Operational guide and live AI synthesis across room utilization, surgeon block rightsizing, and financial yield per OR hour.
+            </p>
+          </div>
+          <div className="header-actions">
+            <button type="button" className="btn-secondary" onClick={() => setShowOverview(false)}>
+              <ArrowLeft size={14} />
+              <span>Back to OR Utilization</span>
+            </button>
+            <button type="button" className="btn-secondary" onClick={() => window.print()}>
+              <span>Print</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="metrics-ribbon" style={{ marginBottom: '20px' }}>
+          <div className="metric-card card-accent-blue">
+            <div className="metric-header">
+              <span className="metric-title">Gross Staffed Util</span>
+              <Activity size={18} className="text-blue" />
+            </div>
+            <div className="metric-value">{kpis.grossStaffedUtilPct}%</div>
+            <div className="metric-footer">{kpis.totalInRoomHours}h in-room of {kpis.totalStaffedHours}h staffed</div>
+          </div>
+          <div className="metric-card card-accent-teal">
+            <div className="metric-header">
+              <span className="metric-title">Turnover Occupancy</span>
+              <Layers size={18} className="text-teal" />
+            </div>
+            <div className="metric-value">{kpis.turnoverInclusivePct}%</div>
+            <div className="metric-footer">Includes {kpis.totalTurnoverHours}h capped changeover time</div>
+          </div>
+          <div className="metric-card card-accent-amber">
+            <div className="metric-header">
+              <span className="metric-title">Block Compliance</span>
+              <ShieldCheck size={18} className="text-amber" />
+            </div>
+            <div className="metric-value">{kpis.blockComplianceRatePct}%</div>
+            <div className="metric-footer">Surgeons meeting &ge;75.0% target benchmark</div>
+          </div>
+          <div className="metric-card card-accent-slate">
+            <div className="metric-header">
+              <span className="metric-title">Margin / Staffed Hour</span>
+              <DollarSign size={18} className="text-slate" />
+            </div>
+            <div className="metric-value">${kpis.marginPerStaffedHour.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
+            <div className="metric-footer">Total Margin: ${kpis.totalMargin.toLocaleString()}</div>
+          </div>
+        </div>
+
+        <div style={{ background: 'var(--bg-card, #ffffff)', border: '1px solid var(--border-color, #e2e8f0)', borderRadius: '12px', padding: '20px', marginBottom: '20px' }}>
+          <h4 style={{ margin: '0 0 10px', fontSize: '1rem', fontWeight: '700', color: 'var(--text-primary, #0f172a)' }}>
+            How OR Utilization Metrics & Governance Works (All 3 Tabs)
+          </h4>
+          <ul style={{ margin: 0, paddingLeft: '18px', color: 'var(--text-secondary, #475569)', fontSize: '0.9rem', lineHeight: '1.6' }}>
+            <li><strong>Tab 1 — Operating Suite Utilization Matrix:</strong> Tracks staffed shift hours, in-room case time, turnover time, idle staffed time, and raw/turnover-inclusive/prime-time utilization % per OR.</li>
+            <li><strong>Tab 2 — Surgeon Block Governance & Rightsizing:</strong> Applies the statutory denominator rule (Allocated &minus; On-Time Released) to score surgeon block utilization and recommend Maintain, Expand, or Rightsize Down actions.</li>
+            <li><strong>Tab 3 — Financial Yield & Contribution per OR Hour:</strong> Pairs net revenue and contribution margin against utilized and staffed OR hours to rank financial efficiency per surgeon.</li>
+          </ul>
+        </div>
+
+        <div style={{ background: 'var(--bg-card, #ffffff)', border: '1px solid var(--border-color, #e2e8f0)', borderLeft: '4px solid #6366f1', borderRadius: '12px', padding: '20px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
+            <Sparkles size={18} color="#6366f1" />
+            <h4 style={{ margin: 0, fontSize: '1rem', fontWeight: '700', color: 'var(--text-primary, #0f172a)' }}>
+              AI Utilization, Rightsizing & Financial Yield Analysis
+            </h4>
+          </div>
+          <p style={{ margin: '0 0 10px', color: 'var(--text-secondary, #475569)', fontSize: '0.9rem', lineHeight: '1.6' }}>
+            Across <strong>{roomSnapshots.length}</strong> operating suite(s) and <strong>{surgeonSnapshots.length}</strong> surgeon block profile(s), gross staffed utilization is <strong>{kpis.grossStaffedUtilPct}%</strong> ({kpis.turnoverInclusivePct}% turnover-inclusive) with <strong>{kpis.blockComplianceRatePct}%</strong> block compliance and <strong>${kpis.marginPerStaffedHour.toLocaleString(undefined, { minimumFractionDigits: 2 })}/hr</strong> margin per staffed hour.
+          </p>
+          <p style={{ margin: 0, color: 'var(--text-secondary, #475569)', fontSize: '0.9rem', lineHeight: '1.6' }}>
+            <strong>Recommendation:</strong> {kpis.grossStaffedUtilPct < 60
+              ? 'Consolidate low-utilization OR suites and rightsize under-performing surgeon blocks to reduce idle staffed overhead and improve margin per staffed hour.'
+              : 'Maintain current room staffing balance and prioritize high-margin specialties when reallocating open block capacity.'}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="or-util-container">
       {/* Toast Notification */}
@@ -257,6 +351,10 @@ export default function OrUtilizationMetricsView() {
           </p>
         </div>
         <div className="header-actions">
+          <button type="button" className="btn-secondary" onClick={() => setShowOverview(true)}>
+            <Sparkles size={14} />
+            <span>Overview & AI Analysis</span>
+          </button>
           <button type="button" className="btn-secondary" onClick={handleResetBaseline}>
             <RefreshCw size={14} />
             <span>Reset Baseline</span>

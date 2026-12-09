@@ -19,7 +19,9 @@ import {
   UserCheck,
   Sliders,
   ExternalLink,
-  ChevronRight
+  ChevronRight,
+  Sparkles,
+  ArrowLeft
 } from 'lucide-react';
 import {
   RELEASE_TRIGGERS,
@@ -44,6 +46,7 @@ export default function BlockReleaseEventsView() {
   const [orBlocks, setOrBlocks] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [toastMessage, setToastMessage] = useState(null);
+  const [showOverview, setShowOverview] = useState(false);
 
   const loadData = useCallback(async () => {
     setIsLoading(true);
@@ -358,6 +361,97 @@ export default function BlockReleaseEventsView() {
     showToast('Reloaded live block release data from database.');
   };
 
+  if (showOverview) {
+    return (
+      <div className="or-release-container">
+        <div className="or-release-header">
+          <div className="header-titles">
+            <div className="badge-ribbon">
+              <span className="clinical-badge badge-teal">MODULE 10: OR SCHEDULING</span>
+              <span className="clinical-badge badge-blue">OVERVIEW & AI ANALYSIS</span>
+            </div>
+            <h1>Operating Room Block Release & Open Pool — Overview & AI Analysis</h1>
+            <p className="subtitle">
+              Operational guide and live AI synthesis of surrendered block hours, lead-time compliance, and open-pool recovery.
+            </p>
+          </div>
+          <div className="header-actions">
+            <button type="button" className="btn-secondary" onClick={() => setShowOverview(false)}>
+              <ArrowLeft size={14} />
+              <span>Back to Block Releases</span>
+            </button>
+            <button type="button" className="btn-secondary" onClick={() => window.print()}>
+              <span>Print</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="metrics-ribbon" style={{ marginBottom: '20px' }}>
+          <div className="metric-card card-accent-blue">
+            <div className="metric-header">
+              <span className="metric-title">Total Released Hours</span>
+              <Clock size={18} className="text-blue" />
+            </div>
+            <div className="metric-value">{kpis.totalReleasedHours} hrs</div>
+            <div className="metric-footer">Across {kpis.totalReleasesCount} block release events</div>
+          </div>
+          <div className="metric-card card-accent-emerald">
+            <div className="metric-header">
+              <span className="metric-title">On-Time Release Rate</span>
+              <ShieldCheck size={18} className="text-emerald" />
+            </div>
+            <div className="metric-value">{kpis.onTimeReleaseRatePct}%</div>
+            <div className="metric-footer">{kpis.onTimeReleasesCount} of {kpis.totalReleasesCount} met statutory lead cutoff</div>
+          </div>
+          <div className="metric-card card-accent-teal">
+            <div className="metric-header">
+              <span className="metric-title">Open Pool Reallocation</span>
+              <ArrowRightLeft size={18} className="text-teal" />
+            </div>
+            <div className="metric-value">{kpis.reallocationRatePct}%</div>
+            <div className="metric-footer">{kpis.totalReallocatedHours} hrs successfully re-booked</div>
+          </div>
+          <div className="metric-card card-accent-amber">
+            <div className="metric-header">
+              <span className="metric-title">Downstaffed Savings</span>
+              <DollarSign size={18} className="text-amber" />
+            </div>
+            <div className="metric-value">${kpis.totalDownstaffedSavingsAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
+            <div className="metric-footer">Avoided clinical labor overhead</div>
+          </div>
+        </div>
+
+        <div style={{ background: 'var(--bg-card, #ffffff)', border: '1px solid var(--border-color, #e2e8f0)', borderRadius: '12px', padding: '20px', marginBottom: '20px' }}>
+          <h4 style={{ margin: '0 0 10px', fontSize: '1rem', fontWeight: '700', color: 'var(--text-primary, #0f172a)' }}>
+            How Block Release & Open Pool Works
+          </h4>
+          <ul style={{ margin: 0, paddingLeft: '18px', color: 'var(--text-secondary, #475569)', fontSize: '0.9rem', lineHeight: '1.6' }}>
+            <li><strong>Block Surrender Tracking:</strong> Logs voluntary and automated block releases alongside statutory lead-time compliance.</li>
+            <li><strong>Open Pool Reallocation:</strong> Surfaces released OR slots for immediate re-booking by other surgeons or service lines.</li>
+            <li><strong>Downstaffing Savings:</strong> Quantifies clinical labor overhead avoided when unbooked shifts are downstaffed in time.</li>
+          </ul>
+        </div>
+
+        <div style={{ background: 'var(--bg-card, #ffffff)', border: '1px solid var(--border-color, #e2e8f0)', borderLeft: '4px solid #6366f1', borderRadius: '12px', padding: '20px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
+            <Sparkles size={18} color="#6366f1" />
+            <h4 style={{ margin: 0, fontSize: '1rem', fontWeight: '700', color: 'var(--text-primary, #0f172a)' }}>
+              AI Block Release & Open Pool Analysis
+            </h4>
+          </div>
+          <p style={{ margin: '0 0 10px', color: 'var(--text-secondary, #475569)', fontSize: '0.9rem', lineHeight: '1.6' }}>
+            Currently <strong>{kpis.totalReleasesCount}</strong> block release event(s) are recorded, totaling <strong>{kpis.totalReleasedHours} hrs</strong> with a <strong>{kpis.onTimeReleaseRatePct}%</strong> on-time release rate and <strong>{kpis.reallocationRatePct}%</strong> open-pool reallocation.
+          </p>
+          <p style={{ margin: 0, color: 'var(--text-secondary, #475569)', fontSize: '0.9rem', lineHeight: '1.6' }}>
+            <strong>Recommendation:</strong> {kpis.totalReleasesCount === 0
+              ? 'Zero block surrenders or cancellations are currently recorded; keep auto-release lead times active to capture any future unused block capacity.'
+              : 'Prioritize pending open-pool slots for high-margin add-on cases and downstaff unbooked rooms early to maximize labor savings.'}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="or-release-container">
       {/* Toast Notification */}
@@ -382,6 +476,10 @@ export default function BlockReleaseEventsView() {
           </p>
         </div>
         <div className="header-actions">
+          <button type="button" className="btn-secondary" onClick={() => setShowOverview(true)}>
+            <Sparkles size={14} />
+            <span>Overview & AI Analysis</span>
+          </button>
           <button type="button" className="btn-secondary" onClick={handleResetDefaults}>
             <RefreshCw size={14} />
             <span>Reset Baseline</span>
