@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   Clock,
   TrendingUp,
@@ -33,16 +33,15 @@ import {
   predictCaseDuration,
   calculatePredictionError,
   calculateFacilityPredictionKpis,
-  filterPredictionModels,
-  SEED_DURATION_MODELS,
-  SEED_PREDICTION_LOGS
+  filterPredictionModels
 } from '../services/durationPredictionService';
+import { db } from '../lib/supabase';
 import './DurationPredictionView.css';
 
 export default function DurationPredictionView() {
   const [activeSubTab, setActiveSubTab] = useState('models'); // 'models', 'calculator', 'ledger'
-  const [models, setModels] = useState(SEED_DURATION_MODELS);
-  const [predictionLogs, setPredictionLogs] = useState(SEED_PREDICTION_LOGS);
+  const [models, setModels] = useState([]);
+  const [predictionLogs, setPredictionLogs] = useState([]);
   const [toastMessage, setToastMessage] = useState(null);
 
   // Filters for Models View
@@ -52,8 +51,104 @@ export default function DurationPredictionView() {
   const [confidenceFilter, setConfidenceFilter] = useState('ALL');
 
   // Interactive Calculator State
-  const [calcSurgeon, setCalcSurgeon] = useState(SEED_DURATION_MODELS[0].surgeonName);
-  const [calcCpt, setCalcCpt] = useState(SEED_DURATION_MODELS[0].primaryCptCode);
+  const [calcSurgeon, setCalcSurgeon] = useState('');
+  const [calcCpt, setCalcCpt] = useState('');
+
+  const loadData = useCallback(async () => {
+    try {
+      const session = db.getSession();
+      const facilityId = session?.facility_id || null;
+      const surgeriesRes = await db.getSurgeries(facilityId).catch(() => []);
+      const activeSurgeries = (surgeriesRes || []).filter(s => {
+        const st = String(s.status || '').toLowerCase();
+        return st !== 'cancelled' && st !== 'canceled';
+      });
+
+      const groupMap = new Map();
+      const logs = [];
+
+      activeSurgeries.forEach((s, idx) => {
+        const surgeonName = s.doctor_name || s.surgeon_name || 'Unassigned Surgeon';
+        const cptCode = Array.isArray(s.cpt_codes) && s.cpt_codes.length > 0
+          ? String(s.cpt_codes[0])
+          : (s.cpt_code || 'GENERAL');
+        const procName = s.label || s.procedure_name || 'Surgical Procedure';
+        const spec = s.specialty || 'GENERAL';
+        const dur = Number(s.actual_duration || s.duration_minutes || s.duration || 90);
+        const schedDur = Number(s.scheduled_duration || s.duration_minutes || s.duration || dur);
+
+        const key = `${surgeonName}::${cptCode}`;
+        if (!groupMap.has(key)) {
+          groupMap.set(key, {
+            surgeonName,
+            primaryCptCode: cptCode,
+            procedureName: procName,
+            specialtyCode: spec,
+            durations: []
+          });
+        }
+        groupMap.get(key).durations.push(dur);
+
+        const err = calculatePredictionError(schedDur, dur);
+        logs.push({
+          id: s.id || `dp-log-${idx}`,
+          caseId: s.case_number || `CASE-${idx + 1}`,
+          surgeryDate: s.date || new Date().toISOString().slice(0, 10),
+          surgeonName,
+          primaryCptCode: cptCode,
+          procedureName: procName,
+          predictedDurationMinutes: schedDur,
+          scheduledMinutes: schedDur,
+          predictedMinutes: schedDur,
+          actualDurationMinutes: dur,
+          predictionErrorMinutes: err,
+          percentileUsed: 'P80',
+          targetPercentile: 'P80',
+          withinTargetWindow: Math.abs(err) <= 15,
+          overtimeShieldActive: false
+        });
+      });
+
+      const builtModels = Array.from(groupMap.values()).map((g, idx) => {
+        const stats = calculateDistributionStatistics(g.durations);
+        const conf = determineConfidenceLevel(g.durations.length);
+        return {
+          id: `dp-mod-${idx}`,
+          surgeonName: g.surgeonName,
+          primaryCptCode: g.primaryCptCode,
+          procedureName: g.procedureName,
+          specialtyCode: g.specialtyCode,
+          sampleSize: g.durations.length,
+          modelTier: g.durations.length >= 20 ? 'TIER_1_SURGEON_CPT' : 'TIER_2_FACILITY_CPT',
+          confidenceLevel: conf,
+          p50: stats.p50,
+          p75: stats.p75,
+          p80: stats.p80,
+          p90: stats.p90,
+          p50Minutes: stats.p50,
+          p75Minutes: stats.p75,
+          p80Minutes: stats.p80,
+          p90Minutes: stats.p90,
+          meanMinutes: stats.mean,
+          stdDevMinutes: stats.stdDev,
+          coefficientOfVariation: stats.mean > 0 ? Number((stats.stdDev / stats.mean).toFixed(3)) : 0
+        };
+      });
+
+      setModels(builtModels);
+      setPredictionLogs(logs);
+      if (builtModels.length > 0) {
+        setCalcSurgeon(prev => prev || builtModels[0].surgeonName);
+        setCalcCpt(prev => prev || builtModels[0].primaryCptCode);
+      }
+    } catch (err) {
+      console.error('Failed to load duration prediction models:', err);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
   const [calcPercentile, setCalcPercentile] = useState('P80');
   const [calcBmi, setCalcBmi] = useState(false);
   const [calcRevision, setCalcRevision] = useState(false);
@@ -179,9 +274,8 @@ export default function DurationPredictionView() {
             type="button"
             className="dp-btn dp-btn-secondary"
             onClick={() => {
-              setModels(SEED_DURATION_MODELS);
-              setPredictionLogs(SEED_PREDICTION_LOGS);
-              showToast('Data reset to baseline clinical seeds.');
+              loadData();
+              showToast('Reloaded live duration prediction models from database.');
             }}
           >
             <RefreshCw size={14} />

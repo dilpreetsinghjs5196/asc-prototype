@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   DollarSign,
   Clock,
@@ -34,17 +34,90 @@ import {
   calculateRecoverableValue,
   calculateActionabilityRatio,
   calculateFacilityCapacityKpis,
-  filterCapacitySlots,
-  SEED_CAPACITY_SLOTS,
-  SEED_ACTIONABILITY_THRESHOLDS
+  filterCapacitySlots
 } from '../services/recoverableCapacityService';
+import { db } from '../lib/supabase';
 import './RecoverableCapacityView.css';
 
 export default function RecoverableCapacityView() {
   const [activeTab, setActiveTab] = useState('slots'); // 'slots', 'decomposition', 'thresholds'
-  const [slots, setSlots] = useState(SEED_CAPACITY_SLOTS);
-  const [thresholds, setThresholds] = useState(SEED_ACTIONABILITY_THRESHOLDS);
+  const [slots, setSlots] = useState([]);
+  const [thresholds, setThresholds] = useState([]);
   const [toastMessage, setToastMessage] = useState(null);
+
+  const loadData = useCallback(async () => {
+    try {
+      const session = db.getSession();
+      const facilityId = session?.facility_id || null;
+      const [roomsRes, surgeriesRes] = await Promise.all([
+        db.getOperatingRooms(facilityId).catch(() => []),
+        db.getSurgeries(facilityId).catch(() => [])
+      ]);
+
+      const activeSurgeries = (surgeriesRes || []).filter(s => {
+        const st = String(s.status || '').toLowerCase();
+        return st !== 'cancelled' && st !== 'canceled';
+      });
+
+      const builtSlots = (roomsRes || []).map((r, idx) => {
+        const roomName = r.room_name || r.name || `OR ${r.room_number || idx + 1}`;
+        const roomNum = r.room_number != null ? String(r.room_number) : roomName;
+        const roomCases = activeSurgeries.filter(s => {
+          const sr = String(s.or_room || s.room_name || '').toLowerCase();
+          return sr === roomName.toLowerCase() || sr === roomNum.toLowerCase();
+        });
+        const uniqueDates = new Set(roomCases.map(c => c.date).filter(Boolean)).size || 1;
+        const totalInRoom = roomCases.reduce((sum, c) => sum + Number(c.duration || 90), 0);
+        const avgDailyUsed = Math.round(totalInRoom / uniqueDates);
+        const gapMinutes = Math.max(0, 480 - avgDailyUsed);
+        const leadHours = 72;
+        const actionability = classifySlotActionability(gapMinutes, leadHours);
+        const val = calculateRecoverableValue(gapMinutes, DEFAULT_CONTRIBUTION_MARGIN_RATE, DEFAULT_DOWNSTAFFING_HOURLY_RATE);
+
+        return {
+          id: `rc-slot-${r.id || idx}`,
+          roomId: r.id || roomNum,
+          roomName,
+          roomNumber: roomNum,
+          specialtyCode: roomCases[0]?.specialty || 'GENERAL',
+          targetDate: new Date().toISOString().slice(0, 10),
+          windowStart: '12:00',
+          windowEnd: '15:00',
+          gapMinutes,
+          slotDurationMinutes: gapMinutes,
+          leadTimeHours: leadHours,
+          leadTimeDays: Number((leadHours / 24).toFixed(1)),
+          actionabilityTier: actionability,
+          recommendedPathway: gapMinutes >= 60 ? 'SURGICAL_BACKFILL' : 'NONE',
+          recoveryStatus: 'IDENTIFIED',
+          potentialBackfillMargin: val.backfillMargin || 0,
+          potentialContributionMargin: val.backfillMargin || 0,
+          avoidedLaborCost: val.downstaffSavings || 0,
+          notes: `${roomCases.length} case(s) across ${uniqueDates} active day(s)`
+        };
+      }).filter(s => s.gapMinutes > 0);
+      setSlots(builtSlots);
+
+      const specs = Array.from(new Set(activeSurgeries.map(s => s.specialty || 'GENERAL')));
+      const builtThresholds = specs.map((spec, idx) => ({
+        id: `rc-thresh-${idx}`,
+        specialtyCode: spec,
+        minViableSlotMinutes: 60,
+        minLeadTimeHours: 48,
+        avgContributionMarginPerHour: DEFAULT_CONTRIBUTION_MARGIN_RATE,
+        hourlyContributionMargin: DEFAULT_CONTRIBUTION_MARGIN_RATE,
+        downstaffHourlyRate: DEFAULT_DOWNSTAFFING_HOURLY_RATE,
+        hourlyDownstaffingRate: DEFAULT_DOWNSTAFFING_HOURLY_RATE
+      }));
+      setThresholds(builtThresholds);
+    } catch (err) {
+      console.error('Failed to load recoverable capacity data:', err);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
 
   // Filters
   const [searchTerm, setSearchTerm] = useState('');
@@ -168,10 +241,10 @@ export default function RecoverableCapacityView() {
   };
 
   const handleResetSeed = () => {
-    setSlots(SEED_CAPACITY_SLOTS);
+    loadData();
     setCustomMarginRate(DEFAULT_CONTRIBUTION_MARGIN_RATE);
     setCustomDownstaffRate(DEFAULT_DOWNSTAFFING_HOURLY_RATE);
-    showToast('Simulation dataset reset to baseline state.');
+    showToast('Reloaded live recoverable capacity data from database.');
   };
 
   return (
