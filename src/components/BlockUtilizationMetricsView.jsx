@@ -20,7 +20,9 @@ import {
   ArrowRightLeft,
   Award,
   AlertCircle,
-  FileCheck
+  FileCheck,
+  Sparkles,
+  ArrowLeft
 } from 'lucide-react';
 import {
   RIGHTSIZING_ACTIONS,
@@ -43,6 +45,7 @@ export default function BlockUtilizationMetricsView() {
   const [ledgers, setLedgers] = useState([]);
   const [governanceActions, setGovernanceActions] = useState([]);
   const [toastMessage, setToastMessage] = useState(null);
+  const [showOverview, setShowOverview] = useState(false);
 
   const loadData = useCallback(async () => {
     try {
@@ -222,6 +225,97 @@ export default function BlockUtilizationMetricsView() {
     showToast('Reloaded live block utilization metrics from database.');
   };
 
+  if (showOverview) {
+    return (
+      <div className="or-blockutil-container">
+        <div className="or-blockutil-header">
+          <div className="header-titles">
+            <div className="badge-ribbon">
+              <span className="clinical-badge badge-teal">MODULE 10: OR SCHEDULING</span>
+              <span className="clinical-badge badge-blue">OVERVIEW & AI ANALYSIS</span>
+            </div>
+            <h1>Block Utilization Metrics, Wastage & Rightsizing — Overview & AI Analysis</h1>
+            <p className="subtitle">
+              Operational guide and live AI synthesis of block utilization, idle wastage, opportunity cost, and MEC rightsizing actions.
+            </p>
+          </div>
+          <div className="header-actions">
+            <button type="button" className="btn-secondary" onClick={() => setShowOverview(false)}>
+              <ArrowLeft size={14} />
+              <span>Back to Block Utilization</span>
+            </button>
+            <button type="button" className="btn-secondary" onClick={() => window.print()}>
+              <span>Print</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="metrics-ribbon" style={{ marginBottom: '20px' }}>
+          <div className="metric-card card-accent-blue">
+            <div className="metric-header">
+              <span className="metric-title">Avg Adjusted Block Util</span>
+              <ShieldCheck size={18} className="text-blue" />
+            </div>
+            <div className="metric-value">{kpis.avgAdjustedUtilPct}%</div>
+            <div className="metric-footer">Across {kpis.activeBlocksCount} active master blocks</div>
+          </div>
+          <div className="metric-card card-accent-emerald">
+            <div className="metric-header">
+              <span className="metric-title">Release Compliance</span>
+              <CheckCircle2 size={18} className="text-emerald" />
+            </div>
+            <div className="metric-value">{kpis.avgReleaseCompliancePct}%</div>
+            <div className="metric-footer">On-time surrenders (&ge;120h advance notice)</div>
+          </div>
+          <div className="metric-card card-accent-amber">
+            <div className="metric-header">
+              <span className="metric-title">Abandoned Block Wastage</span>
+              <Clock size={18} className="text-amber" />
+            </div>
+            <div className="metric-value">{kpis.totalUnusedHours} hrs</div>
+            <div className="metric-footer">Unutilized and unreleased prime time</div>
+          </div>
+          <div className="metric-card card-accent-slate">
+            <div className="metric-header">
+              <span className="metric-title">Hoarding Opportunity Cost</span>
+              <DollarSign size={18} className="text-slate" />
+            </div>
+            <div className="metric-value">${kpis.totalOpportunityCost.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
+            <div className="metric-footer">Valued at $1,250.00/hr facility margin</div>
+          </div>
+        </div>
+
+        <div style={{ background: 'var(--bg-card, #ffffff)', border: '1px solid var(--border-color, #e2e8f0)', borderRadius: '12px', padding: '20px', marginBottom: '20px' }}>
+          <h4 style={{ margin: '0 0 10px', fontSize: '1rem', fontWeight: '700', color: 'var(--text-primary, #0f172a)' }}>
+            How Block Utilization & Rightsizing Works (All 3 Tabs)
+          </h4>
+          <ul style={{ margin: 0, paddingLeft: '18px', color: 'var(--text-secondary, #475569)', fontSize: '0.9rem', lineHeight: '1.6' }}>
+            <li><strong>Tab 1 — Block Performance & SBPI Scorecards:</strong> Scores each surgeon&apos;s block using Adjusted Utilization, Release Compliance, and Out-of-Block Absorption.</li>
+            <li><strong>Tab 2 — Block Wastage & Opportunity Cost Rankings:</strong> Ranks unused, unreleased block hours and quantifies forfeited contribution margin at $1,250/hr.</li>
+            <li><strong>Tab 3 — MEC Rightsizing Committee Log:</strong> Records formal Medical Executive Committee block expansion, probation, or downgrade decisions.</li>
+          </ul>
+        </div>
+
+        <div style={{ background: 'var(--bg-card, #ffffff)', border: '1px solid var(--border-color, #e2e8f0)', borderLeft: '4px solid #6366f1', borderRadius: '12px', padding: '20px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
+            <Sparkles size={18} color="#6366f1" />
+            <h4 style={{ margin: 0, fontSize: '1rem', fontWeight: '700', color: 'var(--text-primary, #0f172a)' }}>
+              AI Block Economics & Rightsizing Analysis
+            </h4>
+          </div>
+          <p style={{ margin: '0 0 10px', color: 'var(--text-secondary, #475569)', fontSize: '0.9rem', lineHeight: '1.6' }}>
+            Across <strong>{kpis.activeBlocksCount}</strong> active master block(s), average adjusted utilization is <strong>{kpis.avgAdjustedUtilPct}%</strong> with <strong>{kpis.totalUnusedHours} hrs</strong> of abandoned wastage (<strong>${kpis.totalOpportunityCost.toLocaleString(undefined, { minimumFractionDigits: 2 })}</strong> opportunity cost).
+          </p>
+          <p style={{ margin: 0, color: 'var(--text-secondary, #475569)', fontSize: '0.9rem', lineHeight: '1.6' }}>
+            <strong>Recommendation:</strong> {kpis.totalUnusedHours > 50
+              ? 'Target the top wastage blocks in Tab 2 for alternate-week downgrades or earlier open-pool release to recover stranded OR margin.'
+              : 'Block utilization is well-aligned with allocated capacity; continue monitoring release compliance.'}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="or-blockutil-container">
       {/* Toast Notification */}
@@ -246,6 +340,10 @@ export default function BlockUtilizationMetricsView() {
           </p>
         </div>
         <div className="header-actions">
+          <button type="button" className="btn-secondary" onClick={() => setShowOverview(true)}>
+            <Sparkles size={14} />
+            <span>Overview & AI Analysis</span>
+          </button>
           <button type="button" className="btn-secondary" onClick={handleResetBaseline}>
             <RefreshCw size={14} />
             <span>Reset Baseline</span>
@@ -255,7 +353,7 @@ export default function BlockUtilizationMetricsView() {
 
       {/* 5-Card Operational Ribbon */}
       <div className="metrics-ribbon">
-        <div className="metric-card card-accent-blue">
+        <div className="metric-card card-accent-blue" style={{ cursor: 'help' }} title="Avg Adjusted Block Util: Mean block utilization across all active blocks after deducting on-time releases from the denominator.">
           <div className="metric-header">
             <span className="metric-title">Avg Adjusted Block Util</span>
             <ShieldCheck size={18} className="text-blue" />
@@ -266,7 +364,7 @@ export default function BlockUtilizationMetricsView() {
           </div>
         </div>
 
-        <div className="metric-card card-accent-emerald">
+        <div className="metric-card card-accent-emerald" style={{ cursor: 'help' }} title="Release Compliance: Percentage of surrendered block hours released on time (>= 120h advance notice).">
           <div className="metric-header">
             <span className="metric-title">Release Compliance</span>
             <CheckCircle2 size={18} className="text-emerald" />
@@ -277,7 +375,7 @@ export default function BlockUtilizationMetricsView() {
           </div>
         </div>
 
-        <div className="metric-card card-accent-amber">
+        <div className="metric-card card-accent-amber" style={{ cursor: 'help' }} title="Abandoned Block Wastage: Total unutilized and unreleased prime-time OR block hours.">
           <div className="metric-header">
             <span className="metric-title">Abandoned Block Wastage</span>
             <Clock size={18} className="text-amber" />
@@ -288,7 +386,7 @@ export default function BlockUtilizationMetricsView() {
           </div>
         </div>
 
-        <div className="metric-card card-accent-crimson">
+        <div className="metric-card card-accent-crimson" style={{ cursor: 'help' }} title="Hoarding Opportunity Cost: Estimated forfeited facility contribution margin from abandoned block hours ($1,250/hr).">
           <div className="metric-header">
             <span className="metric-title">Hoarding Opportunity Cost</span>
             <DollarSign size={18} className="text-crimson" />
@@ -385,14 +483,14 @@ export default function BlockUtilizationMetricsView() {
               <table className="or-blockutil-table">
                 <thead>
                   <tr>
-                    <th>Surgeon & Block</th>
-                    <th>Operating Suite</th>
-                    <th>Allocated vs Utilized</th>
-                    <th>On-Time Releases</th>
-                    <th>Adjusted Util %</th>
-                    <th>Release Compliance</th>
-                    <th>SBPI Score</th>
-                    <th>Rightsizing Recommendation</th>
+                    <th style={{ cursor: 'help' }} title="Surgeon & Block: Attending surgeon or group and their assigned block schedule.">Surgeon & Block</th>
+                    <th style={{ cursor: 'help' }} title="Operating Suite: Assigned operating room.">Operating Suite</th>
+                    <th style={{ cursor: 'help' }} title="Allocated vs Utilized: Utilized surgical hours compared against total allocated block hours.">Allocated vs Utilized</th>
+                    <th style={{ cursor: 'help' }} title="On-Time Releases: Block hours surrendered >= 120h before surgery and deducted from the denominator.">On-Time Releases</th>
+                    <th style={{ cursor: 'help' }} title="Adjusted Util %: Utilized hours divided by net adjusted block hours (Allocated - On-Time Released).">Adjusted Util %</th>
+                    <th style={{ cursor: 'help' }} title="Release Compliance: Percentage of surrendered hours released on time.">Release Compliance</th>
+                    <th style={{ cursor: 'help' }} title="SBPI Score: Surgeon Block Performance Index (50% Adjusted Util + 30% Release Compliance + 20% Absorption).">SBPI Score</th>
+                    <th style={{ cursor: 'help' }} title="Rightsizing Recommendation: Automated governance action based on SBPI and utilization.">Rightsizing Recommendation</th>
                     <th className="actions-col">Action</th>
                   </tr>
                 </thead>
@@ -499,14 +597,14 @@ export default function BlockUtilizationMetricsView() {
               <table className="or-blockutil-table">
                 <thead>
                   <tr>
-                    <th>Rank</th>
-                    <th>Surgeon / Block Owner</th>
-                    <th>Specialty</th>
-                    <th>Allocated Hours</th>
-                    <th>Abandoned Unused Hours</th>
-                    <th>Hoarding Opportunity Cost</th>
-                    <th>Release Discipline</th>
-                    <th>Governance Risk Rating</th>
+                    <th style={{ cursor: 'help' }} title="Rank: Position ordered by highest hoarding opportunity cost.">Rank</th>
+                    <th style={{ cursor: 'help' }} title="Surgeon / Block Owner: Surgeon or medical group holding the block.">Surgeon / Block Owner</th>
+                    <th style={{ cursor: 'help' }} title="Specialty: Primary clinical specialty.">Specialty</th>
+                    <th style={{ cursor: 'help' }} title="Allocated Hours: Total block hours assigned.">Allocated Hours</th>
+                    <th style={{ cursor: 'help' }} title="Abandoned Unused Hours: Unutilized and unreleased prime-time block hours.">Abandoned Unused Hours</th>
+                    <th style={{ cursor: 'help' }} title="Hoarding Opportunity Cost: Forfeited contribution margin (Abandoned Hours x $1,250/hr).">Hoarding Opportunity Cost</th>
+                    <th style={{ cursor: 'help' }} title="Release Discipline: On-time surrender compliance rate.">Release Discipline</th>
+                    <th style={{ cursor: 'help' }} title="Governance Risk Rating: Risk classification for MEC review.">Governance Risk Rating</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -583,14 +681,14 @@ export default function BlockUtilizationMetricsView() {
               <table className="or-blockutil-table">
                 <thead>
                   <tr>
-                    <th>Effective Date</th>
-                    <th>Surgeon / Specialty</th>
-                    <th>Block Definition</th>
-                    <th>Action Taken</th>
-                    <th>Capacity Adjustment</th>
-                    <th>Status</th>
-                    <th>Executive Rationale</th>
-                    <th>Approved By</th>
+                    <th style={{ cursor: 'help' }} title="Effective Date: Date the MEC rightsizing decision takes effect.">Effective Date</th>
+                    <th style={{ cursor: 'help' }} title="Surgeon / Specialty: Surgeon and clinical specialty.">Surgeon / Specialty</th>
+                    <th style={{ cursor: 'help' }} title="Block Definition: Block schedule affected by the decision.">Block Definition</th>
+                    <th style={{ cursor: 'help' }} title="Action Taken: Expansion, Probation, or Alternate-Week Downgrade.">Action Taken</th>
+                    <th style={{ cursor: 'help' }} title="Capacity Adjustment: Net change in allocated block hours.">Capacity Adjustment</th>
+                    <th style={{ cursor: 'help' }} title="Status: Current approval/implementation status.">Status</th>
+                    <th style={{ cursor: 'help' }} title="Executive Rationale: Documented justification for the committee action.">Executive Rationale</th>
+                    <th style={{ cursor: 'help' }} title="Approved By: Medical Executive Committee approver.">Approved By</th>
                   </tr>
                 </thead>
                 <tbody>
