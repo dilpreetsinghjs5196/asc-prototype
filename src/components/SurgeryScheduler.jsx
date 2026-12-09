@@ -3743,6 +3743,86 @@ const SurgeryScheduler = ({
                                                 </span>
                                             </div>
                                             <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
+                                                <button
+                                                    type="button"
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        const headers = ['Patient MRN', 'Date', 'Time', 'Surgeon', 'CPT Code(s)', 'Duration (mins)', 'Turnover (mins)', 'Tray Cost', 'Total Price', 'Status'];
+                                                        let totalDur = 0;
+                                                        let totalTurn = 0;
+                                                        let totalTray = 0;
+                                                        let totalPriceSum = 0;
+                                                        const rows = filteredMonthSurgeries.map(s => {
+                                                            const patientObj = patients.find(p => String(p.id) === String(s.patient_id));
+                                                            const mrn = patientObj ? patientObj.mrn : (s.patients ? s.patients.mrn : '');
+                                                            let cptsArr = [];
+                                                            if (Array.isArray(s.cpt_codes)) {
+                                                                cptsArr = s.cpt_codes;
+                                                            } else if (typeof s.cpt_codes === 'string') {
+                                                                try {
+                                                                    const parsed = JSON.parse(s.cpt_codes);
+                                                                    cptsArr = Array.isArray(parsed) ? parsed.map(String) : s.cpt_codes.replace(/[[\]"']/g, '').split(',').map(str => str.trim()).filter(Boolean);
+                                                                } catch {
+                                                                    cptsArr = s.cpt_codes.replace(/[[\]"']/g, '').split(',').map(str => str.trim()).filter(Boolean);
+                                                                }
+                                                            }
+                                                            const isCosmetic = s.notes && s.notes.includes('Fixed Facility Fee Case');
+                                                            const cpts = cptsArr.length > 0 ? cptsArr.join('; ') : (isCosmetic ? 'Cosmetic Surgery' : (s.cpt_code || ''));
+                                                            const dur = Number(s.duration_minutes || s.duration || 0);
+                                                            const turn = Number(s.turnover_minutes || s.turnover_time || 20);
+                                                            const { trayCost, fullTotal } = calculateSurgeryFinancials(s);
+                                                            totalDur += dur;
+                                                            totalTurn += turn;
+                                                            totalTray += Number(trayCost || 0);
+                                                            totalPriceSum += Number(fullTotal || 0);
+                                                            return [
+                                                                mrn,
+                                                                s.date || '',
+                                                                s.start_time || '',
+                                                                s.doctor_name || s.surgeon_name || '',
+                                                                cpts,
+                                                                dur,
+                                                                turn,
+                                                                Number(trayCost || 0),
+                                                                Number(fullTotal || 0),
+                                                                s.status || ''
+                                                            ].map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',');
+                                                        });
+                                                        const totalRow = [
+                                                            `TOTAL (${filteredMonthSurgeries.length} cases)`,
+                                                            '', '', '', '',
+                                                            totalDur,
+                                                            totalTurn,
+                                                            totalTray,
+                                                            totalPriceSum,
+                                                            ''
+                                                        ].map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',');
+                                                        const csvContent = [headers.join(','), ...rows, totalRow].join('\n');
+                                                        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+                                                        const url = URL.createObjectURL(blob);
+                                                        const link = document.createElement('a');
+                                                        link.href = url;
+                                                        link.download = `surgical_cases_${monthKey}.csv`;
+                                                        link.click();
+                                                        URL.revokeObjectURL(url);
+                                                    }}
+                                                    style={{
+                                                        display: 'inline-flex',
+                                                        alignItems: 'center',
+                                                        gap: '5px',
+                                                        padding: '5px 10px',
+                                                        borderRadius: '6px',
+                                                        border: '1px solid var(--border-color)',
+                                                        background: 'var(--bg-card, #ffffff)',
+                                                        color: 'var(--text-primary)',
+                                                        fontSize: '0.78rem',
+                                                        fontWeight: '600',
+                                                        cursor: 'pointer'
+                                                    }}
+                                                    title={`Download CSV for ${formatMonthDisplay(monthKey)}`}
+                                                >
+                                                    Download CSV
+                                                </button>
                                                 {/* Month Search Bar */}
                                                 <div
                                                     onClick={(e) => e.stopPropagation()}
