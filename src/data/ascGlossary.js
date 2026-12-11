@@ -1541,6 +1541,150 @@ export const ASC_TERM_GLOSSARY = {
     definition: 'Enforced operational workflow state (Scheduled → Pre-Op Cleared → In-OR → PACU → Completed → Billed → Closed).',
     formula: 'Validated State Transitions Preventing Skipped Clinical Gates',
     benchmark: 'Guarantees clean audit progression from booking to payment'
+  },
+  'Case Profitability': {
+    title: 'Case Profitability Analysis',
+    definition: 'Unit-level margin breakdown comparing expected/collected procedure reimbursement against supplies, implants, labor, and OR room overhead.',
+    formula: 'Case Margin = Expected / Collected Revenue − Total Direct & Overhead Cost',
+    benchmark: 'Flags loss-making procedures & implant cost outliers'
+  },
+  'AI Recommendations': {
+    title: 'Live AI Operational Recommendations',
+    definition: 'Actionable optimization proposals synthesized from live surgical volume, OR utilization gaps, standby waitlists, and AR leakage.',
+    formula: 'Deterministic Live Diagnostics + Margin Impact Scoring',
+    benchmark: 'Ranks highest EBITDA recovery actions first'
+  },
+  'Unbilled': {
+    title: 'Unbilled / Draft Case Status',
+    definition: 'Completed or active surgical case that has not yet generated and transmitted a finalized HIPAA 837 claim to a payer.',
+    formula: 'Case Status = Completed AND Claim Status ∈ (Draft, Unbilled)',
+    benchmark: 'Convert to Billed within ≤ 3 business days post-DOS'
+  },
+  'Scrub': {
+    title: 'Pre-Bill Claim Scrubbing (SNIP Validation)',
+    definition: 'Automated validation checking patient demographics, NPI, CPT/ICD-10 linkage, modifiers, and authorizations before 837 claim submission.',
+    formula: 'SNIP Levels 1–7 Edits → Zero Scrub Edits vs Scrub Failed',
+    benchmark: '≥ 98% pass prior to clearinghouse transmission'
+  },
+  '837 Batch': {
+    title: 'Ready to Transmit (HIPAA 837 Batch)',
+    definition: 'Verified clean claims queued together in an X12 837I/837P batch file ready for clearinghouse transmission to payers.',
+    formula: 'Scrub Passed Claims Grouped for Clearinghouse ISA/GS Batch',
+    benchmark: 'Daily automated submission keeps DSO < 35 days'
+  },
+  'PRO_BONO': {
+    title: 'Pro Bono / Charity Care Surgical Case',
+    definition: 'Waived-fee or charity procedure where facility reimbursement is $0 and patient responsibility is waived under facility policy.',
+    formula: 'Billed / Patient Due = $0 (Excluded from Collectibles)',
+    benchmark: 'Tracked separately to protect commercial realization KPIs'
+  },
+  'Claim & Pay Status': {
+    title: 'Claim Lifecycle & Payment Settlement Status',
+    definition: 'Dual indicator pairing insurance billing progress (Draft, Submitted, Adjudicated, Denied) with net cash payment settlement (Paid, Partial, Pending).',
+    formula: '837 Claim State + Ins Paid / Pt Paid Balance Reconciliation',
+    benchmark: 'Tracks every case from Pre-Bill through $0 open AR'
+  },
+  'Procedure': {
+    title: 'Surgical Procedure & CPT Assignment',
+    definition: 'Clinical intervention performed in the operating room, codified via 5-digit AMA CPT codes for duration, cost, and payer billing.',
+    formula: 'Primary CPT + Secondary CPTs (MPPR Rules Applied)',
+    benchmark: 'Aligned between Preference Card, Op-Note & Claim'
+  },
+  'Surgeon': {
+    title: 'Attending / Operating Surgeon',
+    definition: 'Credentialed physician performing the procedure, owning associated case profitability, booking accuracy, and OR block utilization.',
+    formula: 'Aggregated Across Surgical Case Logs & Block Schedules',
+    benchmark: 'Tracked per facility across Utilization, Speed & Net Margin'
+  },
+  'Payer': {
+    title: 'Insurance Payer & Reimbursement Format',
+    definition: 'Responsible health plan (Commercial, Medicare, Medicare Advantage, Workers Comp) governing allowed fee schedules and 837/835 EDI rules.',
+    formula: 'Determines Expected Allowed Amount & Timely Filing Limits',
+    benchmark: 'Reconcile contracted vs actual allowed per ERA'
+  },
+  'Medicare': {
+    title: 'Medicare / Medicare Advantage (Part B & C)',
+    definition: 'Federal CMS fee-for-service (ASC Covered Procedures List) or commercial MA managed plans benchmarked at CMS locality wage-adjusted rates.',
+    formula: 'CMS National ASC Rate × Geographic Wage Index',
+    benchmark: 'Baseline 100% benchmark for commercial payer contracts'
+  },
+  '0–30 Days': {
+    title: '0–30 Days Aging Bucket (Current AR)',
+    definition: 'Open claims within the first 30 days from DOS or billing submission, inside standard payer processing windows.',
+    formula: '0 ≤ Aging Days ≤ 30',
+    benchmark: 'Target ≥ 55%–65% of open AR in Current bucket'
+  },
+  '31–60 Days': {
+    title: '31–60 Days Aging Bucket',
+    definition: 'Open claims aged 31–60 days requiring initial payer status inquiry, clearinghouse trace verification, or patient statement follow-up.',
+    formula: '31 ≤ Aging Days ≤ 60',
+    benchmark: 'Follow up systematically before Day 45'
+  },
+  '61–90 Days': {
+    title: '61–90 Days Aging Bucket (Elevated Risk)',
+    definition: 'Open balances aged 61–90 days indicating adjudication holds, medical-record requests, or unresolved patient balances.',
+    formula: '61 ≤ Aging Days ≤ 90',
+    benchmark: 'Mandatory collector intervention prior to Day 90'
+  },
+  '91–120 Days': {
+    title: '91–120 Days Aging Bucket (High Risk)',
+    definition: 'Seriously aged receivables past 90 days facing heightened payer timely-filing risk or collection degradation.',
+    formula: '91 ≤ Aging Days ≤ 120',
+    benchmark: 'Keep total >90d AR under 15% of total AR balance'
+  },
+  '150+': {
+    title: '150+ Days Aged AR (Critical Escalation)',
+    definition: 'Severely delinquent AR exceeding 150 days requiring executive payer escalation, formal appeal, or bad-debt review.',
+    formula: 'Aging Days ≥ 150',
+    benchmark: 'Target near 0% through proactive <60d follow-up'
+  },
+  'Last Touch': {
+    title: 'Last Collector Touch Timestamp',
+    definition: 'Most recent date/time a billing specialist logged follow-up, payer call reference, appeal filing, or promise-to-pay activity.',
+    formula: 'Days Untouched = Current Date − Last Touch Timestamp',
+    benchmark: 'Priority accounts touched at least every 14 days'
+  },
+  'Tool Contract': {
+    title: 'Governed AI Tool Contract',
+    definition: 'Versioned read/write function registered in AI Tool Gateway with strict Draft-07 parameter validation, RBAC role scope, and audit logging.',
+    formula: 'Contract ID + Input JSON Schema + Output Projection',
+    benchmark: '100% deterministic server/service execution'
+  },
+  'Required Role': {
+    title: 'Minimum Required RBAC Role',
+    definition: 'Authorized user role level needed to invoke an AI tool contract or sensitive module action.',
+    formula: 'User Session Role ∈ Contract Allowed Roles',
+    benchmark: 'Enforces HIPAA least-privilege access control'
+  },
+  'Rate Limit': {
+    title: 'API / Tool Dispatch Rate Limit',
+    definition: 'Maximum allowed invocations per minute/window per session to prevent runaway loops, DoS, or excessive LLM/DB load.',
+    formula: 'Invocations within Window ≤ Configured Ceiling (e.g. 60/min)',
+    benchmark: 'Protects database and Edge proxy stability'
+  },
+  'Max Result Rows': {
+    title: 'Maximum Bounded Result Rows',
+    definition: 'Hard cap on database rows returned by an AI tool call to prevent oversized payloads and context-window bloat.',
+    formula: 'MIN(Requested Limit, Contract Row Cap)',
+    benchmark: 'Keeps tool payloads fast & deterministic'
+  },
+  'Safe Harbor': {
+    title: 'HIPAA Safe Harbor De-Identification Projector',
+    definition: 'Automated sanitizer stripping all 18 HIPAA Safe Harbor identifiers (names, MRNs, exact DOBs, SSNs, phone numbers) before external AI calls.',
+    formula: 'Raw Record → Strip/Tokenize 18 PHI Identifiers → AI-Safe Payload',
+    benchmark: 'Zero unredacted PHI leaves facility boundary'
+  },
+  'Shared Context': {
+    title: 'Multi-Agent Shared Context Contract',
+    definition: 'Unified structured JSON handoff populated sequentially by all 8 operational agents (Patient, CPT, Cost, OR Time, Staff, Schedule, Optimize, Billing).',
+    formula: 'Validated DAG Handoff Payload Before Human Approval Gate',
+    benchmark: 'Zero hidden mutations until Human Approval Gate'
+  },
+  'Operating Room': {
+    title: 'Operating Room (OR Suite)',
+    definition: 'Equipped sterile surgical suite tracked by staffing window, recurring surgeon block allocations, turnover minutes, and overhead rate.',
+    formula: 'Staffed Capacity = Active Room Shift Hours per Operating Day',
+    benchmark: 'Target ≥ 75% prime-time utilization per active OR'
   }
 };
 

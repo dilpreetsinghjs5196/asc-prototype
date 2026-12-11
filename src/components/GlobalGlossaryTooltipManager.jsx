@@ -107,13 +107,16 @@ export default function GlobalGlossaryTooltipManager({ activeTab }) {
           el.setAttribute('data-asc-native-note', nativeTitle);
           el.removeAttribute('title');
         }
+        el.removeAttribute('title');
       } else if (el.hasAttribute('title')) {
         const nativeTitle = el.getAttribute('title');
-        if (nativeTitle && nativeTitle.length > 18 && nativeTitle.length < 240 && !el.closest('button, a')) {
+        if (nativeTitle && nativeTitle.length > 18 && nativeTitle.length < 240 && !el.closest('.btn, .action-btn')) {
           el.setAttribute('data-asc-term', text.slice(0, 64));
           el.setAttribute('data-asc-native-note', nativeTitle);
           el.removeAttribute('title');
         }
+      } else if (el.hasAttribute('data-asc-term') && !el.hasAttribute('data-asc-native-note')) {
+        el.removeAttribute('data-asc-term');
       }
     });
 
@@ -166,10 +169,16 @@ export default function GlobalGlossaryTooltipManager({ activeTab }) {
 
     const rect = annotated.getBoundingClientRect();
     if (!rect.width && !rect.height) return;
+    if (rect.bottom < -40 || rect.top > window.innerHeight + 40 || rect.right < -40 || rect.left > window.innerWidth + 40) {
+      setHovered(null);
+      return;
+    }
 
     const width = Math.min(300, window.innerWidth - 24);
     const left = Math.max(12, Math.min(rect.left + rect.width / 2 - width / 2, window.innerWidth - width - 12));
-    const placeBelow = rect.top < 175;
+    const clampedTop = Math.max(12, Math.min(rect.top, window.innerHeight - 12));
+    const clampedBottom = Math.max(12, Math.min(rect.bottom, window.innerHeight - 12));
+    const placeBelow = clampedTop < 175;
 
     setHovered({
       element: annotated,
@@ -180,14 +189,21 @@ export default function GlobalGlossaryTooltipManager({ activeTab }) {
       style: {
         left: `${left}px`,
         width: `${width}px`,
-        top: placeBelow ? `${rect.bottom + 8}px` : 'auto',
-        bottom: placeBelow ? 'auto' : `${window.innerHeight - rect.top + 8}px`
+        top: placeBelow ? `${Math.min(clampedBottom + 8, window.innerHeight - 140)}px` : 'auto',
+        bottom: placeBelow ? 'auto' : `${Math.max(12, window.innerHeight - clampedTop + 8)}px`
       }
     });
   }, []);
 
   useEffect(() => {
-    const handleMouseOver = (e) => showForTarget(e.target);
+    const handleMouseOver = (e) => {
+      const annotated = e.target?.closest?.('[data-asc-term]');
+      if (!annotated || annotated.closest('.asc-term-wrap')) {
+        setHovered(null);
+        return;
+      }
+      showForTarget(e.target);
+    };
     const handleMouseOut = (e) => {
       const current = e.target?.closest?.('[data-asc-term]');
       if (!current) return;
