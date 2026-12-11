@@ -8,14 +8,18 @@ import {
   RefreshCw,
   ShieldCheck,
   Database,
-  Download
+  Download,
+  SlidersHorizontal,
+  Lock
 } from 'lucide-react';
 import { db } from '../lib/supabase';
 import { preferenceCardService } from '../lib/preferenceCardService';
+import TermTooltip from './TermTooltip';
 import {
   SIS_DATASETS,
   ALIGNMENT_STATUSES,
   parseSisCompleteRawPayload,
+  decryptAscAnalystEncryptedPayload,
   computeSisStagingDiff,
   buildAlignmentAuditCsv,
   commitApprovedSisSync
@@ -24,8 +28,100 @@ import './SisChromeExtractorPanel.css';
 
 const STAGED_STORAGE_KEY = 'asc_sis_staged_payload';
 
+const DEFAULT_SCOPES = {
+  blocks: true,
+  cases: true,
+  preferenceCards: true,
+  billingAndClearance: true,
+  insuranceBilling: true,
+  remittancePosting: true,
+  patientStatements: true,
+  balanceReconciliation: true,
+  financialClearance: true
+};
+
+const BILLING_SUB_SCOPES = [
+  { key: 'insuranceBilling', label: 'Insurance Billing', tip: 'Primary/secondary claim status, billed charges, and submission tracking.' },
+  { key: 'remittancePosting', label: 'Remittance Posting (835)', tip: 'ERA 835 payer payments, remittance dates, and CARC adjustment codes.' },
+  { key: 'patientStatements', label: 'Patient Statements', tip: 'Patient responsibility balances, copay payments, and statement dates.' },
+  { key: 'balanceReconciliation', label: 'Balance Reconciliation', tip: 'Pending insurance AR vs. patient balance reconciliation.' },
+  { key: 'financialClearance', label: 'Financial Clearance', tip: 'Pre-op H&P clearance, lab clearance, and prior authorization status.' }
+];
+
+const isRlsPermissionMessage = (msg) =>
+  /42501|row-level security|permission denied|administrator/i.test(String(msg || ''));
+
+const formatStagingMoney = (val) => {
+  if (val === null || val === undefined || val === '') return null;
+  const n = Number(val);
+  if (!Number.isFinite(n)) return null;
+  return `$${n.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+};
+
+const formatDiffDisplayValue = (field, val) => {
+  if (val === null || val === undefined || val === '') return '—';
+  if (Array.isArray(val)) return val.length > 0 ? val.join(', ') : '—';
+  if (typeof val === 'boolean') return val ? 'Cleared' : 'Pending';
+  if (['billed_amount', 'insurance_paid', 'insurance_pending', 'patient_paid', 'patient_balance', 'expected_reimbursement', 'write_off', 'supplies_cost', 'implants_cost', 'medications_cost', 'tray_cost', 'actual_labor_cost', 'actual_room_cost'].includes(field)) {
+    const formatted = formatStagingMoney(val);
+    if (formatted) return formatted;
+  }
+  return String(val);
+};
+
+const extractRawMetaAndApplyScopes = (rawInput, activeScopes) => {
+  let parsedJson = null;
+  if (rawInput && typeof rawInput === 'object') {
+    parsedJson = rawInput;
+  } else if (typeof rawInput === 'string') {
+    const trimmed = rawInput.trim();
+    if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+      try {
+        parsedJson = JSON.parse(trimmed);
+      } catch {
+        parsedJson = null;
+      }
+    }
+  }
+
+  const detectedTracker = parsedJson && !Array.isArray(parsedJson)
+    ? (parsedJson.detectedTracker || (Array.isArray(parsedJson.tables) ? parsedJson.tables.find((t) => t?.detectedTracker)?.detectedTracker : null) || null)
+    : null;
+  const pagination = parsedJson && !Array.isArray(parsedJson) ? (parsedJson.pagination || null) : null;
+
+  let normalized;
+  if (parsedJson && !Array.isArray(parsedJson) && typeof parsedJson === 'object') {
+    normalized = parseSisCompleteRawPayload({
+      ...parsedJson,
+      requestedScopes: activeScopes || parsedJson.requestedScopes
+    });
+  } else {
+    const initial = parseSisCompleteRawPayload(rawInput);
+    normalized = activeScopes
+      ? parseSisCompleteRawPayload({ ...initial, requestedScopes: activeScopes })
+      : initial;
+  }
+
+  return {
+    normalized,
+    meta: {
+      detectedTracker: normalized.detectedTracker || detectedTracker || null,
+      pagination,
+      sourceUrl: normalized.sourceUrl,
+      capturedAt: normalized.capturedAt
+    }
+  };
+};
+
 const DRY_RUN_SAMPLE = {
   sourceUrl: 'sis-complete://dry-run-preview',
+  detectedTracker: 'INSURANCE_BILLING',
+  pagination: {
+    currentPage: 1,
+    totalPages: 2,
+    totalRecords: 24,
+    hasNextPage: true
+  },
   capturedAt: new Date().toISOString(),
   blocks: [
     {
@@ -50,7 +146,19 @@ const DRY_RUN_SAMPLE = {
       startTime: '08:15',
       status: 'Scheduled',
       expectedReimbursement: 4850,
-      suppliesCost: 620
+      suppliesCost: 620,
+      billedAmount: 9800,
+      claimStatus: 'PARTIALLY_PAID',
+      paymentStatus: 'PARTIAL',
+      insurancePaid: 3650,
+      insurancePending: 600,
+      patientPaid: 400,
+      patientBalance: 200,
+      remittanceDate: new Date().toISOString().slice(0, 10),
+      carcCodes: ['CO-45', 'PR-2'],
+      statementDate: new Date().toISOString().slice(0, 10),
+      hpCleared: true,
+      labsCleared: true
     }
   ],
   preferenceCards: [
@@ -78,7 +186,16 @@ const DRY_RUN_SAMPLE = {
       billedAmount: 9800,
       expectedReimbursement: 4850,
       suppliesCost: 620,
-      implantsCost: 0
+      implantsCost: 0,
+      claimStatus: 'PARTIALLY_PAID',
+      paymentStatus: 'PARTIAL',
+      insurancePaid: 3650,
+      insurancePending: 600,
+      patientPaid: 400,
+      patientBalance: 200,
+      remittanceDate: new Date().toISOString().slice(0, 10),
+      carcCodes: ['CO-45', 'PR-2'],
+      statementDate: new Date().toISOString().slice(0, 10)
     }
   ]
 };
@@ -86,7 +203,10 @@ const DRY_RUN_SAMPLE = {
 export default function SisChromeExtractorPanel({ facilityId, onSyncCommitted }) {
   const [extensionOnline, setExtensionOnline] = useState(false);
   const [rawText, setRawText] = useState('');
+  const [lastRawInput, setLastRawInput] = useState(null);
+  const [requestedScopes, setRequestedScopes] = useState(DEFAULT_SCOPES);
   const [extractedPayload, setExtractedPayload] = useState(null);
+  const [payloadMeta, setPayloadMeta] = useState({ detectedTracker: null, pagination: null, sourceUrl: '', capturedAt: '' });
   const [existingData, setExistingData] = useState({
     orBlockDefinitions: [],
     orBlockSchedule: [],
@@ -103,7 +223,15 @@ export default function SisChromeExtractorPanel({ facilityId, onSyncCommitted })
   const [isCommitting, setIsCommitting] = useState(false);
   const [commitReceipt, setCommitReceipt] = useState(null);
   const [panelError, setPanelError] = useState('');
+  const [pendingEncryptedEnvelope, setPendingEncryptedEnvelope] = useState(null);
+  const [decryptPassphrase, setDecryptPassphrase] = useState('');
+  const [isDecrypting, setIsDecrypting] = useState(false);
   const fileInputRef = useRef(null);
+  const requestedScopesRef = useRef(requestedScopes);
+
+  useEffect(() => {
+    requestedScopesRef.current = requestedScopes;
+  }, [requestedScopes]);
 
   const loadExistingFacilityContext = useCallback(async () => {
     setIsLoadingContext(true);
@@ -132,19 +260,28 @@ export default function SisChromeExtractorPanel({ facilityId, onSyncCommitted })
     }
   }, [facilityId]);
 
-  const ingestPayload = useCallback((rawInput) => {
+  const ingestPayload = useCallback((rawInput, scopesOverride = null) => {
     setPanelError('');
     setCommitReceipt(null);
-    const normalized = parseSisCompleteRawPayload(rawInput);
+    const activeScopes = scopesOverride || requestedScopesRef.current;
+    const { normalized, meta } = extractRawMetaAndApplyScopes(rawInput, activeScopes);
+    if (normalized.isEncryptedV1 && normalized.encryptedEnvelope) {
+      setPendingEncryptedEnvelope(normalized.encryptedEnvelope);
+      setDecryptPassphrase('');
+      return;
+    }
+    setPendingEncryptedEnvelope(null);
     const total =
       normalized.blocks.length +
       normalized.cases.length +
       normalized.preferenceCards.length +
       normalized.billingAndClearance.length;
     if (total === 0) {
-      setPanelError('Could not detect block schedules, cases, preference cards, or billing rows in that payload.');
+      setPanelError('Could not detect block schedules, cases, preference cards, or billing rows matching the selected SIS scopes in that payload.');
       return;
     }
+    setLastRawInput(rawInput);
+    setPayloadMeta(meta);
     setExtractedPayload(normalized);
     setAlignmentFilter('ALL');
     if (normalized.cases.length > 0) setActiveDatasetTab(SIS_DATASETS.CASES);
@@ -152,6 +289,52 @@ export default function SisChromeExtractorPanel({ facilityId, onSyncCommitted })
     else if (normalized.preferenceCards.length > 0) setActiveDatasetTab(SIS_DATASETS.PREFERENCE_CARDS);
     else setActiveDatasetTab(SIS_DATASETS.BILLING);
   }, []);
+
+  const handleDecryptEnvelope = async (e) => {
+    e?.preventDefault();
+    if (!pendingEncryptedEnvelope) return;
+    setIsDecrypting(true);
+    setPanelError('');
+    try {
+      const decryptedObj = await decryptAscAnalystEncryptedPayload(pendingEncryptedEnvelope, decryptPassphrase);
+      setDecryptPassphrase('');
+      setPendingEncryptedEnvelope(null);
+      ingestPayload(decryptedObj);
+    } catch (err) {
+      setPanelError(`Decryption failed: ${err?.message || 'Verify the >=16 character passphrase used in ASCANALYST v6.5.'}`);
+    } finally {
+      setIsDecrypting(false);
+    }
+  };
+
+  const handleToggleScope = (scopeKey) => {
+    setRequestedScopes((prev) => {
+      let next;
+      if (scopeKey === 'billingAndClearance') {
+        const nextVal = !prev.billingAndClearance;
+        next = {
+          ...prev,
+          billingAndClearance: nextVal,
+          insuranceBilling: nextVal,
+          remittancePosting: nextVal,
+          patientStatements: nextVal,
+          balanceReconciliation: nextVal,
+          financialClearance: nextVal
+        };
+      } else if (BILLING_SUB_SCOPES.some((s) => s.key === scopeKey)) {
+        const updated = { ...prev, [scopeKey]: !prev[scopeKey] };
+        const anySubTrue = BILLING_SUB_SCOPES.some((s) => updated[s.key]);
+        next = { ...updated, billingAndClearance: anySubTrue };
+      } else {
+        next = { ...prev, [scopeKey]: !prev[scopeKey] };
+      }
+
+      if (lastRawInput) {
+        setTimeout(() => ingestPayload(lastRawInput, next), 0);
+      }
+      return next;
+    });
+  };
 
   useEffect(() => {
     loadExistingFacilityContext();
@@ -173,12 +356,21 @@ export default function SisChromeExtractorPanel({ facilityId, onSyncCommitted })
       }
       if (event.data?.type === 'ASC_SIS_EXTENSION_PAYLOAD' && event.data.payload) {
         setExtensionOnline(true);
-        ingestPayload(event.data.payload);
+        const incomingScopes = event.data.payload?.requestedScopes;
+        if (incomingScopes && typeof incomingScopes === 'object') {
+          setRequestedScopes((prev) => ({ ...prev, ...incomingScopes }));
+          ingestPayload(event.data.payload, { ...requestedScopesRef.current, ...incomingScopes });
+        } else {
+          ingestPayload(event.data.payload);
+        }
       }
     };
 
     window.addEventListener('message', handleMessage);
-    window.postMessage({ type: 'ASC_SIS_EXTENSION_PING' }, window.location.origin);
+    window.postMessage(
+      { type: 'ASC_SIS_EXTENSION_PING', requestedScopes: requestedScopesRef.current },
+      window.location.origin
+    );
     return () => window.removeEventListener('message', handleMessage);
   }, [loadExistingFacilityContext, ingestPayload]);
 
@@ -279,15 +471,31 @@ export default function SisChromeExtractorPanel({ facilityId, onSyncCommitted })
         preferenceCardService
       });
       setCommitReceipt(receipt);
-      try {
-        window.sessionStorage.removeItem(STAGED_STORAGE_KEY);
-      } catch {
-        // ignore
+      if (receipt.errors?.length > 0) {
+        const hasRlsErr = receipt.errors.some(isRlsPermissionMessage);
+        setPanelError(
+          hasRlsErr
+            ? 'Permission denied (RLS 42501): Syncing billing/payment or case updates requires an administrator or billing role for this facility.'
+            : `Some staged rows encountered sync errors: ${receipt.errors.join(' | ')}`
+        );
+      } else {
+        try {
+          window.sessionStorage.removeItem(STAGED_STORAGE_KEY);
+        } catch {
+          // ignore
+        }
       }
-      await loadExistingFacilityContext();
-      onSyncCommitted?.(receipt);
+      if (receipt.inserted > 0 || receipt.updated > 0) {
+        await loadExistingFacilityContext();
+        onSyncCommitted?.(receipt);
+      }
     } catch (err) {
-      setPanelError(err?.message || 'Commit failed while syncing to Supabase.');
+      const msg = err?.message || 'Commit failed while syncing to Supabase.';
+      setPanelError(
+        err?.code === '42501' || isRlsPermissionMessage(msg)
+          ? 'Permission denied (RLS 42501): Syncing billing/payment or case updates requires an administrator or billing role for this facility.'
+          : msg
+      );
     } finally {
       setIsCommitting(false);
     }
@@ -340,10 +548,19 @@ export default function SisChromeExtractorPanel({ facilityId, onSyncCommitted })
           <button
             type="button"
             className="sis-btn-secondary"
-            onClick={() => window.postMessage({ type: 'ASC_SIS_EXTENSION_PING' }, window.location.origin)}
+            onClick={() => window.postMessage({ type: 'ASC_SIS_EXTENSION_PING', requestedScopes }, window.location.origin)}
           >
             <RefreshCw size={14} />
             <span>Ping Extension</span>
+          </button>
+          <button
+            type="button"
+            className="sis-btn-secondary"
+            onClick={() => window.postMessage({ type: 'ASC_SIS_REQUEST_EXTRACTION', requestedScopes }, window.location.origin)}
+            title="Send active scope filter to the Chrome Extension for live SIS extraction"
+          >
+            <Globe size={14} />
+            <span>Trigger Live Scan</span>
           </button>
           <button
             type="button"
@@ -361,6 +578,48 @@ export default function SisChromeExtractorPanel({ facilityId, onSyncCommitted })
           >
             <span>Preview Diff Format (Dry-Run)</span>
           </button>
+        </div>
+      </div>
+
+      {/* SIS Extraction & Billing/Payment Scopes */}
+      <div className="sce-card">
+        <h4 className="sce-card-title">
+          <SlidersHorizontal size={15} className="text-teal" />
+          <span>Extraction Scopes &amp; SIS Billing / Payment Trackers</span>
+        </h4>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px 18px', alignItems: 'center', fontSize: '0.8rem' }}>
+          {[
+            { key: 'cases', label: 'Surgical Cases' },
+            { key: 'blocks', label: 'OR Block Schedules' },
+            { key: 'preferenceCards', label: 'Preference Cards' },
+            { key: 'billingAndClearance', label: 'All Billing & Clearance Trackers' }
+          ].map((scope) => (
+            <label key={scope.key} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: 600, color: 'var(--text-primary, #0f172a)', cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={Boolean(requestedScopes[scope.key])}
+                onChange={() => handleToggleScope(scope.key)}
+              />
+              <span>{scope.label}</span>
+            </label>
+          ))}
+        </div>
+        <div style={{ marginTop: '10px', paddingTop: '10px', borderTop: '1px solid var(--border-color, #e2e8f0)', display: 'flex', flexWrap: 'wrap', gap: '8px 16px', alignItems: 'center', fontSize: '0.78rem' }}>
+          <span style={{ fontWeight: 700, color: '#475569', textTransform: 'uppercase', fontSize: '0.7rem', letterSpacing: '0.04em' }}>
+            Billing Trackers:
+          </span>
+          {BILLING_SUB_SCOPES.map((sub) => (
+            <label key={sub.key} style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', color: 'var(--text-secondary, #334155)', cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={Boolean(requestedScopes[sub.key])}
+                onChange={() => handleToggleScope(sub.key)}
+              />
+              <TermTooltip term={sub.label} definition={sub.tip}>
+                <span>{sub.label}</span>
+              </TermTooltip>
+            </label>
+          ))}
         </div>
       </div>
 
@@ -411,15 +670,64 @@ export default function SisChromeExtractorPanel({ facilityId, onSyncCommitted })
         <div className="sce-card">
           <h4 className="sce-card-title">
             <ShieldCheck size={15} className="text-emerald" />
-            <span>Companion Chrome Extension Setup (30s)</span>
+            <span>Companion Chrome Extensions (Live Bridge &amp; v6.5 Desktop Hotfix)</span>
           </h4>
           <ol className="sce-setup-steps">
-            <li>Open <span className="sce-code-path">chrome://extensions</span> and turn on <strong>Developer mode</strong>.</li>
-            <li>Click <strong>Load unpacked</strong> and choose <span className="sce-code-path">chrome-extension/</span>.</li>
-            <li>Open your <strong>SIS Complete</strong> Schedule Grid / Block Schedule / Trackers tab and click <strong>1. Scan Open SIS Tab → 2. Send to ASC Staging Preview</strong>.</li>
+            <li>For one-click localhost live push, load <span className="sce-code-path">chrome-extension/</span> via <span className="sce-code-path">chrome://extensions</span> (Developer mode).</li>
+            <li>Using your existing <strong>ASCANALYST v6.5 Desktop Hotfix</strong> (<span className="sce-code-path">ASCANALYST-SIS-Unified-Extractor-v6.5-Desktop-Hotfix</span>)? Export a Case Ledger CSV, <span className="sce-code-path">6.0-batch</span> JSON, or <span className="sce-code-path">.encrypted.json</span> bundle and drop/upload it here.</li>
+            <li>Every extracted case, billing status, insurance payment, and patient balance stages read-only for approval before updating Supabase.</li>
           </ol>
         </div>
       </div>
+
+      {pendingEncryptedEnvelope && (
+        <form
+          onSubmit={handleDecryptEnvelope}
+          style={{
+            marginBottom: '12px',
+            padding: '12px 14px',
+            borderRadius: '10px',
+            border: '1px solid #0284c7',
+            background: 'rgba(2, 132, 199, 0.08)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '10px',
+            flexWrap: 'wrap'
+          }}
+        >
+          <Lock size={16} style={{ color: '#0284c7' }} />
+          <div style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+            Encrypted v6.5 Bundle Detected (`ASCANALYST_ENCRYPTED_V1` · PBKDF2-SHA256):
+          </div>
+          <input
+            type="password"
+            value={decryptPassphrase}
+            onChange={(e) => setDecryptPassphrase(e.target.value)}
+            placeholder="Enter export passphrase (min 16 chars)..."
+            minLength={16}
+            required
+            style={{
+              flex: '1 1 240px',
+              padding: '6px 10px',
+              borderRadius: '6px',
+              border: '1px solid var(--border-color)',
+              background: 'var(--bg-card)',
+              color: 'var(--text-primary)',
+              fontSize: '0.82rem'
+            }}
+          />
+          <button type="submit" className="sis-btn-primary" disabled={isDecrypting || decryptPassphrase.length < 16}>
+            {isDecrypting ? 'Decrypting...' : 'Decrypt & Stage Batch'}
+          </button>
+          <button
+            type="button"
+            className="sis-btn-secondary"
+            onClick={() => { setPendingEncryptedEnvelope(null); setDecryptPassphrase(''); }}
+          >
+            Cancel
+          </button>
+        </form>
+      )}
 
       {panelError && (
         <div className="sis-banner sis-banner-error">
@@ -446,8 +754,55 @@ export default function SisChromeExtractorPanel({ facilityId, onSyncCommitted })
       )}
 
       {/* Bidirectional Case-Log Alignment Scorecard & Staging Diff */}
-      {stagedDiff && (
+      {stagedDiff && (() => {
+        const pg = payloadMeta.pagination;
+        const hasMorePages = Boolean(
+          pg?.hasNextPage ||
+          (pg?.currentPage && pg?.totalPages && Number(pg.currentPage) < Number(pg.totalPages))
+        );
+        return (
         <>
+          {(payloadMeta.detectedTracker || pg) && (
+            <div className="sce-alignment-bar">
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
+                {payloadMeta.detectedTracker && (
+                  <span className="sce-badge-status sce-status-MISSING_IN_ASC">
+                    <TermTooltip
+                      term="Detected SIS Tracker"
+                      definition="SIS Complete view or billing tracker automatically identified from DOM headers and URL context."
+                    >
+                      Tracker: {String(payloadMeta.detectedTracker).replace(/_/g, ' ')}
+                    </TermTooltip>
+                  </span>
+                )}
+                {pg && (
+                  <span className="sce-badge-status sce-status-UPDATE">
+                    {pg.currentPage && pg.totalPages
+                      ? `Page ${pg.currentPage} of ${pg.totalPages}`
+                      : (pg.summary || `Page ${pg.currentPage || 1}`)}
+                    {pg.totalRecords != null ? ` (${pg.totalRecords} total records)` : ''}
+                  </span>
+                )}
+              </div>
+              {payloadMeta.capturedAt && (
+                <span style={{ fontSize: '0.74rem', color: '#64748b' }}>
+                  Captured: {new Date(payloadMeta.capturedAt).toLocaleString()}
+                </span>
+              )}
+            </div>
+          )}
+
+          {hasMorePages && (
+            <div className="sis-banner" style={{ background: '#fffbeb', border: '1px solid #fcd34d', color: '#92400e', borderRadius: '8px', padding: '10px 14px' }}>
+              <div className="sis-banner-content" style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.82rem', fontWeight: 600 }}>
+                <AlertTriangle size={16} />
+                <span>
+                  More pages exist in SIS Complete ({pg?.currentPage && pg?.totalPages ? `Page ${pg.currentPage} of ${pg.totalPages}` : 'Next page available'}). Navigate to the remaining page(s) in SIS and re-scan so no cases or billing rows are missed.
+                </span>
+              </div>
+            </div>
+          )}
+
           <div className="sce-diff-summary">
             <div className="sce-sum-box">
               <div className="sce-sum-val" style={{ color: '#0d9488' }}>{alignSum.alignedPct}%</div>
@@ -594,7 +949,24 @@ export default function SisChromeExtractorPanel({ facilityId, onSyncCommitted })
                       ? `${r.orRoom || '—'} • ${r.surgeonName || '—'} • ${r.date || '—'}${r.durationMinutes ? ` (${r.durationMinutes}m)` : ''}`
                       : activeDatasetTab === SIS_DATASETS.PREFERENCE_CARDS
                         ? `${r.surgeonName} • CPT ${r.cptCode || '—'} • ${r.stagingBehavior} ($${r.unitCost})`
-                        : `Auth: ${r.priorAuthStatus} • Reimb $${r.expectedReimbursement} • Supplies $${r.suppliesCost}`;
+                        : `Auth: ${r.priorAuthStatus || '—'} • Reimb ${formatStagingMoney(r.expectedReimbursement) || '$0'} • Supplies ${formatStagingMoney(r.suppliesCost) || '$0'}`;
+
+                  const migration174Badges = (activeDatasetTab === SIS_DATASETS.CASES || activeDatasetTab === SIS_DATASETS.BILLING)
+                    ? [
+                        r.claimStatus ? { label: 'Claim', val: r.claimStatus, tip: 'Claim Lifecycle Status (Migration 174)' } : null,
+                        r.paymentStatus ? { label: 'Pay', val: r.paymentStatus, tip: 'Payment Settlement Status (Migration 174)' } : null,
+                        r.billedAmount != null ? { label: 'Billed', val: formatStagingMoney(r.billedAmount) } : null,
+                        r.insurancePaid != null ? { label: 'Ins Paid', val: formatStagingMoney(r.insurancePaid) } : null,
+                        r.insurancePending != null ? { label: 'Ins Pend', val: formatStagingMoney(r.insurancePending), tip: 'Pending Insurance Receivable' } : null,
+                        r.patientPaid != null ? { label: 'Pat Paid', val: formatStagingMoney(r.patientPaid) } : null,
+                        r.patientBalance != null ? { label: 'Pat Bal', val: formatStagingMoney(r.patientBalance), tip: 'Patient Responsibility Balance' } : null,
+                        r.remittanceDate ? { label: 'Remit', val: r.remittanceDate, tip: 'ERA 835 Remittance Date' } : null,
+                        Array.isArray(r.carcCodes) && r.carcCodes.length > 0 ? { label: 'CARC', val: r.carcCodes.join(', '), tip: 'Claim Adjustment Reason Codes' } : null,
+                        r.statementDate ? { label: 'Stmt', val: r.statementDate } : null,
+                        r.hpCleared != null ? { label: 'H&P', val: r.hpCleared ? 'Cleared' : 'Pending' } : null,
+                        r.labsCleared != null ? { label: 'Labs', val: r.labsCleared ? 'Cleared' : 'Pending' } : null
+                      ].filter(Boolean)
+                    : [];
 
                   return (
                     <tr key={row.stagingId}>
@@ -613,15 +985,43 @@ export default function SisChromeExtractorPanel({ facilityId, onSyncCommitted })
                         </span>
                       </td>
                       <td style={{ fontWeight: 600 }}>{title}</td>
-                      <td>{meta}</td>
+                      <td>
+                        <div>{meta}</div>
+                        {migration174Badges.length > 0 && (
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginTop: '5px' }}>
+                            {migration174Badges.map((b, bIdx) => (
+                              <span
+                                key={bIdx}
+                                style={{
+                                  fontSize: '0.68rem',
+                                  padding: '1px 6px',
+                                  borderRadius: '4px',
+                                  background: '#f1f5f9',
+                                  color: '#334155',
+                                  border: '1px solid #cbd5e1',
+                                  fontWeight: 600
+                                }}
+                              >
+                                {b.tip ? (
+                                  <TermTooltip term={b.label} definition={b.tip}>
+                                    <span>{b.label}: {b.val}</span>
+                                  </TermTooltip>
+                                ) : (
+                                  <span>{b.label}: {b.val}</span>
+                                )}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </td>
                       <td>
                         {row.diffs && row.diffs.length > 0 ? (
                           row.diffs.map((d, idx) => (
                             <span key={idx} className="sce-diff-chip">
                               <strong>{d.field}:</strong>
-                              <span className="sce-diff-old">{d.oldVal}</span>
+                              <span className="sce-diff-old">{formatDiffDisplayValue(d.field, d.oldVal)}</span>
                               <span>→</span>
-                              <span className="sce-diff-new">{d.newVal}</span>
+                              <span className="sce-diff-new">{formatDiffDisplayValue(d.field, d.newVal)}</span>
                             </span>
                           ))
                         ) : (
@@ -648,7 +1048,8 @@ export default function SisChromeExtractorPanel({ facilityId, onSyncCommitted })
             </table>
           </div>
         </>
-      )}
+        );
+      })()}
     </div>
   );
 }

@@ -15,12 +15,59 @@ function showStatus(msg, tone = 'ok') {
   statusBox.hidden = false;
 }
 
+const BILLING_SUB_SCOPE_IDS = [
+  'chk-insurance-billing',
+  'chk-remittance',
+  'chk-patient-statements',
+  'chk-balance-reconciliation',
+  'chk-clearance'
+];
+
+const chkBilling = document.getElementById('chk-billing');
+if (chkBilling) {
+  chkBilling.addEventListener('change', () => {
+    BILLING_SUB_SCOPE_IDS.forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.checked = chkBilling.checked;
+    });
+  });
+}
+
+BILLING_SUB_SCOPE_IDS.forEach((id) => {
+  const el = document.getElementById(id);
+  if (!el || !chkBilling) return;
+  el.addEventListener('change', () => {
+    const subStates = BILLING_SUB_SCOPE_IDS.map((subId) => Boolean(document.getElementById(subId)?.checked));
+    const anyChecked = subStates.some(Boolean);
+    const allChecked = subStates.every(Boolean);
+    chkBilling.checked = allChecked;
+    chkBilling.indeterminate = anyChecked && !allChecked;
+  });
+});
+
 function getSelectedScopes() {
+  const insuranceBilling = Boolean(document.getElementById('chk-insurance-billing')?.checked);
+  const remittancePosting = Boolean(document.getElementById('chk-remittance')?.checked);
+  const patientStatements = Boolean(document.getElementById('chk-patient-statements')?.checked);
+  const balanceReconciliation = Boolean(document.getElementById('chk-balance-reconciliation')?.checked);
+  const financialClearance = Boolean(document.getElementById('chk-clearance')?.checked);
+  const billingMaster = Boolean(document.getElementById('chk-billing')?.checked);
+
   return {
-    blocks: document.getElementById('chk-blocks').checked,
-    cases: document.getElementById('chk-cases').checked,
-    preferenceCards: document.getElementById('chk-prefs').checked,
-    billingAndClearance: document.getElementById('chk-billing').checked
+    blocks: Boolean(document.getElementById('chk-blocks')?.checked),
+    cases: Boolean(document.getElementById('chk-cases')?.checked),
+    preferenceCards: Boolean(document.getElementById('chk-prefs')?.checked),
+    billingAndClearance: billingMaster
+      || insuranceBilling
+      || remittancePosting
+      || patientStatements
+      || balanceReconciliation
+      || financialClearance,
+    insuranceBilling,
+    remittancePosting,
+    patientStatements,
+    balanceReconciliation,
+    financialClearance
   };
 }
 
@@ -77,7 +124,11 @@ btnScan.addEventListener('click', async () => {
       buildStatNode(result.rawTablesCount, 'Tables / Grids Found'),
       buildStatNode(result.totalRowsDetected, 'Total Rows Captured')
     );
-    summarySource.textContent = `Source: ${result.pageTitle || result.sourceUrl}`;
+    const trackerLabel = result.detectedTracker ? ` · Tracker: ${result.detectedTracker}` : '';
+    const pageLabel = result.pagination?.currentPage && result.pagination?.totalPages
+      ? ` · Page ${result.pagination.currentPage}/${result.pagination.totalPages}`
+      : '';
+    summarySource.textContent = `Source: ${result.pageTitle || result.sourceUrl}${trackerLabel}${pageLabel}`;
     summaryBox.hidden = false;
 
     const enableActions = result.totalRowsDetected > 0;

@@ -162,11 +162,207 @@ const isCompletedOrBilledCase = (surgery) => {
   return status === 'completed' || status === 'billed' || status === 'closed';
 };
 
-const isPaidCase = (surgery) => {
-  if (!surgery) return false;
-  const payStatus = String(surgery.payment_status || '').trim().toLowerCase();
-  return Boolean(surgery.paid_at || surgery.remittance_date || surgery.is_paid || payStatus === 'paid');
+const parseCarcCodesList = (raw) => {
+  if (Array.isArray(raw)) {
+    return raw.map((c) => String(c || '').trim()).filter(Boolean);
+  }
+  if (typeof raw === 'string') {
+    return raw.split(/[,;|]+/).map((c) => c.trim()).filter(Boolean);
+  }
+  return [];
 };
+
+const hasFiniteNumberField = (val) => (
+  val !== undefined && val !== null && val !== '' && Number.isFinite(Number(val))
+);
+
+/**
+ * Returns canonical billing, insurance payment, patient payment, and pending AR breakdown
+ * for a surgical case without fabricating 835 remittances when columns are absent.
+ */
+export function getCaseBillingPaymentBreakdown(surgery) {
+  if (!surgery || isProbonoCase(surgery)) {
+    const isProBono = Boolean(surgery && isProbonoCase(surgery));
+    return {
+      grossCharge: 0,
+      billedAmount: 0,
+      writeOff: 0,
+      expectedNet: 0,
+      insurancePaid: 0,
+      insurancePending: 0,
+      patientPaid: 0,
+      patientBalance: 0,
+      patientPending: 0,
+      totalCollected: 0,
+      totalPending: 0,
+      claimStatus: isProBono ? 'PRO_BONO' : 'NONE',
+      paymentStatus: isProBono ? 'PRO_BONO' : 'NONE',
+      isPaid: false,
+      isPartial: false,
+      isDenied: false,
+      isSelfPayOrCosmetic: false,
+      hasRealPaymentData: false,
+      has835Feed: false,
+      remittanceDate: null,
+      paidAt: null,
+      statementDate: null,
+      carcCodes: [],
+      hpCleared: Boolean(surgery?.hp_cleared),
+      labsCleared: Boolean(surgery?.labs_cleared)
+    };
+  }
+
+  const grossCharge = getCaseGrossCharge(surgery);
+  const billedAmount = round2(toNum(surgery.billed_amount) > 0 ? toNum(surgery.billed_amount) : grossCharge);
+  const writeOff = getCaseWriteOff(surgery);
+  const expectedNet = getCaseNetRevenue(surgery);
+  const pm = String(surgery.payment_model || '').trim().toLowerCase();
+  const isSelfPayOrCosmetic = pm.includes('self') || pm.includes('cosmetic');
+  const payStatusRaw = String(surgery.payment_status || '').trim().toLowerCase();
+  const claimStatusRaw = String(surgery.claim_status || '').trim().toUpperCase().replace(/\s+/g, '_');
+  const isDenied = Boolean(surgery.is_denied === true || claimStatusRaw === 'DENIED' || payStatusRaw === 'denied');
+  const isPartialExplicit = payStatusRaw === 'partial' || payStatusRaw === 'partially_paid' || claimStatusRaw === 'PARTIALLY_PAID';
+
+  const hasExplicitInsPaid = hasFiniteNumberField(surgery.insurance_paid);
+  const hasExplicitPatPaid = hasFiniteNumberField(surgery.patient_paid);
+  const hasExplicitPatBal = hasFiniteNumberField(surgery.patient_balance);
+  const hasExplicitInsPend = hasFiniteNumberField(surgery.insurance_pending);
+  const hasAnyExplicitSplit = hasExplicitInsPaid || hasExplicitPatPaid || hasExplicitPatBal || hasExplicitInsPend;
+
+  const legacyPaidSignal = Boolean(
+    !isDenied &&
+    !isPartialExplicit &&
+    (
+      surgery.paid_at ||
+      surgery.remittance_date ||
+      surgery.is_paid === true ||
+      payStatusRaw === 'paid' ||
+      payStatusRaw === 'paid_in_full' ||
+      payStatusRaw === 'settled' ||
+      claimStatusRaw === 'PAID' ||
+      claimStatusRaw === 'CLOSED_BALANCED'
+    )
+  );
+
+  const patientPaid = round2(
+    hasExplicitPatPaid
+      ? Math.max(0, toNum(surgery.patient_paid))
+      : (isSelfPayOrCosmetic && legacyPaidSignal && !hasAnyExplicitSplit ? expectedNet : 0)
+  );
+
+  const insurancePaid = round2(
+    hasExplicitInsPaid
+      ? Math.max(0, toNum(surgery.insurance_paid))
+      : (!isSelfPayOrCosmetic && legacyPaidSignal ? Math.max(0, expectedNet - patientPaid) : 0)
+  );
+
+  const hasPaidOrCollectedSignal = legacyPaidSignal || insurancePaid > 0 || patientPaid > 0;
+  const patientBalance = round2(
+    hasExplicitPatBal && (toNum(surgery.patient_balance) > 0 || !isSelfPayOrCosmetic || hasPaidOrCollectedSignal)
+      ? Math.max(0, toNum(surgery.patient_balance))
+      : (isSelfPayOrCosmetic ? Math.max(0, expectedNet - patientPaid) : 0)
+  );
+
+  const insurancePending = round2(
+    hasExplicitInsPend && (toNum(surgery.insurance_pending) > 0 || isSelfPayOrCosmetic || hasPaidOrCollectedSignal)
+      ? Math.max(0, toNum(surgery.insurance_pending))
+      : (isSelfPayOrCosmetic ? 0 : Math.max(0, expectedNet - insurancePaid - patientPaid - patientBalance))
+  );
+
+  const totalCollected = round2(insurancePaid + patientPaid);
+  const totalPending = round2(insurancePending + patientBalance);
+
+  const isPaid = Boolean(
+    !isDenied &&
+    !isPartialExplicit &&
+    (
+      payStatusRaw === 'paid' ||
+      payStatusRaw === 'paid_in_full' ||
+      payStatusRaw === 'settled' ||
+      claimStatusRaw === 'PAID' ||
+      claimStatusRaw === 'CLOSED_BALANCED' ||
+      (totalPending <= 0.01 && totalCollected > 0) ||
+      (surgery.is_paid === true && totalPending <= 0.01)
+    )
+  );
+  const isPartial = Boolean(!isDenied && !isPaid && (isPartialExplicit || (totalCollected > 0 && totalPending > 0.01)));
+
+  const hasRealPaymentData = Boolean(
+    surgery.paid_at ||
+    surgery.remittance_date ||
+    surgery.is_paid ||
+    surgery.payment_status ||
+    surgery.claim_status ||
+    toNum(surgery.insurance_paid) > 0 ||
+    toNum(surgery.patient_paid) > 0 ||
+    toNum(surgery.patient_balance) > 0
+  );
+  const has835Feed = Boolean(surgery.remittance_date || surgery.carc_codes || toNum(surgery.insurance_paid) > 0);
+
+  let claimStatus = claimStatusRaw;
+  if (!claimStatus) {
+    if (isDenied) claimStatus = 'DENIED';
+    else if (isPaid) claimStatus = 'PAID';
+    else if (isPartial) claimStatus = 'PARTIALLY_PAID';
+    else if (String(surgery.status || '').trim().toLowerCase() === 'billed' || (isCompletedOrBilledCase(surgery) && (Boolean(surgery.statement_date) || toNum(surgery.billed_amount) > 0))) {
+      claimStatus = 'BILLED';
+    } else if (isCompletedOrBilledCase(surgery)) {
+      const cpts = getCaseCptCodes(surgery);
+      const payerMeta = resolveCasePayerMeta(surgery);
+      const hasScrubIssues = cpts.length === 0 || expectedNet <= 0 || !payerMeta.hasExplicitPayer;
+      claimStatus = hasScrubIssues ? 'ON_HOLD' : 'READY_TO_BILL';
+    } else {
+      claimStatus = 'SCHEDULED';
+    }
+  }
+
+  let paymentStatus = payStatusRaw ? payStatusRaw.toUpperCase() : '';
+  if (!paymentStatus) {
+    if (isDenied) paymentStatus = 'DENIED';
+    else if (isPaid) paymentStatus = 'PAID';
+    else if (isPartial) paymentStatus = 'PARTIAL';
+    else if (isSelfPayOrCosmetic && patientBalance > 0) paymentStatus = 'PENDING_PATIENT';
+    else if (insurancePending > 0) paymentStatus = 'PENDING_INSURANCE';
+    else if (patientBalance > 0) paymentStatus = 'PENDING_PATIENT';
+    else paymentStatus = 'UNPAID';
+  }
+
+  return {
+    grossCharge,
+    billedAmount,
+    writeOff,
+    expectedNet,
+    insurancePaid,
+    insurancePending,
+    patientPaid,
+    patientBalance,
+    patientPending: patientBalance,
+    totalCollected,
+    totalPending,
+    claimStatus,
+    paymentStatus,
+    isPaid,
+    isPartial,
+    isDenied,
+    isSelfPayOrCosmetic,
+    hasRealPaymentData,
+    has835Feed,
+    remittanceDate: surgery.remittance_date || null,
+    paidAt: surgery.paid_at || null,
+    statementDate: surgery.statement_date || null,
+    carcCodes: parseCarcCodesList(surgery.carc_codes),
+    hpCleared: surgery.hp_cleared ?? null,
+    labsCleared: surgery.labs_cleared ?? null
+  };
+}
+
+/**
+ * Returns true only when a case is fully settled (not partial, denied, or pro-bono).
+ */
+export function isPaidCase(surgery) {
+  if (!surgery || isProbonoCase(surgery)) return false;
+  return getCaseBillingPaymentBreakdown(surgery).isPaid;
+}
 
 const extractTrayCost = (surgery) => {
   const direct = toNum(surgery?.tray_cost);
@@ -259,8 +455,10 @@ export function getCaseGrossCharge(surgery) {
     surgery.billed_charges ??
     surgery.billed_amount
   );
-  if (gross > 0) return round2(gross);
-  return round2(Math.max(0, toNum(surgery.revenue) + toNum(surgery.write_off ?? surgery.writeOff)));
+  // Gross can never be smaller than collected revenue + contractual write-off;
+  // some feeds store the net expected reimbursement in expected_reimbursement.
+  const derived = Math.max(0, toNum(surgery.revenue) + toNum(surgery.write_off ?? surgery.writeOff));
+  return round2(Math.max(gross > 0 ? gross : 0, derived));
 }
 
 /**
@@ -531,7 +729,7 @@ const resolveCasePayerMeta = (surgery, payers = []) => {
     : null;
 
   const rawJoined = surgery?.payers;
-  const rawName = String(
+  let rawName = String(
     matchedById?.trade_name ||
     matchedById?.name ||
     matchedById?.legal_name ||
@@ -546,6 +744,10 @@ const resolveCasePayerMeta = (surgery, payers = []) => {
     surgery?.patients?.insurance ||
     ''
   ).trim();
+
+  // SIS imports sometimes put the patient's name in the insurance field; never show it as the payer.
+  const patientName = String(surgery?.patients?.name || surgery?.patient_name || '').trim().toLowerCase();
+  if (rawName && patientName && rawName.toLowerCase() === patientName) rawName = '';
 
   const matchedByName = !matchedById && rawName
     ? payersArr.find((p) => {
@@ -764,7 +966,8 @@ const groupCasesByPayer = (surgeries = [], payers = [], cptMap = new Map()) => {
       g.deniedDollars += gross;
     }
 
-    addCaseToArBuckets(g.ar, s, net);
+    const billing = getCaseBillingPaymentBreakdown(s);
+    addCaseToArBuckets(g.ar, s, billing.totalPending);
   });
 
   return Array.from(groups.values());
@@ -799,6 +1002,7 @@ const aggregateCasesByCpt = (surgeries = [], cptCodes = [], surgeonsList = [], p
     const surgeonName = resolveSurgeonName(s, surgeonsList);
     const payerMeta = resolveCasePayerMeta(s, payers);
     const isClean = isCaseCleanComplete(s, payerMeta, cpts);
+    const billing = getCaseBillingPaymentBreakdown(s);
     const paidDays = (s.paid_at || s.remittance_date)
       ? calculateDaysToPay(s.date, s.paid_at || s.remittance_date)
       : null;
@@ -866,7 +1070,7 @@ const aggregateCasesByCpt = (surgeries = [], cptCodes = [], surgeonsList = [], p
       b.turnoverTotal += turnover;
       b.durations.push(wActualDur);
       if (paidDays !== null) b.paidDaysList.push(paidDays);
-      addCaseToArBuckets(b.ar, s, wNet);
+      addCaseToArBuckets(b.ar, s, billing.totalPending * w);
 
       const expectedRef = b.contractRateRef > 0 ? b.contractRateRef : b.medicareAscBaseRate;
       if (expectedRef > 0 && !isProbonoCase(s) && (expectedRef - wNet) > 1) {
@@ -1980,7 +2184,15 @@ const buildCaseLedgerRows = (s, profile, facilityId) => {
   }
   if (profile.netRevenue > 0) {
     pushRow(LEDGER_ENTRY_TYPES.EXPECTED_ALLOWABLE, profile.netRevenue, `Expected net reimbursement (${profile.payer})`, 'LiveCaseLog');
-    if (isPaidCase(s)) {
+    const insPaid = profile.billing?.insurancePaid || 0;
+    const patPaid = profile.billing?.patientPaid || 0;
+    if (insPaid > 0) {
+      pushRow(LEDGER_ENTRY_TYPES.PAYER_PAYMENT, insPaid, `Posted payer payment (${profile.payer})`, 'LiveCaseLog');
+    }
+    if (patPaid > 0) {
+      pushRow(LEDGER_ENTRY_TYPES.PATIENT_PAYMENT, patPaid, `Posted patient payment (${profile.patient})`, 'LiveCaseLog');
+    }
+    if (insPaid === 0 && patPaid === 0 && isPaidCase(s)) {
       pushRow(LEDGER_ENTRY_TYPES.PAYER_PAYMENT, profile.netRevenue, `Posted payment (${profile.payer})`, 'LiveCaseLog');
     }
   }
@@ -2032,6 +2244,13 @@ export function buildLiveCaseLedgerAndMargins(
         totalGrossCharges: 0,
         totalWriteOffs: 0,
         totalNetRevenue: 0,
+        totalNetCollections: 0,
+        totalActualCollected: 0,
+        totalPendingAr: 0,
+        totalInsurancePaid: 0,
+        totalInsurancePending: 0,
+        totalPatientPaid: 0,
+        totalPatientBalance: 0,
         totalDirectCosts: 0,
         totalRoomCosts: 0,
         totalLoadedCosts: 0,
@@ -2057,6 +2276,13 @@ export function buildLiveCaseLedgerAndMargins(
   let totalGrossCharges = 0;
   let totalWriteOffs = 0;
   let totalNetRevenue = 0;
+  let totalNetCollections = 0;
+  let totalActualCollected = 0;
+  let totalPendingAr = 0;
+  let totalInsurancePaid = 0;
+  let totalInsurancePending = 0;
+  let totalPatientPaid = 0;
+  let totalPatientBalance = 0;
   let totalDirectCosts = 0;
   let totalRoomCosts = 0;
   let totalOrMinutes = 0;
@@ -2069,9 +2295,11 @@ export function buildLiveCaseLedgerAndMargins(
     const payerMeta = resolveCasePayerMeta(s);
     const surgeonName = resolveSurgeonName(s);
     const orRoom = normalizeOrRoomLabel(s.or_room || s.or || s.operating_rooms);
-    const grossCharge = getCaseGrossCharge(s);
-    const writeOff = getCaseWriteOff(s);
-    const netRevenue = getCaseNetRevenue(s);
+    const billing = getCaseBillingPaymentBreakdown(s);
+    const grossCharge = billing.grossCharge;
+    const writeOff = billing.writeOff;
+    const netRevenue = billing.expectedNet;
+    const caseNetCollections = billing.hasRealPaymentData ? billing.totalCollected : netRevenue;
     const cost = getCaseCostComponents(s);
     const directCost = round2(cost.supplies + cost.implants + cost.medications + cost.tray + cost.labor);
     const totalLoadedCost = round2(directCost + cost.roomCost);
@@ -2106,6 +2334,7 @@ export function buildLiveCaseLedgerAndMargins(
       grossCharge,
       writeOff,
       netRevenue,
+      billing,
       cost,
       directCost
     };
@@ -2124,7 +2353,16 @@ export function buildLiveCaseLedgerAndMargins(
       grossBilledCharges: grossCharge,
       contractualAdjustments: writeOff,
       expectedContractAllowable: netRevenue,
-      totalNetCollections: netRevenue,
+      totalNetCollections: caseNetCollections,
+      actualCollectedAmount: billing.totalCollected,
+      pendingArBalance: billing.totalPending,
+      insurancePaid: billing.insurancePaid,
+      insurancePending: billing.insurancePending,
+      patientPaid: billing.patientPaid,
+      patientBalance: billing.patientBalance,
+      claimStatus: billing.claimStatus,
+      paymentStatus: billing.paymentStatus,
+      hasRealPaymentData: billing.hasRealPaymentData,
       totalDirectCaseCosts: directCost,
       totalLoadedCosts: totalLoadedCost,
       expectedContributionMargin,
@@ -2180,7 +2418,9 @@ export function buildLiveCaseLedgerAndMargins(
       calculationVersion: 'LIVE-1.0',
       grossBilledCharges: grossCharge,
       expectedContractAllowable: netRevenue,
-      totalNetCollections: netRevenue,
+      totalNetCollections: caseNetCollections,
+      actualCollectedAmount: billing.totalCollected,
+      pendingArBalance: billing.totalPending,
       totalDirectCosts: directCost,
       categoryCostBreakdown: categoryBreakdown,
       indirectOverhead: round2(indirectPerCase + cost.roomCost),
@@ -2245,6 +2485,13 @@ export function buildLiveCaseLedgerAndMargins(
     totalGrossCharges += grossCharge;
     totalWriteOffs += writeOff;
     totalNetRevenue += netRevenue;
+    totalNetCollections += caseNetCollections;
+    totalActualCollected += billing.totalCollected;
+    totalPendingAr += billing.totalPending;
+    totalInsurancePaid += billing.insurancePaid;
+    totalInsurancePending += billing.insurancePending;
+    totalPatientPaid += billing.patientPaid;
+    totalPatientBalance += billing.patientBalance;
     totalDirectCosts += directCost;
     totalRoomCosts += cost.roomCost;
     totalOrMinutes += orMinutes;
@@ -2307,6 +2554,13 @@ export function buildLiveCaseLedgerAndMargins(
       totalGrossCharges: round2(totalGrossCharges),
       totalWriteOffs: round2(totalWriteOffs),
       totalNetRevenue: round2(totalNetRevenue),
+      totalNetCollections: round2(totalNetCollections),
+      totalActualCollected: round2(totalActualCollected),
+      totalPendingAr: round2(totalPendingAr),
+      totalInsurancePaid: round2(totalInsurancePaid),
+      totalInsurancePending: round2(totalInsurancePending),
+      totalPatientPaid: round2(totalPatientPaid),
+      totalPatientBalance: round2(totalPatientBalance),
       totalDirectCosts: round2(totalDirectCosts),
       totalRoomCosts: round2(totalRoomCosts),
       totalLoadedCosts,
@@ -3381,8 +3635,9 @@ export function buildLiveRcmAndLeakage(
     const payerMeta = resolveCasePayerMeta(s);
     const surgeonName = resolveSurgeonName(s);
     const procName = cptMeta?.description || s.procedure_name || s.label || (primaryCpt !== 'GENERAL' ? `CPT ${primaryCpt}` : 'Surgical Procedure');
-    const gross = getCaseGrossCharge(s);
-    const netRev = getCaseNetRevenue(s);
+    const billing = getCaseBillingPaymentBreakdown(s);
+    const gross = billing.grossCharge;
+    const netRev = billing.expectedNet;
     const cost = getCaseCostComponents(s);
     const daysSinceDos = computeDosAgeDays(s.date, DEFAULT_REFERENCE_DATE) ?? 0;
 
@@ -3393,9 +3648,9 @@ export function buildLiveRcmAndLeakage(
     if (!isProbonoCase(s) && netRev <= 0) scrubIssues.push('Zero Reimbursement / Charge');
     if (!payerMeta.hasExplicitPayer && !isProbonoCase(s)) scrubIssues.push('Missing Primary Payer');
 
-    const claimStatus = isPaidCase(s)
-      ? 'PAID'
-      : (isCompleted ? (scrubIssues.length === 0 ? 'READY_TO_BILL' : 'ON_HOLD') : 'SCHEDULED');
+    const claimStatus = billing.claimStatus;
+    const has835FeedCase = Boolean(s.remittance_date || s.carc_codes || toNum(s.insurance_paid) > 0);
+    const hasRemittanceCase = Boolean(has835FeedCase || toNum(s.patient_paid) > 0 || s.paid_at);
 
     claims.push({
       id: `live-clm-${s.id ?? idx + 1}`,
@@ -3408,10 +3663,23 @@ export function buildLiveRcmAndLeakage(
       procedure_name: procName,
       dos: s.date || '',
       total_charges: gross,
+      billed_amount: billing.billedAmount,
       expected_reimbursement: netRev,
       claim_status: claimStatus,
+      payment_status: billing.paymentStatus,
+      insurance_paid: billing.insurancePaid,
+      insurance_pending: billing.insurancePending,
+      patient_paid: billing.patientPaid,
+      patient_balance: billing.patientBalance,
+      total_paid: billing.totalCollected,
+      outstanding_balance: billing.totalPending,
+      remittance_date: billing.remittanceDate,
+      paid_at: billing.paidAt,
+      carc_codes: billing.carcCodes,
+      hp_cleared: billing.hpCleared,
+      labs_cleared: billing.labsCleared,
       days_aged: daysSinceDos,
-      has835Feed: false,
+      has835Feed: has835FeedCase,
       scrubIssues
     });
 
@@ -3527,9 +3795,10 @@ export function buildLiveRcmAndLeakage(
       });
     }
 
-    // 6. DOS-Based AR Aging (completed unpaid cases)
-    if (isCompleted && !isPaidCase(s) && !isProbonoCase(s) && netRev > 0) {
-      addCaseToArBuckets(arBuckets, netRev, s.date, DEFAULT_REFERENCE_DATE);
+    // 6. DOS-Based AR Aging (completed cases with non-zero insurance/patient pending balance)
+    const outstandingBalance = round2(billing.insurancePending + billing.patientBalance);
+    if (isCompleted && !isPaidCase(s) && !isProbonoCase(s) && outstandingBalance > 0.01) {
+      addCaseToArBuckets(arBuckets, s, outstandingBalance);
       const bucket = daysSinceDos <= 30 ? '0-30' : (daysSinceDos <= 60 ? '31-60' : (daysSinceDos <= 90 ? '61-90' : '90+'));
       arAgingClaims.push({
         id: `ar-${s.id ?? idx + 1}`,
@@ -3540,27 +3809,48 @@ export function buildLiveRcmAndLeakage(
         dos: s.date || DEFAULT_REFERENCE_DATE,
         daysAged: daysSinceDos,
         agingBucket: bucket,
-        openBalance: netRev,
-        agingBasisNote: 'DOS-Based Estimate (No Lockbox Feed)'
+        openBalance: outstandingBalance,
+        insurancePending: billing.insurancePending,
+        patientBalance: billing.patientBalance,
+        totalPaid: billing.totalCollected,
+        hasRemittance: hasRemittanceCase,
+        agingBasisNote: hasRemittanceCase ? 'Remittance Synced' : 'DOS-Based Estimate (No Lockbox Feed)'
       });
     }
 
-    // 7. Self-Pay / Cosmetic patient balances
-    const pm = String(s.payment_model || '').toLowerCase();
-    if (pm.includes('self') || pm.includes('cosmetic')) {
+    // 7. Patient balances: Self-Pay/Cosmetic AND insured cases with patient balance or payment
+    if (!isProbonoCase(s) && (billing.isSelfPayOrCosmetic || billing.patientBalance > 0 || billing.patientPaid > 0)) {
+      const totalPatientLiability = round2(billing.patientPaid + billing.patientBalance);
+      const pbStatus = billing.patientBalance <= 0.01 && (billing.patientPaid > 0 || isPaidCase(s))
+        ? 'SETTLED'
+        : (billing.patientPaid > 0 && billing.patientBalance > 0.01 ? 'PARTIALLY_PAID' : 'OPEN_PATIENT_BALANCE');
+      const responsibilityType = billing.isSelfPayOrCosmetic
+        ? 'SELF_PAY'
+        : (toNum(patRec?.deductible_amount) > 0 ? 'DEDUCTIBLE' : (toNum(patRec?.copay_amount) > 0 ? 'COPAY' : 'COINSURANCE'));
       patientBalances.push({
         id: `pb-${s.id ?? idx + 1}`,
         patientName,
         surgeryId: s.id,
         dos: s.date || 'N/A',
+        statementDate: billing.statementDate || s.date || 'N/A',
         procedure: procName,
-        totalDue: netRev,
+        payerName: payerMeta.payerName,
+        isSelfPay: billing.isSelfPayOrCosmetic,
+        responsibilityType,
+        totalDue: totalPatientLiability,
+        patientPaid: billing.patientPaid,
+        patientBalance: billing.patientBalance,
         copayAmount: toNum(patRec?.copay_amount),
         deductibleAmount: toNum(patRec?.deductible_amount),
-        status: isPaidCase(s) ? 'SETTLED' : 'OPEN_PATIENT_BALANCE'
+        status: pbStatus
       });
     }
   });
+
+  Object.keys(arBuckets).forEach((k) => {
+    arBuckets[k] = round2(arBuckets[k]);
+  });
+  const any835Feed = claims.some((c) => c.has835Feed);
 
   return {
     opportunities,
@@ -3572,8 +3862,8 @@ export function buildLiveRcmAndLeakage(
     arAgingClaims,
     arBuckets,
     patientBalances,
-    has835Feed: false,
-    hasBankLockboxFeed: false,
+    has835Feed: any835Feed,
+    hasBankLockboxFeed: any835Feed,
     staffCount: Array.isArray(staffList) ? staffList.length : 0,
     contractsCount: Array.isArray(payerContracts) ? payerContracts.length : 0
   };
@@ -3648,12 +3938,26 @@ export function buildLiveRcmViewPayloads(
     underpayment_variance: u.varianceDollars
   }));
 
+  const mapClaimStatusToRcmStatus = (cs) => {
+    switch (cs) {
+      case 'PAID': return 'PAID';
+      case 'PARTIALLY_PAID': return 'PARTIALLY_PAID';
+      case 'DENIED': return 'DENIED';
+      case 'BILLED':
+      case 'SUBMITTED':
+      case 'IN_ADJUDICATION': return 'IN_ADJUDICATION';
+      case 'READY_TO_BILL': return 'READY_TO_TRANSMIT';
+      case 'ON_HOLD': return 'SCRUB_FAILED';
+      case 'SCHEDULED': return 'DRAFT';
+      default: return cs || 'DRAFT';
+    }
+  };
+
   const claimsModel = base.claims.map((cl, idx) => {
-    const rcmStatus = cl.claim_status === 'PAID'
-      ? 'PAID'
-      : (cl.claim_status === 'READY_TO_BILL' ? 'READY_FOR_SUBMISSION' : 'CODING_HOLD');
+    const rcmStatus = mapClaimStatusToRcmStatus(cl.claim_status);
     return {
       id: cl.id,
+      surgeryId: cl.surgery_id,
       patientControlNumber: cl.claim_number,
       patientName: cl.patient_name,
       patientMrn: `MRN-${cl.surgery_id ?? idx + 1}`,
@@ -3661,15 +3965,25 @@ export function buildLiveRcmViewPayloads(
       procedureName: cl.procedure_name,
       primaryPayerName: cl.payer_name,
       billingFormat: '837P_CMS1500',
+      claim_status: cl.claim_status,
+      payment_status: cl.payment_status,
       rcmStatus,
+      scrubStatus: cl.claim_status === 'READY_TO_BILL' ? 'SCRUB_PASSED' : (cl.claim_status === 'ON_HOLD' ? 'SCRUB_FAILED' : undefined),
       totalGrossCharge: cl.total_charges,
       totalAllowedAmount: cl.expected_reimbursement,
-      totalPaidAmount: cl.claim_status === 'PAID' ? cl.expected_reimbursement : 0,
+      totalPaidAmount: cl.total_paid,
+      insurancePaidAmount: cl.insurance_paid,
+      insurancePendingBalance: cl.insurance_pending,
+      patientPaidAmount: cl.patient_paid,
       totalContractualAdjustment: Math.max(0, round2(cl.total_charges - cl.expected_reimbursement)),
-      totalPatientBalance: 0,
-      outstandingArBalance: cl.claim_status === 'PAID' ? 0 : cl.expected_reimbursement,
+      totalPatientBalance: cl.patient_balance,
+      outstandingArBalance: cl.outstanding_balance,
+      has835Feed: cl.has835Feed,
+      remittanceDate: cl.remittance_date,
+      paidAt: cl.paid_at,
+      carcCodes: cl.carc_codes,
       clearinghouseClaimId: `LIVE-${cl.claim_number}`,
-      payerClaimControlNumber: 'N/A (No 835 Feed)',
+      payerClaimControlNumber: cl.has835Feed ? (cl.remittance_date ? `ERA-${cl.remittance_date}` : `ERA-${cl.claim_number}`) : 'N/A (No 835 Feed)',
       lines: [
         {
           id: `line-cm-${idx}`,
@@ -3678,7 +3992,8 @@ export function buildLiveRcmViewPayloads(
           procedureDescription: cl.procedure_name,
           revenueCode: '0360',
           billedCharge: cl.total_charges,
-          allowedAmount: cl.expected_reimbursement
+          allowedAmount: cl.expected_reimbursement,
+          paidAmount: cl.insurance_paid
         }
       ]
     };
@@ -3699,7 +4014,10 @@ export function buildLiveRcmViewPayloads(
       agingDaysDos: a.daysAged,
       agingDaysBill: a.daysAged,
       outstandingArBalance: a.openBalance,
-      rcmStatus: 'DOS_ESTIMATED_AR',
+      insurancePendingBalance: a.insurancePending,
+      patientBalance: a.patientBalance,
+      totalPaidAmount: a.totalPaid,
+      rcmStatus: a.hasRemittance ? 'REMITTANCE_SYNCED' : 'DOS_ESTIMATED_AR',
       daysUntouched: a.daysAged,
       touchCount: 0,
       priorityScore: a.daysAged > 60 ? 88 : (a.daysAged > 30 ? 74 : 55),
@@ -3713,12 +4031,14 @@ export function buildLiveRcmViewPayloads(
     claimNumber: `CLM-${pb.surgeryId ?? idx + 1}`,
     patientName: pb.patientName,
     guarantorName: pb.patientName,
-    responsibilityType: 'SELF_PAY',
-    status: pb.status === 'SETTLED' ? 'PAID_IN_FULL' : 'OPEN',
-    statementDate: pb.dos && pb.dos !== 'N/A' ? pb.dos : DEFAULT_REFERENCE_DATE,
+    responsibilityType: pb.responsibilityType || 'SELF_PAY',
+    status: pb.status === 'SETTLED' ? 'PAID_IN_FULL' : (pb.status === 'PARTIALLY_PAID' ? 'PARTIALLY_PAID' : 'OPEN'),
+    statementDate: pb.statementDate && pb.statementDate !== 'N/A' ? pb.statementDate : (pb.dos && pb.dos !== 'N/A' ? pb.dos : DEFAULT_REFERENCE_DATE),
     originalBalanceAmount: pb.totalDue,
     adjustmentsAmount: 0,
-    paidAmount: pb.status === 'SETTLED' ? pb.totalDue : 0,
+    paidAmount: pb.patientPaid,
+    currentBalanceAmount: pb.patientBalance,
+    patientBalance: pb.patientBalance,
     isPaymentPlan: false,
     notes: pb.procedure
   }));
@@ -3834,12 +4154,14 @@ export function buildLiveRcmViewPayloads(
     patient_name: pb.patientName,
     patient_mrn: `MRN-${idx + 1}`,
     claim_number: pb.claimNumber,
+    responsibility_type: pb.responsibilityType,
     balance_amount: pb.originalBalanceAmount,
     paid_amount: pb.paidAmount,
-    propensity_tier: pb.originalBalanceAmount > 1000 ? 'HIGH_PROPENSITY' : 'MODERATE_PROPENSITY',
+    remaining_balance: pb.currentBalanceAmount,
+    propensity_tier: pb.currentBalanceAmount > 1000 ? 'HIGH_PROPENSITY' : 'MODERATE_PROPENSITY',
     engagement_tier: 'DIGITAL_FIRST',
     recovery_action_tier: 'TIER_1_PRE_SERVICE_NUDGE',
-    status: pb.status === 'PAID_IN_FULL' ? 'SETTLED' : 'OPEN',
+    status: pb.status === 'PAID_IN_FULL' ? 'SETTLED' : (pb.status === 'PARTIALLY_PAID' ? 'PARTIAL' : 'OPEN'),
     p2p_probability: 75,
     dos: pb.statementDate
   }));
@@ -4544,6 +4866,8 @@ export function buildLiveOrAndBlockUtilization({
 
     let inBlockMinutes = rec.utilized_minutes;
     let outOfBlockMinutes = 0;
+    let inBlockCaseCount = hasConfiguredBlock ? rec.case_count : 0;
+    let outOfBlockCaseCount = hasConfiguredBlock ? 0 : rec.case_count;
 
     // Group surgeon's blocks by date (or 'UNTIMED' bucket when no dates exist) so overlapping sources union cleanly
     const surgeonBlocksByDate = new Map();
@@ -4567,12 +4891,25 @@ export function buildLiveOrAndBlockUtilization({
     if (hasConfiguredBlock) {
       let trackedInBlock = 0;
       let trackedOutOfBlock = 0;
-      const hasDatedOnlyBlocks = surgeonBlocks.every((b) => Boolean(b.date));
+      let trackedInBlockCases = 0;
+      let trackedOutOfBlockCases = 0;
+      // A block "applies" on a date when it is dated for that date, or recurs on that weekday.
+      // Only blocks with neither a date nor a weekday (flat legacy rows) apply to every day.
+      const isScopedBlock = (b) => Boolean(b.date) || typeof b.day_of_week === 'number';
+      const blockAppliesOnDate = (b, d) => {
+        if (b.date) return b.date === d;
+        if (typeof b.day_of_week === 'number') {
+          const dow = new Date(`${d}T00:00:00`).getDay();
+          return Number.isFinite(dow) && dow === b.day_of_week;
+        }
+        return true;
+      };
+      const hasDatedOnlyBlocks = surgeonBlocks.every(isScopedBlock);
 
       allSurgeonDates.forEach((d) => {
         const dayCases = rec.activeByDate.get(d) || [];
         const dayCancelled = rec.cancelledByDate.get(d) || [];
-        const dayBlocks = surgeonBlocks.filter((b) => (b.date ? b.date === d : true));
+        const dayBlocks = surgeonBlocks.filter((b) => blockAppliesOnDate(b, d));
         const dayHasBlock = hasDatedOnlyBlocks ? dayBlocks.length > 0 : true;
         const dayUtilized = round1(dayCases.reduce((sum, c) => sum + getCaseDurationMins(c), 0));
         const dayBooked = round1(dayCases.reduce((sum, c) => sum + getCaseScheduledMins(c), 0));
@@ -4585,6 +4922,7 @@ export function buildLiveOrAndBlockUtilization({
           const dayAdj = calculateAdjustedBlockUtilization(dayUtilized, dayAlloc, rel.onTimeRel);
           const dayPct = typeof dayAdj === 'object' ? dayAdj.utilizationPct : Number(dayAdj || 0);
           trackedInBlock += dayUtilized;
+          trackedInBlockCases += dayCases.length;
 
           dailySurgeonBreakdown.push({
             id: `daily-surg-${idx}-${d}`,
@@ -4602,6 +4940,7 @@ export function buildLiveOrAndBlockUtilization({
           });
         } else if (dayCases.length > 0) {
           trackedOutOfBlock += dayUtilized;
+          trackedOutOfBlockCases += dayCases.length;
           const base = dayBooked > 0 ? dayBooked : dayUtilized;
           dailySurgeonBreakdown.push({
             id: `daily-surg-${idx}-${d}`,
@@ -4623,6 +4962,8 @@ export function buildLiveOrAndBlockUtilization({
       if (hasDatedOnlyBlocks && allSurgeonDates.length > 0) {
         inBlockMinutes = round1(trackedInBlock);
         outOfBlockMinutes = round1(trackedOutOfBlock);
+        inBlockCaseCount = trackedInBlockCases;
+        outOfBlockCaseCount = trackedOutOfBlockCases;
       }
     } else {
       // Open-pool / As-needed surgeon (0 assigned block hours — never impose phantom 480m!)
@@ -4688,7 +5029,9 @@ export function buildLiveOrAndBlockUtilization({
         rightsizing_action: recAction,
         period_start: cohortDates[0] || '',
         period_end: cohortDates[cohortDates.length - 1] || '',
-        case_count: rec.case_count
+        case_count: rec.case_count,
+        in_block_case_count: inBlockCaseCount,
+        out_of_block_case_count: outOfBlockCaseCount
       });
 
       const utilSnap = calculateBlockUtilization(inBlockMinutes, allocatedBlockMins, onTimeRel);
@@ -4751,7 +5094,9 @@ export function buildLiveOrAndBlockUtilization({
         rightsizing_action: 'MAINTAIN',
         period_start: cohortDates[0] || '',
         period_end: cohortDates[cohortDates.length - 1] || '',
-        case_count: rec.case_count
+        case_count: rec.case_count,
+        in_block_case_count: inBlockCaseCount,
+        out_of_block_case_count: outOfBlockCaseCount
       });
 
       surgeonSnapshots.push({
@@ -4909,10 +5254,10 @@ export function buildLiveEnterpriseReports(
       cancelledBlockMinutes: cancelled.reduce((s, c) => s + getCaseScheduledMins(c), 0)
     },
     denialArReport: {
-      has835Feed: false,
+      has835Feed: rcm.has835Feed,
       arBuckets: rcm.arBuckets,
       arClaims: rcm.arAgingClaims,
-      note: NO_835_LABEL
+      note: rcm.has835Feed ? 'Remittance Synced' : NO_835_LABEL
     },
     boardPackage: cfo.boardReport,
     summary: ledger.summary
@@ -5341,6 +5686,8 @@ export default {
   getCaseGrossCharge,
   getCaseNetRevenue,
   getCaseWriteOff,
+  getCaseBillingPaymentBreakdown,
+  isPaidCase,
   getCaseVariableCost,
   getCaseTotalCost,
   getCaseDurationMins,

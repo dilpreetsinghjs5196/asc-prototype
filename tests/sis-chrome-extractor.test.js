@@ -247,3 +247,404 @@ test('SIS Chrome Extractor & Extension files follow Maestro Zero-Purple policy',
     assert.equal(purplePattern.test(src), false, `Purple token detected in ${rel}`);
   }
 });
+
+test('extractSisCompleteFromDocument handles all 5 SIS billing/clearance trackers, pagination, and summary-row filtering', () => {
+  const mkEl = (tag, text, attrs = {}, children = [], opts = {}) => ({
+    tagName: tag.toUpperCase(),
+    textContent: text,
+    disabled: Boolean(opts.disabled),
+    value: opts.value ?? '',
+    getAttribute: (k) => attrs[k] ?? null,
+    closest: (sel) => (opts.closestTfoot && sel === 'tfoot' ? { tagName: 'TFOOT' } : null),
+    querySelectorAll: (sel) => {
+      if (sel.includes('td, th')) return children;
+      if (opts.queryMap) {
+        for (const [key, val] of Object.entries(opts.queryMap)) {
+          if (sel.includes(key)) return val;
+        }
+      }
+      return [];
+    }
+  });
+
+  const makeMockTable = (headers, dataRows, summaryRows = []) => ({
+    querySelector: (sel) => (sel === 'thead' ? { tagName: 'THEAD' } : null),
+    querySelectorAll: (sel) => {
+      if (sel.includes('thead th')) {
+        return headers.map((h) => mkEl('th', h));
+      }
+      return [
+        ...dataRows.map((cells) =>
+          mkEl('tr', '', {}, cells.map((c) => mkEl('td', c)))
+        ),
+        ...summaryRows.map((s) =>
+          mkEl('tr', '', s.attrs || {}, s.cells.map((c) => mkEl('td', c)), { closestTfoot: Boolean(s.inTfoot) })
+        )
+      ];
+    }
+  });
+
+  const makeDoc = ({ title, url, headers, dataRows, summaryRows = [], pagination = null }) => {
+    const table = makeMockTable(headers, dataRows, summaryRows);
+    const pagerEl = pagination
+      ? mkEl('nav', pagination.text, { 'aria-label': 'Pagination' }, [], {
+          queryMap: {
+            'aria-current="page"': pagination.activePage ? [mkEl('span', String(pagination.activePage), { 'aria-current': 'page' })] : [],
+            'button, a, [role="button"]': [
+              mkEl('button', 'Previous', { 'aria-label': 'Previous page' }, [], { disabled: !pagination.hasPrev }),
+              mkEl('button', 'Next', { 'aria-label': 'Next page' }, [], { disabled: !pagination.hasNext })
+            ]
+          }
+        })
+      : null;
+
+    const doc = {
+      title,
+      querySelector: () => null,
+      querySelectorAll: (sel) => {
+        if (sel === 'iframe') return [];
+        if (sel === 'table') return [table];
+        if (sel.includes('paginat') && pagerEl) return [pagerEl];
+        return [];
+      }
+    };
+    return extractSisCompleteFromDocument(doc, url);
+  };
+
+  // 1. Insurance Billing
+  const insBill = makeDoc({
+    title: 'SIS Complete — Insurance Billing Tracker',
+    url: 'https://siscomplete.example.com/billing/insurance',
+    headers: ['Case ID', 'DOS', 'Patient', 'Payer', 'Billed Amount', 'Claim Status', 'Insurance Paid', 'Insurance Pending'],
+    dataRows: [['SIS-201', '2026-12-02', 'Alice Smith', 'Aetna PPO', '$9,400', 'Transmitted', '$0', '$4,800']],
+    summaryRows: [{ cells: ['Total:', '', '', '', '$9,400', '', '$0', '$4,800'] }],
+    pagination: { text: 'Page 1 of 3 (1 - 25 of 68 records)', activePage: 1, hasPrev: false, hasNext: true }
+  });
+  assert.equal(insBill.detectedTracker, 'INSURANCE_BILLING');
+  assert.equal(insBill.tables[0].rows.length, 1);
+  assert.equal(insBill.tables[0].summaryRows.length, 1);
+  assert.equal(insBill.tables[0].summaryRows[0].isSummaryRow, true);
+  assert.deepEqual(insBill.pagination, {
+    currentPage: 1,
+    totalPages: 3,
+    totalRecords: 68,
+    pageSize: 25,
+    hasNextPage: true,
+    hasPrevPage: false,
+    summary: 'Page 1 of 3 (1 - 25 of 68 records)'
+  });
+
+  // 2. Remittance Posting
+  const remit = makeDoc({
+    title: 'SIS Complete — Remittance Posting (ERA 835)',
+    url: 'https://siscomplete.example.com/billing/remittance',
+    headers: ['Case ID', 'Remit Date', 'Claim Status', 'Payment Status', 'Insurance Paid', 'Insurance Pending', 'CARC Codes'],
+    dataRows: [['SIS-202', '2026-12-06', 'Partially Paid', 'Partial', '$4,000', '$800', 'CO-45, PR-2']],
+    summaryRows: [{ cells: ['Grand Total', '', '', '', '$4,000', '$800', ''] }]
+  });
+  assert.equal(remit.detectedTracker, 'REMITTANCE_POSTING');
+  assert.equal(remit.tables[0].rows.length, 1);
+  assert.equal(remit.tables[0].summaryRows.length, 1);
+
+  // 3. Patient Statements
+  const stmt = makeDoc({
+    title: 'SIS Complete — Patient Statements',
+    url: 'https://siscomplete.example.com/billing/statements',
+    headers: ['Case ID', 'Patient', 'Statement Date', 'Patient Paid', 'Patient Balance'],
+    dataRows: [['SIS-203', 'Bob Jones', '2026-12-05', '$200', '$300']],
+    summaryRows: [{ cells: ['Subtotal:', '', '', '$200', '$300'] }]
+  });
+  assert.equal(stmt.detectedTracker, 'PATIENT_STATEMENTS');
+  assert.equal(stmt.tables[0].rows.length, 1);
+
+  // 4. Balance / Reconciliation
+  const recon = makeDoc({
+    title: 'SIS Complete — Balance & Reconciliation',
+    url: 'https://siscomplete.example.com/billing/reconciliation',
+    headers: ['Case ID', 'Billed Amount', 'Insurance Paid', 'Insurance Balance', 'Patient Paid', 'Patient Balance', 'Payment Status'],
+    dataRows: [['SIS-204', '$6,500', '$4,500', '$0', '$500', '$0', 'Paid']],
+    summaryRows: [{ cells: ['Summary Row', '$6,500', '$4,500', '$0', '$500', '$0', ''], inTfoot: true }]
+  });
+  assert.equal(recon.detectedTracker, 'BALANCE_RECONCILIATION');
+  assert.equal(recon.tables[0].rows.length, 1);
+
+  // 5. Financial Clearance
+  const clearance = makeDoc({
+    title: 'SIS Complete — Financial Clearance',
+    url: 'https://siscomplete.example.com/clearance',
+    headers: ['Case ID', 'Patient', 'Prior Auth', 'H&P Cleared', 'Labs Cleared'],
+    dataRows: [['SIS-205', 'Carol White', 'Approved', 'Cleared', 'Passed']]
+  });
+  assert.equal(clearance.detectedTracker, 'FINANCIAL_CLEARANCE');
+  assert.equal(clearance.tables[0].rows.length, 1);
+
+  // Confirm parseSisCompleteRawPayload preserves all extracted billing/payment/clearance fields
+  const parsed = parseSisCompleteRawPayload({
+    tables: [
+      insBill.tables[0],
+      remit.tables[0],
+      stmt.tables[0],
+      recon.tables[0],
+      clearance.tables[0]
+    ]
+  });
+  assert.equal(parsed.billingAndClearance.length, 5);
+
+  const rBill = parsed.billingAndClearance.find((b) => b.caseNumber === 'SIS-201');
+  assert.equal(rBill.claimStatus, 'SUBMITTED');
+  assert.equal(rBill.paymentStatus, 'PENDING_INSURANCE');
+  assert.equal(rBill.insurancePaid, 0);
+  assert.equal(rBill.insurancePending, 4800);
+
+  const rRemit = parsed.billingAndClearance.find((b) => b.caseNumber === 'SIS-202');
+  assert.equal(rRemit.claimStatus, 'PARTIALLY_PAID');
+  assert.equal(rRemit.paymentStatus, 'PARTIAL');
+  assert.equal(rRemit.insurancePaid, 4000);
+  assert.equal(rRemit.insurancePending, 800);
+  assert.equal(rRemit.remittanceDate, '2026-12-06');
+  assert.deepEqual(rRemit.carcCodes, ['CO-45', 'PR-2']);
+
+  const rStmt = parsed.billingAndClearance.find((b) => b.caseNumber === 'SIS-203');
+  assert.equal(rStmt.statementDate, '2026-12-05');
+  assert.equal(rStmt.patientPaid, 200);
+  assert.equal(rStmt.patientBalance, 300);
+
+  const rRecon = parsed.billingAndClearance.find((b) => b.caseNumber === 'SIS-204');
+  assert.equal(rRecon.paymentStatus, 'PAID');
+  assert.equal(rRecon.insurancePaid, 4500);
+  assert.equal(rRecon.patientPaid, 500);
+
+  const rClear = parsed.billingAndClearance.find((b) => b.caseNumber === 'SIS-205');
+  assert.equal(rClear.priorAuthStatus, 'APPROVED');
+  assert.equal(rClear.hpCleared, true);
+  assert.equal(rClear.labsCleared, true);
+});
+
+test('parseSisCompleteRawPayload honors requestedScopes booleans across blocks and billing sub-scopes', () => {
+  const rawPayload = {
+    requestedScopes: {
+      blocks: false,
+      cases: true,
+      preferenceCards: false,
+      insuranceBilling: true,
+      remittancePosting: false,
+      patientStatements: true,
+      balanceReconciliation: true,
+      financialClearance: true
+    },
+    blocks: [
+      { id: 'b1', roomName: 'OR 1', ownerName: 'Dr. Prysi', date: '2026-12-18', startTime: '08:00', endTime: '14:00' }
+    ],
+    preferenceCards: [
+      { surgeonName: 'Dr. Prysi', itemName: 'Suture Anchor' }
+    ],
+    tables: [
+      {
+        detectedTracker: 'REMITTANCE_POSTING',
+        headers: ['Case ID', 'Remit Date', 'Insurance Paid', 'CARC Codes'],
+        rows: [{ 'Case ID': 'SIS-REM-1', 'Remit Date': '2026-12-06', 'Insurance Paid': '$2,500', 'CARC Codes': 'CO-45' }]
+      },
+      {
+        detectedTracker: 'INSURANCE_BILLING',
+        headers: ['Case ID', 'Claim Status', 'Billed Amount', 'Insurance Pending'],
+        rows: [{ 'Case ID': 'SIS-INS-1', 'Claim Status': 'Transmitted', 'Billed Amount': '$8,000', 'Insurance Pending': '$4,000' }]
+      },
+      {
+        detectedTracker: 'PATIENT_STATEMENTS',
+        headers: ['Case ID', 'Statement Date', 'Patient Paid', 'Patient Balance'],
+        rows: [{ 'Case ID': 'SIS-STMT-1', 'Statement Date': '2026-12-07', 'Patient Paid': '$100', 'Patient Balance': '$250' }]
+      },
+      {
+        detectedTracker: 'FINANCIAL_CLEARANCE',
+        headers: ['Case ID', 'Prior Auth', 'H&P Cleared', 'Labs Cleared'],
+        rows: [{ 'Case ID': 'SIS-CLR-1', 'Prior Auth': 'Approved', 'H&P Cleared': 'Yes', 'Labs Cleared': 'No' }]
+      }
+    ]
+  };
+
+  const parsed = parseSisCompleteRawPayload(rawPayload);
+  assert.equal(parsed.blocks.length, 0, 'blocks must be excluded when requestedScopes.blocks === false');
+  assert.equal(parsed.preferenceCards.length, 0, 'preferenceCards must be excluded when requestedScopes.preferenceCards === false');
+  assert.equal(parsed.billingAndClearance.some((b) => b.caseNumber === 'SIS-REM-1'), false, 'remittancePosting: false must filter out REMITTANCE_POSTING rows');
+  assert.equal(parsed.billingAndClearance.length, 3);
+
+  const insRow = parsed.billingAndClearance.find((b) => b.caseNumber === 'SIS-INS-1');
+  assert.equal(insRow.claimStatus, 'SUBMITTED');
+  assert.equal(insRow.paymentStatus, 'PENDING_INSURANCE');
+
+  const stmtRow = parsed.billingAndClearance.find((b) => b.caseNumber === 'SIS-STMT-1');
+  assert.equal(stmtRow.statementDate, '2026-12-07');
+  assert.equal(stmtRow.patientPaid, 100);
+  assert.equal(stmtRow.patientBalance, 250);
+
+  const clrRow = parsed.billingAndClearance.find((b) => b.caseNumber === 'SIS-CLR-1');
+  assert.equal(clrRow.hpCleared, true);
+  assert.equal(clrRow.labsCleared, false);
+});
+
+test('computeSisStagingDiff produces exact diffs across all 11 billing, payment, and clearance fields', () => {
+  const extracted = parseSisCompleteRawPayload({
+    billingAndClearance: [
+      {
+        id: 'bill-diff-1',
+        caseNumber: 'CASE-700',
+        claimStatus: 'PARTIALLY_PAID',
+        paymentStatus: 'PARTIAL',
+        insurancePaid: 4000,
+        insurancePending: 800,
+        patientPaid: 200,
+        patientBalance: 300,
+        remittanceDate: '2026-12-08',
+        carcCodes: ['CO-45', 'PR-2'],
+        statementDate: '2026-12-09',
+        hpCleared: true,
+        labsCleared: false
+      }
+    ]
+  });
+
+  const existing = {
+    surgeries: [
+      {
+        id: 700,
+        case_number: 'CASE-700',
+        date: '2026-12-01',
+        doctor_name: 'Dr. Mark Prysi',
+        claim_status: 'SUBMITTED',
+        payment_status: 'PENDING_INSURANCE',
+        insurance_paid: 0,
+        insurance_pending: 5000,
+        patient_paid: 0,
+        patient_balance: 0,
+        remittance_date: null,
+        carc_codes: null,
+        statement_date: null,
+        hp_cleared: false,
+        labs_cleared: true
+      }
+    ]
+  };
+
+  const diff = computeSisStagingDiff(extracted, existing);
+  assert.equal(diff.billingAndClearance.length, 1);
+  const item = diff.billingAndClearance[0];
+  assert.equal(item.status, 'UPDATE');
+  assert.equal(item.matchedExistingId, 700);
+
+  const byField = Object.fromEntries(item.diffs.map((d) => [d.field, d]));
+  const expectedFields = [
+    'claim_status',
+    'payment_status',
+    'insurance_paid',
+    'insurance_pending',
+    'patient_paid',
+    'patient_balance',
+    'remittance_date',
+    'carc_codes',
+    'statement_date',
+    'hp_cleared',
+    'labs_cleared'
+  ];
+  for (const field of expectedFields) {
+    assert.ok(byField[field], `Expected diff for ${field}`);
+  }
+  assert.deepEqual(byField.claim_status, { field: 'claim_status', oldVal: 'SUBMITTED', newVal: 'PARTIALLY_PAID' });
+  assert.deepEqual(byField.payment_status, { field: 'payment_status', oldVal: 'PENDING_INSURANCE', newVal: 'PARTIAL' });
+  assert.deepEqual(byField.insurance_paid, { field: 'insurance_paid', oldVal: '$0', newVal: '$4000' });
+  assert.deepEqual(byField.insurance_pending, { field: 'insurance_pending', oldVal: '$5000', newVal: '$800' });
+  assert.deepEqual(byField.patient_paid, { field: 'patient_paid', oldVal: '$0', newVal: '$200' });
+  assert.deepEqual(byField.patient_balance, { field: 'patient_balance', oldVal: '$0', newVal: '$300' });
+  assert.deepEqual(byField.remittance_date, { field: 'remittance_date', oldVal: '—', newVal: '2026-12-08' });
+  assert.deepEqual(byField.carc_codes, { field: 'carc_codes', oldVal: '—', newVal: 'CO-45, PR-2' });
+  assert.deepEqual(byField.statement_date, { field: 'statement_date', oldVal: '—', newVal: '2026-12-09' });
+  assert.deepEqual(byField.hp_cleared, { field: 'hp_cleared', oldVal: 'false', newVal: 'true' });
+  assert.deepEqual(byField.labs_cleared, { field: 'labs_cleared', oldVal: 'true', newVal: 'false' });
+});
+
+test('commitApprovedSisSync uses updateSurgeryBillingAndPayment (and falls back cleanly) non-destructively without deleteSurgery', async () => {
+  const billingCalls = [];
+  const dbWithBillingRpc = {
+    updateSurgeryBillingAndPayment: async (id, patch) => {
+      billingCalls.push({ id, patch });
+      return { id, ...patch };
+    },
+    updateSurgery: async () => {
+      throw new Error('updateSurgery should not be called when updateSurgeryBillingAndPayment is available for billing patches');
+    },
+    deleteSurgery: async () => {
+      throw new Error('FORBIDDEN: deleteSurgery must never be called');
+    }
+  };
+
+  const staged = {
+    blocks: [],
+    cases: [],
+    billingAndClearance: [
+      {
+        stagingId: 'bill:1',
+        dataset: SIS_DATASETS.BILLING,
+        matchedExistingId: 700,
+        raw: {
+          caseNumber: 'CASE-700',
+          claimStatus: 'PAID',
+          paymentStatus: 'PAID',
+          insurancePaid: 4500,
+          insurancePending: 0,
+          patientPaid: 500,
+          patientBalance: 0,
+          remittanceDate: '2026-12-08',
+          carcCodes: ['CO-45'],
+          statementDate: '2026-12-09',
+          hpCleared: true,
+          labsCleared: true
+        }
+      }
+    ],
+    preferenceCards: []
+  };
+
+  const receipt1 = await commitApprovedSisSync({
+    stagedDiff: staged,
+    selectedIds: new Set(['bill:1']),
+    db: dbWithBillingRpc,
+    facilityId: 'fac-1'
+  });
+
+  assert.equal(receipt1.updated, 1);
+  assert.equal(receipt1.errors.length, 0);
+  assert.equal(billingCalls.length, 1);
+  assert.equal(billingCalls[0].id, 700);
+  assert.equal(billingCalls[0].patch.claim_status, 'PAID');
+  assert.equal(billingCalls[0].patch.payment_status, 'PAID');
+  assert.equal(billingCalls[0].patch.insurance_paid, 4500);
+  assert.equal(billingCalls[0].patch.patient_paid, 500);
+  assert.equal(billingCalls[0].patch.carc_codes, 'CO-45');
+  assert.equal(billingCalls[0].patch.hp_cleared, true);
+  assert.equal(billingCalls[0].patch.labs_cleared, true);
+
+  // Fallback path when updateSurgeryBillingAndPayment is absent
+  const fallbackCalls = [];
+  const dbFallbackOnly = {
+    updateSurgery: async (id, patch) => {
+      fallbackCalls.push({ id, patch });
+      return { id, ...patch };
+    },
+    deleteSurgery: async () => {
+      throw new Error('FORBIDDEN: deleteSurgery must never be called');
+    }
+  };
+
+  const receipt2 = await commitApprovedSisSync({
+    stagedDiff: staged,
+    selectedIds: new Set(['bill:1']),
+    db: dbFallbackOnly,
+    facilityId: 'fac-1'
+  });
+
+  assert.equal(receipt2.updated, 1);
+  assert.equal(receipt2.errors.length, 0);
+  assert.equal(fallbackCalls.length, 1);
+  assert.equal(fallbackCalls[0].id, 700);
+  assert.equal(fallbackCalls[0].patch.claim_status, 'PAID');
+  assert.equal(fallbackCalls[0].patch.insurance_paid, 4500);
+});

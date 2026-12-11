@@ -11,7 +11,9 @@ import {
   Sliders,
   Award,
   FileCheck,
-  Sparkles
+  Sparkles,
+  Layers,
+  Download
 } from 'lucide-react';
 import ModuleOverviewAnalysisView from './ModuleOverviewAnalysisView';
 import {
@@ -21,6 +23,7 @@ import {
 } from '../services/blockUtilizationMetricsService';
 import { buildLiveOrAndBlockUtilization } from '../services/liveCaseLogAnalyticsService';
 import { db } from '../lib/supabase';
+import { buildBlockVsOpenPoolSummary, blockVsOpenPoolSummaryToCsv } from '../utils/blockVsOpenPoolSummary';
 import './BlockUtilizationMetricsView.css';
 
 const computeDefaultEffectiveDate = () => new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
@@ -41,6 +44,18 @@ export default function BlockUtilizationMetricsView({
   const [governanceActions, setGovernanceActions] = useState([]);
   const [toastMessage, setToastMessage] = useState(null);
   const [showOverview, setShowOverview] = useState(false);
+  const blockVsOpenPool = useMemo(() => buildBlockVsOpenPoolSummary(ledgers), [ledgers]);
+  const handleExportBlockVsOpenPool = () => {
+    const csv = blockVsOpenPoolSummaryToCsv(blockVsOpenPool);
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `block-vs-open-pool-summary-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  };
 
   const loadData = useCallback(async () => {
     try {
@@ -298,6 +313,14 @@ export default function BlockUtilizationMetricsView({
         </button>
         <button
           type="button"
+          className={`tab-btn ${activeSubTab === 'blockmix' ? 'active' : ''}`}
+          onClick={() => setActiveSubTab('blockmix')}
+        >
+          <Layers size={16} />
+          <span>Block vs Open-Pool Summary</span>
+        </button>
+        <button
+          type="button"
           className={`tab-btn ${activeSubTab === 'wastage' ? 'active' : ''}`}
           onClick={() => setActiveSubTab('wastage')}
         >
@@ -469,6 +492,81 @@ export default function BlockUtilizationMetricsView({
       )}
 
       {/* VIEW 1B: DAILY SURGEON BLOCK & UNUSED TIME */}
+      {activeSubTab === 'blockmix' && (
+        <div className="blockutil-tab-content">
+          <div className="table-card">
+            <div className="table-header-info">
+              <Layers size={18} className="text-teal" />
+              <h3>Block vs Open-Pool (Non-Block) Hours & Cases per Surgeon</h3>
+              <span className="table-hint">
+                Block hours used = case time on the surgeon's block days. Non-block hours = case time on days without a block (open pool / out-of-block). Unused block hours exclude on-time releases.
+              </span>
+              <button type="button" className="tab-btn" style={{ marginLeft: 'auto' }} onClick={handleExportBlockVsOpenPool} title="Download this summary as CSV">
+                <Download size={14} />
+                <span>Export CSV</span>
+              </button>
+            </div>
+
+            <div className="table-responsive">
+              <table className="or-blockutil-table">
+                <thead>
+                  <tr>
+                    <th>Surgeon</th>
+                    <th>Mode</th>
+                    <th title="Total block hours assigned to the surgeon in the period">Block Hrs Allocated</th>
+                    <th title="Case hours performed inside the surgeon's block days">Block Hrs Used</th>
+                    <th title="Allocated block hours not used and not released on time">Block Hrs Unused</th>
+                    <th title="Case hours performed on days with no block (open pool)">Non-Block Hrs Used</th>
+                    <th>Cases In Block</th>
+                    <th>Cases Out of Block</th>
+                    <th>Total Cases</th>
+                    <th title="Share of worked hours done outside block time">% Work Out of Block</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {blockVsOpenPool.rows.length === 0 ? (
+                    <tr>
+                      <td colSpan={10} className="empty-table-cell">No surgeon case activity found for this period.</td>
+                    </tr>
+                  ) : (
+                    blockVsOpenPool.rows.map((r) => (
+                      <tr key={r.id || r.surgeon_name}>
+                        <td><strong>{r.surgeon_name}</strong></td>
+                        <td>{r.allocation_mode === 'BLOCK_HOLDER' ? 'Block Holder' : 'Open-Pool'}</td>
+                        <td>{r.allocation_mode === 'BLOCK_HOLDER' ? `${r.block_hours_allocated.toFixed(1)} h` : '—'}</td>
+                        <td>{r.allocation_mode === 'BLOCK_HOLDER' ? `${r.block_hours_used.toFixed(1)} h` : '—'}</td>
+                        <td>{r.allocation_mode === 'BLOCK_HOLDER' ? `${r.block_hours_unused.toFixed(1)} h` : '—'}</td>
+                        <td>{r.non_block_hours_used.toFixed(1)} h</td>
+                        <td>{r.cases_in_block}</td>
+                        <td>{r.cases_out_of_block}</td>
+                        <td>{r.total_cases}</td>
+                        <td>{r.out_of_block_pct.toFixed(1)}%</td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+                {blockVsOpenPool.rows.length > 0 && (
+                  <tfoot>
+                    <tr style={{ fontWeight: 700 }}>
+                      <td>Facility Total ({blockVsOpenPool.totals.surgeon_count} surgeons)</td>
+                      <td>{blockVsOpenPool.totals.block_holder_count} block holders</td>
+                      <td>{blockVsOpenPool.totals.block_hours_allocated.toFixed(1)} h</td>
+                      <td>{blockVsOpenPool.totals.block_hours_used.toFixed(1)} h</td>
+                      <td>{blockVsOpenPool.totals.block_hours_unused.toFixed(1)} h</td>
+                      <td>{blockVsOpenPool.totals.non_block_hours_used.toFixed(1)} h</td>
+                      <td>{blockVsOpenPool.totals.cases_in_block}</td>
+                      <td>{blockVsOpenPool.totals.cases_out_of_block}</td>
+                      <td>{blockVsOpenPool.totals.total_cases}</td>
+                      <td>{blockVsOpenPool.totals.out_of_block_pct.toFixed(1)}%</td>
+                    </tr>
+                  </tfoot>
+                )}
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
       {activeSubTab === 'daily' && (
         <div className="blockutil-tab-content">
           <div className="table-card">

@@ -5,16 +5,42 @@ import jsPDF from 'jspdf';
 import {
     Search, Edit, Trash2, Clock,
     DollarSign, AlertCircle, Check, ChevronDown, ChevronUp, Wand2, MessageSquare,
-    ArrowUp, ArrowDown, Tag, Star, Users, ShieldCheck, Sparkles
+    ArrowUp, ArrowDown, Tag, Star, Users, ShieldCheck, Sparkles, CreditCard, X
 } from 'lucide-react';
 import ModuleOverviewAnalysisView from './ModuleOverviewAnalysisView';
 import { validateProcedureLineClient, computeEndTime } from '../utils/hospitalUtils';
 import ORBlockSchedule from './ORBlockSchedule';
+import { findBlockScheduleWarnings } from '../utils/blockScheduleGuard';
 import CaseTimelineModal from './CaseTimelineModal';
 import CodingAssistantModal from './CodingAssistantModal';
 import PrebillCompletenessModal from './PrebillCompletenessModal';
 import SearchableSelect from './SearchableSelect';
+import TermTooltip from './TermTooltip';
+import { getCaseBillingPaymentBreakdown } from '../services/liveCaseLogAnalyticsService';
 import './SurgeryScheduler.css';
+
+const getBillingStatusPillStyle = (status) => {
+    const s = String(status || '').toUpperCase();
+    if (s === 'PAID' || s === 'CLOSED' || s === 'CLOSED_BALANCED') {
+        return { background: '#ecfdf5', color: '#047857', border: '1px solid #a7f3d0' };
+    }
+    if (s === 'PARTIAL' || s === 'PARTIALLY_PAID' || s === 'SUBMITTED' || s === 'BILLED') {
+        return { background: '#eff6ff', color: '#0369a1', border: '1px solid #bfdbfe' };
+    }
+    if (s === 'DENIED') {
+        return { background: '#fef2f2', color: '#b91c1c', border: '1px solid #fecaca' };
+    }
+    if (s === 'PENDING_INSURANCE' || s === 'PENDING_PATIENT' || s === 'IN_ADJUDICATION' || s === 'READY_TO_BILL' || s === 'ON_HOLD' || s === 'APPEALED') {
+        return { background: '#fffbeb', color: '#b45309', border: '1px solid #fde68a' };
+    }
+    return { background: '#f1f5f9', color: '#475569', border: '1px solid #cbd5e1' };
+};
+
+const isBillingRlsError = (err) => {
+    const code = String(err?.code || '');
+    const msg = String(err?.message || '');
+    return code === '42501' || /42501|row-level security|permission denied|administrator/i.test(msg);
+};
 
 // Format currency helper
 const formatCurrency = (amount) => {
@@ -102,6 +128,24 @@ const SurgeryScheduler = ({
     const [timelineSurgery, setTimelineSurgery] = useState(null);
     const [prebillSurgery, setPrebillSurgery] = useState(null);
     const [codingAssistantOpen, setCodingAssistantOpen] = useState(false);
+    const [billingModalSurgery, setBillingModalSurgery] = useState(null);
+    const [billingForm, setBillingForm] = useState({
+        claim_status: 'READY_TO_BILL',
+        payment_status: 'UNPAID',
+        billed_amount: '',
+        insurance_paid: '',
+        insurance_pending: '',
+        patient_paid: '',
+        patient_balance: '',
+        remittance_date: '',
+        statement_date: '',
+        carc_codes: '',
+        hp_cleared: false,
+        labs_cleared: false
+    });
+    const [billingSaving, setBillingSaving] = useState(false);
+    const [billingError, setBillingError] = useState('');
+    const [billingToast, setBillingToast] = useState(null);
 
     const session = db.getSession();
     const isSuperAdmin = propIsSuperAdmin !== undefined ? propIsSuperAdmin : (session?.role === 'super_admin');
@@ -1058,6 +1102,42 @@ const SurgeryScheduler = ({
             cpt_expenses: enhancedCptExpenses
         };
 
+        // Block schedule guard: out-of-block booking or another surgeon's block in this room (soft warning)
+        const scheduleSlotChanged = !editingSurgery ||
+            String(editingSurgery.date || '').slice(0, 10) !== formData.date ||
+            String(editingSurgery.doctor_name || '') !== String(formData.doctorName || '') ||
+            String(editingSurgery.start_time || '').slice(0, 5) !== String(formData.startTime || '').slice(0, 5) ||
+            String(editingSurgery.operating_room_id || '') !== String(surgeryData.operating_room_id || '');
+        if (selectedSurgeonObj && formData.date && scheduleSlotChanged) {
+            const blockWarnings = findBlockScheduleWarnings({
+                blocks: orBlocks,
+                date: formData.date,
+                startTime: formData.startTime,
+                durationMinutes: parseInt(formData.durationMinutes || 60, 10),
+                surgeon: selectedSurgeonObj,
+                surgeonHasBlock: (availableSurgeons || []).some(s => s.id === selectedSurgeonObj.id),
+                roomId: surgeryData.operating_room_id,
+                roomLabel: formData.orRoom
+            });
+            if (blockWarnings.length > 0) {
+                const esc = (t) => String(t).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+                const proceed = await Swal.fire({
+                    title: 'Block Schedule Warning',
+                    html: `${blockWarnings.map(w => `<p style="text-align:left;margin:6px 0;">• ${esc(w.message)}</p>`).join('')}<br/>Do you want to schedule this case anyway?`,
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonText: 'Yes, Schedule Anyway',
+                    cancelButtonText: 'Cancel',
+                    confirmButtonColor: '#f59e0b',
+                    background: 'var(--bg-card)',
+                    color: 'var(--text-primary)'
+                });
+                if (!proceed.isConfirmed) {
+                    return;
+                }
+            }
+        }
+
         // Pre-Schedule Conflict & Double-Booking Verification (Phase 35)
         if (selectedSurgeonObj?.id && formData.date && formData.startTime) {
             try {
@@ -1071,7 +1151,8 @@ const SurgeryScheduler = ({
                     facilityId: surgeryData.facility_id,
                     startTime: startIso,
                     endTime: endIso,
-                    excludeSurgeryId: editingSurgery?.id || null
+                    excludeSurgeryId: editingSurgery?.id || null,
+                    operatingRoomId: surgeryData.operating_room_id || null
                 });
 
                 if (conflict && conflict.has_conflict) {
@@ -1209,6 +1290,90 @@ const SurgeryScheduler = ({
                 background: 'var(--bg-card)',
                 color: 'var(--text-primary)'
             });
+        }
+    };
+
+    const openBillingModal = (surgery) => {
+        if (!surgery) return;
+        const b = getCaseBillingPaymentBreakdown(surgery);
+        setBillingError('');
+        setBillingModalSurgery(surgery);
+        setBillingForm({
+            claim_status: surgery.claim_status || b.claimStatus || 'READY_TO_BILL',
+            payment_status: surgery.payment_status || b.paymentStatus || 'UNPAID',
+            billed_amount: surgery.billed_amount != null ? String(surgery.billed_amount) : String(b.billedAmount || 0),
+            insurance_paid: surgery.insurance_paid != null ? String(surgery.insurance_paid) : String(b.insurancePaid || 0),
+            insurance_pending: surgery.insurance_pending != null ? String(surgery.insurance_pending) : String(b.insurancePending || 0),
+            patient_paid: surgery.patient_paid != null ? String(surgery.patient_paid) : String(b.patientPaid || 0),
+            patient_balance: surgery.patient_balance != null ? String(surgery.patient_balance) : String(b.patientBalance || 0),
+            remittance_date: (surgery.remittance_date || b.remittanceDate || '').slice(0, 10),
+            statement_date: (surgery.statement_date || b.statementDate || '').slice(0, 10),
+            carc_codes: Array.isArray(surgery.carc_codes)
+                ? surgery.carc_codes.join(', ')
+                : (surgery.carc_codes || (b.carcCodes?.length ? b.carcCodes.join(', ') : '')),
+            hp_cleared: Boolean(surgery.hp_cleared),
+            labs_cleared: Boolean(surgery.labs_cleared)
+        });
+    };
+
+    const handleSaveBillingModal = async (e) => {
+        e.preventDefault();
+        if (!billingModalSurgery?.id) return;
+        setBillingSaving(true);
+        setBillingError('');
+        try {
+            const toOptNum = (v) => (v === '' || v === null || v === undefined ? undefined : Number(v));
+            const billingPatch = {
+                claim_status: billingForm.claim_status,
+                payment_status: billingForm.payment_status,
+                billed_amount: toOptNum(billingForm.billed_amount),
+                insurance_paid: toOptNum(billingForm.insurance_paid),
+                insurance_pending: toOptNum(billingForm.insurance_pending),
+                patient_paid: toOptNum(billingForm.patient_paid),
+                patient_balance: toOptNum(billingForm.patient_balance),
+                remittance_date: billingForm.remittance_date || undefined,
+                statement_date: billingForm.statement_date || undefined,
+                carc_codes: billingForm.carc_codes?.trim() || undefined,
+                hp_cleared: Boolean(billingForm.hp_cleared),
+                labs_cleared: Boolean(billingForm.labs_cleared)
+            };
+
+            const updatedRow = await db.updateSurgeryBillingAndPayment(billingModalSurgery.id, billingPatch);
+            const normalizedPatch = {
+                ...(billingPatch.claim_status ? { claim_status: updatedRow?.claim_status || billingPatch.claim_status } : {}),
+                ...(billingPatch.payment_status ? { payment_status: updatedRow?.payment_status || billingPatch.payment_status } : {}),
+                ...(billingPatch.billed_amount !== undefined ? { billed_amount: updatedRow?.billed_amount ?? billingPatch.billed_amount } : {}),
+                ...(billingPatch.insurance_paid !== undefined ? { insurance_paid: updatedRow?.insurance_paid ?? billingPatch.insurance_paid } : {}),
+                ...(billingPatch.insurance_pending !== undefined ? { insurance_pending: updatedRow?.insurance_pending ?? billingPatch.insurance_pending } : {}),
+                ...(billingPatch.patient_paid !== undefined ? { patient_paid: updatedRow?.patient_paid ?? billingPatch.patient_paid } : {}),
+                ...(billingPatch.patient_balance !== undefined ? { patient_balance: updatedRow?.patient_balance ?? billingPatch.patient_balance } : {}),
+                ...(billingPatch.remittance_date ? { remittance_date: updatedRow?.remittance_date || billingPatch.remittance_date } : {}),
+                ...(billingPatch.statement_date ? { statement_date: updatedRow?.statement_date || billingPatch.statement_date } : {}),
+                ...(billingPatch.carc_codes ? { carc_codes: updatedRow?.carc_codes || billingPatch.carc_codes } : {}),
+                hp_cleared: updatedRow?.hp_cleared ?? billingPatch.hp_cleared,
+                labs_cleared: updatedRow?.labs_cleared ?? billingPatch.labs_cleared
+            };
+
+            if (onUpdate) {
+                await onUpdate(billingModalSurgery.id, normalizedPatch);
+            }
+            if (editingSurgery && String(editingSurgery.id) === String(billingModalSurgery.id)) {
+                setEditingSurgery((prev) => (prev ? { ...prev, ...normalizedPatch } : prev));
+            }
+            setBillingModalSurgery(null);
+            setBillingToast({
+                type: 'success',
+                message: `Billing & payment saved for Case #${billingModalSurgery.case_number || billingModalSurgery.id}.`
+            });
+            setTimeout(() => setBillingToast(null), 4500);
+        } catch (err) {
+            const msg = isBillingRlsError(err)
+                ? 'Permission denied (RLS 42501): Updating billing & payment fields requires an administrator or billing role for this facility.'
+                : (err?.message || 'Failed to update billing & payment details.');
+            setBillingError(msg);
+            setBillingToast({ type: 'error', message: msg });
+        } finally {
+            setBillingSaving(false);
         }
     };
 
@@ -1949,6 +2114,39 @@ const SurgeryScheduler = ({
                     </button>
                 </div>
             </div>
+
+            {billingToast && (
+                <div
+                    role="alert"
+                    style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '12px',
+                        padding: '10px 14px',
+                        marginBottom: '14px',
+                        borderRadius: '8px',
+                        fontSize: '0.84rem',
+                        fontWeight: 600,
+                        background: billingToast.type === 'error' ? '#fef2f2' : '#ecfdf5',
+                        color: billingToast.type === 'error' ? '#b91c1c' : '#047857',
+                        border: `1px solid ${billingToast.type === 'error' ? '#fecaca' : '#a7f3d0'}`
+                    }}
+                >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <AlertCircle size={16} />
+                        <span>{billingToast.message}</span>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={() => setBillingToast(null)}
+                        style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'inherit', display: 'flex', alignItems: 'center' }}
+                        aria-label="Dismiss billing notification"
+                    >
+                        <X size={15} />
+                    </button>
+                </div>
+            )}
 
             {/* Visual calendar block schedule */}
             {showSchedule && (
@@ -3579,6 +3777,33 @@ const SurgeryScheduler = ({
                                 );
                             })()}
 
+                            {editingSurgery && (() => {
+                                const bSummary = getCaseBillingPaymentBreakdown(editingSurgery);
+                                return (
+                                    <div style={{ marginTop: '16px', padding: '12px 16px', borderRadius: '8px', background: '#f8fafc', border: '1px solid var(--border-color, #cbd5e1)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+                                        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px', fontSize: '0.8rem' }}>
+                                            <strong style={{ color: '#0f172a' }}>Billing &amp; Payment:</strong>
+                                            <span style={{ ...getBillingStatusPillStyle(bSummary.paymentStatus), padding: '2px 8px', borderRadius: '999px', fontSize: '0.72rem', fontWeight: 700 }}>
+                                                {bSummary.paymentStatus}
+                                            </span>
+                                            <span style={{ color: '#475569' }}>Claim: <strong>{bSummary.claimStatus}</strong></span>
+                                            <span style={{ color: '#047857' }}>Ins Paid: <strong>{formatCurrency(bSummary.insurancePaid)}</strong></span>
+                                            <span style={{ color: '#b45309' }}>Ins Pend: <strong>{formatCurrency(bSummary.insurancePending)}</strong></span>
+                                            <span style={{ color: '#0369a1' }}>Pat Bal: <strong>{formatCurrency(bSummary.patientBalance)}</strong></span>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            className="btn-cancel"
+                                            onClick={() => openBillingModal(editingSurgery)}
+                                            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '6px 12px', fontSize: '0.78rem', fontWeight: 700, borderColor: '#0d9488', color: '#0f766e' }}
+                                        >
+                                            <CreditCard size={14} />
+                                            <span>Edit Billing &amp; Payment</span>
+                                        </button>
+                                    </div>
+                                );
+                            })()}
+
                             <div className="modal-actions" style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '24px' }}>
                                 <button type="button" className="btn-cancel" onClick={handleCancelEdit}>Cancel</button>
                                 <button type="submit" className="btn-save">{editingSurgery ? 'Save Changes' : 'Schedule Case'}</button>
@@ -3612,7 +3837,7 @@ const SurgeryScheduler = ({
                                 const filteredMonthSurgeries = searchQuery ? monthSurgeries.filter(surg => {
                                     const patientObj = patients.find(p => String(p.id) === String(surg.patient_id));
                                     const patientMrn = patientObj ? patientObj.mrn : (surg.patients ? surg.patients.mrn : '');
-                                    const searchable = `${patientMrn} ${surg.doctor_name || ''} ${surg.cpt_codes || ''} ${surg.status || ''}`.toLowerCase();
+                                    const searchable = `${patientMrn} ${surg.doctor_name || ''} ${surg.cpt_codes || ''} ${surg.status || ''} ${surg.claim_status || ''} ${surg.payment_status || ''}`.toLowerCase();
                                     return searchable.includes(searchQuery);
                                 }) : monthSurgeries;
 
@@ -3662,11 +3887,21 @@ const SurgeryScheduler = ({
                                                     type="button"
                                                     onClick={(e) => {
                                                         e.stopPropagation();
-                                                        const headers = ['Patient MRN', 'Date', 'Time', 'Surgeon', 'CPT Code(s)', 'Duration (mins)', 'Turnover (mins)', 'Tray Cost', 'Total Price', 'Status'];
+                                                        const headers = [
+                                                            'Patient MRN', 'Date', 'Time', 'Surgeon', 'CPT Code(s)',
+                                                            'Duration (mins)', 'Turnover (mins)', 'Tray Cost', 'Total Price', 'Status',
+                                                            'Claim Status', 'Payment Status', 'Billed Amount', 'Insurance Paid',
+                                                            'Insurance Pending', 'Patient Paid', 'Patient Balance', 'Remittance Date', 'CARC Codes'
+                                                        ];
                                                         let totalDur = 0;
                                                         let totalTurn = 0;
                                                         let totalTray = 0;
                                                         let totalPriceSum = 0;
+                                                        let totalBilledSum = 0;
+                                                        let totalInsPaidSum = 0;
+                                                        let totalInsPendSum = 0;
+                                                        let totalPatPaidSum = 0;
+                                                        let totalPatBalSum = 0;
                                                         const rows = filteredMonthSurgeries.map(s => {
                                                             const patientObj = patients.find(p => String(p.id) === String(s.patient_id));
                                                             const mrn = patientObj ? patientObj.mrn : (s.patients ? s.patients.mrn : '');
@@ -3686,10 +3921,16 @@ const SurgeryScheduler = ({
                                                             const dur = Number(s.duration_minutes || s.duration || 0);
                                                             const turn = Number(s.turnover_minutes || s.turnover_time || 20);
                                                             const { trayCost, fullTotal } = calculateSurgeryFinancials(s);
+                                                            const billing = getCaseBillingPaymentBreakdown(s);
                                                             totalDur += dur;
                                                             totalTurn += turn;
                                                             totalTray += Number(trayCost || 0);
                                                             totalPriceSum += Number(fullTotal || 0);
+                                                            totalBilledSum += Number(billing.billedAmount || 0);
+                                                            totalInsPaidSum += Number(billing.insurancePaid || 0);
+                                                            totalInsPendSum += Number(billing.insurancePending || 0);
+                                                            totalPatPaidSum += Number(billing.patientPaid || 0);
+                                                            totalPatBalSum += Number(billing.patientBalance || 0);
                                                             return [
                                                                 mrn,
                                                                 s.date || '',
@@ -3700,7 +3941,16 @@ const SurgeryScheduler = ({
                                                                 turn,
                                                                 Number(trayCost || 0),
                                                                 Number(fullTotal || 0),
-                                                                s.status || ''
+                                                                s.status || '',
+                                                                billing.claimStatus || '',
+                                                                billing.paymentStatus || '',
+                                                                Number(billing.billedAmount || 0),
+                                                                Number(billing.insurancePaid || 0),
+                                                                Number(billing.insurancePending || 0),
+                                                                Number(billing.patientPaid || 0),
+                                                                Number(billing.patientBalance || 0),
+                                                                billing.remittanceDate || '',
+                                                                Array.isArray(billing.carcCodes) ? billing.carcCodes.join('; ') : ''
                                                             ].map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',');
                                                         });
                                                         const totalRow = [
@@ -3710,6 +3960,15 @@ const SurgeryScheduler = ({
                                                             totalTurn,
                                                             totalTray,
                                                             totalPriceSum,
+                                                            '',
+                                                            '',
+                                                            '',
+                                                            totalBilledSum,
+                                                            totalInsPaidSum,
+                                                            totalInsPendSum,
+                                                            totalPatPaidSum,
+                                                            totalPatBalSum,
+                                                            '',
                                                             ''
                                                         ].map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',');
                                                         const csvContent = [headers.join(','), ...rows, totalRow].join('\n');
@@ -3785,7 +4044,15 @@ const SurgeryScheduler = ({
                                                             <th style={{ width: '100px', textAlign: 'right', cursor: 'help' }} title="Tray Cost: Direct surgical tray, implant, and supply cost for the case.">Tray Cost</th>
                                                             <th style={{ width: '110px', textAlign: 'right', cursor: 'help' }} title="Total Price: Total billed/contracted price for the surgical case.">Total Price</th>
                                                             <th style={{ width: '120px', textAlign: 'center', cursor: 'help' }} title="Status: Current case status (Scheduled, Completed, or Cancelled).">Status</th>
-                                                            <th style={{ width: '220px', textAlign: 'right', paddingRight: '16px' }}>Actions</th>
+                                                            <th style={{ minWidth: '185px' }}>
+                                                                <TermTooltip
+                                                                    term="Billing & Payment Status"
+                                                                    definition="Live Claim & Payment settlement state (PAID, PARTIAL, PENDING_INSURANCE, PENDING_PATIENT, DENIED, READY_TO_BILL, SUBMITTED) with Insurance Paid/Pending & Patient Paid/Balance."
+                                                                >
+                                                                    Billing / Payment
+                                                                </TermTooltip>
+                                                            </th>
+                                                            <th style={{ width: '245px', textAlign: 'right', paddingRight: '16px' }}>Actions</th>
                                                         </tr>
                                                     </thead>
                                                     <tbody>
@@ -3811,6 +4078,10 @@ const SurgeryScheduler = ({
                                                             }
 
                                                             const { trayCost, fullTotal } = calculateSurgeryFinancials(s);
+                                                            const billing = getCaseBillingPaymentBreakdown(s);
+                                                            const primaryBillingStatus = billing.paymentStatus === 'UNPAID'
+                                                                ? (billing.claimStatus === 'SCHEDULED' ? 'UNBILLED' : billing.claimStatus)
+                                                                : billing.paymentStatus;
 
                                                             const isCosmetic = s.notes && s.notes.includes('Fixed Facility Fee Case');
 
@@ -3829,8 +4100,8 @@ const SurgeryScheduler = ({
                                                                                 </span>
                                                                             )}
                                                                             {selectedCpts.length > 0 ? (
-                                                                                selectedCpts.map(code => (
-                                                                                    <span key={code} className="badge badge-blue">{code}</span>
+                                                                                selectedCpts.map((code, cIdx) => (
+                                                                                    <span key={`${code}-${cIdx}`} className="badge badge-blue">{code}</span>
                                                                                 ))
                                                                             ) : (!isCosmetic && (
                                                                                 <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>None</span>
@@ -3852,10 +4123,61 @@ const SurgeryScheduler = ({
                                                                             {s.status}
                                                                         </span>
                                                                     </td>
+                                                                    <td>
+                                                                        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                                                                            <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap' }}>
+                                                                                <span
+                                                                                    style={{
+                                                                                        ...getBillingStatusPillStyle(primaryBillingStatus),
+                                                                                        padding: '2px 8px',
+                                                                                        borderRadius: '999px',
+                                                                                        fontSize: '0.68rem',
+                                                                                        fontWeight: 700,
+                                                                                        letterSpacing: '0.02em'
+                                                                                    }}
+                                                                                >
+                                                                                    {primaryBillingStatus}
+                                                                                </span>
+                                                                                {billing.claimStatus && billing.claimStatus !== primaryBillingStatus && (
+                                                                                    <span style={{ fontSize: '0.66rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
+                                                                                        {billing.claimStatus}
+                                                                                    </span>
+                                                                                )}
+                                                                            </div>
+                                                                            <div style={{ fontSize: '0.68rem', color: 'var(--text-secondary)', lineHeight: 1.35, fontFamily: 'monospace' }}>
+                                                                                <div>
+                                                                                    <span style={{ color: '#047857', fontWeight: 600 }}>Ins: {formatCurrency(billing.insurancePaid)}</span>
+                                                                                    {' / '}
+                                                                                    <span style={{ color: billing.insurancePending > 0 ? '#b45309' : 'var(--text-secondary)' }}>{formatCurrency(billing.insurancePending)} pend</span>
+                                                                                </div>
+                                                                                <div>
+                                                                                    <span style={{ color: '#0369a1', fontWeight: 600 }}>Pat: {formatCurrency(billing.patientPaid)}</span>
+                                                                                    {' / '}
+                                                                                    <span style={{ color: billing.patientBalance > 0 ? '#b45309' : 'var(--text-secondary)' }}>{formatCurrency(billing.patientBalance)} bal</span>
+                                                                                </div>
+                                                                            </div>
+                                                                            {Array.isArray(billing.carcCodes) && billing.carcCodes.length > 0 && (
+                                                                                <div style={{ fontSize: '0.64rem', color: '#b45309', fontWeight: 700 }}>
+                                                                                    CARC: {billing.carcCodes.join(', ')}
+                                                                                </div>
+                                                                            )}
+                                                                        </div>
+                                                                    </td>
                                                                     <td style={{ textAlign: 'right', paddingRight: '16px' }}>
                                                                         <div className="actions-cell">
                                                                             <button className="btn-icon btn-edit" title="Edit Case" onClick={() => handleEdit(s)}>
                                                                                 <Edit size={14} />
+                                                                            </button>
+                                                                            <button
+                                                                                type="button"
+                                                                                className="btn-icon btn-prebill"
+                                                                                title="Quick Billing & Payment"
+                                                                                onClick={(e) => {
+                                                                                    e.stopPropagation();
+                                                                                    openBillingModal(s);
+                                                                                }}
+                                                                            >
+                                                                                <CreditCard size={14} />
                                                                             </button>
                                                                             <button className="btn-icon btn-notes" title="Case Notes" onClick={() => handleNotes(s)}>
                                                                                 <MessageSquare size={14} />
@@ -3963,6 +4285,280 @@ const SurgeryScheduler = ({
                     onUpdate?.(prebillSurgery);
                 }}
             />
+
+            {/* Quick Billing & Payment Modal */}
+            {billingModalSurgery && (
+                <div
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label="Quick Billing and Payment"
+                    style={{
+                        position: 'fixed',
+                        inset: 0,
+                        background: 'rgba(15, 23, 42, 0.55)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        padding: '16px',
+                        zIndex: 1050
+                    }}
+                    onClick={() => !billingSaving && setBillingModalSurgery(null)}
+                >
+                    <div
+                        style={{
+                            background: 'var(--bg-card, #ffffff)',
+                            color: 'var(--text-primary, #0f172a)',
+                            border: '1px solid var(--border-color, #e2e8f0)',
+                            borderRadius: '12px',
+                            width: '100%',
+                            maxWidth: '640px',
+                            maxHeight: '90vh',
+                            overflowY: 'auto',
+                            padding: '20px 24px',
+                            boxShadow: '0 20px 45px rgba(15, 23, 42, 0.25)'
+                        }}
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--border-color, #e2e8f0)', paddingBottom: '12px', marginBottom: '16px' }}>
+                            <div>
+                                <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                    <CreditCard size={18} style={{ color: '#0d9488' }} />
+                                    <span>Billing &amp; Payment — {billingModalSurgery.case_number || `Case #${billingModalSurgery.id}`}</span>
+                                </h3>
+                                <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary, #64748b)', marginTop: '2px' }}>
+                                    {billingModalSurgery.date || '—'} • {billingModalSurgery.doctor_name || 'Surgeon'}
+                                </div>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => !billingSaving && setBillingModalSurgery(null)}
+                                style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--text-secondary, #64748b)' }}
+                                aria-label="Close billing modal"
+                            >
+                                <X size={18} />
+                            </button>
+                        </div>
+
+                        {billingError && (
+                            <div
+                                role="alert"
+                                style={{
+                                    display: 'flex',
+                                    alignItems: 'flex-start',
+                                    gap: '8px',
+                                    padding: '10px 12px',
+                                    borderRadius: '8px',
+                                    marginBottom: '14px',
+                                    fontSize: '0.8rem',
+                                    fontWeight: 600,
+                                    background: '#fef2f2',
+                                    color: '#b91c1c',
+                                    border: '1px solid #fecaca'
+                                }}
+                            >
+                                <AlertCircle size={16} style={{ flexShrink: 0, marginTop: '1px' }} />
+                                <span>{billingError}</span>
+                            </div>
+                        )}
+
+                        <form onSubmit={handleSaveBillingModal} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '12px' }}>
+                                <div className="form-group">
+                                    <label>
+                                        <TermTooltip term="Claim Status" definition="RCM claim lifecycle status synced across surgeries and claims.">
+                                            Claim Status
+                                        </TermTooltip>
+                                    </label>
+                                    <select
+                                        className="form-input"
+                                        value={billingForm.claim_status}
+                                        onChange={(e) => setBillingForm((prev) => ({ ...prev, claim_status: e.target.value }))}
+                                    >
+                                        <option value="SCHEDULED">SCHEDULED</option>
+                                        <option value="READY_TO_BILL">READY_TO_BILL</option>
+                                        <option value="ON_HOLD">ON_HOLD</option>
+                                        <option value="BILLED">BILLED</option>
+                                        <option value="SUBMITTED">SUBMITTED</option>
+                                        <option value="IN_ADJUDICATION">IN_ADJUDICATION</option>
+                                        <option value="PARTIALLY_PAID">PARTIALLY_PAID</option>
+                                        <option value="PAID">PAID</option>
+                                        <option value="DENIED">DENIED</option>
+                                        <option value="APPEALED">APPEALED</option>
+                                        <option value="VOIDED">VOIDED</option>
+                                        <option value="CLOSED">CLOSED</option>
+                                    </select>
+                                </div>
+                                <div className="form-group">
+                                    <label>
+                                        <TermTooltip term="Payment Status" definition="Cash settlement status across payer remittance and patient responsibility.">
+                                            Payment Status
+                                        </TermTooltip>
+                                    </label>
+                                    <select
+                                        className="form-input"
+                                        value={billingForm.payment_status}
+                                        onChange={(e) => setBillingForm((prev) => ({ ...prev, payment_status: e.target.value }))}
+                                    >
+                                        <option value="UNPAID">UNPAID</option>
+                                        <option value="PENDING_INSURANCE">PENDING_INSURANCE</option>
+                                        <option value="PENDING_PATIENT">PENDING_PATIENT</option>
+                                        <option value="PARTIAL">PARTIAL</option>
+                                        <option value="PAID">PAID</option>
+                                        <option value="DENIED">DENIED</option>
+                                        <option value="WRITEOFF">WRITEOFF</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '12px' }}>
+                                <div className="form-group">
+                                    <label>Billed Amount ($)</label>
+                                    <input
+                                        type="number"
+                                        step="0.01"
+                                        min="0"
+                                        className="form-input"
+                                        value={billingForm.billed_amount}
+                                        onChange={(e) => setBillingForm((prev) => ({ ...prev, billed_amount: e.target.value }))}
+                                    />
+                                </div>
+                                <div className="form-group">
+                                    <label>Insurance Paid ($)</label>
+                                    <input
+                                        type="number"
+                                        step="0.01"
+                                        min="0"
+                                        className="form-input"
+                                        value={billingForm.insurance_paid}
+                                        onChange={(e) => setBillingForm((prev) => ({ ...prev, insurance_paid: e.target.value }))}
+                                    />
+                                </div>
+                                <div className="form-group">
+                                    <label>
+                                        <TermTooltip term="Insurance Pending" definition="Open insurance receivable balance awaiting payer adjudication or ERA 835 settlement.">
+                                            Insurance Pending ($)
+                                        </TermTooltip>
+                                    </label>
+                                    <input
+                                        type="number"
+                                        step="0.01"
+                                        min="0"
+                                        className="form-input"
+                                        value={billingForm.insurance_pending}
+                                        onChange={(e) => setBillingForm((prev) => ({ ...prev, insurance_pending: e.target.value }))}
+                                    />
+                                </div>
+                            </div>
+
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '12px' }}>
+                                <div className="form-group">
+                                    <label>Patient Paid ($)</label>
+                                    <input
+                                        type="number"
+                                        step="0.01"
+                                        min="0"
+                                        className="form-input"
+                                        value={billingForm.patient_paid}
+                                        onChange={(e) => setBillingForm((prev) => ({ ...prev, patient_paid: e.target.value }))}
+                                    />
+                                </div>
+                                <div className="form-group">
+                                    <label>
+                                        <TermTooltip term="Patient Balance" definition="Outstanding patient copay, coinsurance, or deductible due.">
+                                            Patient Balance ($)
+                                        </TermTooltip>
+                                    </label>
+                                    <input
+                                        type="number"
+                                        step="0.01"
+                                        min="0"
+                                        className="form-input"
+                                        value={billingForm.patient_balance}
+                                        onChange={(e) => setBillingForm((prev) => ({ ...prev, patient_balance: e.target.value }))}
+                                    />
+                                </div>
+                            </div>
+
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '12px' }}>
+                                <div className="form-group">
+                                    <label>
+                                        <TermTooltip term="Remittance Date" definition="Date of ERA 835 / EOB payer remittance posting.">
+                                            Remittance Date
+                                        </TermTooltip>
+                                    </label>
+                                    <input
+                                        type="date"
+                                        className="form-input"
+                                        value={billingForm.remittance_date}
+                                        onChange={(e) => setBillingForm((prev) => ({ ...prev, remittance_date: e.target.value }))}
+                                    />
+                                </div>
+                                <div className="form-group">
+                                    <label>Statement Date</label>
+                                    <input
+                                        type="date"
+                                        className="form-input"
+                                        value={billingForm.statement_date}
+                                        onChange={(e) => setBillingForm((prev) => ({ ...prev, statement_date: e.target.value }))}
+                                    />
+                                </div>
+                                <div className="form-group">
+                                    <label>
+                                        <TermTooltip term="CARC Codes" definition="Claim Adjustment Reason Codes (e.g., CO-45 contractual write-off, PR-1 deductible).">
+                                            CARC Codes
+                                        </TermTooltip>
+                                    </label>
+                                    <input
+                                        type="text"
+                                        className="form-input"
+                                        placeholder="e.g. CO-45, PR-1"
+                                        value={billingForm.carc_codes}
+                                        onChange={(e) => setBillingForm((prev) => ({ ...prev, carc_codes: e.target.value }))}
+                                    />
+                                </div>
+                            </div>
+
+                            <div style={{ display: 'flex', gap: '20px', alignItems: 'center', paddingTop: '4px' }}>
+                                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.82rem', fontWeight: 600, cursor: 'pointer' }}>
+                                    <input
+                                        type="checkbox"
+                                        checked={billingForm.hp_cleared}
+                                        onChange={(e) => setBillingForm((prev) => ({ ...prev, hp_cleared: e.target.checked }))}
+                                    />
+                                    <span>H&amp;P Cleared</span>
+                                </label>
+                                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.82rem', fontWeight: 600, cursor: 'pointer' }}>
+                                    <input
+                                        type="checkbox"
+                                        checked={billingForm.labs_cleared}
+                                        onChange={(e) => setBillingForm((prev) => ({ ...prev, labs_cleared: e.target.checked }))}
+                                    />
+                                    <span>Labs Cleared</span>
+                                </label>
+                            </div>
+
+                            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', borderTop: '1px solid var(--border-color, #e2e8f0)', paddingTop: '14px', marginTop: '4px' }}>
+                                <button
+                                    type="button"
+                                    className="btn-cancel"
+                                    disabled={billingSaving}
+                                    onClick={() => setBillingModalSurgery(null)}
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    type="submit"
+                                    className="btn-save"
+                                    disabled={billingSaving}
+                                    style={{ background: '#0d9488', borderColor: '#0d9488' }}
+                                >
+                                    {billingSaving ? 'Saving...' : 'Save Billing & Payment'}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };

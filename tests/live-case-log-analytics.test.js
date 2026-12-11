@@ -31,7 +31,8 @@ import {
   buildLiveRcmViewPayloads,
   buildLiveEnterpriseReports,
   buildLiveReportViewPayloads,
-  buildLiveOrAndBlockUtilization
+  buildLiveOrAndBlockUtilization,
+  getCaseBillingPaymentBreakdown
 } from '../src/services/liveCaseLogAnalyticsService.js';
 
 import { processAnalystQuery } from '../src/services/aiAnalystService.js';
@@ -697,6 +698,258 @@ describe('Live Case Log Analytics Service', () => {
       const svcSrc = fs.readFileSync(path.resolve('src/services/liveCaseLogAnalyticsService.js'), 'utf8');
       assert.equal(/\.(insert|update|upsert|delete)\s*\(/i.test(svcSrc), false);
       assert.equal(/#6366f1|#7c3aed|#8b5cf6|#a855f7|#9333ea/i.test(svcSrc), false);
+    });
+  });
+
+  describe('6. Case Billing & Payment Sync Lifecycle (Migration 174)', () => {
+    it('getCaseBillingPaymentBreakdown handles all 6 billing lifecycle states deterministically', () => {
+      // (a) Scheduled / Unbilled
+      const scheduled = getCaseBillingPaymentBreakdown({
+        id: 'lc-a',
+        status: 'Scheduled',
+        primary_payer_id: 'p-bcbs',
+        cpt_codes: '29881',
+        expected_reimbursement: 2100
+      });
+      assert.equal(scheduled.claimStatus, 'SCHEDULED');
+      assert.equal(scheduled.paymentStatus, 'PENDING_INSURANCE');
+      assert.equal(scheduled.totalCollected, 0);
+      assert.equal(scheduled.isPaid, false);
+
+      const scheduledUnpriced = getCaseBillingPaymentBreakdown({
+        id: 'lc-a0',
+        status: 'Scheduled',
+        cpt_codes: '29881'
+      });
+      assert.equal(scheduledUnpriced.claimStatus, 'SCHEDULED');
+      assert.equal(scheduledUnpriced.paymentStatus, 'UNPAID');
+      assert.equal(scheduledUnpriced.totalCollected, 0);
+
+      // (b) Billed & Unpaid (SUBMITTED, PENDING_INSURANCE)
+      const submitted = getCaseBillingPaymentBreakdown({
+        id: 'lc-b',
+        status: 'Billed',
+        primary_payer_id: 'p-bcbs',
+        cpt_codes: '27447',
+        billed_amount: 9500,
+        expected_reimbursement: 5250,
+        claim_status: 'SUBMITTED'
+      });
+      assert.equal(submitted.claimStatus, 'SUBMITTED');
+      assert.equal(submitted.paymentStatus, 'PENDING_INSURANCE');
+      assert.equal(submitted.insurancePaid, 0);
+      assert.equal(submitted.insurancePending, 5250);
+      assert.equal(submitted.totalCollected, 0);
+      assert.equal(submitted.totalPending, 5250);
+      assert.equal(submitted.isPaid, false);
+
+      // (c) Partially Paid (insurance_paid 4000, insurance_pending 800, patient_paid 200, patient_balance 300)
+      const partial = getCaseBillingPaymentBreakdown({
+        id: 'lc-c',
+        status: 'Completed',
+        primary_payer_id: 'p-bcbs',
+        cpt_codes: '27447',
+        expected_reimbursement: 5300,
+        insurance_paid: 4000,
+        insurance_pending: 800,
+        patient_paid: 200,
+        patient_balance: 300
+      });
+      assert.equal(partial.paymentStatus, 'PARTIAL');
+      assert.equal(partial.claimStatus, 'PARTIALLY_PAID');
+      assert.equal(partial.isPartial, true);
+      assert.equal(partial.isPaid, false);
+      assert.equal(partial.totalCollected, 4200);
+      assert.equal(partial.totalPending, 1100);
+      assert.equal(partial.insurancePaid, 4000);
+      assert.equal(partial.insurancePending, 800);
+      assert.equal(partial.patientPaid, 200);
+      assert.equal(partial.patientBalance, 300);
+
+      // (d) Fully Paid (PAID)
+      const paid = getCaseBillingPaymentBreakdown({
+        id: 'lc-d',
+        status: 'Completed',
+        primary_payer_id: 'p-bcbs',
+        cpt_codes: '27447',
+        expected_reimbursement: 5000,
+        claim_status: 'PAID',
+        payment_status: 'PAID',
+        insurance_paid: 4500,
+        insurance_pending: 0,
+        patient_paid: 500,
+        patient_balance: 0,
+        remittance_date: '2026-12-08'
+      });
+      assert.equal(paid.claimStatus, 'PAID');
+      assert.equal(paid.paymentStatus, 'PAID');
+      assert.equal(paid.isPaid, true);
+      assert.equal(paid.isPartial, false);
+      assert.equal(paid.totalCollected, 5000);
+      assert.equal(paid.totalPending, 0);
+      assert.equal(paid.has835Feed, true);
+
+      // (e) Denied (zero collected unless paid > 0)
+      const deniedZero = getCaseBillingPaymentBreakdown({
+        id: 'lc-e1',
+        status: 'Completed',
+        primary_payer_id: 'p-med',
+        cpt_codes: '29881',
+        expected_reimbursement: 2100,
+        claim_status: 'DENIED',
+        carc_codes: 'CO-50'
+      });
+      assert.equal(deniedZero.claimStatus, 'DENIED');
+      assert.equal(deniedZero.paymentStatus, 'DENIED');
+      assert.equal(deniedZero.isDenied, true);
+      assert.equal(deniedZero.isPaid, false);
+      assert.equal(deniedZero.totalCollected, 0);
+      assert.deepEqual(deniedZero.carcCodes, ['CO-50']);
+
+      const deniedWithPatPaid = getCaseBillingPaymentBreakdown({
+        id: 'lc-e2',
+        status: 'Completed',
+        primary_payer_id: 'p-med',
+        cpt_codes: '29881',
+        expected_reimbursement: 2100,
+        claim_status: 'DENIED',
+        patient_paid: 150,
+        patient_balance: 0
+      });
+      assert.equal(deniedWithPatPaid.isDenied, true);
+      assert.equal(deniedWithPatPaid.isPaid, false);
+      assert.equal(deniedWithPatPaid.totalCollected, 150);
+
+      // (f) Pro-bono & WRITEOFF
+      const probono = getCaseBillingPaymentBreakdown({
+        id: 'lc-f1',
+        status: 'Completed',
+        is_probono: true,
+        expected_reimbursement: 3500
+      });
+      assert.equal(probono.claimStatus, 'PRO_BONO');
+      assert.equal(probono.paymentStatus, 'PRO_BONO');
+      assert.equal(probono.totalCollected, 0);
+      assert.equal(probono.totalPending, 0);
+      assert.equal(probono.isPaid, false);
+
+      const writeoff = getCaseBillingPaymentBreakdown({
+        id: 'lc-f2',
+        status: 'Completed',
+        payment_status: 'WRITEOFF',
+        claim_status: 'CLOSED',
+        expected_reimbursement: 3500,
+        write_off: 3500,
+        insurance_paid: 0,
+        insurance_pending: 0,
+        patient_paid: 0,
+        patient_balance: 0
+      });
+      assert.equal(writeoff.paymentStatus, 'WRITEOFF');
+      assert.equal(writeoff.claimStatus, 'CLOSED');
+      assert.equal(writeoff.totalCollected, 0);
+      assert.equal(writeoff.totalPending, 0);
+    });
+
+    it('buildLiveCaseLedgerAndMargins & buildLiveRcmViewPayloads expose real paid/pending splits, honest source badges, and insured+self-pay patient balances without inventing CARCs', () => {
+      const mixedSurgeries = [
+        {
+          id: 'mix-remit',
+          case_number: 'C-REM-1',
+          date: '2026-12-01',
+          status: 'Completed',
+          primary_payer_id: 'p-bcbs',
+          payers: SAMPLE_PAYERS[0],
+          surgeon_id: 101,
+          cpt_codes: '27447',
+          expected_reimbursement: 5300,
+          billed_amount: 9500,
+          supplies_cost: 600,
+          claim_status: 'PARTIALLY_PAID',
+          payment_status: 'PARTIAL',
+          insurance_paid: 4000,
+          insurance_pending: 800,
+          patient_paid: 200,
+          patient_balance: 300,
+          remittance_date: '2026-12-06',
+          statement_date: '2026-12-07',
+          carc_codes: 'CO-45'
+        },
+        {
+          id: 'mix-noremit',
+          case_number: 'C-NOREM-2',
+          date: '2026-11-15',
+          status: 'Completed',
+          primary_payer_id: 'p-med',
+          payers: SAMPLE_PAYERS[1],
+          surgeon_id: 102,
+          cpt_codes: '66984',
+          expected_reimbursement: 1650,
+          billed_amount: 3200,
+          supplies_cost: 300
+        },
+        {
+          id: 'mix-selfpay',
+          case_number: 'C-SP-3',
+          date: '2026-12-04',
+          status: 'Completed',
+          payment_model: 'Self_Pay',
+          surgeon_id: 102,
+          cpt_codes: '66984',
+          expected_reimbursement: 2500,
+          supplies_cost: 300,
+          patient_paid: 1000,
+          patient_balance: 1500
+        }
+      ];
+
+      const ledger = buildLiveCaseLedgerAndMargins(mixedSurgeries, {}, { id: 'fac-live', name: 'Live ASC' }, SAMPLE_CPTS);
+      assert.equal(ledger.summary.totalInsurancePaid, 4000);
+      assert.equal(ledger.summary.totalInsurancePending, 2450); // 800 + 1650
+      assert.equal(ledger.summary.totalPatientPaid, 1200); // 200 + 1000
+      assert.equal(ledger.summary.totalPatientBalance, 1800); // 300 + 1500
+      assert.equal(ledger.summary.totalActualCollected, 5200); // 4000 + 1200
+      assert.equal(ledger.summary.totalPendingAr, 4250); // 2450 + 1800
+
+      const remitLedgerCase = ledger.ledgerCases.find((c) => c.id === 'mix-remit');
+      assert.equal(remitLedgerCase.insurancePaid, 4000);
+      assert.equal(remitLedgerCase.insurancePending, 800);
+      assert.equal(remitLedgerCase.patientPaid, 200);
+      assert.equal(remitLedgerCase.patientBalance, 300);
+      assert.equal(remitLedgerCase.pendingArBalance, 1100);
+
+      const payloads = buildLiveRcmViewPayloads(mixedSurgeries, [], SAMPLE_CPTS, SAMPLE_CONTRACTS, []);
+      const remitClaim = payloads.claimsModel.find((c) => c.surgeryId === 'mix-remit');
+      assert.equal(remitClaim.insurancePaidAmount, 4000);
+      assert.equal(remitClaim.insurancePendingBalance, 800);
+      assert.equal(remitClaim.patientPaidAmount, 200);
+      assert.equal(remitClaim.totalPatientBalance, 300);
+      assert.equal(remitClaim.has835Feed, true);
+      assert.deepEqual(remitClaim.carcCodes, ['CO-45']);
+
+      // Case without remittance data must never have invented 835 CARCs or ERA trace IDs
+      const noRemitClaim = payloads.claimsModel.find((c) => c.surgeryId === 'mix-noremit');
+      assert.equal(noRemitClaim.has835Feed, false);
+      assert.deepEqual(noRemitClaim.carcCodes, []);
+      assert.equal(noRemitClaim.payerClaimControlNumber, 'N/A (No 835 Feed)');
+
+      // ArAging source badges distinguish Remittance Synced vs DOS-Based Estimate
+      const arRemit = payloads.arAgingClaims.find((a) => a.claimNumber === 'CLM-C-REM-1');
+      const arNoRemit = payloads.arAgingClaims.find((a) => a.claimNumber === 'CLM-C-NOREM-2');
+      assert.equal(arRemit.agingBasisNote, 'Remittance Synced');
+      assert.equal(arNoRemit.agingBasisNote, 'DOS-Based Estimate (No Lockbox Feed)');
+
+      // PatientBalances includes BOTH insured case with patient_balance > 0 AND Self-Pay/Cosmetic case
+      assert.equal(payloads.patientBalances.length, 2);
+      const insuredPb = payloads.patientBalances.find((pb) => pb.claimNumber === 'CLM-mix-remit');
+      const selfPayPb = payloads.patientBalances.find((pb) => pb.claimNumber === 'CLM-mix-selfpay');
+      assert.ok(insuredPb, 'Insured case with patientBalance > 0 or patientPaid > 0 must appear in patientBalances');
+      assert.equal(insuredPb.paidAmount, 200);
+      assert.equal(insuredPb.patientBalance, 300);
+      assert.ok(selfPayPb, 'Self-Pay case must appear in patientBalances');
+      assert.equal(selfPayPb.responsibilityType, 'SELF_PAY');
+      assert.equal(selfPayPb.paidAmount, 1000);
+      assert.equal(selfPayPb.patientBalance, 1500);
     });
   });
 });

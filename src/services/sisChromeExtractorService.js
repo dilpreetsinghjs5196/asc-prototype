@@ -175,6 +175,133 @@ const normalizeNameTokensKey = (name) => {
 const normalizePayerKey = (name) =>
   lower(name).replace(/[^a-z0-9]/g, '');
 
+const normalizeCarcCodes = (raw) => {
+  if (!raw) return [];
+  let parts;
+  if (Array.isArray(raw)) {
+    parts = raw.flatMap((v) => String(v ?? '').split(/[,;\s/|]+/));
+  } else if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed) return [];
+    if (trimmed.startsWith('[')) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (Array.isArray(parsed)) return normalizeCarcCodes(parsed);
+      } catch {
+        // Fallback to delimiter split
+      }
+    }
+    parts = trimmed.replace(/[[\]"']/g, '').split(/[,;\s/|]+/);
+  } else {
+    parts = [String(raw)];
+  }
+  return Array.from(
+    new Set(
+      parts
+        .map((t) => t.trim().toUpperCase())
+        .filter(Boolean)
+    )
+  );
+};
+
+const parseClearanceBoolean = (v) => {
+  if (typeof v === 'boolean') return v;
+  const s = lower(v);
+  if (!s) return null;
+  if (/^(yes|y|true|1|cleared|clear|pass|passed|done|complete|completed|ok|approved)$/.test(s) || /\b(cleared|complete|passed)\b/.test(s)) {
+    return true;
+  }
+  if (/^(no|n|false|0|pending|missing|incomplete|needed|required|fail|failed|not\s*cleared)$/.test(s)) {
+    return false;
+  }
+  return null;
+};
+
+const normalizeTimestampOrDateISO = (raw) => {
+  const s = norm(raw);
+  if (!s) return null;
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(s)) return s;
+  return normalizeDateISO(s);
+};
+
+const VALID_174_CLAIM_STATUSES = new Set([
+  'SCHEDULED', 'READY_TO_BILL', 'ON_HOLD', 'BILLED', 'SUBMITTED',
+  'IN_ADJUDICATION', 'PARTIALLY_PAID', 'PAID', 'DENIED', 'APPEALED', 'VOIDED', 'CLOSED'
+]);
+
+const normalizeClaimStatusValue = (raw) => {
+  const s = upper(raw).replace(/[\s-]+/g, '_');
+  if (!s) return null;
+  if (VALID_174_CLAIM_STATUSES.has(s)) return s;
+  if (s === 'TRANSMITTED' || s === 'ACCEPTED_CLEARINGHOUSE' || s === 'ACCEPTED_PAYER' || s === 'SENT' || s === 'REBILLED') return 'SUBMITTED';
+  if (s === 'PARTIAL' || s === 'PARTIAL_PAID') return 'PARTIALLY_PAID';
+  if (s === 'VOID' || s === 'CANCELLED' || s === 'CANCELED') return 'VOIDED';
+  if (s === 'HOLD' || s === 'HELD' || s === 'SCRUB_FAILED') return 'ON_HOLD';
+  if (s === 'ADJUDICATING' || s === 'PENDING') return 'IN_ADJUDICATION';
+  if (s === 'READY' || s === 'READY_FOR_SUBMISSION' || s === 'READY_TO_TRANSMIT' || s === 'SCRUB_PASSED') return 'READY_TO_BILL';
+  if (s === 'DRAFT' || s === 'UNSCRUBBED') return 'SCHEDULED';
+  if (s === 'REJECTED' || s === 'REJECTED_CLEARINGHOUSE' || s === 'REJECTED_PAYER') return 'DENIED';
+  if (s === 'SETTLED' || s === 'CLOSED_BALANCED' || s === 'BALANCED') return 'CLOSED';
+  return null;
+};
+
+const VALID_174_PAYMENT_STATUSES = new Set([
+  'UNPAID', 'PENDING_INSURANCE', 'PENDING_PATIENT', 'PARTIAL', 'PAID', 'DENIED', 'WRITEOFF'
+]);
+
+const BILLING_TRACKER_SET = new Set([
+  'INSURANCE_BILLING',
+  'REMITTANCE_POSTING',
+  'PATIENT_STATEMENTS',
+  'BALANCE_RECONCILIATION',
+  'FINANCIAL_CLEARANCE'
+]);
+
+const derivePaymentStatus = ({
+  paymentStatus,
+  claimStatus,
+  insurancePaid,
+  insurancePending,
+  patientPaid,
+  patientBalance,
+  carcCodes,
+  isProbono
+} = {}) => {
+  if (isProbono === true) return 'WRITEOFF';
+  const explicit = upper(paymentStatus).replace(/[\s-]+/g, '_');
+  if (explicit) {
+    if (VALID_174_PAYMENT_STATUSES.has(explicit)) return explicit;
+    if (explicit === 'PAID_IN_FULL' || explicit === 'SETTLED' || explicit === 'CLOSED') return 'PAID';
+    if (explicit === 'PARTIALLY_PAID' || explicit === 'PARTIAL_PAY') return 'PARTIAL';
+    if (explicit === 'REJECTED' || explicit === 'ZERO_PAY') return 'DENIED';
+    if (explicit === 'WRITE_OFF' || explicit === 'PRO_BONO' || explicit === 'PROBONO' || explicit === 'BAD_DEBT') return 'WRITEOFF';
+    if (explicit === 'IN_ADJUDICATION' || explicit === 'OPEN') return 'PENDING_INSURANCE';
+    if (explicit === 'PATIENT_DUE' || explicit === 'SELF_PAY') return 'PENDING_PATIENT';
+    if (explicit === 'PENDING') {
+      return (patientBalance ?? 0) > 0 && !(insurancePending > 0)
+        ? 'PENDING_PATIENT'
+        : 'PENDING_INSURANCE';
+    }
+  }
+
+  if (/DENIED|REJECT/i.test(claimStatus || '')) return 'DENIED';
+
+  const hasAnyAmount = [insurancePaid, insurancePending, patientPaid, patientBalance].some((v) => v != null);
+  const totalPaid = (insurancePaid ?? 0) + (patientPaid ?? 0);
+  const totalPending = (insurancePending ?? 0) + (patientBalance ?? 0);
+
+  if (Array.isArray(carcCodes) && carcCodes.length > 0 && totalPaid === 0 && totalPending <= 0) {
+    return 'DENIED';
+  }
+
+  if (!hasAnyAmount) return null;
+  if (totalPaid > 0 && totalPending <= 0) return 'PAID';
+  if (totalPaid > 0 && totalPending > 0) return 'PARTIAL';
+  if ((insurancePending ?? 0) > 0) return 'PENDING_INSURANCE';
+  if ((patientBalance ?? 0) > 0) return 'PENDING_PATIENT';
+  return 'UNPAID';
+};
+
 /**
  * Parses CSV / TSV text cleanly into `{ headers, rows }` without mutating quoted values.
  */
@@ -318,12 +445,98 @@ function normalizeCaseRecord(raw = {}, idx = 0) {
     actualLaborCost: parseCurrencyNumber(raw.actualLaborCost ?? raw.actual_labor_cost),
     actualRoomCost: parseCurrencyNumber(raw.actualRoomCost ?? raw.actual_room_cost),
     payerName: norm(raw.payerName ?? raw.payer_name ?? raw.payer) || null,
-    priorAuthStatus: upper(raw.priorAuthStatus ?? raw.prior_auth_status) || null
+    priorAuthStatus: upper(raw.priorAuthStatus ?? raw.prior_auth_status) || null,
+    billedAmount: parseCurrencyNumber(raw.billedAmount ?? raw.billed_amount),
+    claimStatus: normalizeClaimStatusValue(raw.claimStatus ?? raw.claim_status),
+    insurancePaid: parseCurrencyNumber(raw.insurancePaid ?? raw.insurance_paid),
+    insurancePending: parseCurrencyNumber(raw.insurancePending ?? raw.insurance_pending),
+    patientPaid: parseCurrencyNumber(raw.patientPaid ?? raw.patient_paid),
+    patientBalance: parseCurrencyNumber(raw.patientBalance ?? raw.patient_balance),
+    remittanceDate: normalizeDateISO(raw.remittanceDate ?? raw.remittance_date),
+    paidAt: normalizeTimestampOrDateISO(raw.paidAt ?? raw.paid_at),
+    carcCodes: normalizeCarcCodes(raw.carcCodes ?? raw.carc_codes),
+    statementDate: normalizeDateISO(raw.statementDate ?? raw.statement_date),
+    hpCleared: raw.hpCleared !== undefined
+      ? parseClearanceBoolean(raw.hpCleared)
+      : (raw.hp_cleared !== undefined ? parseClearanceBoolean(raw.hp_cleared) : null),
+    labsCleared: raw.labsCleared !== undefined
+      ? parseClearanceBoolean(raw.labsCleared)
+      : (raw.labs_cleared !== undefined ? parseClearanceBoolean(raw.labs_cleared) : null),
+    paymentStatus: derivePaymentStatus({
+      paymentStatus: raw.paymentStatus ?? raw.payment_status,
+      claimStatus: normalizeClaimStatusValue(raw.claimStatus ?? raw.claim_status),
+      insurancePaid: parseCurrencyNumber(raw.insurancePaid ?? raw.insurance_paid),
+      insurancePending: parseCurrencyNumber(raw.insurancePending ?? raw.insurance_pending),
+      patientPaid: parseCurrencyNumber(raw.patientPaid ?? raw.patient_paid),
+      patientBalance: parseCurrencyNumber(raw.patientBalance ?? raw.patient_balance),
+      carcCodes: normalizeCarcCodes(raw.carcCodes ?? raw.carc_codes),
+      isProbono: parseOptionalBoolean(raw.isProbono ?? raw.is_probono)
+    })
+  };
+}
+
+function normalizeBillingRecord(raw = {}, idx = 0) {
+  const billedAmount = parseCurrencyNumber(raw.billedAmount ?? raw.billed_amount);
+  const insurancePaid = parseCurrencyNumber(raw.insurancePaid ?? raw.insurance_paid);
+  const insurancePending = parseCurrencyNumber(raw.insurancePending ?? raw.insurance_pending);
+  const patientPaid = parseCurrencyNumber(raw.patientPaid ?? raw.patient_paid);
+  const patientBalance = parseCurrencyNumber(raw.patientBalance ?? raw.patient_balance);
+  const claimStatus = normalizeClaimStatusValue(raw.claimStatus ?? raw.claim_status);
+  const carcCodes = normalizeCarcCodes(raw.carcCodes ?? raw.carc_codes);
+  const isProbono = parseOptionalBoolean(raw.isProbono ?? raw.is_probono);
+  const hpCleared = raw.hpCleared !== undefined
+    ? parseClearanceBoolean(raw.hpCleared)
+    : (raw.hp_cleared !== undefined ? parseClearanceBoolean(raw.hp_cleared) : null);
+  const labsCleared = raw.labsCleared !== undefined
+    ? parseClearanceBoolean(raw.labsCleared)
+    : (raw.labs_cleared !== undefined ? parseClearanceBoolean(raw.labs_cleared) : null);
+
+  return {
+    id: raw.id || `sis-bill-${idx + 1}`,
+    caseNumber: norm(raw.caseNumber ?? raw.case_number) || '',
+    patientName: norm(raw.patientName ?? raw.patient_name ?? raw.patient) || null,
+    mrn: norm(raw.mrn ?? raw.patientMrn) || null,
+    date: normalizeDateISO(raw.date ?? raw.dos) || null,
+    surgeonName: norm(raw.surgeonName ?? raw.doctor_name ?? raw.surgeon) || null,
+    payerName: norm(raw.payerName ?? raw.payer_name ?? raw.payer) || null,
+    priorAuthStatus: upper(raw.priorAuthStatus ?? raw.prior_auth_status) || null,
+    hpCleared,
+    labsCleared,
+    billedAmount,
+    claimStatus,
+    paymentStatus: derivePaymentStatus({
+      paymentStatus: raw.paymentStatus ?? raw.payment_status,
+      claimStatus,
+      insurancePaid,
+      insurancePending,
+      patientPaid,
+      patientBalance,
+      carcCodes,
+      isProbono
+    }),
+    insurancePaid,
+    insurancePending,
+    patientPaid,
+    patientBalance,
+    remittanceDate: normalizeDateISO(raw.remittanceDate ?? raw.remittance_date),
+    paidAt: normalizeTimestampOrDateISO(raw.paidAt ?? raw.paid_at),
+    carcCodes,
+    statementDate: normalizeDateISO(raw.statementDate ?? raw.statement_date),
+    expectedReimbursement: parseCurrencyNumber(raw.expectedReimbursement ?? raw.expected_reimbursement),
+    writeOff: parseCurrencyNumber(raw.writeOff ?? raw.write_off),
+    isProbono,
+    suppliesCost: parseCurrencyNumber(raw.suppliesCost ?? raw.supplies_cost),
+    implantsCost: parseCurrencyNumber(raw.implantsCost ?? raw.implants_cost),
+    medicationsCost: parseCurrencyNumber(raw.medicationsCost ?? raw.medications_cost),
+    trayCost: parseCurrencyNumber(raw.trayCost ?? raw.tray_cost),
+    actualLaborCost: parseCurrencyNumber(raw.actualLaborCost ?? raw.actual_labor_cost),
+    actualRoomCost: parseCurrencyNumber(raw.actualRoomCost ?? raw.actual_room_cost),
+    billingScope: raw.billingScope || 'GENERAL_BILLING'
   };
 }
 
 function parseCaseTableRow(row, idx) {
-  const cptRaw = getFieldValue(row, ['cpt codes', 'cpt code', 'cpt', 'hcpcs']);
+  const cptRaw = getFieldValue(row, ['cpt/hcpcs', 'cpt codes', 'cpt code', 'cpt', 'hcpcs']);
   const startTime = normalizeTimeHHMM(
     getFieldValue(row, ['scheduled start', 'sched start', 'start time', 'start', 'scheduled'], ['actual', 'wheels', 'incision'])
   );
@@ -346,7 +559,7 @@ function parseCaseTableRow(row, idx) {
   return normalizeCaseRecord(
     {
       id: `sis-case-${idx + 1}`,
-      caseNumber: getFieldValue(row, ['case number', 'case id', 'case #', 'case', 'encounter', 'acct']),
+      caseNumber: getFieldValue(row, ['sis case id', 'case number', 'case id', 'case #', 'case', 'encounter', 'acct']),
       date: getFieldValue(row, ['dos', 'date of service', 'surgery date', 'date']),
       orRoom: getFieldValue(row, ['or room', 'room', 'suite', 'or'], ['prior', 'doctor', 'surgeon', 'labor', 'probono', 'turnover']),
       surgeonName: getFieldValue(row, ['surgeon', 'provider', 'doctor', 'physician']),
@@ -374,14 +587,56 @@ function parseCaseTableRow(row, idx) {
       actualLaborCost: getFieldValue(row, ['actual labor cost', 'labor cost', 'labor']),
       actualRoomCost: getFieldValue(row, ['actual room cost', 'room cost', 'or cost']),
       payerName: getFieldValue(row, ['payer', 'insurance', 'plan']),
-      priorAuthStatus: getFieldValue(row, ['prior auth', 'pre-auth', 'auth'])
+      priorAuthStatus: getFieldValue(row, ['prior auth', 'pre-auth', 'auth']),
+      billedAmount: getFieldValue(row, ['billed amount', 'billed amt', 'total billed', 'billed', 'gross charge']),
+      claimStatus: getFieldValue(row, ['claim status', 'clm status', 'billing status', 'invoice status']),
+      paymentStatus: getFieldValue(row, ['payment status', 'pmt status', 'pay status', 'remittance status']),
+      insurancePaid: getFieldValue(row, ['insurance paid', 'ins paid', 'payer paid', 'plan paid'], ['patient', 'pat ']),
+      insurancePending: getFieldValue(row, ['insurance pending', 'ins pending', 'payer pending', 'insurance balance', 'ins bal', 'insurance due'], ['patient', 'pat ']),
+      patientPaid: getFieldValue(row, ['patient paid', 'pat paid', 'copay paid', 'patient pmt']),
+      patientBalance: getFieldValue(row, ['patient balance', 'pat balance', 'patient bal', 'pat bal', 'patient due', 'patient responsibility', 'balance due']),
+      remittanceDate: getFieldValue(row, ['remittance date', 'remit date', 'era date', 'eob date']),
+      paidAt: getFieldValue(row, ['paid at', 'paid date', 'payment date']),
+      carcCodes: getFieldValue(row, ['carc codes', 'carc code', 'carc', 'rarc']),
+      statementDate: getFieldValue(row, ['statement date', 'stmt date', 'invoice date']),
+      hpCleared: getFieldValue(row, ['h&p cleared', 'h&p', 'hp cleared', 'hp']),
+      labsCleared: getFieldValue(row, ['labs cleared', 'lab cleared', 'labs', 'lab', 'ekg'])
     },
     idx
   );
 }
 
-function classifyTableIntoDatasets(headers = [], rows = []) {
+function detectBillingTableSubScope(hStr, fallbackTracker = null) {
+  if (/(remit|era\b|835|eob|carc|rarc|check\s*(#|no|num|number|date)|eft|payment\s*post|paid\s*(at|date)|contractual\s*adj)/.test(hStr)) {
+    return 'REMITTANCE_POSTING';
+  }
+  if (/(statement\s*(date|id|#|no|num|number|status|sent)|guarantor|dunning)/.test(hStr)) {
+    return 'PATIENT_STATEMENTS';
+  }
+  if (
+    /(reconcil|ins(urance)?\s*balance|patient\s*balance|open\s*balance|remaining\s*bal|variance|unreconciled)/.test(hStr)
+    || (/\bbalance\b/.test(hStr) && /\b(paid|pending|write[\s-]?off|billed)\b/.test(hStr))
+  ) {
+    return 'BALANCE_RECONCILIATION';
+  }
+  if (/(prior\s*auth|pre[-\s]?auth|pre[-\s]?cert|clearance|h&p|labs?\s*clear|ekg|eligibility)/.test(hStr)) {
+    return 'FINANCIAL_CLEARANCE';
+  }
+  if (/(billed|claim\s*status|claim\s*(#|id|no|number)|insurance\s*(paid|pending|billed)|submission\s*date)/.test(hStr)) {
+    return 'INSURANCE_BILLING';
+  }
+  if (
+    fallbackTracker &&
+    ['INSURANCE_BILLING', 'REMITTANCE_POSTING', 'PATIENT_STATEMENTS', 'BALANCE_RECONCILIATION', 'FINANCIAL_CLEARANCE'].includes(fallbackTracker)
+  ) {
+    return fallbackTracker;
+  }
+  return 'GENERAL_BILLING';
+}
+
+function classifyTableIntoDatasets(headers = [], rows = [], options = {}) {
   const hStr = headers.map(lower).join(' | ');
+  const trackerUpper = upper(typeof options === 'string' ? options : options?.detectedTracker);
   const out = {
     blocks: [],
     cases: [],
@@ -389,13 +644,22 @@ function classifyTableIntoDatasets(headers = [], rows = []) {
     billingAndClearance: []
   };
 
-  const isPrefCard = /(sku|implant|preference|bom|item|supply|staging|open\/hold|tray|qty|quantity)/.test(hStr)
+  const hasBillingTracker = BILLING_TRACKER_SET.has(trackerUpper);
+  const isPrefCard = !hasBillingTracker
+    && /(sku|implant|preference|bom|item|supply|staging|open\/hold|tray|qty|quantity)/.test(hStr)
     && !/case\s*(id|#|number)|wheels|dos\b|actual/.test(hStr);
-  const isBilling = /(billed|allowed|reimb|carc|rarc|prior\s*auth|clearance|h&p|labs|consent|copay|payer)/.test(hStr)
-    && /(charge|amount|billed|auth|clear|h&p|claim)/.test(hStr)
-    && !/(or\s*room|wheels|duration|cpt|procedure)/.test(hStr);
-  const isBlock = /(block|release|recurrence|allocated|owner|day of week|template)/.test(hStr)
-    || (/(room|or|suite)/.test(hStr) && /(start|time)/.test(hStr) && /(end|until|release)/.test(hStr) && !/(patient|mrn|cpt|case)/.test(hStr));
+  const isCaseSchedule = /(or\s*room|operating\s*room|wheels|duration|sched(uled)?\s*(start|end)|actual\s*(start|end)|turnover)/.test(hStr);
+  const hasBillingPrimary = /(claim\s*(#|id|no|num|number|status)|billed|allowed|reimb|carc|rarc|prior\s*auth|pre[-\s]?auth|clearance|h&p|labs|consent|copay|coinsurance|deductible|remit|statement|payment\s*status|insurance\s*(paid|pending|billed|bal)|patient\s*(paid|bal|balance|resp|due)|paid\s*amount|amount\s*paid|balance\s*due|reconcil|check\s*(#|no|num|number|date)|\beft\b|payer)/.test(hStr);
+  const hasBillingSecondary = /(charge|amount|amt|billed|auth|clear|h&p|claim|paid|pending|balance|bal|statement|remit|carc|rarc|write[-\s]?off|adj|copay|deductible|coinsurance|check|eft|cost|reimb|allowed|payer)/.test(hStr);
+  const billingPriorityOverride = Boolean(options.preferBilling) && !isPrefCard && !isCaseSchedule && (hasBillingPrimary || hasBillingSecondary);
+  const isAscReportLedger = !hasBillingTracker && /sis case id/.test(hStr) && /cpt\/hcpcs/.test(hStr) && /invoice status/.test(hStr);
+  const isBilling = hasBillingTracker || (!isPrefCard && !isCaseSchedule && !isAscReportLedger && ((hasBillingPrimary && hasBillingSecondary) || billingPriorityOverride));
+  const isBlock = !isPrefCard && !isBilling && (
+    trackerUpper === 'BLOCK_SCHEDULE'
+    || /(block|release|recurrence|allocated|owner|day of week|template)/.test(hStr)
+    || (/(room|or|suite)/.test(hStr) && /(start|time)/.test(hStr) && /(end|until|release)/.test(hStr) && !/(patient|mrn|cpt|case)/.test(hStr))
+  );
+  const billingScope = isBilling ? detectBillingTableSubScope(hStr, trackerUpper || options.detectedTracker) : 'GENERAL_BILLING';
 
   rows.forEach((row, idx) => {
     if (isPrefCard) {
@@ -415,28 +679,58 @@ function classifyTableIntoDatasets(headers = [], rows = []) {
     }
 
     if (isBilling) {
-      out.billingAndClearance.push({
-        id: `sis-bill-${idx + 1}`,
-        caseNumber: getFieldValue(row, ['case number', 'case id', 'case', 'encounter']),
-        patientName: getFieldValue(row, ['patient']),
-        mrn: getFieldValue(row, ['mrn']),
-        date: normalizeDateISO(getFieldValue(row, ['dos', 'date'])),
-        surgeonName: getFieldValue(row, ['surgeon', 'provider', 'doctor']),
-        payerName: getFieldValue(row, ['payer', 'insurance', 'plan']),
-        priorAuthStatus: upper(getFieldValue(row, ['prior auth', 'pre-auth', 'auth']) || 'PENDING'),
-        hpCleared: /yes|clear|pass|done|true|complete/i.test(getFieldValue(row, ['h&p', 'hp', 'clearance'])),
-        labsCleared: /yes|clear|pass|done|true|complete/i.test(getFieldValue(row, ['lab', 'ekg', 'clearance'])),
-        billedAmount: parseCurrencyNumber(getFieldValue(row, ['billed', 'charge', 'gross'])) ?? 0,
-        expectedReimbursement: parseCurrencyNumber(getFieldValue(row, ['expected', 'allowed', 'reimb', 'paid'])),
-        writeOff: parseCurrencyNumber(getFieldValue(row, ['write off', 'write-off', 'writeoff'])),
-        isProbono: parseOptionalBoolean(getFieldValue(row, ['pro bono', 'probono'])),
-        suppliesCost: parseCurrencyNumber(getFieldValue(row, ['suppl'])),
-        implantsCost: parseCurrencyNumber(getFieldValue(row, ['implant'])),
-        medicationsCost: parseCurrencyNumber(getFieldValue(row, ['medication', 'meds'])),
-        trayCost: parseCurrencyNumber(getFieldValue(row, ['tray'])),
-        actualLaborCost: parseCurrencyNumber(getFieldValue(row, ['labor'])),
-        actualRoomCost: parseCurrencyNumber(getFieldValue(row, ['room cost', 'or cost']))
-      });
+      const authRaw = getFieldValue(row, ['prior auth', 'pre-auth', 'auth status', 'auth']);
+      const hpRaw = getFieldValue(row, ['h&p cleared', 'h&p', 'hp cleared', 'hp', 'h & p', 'pre-op clearance']);
+      const labsRaw = getFieldValue(row, ['labs cleared', 'lab cleared', 'labs', 'lab', 'ekg']);
+      const patPaidRaw = getFieldValue(row, ['patient paid', 'pat paid', 'copay paid', 'patient pmt', 'pat pmt', 'self pay paid']);
+      let patBalanceRaw = getFieldValue(row, ['patient balance', 'pat balance', 'patient bal', 'pat bal', 'patient due', 'patient responsibility', 'patient resp', 'pat resp', 'balance due', 'statement balance', 'copay due']);
+      if (!patBalanceRaw) {
+        const ded = parseCurrencyNumber(getFieldValue(row, ['deductible']));
+        const coins = parseCurrencyNumber(getFieldValue(row, ['coinsurance', 'co-insurance']));
+        const copay = parseCurrencyNumber(getFieldValue(row, ['copay', 'co-pay']));
+        if (ded != null || coins != null || copay != null) {
+          const patPaidNum = parseCurrencyNumber(patPaidRaw) ?? 0;
+          patBalanceRaw = Math.max(0, (ded ?? 0) + (coins ?? 0) + (copay ?? 0) - patPaidNum);
+        }
+      }
+      out.billingAndClearance.push(
+        normalizeBillingRecord(
+          {
+            id: `sis-bill-${idx + 1}`,
+            caseNumber: getFieldValue(row, ['sis case id', 'case number', 'case id', 'case #', 'case', 'encounter', 'acct']),
+            patientName: getFieldValue(row, ['patient name', 'patient']),
+            mrn: getFieldValue(row, ['mrn', 'medical record']),
+            date: getFieldValue(row, ['dos', 'date of service', 'surgery date', 'date'], ['remit', 'era', 'eob', 'check', 'eft', 'paid', 'payment', 'statement', 'stmt', 'deposit', 'bill', 'post', 'adjudicat']),
+            surgeonName: getFieldValue(row, ['surgeon', 'provider', 'doctor', 'physician']),
+            payerName: getFieldValue(row, ['payer', 'insurance', 'plan'], ['paid', 'pending', 'balance', 'resp']),
+            priorAuthStatus: authRaw || null,
+            hpCleared: hpRaw,
+            labsCleared: labsRaw,
+            billedAmount: getFieldValue(row, ['billed amount', 'billed amt', 'total billed', 'billed', 'gross charge', 'charge amount', 'charge'], ['date', 'status']),
+            claimStatus: getFieldValue(row, ['claim status', 'clm status', 'billing status', 'submission status', 'rcm status', 'invoice status']),
+            paymentStatus: getFieldValue(row, ['payment status', 'pmt status', 'pay status', 'remittance status', 'settlement status']),
+            insurancePaid: getFieldValue(row, ['insurance paid', 'ins paid', 'payer paid', 'plan paid', 'primary paid', 'era paid', 'remit paid', 'paid amount', 'amount paid', 'ins pmt'], ['patient', 'pat ']),
+            insurancePending: getFieldValue(row, ['insurance pending', 'ins pending', 'payer pending', 'insurance balance', 'ins bal', 'pending ins', 'pending payer', 'insurance due'], ['patient', 'pat ']),
+            patientPaid: patPaidRaw,
+            patientBalance: patBalanceRaw,
+            remittanceDate: getFieldValue(row, ['remittance date', 'remit date', 'era date', 'eob date', 'check date', 'adjudication date']),
+            paidAt: getFieldValue(row, ['paid at', 'paid date', 'payment date', 'posted date', 'deposit date']),
+            carcCodes: getFieldValue(row, ['carc codes', 'carc code', 'carc', 'rarc', 'denial code', 'reason code', 'adj code']),
+            statementDate: getFieldValue(row, ['statement date', 'stmt date', 'last statement', 'bill date', 'invoice date']),
+            expectedReimbursement: getFieldValue(row, ['expected reimbursement', 'expected reimb', 'expected', 'allowed amount', 'allowed', 'reimb'], ['patient', 'insurance paid', 'ins paid']),
+            writeOff: getFieldValue(row, ['write off', 'write-off', 'writeoff', 'contractual adj', 'adjustment']),
+            isProbono: getFieldValue(row, ['pro bono', 'probono']),
+            suppliesCost: getFieldValue(row, ['suppl']),
+            implantsCost: getFieldValue(row, ['implant']),
+            medicationsCost: getFieldValue(row, ['medication', 'meds']),
+            trayCost: getFieldValue(row, ['tray']),
+            actualLaborCost: getFieldValue(row, ['labor']),
+            actualRoomCost: getFieldValue(row, ['room cost', 'or cost']),
+            billingScope
+          },
+          idx
+        )
+      );
       return;
     }
 
@@ -469,6 +763,248 @@ function classifyTableIntoDatasets(headers = [], rows = []) {
     out.cases.push(parseCaseTableRow(row, idx));
   });
 
+  return out;
+}
+
+function resolveRequestedScopes(requestedScopes) {
+  if (!requestedScopes || typeof requestedScopes !== 'object') {
+    return {
+      isFiltered: false,
+      blocks: true,
+      cases: true,
+      preferenceCards: true,
+      billingAndClearance: true,
+      hasSubScopes: false,
+      billingSubScopes: null
+    };
+  }
+
+  const subScopeKeys = [
+    ['INSURANCE_BILLING', 'insuranceBilling'],
+    ['REMITTANCE_POSTING', 'remittancePosting'],
+    ['PATIENT_STATEMENTS', 'patientStatements'],
+    ['BALANCE_RECONCILIATION', 'balanceReconciliation'],
+    ['FINANCIAL_CLEARANCE', 'financialClearance']
+  ];
+  const anySubScopeTrue = subScopeKeys.some(([, k]) => requestedScopes[k] === true);
+  const anySubScopeFalse = subScopeKeys.some(([, k]) => requestedScopes[k] === false);
+
+  const billingEnabled = requestedScopes.billingAndClearance === false
+    ? anySubScopeTrue
+    : true;
+
+  const billingSubScopes = {};
+  subScopeKeys.forEach(([scopeName, key]) => {
+    billingSubScopes[scopeName] = requestedScopes[key] !== false;
+  });
+
+  return {
+    isFiltered: true,
+    blocks: requestedScopes.blocks !== false,
+    cases: requestedScopes.cases !== false,
+    preferenceCards: requestedScopes.preferenceCards !== false,
+    billingAndClearance: billingEnabled,
+    hasSubScopes: anySubScopeFalse,
+    billingSubScopes,
+    raw: requestedScopes
+  };
+}
+
+const V65_TRACKER_SOURCE_MAP = {
+  financial_clearance: 'FINANCIAL_CLEARANCE',
+  insurance_billing: 'INSURANCE_BILLING',
+  patient_statements: 'PATIENT_STATEMENTS',
+  reconciliation: 'BALANCE_RECONCILIATION',
+  rcm: 'BALANCE_RECONCILIATION',
+  remittance: 'REMITTANCE_POSTING',
+  coding_queue: 'INSURANCE_BILLING',
+  charge_queue: 'INSURANCE_BILLING'
+};
+
+function hexToUint8Array(hexStr) {
+  const clean = String(hexStr || '').trim().replace(/\s+/g, '');
+  if (!clean || clean.length % 2 !== 0 || /[^0-9a-f]/i.test(clean)) {
+    throw new Error('Invalid hex encoding in encrypted ASCANALYST payload.');
+  }
+  const bytes = new Uint8Array(clean.length / 2);
+  for (let i = 0; i < clean.length; i += 2) {
+    bytes[i / 2] = parseInt(clean.slice(i, i + 2), 16);
+  }
+  return bytes;
+}
+
+/**
+ * Decrypts an `ASCANALYST_ENCRYPTED_V1` payload exported by
+ * `ASCANALYST-SIS-Unified-Extractor-v6.5-Desktop-Hotfix` (`core.js#seal`).
+ * Passphrase stays strictly in memory and is never persisted or logged.
+ */
+export async function decryptAscAnalystEncryptedPayload(envelope, passphrase) {
+  if (!envelope || envelope.format !== 'ASCANALYST_ENCRYPTED_V1') {
+    throw new Error('Payload is not an ASCANALYST_ENCRYPTED_V1 archive.');
+  }
+  if (typeof passphrase !== 'string' || passphrase.length < 16) {
+    throw new Error('Passphrase must be at least 16 characters.');
+  }
+  const subtle = globalThis.crypto?.subtle;
+  if (!subtle) {
+    throw new Error('Web Crypto AES-GCM decryption is unavailable in this environment.');
+  }
+  const salt = hexToUint8Array(envelope.salt);
+  const iv = hexToUint8Array(envelope.iv);
+  const ciphertext = hexToUint8Array(envelope.ciphertext);
+  const material = await subtle.importKey(
+    'raw',
+    new TextEncoder().encode(passphrase),
+    'PBKDF2',
+    false,
+    ['deriveKey']
+  );
+  const key = await subtle.deriveKey(
+    {
+      name: 'PBKDF2',
+      salt,
+      iterations: Number(envelope.iterations) || 600000,
+      hash: 'SHA-256'
+    },
+    material,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['decrypt']
+  );
+  const plainBuf = await subtle.decrypt({ name: 'AES-GCM', iv }, key, ciphertext);
+  const plainText = new TextDecoder().decode(plainBuf);
+  return JSON.parse(plainText);
+}
+
+function splitUnifiedTitle(title) {
+  const parts = String(title || '').split(/\s*\|\s*/).map((v) => v.trim()).filter(Boolean);
+  return {
+    patient: parts[0] || '',
+    procedure: parts.length >= 3 ? parts.slice(1, -1).join(' | ') : parts[1] || '',
+    surgeon: parts.length >= 3 ? parts[parts.length - 1] : ''
+  };
+}
+
+function mapV65UnifiedRecordIntoDatasets(parsedObj, out, scopeConfig) {
+  const records = Array.isArray(parsedObj?.records) ? parsedObj.records : [];
+  if (records.length === 0) return null;
+
+  const detectedTrackers = new Set();
+  const DEVICE_CPTS = new Set(['C1789', 'C1889', 'C1762', 'C1713', 'L8600']);
+
+  records.forEach((rec, recIdx) => {
+    if (!rec || typeof rec !== 'object') return;
+
+    // 1. v6.5 Smart Sync Tracker Batch (`6.0-batch` / `5.1-batch` / `6.0-staging`)
+    if (rec.source && Array.isArray(rec.rows)) {
+      const sourceKey = lower(rec.source).replace(/\s+/g, '_');
+      const mappedTracker = V65_TRACKER_SOURCE_MAP[sourceKey] || upper(rec.source);
+      if (mappedTracker) detectedTrackers.add(mappedTracker);
+
+      const normalizedRows = rec.rows.map((r) => {
+        const vals = (r && typeof r === 'object' && r.values && typeof r.values === 'object') ? { ...r.values } : { ...(r || {}) };
+        const minor = (r && typeof r === 'object' && r.amounts_minor && typeof r.amounts_minor === 'object') ? r.amounts_minor : {};
+        Object.entries(minor).forEach(([k, cents]) => {
+          if (cents != null && Number.isFinite(Number(cents)) && (vals[k] == null || vals[k] === '')) {
+            vals[k] = Number((Number(cents) / 100).toFixed(2));
+          }
+        });
+        if (vals.balance != null && vals.insurance_pending == null && vals.patient_balance == null) {
+          const resp = lower(vals.responsible_party || '');
+          if (resp.includes('patient') || resp.includes('self')) vals.patient_balance = vals.balance;
+          else vals.insurance_pending = vals.balance;
+        }
+        if (vals.total_balance != null && vals.patient_balance == null) vals.patient_balance = vals.total_balance;
+        if (vals.check_date && !vals.remittance_date) vals.remittance_date = vals.check_date;
+        if (vals.check_amount != null && vals.insurance_paid == null) vals.insurance_paid = vals.check_amount;
+        if (vals.billable_charges != null && vals.billed_amount == null) vals.billed_amount = vals.billable_charges;
+        if (vals.last_payment_date && !vals.paid_at) vals.paid_at = vals.last_payment_date;
+        if (vals.billed_statements && !vals.statement_date && /\d{2,4}[-/]\d{1,2}/.test(String(vals.billed_statements))) {
+          vals.statement_date = vals.billed_statements;
+        }
+        return vals;
+      });
+
+      const headerSet = new Set();
+      normalizedRows.forEach((row) => Object.keys(row).forEach((k) => headerSet.add(k)));
+      const headers = Array.from(headerSet);
+      if (headers.length > 0 && normalizedRows.length > 0) {
+        const cls = classifyTableIntoDatasets(headers, normalizedRows, {
+          detectedTracker: mappedTracker,
+          preferBilling: BILLING_TRACKER_SET.has(mappedTracker)
+        });
+        out.blocks.push(...cls.blocks);
+        out.cases.push(...cls.cases);
+        out.preferenceCards.push(...cls.preferenceCards);
+        out.billingAndClearance.push(...cls.billingAndClearance);
+      }
+      return;
+    }
+
+    // 2. v6.5 Case & Patient Ledger JSON (`batch.js` records with `invoice` & `caseDetails`)
+    if (rec.scheduleDate || rec.dayISO || rec.caseId || rec.sourceCaseId || rec.invoice || rec.caseDetails) {
+      const inv = rec.invoice || null;
+      const details = rec.caseDetails || {};
+      const titleParts = splitUnifiedTitle(rec.title || rec.caseTitle);
+      const txList = Array.isArray(inv?.transactions) ? inv.transactions : [];
+      const cptSet = new Set();
+      let txChargesSum = 0;
+      let txPaidSum = 0;
+      txList.forEach((tx) => {
+        const rawText = [tx.cptCode, tx.cpt_code, tx.description].filter(Boolean).join(' ');
+        const matches = rawText.match(/\b(?:[0-9]{5}|[0-9]{4}[A-Z]|[A-Z][0-9]{4})\b/g);
+        if (matches) {
+          matches.forEach((c) => {
+            const up = upper(c);
+            if (!DEVICE_CPTS.has(up)) cptSet.add(up);
+          });
+        }
+        const chargeAmt = parseCurrencyNumber(tx.charge ?? tx.amount ?? tx.billed ?? tx.fee);
+        const paidAmt = parseCurrencyNumber(tx.payment ?? tx.paid);
+        if (chargeAmt != null && chargeAmt > 0) txChargesSum += chargeAmt;
+        if (paidAmt != null && paidAmt > 0) txPaidSum += paidAmt;
+      });
+
+      const totals = inv?.totals || {};
+      const insDue = parseCurrencyNumber(totals.insuranceDue ?? rec.insuranceDue);
+      const patDue = parseCurrencyNumber(totals.patientDue ?? rec.patientDue);
+      const totalBal = parseCurrencyNumber(totals.totalBalance ?? rec.totalBalance);
+      const invStatus = upper(rec.invoiceStatus || rec.status);
+      const mappedClaimStatus = invStatus === 'EXTRACTED' || invStatus === 'GENERATED'
+        ? 'SUBMITTED'
+        : (invStatus === 'NOT_GENERATED' || invStatus === 'INVOICE_PENDING' ? 'READY_TO_BILL' : normalizeClaimStatusValue(rec.claimStatus));
+
+      out.cases.push(
+        normalizeCaseRecord(
+          {
+            id: `v65-case-${recIdx + 1}`,
+            caseNumber: rec.caseId || rec.sourceCaseId || '',
+            date: rec.scheduleDate || rec.dayISO || '',
+            patientName: inv?.patientName || details.patientName || rec.patientName || titleParts.patient,
+            mrn: rec.mrn || inv?.mrn || '',
+            procedureName: details.procedure || rec.procedure || rec.procedureSummary || titleParts.procedure,
+            surgeonName: details.physician || rec.surgeon || rec.surgeonName || titleParts.surgeon,
+            cptCodes: Array.from(cptSet),
+            status: rec.status === 'COMPLETE' ? 'Completed' : (rec.status || 'Scheduled'),
+            billedAmount: txChargesSum > 0 ? Number(txChargesSum.toFixed(2)) : null,
+            claimStatus: mappedClaimStatus,
+            insurancePaid: txPaidSum > 0 ? Number(txPaidSum.toFixed(2)) : null,
+            insurancePending: insDue ?? (patDue == null && totalBal != null ? totalBal : null),
+            patientBalance: patDue,
+            statementDate: normalizeDateISO(inv?.invoiceDate || rec.invoiceDate),
+            payerName: details.primaryInsurance || details.insurance || details.payer || ''
+          },
+          recIdx
+        )
+      );
+    }
+  });
+
+  if (detectedTrackers.size === 1) {
+    out.detectedTracker = Array.from(detectedTrackers)[0];
+  } else if (detectedTrackers.size > 1 && scopeConfig?.isFiltered === false) {
+    out.detectedTracker = Array.from(detectedTrackers).join(', ');
+  }
   return out;
 }
 
@@ -524,22 +1060,58 @@ export function parseSisCompleteRawPayload(input) {
   }
 
   if (parsedObj && typeof parsedObj === 'object') {
-    base.sourceUrl = parsedObj.sourceUrl || base.sourceUrl;
-    base.capturedAt = parsedObj.capturedAt || base.capturedAt;
+    if (parsedObj.format === 'ASCANALYST_ENCRYPTED_V1' && parsedObj.ciphertext) {
+      return {
+        ...base,
+        sourceUrl: 'ascanalyst-v6.5-encrypted-export',
+        isEncryptedV1: true,
+        encryptedEnvelope: parsedObj
+      };
+    }
+
+    const scopeConfig = resolveRequestedScopes(parsedObj.requestedScopes);
+    base.sourceUrl = parsedObj.sourceUrl || (parsedObj.schema_version ? `ascanalyst-${parsedObj.schema_version}` : base.sourceUrl);
+    base.capturedAt = parsedObj.capturedAt || parsedObj.created_at || base.capturedAt;
     if (Array.isArray(parsedObj.blocks)) base.blocks.push(...parsedObj.blocks);
     if (Array.isArray(parsedObj.cases)) {
       base.cases.push(...parsedObj.cases.map((c, idx) => normalizeCaseRecord(c, idx)));
     }
     if (Array.isArray(parsedObj.preferenceCards)) base.preferenceCards.push(...parsedObj.preferenceCards);
-    if (Array.isArray(parsedObj.billingAndClearance)) base.billingAndClearance.push(...parsedObj.billingAndClearance);
+    if (Array.isArray(parsedObj.billingAndClearance)) {
+      base.billingAndClearance.push(
+        ...parsedObj.billingAndClearance.map((b, idx) => normalizeBillingRecord(b, idx))
+      );
+    }
+    if (Array.isArray(parsedObj.records)) {
+      mapV65UnifiedRecordIntoDatasets(parsedObj, base, scopeConfig);
+    }
     if (Array.isArray(parsedObj.tables)) {
       parsedObj.tables.forEach((tbl) => {
-        const cls = classifyTableIntoDatasets(tbl.headers || [], tbl.rows || []);
+        const cls = classifyTableIntoDatasets(tbl.headers || [], tbl.rows || [], {
+          detectedTracker: tbl.detectedTracker || parsedObj.detectedTracker || null,
+          preferBilling: scopeConfig.isFiltered && scopeConfig.billingAndClearance && !scopeConfig.cases
+        });
         base.blocks.push(...cls.blocks);
         base.cases.push(...cls.cases);
         base.preferenceCards.push(...cls.preferenceCards);
         base.billingAndClearance.push(...cls.billingAndClearance);
       });
+    }
+
+    if (scopeConfig.isFiltered) {
+      if (!scopeConfig.blocks) base.blocks = [];
+      if (!scopeConfig.cases) base.cases = [];
+      if (!scopeConfig.preferenceCards) base.preferenceCards = [];
+      if (!scopeConfig.billingAndClearance) {
+        base.billingAndClearance = [];
+      } else if (scopeConfig.hasSubScopes) {
+        base.billingAndClearance = base.billingAndClearance.filter((b) => {
+          const sub = b.billingScope || 'GENERAL_BILLING';
+          if (sub === 'GENERAL_BILLING') return true;
+          return scopeConfig.billingSubScopes[sub] !== false;
+        });
+      }
+      base.requestedScopes = scopeConfig.raw;
     }
   }
 
@@ -625,6 +1197,25 @@ function mergeCaseWithBilling(caseObj, billingObj) {
     if (parsedBill != null && (caseVal == null || parsedBill > 0)) return parsedBill;
     return caseVal;
   };
+  const pickBillingNum = (caseVal, billVal) => {
+    const parsedBill = parseCurrencyNumber(billVal);
+    if (parsedBill != null && (caseVal == null || parsedBill > 0 || caseVal === 0)) return parsedBill;
+    return caseVal ?? parsedBill ?? null;
+  };
+
+  const mergedInsurancePaid = pickBillingNum(caseObj.insurancePaid, billingObj.insurancePaid);
+  const mergedInsurancePending = pickBillingNum(caseObj.insurancePending, billingObj.insurancePending);
+  const mergedPatientPaid = pickBillingNum(caseObj.patientPaid, billingObj.patientPaid);
+  const mergedPatientBalance = pickBillingNum(caseObj.patientBalance, billingObj.patientBalance);
+  const mergedClaimStatus = normalizeClaimStatusValue(billingObj.claimStatus) || caseObj.claimStatus || null;
+  const mergedCarcCodes = Array.from(
+    new Set([
+      ...(Array.isArray(caseObj.carcCodes) ? caseObj.carcCodes : []),
+      ...normalizeCarcCodes(billingObj.carcCodes)
+    ])
+  );
+  const mergedProbono = caseObj.isProbono ?? parseOptionalBoolean(billingObj.isProbono);
+
   return {
     ...caseObj,
     patientName: caseObj.patientName || norm(billingObj.patientName) || null,
@@ -633,13 +1224,35 @@ function mergeCaseWithBilling(caseObj, billingObj) {
     priorAuthStatus: caseObj.priorAuthStatus || upper(billingObj.priorAuthStatus) || null,
     expectedReimbursement: pickNum(caseObj.expectedReimbursement, billingObj.expectedReimbursement),
     writeOff: pickNum(caseObj.writeOff, billingObj.writeOff),
-    isProbono: caseObj.isProbono ?? parseOptionalBoolean(billingObj.isProbono),
+    isProbono: mergedProbono,
     suppliesCost: pickNum(caseObj.suppliesCost, billingObj.suppliesCost),
     implantsCost: pickNum(caseObj.implantsCost, billingObj.implantsCost),
     medicationsCost: pickNum(caseObj.medicationsCost, billingObj.medicationsCost),
     trayCost: pickNum(caseObj.trayCost, billingObj.trayCost),
     actualLaborCost: pickNum(caseObj.actualLaborCost, billingObj.actualLaborCost),
-    actualRoomCost: pickNum(caseObj.actualRoomCost, billingObj.actualRoomCost)
+    actualRoomCost: pickNum(caseObj.actualRoomCost, billingObj.actualRoomCost),
+    billedAmount: pickBillingNum(caseObj.billedAmount, billingObj.billedAmount),
+    claimStatus: mergedClaimStatus,
+    insurancePaid: mergedInsurancePaid,
+    insurancePending: mergedInsurancePending,
+    patientPaid: mergedPatientPaid,
+    patientBalance: mergedPatientBalance,
+    remittanceDate: normalizeDateISO(billingObj.remittanceDate) || caseObj.remittanceDate || null,
+    paidAt: normalizeTimestampOrDateISO(billingObj.paidAt) || caseObj.paidAt || null,
+    carcCodes: mergedCarcCodes,
+    statementDate: normalizeDateISO(billingObj.statementDate) || caseObj.statementDate || null,
+    hpCleared: billingObj.hpCleared != null ? parseClearanceBoolean(billingObj.hpCleared) : (caseObj.hpCleared ?? null),
+    labsCleared: billingObj.labsCleared != null ? parseClearanceBoolean(billingObj.labsCleared) : (caseObj.labsCleared ?? null),
+    paymentStatus: derivePaymentStatus({
+      paymentStatus: billingObj.paymentStatus || caseObj.paymentStatus,
+      claimStatus: mergedClaimStatus,
+      insurancePaid: mergedInsurancePaid,
+      insurancePending: mergedInsurancePending,
+      patientPaid: mergedPatientPaid,
+      patientBalance: mergedPatientBalance,
+      carcCodes: mergedCarcCodes,
+      isProbono: mergedProbono
+    })
   };
 }
 
@@ -733,6 +1346,19 @@ function buildCaseDiffComparable(c, resolved) {
   if (c.actualLaborCost != null) comparable.actual_labor_cost = c.actualLaborCost;
   if (c.actualRoomCost != null) comparable.actual_room_cost = c.actualRoomCost;
   if (c.priorAuthStatus) comparable.prior_auth_status = c.priorAuthStatus;
+  if (c.billedAmount != null) comparable.billed_amount = c.billedAmount;
+  if (c.claimStatus) comparable.claim_status = c.claimStatus;
+  if (c.paymentStatus) comparable.payment_status = c.paymentStatus;
+  if (c.insurancePaid != null) comparable.insurance_paid = c.insurancePaid;
+  if (c.insurancePending != null) comparable.insurance_pending = c.insurancePending;
+  if (c.patientPaid != null) comparable.patient_paid = c.patientPaid;
+  if (c.patientBalance != null) comparable.patient_balance = c.patientBalance;
+  if (c.remittanceDate) comparable.remittance_date = c.remittanceDate;
+  if (c.paidAt) comparable.paid_at = c.paidAt;
+  if (Array.isArray(c.carcCodes) && c.carcCodes.length > 0) comparable.carc_codes = c.carcCodes;
+  if (c.statementDate) comparable.statement_date = c.statementDate;
+  if (c.hpCleared != null) comparable.hp_cleared = c.hpCleared;
+  if (c.labsCleared != null) comparable.labs_cleared = c.labsCleared;
   return comparable;
 }
 
@@ -825,7 +1451,12 @@ function computeCaseFieldDiffs(comparable, existing, resolved) {
     ['medications_cost', existing.medications_cost ?? 0],
     ['tray_cost', existing.tray_cost ?? 0],
     ['actual_labor_cost', existing.actual_labor_cost ?? existing.labor ?? 0],
-    ['actual_room_cost', existing.actual_room_cost ?? existing.roomCost ?? 0]
+    ['actual_room_cost', existing.actual_room_cost ?? existing.roomCost ?? 0],
+    ['billed_amount', existing.billed_amount ?? 0],
+    ['insurance_paid', existing.insurance_paid ?? 0],
+    ['insurance_pending', existing.insurance_pending ?? 0],
+    ['patient_paid', existing.patient_paid ?? 0],
+    ['patient_balance', existing.patient_balance ?? 0]
   ];
   for (const [field, existingVal] of currencyFields) {
     if (comparable[field] != null && Number(comparable[field]) !== Number(existingVal)) {
@@ -838,6 +1469,35 @@ function computeCaseFieldDiffs(comparable, existing, resolved) {
   }
   if (comparable.prior_auth_status && upper(comparable.prior_auth_status) !== upper(existing.prior_auth_status)) {
     push('prior_auth_status', existing.prior_auth_status || 'PENDING', comparable.prior_auth_status);
+  }
+  if (comparable.claim_status && upper(comparable.claim_status) !== upper(existing.claim_status)) {
+    push('claim_status', existing.claim_status || '—', comparable.claim_status);
+  }
+  if (comparable.payment_status && upper(comparable.payment_status) !== upper(existing.payment_status)) {
+    push('payment_status', existing.payment_status || '—', comparable.payment_status);
+  }
+  if (comparable.remittance_date && comparable.remittance_date !== normalizeDateISO(existing.remittance_date)) {
+    push('remittance_date', normalizeDateISO(existing.remittance_date) || '—', comparable.remittance_date);
+  }
+  if (comparable.paid_at && normalizeDateISO(comparable.paid_at) !== normalizeDateISO(existing.paid_at)) {
+    push('paid_at', normalizeDateISO(existing.paid_at) || '—', normalizeDateISO(comparable.paid_at));
+  }
+  if (comparable.statement_date && comparable.statement_date !== normalizeDateISO(existing.statement_date)) {
+    push('statement_date', normalizeDateISO(existing.statement_date) || '—', comparable.statement_date);
+  }
+  if (Array.isArray(comparable.carc_codes) && comparable.carc_codes.length > 0) {
+    const existingCarcs = normalizeCarcCodes(existing.carc_codes);
+    const left = [...comparable.carc_codes].sort().join(',');
+    const right = [...existingCarcs].sort().join(',');
+    if (left !== right) {
+      push('carc_codes', existingCarcs.join(', ') || '—', comparable.carc_codes.join(', '));
+    }
+  }
+  if (comparable.hp_cleared != null && (existing.hp_cleared == null || Boolean(comparable.hp_cleared) !== Boolean(existing.hp_cleared))) {
+    push('hp_cleared', existing.hp_cleared == null ? '—' : String(Boolean(existing.hp_cleared)), String(Boolean(comparable.hp_cleared)));
+  }
+  if (comparable.labs_cleared != null && (existing.labs_cleared == null || Boolean(comparable.labs_cleared) !== Boolean(existing.labs_cleared))) {
+    push('labs_cleared', existing.labs_cleared == null ? '—' : String(Boolean(existing.labs_cleared)), String(Boolean(comparable.labs_cleared)));
   }
 
   return diffs;
@@ -1135,53 +1795,65 @@ export function computeSisStagingDiff(extractedPayload, existingData = {}) {
 
   // 4. Diff Standalone / Unmatched Pre-Op Clearance & Billing Charges
   const billingRows = unmatchedBilling.map((b, idx) => {
-    const cNum = lower(b.caseNumber);
-    const surgeonTokKey = normalizeSurgeonTokensKey(b.surgeonName);
-    const bDate = normalizeDateISO(b.date);
-    const existing = surgeries.find((s) =>
+    const normalizedBill = normalizeBillingRecord(b, idx);
+    const cNum = lower(normalizedBill.caseNumber);
+    const bMrn = lower(normalizedBill.mrn);
+    const surgeonTokKey = normalizeSurgeonTokensKey(normalizedBill.surgeonName);
+    const bDate = normalizeDateISO(normalizedBill.date);
+    let existing = surgeries.find((s) =>
       (cNum && lower(s.case_number) === cNum) ||
+      (bMrn && bDate && lower(s.patients?.mrn || s.patient_mrn) === bMrn && normalizeDateISO(s.date) === bDate) ||
       (bDate && normalizeDateISO(s.date) === bDate && surgeonTokKey && normalizeSurgeonTokensKey(s.doctor_name || s.doctor) === surgeonTokKey)
     );
+    if (!existing && bMrn && !bDate) {
+      const mrnMatches = surgeries.filter((s) => lower(s.patients?.mrn || s.patient_mrn) === bMrn);
+      if (mrnMatches.length === 1) existing = mrnMatches[0];
+    }
 
+    const resolvedPayer = findPayer(normalizedBill.payerName);
     const diffs = [];
     let status = existing ? 'UNCHANGED' : 'NEW';
     if (existing) {
-      const expReimb = parseCurrencyNumber(b.expectedReimbursement);
-      const supCost = parseCurrencyNumber(b.suppliesCost);
-      const impCost = parseCurrencyNumber(b.implantsCost);
-      const medCost = parseCurrencyNumber(b.medicationsCost);
-      const trCost = parseCurrencyNumber(b.trayCost);
-      const auth = upper(b.priorAuthStatus);
+      const comparable = {};
+      if (normalizedBill.expectedReimbursement != null && normalizedBill.expectedReimbursement > 0) {
+        comparable.expected_reimbursement = normalizedBill.expectedReimbursement;
+      }
+      if (normalizedBill.writeOff != null) comparable.write_off = normalizedBill.writeOff;
+      if (normalizedBill.isProbono != null) comparable.is_probono = normalizedBill.isProbono;
+      if (normalizedBill.suppliesCost != null && normalizedBill.suppliesCost > 0) comparable.supplies_cost = normalizedBill.suppliesCost;
+      if (normalizedBill.implantsCost != null && normalizedBill.implantsCost > 0) comparable.implants_cost = normalizedBill.implantsCost;
+      if (normalizedBill.medicationsCost != null && normalizedBill.medicationsCost > 0) comparable.medications_cost = normalizedBill.medicationsCost;
+      if (normalizedBill.trayCost != null && normalizedBill.trayCost > 0) comparable.tray_cost = normalizedBill.trayCost;
+      if (normalizedBill.actualLaborCost != null && normalizedBill.actualLaborCost > 0) comparable.actual_labor_cost = normalizedBill.actualLaborCost;
+      if (normalizedBill.actualRoomCost != null && normalizedBill.actualRoomCost > 0) comparable.actual_room_cost = normalizedBill.actualRoomCost;
+      if (normalizedBill.priorAuthStatus) comparable.prior_auth_status = normalizedBill.priorAuthStatus;
+      if (resolvedPayer?.id != null) comparable.primary_payer_id = resolvedPayer.id;
+      if (normalizedBill.billedAmount != null) comparable.billed_amount = normalizedBill.billedAmount;
+      if (normalizedBill.claimStatus) comparable.claim_status = normalizedBill.claimStatus;
+      if (normalizedBill.paymentStatus) comparable.payment_status = normalizedBill.paymentStatus;
+      if (normalizedBill.insurancePaid != null) comparable.insurance_paid = normalizedBill.insurancePaid;
+      if (normalizedBill.insurancePending != null) comparable.insurance_pending = normalizedBill.insurancePending;
+      if (normalizedBill.patientPaid != null) comparable.patient_paid = normalizedBill.patientPaid;
+      if (normalizedBill.patientBalance != null) comparable.patient_balance = normalizedBill.patientBalance;
+      if (normalizedBill.remittanceDate) comparable.remittance_date = normalizedBill.remittanceDate;
+      if (normalizedBill.paidAt) comparable.paid_at = normalizedBill.paidAt;
+      if (normalizedBill.carcCodes.length > 0) comparable.carc_codes = normalizedBill.carcCodes;
+      if (normalizedBill.statementDate) comparable.statement_date = normalizedBill.statementDate;
+      if (normalizedBill.hpCleared != null) comparable.hp_cleared = normalizedBill.hpCleared;
+      if (normalizedBill.labsCleared != null) comparable.labs_cleared = normalizedBill.labsCleared;
 
-      if (expReimb != null && expReimb > 0 && expReimb !== Number(existing.expected_reimbursement || 0)) {
-        diffs.push({ field: 'expected_reimbursement', oldVal: `$${existing.expected_reimbursement || 0}`, newVal: `$${expReimb}` });
-      }
-      if (supCost != null && supCost > 0 && supCost !== Number(existing.supplies_cost || 0)) {
-        diffs.push({ field: 'supplies_cost', oldVal: `$${existing.supplies_cost || 0}`, newVal: `$${supCost}` });
-      }
-      if (impCost != null && impCost > 0 && impCost !== Number(existing.implants_cost || 0)) {
-        diffs.push({ field: 'implants_cost', oldVal: `$${existing.implants_cost || 0}`, newVal: `$${impCost}` });
-      }
-      if (medCost != null && medCost > 0 && medCost !== Number(existing.medications_cost || 0)) {
-        diffs.push({ field: 'medications_cost', oldVal: `$${existing.medications_cost || 0}`, newVal: `$${medCost}` });
-      }
-      if (trCost != null && trCost > 0 && trCost !== Number(existing.tray_cost || 0)) {
-        diffs.push({ field: 'tray_cost', oldVal: `$${existing.tray_cost || 0}`, newVal: `$${trCost}` });
-      }
-      if (auth && auth !== upper(existing.prior_auth_status)) {
-        diffs.push({ field: 'prior_auth_status', oldVal: existing.prior_auth_status || 'PENDING', newVal: auth });
-      }
+      diffs.push(...computeCaseFieldDiffs(comparable, existing, {}));
       status = diffs.length > 0 ? 'UPDATE' : 'UNCHANGED';
     }
 
     return {
-      stagingId: `bill:${b.id || idx}`,
+      stagingId: `bill:${normalizedBill.id || idx}`,
       dataset: SIS_DATASETS.BILLING,
       status,
       selected: status === 'UPDATE' || status === 'NEW',
-      raw: b,
+      raw: normalizedBill,
       matchedExistingId: existing?.id || null,
-      resolvedPayer: findPayer(b.payerName),
+      resolvedPayer,
       diffs
     };
   });
@@ -1319,6 +1991,19 @@ function buildCaseInsertPayload(item, facilityId) {
   if (c.actualLaborCost != null) payload.actual_labor_cost = c.actualLaborCost;
   if (c.actualRoomCost != null) payload.actual_room_cost = c.actualRoomCost;
   if (c.priorAuthStatus) payload.prior_auth_status = c.priorAuthStatus;
+  if (c.billedAmount != null) payload.billed_amount = c.billedAmount;
+  if (c.claimStatus) payload.claim_status = c.claimStatus;
+  if (c.paymentStatus) payload.payment_status = c.paymentStatus;
+  if (c.insurancePaid != null) payload.insurance_paid = c.insurancePaid;
+  if (c.insurancePending != null) payload.insurance_pending = c.insurancePending;
+  if (c.patientPaid != null) payload.patient_paid = c.patientPaid;
+  if (c.patientBalance != null) payload.patient_balance = c.patientBalance;
+  if (c.remittanceDate) payload.remittance_date = c.remittanceDate;
+  if (c.paidAt) payload.paid_at = c.paidAt;
+  if (Array.isArray(c.carcCodes) && c.carcCodes.length > 0) payload.carc_codes = c.carcCodes.join(', ');
+  if (c.statementDate) payload.statement_date = c.statementDate;
+  if (c.hpCleared != null) payload.hp_cleared = c.hpCleared;
+  if (c.labsCleared != null) payload.labs_cleared = c.labsCleared;
 
   return payload;
 }
@@ -1357,8 +2042,77 @@ function buildCaseSparseUpdatePayload(item) {
   if (c.actualLaborCost != null) patch.actual_labor_cost = c.actualLaborCost;
   if (c.actualRoomCost != null) patch.actual_room_cost = c.actualRoomCost;
   if (c.priorAuthStatus) patch.prior_auth_status = c.priorAuthStatus;
+  if (c.billedAmount != null) patch.billed_amount = c.billedAmount;
+  if (c.claimStatus) patch.claim_status = c.claimStatus;
+  if (c.paymentStatus) patch.payment_status = c.paymentStatus;
+  if (c.insurancePaid != null) patch.insurance_paid = c.insurancePaid;
+  if (c.insurancePending != null) patch.insurance_pending = c.insurancePending;
+  if (c.patientPaid != null) patch.patient_paid = c.patientPaid;
+  if (c.patientBalance != null) patch.patient_balance = c.patientBalance;
+  if (c.remittanceDate) patch.remittance_date = c.remittanceDate;
+  if (c.paidAt) patch.paid_at = c.paidAt;
+  if (Array.isArray(c.carcCodes) && c.carcCodes.length > 0) patch.carc_codes = c.carcCodes.join(', ');
+  if (c.statementDate) patch.statement_date = c.statementDate;
+  if (c.hpCleared != null) patch.hp_cleared = c.hpCleared;
+  if (c.labsCleared != null) patch.labs_cleared = c.labsCleared;
 
   return patch;
+}
+
+const BILLING_SYNC_PATCH_KEYS = [
+  'billed_amount',
+  'claim_status',
+  'payment_status',
+  'insurance_paid',
+  'insurance_pending',
+  'patient_paid',
+  'patient_balance',
+  'remittance_date',
+  'paid_at',
+  'carc_codes',
+  'statement_date',
+  'hp_cleared',
+  'labs_cleared'
+];
+
+function buildBillingSparseUpdatePayload(item) {
+  const b = normalizeBillingRecord(item.raw || {});
+  const patch = {};
+
+  if (b.expectedReimbursement != null && b.expectedReimbursement > 0) patch.expected_reimbursement = b.expectedReimbursement;
+  if (b.writeOff != null) patch.write_off = b.writeOff;
+  if (b.isProbono != null) patch.is_probono = b.isProbono;
+  if (b.suppliesCost != null && b.suppliesCost > 0) patch.supplies_cost = b.suppliesCost;
+  if (b.implantsCost != null && b.implantsCost > 0) patch.implants_cost = b.implantsCost;
+  if (b.medicationsCost != null && b.medicationsCost > 0) patch.medications_cost = b.medicationsCost;
+  if (b.trayCost != null && b.trayCost > 0) patch.tray_cost = b.trayCost;
+  if (b.actualLaborCost != null && b.actualLaborCost > 0) patch.actual_labor_cost = b.actualLaborCost;
+  if (b.actualRoomCost != null && b.actualRoomCost > 0) patch.actual_room_cost = b.actualRoomCost;
+  if (b.priorAuthStatus) patch.prior_auth_status = upper(b.priorAuthStatus);
+  if (item.resolvedPayer?.id != null) patch.primary_payer_id = item.resolvedPayer.id;
+  if (b.billedAmount != null) patch.billed_amount = b.billedAmount;
+  if (b.claimStatus) patch.claim_status = b.claimStatus;
+  if (b.paymentStatus) patch.payment_status = b.paymentStatus;
+  if (b.insurancePaid != null) patch.insurance_paid = b.insurancePaid;
+  if (b.insurancePending != null) patch.insurance_pending = b.insurancePending;
+  if (b.patientPaid != null) patch.patient_paid = b.patientPaid;
+  if (b.patientBalance != null) patch.patient_balance = b.patientBalance;
+  if (b.remittanceDate) patch.remittance_date = b.remittanceDate;
+  if (b.paidAt) patch.paid_at = b.paidAt;
+  if (Array.isArray(b.carcCodes) && b.carcCodes.length > 0) patch.carc_codes = b.carcCodes.join(', ');
+  if (b.statementDate) patch.statement_date = b.statementDate;
+  if (b.hpCleared != null) patch.hp_cleared = b.hpCleared;
+  if (b.labsCleared != null) patch.labs_cleared = b.labsCleared;
+
+  return patch;
+}
+
+async function persistSurgeryPatch(db, surgeryId, patch) {
+  const hasBillingFields = BILLING_SYNC_PATCH_KEYS.some((k) => Object.prototype.hasOwnProperty.call(patch, k));
+  if (hasBillingFields && typeof db.updateSurgeryBillingAndPayment === 'function') {
+    return db.updateSurgeryBillingAndPayment(surgeryId, patch);
+  }
+  return db.updateSurgery(surgeryId, patch);
 }
 
 /**
@@ -1450,7 +2204,7 @@ export async function commitApprovedSisSync({
       if (item.matchedExistingId) {
         const patch = buildCaseSparseUpdatePayload(item);
         if (Object.keys(patch).length > 0) {
-          await db.updateSurgery(item.matchedExistingId, patch);
+          await persistSurgeryPatch(db, item.matchedExistingId, patch);
           results.updated += 1;
         } else {
           results.skipped += 1;
@@ -1467,33 +2221,11 @@ export async function commitApprovedSisSync({
   // 3. Commit Standalone Billing & Pre-Op Clearance updates into matching cases
   for (const item of approved.filter((i) => i.dataset === SIS_DATASETS.BILLING)) {
     try {
-      const b = item.raw || {};
       if (item.matchedExistingId) {
-        const patch = {};
-        const expReimb = parseCurrencyNumber(b.expectedReimbursement);
-        const writeOff = parseCurrencyNumber(b.writeOff);
-        const supCost = parseCurrencyNumber(b.suppliesCost);
-        const impCost = parseCurrencyNumber(b.implantsCost);
-        const medCost = parseCurrencyNumber(b.medicationsCost);
-        const trCost = parseCurrencyNumber(b.trayCost);
-        const labCost = parseCurrencyNumber(b.actualLaborCost);
-        const rmCost = parseCurrencyNumber(b.actualRoomCost);
-        const probono = parseOptionalBoolean(b.isProbono);
-
-        if (expReimb != null && expReimb > 0) patch.expected_reimbursement = expReimb;
-        if (writeOff != null) patch.write_off = writeOff;
-        if (probono != null) patch.is_probono = probono;
-        if (supCost != null && supCost > 0) patch.supplies_cost = supCost;
-        if (impCost != null && impCost > 0) patch.implants_cost = impCost;
-        if (medCost != null && medCost > 0) patch.medications_cost = medCost;
-        if (trCost != null && trCost > 0) patch.tray_cost = trCost;
-        if (labCost != null && labCost > 0) patch.actual_labor_cost = labCost;
-        if (rmCost != null && rmCost > 0) patch.actual_room_cost = rmCost;
-        if (b.priorAuthStatus) patch.prior_auth_status = upper(b.priorAuthStatus);
-        if (item.resolvedPayer?.id != null) patch.primary_payer_id = item.resolvedPayer.id;
+        const patch = buildBillingSparseUpdatePayload(item);
 
         if (Object.keys(patch).length > 0) {
-          await db.updateSurgery(item.matchedExistingId, patch);
+          await persistSurgeryPatch(db, item.matchedExistingId, patch);
           results.updated += 1;
         } else {
           results.skipped += 1;

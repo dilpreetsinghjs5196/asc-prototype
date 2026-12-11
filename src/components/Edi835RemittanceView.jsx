@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   DollarSign,
   Receipt,
@@ -12,10 +12,9 @@ import {
   Layers,
   RefreshCw,
   Link,
-  ShieldCheck,
   FileCode,
   FileCheck2,
-  ArrowRight
+  Upload
 } from 'lucide-react';
 import edi835RemittanceService, {
   REMITTANCE_BATCH_STATUSES,
@@ -23,20 +22,128 @@ import edi835RemittanceService, {
   CLAIM_STATUS_CODES,
   COMMON_CARC_CODES,
   REMITTANCE_MATCH_STATUSES,
-  REMITTANCE_EXCEPTION_TYPES,
   calculateRemittanceKpis
 } from '../lib/edi835RemittanceService';
+import { buildLiveRcmViewPayloads } from '../services/liveCaseLogAnalyticsService';
+import { db } from '../lib/supabase';
 import './Edi835RemittanceView.css';
 
-export default function Edi835RemittanceView() {
+const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+
+const mapDbBatchToUi = (b) => ({
+  id: b.id,
+  facilityId: b.facility_id,
+  batchNumber: b.batch_number || `ERA-${b.id}`,
+  fileName: b.file_name || 'remittance_835.edi',
+  fileHashSha256: b.file_hash_sha256 || '',
+  checkEftTraceNumber: b.check_eft_trace_number || 'TRACE-N/A',
+  paymentMethodCode: b.payment_method_code || 'ACH',
+  totalPaymentAmount: Number(b.total_payment_amount || 0),
+  paymentEffectiveDate: b.payment_effective_date || '',
+  payerName: b.payer_name || 'PAYER',
+  payerIdentifier: b.payer_identifier || '',
+  payeeName: b.payee_name || '',
+  payeeNpi: b.payee_npi || '',
+  status: b.status || REMITTANCE_BATCH_STATUSES.BALANCED_POSTED,
+  totalClaimsCount: Number(b.total_claims_count || 0),
+  matchedClaimsCount: Number(b.matched_claims_count || 0),
+  exceptionClaimsCount: Number(b.exception_claims_count || 0),
+  rawPayloadPreview: b.raw_payload_preview || 'Persisted 835 Remittance Batch',
+  ingestedAt: b.created_at || b.payment_effective_date || new Date().toISOString(),
+  isPersisted: true
+});
+
+const mapDbClaimPaymentToUi = (cp) => ({
+  id: cp.id,
+  batchId: cp.batch_id,
+  patientControlNumber: cp.patient_control_number || 'UNKNOWN',
+  payerClaimControlNumber: cp.payer_claim_control_number || '',
+  claimStatusCode: String(cp.claim_status_code || '1'),
+  totalClaimChargeAmount: Number(cp.total_claim_charge_amount || 0),
+  totalClaimPaidAmount: Number(cp.total_claim_paid_amount || 0),
+  patientResponsibilityAmount: Number(cp.patient_responsibility_amount || 0),
+  contractualAdjustmentAmount: Number(cp.contractual_adjustment_amount || 0),
+  patientName: cp.patient_name || 'Patient',
+  subscriberMemberId: cp.subscriber_member_id || 'N/A',
+  primaryPayerName: cp.payer_name || '',
+  matchStatus: cp.match_status || REMITTANCE_MATCH_STATUSES.UNMATCHED,
+  matchScore: Number(cp.match_score || 0),
+  matchedClaimId: cp.matched_claim_id || null,
+  matchedSurgeryId: cp.matched_surgery_id || null,
+  lines: Array.isArray(cp.lines) ? cp.lines : [],
+  isPersisted: true
+});
+
+export default function Edi835RemittanceView({
+  surgeries = null,
+  patients = [],
+  cptCodes = [],
+  payerContracts = [],
+  staffList = [],
+  activeFacility = null,
+  onBillingUpdated = null
+}) {
+  const isLiveMode = Array.isArray(surgeries);
   const initialData = useMemo(() => edi835RemittanceService.getBaselineSampleData(), []);
+  const livePayloads = useMemo(() => (
+    isLiveMode ? buildLiveRcmViewPayloads(surgeries, patients, cptCodes, payerContracts, staffList) : null
+  ), [isLiveMode, surgeries, patients, cptCodes, payerContracts, staffList]);
+  const liveClaims = useMemo(() => livePayloads?.claimsModel || [], [livePayloads]);
+  const awaitingRemittanceCases = useMemo(() => (
+    liveClaims.filter(c => !c.has835Feed && Number(c.insurancePendingBalance || 0) > 0)
+  ), [liveClaims]);
 
-  const [batches, setBatches] = useState(initialData.batches);
-  const [claimPayments, setClaimPayments] = useState(initialData.claimPayments);
-  const [exceptions, setExceptions] = useState(initialData.exceptions);
-  const [activeClaims] = useState(initialData.activeClaims);
+  const [dbBatches, setDbBatches] = useState([]);
+  const [dbClaimPayments, setDbClaimPayments] = useState([]);
+  const [localBatches, setLocalBatches] = useState(() => (isLiveMode ? [] : initialData.batches));
+  const [localClaimPayments, setLocalClaimPayments] = useState(() => (isLiveMode ? [] : initialData.claimPayments));
+  const [exceptions, setExceptions] = useState(() => (isLiveMode ? [] : initialData.exceptions));
+  const [activeClaims] = useState(() => (isLiveMode ? [] : initialData.activeClaims));
+  const [syncError, setSyncError] = useState(null);
+  const [syncNotice, setSyncNotice] = useState(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showImportModal, setShowImportModal] = useState(false);
+  const [importMode, setImportMode] = useState('structured'); // 'structured' | 'raw_x12'
+  const [raw835Text, setRaw835Text] = useState('');
+  const [structuredForm, setStructuredForm] = useState({
+    surgeryId: '',
+    patientControlNumber: '',
+    patientName: '',
+    payerName: '',
+    checkEftTraceNumber: '',
+    paymentMethodCode: 'ACH',
+    paymentEffectiveDate: new Date().toISOString().slice(0, 10),
+    claimStatusCode: '1',
+    totalChargeAmount: '',
+    insurancePaidAmount: '',
+    patientResponsibilityAmount: '0',
+    contractualAdjustmentAmount: '0',
+    carcCodes: ''
+  });
 
-  const [activeTab, setActiveTab] = useState('batches'); // 'batches' | 'claims' | 'lines' | 'exceptions'
+  const loadPersisted835Data = async (facId) => {
+    try {
+      const [bRows, cpRows] = await Promise.all([
+        db.getEdi835Batches(facId || null),
+        db.getEdi835ClaimPayments(facId || null)
+      ]);
+      setDbBatches(Array.isArray(bRows) ? bRows.map(mapDbBatchToUi) : []);
+      setDbClaimPayments(Array.isArray(cpRows) ? cpRows.map(mapDbClaimPaymentToUi) : []);
+    } catch {
+      setDbBatches([]);
+      setDbClaimPayments([]);
+    }
+  };
+
+  useEffect(() => {
+    if (!isLiveMode) return;
+    loadPersisted835Data(activeFacility?.id);
+  }, [isLiveMode, activeFacility?.id]);
+
+  const batches = isLiveMode ? [...dbBatches, ...localBatches] : localBatches;
+  const claimPayments = isLiveMode ? [...dbClaimPayments, ...localClaimPayments] : localClaimPayments;
+
+  const [activeTab, setActiveTab] = useState(() => (isLiveMode ? 'awaiting' : 'batches')); // 'awaiting' | 'batches' | 'claims' | 'lines' | 'exceptions'
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [methodFilter, setMethodFilter] = useState('ALL');
@@ -120,8 +227,319 @@ export default function Edi835RemittanceView() {
     });
   }, [exceptions, searchTerm, statusFilter]);
 
-  // Simulate Ingesting a new EDI 835 Remittance File
+  // Open Import / Post 835 Remittance modal pre-populated with a case if clicked
+  const openImportForCase = (liveClaim = null) => {
+    const target = liveClaim || awaitingRemittanceCases[0] || liveClaims[0] || null;
+    if (target) {
+      const pending = Number(target.insurancePendingBalance ?? target.totalAllowedAmount ?? 0);
+      const contractual = Math.max(0, round2(Number(target.totalGrossCharge || 0) - Number(target.totalAllowedAmount || 0)));
+      setStructuredForm({
+        surgeryId: String(target.surgeryId || ''),
+        patientControlNumber: target.patientControlNumber || '',
+        patientName: target.patientName || '',
+        payerName: target.primaryPayerName || '',
+        checkEftTraceNumber: `EFT-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${String(target.surgeryId || '001')}`,
+        paymentMethodCode: 'ACH',
+        paymentEffectiveDate: new Date().toISOString().slice(0, 10),
+        claimStatusCode: '1',
+        totalChargeAmount: Number(target.totalGrossCharge || 0).toFixed(2),
+        insurancePaidAmount: pending > 0 ? pending.toFixed(2) : '0.00',
+        patientResponsibilityAmount: Number(target.totalPatientBalance || 0).toFixed(2),
+        contractualAdjustmentAmount: contractual.toFixed(2),
+        carcCodes: ''
+      });
+      setImportMode('structured');
+    } else {
+      setImportMode('raw_x12');
+    }
+    setShowImportModal(true);
+  };
+
+  // Match a parsed 835 claim payment against live surgeries
+  const findMatchingSurgeryForPayment = (cp) => {
+    if (!isLiveMode || !Array.isArray(surgeries)) return null;
+    if (cp.matchedSurgeryId) {
+      const byId = surgeries.find(s => String(s.id) === String(cp.matchedSurgeryId));
+      if (byId) return byId;
+    }
+    const ctrl = String(cp.patientControlNumber || '').trim().toUpperCase();
+    const matchedLive = liveClaims.find(c =>
+      c.patientControlNumber.toUpperCase() === ctrl ||
+      `CLM-${c.surgeryId}`.toUpperCase() === ctrl ||
+      String(c.surgeryId).toUpperCase() === ctrl
+    );
+    if (matchedLive) {
+      return surgeries.find(s => String(s.id) === String(matchedLive.surgeryId)) || null;
+    }
+    if (cp.patientName) {
+      const pName = cp.patientName.toLowerCase().trim();
+      const byName = liveClaims.find(c => c.patientName.toLowerCase().trim() === pName);
+      if (byName) return surgeries.find(s => String(s.id) === String(byName.surgeryId)) || null;
+    }
+    return null;
+  };
+
+  // Persist imported 835 batch + update matched surgical cases
+  const persistImported835Batch = async ({
+    fileName,
+    checkEftTraceNumber,
+    paymentMethodCode,
+    paymentEffectiveDate,
+    payerName,
+    payerIdentifier = '',
+    payeeName = activeFacility?.name || 'ASC Facility',
+    payeeNpi = '',
+    totalPaymentAmount,
+    rawPayloadPreview,
+    claimPaymentsList
+  }) => {
+    setSyncError(null);
+    setSyncNotice(null);
+    setIsSubmitting(true);
+
+    try {
+      const enrichedPayments = claimPaymentsList.map((cp) => {
+        const matchedSurg = findMatchingSurgeryForPayment(cp);
+        const matchedLive = matchedSurg
+          ? liveClaims.find(c => String(c.surgeryId) === String(matchedSurg.id))
+          : null;
+        return {
+          ...cp,
+          matchedSurgeryId: matchedSurg?.id || cp.matchedSurgeryId || null,
+          matchedClaimId: cp.matchedClaimId || null,
+          matchScore: matchedSurg ? 100 : (cp.matchScore || 0),
+          matchStatus: matchedSurg ? REMITTANCE_MATCH_STATUSES.MATCHED_EXACT : (cp.matchStatus || REMITTANCE_MATCH_STATUSES.UNMATCHED),
+          patientName: cp.patientName || matchedLive?.patientName || 'Patient',
+          primaryPayerName: cp.primaryPayerName || payerName
+        };
+      });
+
+      const matchedCount = enrichedPayments.filter(c => c.matchScore >= 90).length;
+      const exceptionCount = enrichedPayments.length - matchedCount;
+      const batchStatus = exceptionCount > 0
+        ? REMITTANCE_BATCH_STATUSES.BALANCED_EXCEPTIONS
+        : REMITTANCE_BATCH_STATUSES.BALANCED_POSTED;
+
+      const batchPayload = {
+        facility_id: activeFacility?.id,
+        batch_number: `ERA-${paymentEffectiveDate.replace(/-/g, '')}-${Math.floor(100 + Math.random() * 900)}`,
+        file_name: fileName,
+        check_eft_trace_number: checkEftTraceNumber,
+        payment_method_code: paymentMethodCode,
+        total_payment_amount: round2(totalPaymentAmount),
+        payment_effective_date: paymentEffectiveDate,
+        payer_name: payerName,
+        payer_identifier: payerIdentifier || null,
+        payee_name: payeeName,
+        payee_npi: payeeNpi || null,
+        status: batchStatus,
+        total_claims_count: enrichedPayments.length,
+        matched_claims_count: matchedCount,
+        exception_claims_count: exceptionCount,
+        raw_payload_preview: rawPayloadPreview || null,
+        claimPayments: enrichedPayments
+      };
+
+      let savedBatch = null;
+      let eraTableMissing = false;
+      try {
+        savedBatch = await db.importEdi835Batch(batchPayload);
+        if (!savedBatch) eraTableMissing = true;
+      } catch (batchErr) {
+        const msg = batchErr?.message || '';
+        if (/does not exist|schema cache|42P01|PGRST/i.test(msg)) {
+          eraTableMissing = true;
+        } else {
+          throw batchErr;
+        }
+      }
+
+      // Sync each matched payment onto surgeries via db.updateSurgeryBillingAndPayment
+      let syncedCases = 0;
+      for (const cp of enrichedPayments) {
+        if (!cp.matchedSurgeryId) continue;
+        const surg = (surgeries || []).find(s => String(s.id) === String(cp.matchedSurgeryId));
+        const liveClm = liveClaims.find(c => String(c.surgeryId) === String(cp.matchedSurgeryId));
+        if (!surg) continue;
+
+        const curInsPaid = Number(surg.insurance_paid ?? liveClm?.insurancePaidAmount ?? 0);
+        const curInsPend = Number(surg.insurance_pending ?? liveClm?.insurancePendingBalance ?? 0);
+        const curPtBal = Number(surg.patient_balance ?? liveClm?.totalPatientBalance ?? 0);
+        const curPtPaid = Number(surg.patient_paid ?? liveClm?.patientPaidAmount ?? 0);
+        const curWriteOff = Number(surg.write_off ?? 0);
+
+        const cpPaid = Number(cp.totalClaimPaidAmount || 0);
+        const cpPtResp = Number(cp.patientResponsibilityAmount || 0);
+        const cpCoAdj = Number(cp.contractualAdjustmentAmount || 0);
+        const isDenied = String(cp.claimStatusCode) === '4' && cpPaid <= 0;
+
+        const nextInsPaid = round2(curInsPaid + cpPaid);
+        const nextPtBal = cpPtResp > 0 ? round2(cpPtResp) : curPtBal;
+        const nextInsPend = isDenied
+          ? 0
+          : Math.max(0, round2(curInsPend - cpPaid - cpCoAdj - (cpPtResp > 0 ? cpPtResp : 0)));
+        const nextWriteOff = round2(curWriteOff + cpCoAdj);
+
+        const lineCarcs = (cp.lines || []).map(l => l.carcCode).filter(Boolean);
+        const existingCarcs = String(surg.carc_codes || '')
+          .split(/[,;\s/|]+/)
+          .map(c => c.trim().toUpperCase())
+          .filter(Boolean);
+        const explicitCarcs = String(cp.carcCodes || '')
+          .split(/[,;\s/|]+/)
+          .map(c => c.trim().toUpperCase())
+          .filter(Boolean);
+        const mergedCarcs = Array.from(new Set([...existingCarcs, ...lineCarcs.map(c => c.toUpperCase()), ...explicitCarcs]));
+
+        const billingPatch = {
+          facility_id: activeFacility?.id,
+          insurance_paid: nextInsPaid,
+          insurance_pending: nextInsPend,
+          patient_balance: nextPtBal,
+          write_off: nextWriteOff,
+          remittance_date: paymentEffectiveDate,
+          paid_at: cpPaid > 0 ? paymentEffectiveDate : (surg.paid_at || undefined),
+          claim_status: isDenied ? 'DENIED' : (nextInsPend <= 0.01 ? 'PAID' : 'PARTIALLY_PAID'),
+          payment_status: isDenied
+            ? 'DENIED'
+            : (nextInsPend <= 0.01 && nextPtBal <= 0.01 ? 'PAID' : (nextInsPaid > 0 || curPtPaid > 0 ? 'PARTIAL' : 'PENDING_INSURANCE')),
+          ...(mergedCarcs.length > 0 ? { carc_codes: mergedCarcs.join(', ') } : {})
+        };
+
+        const updatedSurg = await db.updateSurgeryBillingAndPayment(surg.id, billingPatch);
+        onBillingUpdated?.(surg.id, updatedSurg || billingPatch);
+        syncedCases += 1;
+      }
+
+      if (!eraTableMissing) {
+        await loadPersisted835Data(activeFacility?.id);
+      } else {
+        const localBatch = {
+          id: `era-local-${Date.now()}`,
+          facilityId: activeFacility?.id || 'local',
+          batchNumber: batchPayload.batch_number,
+          fileName,
+          checkEftTraceNumber,
+          paymentMethodCode,
+          totalPaymentAmount: round2(totalPaymentAmount),
+          paymentEffectiveDate,
+          payerName,
+          payerIdentifier,
+          payeeName,
+          payeeNpi,
+          status: batchStatus,
+          totalClaimsCount: enrichedPayments.length,
+          matchedClaimsCount: matchedCount,
+          exceptionClaimsCount: exceptionCount,
+          rawPayloadPreview,
+          ingestedAt: new Date().toISOString(),
+          isPersisted: false
+        };
+        setLocalBatches(prev => [localBatch, ...prev]);
+        setLocalClaimPayments(prev => [
+          ...enrichedPayments.map((cp, idx) => ({ ...cp, id: `cp-local-${Date.now()}-${idx}`, isPersisted: false })),
+          ...prev
+        ]);
+      }
+
+      setSyncNotice(
+        eraTableMissing
+          ? `Synced remittance ($${round2(totalPaymentAmount).toFixed(2)}) directly onto ${syncedCases} surgical case(s) (Migration 056 835 tables not yet created).`
+          : `Imported 835 batch ${batchPayload.batch_number} ($${round2(totalPaymentAmount).toFixed(2)}) and synced ${syncedCases} matched surgical case(s).`
+      );
+      setShowImportModal(false);
+    } catch (err) {
+      const msg = err?.message || 'Unable to import 835 remittance.';
+      const isRls = /row-level security|permission|policy|42501|unauthorized|forbidden/i.test(msg);
+      setSyncError(
+        isRls
+          ? `Supabase RLS blocked 835 remittance import (${msg}). Admin or billing authorization is required.`
+          : `835 import failed: ${msg}`
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleImportSubmit = async (e) => {
+    e.preventDefault();
+    if (importMode === 'raw_x12') {
+      const parsed = edi835RemittanceService.parseEdi835Content(raw835Text);
+      if (!parsed.success) {
+        setSyncError(`EDI 835 Parse Error: ${parsed.error}`);
+        return;
+      }
+      const matched = edi835RemittanceService.matchPaymentsAgainstClaims(
+        parsed.claimPayments,
+        liveClaims,
+        surgeries || []
+      );
+      await persistImported835Batch({
+        fileName: `ERA835_${parsed.paymentEffectiveDate.replace(/-/g, '')}.x12`,
+        checkEftTraceNumber: parsed.checkEftTraceNumber,
+        paymentMethodCode: parsed.paymentMethodCode,
+        paymentEffectiveDate: parsed.paymentEffectiveDate,
+        payerName: parsed.payerName,
+        payerIdentifier: parsed.payerIdentifier,
+        payeeName: parsed.payeeName,
+        payeeNpi: parsed.payeeNpi,
+        totalPaymentAmount: parsed.totalPaymentAmount,
+        rawPayloadPreview: raw835Text,
+        claimPaymentsList: matched
+      });
+      return;
+    }
+
+    const paidAmt = Number(structuredForm.insurancePaidAmount || 0);
+    const chargeAmt = Number(structuredForm.totalChargeAmount || 0);
+    const ptResp = Number(structuredForm.patientResponsibilityAmount || 0);
+    const coAdj = Number(structuredForm.contractualAdjustmentAmount || 0);
+    const carcList = structuredForm.carcCodes
+      .split(/[,;\s/|]+/)
+      .map(c => c.trim().toUpperCase())
+      .filter(Boolean);
+
+    const cp = {
+      patientControlNumber: structuredForm.patientControlNumber || `CLM-${structuredForm.surgeryId}`,
+      payerClaimControlNumber: `ICN-${structuredForm.checkEftTraceNumber || Date.now()}`,
+      claimStatusCode: structuredForm.claimStatusCode,
+      totalClaimChargeAmount: chargeAmt,
+      totalClaimPaidAmount: paidAmt,
+      patientResponsibilityAmount: ptResp,
+      contractualAdjustmentAmount: coAdj,
+      patientName: structuredForm.patientName,
+      subscriberMemberId: 'ON-FILE',
+      matchedSurgeryId: structuredForm.surgeryId || null,
+      carcCodes: carcList.join(', '),
+      lines: carcList.map((code, idx) => ({
+        revenueCode: '0490',
+        cptCode: 'CASE',
+        lineChargeAmount: idx === 0 ? chargeAmt : 0,
+        linePaidAmount: idx === 0 ? paidAmt : 0,
+        carcCode: code,
+        carcAmount: idx === 0 ? coAdj : 0,
+        unitsPaid: 1
+      }))
+    };
+
+    await persistImported835Batch({
+      fileName: `ERA_POST_${structuredForm.patientControlNumber || structuredForm.surgeryId}.json`,
+      checkEftTraceNumber: structuredForm.checkEftTraceNumber || `EFT-${Date.now()}`,
+      paymentMethodCode: structuredForm.paymentMethodCode,
+      paymentEffectiveDate: structuredForm.paymentEffectiveDate,
+      payerName: structuredForm.payerName || 'Primary Payer',
+      totalPaymentAmount: paidAmt,
+      rawPayloadPreview: `Manual ERA Remit Posting | Trace: ${structuredForm.checkEftTraceNumber} | Claim: ${cp.patientControlNumber} | Paid: $${paidAmt.toFixed(2)}`,
+      claimPaymentsList: [cp]
+    });
+  };
+
+  // Sample Preview Ingestion (kept for non-live preview mode)
   const handleSimulateIngestion = () => {
+    if (isLiveMode) {
+      openImportForCase();
+      return;
+    }
     const rawSample = `ISA*00*          *00*          *ZZ*AETNAHEALTH    *ZZ*NAPLESSURG     *261104*1400*^*00501*000098599*0*P*:~GS*HP*AETNAHEALTH*NAPLESSURG*20261104*1400*3*X*005010X221A1~ST*835*0003*005010X221A1~BPR*I*1100.00*C*ACH*CCP*01*123456789*DA*987654321*1942049182**01*999999999*DA*111111111*20261104~TRN*1*EFT-9912048819*1942049182~N1*PR*AETNA COMMERCIAL HEALTH~N1*PE*NAPLES SURGERY CENTER*XX*1942049182~CLP*CLM-2026-0893*1*2450.00*1100.00*0.00*12*ICN-9912048819~NM1*QC*1*HAYES*DEVON****MI*AET773410~SVC*HC:45385:SG*1850.00*850.00**1~CAS*CO*45*1000.00~SVC*HC:99070:SG*600.00*250.00**1~CAS*CO*45*350.00~SE*16*0003~GE*1*3~IEA*1*000098599~`;
 
     const parsed = edi835RemittanceService.parseEdi835Content(rawSample);
@@ -155,11 +573,12 @@ export default function Edi835RemittanceView() {
       matchedClaimsCount: matchedPayments.filter(c => c.matchScore >= 90).length,
       exceptionClaimsCount: matchedPayments.filter(c => c.matchScore < 90).length,
       rawPayloadPreview: rawSample,
-      ingestedAt: new Date().toISOString()
+      ingestedAt: new Date().toISOString(),
+      isPersisted: false
     };
 
-    setBatches(prev => [newBatch, ...prev]);
-    setClaimPayments(prev => [...matchedPayments, ...prev]);
+    setLocalBatches(prev => [newBatch, ...prev]);
+    setLocalClaimPayments(prev => [...matchedPayments, ...prev]);
     alert(`Successfully processed 835 Remittance Check ${newBatch.checkEftTraceNumber} ($${newBatch.totalPaymentAmount.toFixed(2)})! 100% balanced and re-associated.`);
   };
 
@@ -214,23 +633,86 @@ export default function Edi835RemittanceView() {
           </div>
           <div>
             <h1 className="edi835-title">835 Remittance Advice & Electronic Posting Engine</h1>
-            <p className="edi835-subtitle">
-              ANSI ASC X12 835 ERA Ingestion, CLP Adjudication, Line-Level CARC Balancing & Auto-Post Reassociation
+            <p className="edi835-subtitle" style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <span>ANSI ASC X12 835 ERA Ingestion, CLP Adjudication, Line-Level CARC Balancing & Auto-Post Reassociation</span>
+              <span className={`edi835-badge ${isLiveMode ? 'edi835-badge-emerald' : 'edi835-badge-amber'}`}>
+                {isLiveMode ? `Live Persisted (${batches.length} ERA batches)` : 'Preview / Sample Mode'}
+              </span>
             </p>
           </div>
         </div>
 
         <div className="edi835-topbar-right">
-          <button onClick={handleSimulateIngestion} className="edi835-action-btn edi835-primary-btn" title="Simulate 835 Inbound Remittance">
-            <RefreshCw size={14} />
-            <span>Simulate 835 Ingestion</span>
-          </button>
+          {isLiveMode ? (
+            <button onClick={() => openImportForCase()} className="edi835-action-btn edi835-primary-btn" title="Import or Post 835 Remittance">
+              <Upload size={14} />
+              <span>Import / Post 835 Remittance</span>
+            </button>
+          ) : (
+            <button onClick={handleSimulateIngestion} className="edi835-action-btn edi835-primary-btn" title="Simulate 835 Inbound Remittance">
+              <RefreshCw size={14} />
+              <span>Simulate 835 Ingestion</span>
+            </button>
+          )}
           <button onClick={handleExportCsv} className="edi835-action-btn edi835-export-btn" title="Export Remittance Summary">
             <Download size={14} />
             <span>Export Summary CSV</span>
           </button>
         </div>
       </div>
+
+      {syncError && (
+        <div
+          role="alert"
+          style={{
+            background: 'rgba(244, 63, 94, 0.12)',
+            border: '1px solid rgba(244, 63, 94, 0.4)',
+            color: '#f43f5e',
+            borderRadius: '8px',
+            padding: '10px 14px',
+            marginBottom: '12px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '10px',
+            fontSize: '13px'
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <AlertCircle size={16} />
+            <span>{syncError}</span>
+          </div>
+          <button type="button" onClick={() => setSyncError(null)} style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer' }}>
+            <X size={14} />
+          </button>
+        </div>
+      )}
+
+      {syncNotice && (
+        <div
+          style={{
+            background: 'rgba(16, 185, 129, 0.12)',
+            border: '1px solid rgba(16, 185, 129, 0.35)',
+            color: '#059669',
+            borderRadius: '8px',
+            padding: '10px 14px',
+            marginBottom: '12px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '10px',
+            fontSize: '13px'
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <CheckCircle2 size={16} />
+            <span>{syncNotice}</span>
+          </div>
+          <button type="button" onClick={() => setSyncNotice(null)} style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer' }}>
+            <X size={14} />
+          </button>
+        </div>
+      )}
 
       {/* 4 Executive KPI Cards */}
       <div className="edi835-kpi-banner-grid">
@@ -282,6 +764,15 @@ export default function Edi835RemittanceView() {
       {/* Tab Navigation Strip */}
       <div className="edi835-tabs-bar">
         <div className="edi835-tab-navigation">
+          {isLiveMode && (
+            <button
+              className={`edi835-tab-btn ${activeTab === 'awaiting' ? 'active' : ''}`}
+              onClick={() => { setActiveTab('awaiting'); setStatusFilter('ALL'); }}
+            >
+              <AlertTriangle size={15} />
+              <span>Cases Awaiting Remittance ({awaitingRemittanceCases.length})</span>
+            </button>
+          )}
           <button
             className={`edi835-tab-btn ${activeTab === 'batches' ? 'active' : ''}`}
             onClick={() => { setActiveTab('batches'); setStatusFilter('ALL'); }}
@@ -383,6 +874,7 @@ export default function Edi835RemittanceView() {
         <div className="edi835-toolbar-right">
           <span className="edi835-results-badge">
             Showing <strong style={{ color: '#059669' }}>{
+              activeTab === 'awaiting' ? awaitingRemittanceCases.length :
               activeTab === 'batches' ? filteredBatches.length :
               activeTab === 'claims' ? filteredClaims.length :
               activeTab === 'lines' ? filteredLines.length :
@@ -391,6 +883,81 @@ export default function Edi835RemittanceView() {
           </span>
         </div>
       </div>
+
+      {/* TAB 0 (LIVE): CASES AWAITING 835 REMITTANCE */}
+      {activeTab === 'awaiting' && isLiveMode && (
+        <div className="table-responsive">
+          <table className="edi835-table">
+            <thead>
+              <tr>
+                <th style={{ width: '140px' }}>Claim Control #</th>
+                <th style={{ width: '170px' }}>Patient & DOS</th>
+                <th style={{ width: '190px' }}>Procedure</th>
+                <th style={{ width: '170px' }}>Primary Payer</th>
+                <th style={{ width: '120px', textAlign: 'right' }}>Billed Charge</th>
+                <th style={{ width: '120px', textAlign: 'right' }}>Ins Pending</th>
+                <th style={{ width: '120px', textAlign: 'right' }}>Pt Balance</th>
+                <th style={{ width: '130px', textAlign: 'center' }}>Claim Status</th>
+                <th style={{ width: '150px', textAlign: 'center' }}>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {awaitingRemittanceCases.length === 0 ? (
+                <tr>
+                  <td colSpan={9} style={{ textAlign: 'center', padding: '36px', color: 'var(--text-secondary)' }}>
+                    All active insured cases have remittance records synced or zero pending insurance balance.
+                  </td>
+                </tr>
+              ) : (
+                awaitingRemittanceCases
+                  .filter(c => {
+                    const q = searchTerm.trim().toLowerCase();
+                    if (!q) return true;
+                    return c.patientControlNumber.toLowerCase().includes(q) ||
+                      c.patientName.toLowerCase().includes(q) ||
+                      c.primaryPayerName.toLowerCase().includes(q);
+                  })
+                  .map(c => (
+                    <tr key={c.id}>
+                      <td style={{ fontWeight: 600, color: '#0284c7', fontFamily: 'monospace' }}>
+                        {c.patientControlNumber}
+                      </td>
+                      <td>
+                        <div style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{c.patientName}</div>
+                        <div style={{ fontSize: '11px', color: '#64748b' }}>DOS: {c.dateOfService}</div>
+                      </td>
+                      <td style={{ fontSize: '12.5px', color: 'var(--text-secondary)' }}>{c.procedureName}</td>
+                      <td style={{ fontSize: '12.5px', color: 'var(--text-secondary)' }}>{c.primaryPayerName}</td>
+                      <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>
+                        ${Number(c.totalGrossCharge || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                      </td>
+                      <td style={{ textAlign: 'right', fontFamily: 'monospace', fontWeight: 700, color: '#d97706' }}>
+                        ${Number(c.insurancePendingBalance || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                      </td>
+                      <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>
+                        ${Number(c.totalPatientBalance || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                      </td>
+                      <td style={{ textAlign: 'center' }}>
+                        <span className="edi835-badge edi835-badge-amber">{c.claim_status || c.rcmStatus}</span>
+                      </td>
+                      <td style={{ textAlign: 'center' }}>
+                        <button
+                          type="button"
+                          onClick={() => openImportForCase(c)}
+                          className="edi835-action-btn edi835-primary-btn"
+                          style={{ padding: '5px 10px', fontSize: '11.5px' }}
+                        >
+                          <Upload size={12} />
+                          <span>Post 835 Remit</span>
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       {/* TAB 1: REMITTANCE BATCHES */}
       {activeTab === 'batches' && (
@@ -425,6 +992,9 @@ export default function Edi835RemittanceView() {
                       <td>
                         <div style={{ fontWeight: 600, color: '#0284c7', fontFamily: 'monospace' }}>{b.batchNumber}</div>
                         <div style={{ fontSize: '11px', color: '#64748b' }}>{new Date(b.ingestedAt).toLocaleString()}</div>
+                        <span className={`edi835-badge ${b.isPersisted ? 'edi835-badge-emerald' : 'edi835-badge-slate'}`} style={{ marginTop: '3px', display: 'inline-block', fontSize: '10px' }}>
+                          {b.isPersisted ? 'Persisted DB' : (isLiveMode ? 'Synced to Case' : 'Preview')}
+                        </span>
                       </td>
                       <td>
                         <div style={{ fontWeight: 600, color: 'var(--text-primary)', fontFamily: 'monospace' }}>{b.checkEftTraceNumber}</div>
@@ -805,6 +1375,195 @@ export default function Edi835RemittanceView() {
                 </button>
               </div>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* IMPORT / POST 835 REMITTANCE MODAL */}
+      {showImportModal && (
+        <div className="edi835-modal-overlay" onClick={() => setShowImportModal(false)}>
+          <div className="edi835-modal" style={{ maxWidth: '680px' }} onClick={e => e.stopPropagation()}>
+            <div className="edi835-modal-header">
+              <h3 className="edi835-modal-title">Import / Post EDI 835 Remittance</h3>
+              <button type="button" onClick={() => setShowImportModal(false)} className="edi835-modal-close">
+                <X size={18} />
+              </button>
+            </div>
+            <div style={{ display: 'flex', gap: '8px', marginBottom: '14px' }}>
+              <button
+                type="button"
+                className={`edi835-action-btn ${importMode === 'structured' ? 'edi835-primary-btn' : 'edi835-export-btn'}`}
+                onClick={() => setImportMode('structured')}
+              >
+                Case-Matched EOB / 835 Entry
+              </button>
+              <button
+                type="button"
+                className={`edi835-action-btn ${importMode === 'raw_x12' ? 'edi835-primary-btn' : 'edi835-export-btn'}`}
+                onClick={() => setImportMode('raw_x12')}
+              >
+                Raw ANSI X12 835 Stream
+              </button>
+            </div>
+            <form onSubmit={handleImportSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px', fontSize: '13px' }}>
+              {importMode === 'raw_x12' ? (
+                <>
+                  <div>
+                    <label style={{ display: 'block', fontWeight: 600, marginBottom: '4px' }}>
+                      Upload `.835` / `.x12` File or Paste Raw Segments
+                    </label>
+                    <input
+                      type="file"
+                      accept=".835,.x12,.edi,.txt"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (file) setRaw835Text(await file.text());
+                      }}
+                      style={{ marginBottom: '8px', fontSize: '12px' }}
+                    />
+                    <textarea
+                      rows={8}
+                      value={raw835Text}
+                      onChange={e => setRaw835Text(e.target.value)}
+                      placeholder="ISA*00*...~BPR*I*...~TRN*1*...~CLP*CLM-...~SVC*...~CAS*CO*45*...~"
+                      style={{ width: '100%', padding: '10px', borderRadius: '6px', border: '1px solid var(--border-card)', background: 'var(--bg-main)', color: 'var(--text-primary)', fontFamily: 'monospace', fontSize: '12px' }}
+                      required
+                    />
+                  </div>
+                </>
+              ) : (
+                <>
+                  {liveClaims.length > 0 && (
+                    <div>
+                      <label style={{ display: 'block', fontWeight: 600, marginBottom: '4px' }}>Matched Surgical Case</label>
+                      <select
+                        className="edi835-select"
+                        style={{ width: '100%' }}
+                        value={structuredForm.surgeryId}
+                        onChange={e => {
+                          const cl = liveClaims.find(c => String(c.surgeryId) === String(e.target.value));
+                          if (cl) {
+                            const pending = Number(cl.insurancePendingBalance ?? cl.totalAllowedAmount ?? 0);
+                            const contractual = Math.max(0, round2(Number(cl.totalGrossCharge || 0) - Number(cl.totalAllowedAmount || 0)));
+                            setStructuredForm(prev => ({
+                              ...prev,
+                              surgeryId: String(cl.surgeryId),
+                              patientControlNumber: cl.patientControlNumber,
+                              patientName: cl.patientName,
+                              payerName: cl.primaryPayerName,
+                              totalChargeAmount: Number(cl.totalGrossCharge || 0).toFixed(2),
+                              insurancePaidAmount: pending > 0 ? pending.toFixed(2) : '0.00',
+                              patientResponsibilityAmount: Number(cl.totalPatientBalance || 0).toFixed(2),
+                              contractualAdjustmentAmount: contractual.toFixed(2)
+                            }));
+                          }
+                        }}
+                        required
+                      >
+                        <option value="">-- Select Case --</option>
+                        {liveClaims.map(c => (
+                          <option key={c.id} value={String(c.surgeryId)}>
+                            {c.patientControlNumber} — {c.patientName} ({c.primaryPayerName}) | Ins Pend: ${Number(c.insurancePendingBalance || 0).toFixed(2)}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                    <div>
+                      <label style={{ display: 'block', fontWeight: 600, marginBottom: '4px' }}>EFT / Check Trace #</label>
+                      <input
+                        type="text"
+                        value={structuredForm.checkEftTraceNumber}
+                        onChange={e => setStructuredForm(prev => ({ ...prev, checkEftTraceNumber: e.target.value }))}
+                        style={{ width: '100%', padding: '7px 10px', borderRadius: '6px', border: '1px solid var(--border-card)', background: 'var(--bg-main)', color: 'var(--text-primary)' }}
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontWeight: 600, marginBottom: '4px' }}>Remittance Effective Date</label>
+                      <input
+                        type="date"
+                        value={structuredForm.paymentEffectiveDate}
+                        onChange={e => setStructuredForm(prev => ({ ...prev, paymentEffectiveDate: e.target.value }))}
+                        style={{ width: '100%', padding: '7px 10px', borderRadius: '6px', border: '1px solid var(--border-card)', background: 'var(--bg-main)', color: 'var(--text-primary)' }}
+                        required
+                      />
+                    </div>
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '10px' }}>
+                    <div>
+                      <label style={{ display: 'block', fontWeight: 600, marginBottom: '4px' }}>Insurance Paid ($)</label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={structuredForm.insurancePaidAmount}
+                        onChange={e => setStructuredForm(prev => ({ ...prev, insurancePaidAmount: e.target.value }))}
+                        style={{ width: '100%', padding: '7px 10px', borderRadius: '6px', border: '1px solid var(--border-card)', background: 'var(--bg-main)', color: 'var(--text-primary)' }}
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontWeight: 600, marginBottom: '4px' }}>Patient Resp PR ($)</label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={structuredForm.patientResponsibilityAmount}
+                        onChange={e => setStructuredForm(prev => ({ ...prev, patientResponsibilityAmount: e.target.value }))}
+                        style={{ width: '100%', padding: '7px 10px', borderRadius: '6px', border: '1px solid var(--border-card)', background: 'var(--bg-main)', color: 'var(--text-primary)' }}
+                      />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontWeight: 600, marginBottom: '4px' }}>Contractual CO ($)</label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={structuredForm.contractualAdjustmentAmount}
+                        onChange={e => setStructuredForm(prev => ({ ...prev, contractualAdjustmentAmount: e.target.value }))}
+                        style={{ width: '100%', padding: '7px 10px', borderRadius: '6px', border: '1px solid var(--border-card)', background: 'var(--bg-main)', color: 'var(--text-primary)' }}
+                      />
+                    </div>
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                    <div>
+                      <label style={{ display: 'block', fontWeight: 600, marginBottom: '4px' }}>CLP Claim Status</label>
+                      <select
+                        className="edi835-select"
+                        style={{ width: '100%' }}
+                        value={structuredForm.claimStatusCode}
+                        onChange={e => setStructuredForm(prev => ({ ...prev, claimStatusCode: e.target.value }))}
+                      >
+                        <option value="1">1 — Processed as Primary</option>
+                        <option value="2">2 — Processed as Secondary</option>
+                        <option value="4">4 — Denied / Zero Payment</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontWeight: 600, marginBottom: '4px' }}>CARC Codes (Optional)</label>
+                      <input
+                        type="text"
+                        placeholder="e.g. CO-45, PR-2"
+                        value={structuredForm.carcCodes}
+                        onChange={e => setStructuredForm(prev => ({ ...prev, carcCodes: e.target.value }))}
+                        style={{ width: '100%', padding: '7px 10px', borderRadius: '6px', border: '1px solid var(--border-card)', background: 'var(--bg-main)', color: 'var(--text-primary)' }}
+                      />
+                    </div>
+                  </div>
+                </>
+              )}
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '8px' }}>
+                <button type="button" onClick={() => setShowImportModal(false)} className="edi835-action-btn edi835-export-btn">
+                  Cancel
+                </button>
+                <button type="submit" disabled={isSubmitting} className="edi835-action-btn edi835-primary-btn">
+                  <Upload size={14} />
+                  <span>{isSubmitting ? 'Posting...' : 'Import & Sync to Cases'}</span>
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

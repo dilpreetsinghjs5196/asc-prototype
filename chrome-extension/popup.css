@@ -74,6 +74,21 @@ body {
   cursor: pointer;
 }
 
+.ext-checks input[type="checkbox"] {
+  accent-color: #0d9488;
+}
+
+.ext-subchecks {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 4px;
+  margin-left: 16px;
+  padding-left: 9px;
+  border-left: 2px solid #cbd5e1;
+  font-size: 11px;
+  color: #334155;
+}
+
 .ext-actions {
   display: flex;
   flex-direction: column;

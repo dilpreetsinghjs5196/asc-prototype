@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   UserCheck,
   CreditCard,
@@ -6,21 +6,18 @@ import {
   TrendingUp,
   Clock,
   Search,
-  Filter,
   Download,
-  Plus,
   X,
   ArrowRight,
-  ChevronRight,
   Percent,
-  Calendar,
   ShieldAlert,
   DollarSign,
   CheckCircle2,
   Layers,
-  FileText
+  Send,
+  AlertCircle
 } from 'lucide-react';
-import patientBalancesService, {
+import {
   RESPONSIBILITY_TYPES,
   BALANCE_STATUSES,
   AGING_BUCKETS,
@@ -32,14 +29,19 @@ import patientBalancesService, {
   getBaselinePatientBalances
 } from '../lib/patientBalancesService';
 import { buildLiveRcmViewPayloads } from '../services/liveCaseLogAnalyticsService';
+import { db } from '../lib/supabase';
 import './PatientBalancesView.css';
+
+const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 
 export default function PatientBalancesView({
   surgeries = null,
   patients = [],
   cptCodes = [],
   payerContracts = [],
-  staffList = []
+  staffList = [],
+  activeFacility = null,
+  onBillingUpdated = null
 }) {
   const isLiveMode = Array.isArray(surgeries);
   const livePayloads = useMemo(() => (
@@ -47,10 +49,67 @@ export default function PatientBalancesView({
   ), [isLiveMode, surgeries, patients, cptCodes, payerContracts, staffList]);
   const [activeTab, setActiveTab] = useState('queue'); // 'queue' | 'aging' | 'plans' | 'collections'
   const [localBalancesList, setAppealsList] = useState(() => (isLiveMode ? [] : getBaselinePatientBalances()));
-  const balancesList = isLiveMode ? (livePayloads?.patientBalances || []) : localBalancesList;
+  const [dbBalances, setDbBalances] = useState([]);
+  const [syncError, setSyncError] = useState(null);
+  const [syncNotice, setSyncNotice] = useState(null);
+  const [updatingId, setUpdatingId] = useState(null);
+
+  const loadDbBalances = async (facId) => {
+    try {
+      const rows = await db.getRcmPatientBalances(facId || null);
+      setDbBalances(Array.isArray(rows) ? rows : []);
+    } catch {
+      setDbBalances([]);
+    }
+  };
+
+  useEffect(() => {
+    if (!isLiveMode) return;
+    loadDbBalances(activeFacility?.id);
+  }, [isLiveMode, activeFacility?.id]);
+
+  const surgeryById = useMemo(() => {
+    const map = new Map();
+    if (Array.isArray(surgeries)) {
+      surgeries.forEach((s) => map.set(String(s.id), s));
+    }
+    return map;
+  }, [surgeries]);
+
+  const balancesList = useMemo(() => {
+    if (!isLiveMode) return localBalancesList;
+    const rawList = livePayloads?.patientBalances || [];
+    return rawList.map((item) => {
+      const extractedSurgId = item.surgeryId ?? (String(item.id).startsWith('pb-') ? String(item.id).slice(3) : null);
+      const surg = extractedSurgId != null ? surgeryById.get(String(extractedSurgId)) : null;
+      const dbMatch = dbBalances.find((d) =>
+        d.balance_control_number === item.balanceControlNumber ||
+        (surg?.patient_id && String(d.patient_id) === String(surg.patient_id) && d.balance_control_number === `PB-SURG-${surg.id}`)
+      );
+      const mappedStatus = item.status === 'OPEN'
+        ? (dbMatch?.status || (surg?.statement_date ? 'STATEMENT_SENT' : 'ADJUDICATED_FINAL'))
+        : item.status;
+
+      return {
+        ...item,
+        surgeryId: surg?.id ?? extractedSurgId,
+        patientId: surg?.patient_id ?? dbMatch?.patient_id ?? null,
+        claimId: dbMatch?.claim_id ?? null,
+        dbBalanceId: dbMatch?.id ?? null,
+        patientMrn: item.patientMrn || (surg?.patient_id ? `PT-${surg.patient_id}` : '—'),
+        statementDate: surg?.statement_date || dbMatch?.statement_date || item.statementDate,
+        statementCount: dbMatch?.statement_count ?? (surg?.statement_date ? 1 : 0),
+        isPaymentPlan: Boolean(dbMatch?.is_payment_plan ?? item.isPaymentPlan),
+        paymentPlanTermsMonths: Number(dbMatch?.payment_plan_terms_months ?? item.paymentPlanTermsMonths ?? 0),
+        paymentPlanMonthlyAmt: Number(dbMatch?.payment_plan_monthly_amt ?? item.paymentPlanMonthlyAmt ?? 0),
+        adjustmentsAmount: Number(dbMatch?.adjustments_amount ?? item.adjustmentsAmount ?? 0),
+        status: mappedStatus
+      };
+    });
+  }, [isLiveMode, localBalancesList, livePayloads, surgeryById, dbBalances]);
   const [searchQuery, setSearchQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState('ALL');
-  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [statusFilter, _setStatusFilter] = useState('ALL');
   const [selectedAgingBucket, setSelectedAgingBucket] = useState('ALL');
 
   // Modal States
@@ -141,73 +200,255 @@ export default function PatientBalancesView({
     );
   }, [processedBalances]);
 
+  // Persist live balance updates to surgeries + rcm_patient_balances
+  const persistLivePatientUpdate = async (item, { surgeryPatch, rcmBalancePatch, noticeMsg }) => {
+    if (!isLiveMode || !item?.surgeryId) return;
+    setSyncError(null);
+    setSyncNotice(null);
+    setUpdatingId(item.id);
+    try {
+      const updatedSurg = await db.updateSurgeryBillingAndPayment(item.surgeryId, {
+        ...surgeryPatch,
+        facility_id: activeFacility?.id
+      });
+      onBillingUpdated?.(item.surgeryId, updatedSurg || surgeryPatch);
+
+      if (item.patientId && item.claimId) {
+        try {
+          await db.upsertRcmPatientBalance({
+            id: item.dbBalanceId || undefined,
+            facility_id: activeFacility?.id,
+            patient_id: item.patientId,
+            claim_id: item.claimId,
+            balance_control_number: item.balanceControlNumber,
+            responsibility_type: item.responsibilityType || 'SELF_PAY',
+            original_balance_amount: item.originalBalanceAmount,
+            adjustments_amount: item.adjustmentsAmount || 0,
+            paid_amount: item.paidAmount || 0,
+            statement_date: item.statementDate,
+            statement_count: item.statementCount || 0,
+            ...rcmBalancePatch
+          });
+          await loadDbBalances(activeFacility?.id);
+        } catch (balErr) {
+          const bMsg = balErr?.message || '';
+          if (!/does not exist|schema cache|42P01|PGRST/i.test(bMsg)) {
+            console.warn('upsertRcmPatientBalance non-blocking warning:', bMsg);
+          }
+        }
+      }
+      setSyncNotice(noticeMsg);
+    } catch (err) {
+      const msg = err?.message || 'Unable to update patient balance.';
+      const isRls = /row-level security|permission|policy|42501|unauthorized|forbidden/i.test(msg);
+      setSyncError(
+        isRls
+          ? `Supabase RLS blocked patient balance update (${msg}). Admin or billing authorization is required.`
+          : `Failed to update patient balance for ${item.patientName}: ${msg}`
+      );
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
+  // Send Statement Action
+  const handleSendStatement = async (item) => {
+    const today = new Date().toISOString().slice(0, 10);
+    if (!isLiveMode) {
+      setAppealsList(prev => prev.map(b => b.id === item.id ? {
+        ...b,
+        statementDate: today,
+        statementCount: (b.statementCount || 0) + 1,
+        status: 'STATEMENT_SENT'
+      } : b));
+      setSyncNotice(`Statement dispatched for ${item.patientName} (${item.balanceControlNumber}).`);
+      return;
+    }
+
+    await persistLivePatientUpdate(item, {
+      surgeryPatch: { statement_date: today },
+      rcmBalancePatch: {
+        statement_date: today,
+        statement_count: (item.statementCount || 0) + 1,
+        status: 'STATEMENT_SENT'
+      },
+      noticeMsg: `Statement date (${today}) recorded for ${item.patientName}.`
+    });
+  };
+
+  // Mark Balance Settled Action
+  const handleMarkSettled = async (item) => {
+    const today = new Date().toISOString().slice(0, 10);
+    const remaining = round2(item.currentBalanceAmount);
+    const newPaid = round2(item.paidAmount + remaining);
+
+    if (!isLiveMode) {
+      setAppealsList(prev => prev.map(b => b.id === item.id ? {
+        ...b,
+        paidAmount: newPaid,
+        status: 'PAID_IN_FULL',
+        lastPaymentDate: today,
+        notes: `${b.notes ? b.notes + ' ' : ''}Balance marked settled in full.`
+      } : b));
+      setSyncNotice(`Marked ${item.balanceControlNumber} settled in full.`);
+      return;
+    }
+
+    const surg = surgeryById.get(String(item.surgeryId));
+    const insPending = Number(surg?.insurance_pending ?? 0);
+    const insPaid = Number(surg?.insurance_paid ?? 0);
+    const paymentStatus = insPending <= 0.01 ? 'PAID' : (insPaid > 0 || newPaid > 0 ? 'PARTIAL' : 'PENDING_INSURANCE');
+
+    await persistLivePatientUpdate(item, {
+      surgeryPatch: {
+        patient_paid: newPaid,
+        patient_balance: 0,
+        paid_at: today,
+        payment_status: paymentStatus,
+        ...(insPending <= 0.01 ? { claim_status: 'PAID' } : {})
+      },
+      rcmBalancePatch: {
+        paid_amount: newPaid,
+        last_payment_date: today,
+        status: 'PAID_IN_FULL'
+      },
+      noticeMsg: `Patient balance for ${item.patientName} settled ($0.00 remaining).`
+    });
+  };
+
   // Record Payment Submit
-  const handleRecordPaymentSubmit = (e) => {
+  const handleRecordPaymentSubmit = async (e) => {
     e.preventDefault();
     if (!paymentModalItem) return;
 
-    const paymentVal = parseFloat(paymentAmount) || 0.00;
+    const paymentVal = round2(parseFloat(paymentAmount) || 0);
     if (paymentVal <= 0) return;
+    const today = new Date().toISOString().slice(0, 10);
+    const newPaid = round2(paymentModalItem.paidAmount + paymentVal);
+    const newCurrent = calculateCurrentBalance(
+      paymentModalItem.originalBalanceAmount,
+      paymentModalItem.adjustmentsAmount,
+      newPaid
+    );
+    const newStatus = newCurrent === 0 ? 'PAID_IN_FULL' : 'PARTIALLY_PAID';
 
-    setAppealsList(prev => prev.map(b => {
-      if (b.id !== paymentModalItem.id) return b;
-      const newPaid = b.paidAmount + paymentVal;
-      const newCurrent = calculateCurrentBalance(b.originalBalanceAmount, b.adjustmentsAmount, newPaid);
-      const newStatus = newCurrent === 0 ? 'PAID_IN_FULL' : 'PARTIALLY_PAID';
+    if (!isLiveMode) {
+      setAppealsList(prev => prev.map(b => {
+        if (b.id !== paymentModalItem.id) return b;
+        return {
+          ...b,
+          paidAmount: newPaid,
+          status: newStatus,
+          lastPaymentDate: today,
+          notes: `${b.notes ? b.notes + ' ' : ''}Payment of $${paymentVal.toFixed(2)} received via ${paymentMethod}.${paymentNotes ? ' ' + paymentNotes : ''}`
+        };
+      }));
+      setPaymentModalItem(null);
+      setPaymentNotes('');
+      return;
+    }
 
-      return {
-        ...b,
-        paidAmount: Number(newPaid.toFixed(2)),
+    const surg = surgeryById.get(String(paymentModalItem.surgeryId));
+    const insPending = Number(surg?.insurance_pending ?? 0);
+    const insPaid = Number(surg?.insurance_paid ?? 0);
+    const paymentStatus = newCurrent <= 0.01 && insPending <= 0.01
+      ? 'PAID'
+      : (newPaid > 0 || insPaid > 0 ? 'PARTIAL' : 'PENDING_PATIENT');
+
+    await persistLivePatientUpdate(paymentModalItem, {
+      surgeryPatch: {
+        patient_paid: newPaid,
+        patient_balance: newCurrent,
+        paid_at: today,
+        payment_status: paymentStatus,
+        ...(newCurrent <= 0.01 && insPending <= 0.01 ? { claim_status: 'PAID' } : {})
+      },
+      rcmBalancePatch: {
+        paid_amount: newPaid,
+        last_payment_date: today,
         status: newStatus,
-        lastPaymentDate: new Date().toISOString().slice(0, 10),
-        notes: `${b.notes ? b.notes + ' ' : ''}Payment of $${paymentVal.toFixed(2)} received via ${paymentMethod}.`
-      };
-    }));
-
+        notes: `${paymentModalItem.notes ? paymentModalItem.notes + ' ' : ''}Payment $${paymentVal.toFixed(2)} via ${paymentMethod}`
+      },
+      noticeMsg: `Recorded $${paymentVal.toFixed(2)} patient payment for ${paymentModalItem.patientName}.`
+    });
     setPaymentModalItem(null);
+    setPaymentNotes('');
   };
 
   // Apply Prompt Pay Discount Submit
-  const handleApplyDiscountSubmit = (e) => {
+  const handleApplyDiscountSubmit = async (e) => {
     e.preventDefault();
     if (!discountModalItem) return;
 
     const pct = parseFloat(discountPct) || 15.0;
-    const { discountAmount } = calculatePromptPayDiscount(discountModalItem.currentBalanceAmount, pct);
+    const { discountAmount, settledAmount } = calculatePromptPayDiscount(discountModalItem.currentBalanceAmount, pct);
+    const newAdjustments = round2((discountModalItem.adjustmentsAmount || 0) + discountAmount);
 
-    setAppealsList(prev => prev.map(b => {
-      if (b.id !== discountModalItem.id) return b;
-      const newAdjustments = b.adjustmentsAmount + discountAmount;
-      return {
-        ...b,
-        adjustmentsAmount: Number(newAdjustments.toFixed(2)),
-        notes: `${b.notes ? b.notes + ' ' : ''}Prompt-pay discount of ${pct}% ($${discountAmount.toFixed(2)}) applied.`
-      };
-    }));
+    if (!isLiveMode) {
+      setAppealsList(prev => prev.map(b => {
+        if (b.id !== discountModalItem.id) return b;
+        return {
+          ...b,
+          adjustmentsAmount: newAdjustments,
+          notes: `${b.notes ? b.notes + ' ' : ''}Prompt-pay discount of ${pct}% ($${discountAmount.toFixed(2)}) applied.`
+        };
+      }));
+      setDiscountModalItem(null);
+      return;
+    }
 
+    const surg = surgeryById.get(String(discountModalItem.surgeryId));
+    const curWriteOff = Number(surg?.write_off ?? 0);
+    await persistLivePatientUpdate(discountModalItem, {
+      surgeryPatch: {
+        patient_balance: settledAmount,
+        write_off: round2(curWriteOff + discountAmount)
+      },
+      rcmBalancePatch: {
+        adjustments_amount: newAdjustments,
+        notes: `Prompt-pay ${pct}% discount (-$${discountAmount.toFixed(2)})`
+      },
+      noticeMsg: `Applied ${pct}% prompt-pay discount (-$${discountAmount.toFixed(2)}) for ${discountModalItem.patientName}.`
+    });
     setDiscountModalItem(null);
   };
 
   // Setup Payment Plan Submit
-  const handleSetupPlanSubmit = (e) => {
+  const handleSetupPlanSubmit = async (e) => {
     e.preventDefault();
     if (!planModalItem) return;
 
-    const terms = parseInt(planTermsMonths) || 6;
-    const monthlyAmt = Number((planModalItem.currentBalanceAmount / terms).toFixed(2));
+    const terms = parseInt(planTermsMonths, 10) || 6;
+    const monthlyAmt = round2(planModalItem.currentBalanceAmount / terms);
 
-    setAppealsList(prev => prev.map(b => {
-      if (b.id !== planModalItem.id) return b;
-      return {
-        ...b,
-        isPaymentPlan: true,
-        paymentPlanTermsMonths: terms,
-        paymentPlanMonthlyAmt: monthlyAmt,
+    if (!isLiveMode) {
+      setAppealsList(prev => prev.map(b => {
+        if (b.id !== planModalItem.id) return b;
+        return {
+          ...b,
+          isPaymentPlan: true,
+          paymentPlanTermsMonths: terms,
+          paymentPlanMonthlyAmt: monthlyAmt,
+          status: 'PAYMENT_PLAN_ACTIVE',
+          notes: `${b.notes ? b.notes + ' ' : ''}Payment plan established: ${terms} months at $${monthlyAmt.toFixed(2)}/mo.`
+        };
+      }));
+      setPlanModalItem(null);
+      return;
+    }
+
+    const today = new Date().toISOString().slice(0, 10);
+    await persistLivePatientUpdate(planModalItem, {
+      surgeryPatch: { statement_date: planModalItem.statementDate || today },
+      rcmBalancePatch: {
+        is_payment_plan: true,
+        payment_plan_terms_months: terms,
+        payment_plan_monthly_amt: monthlyAmt,
         status: 'PAYMENT_PLAN_ACTIVE',
-        notes: `${b.notes ? b.notes + ' ' : ''}Payment plan established: ${terms} months at $${monthlyAmt.toFixed(2)}/mo.`
-      };
-    }));
-
+        notes: `Payment plan: ${terms} months at $${monthlyAmt.toFixed(2)}/mo`
+      },
+      noticeMsg: `Activated ${terms}-month payment plan ($${monthlyAmt.toFixed(2)}/mo) for ${planModalItem.patientName}.`
+    });
     setPlanModalItem(null);
   };
 
@@ -325,6 +566,59 @@ export default function PatientBalancesView({
           </button>
         </div>
       </div>
+
+      {syncError && (
+        <div
+          role="alert"
+          style={{
+            background: 'rgba(244, 63, 94, 0.12)',
+            border: '1px solid rgba(244, 63, 94, 0.4)',
+            color: '#f43f5e',
+            borderRadius: '8px',
+            padding: '10px 14px',
+            marginBottom: '12px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '10px',
+            fontSize: '13px'
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <AlertCircle size={16} />
+            <span>{syncError}</span>
+          </div>
+          <button type="button" onClick={() => setSyncError(null)} style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer' }}>
+            <X size={14} />
+          </button>
+        </div>
+      )}
+
+      {syncNotice && (
+        <div
+          style={{
+            background: 'rgba(16, 185, 129, 0.12)',
+            border: '1px solid rgba(16, 185, 129, 0.35)',
+            color: '#059669',
+            borderRadius: '8px',
+            padding: '10px 14px',
+            marginBottom: '12px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '10px',
+            fontSize: '13px'
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <CheckCircle2 size={16} />
+            <span>{syncNotice}</span>
+          </div>
+          <button type="button" onClick={() => setSyncNotice(null)} style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer' }}>
+            <X size={14} />
+          </button>
+        </div>
+      )}
 
       {/* 2. 4-KPI Executive Ribbon */}
       <div className="patient-balances-kpi-ribbon">
@@ -482,9 +776,14 @@ export default function PatientBalancesView({
                     <tr key={item.id} className="patient-balances-row">
                       <td style={{ width: '135px' }}>
                         <div className="font-semibold text-sky">{item.balanceControlNumber}</div>
-                        <span className={`status-pill ${RESPONSIBILITY_TYPES[item.responsibilityType]?.badgeClass || 'bg-[var(--bg-subtab)] text-[var(--text-secondary)]'}`}>
-                          {RESPONSIBILITY_TYPES[item.responsibilityType]?.code || item.responsibilityType}
-                        </span>
+                        <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', marginTop: '2px' }}>
+                          <span className={`status-pill ${RESPONSIBILITY_TYPES[item.responsibilityType]?.badgeClass || 'bg-[var(--bg-subtab)] text-[var(--text-secondary)]'}`}>
+                            {RESPONSIBILITY_TYPES[item.responsibilityType]?.code || item.responsibilityType}
+                          </span>
+                          <span className="text-[10px] text-[var(--text-secondary)] font-medium">
+                            {item.responsibilityType === 'SELF_PAY' ? 'Self-Pay / Cosmetic' : 'Insured Resp.'}
+                          </span>
+                        </div>
                       </td>
                       <td style={{ width: '140px' }}>
                         <div className="font-medium text-[var(--text-primary)]">{item.patientName}</div>
@@ -509,18 +808,20 @@ export default function PatientBalancesView({
                         <span className={`status-pill ${item.agingBucket.badgeClass}`}>
                           {item.agingDays}d ({item.agingBucket.id.replace('AGING_', '').replace('_', ' ')})
                         </span>
-                        <div className="text-xs text-slate-500 mt-0.5">Stmt #{item.statementCount}</div>
+                        <div className="text-xs text-slate-500 mt-0.5">Stmt #{item.statementCount ?? 0}</div>
                       </td>
                       <td style={{ width: '120px' }} className="text-center">
                         <span className={`status-pill ${BALANCE_STATUSES[item.status]?.badgeClass || 'bg-[var(--bg-subtab)] text-[var(--text-secondary)]'}`}>
                           {BALANCE_STATUSES[item.status]?.label || item.status}
                         </span>
                       </td>
-                      <td style={{ width: '125px' }} className="text-center">
-                        <div className="flex items-center justify-center gap-1">
+                      <td style={{ width: '185px' }} className="text-center">
+                        <div className="flex items-center justify-center gap-1 flex-wrap">
                           {item.currentBalanceAmount > 0 ? (
                             <>
                               <button
+                                type="button"
+                                disabled={updatingId === item.id}
                                 className="table-action-btn"
                                 onClick={() => {
                                   setPaymentModalItem(item);
@@ -532,6 +833,30 @@ export default function PatientBalancesView({
                                 <DollarSign size={11} />
                               </button>
                               <button
+                                type="button"
+                                disabled={updatingId === item.id}
+                                className="table-action-btn"
+                                style={{ background: 'rgba(2, 132, 199, 0.12)', borderColor: 'rgba(2, 132, 199, 0.35)', color: '#0284c7' }}
+                                onClick={() => handleSendStatement(item)}
+                                title="Send patient statement"
+                              >
+                                <Send size={11} />
+                                <span>Stmt</span>
+                              </button>
+                              <button
+                                type="button"
+                                disabled={updatingId === item.id}
+                                className="table-action-btn"
+                                style={{ background: 'rgba(16, 185, 129, 0.12)', borderColor: 'rgba(16, 185, 129, 0.35)', color: '#059669' }}
+                                onClick={() => handleMarkSettled(item)}
+                                title="Mark balance settled"
+                              >
+                                <CheckCircle2 size={11} />
+                                <span>Settle</span>
+                              </button>
+                              <button
+                                type="button"
+                                disabled={updatingId === item.id}
                                 className="table-action-btn"
                                 style={{ background: 'rgba(245, 158, 11, 0.12)', borderColor: 'rgba(245, 158, 11, 0.3)', color: '#d97706' }}
                                 onClick={() => setDiscountModalItem(item)}

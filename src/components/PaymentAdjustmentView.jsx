@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   CreditCard,
   DollarSign,
@@ -10,7 +10,6 @@ import {
   AlertCircle,
   Eye,
   PlusCircle,
-  ArrowRight,
   ShieldCheck,
   RotateCcw,
   Clock,
@@ -23,50 +22,141 @@ import paymentAdjustmentService, {
   BATCH_STATUS_CONFIG,
   REFUND_STATUSES,
   REFUND_APPROVAL_THRESHOLD_CFO,
-  calculatePostingBalances,
-  validateBatchBalancing,
   validateRefundApproval,
   calculatePaymentKpis
 } from '../lib/paymentAdjustmentService';
 import { buildLiveRcmViewPayloads } from '../services/liveCaseLogAnalyticsService';
+import { db } from '../lib/supabase';
 import './PaymentAdjustmentView.css';
+
+const mapDbBatchToUi = (b) => ({
+  id: b.id,
+  facilityId: b.facility_id,
+  batchNumber: b.batch_number || b.batchNumber || `BATCH-${b.id}`,
+  depositDate: b.deposit_date || b.depositDate || '',
+  bankAccount: b.bank_account_name || b.bankAccount || 'Operating Account',
+  batchType: b.batch_type || b.batchType || 'MANUAL_LOCKBOX',
+  batchAmount: Number(b.total_batch_amount ?? b.batchAmount ?? 0),
+  postedAmount: Number(b.posted_amount ?? b.postedAmount ?? 0),
+  unappliedAmount: Number(b.unapplied_amount ?? b.unappliedAmount ?? 0),
+  status: b.status || 'OPEN',
+  notes: b.notes || '',
+  isPersisted: true
+});
+
+const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 
 export default function PaymentAdjustmentView({
   surgeries = null,
   patients = [],
   cptCodes = [],
   payerContracts = [],
-  staffList = []
+  staffList = [],
+  activeFacility = null,
+  onBillingUpdated = null
 }) {
   const isLiveMode = Array.isArray(surgeries);
-  const initialData = useMemo(() => {
-    if (isLiveMode) {
-      const payloads = buildLiveRcmViewPayloads(surgeries, patients, cptCodes, payerContracts, staffList);
-      return {
-        batches: [],
-        transactions: (payloads.claimsModel || []).slice(0, 60).map((cl, idx) => ({
-          id: `tx-live-${idx + 1}`,
+  const sampleBaseline = useMemo(() => paymentAdjustmentService.getBaselineSampleData(), []);
+  const livePayloads = useMemo(() => (
+    isLiveMode ? buildLiveRcmViewPayloads(surgeries, patients, cptCodes, payerContracts, staffList) : null
+  ), [isLiveMode, surgeries, patients, cptCodes, payerContracts, staffList]);
+  const liveClaims = useMemo(() => livePayloads?.claimsModel || [], [livePayloads]);
+
+  const derivedLiveTransactions = useMemo(() => {
+    if (!isLiveMode) return [];
+    const list = [];
+    liveClaims.forEach((cl) => {
+      const insPaid = Number(cl.insurancePaidAmount || 0);
+      const ptPaid = Number(cl.patientPaidAmount || 0);
+      const writeOff = Number(cl.totalContractualAdjustment || 0);
+      const txDate = cl.remittanceDate || cl.paidAt || cl.dateOfService || new Date().toISOString().slice(0, 10);
+      if (insPaid > 0) {
+        list.push({
+          id: `live-ins-${cl.surgeryId}`,
+          batchId: cl.remittanceDate ? `ERA-${cl.remittanceDate}` : 'DIRECT-CASE-SYNC',
+          surgeryId: cl.surgeryId,
           claimControlNumber: cl.patientControlNumber,
-          referenceNumber: cl.claim_status === 'PAID' ? `PAID-${cl.patientControlNumber}` : 'DOS-EST-UNPAID',
+          referenceNumber: cl.has835Feed && cl.remittanceDate ? `ERA-${cl.remittanceDate}` : `PAY-${cl.patientControlNumber}`,
           patientMrn: cl.patientMrn,
           patientName: cl.patientName,
           payerName: cl.primaryPayerName,
-          transactionType: 'EXPECTED_REIMB_BASELINE',
-          paymentMethod: 'DOS_ESTIMATE',
-          amount: cl.totalAllowedAmount || 0,
-          carcCode: 'N/A (No 835 Feed)',
-          postDate: cl.dateOfService,
-          notes: 'Derived from surgical case logs (No Bank/ERA Lockbox Feed Connected)'
-        })),
-        refunds: []
-      };
-    }
-    return paymentAdjustmentService.getBaselineSampleData();
-  }, [isLiveMode, surgeries, patients, cptCodes, payerContracts, staffList]);
+          transactionType: 'PAYER_PAYMENT',
+          paymentMethod: cl.has835Feed ? 'EFT' : 'CASE_SYNC',
+          amount: insPaid,
+          carcCode: cl.carcCodes || null,
+          transactionDate: String(txDate).slice(0, 10),
+          postedBy: 'Persisted Case Ledger'
+        });
+      }
+      if (ptPaid > 0) {
+        list.push({
+          id: `live-pt-${cl.surgeryId}`,
+          batchId: 'DIRECT-CASE-SYNC',
+          surgeryId: cl.surgeryId,
+          claimControlNumber: cl.patientControlNumber,
+          referenceNumber: `PT-${cl.patientControlNumber}`,
+          patientMrn: cl.patientMrn,
+          patientName: cl.patientName,
+          payerName: cl.primaryPayerName,
+          transactionType: 'PATIENT_PAYMENT',
+          paymentMethod: 'PATIENT_DIRECT',
+          amount: ptPaid,
+          carcCode: null,
+          transactionDate: String(cl.paidAt || cl.dateOfService || txDate).slice(0, 10),
+          postedBy: 'Persisted Case Ledger'
+        });
+      }
+      if (cl.has835Feed && writeOff > 0) {
+        list.push({
+          id: `live-adj-${cl.surgeryId}`,
+          batchId: cl.remittanceDate ? `ERA-${cl.remittanceDate}` : 'DIRECT-CASE-SYNC',
+          surgeryId: cl.surgeryId,
+          claimControlNumber: cl.patientControlNumber,
+          referenceNumber: `WO-${cl.patientControlNumber}`,
+          patientMrn: cl.patientMrn,
+          patientName: cl.patientName,
+          payerName: cl.primaryPayerName,
+          transactionType: 'CONTRACTUAL_ADJUSTMENT',
+          paymentMethod: 'OFFSET',
+          amount: writeOff,
+          carcCode: cl.carcCodes || null,
+          transactionDate: String(txDate).slice(0, 10),
+          postedBy: 'Persisted Case Ledger'
+        });
+      }
+    });
+    return list;
+  }, [isLiveMode, liveClaims]);
 
-  const [batches, setBatches] = useState(initialData.batches);
-  const [transactions, setTransactions] = useState(initialData.transactions);
-  const [refunds, setRefunds] = useState(initialData.refunds);
+  const [dbBatches, setDbBatches] = useState([]);
+  const [localBatches, setLocalBatches] = useState(() => (isLiveMode ? [] : sampleBaseline.batches));
+  const [sessionTransactions, setSessionTransactions] = useState([]);
+  const [localTransactions, setLocalTransactions] = useState(() => (isLiveMode ? [] : sampleBaseline.transactions));
+  const [refunds, setRefunds] = useState(() => (isLiveMode ? [] : sampleBaseline.refunds));
+  const [syncError, setSyncError] = useState(null);
+  const [syncNotice, setSyncNotice] = useState(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const loadDbBatches = async (facId) => {
+    try {
+      const rows = await db.getRcmPaymentBatches(facId || null);
+      setDbBatches(Array.isArray(rows) ? rows.map(mapDbBatchToUi) : []);
+    } catch {
+      setDbBatches([]);
+    }
+  };
+
+  useEffect(() => {
+    if (!isLiveMode) return;
+    loadDbBatches(activeFacility?.id);
+  }, [isLiveMode, activeFacility?.id]);
+
+  const batches = isLiveMode
+    ? (dbBatches.length > 0 ? dbBatches : localBatches)
+    : localBatches;
+  const transactions = useMemo(() => (
+    isLiveMode ? [...sessionTransactions, ...derivedLiveTransactions] : localTransactions
+  ), [isLiveMode, sessionTransactions, derivedLiveTransactions, localTransactions]);
 
   // Active Tab: 'ledger' | 'batches' | 'refunds' | 'unapplied'
   const [activeTab, setActiveTab] = useState('ledger');
@@ -76,16 +166,26 @@ export default function PaymentAdjustmentView({
   // Modals state
   const [inspectItem, setInspectItem] = useState(null); // { type: 'transaction' | 'batch' | 'refund', data }
   const [showPostModal, setShowPostModal] = useState(false);
+  const [showBatchModal, setShowBatchModal] = useState(false);
   const [showRefundModal, setShowRefundModal] = useState(false);
   const [selectedRefundForApproval, setSelectedRefundForApproval] = useState(null);
 
+  const [batchForm, setBatchForm] = useState({
+    batchNumber: '',
+    depositDate: new Date().toISOString().slice(0, 10),
+    bankAccountName: 'ASC Operating Lockbox',
+    batchType: 'MANUAL_LOCKBOX',
+    totalBatchAmount: ''
+  });
+
   // Post Payment Form State
   const [postForm, setPostForm] = useState({
-    batchId: 'batch-rcm-001',
-    claimControlNumber: 'CLM-2026-0891',
-    patientMrn: 'MRN-88492',
-    patientName: 'Eleanor Vance',
-    payerName: 'Medicare Part B (Florida First Coast)',
+    batchId: isLiveMode ? '__AUTO__' : 'batch-rcm-001',
+    surgeryId: '',
+    claimControlNumber: isLiveMode ? '' : 'CLM-2026-0891',
+    patientMrn: isLiveMode ? '' : 'MRN-88492',
+    patientName: isLiveMode ? '' : 'Eleanor Vance',
+    payerName: isLiveMode ? '' : 'Medicare Part B (Florida First Coast)',
     transactionType: 'PAYER_PAYMENT',
     paymentMethod: 'EFT',
     referenceNumber: '',
@@ -93,6 +193,31 @@ export default function PaymentAdjustmentView({
     carcCode: '',
     notes: ''
   });
+
+  const openPostModalForCase = (claimOverride = null, batchIdOverride = null) => {
+    const firstCase = claimOverride || liveClaims[0] || null;
+    const defaultBatchId = batchIdOverride || (batches[0]?.id || (isLiveMode ? '__AUTO__' : 'batch-rcm-001'));
+    if (isLiveMode && firstCase) {
+      const suggestedAmt = Number(firstCase.insurancePendingBalance || firstCase.totalPatientBalance || firstCase.totalAllowedAmount || 0);
+      setPostForm({
+        batchId: defaultBatchId,
+        surgeryId: String(firstCase.surgeryId || ''),
+        claimControlNumber: firstCase.patientControlNumber || '',
+        patientMrn: firstCase.patientMrn || '',
+        patientName: firstCase.patientName || '',
+        payerName: firstCase.primaryPayerName || '',
+        transactionType: Number(firstCase.insurancePendingBalance || 0) > 0 ? 'PAYER_PAYMENT' : 'PATIENT_PAYMENT',
+        paymentMethod: 'EFT',
+        referenceNumber: '',
+        amount: suggestedAmt > 0 ? suggestedAmt.toFixed(2) : '',
+        carcCode: '',
+        notes: ''
+      });
+    } else if (batchIdOverride) {
+      setPostForm(prev => ({ ...prev, batchId: batchIdOverride }));
+    }
+    setShowPostModal(true);
+  };
 
   // Refund Form State
   const [refundForm, setRefundForm] = useState({
@@ -201,64 +326,277 @@ export default function PaymentAdjustmentView({
     document.body.removeChild(link);
   };
 
-  // Submit Post Payment Handler
-  const handlePostPaymentSubmit = (e) => {
+  // Create Deposit Batch Handler
+  const handleCreateBatchSubmit = async (e) => {
     e.preventDefault();
-    if (!postForm.amount || Number(postForm.amount) <= 0) {
-      alert('Please enter a valid posting amount.');
+    const totalAmt = Number(batchForm.totalBatchAmount || 0);
+    if (totalAmt <= 0) {
+      setSyncError('Please enter a valid positive deposit batch amount.');
+      return;
+    }
+    setSyncError(null);
+    setSyncNotice(null);
+    setIsSubmitting(true);
+    const batchNum = batchForm.batchNumber.trim() || `LOCK-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Math.floor(100 + Math.random() * 900)}`;
+
+    try {
+      const created = await db.createRcmPaymentBatch({
+        facility_id: activeFacility?.id,
+        batch_number: batchNum,
+        deposit_date: batchForm.depositDate,
+        bank_account_name: batchForm.bankAccountName,
+        batch_type: batchForm.batchType,
+        total_batch_amount: totalAmt,
+        posted_amount: 0,
+        unapplied_amount: totalAmt,
+        status: 'OPEN'
+      });
+
+      if (created) {
+        await loadDbBatches(activeFacility?.id);
+        setSyncNotice(`Deposit batch ${created.batch_number} ($${totalAmt.toFixed(2)}) created in Supabase.`);
+      } else {
+        const localNew = {
+          id: `batch-local-${Date.now()}`,
+          facilityId: activeFacility?.id || 'local',
+          batchNumber: batchNum,
+          depositDate: batchForm.depositDate,
+          bankAccount: batchForm.bankAccountName,
+          batchType: batchForm.batchType,
+          batchAmount: totalAmt,
+          postedAmount: 0,
+          unappliedAmount: totalAmt,
+          status: BATCH_STATUSES.OPEN,
+          isPersisted: false
+        };
+        setLocalBatches(prev => [localNew, ...prev]);
+        setSyncNotice(`Batch ${batchNum} staged locally (rcm_payment_batches table not yet migrated on Supabase).`);
+      }
+      setShowBatchModal(false);
+      setBatchForm({
+        batchNumber: '',
+        depositDate: new Date().toISOString().slice(0, 10),
+        bankAccountName: 'ASC Operating Lockbox',
+        batchType: 'MANUAL_LOCKBOX',
+        totalBatchAmount: ''
+      });
+    } catch (err) {
+      const msg = err?.message || 'Unable to create deposit batch.';
+      setSyncError(`Failed to create batch: ${msg}`);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // Submit Post Payment Handler
+  const handlePostPaymentSubmit = async (e) => {
+    e.preventDefault();
+    const amt = round2(parseFloat(postForm.amount));
+    if (!amt || amt <= 0) {
+      setSyncError('Please enter a valid posting amount.');
       return;
     }
 
-    const newTx = {
-      id: `tx-rcm-${Date.now().toString().slice(-4)}`,
-      batchId: postForm.batchId,
-      facilityId: 'fac-naples-01',
-      claimId: `claim-custom-${Date.now().toString().slice(-4)}`,
-      claimControlNumber: postForm.claimControlNumber,
-      transactionType: postForm.transactionType,
-      paymentMethod: postForm.paymentMethod,
-      referenceNumber: postForm.referenceNumber || `REF-${Math.floor(1000 + Math.random() * 9000)}`,
-      amount: parseFloat(postForm.amount),
-      carcCode: postForm.carcCode || null,
-      patientMrn: postForm.patientMrn,
-      patientName: postForm.patientName,
-      payerName: postForm.payerName,
-      transactionDate: new Date().toISOString().slice(0, 10),
-      postedBy: 'authorized-cfo-user'
-    };
+    setSyncError(null);
+    setSyncNotice(null);
+    setIsSubmitting(true);
 
-    setTransactions(prev => [newTx, ...prev]);
+    const today = new Date().toISOString().slice(0, 10);
+    const refNumber = postForm.referenceNumber || `REF-${Math.floor(1000 + Math.random() * 9000)}`;
 
-    // Update batch posted & unapplied amounts if applicable
-    setBatches(prev => prev.map(b => {
-      if (b.id === postForm.batchId) {
-        const newPosted = Number(b.postedAmount) + Number(postForm.amount);
-        const newUnapplied = Math.max(0, Number(b.batchAmount) - newPosted);
-        const newStatus = Math.abs(Number(b.batchAmount) - newPosted) < 0.01 ? BATCH_STATUSES.BALANCED_POSTED : b.status;
-        return {
-          ...b,
-          postedAmount: newPosted,
-          unappliedAmount: newUnapplied,
-          status: newStatus
-        };
+    if (!isLiveMode) {
+      const newTx = {
+        id: `tx-rcm-${Date.now().toString().slice(-4)}`,
+        batchId: postForm.batchId,
+        facilityId: 'fac-naples-01',
+        claimId: `claim-custom-${Date.now().toString().slice(-4)}`,
+        claimControlNumber: postForm.claimControlNumber,
+        transactionType: postForm.transactionType,
+        paymentMethod: postForm.paymentMethod,
+        referenceNumber: refNumber,
+        amount: amt,
+        carcCode: postForm.carcCode || null,
+        patientMrn: postForm.patientMrn,
+        patientName: postForm.patientName,
+        payerName: postForm.payerName,
+        transactionDate: today,
+        postedBy: 'authorized-cfo-user'
+      };
+      setLocalTransactions(prev => [newTx, ...prev]);
+      setLocalBatches(prev => prev.map(b => {
+        if (b.id === postForm.batchId) {
+          const newPosted = Number(b.postedAmount) + amt;
+          const newUnapplied = Math.max(0, Number(b.batchAmount) - newPosted);
+          const newStatus = Math.abs(Number(b.batchAmount) - newPosted) < 0.01 ? BATCH_STATUSES.BALANCED_POSTED : b.status;
+          return { ...b, postedAmount: newPosted, unappliedAmount: newUnapplied, status: newStatus };
+        }
+        return b;
+      }));
+      setIsSubmitting(false);
+      setShowPostModal(false);
+      return;
+    }
+
+    try {
+      const matchedLiveClaim = liveClaims.find(c =>
+        (postForm.surgeryId && String(c.surgeryId) === String(postForm.surgeryId)) ||
+        (postForm.claimControlNumber && c.patientControlNumber === postForm.claimControlNumber)
+      );
+      const targetSurgeryId = matchedLiveClaim?.surgeryId || (postForm.surgeryId ? postForm.surgeryId : null);
+      const targetSurg = targetSurgeryId
+        ? (surgeries || []).find(s => String(s.id) === String(targetSurgeryId))
+        : null;
+
+      let persistedTx = null;
+      let batchTableMissing = false;
+      try {
+        const useBatchId = postForm.batchId && postForm.batchId !== '__AUTO__' && !String(postForm.batchId).startsWith('batch-local-')
+          ? postForm.batchId
+          : null;
+        persistedTx = await db.postRcmPaymentTransaction({
+          batch_id: useBatchId,
+          facility_id: activeFacility?.id,
+          transaction_type: postForm.transactionType,
+          payment_method: postForm.paymentMethod,
+          reference_number: refNumber,
+          amount: amt,
+          carc_code: postForm.carcCode?.trim() || null,
+          patient_mrn: postForm.patientMrn || matchedLiveClaim?.patientMrn || null,
+          patient_name: postForm.patientName || matchedLiveClaim?.patientName || null,
+          payer_name: postForm.payerName || matchedLiveClaim?.primaryPayerName || null,
+          transaction_date: today
+        });
+        if (!persistedTx) batchTableMissing = true;
+      } catch (txErr) {
+        const msg = txErr?.message || '';
+        if (/does not exist|schema cache|42P01|PGRST/i.test(msg)) {
+          batchTableMissing = true;
+        } else {
+          throw txErr;
+        }
       }
-      return b;
-    }));
 
-    setShowPostModal(false);
-    setPostForm({
-      batchId: 'batch-rcm-001',
-      claimControlNumber: 'CLM-2026-0891',
-      patientMrn: 'MRN-88492',
-      patientName: 'Eleanor Vance',
-      payerName: 'Medicare Part B (Florida First Coast)',
-      transactionType: 'PAYER_PAYMENT',
-      paymentMethod: 'EFT',
-      referenceNumber: '',
-      amount: '',
-      carcCode: '',
-      notes: ''
-    });
+      if (targetSurg) {
+        const curInsPaid = Number(targetSurg.insurance_paid ?? matchedLiveClaim?.insurancePaidAmount ?? 0);
+        const curInsPend = Number(targetSurg.insurance_pending ?? matchedLiveClaim?.insurancePendingBalance ?? 0);
+        const curPtPaid = Number(targetSurg.patient_paid ?? matchedLiveClaim?.patientPaidAmount ?? 0);
+        const curPtBal = Number(targetSurg.patient_balance ?? matchedLiveClaim?.totalPatientBalance ?? 0);
+        const curWriteOff = Number(targetSurg.write_off ?? 0);
+        const existingCarcs = String(targetSurg.carc_codes || '')
+          .split(/[,;\s/|]+/)
+          .map(c => c.trim().toUpperCase())
+          .filter(Boolean);
+        if (postForm.carcCode?.trim()) {
+          const nextCode = postForm.carcCode.trim().toUpperCase();
+          if (!existingCarcs.includes(nextCode)) existingCarcs.push(nextCode);
+        }
+
+        const billingPatch = {
+          facility_id: activeFacility?.id,
+          ...(existingCarcs.length > 0 ? { carc_codes: existingCarcs.join(', ') } : {})
+        };
+
+        let nextInsPaid = curInsPaid;
+        let nextInsPend = curInsPend;
+        let nextPtPaid = curPtPaid;
+        let nextPtBal = curPtBal;
+        let nextWriteOff = curWriteOff;
+
+        switch (postForm.transactionType) {
+          case 'PAYER_PAYMENT':
+            nextInsPaid = round2(curInsPaid + amt);
+            nextInsPend = Math.max(0, round2(curInsPend - amt));
+            billingPatch.insurance_paid = nextInsPaid;
+            billingPatch.insurance_pending = nextInsPend;
+            billingPatch.remittance_date = targetSurg.remittance_date || today;
+            billingPatch.paid_at = today;
+            break;
+          case 'PATIENT_PAYMENT':
+            nextPtPaid = round2(curPtPaid + amt);
+            nextPtBal = Math.max(0, round2(curPtBal - amt));
+            billingPatch.patient_paid = nextPtPaid;
+            billingPatch.patient_balance = nextPtBal;
+            billingPatch.paid_at = today;
+            break;
+          case 'CONTRACTUAL_ADJUSTMENT':
+          case 'ADMIN_WRITE_OFF':
+            nextWriteOff = round2(curWriteOff + amt);
+            nextInsPend = Math.max(0, round2(curInsPend - amt));
+            billingPatch.write_off = nextWriteOff;
+            billingPatch.insurance_pending = nextInsPend;
+            break;
+          case 'RECOUPMENT':
+            nextInsPaid = Math.max(0, round2(curInsPaid - amt));
+            nextInsPend = round2(curInsPend + amt);
+            billingPatch.insurance_paid = nextInsPaid;
+            billingPatch.insurance_pending = nextInsPend;
+            break;
+          case 'REFUND':
+            nextPtPaid = Math.max(0, round2(curPtPaid - amt));
+            billingPatch.patient_paid = nextPtPaid;
+            break;
+          default:
+            break;
+        }
+
+        const totalCollected = nextInsPaid + nextPtPaid;
+        const totalRemaining = nextInsPend + nextPtBal;
+        if (totalRemaining <= 0.01 && totalCollected > 0) {
+          billingPatch.payment_status = 'PAID';
+          billingPatch.claim_status = 'PAID';
+        } else if (postForm.transactionType === 'ADMIN_WRITE_OFF' && totalRemaining <= 0.01) {
+          billingPatch.payment_status = 'WRITEOFF';
+          billingPatch.claim_status = 'CLOSED';
+        } else if (totalCollected > 0) {
+          billingPatch.payment_status = 'PARTIAL';
+          billingPatch.claim_status = 'PARTIALLY_PAID';
+        } else {
+          billingPatch.payment_status = nextInsPend > 0 ? 'PENDING_INSURANCE' : 'PENDING_PATIENT';
+        }
+
+        const updatedSurg = await db.updateSurgeryBillingAndPayment(targetSurg.id, billingPatch);
+        onBillingUpdated?.(targetSurg.id, updatedSurg || billingPatch);
+      }
+
+      const newSessionTx = {
+        id: persistedTx?.id || `tx-rcm-${Date.now().toString().slice(-4)}`,
+        batchId: persistedTx?.batch_id || postForm.batchId,
+        facilityId: activeFacility?.id || 'fac-live',
+        surgeryId: targetSurg?.id || null,
+        claimControlNumber: postForm.claimControlNumber || matchedLiveClaim?.patientControlNumber || 'UNLINKED',
+        transactionType: postForm.transactionType,
+        paymentMethod: postForm.paymentMethod,
+        referenceNumber: refNumber,
+        amount: amt,
+        carcCode: postForm.carcCode?.trim() || null,
+        patientMrn: postForm.patientMrn || matchedLiveClaim?.patientMrn || '',
+        patientName: postForm.patientName || matchedLiveClaim?.patientName || '',
+        payerName: postForm.payerName || matchedLiveClaim?.primaryPayerName || '',
+        transactionDate: today,
+        postedBy: persistedTx ? 'Persisted DB Transaction' : 'Persisted on Case'
+      };
+      setSessionTransactions(prev => [newSessionTx, ...prev]);
+      if (!batchTableMissing) {
+        await loadDbBatches(activeFacility?.id);
+      }
+
+      setSyncNotice(
+        batchTableMissing
+          ? `Posted $${amt.toFixed(2)} directly to surgical case ${newSessionTx.claimControlNumber} (Migration 057 batch table not yet created).`
+          : `Posted $${amt.toFixed(2)} (${postForm.transactionType}) and synced ${newSessionTx.claimControlNumber} to Supabase.`
+      );
+      setShowPostModal(false);
+    } catch (err) {
+      const msg = err?.message || 'Unable to post payment transaction.';
+      const isRls = /row-level security|permission|policy|42501|unauthorized|forbidden/i.test(msg);
+      setSyncError(
+        isRls
+          ? `Supabase RLS blocked payment posting (${msg}). Admin or billing authorization is required.`
+          : `Payment posting failed: ${msg}`
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   // Submit Refund Request
@@ -343,10 +681,20 @@ export default function PaymentAdjustmentView({
           </div>
         </div>
         <div className="rcm-payments-topbar-right">
+          {isLiveMode && (
+            <button
+              type="button"
+              className="rcm-payments-btn"
+              onClick={() => setShowBatchModal(true)}
+            >
+              <Layers size={15} />
+              <span>New Deposit Batch</span>
+            </button>
+          )}
           <button
             type="button"
             className="rcm-payments-btn rcm-payments-btn-primary"
-            onClick={() => setShowPostModal(true)}
+            onClick={() => openPostModalForCase()}
           >
             <PlusCircle size={15} />
             <span>Post Payment / Adj</span>
@@ -370,6 +718,59 @@ export default function PaymentAdjustmentView({
           </button>
         </div>
       </div>
+
+      {syncError && (
+        <div
+          role="alert"
+          style={{
+            background: 'rgba(244, 63, 94, 0.12)',
+            border: '1px solid rgba(244, 63, 94, 0.4)',
+            color: '#f43f5e',
+            borderRadius: '8px',
+            padding: '10px 14px',
+            marginBottom: '12px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '10px',
+            fontSize: '13px'
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <AlertCircle size={16} />
+            <span>{syncError}</span>
+          </div>
+          <button type="button" onClick={() => setSyncError(null)} style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer' }}>
+            <X size={14} />
+          </button>
+        </div>
+      )}
+
+      {syncNotice && (
+        <div
+          style={{
+            background: 'rgba(16, 185, 129, 0.12)',
+            border: '1px solid rgba(16, 185, 129, 0.35)',
+            color: '#059669',
+            borderRadius: '8px',
+            padding: '10px 14px',
+            marginBottom: '12px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '10px',
+            fontSize: '13px'
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <CheckCircle2 size={16} />
+            <span>{syncNotice}</span>
+          </div>
+          <button type="button" onClick={() => setSyncNotice(null)} style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer' }}>
+            <X size={14} />
+          </button>
+        </div>
+      )}
 
       {/* KPI Banner Grid (4 Cards) */}
       <div className="rcm-payments-kpi-grid">
@@ -627,7 +1028,6 @@ export default function PaymentAdjustmentView({
               ) : (
                 filteredBatches.map(b => {
                   const statusCfg = BATCH_STATUS_CONFIG[b.status] || { label: b.status, badgeClass: 'badge-slate' };
-                  const variance = Math.abs(Number(b.batchAmount) - Number(b.postedAmount));
                   return (
                     <tr key={b.id}>
                       <td style={{ fontWeight: 600, color: '#0284c7', fontFamily: 'monospace' }}>
@@ -826,10 +1226,7 @@ export default function PaymentAdjustmentView({
                         type="button"
                         className="rcm-payments-btn rcm-payments-btn-primary"
                         style={{ padding: '4px 10px', fontSize: '11px' }}
-                        onClick={() => {
-                          setPostForm(prev => ({ ...prev, batchId: b.id, amount: b.unappliedAmount }));
-                          setShowPostModal(true);
-                        }}
+                        onClick={() => openPostModalForCase(null, b.id)}
                       >
                         <PlusCircle size={12} />
                         <span>Allocate to Claim</span>
@@ -863,9 +1260,45 @@ export default function PaymentAdjustmentView({
                 <div className="rcm-alert-box rcm-alert-sky">
                   <ShieldCheck size={18} style={{ flexShrink: 0, marginTop: '2px' }} />
                   <div>
-                    <strong>Audit-Controlled Posting</strong>: Authoritative double-entry transaction record will update the claim's outstanding AR balance in real-time.
+                    <strong>Audit-Controlled Posting</strong>: Persists to RCM payment batches &amp; updates surgical case paid/pending balances in Supabase.
                   </div>
                 </div>
+
+                {isLiveMode && liveClaims.length > 0 && (
+                  <div className="rcm-form-group" style={{ marginBottom: '12px' }}>
+                    <label className="rcm-form-label">Select Surgical Case / Claim</label>
+                    <select
+                      className="rcm-form-select"
+                      value={postForm.surgeryId}
+                      onChange={e => {
+                        const sel = liveClaims.find(c => String(c.surgeryId) === String(e.target.value));
+                        if (sel) {
+                          const suggestedAmt = postForm.transactionType === 'PATIENT_PAYMENT'
+                            ? Number(sel.totalPatientBalance || 0)
+                            : Number(sel.insurancePendingBalance || sel.totalAllowedAmount || 0);
+                          setPostForm(prev => ({
+                            ...prev,
+                            surgeryId: String(sel.surgeryId),
+                            claimControlNumber: sel.patientControlNumber,
+                            patientMrn: sel.patientMrn,
+                            patientName: sel.patientName,
+                            payerName: sel.primaryPayerName,
+                            amount: suggestedAmt > 0 ? suggestedAmt.toFixed(2) : prev.amount
+                          }));
+                        } else {
+                          setPostForm(prev => ({ ...prev, surgeryId: '' }));
+                        }
+                      }}
+                    >
+                      <option value="">-- Choose Case / Claim --</option>
+                      {liveClaims.map(c => (
+                        <option key={c.id} value={String(c.surgeryId)}>
+                          {c.patientControlNumber} — {c.patientName} ({c.primaryPayerName}) | Ins Pend: ${Number(c.insurancePendingBalance || 0).toFixed(2)} | Pt Bal: ${Number(c.totalPatientBalance || 0).toFixed(2)}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
 
                 <div className="rcm-form-grid-2">
                   <div className="rcm-form-group">
@@ -876,6 +1309,9 @@ export default function PaymentAdjustmentView({
                       onChange={e => setPostForm(prev => ({ ...prev, batchId: e.target.value }))}
                       required
                     >
+                      {isLiveMode && (
+                        <option value="__AUTO__">Auto-Create Lockbox Batch for Today</option>
+                      )}
                       {batches.map(b => (
                         <option key={b.id} value={b.id}>
                           {b.batchNumber} (${Number(b.unappliedAmount).toFixed(2)} unapplied)
@@ -987,10 +1423,103 @@ export default function PaymentAdjustmentView({
                 </button>
                 <button
                   type="submit"
+                  disabled={isSubmitting}
                   className="rcm-payments-btn rcm-payments-btn-primary"
                 >
                   <PlusCircle size={15} />
-                  <span>Confirm & Post Transaction</span>
+                  <span>{isSubmitting ? 'Posting...' : 'Confirm & Post Transaction'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 1B: CREATE DEPOSIT BATCH */}
+      {showBatchModal && (
+        <div className="rcm-payments-modal-overlay" onClick={() => setShowBatchModal(false)}>
+          <div className="rcm-payments-modal" onClick={e => e.stopPropagation()}>
+            <div className="rcm-payments-modal-header">
+              <h2 className="rcm-payments-modal-title">Create Deposit Batch</h2>
+              <button
+                type="button"
+                onClick={() => setShowBatchModal(false)}
+                className="rcm-payments-clear-btn"
+                style={{ position: 'static' }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <form onSubmit={handleCreateBatchSubmit}>
+              <div className="rcm-payments-modal-body">
+                <div className="rcm-form-grid-2">
+                  <div className="rcm-form-group">
+                    <label className="rcm-form-label">Batch Number (Optional)</label>
+                    <input
+                      type="text"
+                      className="rcm-form-input"
+                      placeholder="Auto-generated if blank"
+                      value={batchForm.batchNumber}
+                      onChange={e => setBatchForm(prev => ({ ...prev, batchNumber: e.target.value }))}
+                    />
+                  </div>
+                  <div className="rcm-form-group">
+                    <label className="rcm-form-label">Deposit Date</label>
+                    <input
+                      type="date"
+                      className="rcm-form-input"
+                      value={batchForm.depositDate}
+                      onChange={e => setBatchForm(prev => ({ ...prev, depositDate: e.target.value }))}
+                      required
+                    />
+                  </div>
+                </div>
+                <div className="rcm-form-grid-2">
+                  <div className="rcm-form-group">
+                    <label className="rcm-form-label">Bank Account</label>
+                    <input
+                      type="text"
+                      className="rcm-form-input"
+                      value={batchForm.bankAccountName}
+                      onChange={e => setBatchForm(prev => ({ ...prev, bankAccountName: e.target.value }))}
+                      required
+                    />
+                  </div>
+                  <div className="rcm-form-group">
+                    <label className="rcm-form-label">Total Batch Amount ($)</label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0.01"
+                      className="rcm-form-input"
+                      placeholder="0.00"
+                      value={batchForm.totalBatchAmount}
+                      onChange={e => setBatchForm(prev => ({ ...prev, totalBatchAmount: e.target.value }))}
+                      required
+                    />
+                  </div>
+                </div>
+                <div className="rcm-form-group">
+                  <label className="rcm-form-label">Batch Type</label>
+                  <select
+                    className="rcm-form-select"
+                    value={batchForm.batchType}
+                    onChange={e => setBatchForm(prev => ({ ...prev, batchType: e.target.value }))}
+                  >
+                    <option value="MANUAL_LOCKBOX">Manual Lockbox</option>
+                    <option value="ELECTRONIC_ERA">Electronic ERA</option>
+                    <option value="CREDIT_CARD_GATEWAY">Credit Card Gateway</option>
+                    <option value="PATIENT_PORTAL">Patient Portal</option>
+                  </select>
+                </div>
+              </div>
+              <div className="rcm-payments-modal-footer">
+                <button type="button" className="rcm-payments-btn" onClick={() => setShowBatchModal(false)}>
+                  Cancel
+                </button>
+                <button type="submit" disabled={isSubmitting} className="rcm-payments-btn rcm-payments-btn-primary">
+                  <PlusCircle size={15} />
+                  <span>{isSubmitting ? 'Creating...' : 'Create Batch'}</span>
                 </button>
               </div>
             </form>

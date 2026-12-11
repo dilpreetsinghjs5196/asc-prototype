@@ -166,6 +166,8 @@ import ModuleOverviewAnalysisView from './components/ModuleOverviewAnalysisView'
 import TermTooltip from './components/TermTooltip';
 import MetricCalculationModal from './components/MetricCalculationModal';
 import GlobalGlossaryTooltipManager from './components/GlobalGlossaryTooltipManager';
+import SidebarMenuSearch from './components/SidebarMenuSearch';
+import NotificationCenter from './components/NotificationCenter';
 import { isModuleAnalysisEligible } from './services/moduleAnalysis/index.js';
 import {
   buildLiveCaseLedgerAndMargins,
@@ -974,6 +976,8 @@ export default function App() {
   const [activeFacility, setActiveFacility] = useState(() => db.getActiveFacility());
   const [facilityDropdownOpen, setFacilityDropdownOpen] = useState(false);
   const facilityMenuRef = React.useRef(null);
+  const sidebarNavRef = React.useRef(null);
+  const [lastSisSyncReceipt, setLastSisSyncReceipt] = useState(null);
 
   useEffect(() => {
     async function loadFacilities() {
@@ -1889,6 +1893,19 @@ export default function App() {
             cancellation_reason: surg.cancellation_reason,
             cancelled_at: surg.cancelled_at || null,
             primary_payer_id: surg.primary_payer_id || null,
+            billed_amount: surg.billed_amount,
+            claim_status: surg.claim_status,
+            payment_status: surg.payment_status,
+            insurance_paid: surg.insurance_paid,
+            insurance_pending: surg.insurance_pending,
+            patient_paid: surg.patient_paid,
+            patient_balance: surg.patient_balance,
+            remittance_date: surg.remittance_date,
+            paid_at: surg.paid_at,
+            carc_codes: surg.carc_codes,
+            statement_date: surg.statement_date,
+            hp_cleared: surg.hp_cleared,
+            labs_cleared: surg.labs_cleared,
             notes: surg.notes,
             patients: surg.patients
           };
@@ -2197,6 +2214,25 @@ export default function App() {
     loadDatabaseData();
   }, [authUser, activeFacility]);
 
+  const handleBillingPatchApplied = React.useCallback((surgeryId, updatedFields = {}) => {
+    if (!surgeryId || !updatedFields || typeof updatedFields !== 'object') return;
+    setSurgeries(prev => prev.map(s => {
+      if (String(s.id) !== String(surgeryId)) return s;
+      const merged = { ...s, ...updatedFields };
+      const rawReimb = Number(merged.expected_reimbursement || 0);
+      const writeOff = Number(merged.write_off || 0);
+      const revenue = merged.is_probono ? 0 : Math.max(0, rawReimb - writeOff);
+      const supplies = Number(merged.supplies_cost || 0);
+      const implants = Number(merged.implants_cost || 0);
+      const labor = Number(merged.actual_labor_cost || 0);
+      const roomCost = Number(merged.actual_room_cost || 0);
+      const meds = Number(merged.medications_cost || 0);
+      const trayCost = Number(merged.tray_cost || 0);
+      const margin = revenue - (supplies + implants + labor + roomCost + meds + trayCost);
+      return { ...merged, revenue, margin };
+    }));
+  }, []);
+
   const handleSimulateResolve = (waitlistCase) => {
     const cancelledList = surgeries.filter(s => s.status?.toLowerCase() === 'cancelled' || s.status?.toLowerCase() === 'canceled');
     const targetCase = cancelledList.length > 0 ? cancelledList[0] : null;
@@ -2436,7 +2472,13 @@ export default function App() {
           </div>
         </div>
 
-        <nav className="sidebar-menu">
+        <SidebarMenuSearch
+          navRef={sidebarNavRef}
+          activeTab={activeTab}
+          roleKey={authUser?.role || ''}
+        />
+
+        <nav className="sidebar-menu" ref={sidebarNavRef}>
           <div className="sidebar-section-header" style={{ paddingTop: '4px' }}>
             🏠 Dashboard
           </div>
@@ -4230,6 +4272,17 @@ export default function App() {
                 )}
               </>
             )}
+
+            {/* Right-side Notification Center (Live Billing, 835, Patient AR & Sync Alerts) */}
+            <NotificationCenter
+              surgeries={filteredSurgeries}
+              activeFacility={activeFacility}
+              lastSyncReceipt={lastSisSyncReceipt}
+              onNavigateTab={(tab) => {
+                setActiveTab(tab);
+                setSelectedSurgeon(null);
+              }}
+            />
 
             {/* Header Compact Account Avatar & Dropdown */}
             <div className="header-account-container" ref={accountMenuRef}>
@@ -6055,6 +6108,8 @@ export default function App() {
                   cptCodes={cptCodesList}
                   payerContracts={payerContractsList}
                   staffList={staffList}
+                  activeFacility={activeFacility}
+                  onBillingUpdated={handleBillingPatchApplied}
                 />
               )}
 
@@ -6069,7 +6124,15 @@ export default function App() {
               TAB: EDI 835 REMITTANCE (PHASE 82 - REVENUE CYCLE)
               ========================================== */}
               {activeTab === 'edi_835_remittance' && (
-                <Edi835RemittanceView />
+                <Edi835RemittanceView
+                  surgeries={filteredSurgeries}
+                  patients={patients}
+                  cptCodes={cptCodesList}
+                  payerContracts={payerContractsList}
+                  staffList={staffList}
+                  activeFacility={activeFacility}
+                  onBillingUpdated={handleBillingPatchApplied}
+                />
               )}
 
               {/* ==========================================
@@ -6082,6 +6145,8 @@ export default function App() {
                   cptCodes={cptCodesList}
                   payerContracts={payerContractsList}
                   staffList={staffList}
+                  activeFacility={activeFacility}
+                  onBillingUpdated={handleBillingPatchApplied}
                 />
               )}
 
@@ -6116,6 +6181,8 @@ export default function App() {
                   cptCodes={cptCodesList}
                   payerContracts={payerContractsList}
                   staffList={staffList}
+                  activeFacility={activeFacility}
+                  onBillingUpdated={handleBillingPatchApplied}
                 />
               )}
 
@@ -6129,6 +6196,8 @@ export default function App() {
                   cptCodes={cptCodesList}
                   payerContracts={payerContractsList}
                   staffList={staffList}
+                  activeFacility={activeFacility}
+                  onBillingUpdated={handleBillingPatchApplied}
                 />
               )}
 
@@ -6838,6 +6907,7 @@ export default function App() {
                 <SisIntegrationView
                   activeFacility={activeFacility}
                   surgeries={filteredSurgeries}
+                  onSisSyncCommitted={(receipt) => setLastSisSyncReceipt(receipt)}
                 />
               )}
 

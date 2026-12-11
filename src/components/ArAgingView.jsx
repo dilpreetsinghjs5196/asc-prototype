@@ -4,29 +4,19 @@ import {
   Clock,
   DollarSign,
   AlertTriangle,
-  CheckCircle2,
-  Filter,
   Search,
   Download,
   PhoneCall,
   FileText,
   Layers,
-  ShieldAlert,
-  ArrowRight,
-  ChevronRight,
-  Calendar,
-  X,
-  UserCheck
+  X
 } from 'lucide-react';
-import arAgingService, {
+import {
   AGING_BUCKETS,
   FINANCIAL_CLASSES,
   WORK_QUEUE_DEFINITIONS,
   TOUCH_ACTION_TYPES,
-  calculateAgingDays,
   classifyAgingBucket,
-  calculateWorkItemPriority,
-  calculateDaysSalesOutstanding,
   calculateArKpis,
   getBaselineArClaims
 } from '../lib/arAgingService';
@@ -38,7 +28,9 @@ export default function ArAgingView({
   patients = [],
   cptCodes = [],
   payerContracts = [],
-  staffList = []
+  staffList = [],
+  activeFacility = null,
+  onBillingUpdated: _onBillingUpdated = null
 }) {
   const isLiveMode = Array.isArray(surgeries);
   const livePayloads = useMemo(() => (
@@ -64,7 +56,7 @@ export default function ArAgingView({
   const [touchOutcomeNotes, setTouchOutcomeNotes] = useState('');
 
   // Collector Touch History State
-  const [touchHistory, setTouchHistory] = useState([
+  const [touchHistory, setTouchHistory] = useState(() => (isLiveMode ? [] : [
     {
       id: 'tch-001',
       claimNumber: 'CLM-2026-0088',
@@ -107,12 +99,98 @@ export default function ArAgingView({
       outcomeNotes: 'New adjuster assigned; re-faxed first report of injury & surgical transcript.',
       timestamp: '2026-10-09T09:30:00Z'
     }
-  ]);
+  ]));
 
   // Executive KPI Calculation
   const kpis = useMemo(() => {
     return calculateArKpis(claimsList, 15000.00, agingBasis);
   }, [claimsList, agingBasis]);
+
+  // Split Insurance Pending vs Patient Responsibility across buckets and portfolio
+  const splitBreakdown = useMemo(() => {
+    let totalInsurancePending = 0;
+    let totalPatientBalance = 0;
+    let remittanceSyncedCount = 0;
+    let dosEstimateCount = 0;
+    const buckets = {
+      '0_30': { insurancePending: 0, patientBalance: 0 },
+      '31_60': { insurancePending: 0, patientBalance: 0 },
+      '61_90': { insurancePending: 0, patientBalance: 0 },
+      '91_120': { insurancePending: 0, patientBalance: 0 },
+      '121_150': { insurancePending: 0, patientBalance: 0 },
+      '150_PLUS': { insurancePending: 0, patientBalance: 0 }
+    };
+
+    claimsList.forEach((c) => {
+      const ptBal = Number(c.patientBalance ?? 0);
+      const insPend = Number(
+        c.insurancePendingBalance ?? Math.max(0, Number(c.outstandingArBalance || 0) - ptBal)
+      );
+      totalInsurancePending += insPend;
+      totalPatientBalance += ptBal;
+      if (c.rcmStatus === 'REMITTANCE_SYNCED') remittanceSyncedCount += 1;
+      else dosEstimateCount += 1;
+
+      const days = agingBasis === 'BILL_DATE'
+        ? (Number(c.agingDaysBill) || 0)
+        : (Number(c.agingDaysDos) || 0);
+      const bucket = classifyAgingBucket(days);
+      if (buckets[bucket.id]) {
+        buckets[bucket.id].insurancePending += insPend;
+        buckets[bucket.id].patientBalance += ptBal;
+      }
+    });
+
+    return {
+      totalInsurancePending: Number(totalInsurancePending.toFixed(2)),
+      totalPatientBalance: Number(totalPatientBalance.toFixed(2)),
+      remittanceSyncedCount,
+      dosEstimateCount,
+      buckets
+    };
+  }, [claimsList, agingBasis]);
+
+  const handleExportCsv = () => {
+    const headers = [
+      'Claim #',
+      'Patient Name',
+      'DOS',
+      'Payer',
+      'Financial Class',
+      'Aging Days',
+      'Outstanding AR ($)',
+      'Insurance Pending ($)',
+      'Patient Balance ($)',
+      'Data Source'
+    ];
+    const rows = filteredMatrixClaims.map((c) => {
+      const days = agingBasis === 'BILL_DATE' ? c.agingDaysBill : c.agingDaysDos;
+      const ptBal = Number(c.patientBalance ?? 0);
+      const insPend = Number(c.insurancePendingBalance ?? Math.max(0, Number(c.outstandingArBalance || 0) - ptBal));
+      const srcLabel = c.rcmStatus === 'REMITTANCE_SYNCED' ? 'Remittance Synced' : 'DOS-Based Estimate';
+      return [
+        `"${c.claimNumber}"`,
+        `"${c.patientName}"`,
+        `"${c.surgeryDate || c.dateOfService || ''}"`,
+        `"${c.primaryPayerName}"`,
+        `"${c.financialClass}"`,
+        days,
+        Number(c.outstandingArBalance || 0).toFixed(2),
+        insPend.toFixed(2),
+        ptBal.toFixed(2),
+        `"${srcLabel}"`
+      ];
+    });
+    const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `ar_aging_ledger_${agingBasis.toLowerCase()}_${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
 
   // Filtered Claims for Aging Matrix
   const filteredMatrixClaims = useMemo(() => {
@@ -249,10 +327,29 @@ export default function ArAgingView({
                 color: 'var(--text-secondary)',
                 fontSize: '13px',
                 margin: 0,
-                display: 'block'
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                flexWrap: 'wrap'
               }}
             >
-              GAAP aging distribution, dual DOS & Bill Date schedules, Days Sales Outstanding (DSO) & priority work queues
+              <span>
+                GAAP aging distribution, dual DOS &amp; Bill Date schedules, Days Sales Outstanding (DSO) &amp; priority work queues
+                {activeFacility?.name ? ` • ${activeFacility.name}` : ''}
+              </span>
+              {isLiveMode && (
+                <span
+                  className={`ar-badge ${
+                    livePayloads?.has835Feed || splitBreakdown.remittanceSyncedCount > 0
+                      ? 'bg-emerald-950/40 text-emerald-600 border-emerald-800'
+                      : 'bg-amber-950/40 text-amber-600 border-amber-800'
+                  }`}
+                >
+                  {livePayloads?.has835Feed || splitBreakdown.remittanceSyncedCount > 0
+                    ? `Remittance Synced (${splitBreakdown.remittanceSyncedCount} synced / ${splitBreakdown.dosEstimateCount} estimate)`
+                    : 'DOS-Based Estimate'}
+                </span>
+              )}
             </p>
           </div>
         </div>
@@ -276,7 +373,7 @@ export default function ArAgingView({
 
           <button
             className="ar-btn ar-btn-secondary"
-            onClick={() => alert(`Exporting AR Ledger (${agingBasis} Basis)...`)}
+            onClick={handleExportCsv}
           >
             <Download size={14} />
             Export AR Ledger
@@ -295,8 +392,11 @@ export default function ArAgingView({
           <div className="ar-kpi-number text-sky">
             ${kpis.totalArBalance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </div>
-          <div className="ar-kpi-subtext">
+          <div className="ar-kpi-subtext" style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
             <span>{kpis.totalClaimsCount} Active open claims in AR</span>
+            <span style={{ fontSize: '11px' }}>
+              Ins Pending: <strong>${splitBreakdown.totalInsurancePending.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong> • Pt Resp: <strong>${splitBreakdown.totalPatientBalance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
+            </span>
           </div>
         </div>
 
@@ -400,6 +500,7 @@ export default function ArAgingView({
           <div className="ar-bucket-grid">
             {Object.values(AGING_BUCKETS).map(bucket => {
               const data = kpis.bucketBreakdown[bucket.id] || { count: 0, dollars: 0 };
+              const split = splitBreakdown.buckets[bucket.id] || { insurancePending: 0, patientBalance: 0 };
               const isSelected = selectedBucketFilter === bucket.id;
               return (
                 <div
@@ -414,6 +515,9 @@ export default function ArAgingView({
                   <div className="ar-bucket-meta">
                     <span>{data.count} Claims</span>
                     <span>{kpis.totalArBalance > 0 ? ((data.dollars / kpis.totalArBalance) * 100).toFixed(0) : 0}%</span>
+                  </div>
+                  <div className="text-[11px] text-[var(--text-secondary)] mt-1 font-mono">
+                    Ins: ${Math.round(split.insurancePending).toLocaleString()} | Pt: ${Math.round(split.patientBalance).toLocaleString()}
                   </div>
                 </div>
               );
@@ -469,8 +573,9 @@ export default function ArAgingView({
                   <th>Claim & DOS</th>
                   <th>Patient & MRN</th>
                   <th>Payer & Class</th>
-                  <th>Gross / Outstanding AR</th>
+                  <th>Open AR (Ins vs Pt)</th>
                   <th>Aging Schedule ({agingBasis})</th>
+                  <th>Data Source</th>
                   <th>Priority Score</th>
                   <th>Last Touch</th>
                   <th>Actions</th>
@@ -479,7 +584,7 @@ export default function ArAgingView({
               <tbody>
                 {filteredMatrixClaims.length === 0 ? (
                   <tr>
-                    <td colSpan="8" style={{ textAlign: 'center', padding: '36px', color: '#64748b' }}>
+                    <td colSpan="9" style={{ textAlign: 'center', padding: '36px', color: '#64748b' }}>
                       No open AR claims match the selected criteria.
                     </td>
                   </tr>
@@ -488,6 +593,10 @@ export default function ArAgingView({
                     const days = agingBasis === 'BILL_DATE' ? claim.agingDaysBill : claim.agingDaysDos;
                     const bucket = classifyAgingBucket(days);
                     const priorityScore = claim.priorityScore || 50.0;
+                    const ptBal = Number(claim.patientBalance ?? 0);
+                    const insPend = Number(claim.insurancePendingBalance ?? Math.max(0, Number(claim.outstandingArBalance || 0) - ptBal));
+                    const grossCharge = Number(claim.totalGrossCharge ?? ((claim.outstandingArBalance || 0) + (claim.totalPaidAmount || 0)));
+                    const isSynced = claim.rcmStatus === 'REMITTANCE_SYNCED';
 
                     let priorityClass = 'priority-low';
                     if (priorityScore >= 75) priorityClass = 'priority-high';
@@ -497,11 +606,11 @@ export default function ArAgingView({
                       <tr key={claim.id}>
                         <td>
                           <div className="font-bold text-sky font-mono">{claim.claimNumber}</div>
-                          <div className="text-xs text-[var(--text-secondary)]">DOS: {claim.surgeryDate}</div>
+                          <div className="text-xs text-[var(--text-secondary)]">DOS: {claim.surgeryDate || claim.dateOfService || 'N/A'}</div>
                         </td>
                         <td>
                           <div className="font-semibold text-[var(--text-primary)]">{claim.patientName}</div>
-                          <div className="text-xs font-mono text-[var(--text-secondary)]">{claim.patientMrn}</div>
+                          <div className="text-xs font-mono text-[var(--text-secondary)]">{claim.patientMrn || claim.claimNumber}</div>
                         </td>
                         <td>
                           <div className="text-[var(--text-primary)]">{claim.primaryPayerName}</div>
@@ -511,10 +620,13 @@ export default function ArAgingView({
                         </td>
                         <td>
                           <div className="text-emerald font-mono font-bold">
-                            ${claim.outstandingArBalance.toFixed(2)}
+                            ${Number(claim.outstandingArBalance || 0).toFixed(2)}
+                          </div>
+                          <div className="text-xs font-mono text-[var(--text-secondary)]">
+                            Ins: ${insPend.toFixed(2)} • Pt: ${ptBal.toFixed(2)}
                           </div>
                           <div className="text-xs text-slate-500 font-mono">
-                            Gross: ${claim.totalGrossCharge.toFixed(2)}
+                            Gross/Est: ${grossCharge.toFixed(2)}
                           </div>
                         </td>
                         <td>
@@ -523,6 +635,11 @@ export default function ArAgingView({
                           </div>
                           <span className={`ar-badge ${bucket.badgeClass}`}>
                             {bucket.label}
+                          </span>
+                        </td>
+                        <td>
+                          <span className={`ar-badge ${isSynced ? 'bg-emerald-950/40 text-emerald-600 border-emerald-800' : 'bg-amber-950/40 text-amber-600 border-amber-800'}`}>
+                            {isSynced ? 'Remittance Synced' : 'DOS-Based Estimate'}
                           </span>
                         </td>
                         <td>
@@ -623,8 +740,8 @@ export default function ArAgingView({
                         </td>
                         <td>
                           <div className="font-bold text-sky font-mono">{claim.claimNumber}</div>
-                          <div className="text-xs text-[var(--text-secondary)]">{claim.procedureDescription}</div>
-                          <div className="text-xs text-slate-500">{claim.surgeonName}</div>
+                          <div className="text-xs text-[var(--text-secondary)]">{claim.procedureDescription || claim.agingBasisNote || 'Surgical Case'}</div>
+                          <div className="text-xs text-slate-500">{claim.surgeonName || ''}</div>
                         </td>
                         <td>
                           <div className="font-semibold text-[var(--text-primary)]">{claim.primaryPayerName}</div>
@@ -857,11 +974,11 @@ export default function ArAgingView({
                   </div>
                   <div className="flex justify-between items-center text-xs mb-1">
                     <span className="text-[var(--text-secondary)]">Patient:</span>
-                    <span className="text-[var(--text-primary)]">{touchModalClaim.patientName} ({touchModalClaim.patientMrn})</span>
+                    <span className="text-[var(--text-primary)]">{touchModalClaim.patientName} ({touchModalClaim.patientMrn || touchModalClaim.claimNumber})</span>
                   </div>
                   <div className="flex justify-between items-center text-xs">
                     <span className="text-[var(--text-secondary)]">Outstanding AR:</span>
-                    <span className="text-emerald font-mono font-bold">${touchModalClaim.outstandingArBalance.toFixed(2)}</span>
+                    <span className="text-emerald font-mono font-bold">${Number(touchModalClaim.outstandingArBalance || 0).toFixed(2)}</span>
                   </div>
                 </div>
 

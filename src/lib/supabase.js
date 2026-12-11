@@ -8,6 +8,295 @@ function sanitizePostgrestSearch(value) {
   return value.replace(/[(),*\\]/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
+const MIGRATION_174_BILLING_COLUMNS = [
+  'billed_amount',
+  'claim_status',
+  'payment_status',
+  'insurance_paid',
+  'insurance_pending',
+  'patient_paid',
+  'patient_balance',
+  'remittance_date',
+  'paid_at',
+  'carc_codes',
+  'statement_date',
+  'hp_cleared',
+  'labs_cleared'
+];
+
+const VALID_CLAIM_STATUSES = new Set([
+  'SCHEDULED', 'READY_TO_BILL', 'ON_HOLD', 'BILLED', 'SUBMITTED',
+  'IN_ADJUDICATION', 'PARTIALLY_PAID', 'PAID', 'DENIED', 'APPEALED', 'VOIDED', 'CLOSED'
+]);
+
+const VALID_PAYMENT_STATUSES = new Set([
+  'UNPAID', 'PENDING_INSURANCE', 'PENDING_PATIENT', 'PARTIAL', 'PAID', 'DENIED', 'WRITEOFF'
+]);
+
+const loggedSchemaFallbacks = new Set();
+
+function warnSchemaFallbackOnce(key, message) {
+  if (loggedSchemaFallbacks.has(key)) return;
+  loggedSchemaFallbacks.add(key);
+  console.warn(message);
+}
+
+export function isMissingColumnError(error) {
+  if (!error) return false;
+  if (error.code === '42703' || error.code === 'PGRST204') return true;
+  const msg = String(error.message || error.details || '');
+  return /Could not find the .* column|column .* does not exist/i.test(msg);
+}
+
+export function isMissingRelationError(error) {
+  if (!error) return false;
+  if (error.code === '42P01' || error.code === 'PGRST205') return true;
+  if (isMissingColumnError(error)) return false;
+  const msg = String(error.message || error.details || '');
+  return /does not exist|schema cache/i.test(msg);
+}
+
+function isMissingTableError(error) {
+  return isMissingRelationError(error);
+}
+
+function isRlsPermissionError(error) {
+  if (!error) return false;
+  const code = String(error.code || '');
+  const msg = String(error.message || error.details || '');
+  return code === '42501' || /row-level security|permission denied/i.test(msg);
+}
+
+function wrapSurgeryRlsError(error) {
+  const wrapped = new Error(
+    'Permission denied by Row Level Security: updating Completed, Billed, or Void surgical cases requires an administrator role (super_admin, org_admin, or facility_admin).'
+  );
+  wrapped.code = error?.code || '42501';
+  wrapped.cause = error;
+  return wrapped;
+}
+
+function extractMissingColumnName(error) {
+  const msg = String(error?.message || '');
+  const pgrstMatch = msg.match(/could not find the ['"]([a-zA-Z0-9_]+)['"] column/i);
+  if (pgrstMatch) return pgrstMatch[1];
+  const pgMatch = msg.match(/column\s+(?:[a-zA-Z0-9_]+\.)?["']?([a-zA-Z0-9_]+)["']?(?:\s+of relation\s+["']?[a-zA-Z0-9_]+["']?)?\s+does not exist/i);
+  return pgMatch ? pgMatch[1] : null;
+}
+
+async function executeWriteWithColumnFallback(tableName, initialPayload, writeFn, fallbackColumns = MIGRATION_174_BILLING_COLUMNS) {
+  const currentPayload = { ...initialPayload };
+  const maxAttempts = Object.keys(currentPayload).length + 3;
+
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    let result;
+    try {
+      result = await writeFn({ ...currentPayload });
+    } catch (thrownErr) {
+      result = { data: null, error: thrownErr };
+    }
+
+    if (!result?.error) return result;
+    if (isMissingTableError(result.error)) {
+      warnSchemaFallbackOnce(`table:${tableName}`, `[supabase] Table "${tableName}" not yet migrated (${result.error.code || 'missing'}); skipping gracefully.`);
+      return { data: null, error: null, missingTable: true };
+    }
+    if (!isMissingColumnError(result.error)) return result;
+
+    const missingCol = extractMissingColumnName(result.error);
+    if (missingCol && Object.prototype.hasOwnProperty.call(currentPayload, missingCol)) {
+      delete currentPayload[missingCol];
+      warnSchemaFallbackOnce(
+        `${tableName}:${missingCol}`,
+        `[supabase] Column "${missingCol}" missing on "${tableName}" (pre-174); stripping on retry.`
+      );
+      continue;
+    }
+
+    const presentFallbackCols = fallbackColumns.filter((col) => Object.prototype.hasOwnProperty.call(currentPayload, col));
+    if (presentFallbackCols.length > 0) {
+      presentFallbackCols.forEach((col) => delete currentPayload[col]);
+      warnSchemaFallbackOnce(
+        `${tableName}:174_batch`,
+        `[supabase] Un-migrated columns on "${tableName}" (${presentFallbackCols.join(', ')}); stripping on retry.`
+      );
+      continue;
+    }
+
+    return result;
+  }
+
+  return { data: null, error: new Error(`Exceeded schema fallback retries for ${tableName}`) };
+}
+
+const VALID_CLAIMS_RCM_STATUSES = new Set([
+  'DRAFT', 'READY_TO_SCRUB', 'SCRUBBING', 'SCRUB_FAILED', 'SCRUB_PASSED',
+  'READY_TO_TRANSMIT', 'TRANSMITTED', 'ACCEPTED_CLEARINGHOUSE', 'ACCEPTED_PAYER',
+  'REJECTED_CLEARINGHOUSE', 'REJECTED_PAYER', 'IN_ADJUDICATION', 'PAID',
+  'PARTIALLY_PAID', 'DENIED', 'APPEALED', 'REBILLED', 'VOIDED', 'CLOSED_BALANCED'
+]);
+
+function normalizeClaimStatusEnum(raw) {
+  const s = String(raw || '').trim().toUpperCase().replace(/[\s-]+/g, '_');
+  if (!s) return null;
+  if (VALID_CLAIM_STATUSES.has(s)) return s;
+  if (s === 'TRANSMITTED' || s === 'ACCEPTED_CLEARINGHOUSE' || s === 'ACCEPTED_PAYER' || s === 'SENT' || s === 'REBILLED') return 'SUBMITTED';
+  if (s === 'PARTIAL' || s === 'PARTIAL_PAID') return 'PARTIALLY_PAID';
+  if (s === 'VOID' || s === 'CANCELLED' || s === 'CANCELED') return 'VOIDED';
+  if (s === 'HOLD' || s === 'HELD' || s === 'SCRUB_FAILED') return 'ON_HOLD';
+  if (s === 'ADJUDICATING' || s === 'PENDING') return 'IN_ADJUDICATION';
+  if (s === 'READY' || s === 'READY_FOR_SUBMISSION' || s === 'READY_TO_TRANSMIT' || s === 'SCRUB_PASSED') return 'READY_TO_BILL';
+  if (s === 'DRAFT' || s === 'UNSCRUBBED') return 'SCHEDULED';
+  if (s === 'REJECTED' || s === 'REJECTED_CLEARINGHOUSE' || s === 'REJECTED_PAYER') return 'DENIED';
+  if (s === 'SETTLED' || s === 'CLOSED_BALANCED' || s === 'BALANCED') return 'CLOSED';
+  return null;
+}
+
+function normalizeClaimsRcmStatusEnum(raw) {
+  const s = String(raw || '').trim().toUpperCase().replace(/[\s-]+/g, '_');
+  if (!s) return null;
+  if (VALID_CLAIMS_RCM_STATUSES.has(s)) return s;
+  if (s === 'SUBMITTED' || s === 'BILLED') return 'TRANSMITTED';
+  if (s === 'CLOSED' || s === 'SETTLED') return 'CLOSED_BALANCED';
+  if (s === 'SCHEDULED') return 'DRAFT';
+  if (s === 'READY_TO_BILL') return 'READY_TO_TRANSMIT';
+  if (s === 'ON_HOLD') return 'SCRUB_FAILED';
+  if (s === 'PARTIAL' || s === 'PARTIAL_PAID') return 'PARTIALLY_PAID';
+  if (s === 'VOID') return 'VOIDED';
+  return null;
+}
+
+function normalizePaymentStatusEnum(raw, amounts = {}) {
+  const s = String(raw || '').trim().toUpperCase().replace(/[\s-]+/g, '_');
+  if (s) {
+    if (VALID_PAYMENT_STATUSES.has(s)) return s;
+    if (s === 'PAID_IN_FULL' || s === 'SETTLED' || s === 'CLOSED') return 'PAID';
+    if (s === 'PARTIALLY_PAID' || s === 'PARTIAL_PAY') return 'PARTIAL';
+    if (s === 'REJECTED' || s === 'ZERO_PAY') return 'DENIED';
+    if (s === 'WRITE_OFF' || s === 'PRO_BONO' || s === 'PROBONO' || s === 'BAD_DEBT') return 'WRITEOFF';
+    if (s === 'IN_ADJUDICATION' || s === 'OPEN') return 'PENDING_INSURANCE';
+    if (s === 'PATIENT_DUE' || s === 'SELF_PAY') return 'PENDING_PATIENT';
+    if (s === 'PENDING') {
+      return (amounts.patient_balance ?? 0) > 0 && !(amounts.insurance_pending > 0)
+        ? 'PENDING_PATIENT'
+        : 'PENDING_INSURANCE';
+    }
+  }
+  return null;
+}
+
+function normalizeSurgeryBillingPatch(billingPatch = {}) {
+  const patch = {};
+  const pick = (snake, camel) => (billingPatch[snake] !== undefined ? billingPatch[snake] : billingPatch[camel]);
+
+  const nonNegNumericFields = [
+    ['billed_amount', 'billedAmount'],
+    ['insurance_paid', 'insurancePaid'],
+    ['insurance_pending', 'insurancePending'],
+    ['patient_paid', 'patientPaid'],
+    ['patient_balance', 'patientBalance'],
+    ['expected_reimbursement', 'expectedReimbursement'],
+    ['supplies_cost', 'suppliesCost'],
+    ['implants_cost', 'implantsCost'],
+    ['medications_cost', 'medicationsCost'],
+    ['tray_cost', 'trayCost'],
+    ['actual_labor_cost', 'actualLaborCost'],
+    ['actual_room_cost', 'actualRoomCost']
+  ];
+  for (const [snake, camel] of nonNegNumericFields) {
+    const raw = pick(snake, camel);
+    if (raw !== undefined && raw !== null && raw !== '') {
+      const n = Number(raw);
+      if (Number.isFinite(n)) patch[snake] = Math.max(0, n);
+    }
+  }
+
+  const writeOffRaw = pick('write_off', 'writeOff');
+  if (writeOffRaw !== undefined && writeOffRaw !== null && writeOffRaw !== '') {
+    const n = Number(writeOffRaw);
+    if (Number.isFinite(n)) patch.write_off = n;
+  }
+
+  const boolFields = [
+    ['hp_cleared', 'hpCleared'],
+    ['labs_cleared', 'labsCleared'],
+    ['is_probono', 'isProbono']
+  ];
+  for (const [snake, camel] of boolFields) {
+    const raw = pick(snake, camel);
+    if (raw !== undefined && raw !== null) patch[snake] = Boolean(raw);
+  }
+
+  const rawClaimStatus = pick('claim_status', 'claimStatus');
+  if (rawClaimStatus !== undefined && rawClaimStatus !== null && String(rawClaimStatus).trim() !== '') {
+    const normClaim = normalizeClaimStatusEnum(rawClaimStatus);
+    if (normClaim) patch.claim_status = normClaim;
+  }
+
+  const rawPriorAuth = pick('prior_auth_status', 'priorAuthStatus');
+  if (rawPriorAuth !== undefined && rawPriorAuth !== null && String(rawPriorAuth).trim() !== '') {
+    patch.prior_auth_status = String(rawPriorAuth).trim().toUpperCase();
+  }
+
+  const dateFields = [
+    ['remittance_date', 'remittanceDate'],
+    ['paid_at', 'paidAt'],
+    ['statement_date', 'statementDate']
+  ];
+  for (const [snake, camel] of dateFields) {
+    const raw = pick(snake, camel);
+    if (raw !== undefined && raw !== null && String(raw).trim() !== '') {
+      patch[snake] = String(raw).trim();
+    }
+  }
+
+  const carcRaw = pick('carc_codes', 'carcCodes');
+  if (carcRaw !== undefined && carcRaw !== null) {
+    const arr = Array.isArray(carcRaw)
+      ? carcRaw
+      : String(carcRaw).split(/[,;\s/|]+/).filter(Boolean);
+    const uniqueCarcs = Array.from(new Set(arr.map((c) => String(c).trim().toUpperCase()).filter(Boolean)));
+    if (uniqueCarcs.length > 0) patch.carc_codes = uniqueCarcs.join(', ');
+  }
+
+  if (billingPatch.status) patch.status = billingPatch.status;
+  if (billingPatch.primary_payer_id !== undefined || billingPatch.primaryPayerId !== undefined) {
+    const pid = pick('primary_payer_id', 'primaryPayerId');
+    if (pid != null) patch.primary_payer_id = pid;
+  }
+
+  const rawPaymentStatus = pick('payment_status', 'paymentStatus');
+  const normPay = normalizePaymentStatusEnum(rawPaymentStatus, patch);
+  if (normPay) {
+    patch.payment_status = normPay;
+  } else {
+    const hasPaymentAmounts =
+      patch.insurance_paid !== undefined ||
+      patch.insurance_pending !== undefined ||
+      patch.patient_paid !== undefined ||
+      patch.patient_balance !== undefined;
+    if (hasPaymentAmounts) {
+      const totalPaid = (patch.insurance_paid ?? 0) + (patch.patient_paid ?? 0);
+      const totalPending = (patch.insurance_pending ?? 0) + (patch.patient_balance ?? 0);
+      if (patch.claim_status === 'DENIED') {
+        patch.payment_status = 'DENIED';
+      } else if (patch.is_probono === true) {
+        patch.payment_status = 'WRITEOFF';
+      } else if (totalPaid > 0 && totalPending <= 0) {
+        patch.payment_status = 'PAID';
+      } else if (totalPaid > 0 && totalPending > 0) {
+        patch.payment_status = 'PARTIAL';
+      } else if ((patch.insurance_pending ?? 0) > 0) {
+        patch.payment_status = 'PENDING_INSURANCE';
+      } else if ((patch.patient_balance ?? 0) > 0) {
+        patch.payment_status = 'PENDING_PATIENT';
+      }
+    }
+  }
+
+  return patch;
+}
+
 const supabaseUrl = ENV.supabaseUrl || '';
 const supabaseAnonKey = ENV.supabaseAnonKey || '';
 
@@ -577,16 +866,27 @@ export const db = {
   },
 
   // Validate surgeon scheduling conflicts (double bookings or leave)
-  async validateSurgeonSchedulingConflict({ surgeonId, facilityId, startTime, endTime, excludeSurgeryId = null }) {
+  async validateSurgeonSchedulingConflict({ surgeonId, facilityId, startTime, endTime, excludeSurgeryId = null, operatingRoomId = null }) {
     if (!surgeonId || !startTime || !endTime) {
       return { has_conflict: false, conflict_type: null, conflict_message: null };
     }
+    const reqStartMs = new Date(startTime).getTime();
+    const reqEndMs = new Date(endTime).getTime();
+    const startStr = String(startTime);
+    const rpcDate = startStr.slice(0, 10);
+    const rpcClock = (startStr.match(/T(\d{2}:\d{2})/) || [])[1] || null;
+    const rpcDuration = Number.isFinite(reqStartMs) && Number.isFinite(reqEndMs)
+      ? Math.max(1, Math.round((reqEndMs - reqStartMs) / 60000))
+      : 60;
     try {
+      // Parameter names must match fn_validate_surgeon_scheduling_conflict (migration 013).
       const { data, error } = await supabase.rpc('fn_validate_surgeon_scheduling_conflict', {
-        p_surgeon_id: surgeonId,
         p_facility_id: facilityId || this.getActiveFacility()?.id,
-        p_start_time: startTime,
-        p_end_time: endTime,
+        p_surgeon_id: surgeonId,
+        p_operating_room_id: operatingRoomId || null,
+        p_date: rpcDate,
+        p_start_time: rpcClock ? `${rpcClock}:00` : null,
+        p_duration_minutes: rpcDuration,
         p_exclude_surgery_id: excludeSurgeryId
       });
       if (!error && data) {
@@ -645,6 +945,35 @@ export const db = {
       console.warn('validateSurgeonSchedulingConflict client check error:', err);
     }
 
+    // Client-side fallback: operating room overlap (any surgeon) including turnover buffer
+    if (operatingRoomId && rpcDate) {
+      try {
+        let roomQuery = supabase
+          .from('surgeries')
+          .select('id, date, start_time, duration_minutes, turnover_time, status')
+          .eq('operating_room_id', operatingRoomId)
+          .eq('date', rpcDate)
+          .not('status', 'in', '("Cancelled","Void","cancelled","void")');
+        if (excludeSurgeryId) roomQuery = roomQuery.neq('id', excludeSurgeryId);
+        const { data: roomCases } = await roomQuery;
+        for (const c of roomCases || []) {
+          if (!c.start_time) continue;
+          const cStart = new Date(`${rpcDate}T${c.start_time}`).getTime();
+          const cEnd = cStart + ((Number(c.duration_minutes) || 60) + (Number(c.turnover_time) || 15)) * 60000;
+          if (Number.isFinite(cStart) && reqStartMs < cEnd && reqEndMs > cStart) {
+            return {
+              has_conflict: true,
+              conflict_type: 'ROOM_CONFLICT',
+              conflict_message: `Operating Room is occupied by case #${c.id} (including room turnover buffer).`,
+              conflict_case_id: c.id
+            };
+          }
+        }
+      } catch (err) {
+        console.warn('validateSurgeonSchedulingConflict room check error:', err);
+      }
+    }
+
     return { has_conflict: false, conflict_type: null, conflict_message: null };
   },
 
@@ -675,11 +1004,16 @@ export const db = {
       ...surgery,
       facility_id: surgery.facility_id || this.getActiveFacility()?.id || '00000000-0000-0000-0000-000000000002'
     };
-    const { data, error } = await supabase
-      .from('surgeries')
-      .insert([payload])
-      .select();
-    if (error) throw error;
+    const { data, error } = await executeWriteWithColumnFallback('surgeries', payload, (safePayload) =>
+      supabase
+        .from('surgeries')
+        .insert([safePayload])
+        .select()
+    );
+    if (error) {
+      if (isRlsPermissionError(error)) throw wrapSurgeryRlsError(error);
+      throw error;
+    }
     return data?.[0] || null;
   },
 
@@ -689,12 +1023,17 @@ export const db = {
       ...updates,
       updated_at: new Date().toISOString()
     };
-    const { data, error } = await supabase
-      .from('surgeries')
-      .update(payload)
-      .eq('id', id)
-      .select();
-    if (error) throw error;
+    const { data, error } = await executeWriteWithColumnFallback('surgeries', payload, (safePayload) =>
+      supabase
+        .from('surgeries')
+        .update(safePayload)
+        .eq('id', id)
+        .select()
+    );
+    if (error) {
+      if (isRlsPermissionError(error)) throw wrapSurgeryRlsError(error);
+      throw error;
+    }
 
     // Phase 31: Auto-freeze financial snapshot when case completes or is billed
     if (updates.status && ['completed', 'billed'].includes(String(updates.status).toLowerCase())) {
@@ -3865,22 +4204,31 @@ export const db = {
   },
 
   async getClaims(facilityId, options = {}) {
-    const targetFac = facilityId || this.getActiveFacility()?.id;
-    let query = supabase
-      .from('claims')
-      .select('*, patients(name, mrn, dob, gender), surgeries(date, status, procedure_name), payers(name, payer_code)')
-      .order('created_at', { ascending: false });
+    try {
+      const targetFac = facilityId || this.getActiveFacility()?.id;
+      let query = supabase
+        .from('claims')
+        .select('*, patients(name, mrn, dob, gender), surgeries(date, status, procedure_name), payers(name, payer_code)')
+        .order('created_at', { ascending: false });
 
-    if (targetFac) query = query.eq('facility_id', targetFac);
-    if (options.status) query = query.eq('scrub_status', options.status);
-    if (options.limit) query = query.limit(options.limit);
+      if (targetFac) query = query.eq('facility_id', targetFac);
+      if (options.status) query = query.eq('scrub_status', options.status);
+      if (options.limit) query = query.limit(options.limit);
 
-    const { data, error } = await query;
-    if (error) {
-      console.warn('getClaims query fallback:', error.message);
+      const { data, error } = await query;
+      if (error) {
+        if (isMissingTableError(error)) {
+          warnSchemaFallbackOnce('table:claims', '[supabase] Table "claims" not yet available; returning empty array.');
+        } else {
+          console.warn('getClaims query fallback:', error.message);
+        }
+        return [];
+      }
+      return data || [];
+    } catch (err) {
+      console.warn('getClaims query fallback:', err.message);
       return [];
     }
-    return data || [];
   },
 
   async getClaimById(claimId) {
@@ -4404,6 +4752,381 @@ export const db = {
       });
     }
     return null;
+  },
+
+  // ============================================================================
+  // Phase 82/83/87 & Migration 174: RCM Payment, Patient Balance & 835 Helpers
+  // ============================================================================
+
+  async getRcmPaymentBatches(facilityId = null) {
+    await this.ensureAuthSession();
+    const targetFac = facilityId || this.getActiveFacility()?.id;
+    try {
+      let query = supabase
+        .from('rcm_payment_batches')
+        .select('*')
+        .order('deposit_date', { ascending: false });
+      if (targetFac) query = query.eq('facility_id', targetFac);
+      const { data, error } = await query;
+      if (error) {
+        if (isMissingTableError(error)) {
+          warnSchemaFallbackOnce('table:rcm_payment_batches', '[supabase] Table "rcm_payment_batches" missing; returning empty array.');
+        } else {
+          console.warn('getRcmPaymentBatches fallback:', error.message);
+        }
+        return [];
+      }
+      return data || [];
+    } catch (err) {
+      console.warn('getRcmPaymentBatches fallback:', err.message);
+      return [];
+    }
+  },
+
+  async createRcmPaymentBatch(batch = {}) {
+    await this.ensureAuthSession();
+    const targetFac = batch.facility_id || batch.facilityId || this.getActiveFacility()?.id || '00000000-0000-0000-0000-000000000002';
+    const payload = {
+      facility_id: targetFac,
+      batch_number: batch.batch_number || batch.batchNumber || `BATCH-${Date.now()}`,
+      deposit_date: batch.deposit_date || batch.depositDate || new Date().toISOString().slice(0, 10),
+      bank_account_name: batch.bank_account_name || batch.bankAccountName || 'Operating Account',
+      batch_type: batch.batch_type || batch.batchType || 'MANUAL_LOCKBOX',
+      total_batch_amount: Math.max(0, Number(batch.total_batch_amount ?? batch.totalBatchAmount ?? 0)),
+      posted_amount: Math.max(0, Number(batch.posted_amount ?? batch.postedAmount ?? 0)),
+      unapplied_amount: Math.max(0, Number(batch.unapplied_amount ?? batch.unappliedAmount ?? 0)),
+      status: batch.status || 'OPEN',
+      notes: batch.notes ?? null
+    };
+
+    const { data, error, missingTable } = await executeWriteWithColumnFallback(
+      'rcm_payment_batches',
+      payload,
+      (safePayload) => supabase.from('rcm_payment_batches').insert([safePayload]).select(),
+      ['notes']
+    );
+    if (missingTable) return null;
+    if (error) throw error;
+    return data?.[0] || null;
+  },
+
+  async postRcmPaymentTransaction(tx = {}) {
+    await this.ensureAuthSession();
+    const targetFac = tx.facility_id || tx.facilityId || this.getActiveFacility()?.id || '00000000-0000-0000-0000-000000000002';
+    let batchId = tx.batch_id || tx.batchId || null;
+
+    if (!batchId) {
+      const today = new Date().toISOString().slice(0, 10);
+      const batch = await this.createRcmPaymentBatch({
+        facility_id: targetFac,
+        batch_number: `MAN-${today}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`,
+        deposit_date: tx.transaction_date || tx.transactionDate || today,
+        bank_account_name: 'ASC Operating Lockbox',
+        batch_type: 'MANUAL_LOCKBOX',
+        total_batch_amount: Math.max(0, Number(tx.amount ?? 0)),
+        posted_amount: Math.max(0, Number(tx.amount ?? 0)),
+        unapplied_amount: 0,
+        status: 'BALANCED_POSTED'
+      });
+      if (!batch?.id) return null;
+      batchId = batch.id;
+    }
+
+    const payload = {
+      batch_id: batchId,
+      facility_id: targetFac,
+      claim_id: tx.claim_id ?? tx.claimId ?? null,
+      claim_line_id: tx.claim_line_id ?? tx.claimLineId ?? null,
+      transaction_type: tx.transaction_type || tx.transactionType || 'PAYER_PAYMENT',
+      payment_method: tx.payment_method || tx.paymentMethod || 'CHECK',
+      reference_number: tx.reference_number || tx.referenceNumber || `TX-${Date.now()}`,
+      amount: Math.max(0, Number(tx.amount ?? 0)),
+      carc_code: tx.carc_code ?? tx.carcCode ?? null,
+      patient_mrn: tx.patient_mrn ?? tx.patientMrn ?? null,
+      patient_name: tx.patient_name ?? tx.patientName ?? null,
+      payer_name: tx.payer_name ?? tx.payerName ?? null,
+      transaction_date: tx.transaction_date || tx.transactionDate || new Date().toISOString().slice(0, 10),
+      reversal_of_transaction_id: tx.reversal_of_transaction_id ?? tx.reversalOfTransactionId ?? null
+    };
+
+    const { data, error, missingTable } = await executeWriteWithColumnFallback(
+      'rcm_payment_transactions',
+      payload,
+      (safePayload) => supabase.from('rcm_payment_transactions').insert([safePayload]).select(),
+      ['carc_code', 'patient_mrn', 'patient_name', 'payer_name', 'reversal_of_transaction_id']
+    );
+    if (missingTable) return null;
+    if (error) throw error;
+    return data?.[0] || null;
+  },
+
+  async getRcmPatientBalances(facilityId = null) {
+    await this.ensureAuthSession();
+    const targetFac = facilityId || this.getActiveFacility()?.id;
+    try {
+      let query = supabase
+        .from('rcm_patient_balances')
+        .select('*')
+        .order('created_at', { ascending: false });
+      if (targetFac) query = query.eq('facility_id', targetFac);
+      const { data, error } = await query;
+      if (error) {
+        if (isMissingTableError(error)) {
+          warnSchemaFallbackOnce('table:rcm_patient_balances', '[supabase] Table "rcm_patient_balances" missing; returning empty array.');
+        } else {
+          console.warn('getRcmPatientBalances fallback:', error.message);
+        }
+        return [];
+      }
+      return data || [];
+    } catch (err) {
+      console.warn('getRcmPatientBalances fallback:', err.message);
+      return [];
+    }
+  },
+
+  async upsertRcmPatientBalance(balance = {}) {
+    await this.ensureAuthSession();
+    const targetFac = balance.facility_id || balance.facilityId || this.getActiveFacility()?.id || '00000000-0000-0000-0000-000000000002';
+    const patientId = balance.patient_id ?? balance.patientId ?? null;
+    const claimId = balance.claim_id ?? balance.claimId ?? null;
+    if (!patientId || !claimId) {
+      console.warn('upsertRcmPatientBalance skipped: patient_id and claim_id are required.');
+      return null;
+    }
+
+    const payload = {
+      facility_id: targetFac,
+      patient_id: patientId,
+      claim_id: claimId,
+      balance_control_number: balance.balance_control_number || balance.balanceControlNumber || `PATBAL-${claimId}`,
+      responsibility_type: balance.responsibility_type || balance.responsibilityType || 'DEDUCTIBLE',
+      status: balance.status || 'ADJUDICATED_FINAL',
+      original_balance_amount: Math.max(0, Number(balance.original_balance_amount ?? balance.originalBalanceAmount ?? 0)),
+      adjustments_amount: Math.max(0, Number(balance.adjustments_amount ?? balance.adjustmentsAmount ?? 0)),
+      paid_amount: Math.max(0, Number(balance.paid_amount ?? balance.paidAmount ?? 0)),
+      statement_date: balance.statement_date ?? balance.statementDate ?? null,
+      statement_count: Math.max(0, Number(balance.statement_count ?? balance.statementCount ?? 0)),
+      last_payment_date: balance.last_payment_date ?? balance.lastPaymentDate ?? null,
+      is_payment_plan: Boolean(balance.is_payment_plan ?? balance.isPaymentPlan ?? false),
+      payment_plan_monthly_amt: Math.max(0, Number(balance.payment_plan_monthly_amt ?? balance.paymentPlanMonthlyAmt ?? 0)),
+      payment_plan_terms_months: Math.max(0, Number(balance.payment_plan_terms_months ?? balance.paymentPlanTermsMonths ?? 0)),
+      notes: balance.notes ?? null,
+      updated_at: new Date().toISOString()
+    };
+    if (balance.id) payload.id = balance.id;
+
+    const conflictKey = balance.id ? 'id' : 'balance_control_number';
+    const { data, error, missingTable } = await executeWriteWithColumnFallback(
+      'rcm_patient_balances',
+      payload,
+      (safePayload) =>
+        supabase
+          .from('rcm_patient_balances')
+          .upsert([safePayload], { onConflict: conflictKey })
+          .select(),
+      ['notes', 'statement_date', 'last_payment_date']
+    );
+    if (missingTable) return null;
+    if (error) throw error;
+    return data?.[0] || null;
+  },
+
+  async getEdi835Batches(facilityId = null) {
+    await this.ensureAuthSession();
+    const targetFac = facilityId || this.getActiveFacility()?.id;
+    try {
+      let query = supabase
+        .from('edi_835_remittance_batches')
+        .select('*')
+        .order('payment_effective_date', { ascending: false });
+      if (targetFac) query = query.eq('facility_id', targetFac);
+      const { data, error } = await query;
+      if (error) {
+        if (isMissingTableError(error)) {
+          warnSchemaFallbackOnce('table:edi_835_remittance_batches', '[supabase] Table "edi_835_remittance_batches" missing; returning empty array.');
+        } else {
+          console.warn('getEdi835Batches fallback:', error.message);
+        }
+        return [];
+      }
+      return data || [];
+    } catch (err) {
+      console.warn('getEdi835Batches fallback:', err.message);
+      return [];
+    }
+  },
+
+  async importEdi835Batch(batchPayload = {}) {
+    await this.ensureAuthSession();
+    const targetFac = batchPayload.facility_id || batchPayload.facilityId || this.getActiveFacility()?.id || '00000000-0000-0000-0000-000000000002';
+    const claimPayments = Array.isArray(batchPayload.claimPayments)
+      ? batchPayload.claimPayments
+      : (Array.isArray(batchPayload.claim_payments) ? batchPayload.claim_payments : []);
+
+    const batchRow = {
+      facility_id: targetFac,
+      batch_number: batchPayload.batch_number || batchPayload.batchNumber || `ERA-${Date.now()}`,
+      file_name: batchPayload.file_name || batchPayload.fileName || 'remittance_835.edi',
+      file_hash_sha256: batchPayload.file_hash_sha256 || batchPayload.fileHashSha256 || `sha256-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
+      check_eft_trace_number: batchPayload.check_eft_trace_number || batchPayload.checkEftTraceNumber || `TRACE-${Date.now()}`,
+      payment_method_code: batchPayload.payment_method_code || batchPayload.paymentMethodCode || 'ACH',
+      total_payment_amount: Math.max(0, Number(batchPayload.total_payment_amount ?? batchPayload.totalPaymentAmount ?? 0)),
+      payment_effective_date: batchPayload.payment_effective_date || batchPayload.paymentEffectiveDate || new Date().toISOString().slice(0, 10),
+      payer_name: batchPayload.payer_name || batchPayload.payerName || 'PAYER',
+      payer_identifier: batchPayload.payer_identifier ?? batchPayload.payerIdentifier ?? null,
+      payee_name: batchPayload.payee_name ?? batchPayload.payeeName ?? null,
+      payee_npi: batchPayload.payee_npi ?? batchPayload.payeeNpi ?? null,
+      status: batchPayload.status || 'BALANCED_POSTED',
+      total_claims_count: Math.max(0, Number(batchPayload.total_claims_count ?? batchPayload.totalClaimsCount ?? claimPayments.length)),
+      matched_claims_count: Math.max(0, Number(batchPayload.matched_claims_count ?? batchPayload.matchedClaimsCount ?? 0)),
+      exception_claims_count: Math.max(0, Number(batchPayload.exception_claims_count ?? batchPayload.exceptionClaimsCount ?? 0)),
+      raw_payload_preview: batchPayload.raw_payload_preview ?? batchPayload.rawPayloadPreview ?? null,
+      error_summary: batchPayload.error_summary ?? batchPayload.errorSummary ?? null
+    };
+
+    const { data, error, missingTable } = await executeWriteWithColumnFallback(
+      'edi_835_remittance_batches',
+      batchRow,
+      (safePayload) => supabase.from('edi_835_remittance_batches').insert([safePayload]).select(),
+      ['raw_payload_preview', 'error_summary', 'payer_identifier', 'payee_name', 'payee_npi']
+    );
+    if (missingTable) return null;
+    if (error) throw error;
+
+    const savedBatch = data?.[0] || null;
+    if (!savedBatch || claimPayments.length === 0) return savedBatch;
+
+    const paymentRows = claimPayments.map((cp) => ({
+      batch_id: savedBatch.id,
+      facility_id: targetFac,
+      patient_control_number: cp.patient_control_number || cp.patientControlNumber || 'UNKNOWN',
+      payer_claim_control_number: cp.payer_claim_control_number ?? cp.payerClaimControlNumber ?? null,
+      claim_status_code: String(cp.claim_status_code || cp.claimStatusCode || '1'),
+      total_claim_charge_amount: Math.max(0, Number(cp.total_claim_charge_amount ?? cp.totalClaimChargeAmount ?? 0)),
+      total_claim_paid_amount: Math.max(0, Number(cp.total_claim_paid_amount ?? cp.totalClaimPaidAmount ?? 0)),
+      patient_responsibility_amount: Math.max(0, Number(cp.patient_responsibility_amount ?? cp.patientResponsibilityAmount ?? 0)),
+      contractual_adjustment_amount: Math.max(0, Number(cp.contractual_adjustment_amount ?? cp.contractualAdjustmentAmount ?? 0)),
+      patient_name: cp.patient_name ?? cp.patientName ?? null,
+      subscriber_member_id: cp.subscriber_member_id ?? cp.subscriberMemberId ?? null,
+      match_status: cp.match_status || cp.matchStatus || 'UNMATCHED',
+      match_score: Math.min(100, Math.max(0, Number(cp.match_score ?? cp.matchScore ?? 0))),
+      matched_claim_id: cp.matched_claim_id ?? cp.matchedClaimId ?? null,
+      matched_surgery_id: cp.matched_surgery_id ?? cp.matchedSurgeryId ?? null
+    }));
+
+    try {
+      const { data: cpData, error: cpError } = await supabase
+        .from('edi_835_claim_payments')
+        .insert(paymentRows)
+        .select();
+      if (cpError && isMissingTableError(cpError)) {
+        warnSchemaFallbackOnce('table:edi_835_claim_payments', '[supabase] Table "edi_835_claim_payments" missing; skipping claim payment lines.');
+      } else if (!cpError && cpData) {
+        return { ...savedBatch, claim_payments: cpData };
+      }
+    } catch (err) {
+      console.warn('importEdi835Batch claim_payments warning:', err.message);
+    }
+
+    return savedBatch;
+  },
+
+  async getEdi835ClaimPayments(facilityId = null, batchId = null) {
+    await this.ensureAuthSession();
+    const targetFac = facilityId || this.getActiveFacility()?.id;
+    try {
+      let query = supabase
+        .from('edi_835_claim_payments')
+        .select('*')
+        .order('created_at', { ascending: false });
+      if (targetFac) query = query.eq('facility_id', targetFac);
+      if (batchId) query = query.eq('batch_id', batchId);
+      const { data, error } = await query;
+      if (error) {
+        if (isMissingTableError(error)) {
+          warnSchemaFallbackOnce('table:edi_835_claim_payments', '[supabase] Table "edi_835_claim_payments" missing; returning empty array.');
+        } else {
+          console.warn('getEdi835ClaimPayments fallback:', error.message);
+        }
+        return [];
+      }
+      return data || [];
+    } catch (err) {
+      console.warn('getEdi835ClaimPayments fallback:', err.message);
+      return [];
+    }
+  },
+
+  async updateSurgeryBillingAndPayment(surgeryId, billingPatch = {}) {
+    if (!surgeryId) throw new Error('Surgery ID is required.');
+    const patch = normalizeSurgeryBillingPatch(billingPatch);
+    const updatedSurgery = Object.keys(patch).length > 0
+      ? await this.updateSurgery(surgeryId, patch)
+      : null;
+
+    // Optional non-blocking sync to matching claim row when claims table & columns exist
+    try {
+      let claimQuery = supabase
+        .from('claims')
+        .select('id, facility_id, total_paid_amount, total_patient_balance, outstanding_ar_balance, rcm_status')
+        .eq('surgery_id', surgeryId)
+        .limit(1);
+      if (billingPatch.facility_id || billingPatch.facilityId) {
+        claimQuery = claimQuery.eq('facility_id', billingPatch.facility_id || billingPatch.facilityId);
+      }
+      const { data: matchingClaims, error: claimFetchErr } = await claimQuery;
+      if (!claimFetchErr && Array.isArray(matchingClaims) && matchingClaims.length > 0) {
+        const claim = matchingClaims[0];
+        const claimUpdate = {};
+        if (patch.billed_amount !== undefined) {
+          claimUpdate.total_gross_charge = patch.billed_amount;
+        }
+        if (patch.insurance_paid !== undefined || patch.patient_paid !== undefined) {
+          claimUpdate.total_paid_amount = Math.max(0, (patch.insurance_paid ?? 0) + (patch.patient_paid ?? 0));
+        }
+        if (patch.patient_balance !== undefined) {
+          claimUpdate.total_patient_balance = patch.patient_balance;
+        }
+        if (patch.write_off !== undefined) {
+          claimUpdate.total_contractual_adjustment = patch.write_off;
+        }
+        if (patch.insurance_pending !== undefined || patch.patient_balance !== undefined) {
+          claimUpdate.outstanding_ar_balance = Math.max(0, (patch.insurance_pending ?? 0) + (patch.patient_balance ?? 0));
+        }
+        const mappedRcmStatus = normalizeClaimsRcmStatusEnum(
+          billingPatch.rcm_status ?? billingPatch.claim_status ?? billingPatch.claimStatus ?? patch.claim_status
+        );
+        if (mappedRcmStatus) {
+          claimUpdate.rcm_status = mappedRcmStatus;
+          claimUpdate.last_status_change_at = new Date().toISOString();
+        } else if (patch.payment_status) {
+          const rcmMap = { PAID: 'PAID', PARTIAL: 'PARTIALLY_PAID', DENIED: 'DENIED', WRITEOFF: 'CLOSED_BALANCED' };
+          if (rcmMap[patch.payment_status]) {
+            claimUpdate.rcm_status = rcmMap[patch.payment_status];
+            claimUpdate.last_status_change_at = new Date().toISOString();
+          }
+        }
+        if (patch.paid_at || patch.remittance_date) {
+          claimUpdate.adjudicated_at = patch.paid_at || patch.remittance_date;
+        }
+
+        if (Object.keys(claimUpdate).length > 0) {
+          await executeWriteWithColumnFallback(
+            'claims',
+            { ...claimUpdate, updated_at: new Date().toISOString() },
+            (safeClaimPatch) => supabase.from('claims').update(safeClaimPatch).eq('id', claim.id).select(),
+            ['total_gross_charge', 'total_paid_amount', 'total_patient_balance', 'total_contractual_adjustment', 'outstanding_ar_balance', 'rcm_status', 'last_status_change_at', 'adjudicated_at']
+          );
+        }
+      }
+    } catch (err) {
+      if (!isMissingTableError(err)) {
+        console.warn('updateSurgeryBillingAndPayment optional claims sync warning:', err.message);
+      }
+    }
+
+    return updatedSurgery;
   }
 };
 

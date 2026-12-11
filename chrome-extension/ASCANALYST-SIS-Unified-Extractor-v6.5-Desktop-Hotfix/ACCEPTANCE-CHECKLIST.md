@@ -1,0 +1,14 @@
+# Controlled Naples ASC acceptance checklist
+
+1. Install unpacked extension on approved test Chrome profile. Verify popup, ledger and background pages; check extension worker console for errors. Disable legacy schedulers while testing.
+2. Use a non-production test facility/sanitized fixture. Verify exact facility display binding, requested host permissions, wrong-facility rejection, no secret storage and expired-session failure behavior. Verify stop/restart.
+3. Single-case Patient Ledger: compare patient/encounter linkage, transaction rows, signed amounts and balance totals against source. Reconcile multiple procedures, refund, reversal, insurance and self-pay. Exercise unsupported PDF and missing MRN cases.
+4. Daily/monthly/range: test a known case day, verified empty day, skipped calendar day, month/year boundary and interrupted run. Compare counts by distinct SIS case ID, not by CPT line count; audit missing days. Confirm no same-day duplicates on resume.
+5. Booking scan: compare source appointment identities and coverage to future grid; validate cancellation/reschedule, no revenue posted. Verify restore of original grid date.
+6. Excel: use sanitized copy of 2026 case-log template; compare source workbook structure, formulas, row insertion approvals, annual and surgeon totals after Excel recalculates. Test missing month, duplicate MRN/DOS and non-2026 refusal.
+7. Tracker adapters: verify each page schema, visible rows, permissions, filters and actual facility banner. Validate page changes and missing columns fail safely. Do not mark tracker partial data certified. Obtain native report exports and document exact pagination/date selectors before automating these separately.
+8. Staging DB: review SQL against current ASCANALYST schema, enforce authoritative facility membership, connector revocation, retention, access audit, rate limits and storage protection. Validate user JWT and reject wrong facility/disabled connector. Test exact digest retry and changed digest conflict. Test no patient data in error logs.
+9. Connect F0/F1/F3 and G0–G5 with typed source facts, explicit reconciliation, exceptions and stable identities. Reconcile SIS totals to financial events; distinguish expected reimbursement, charges, outstanding balances and actual cash. Do not post staging rows as canonical financial facts.
+10. Exercise actual scheduled runs, Chrome popup closure, service worker restart, Chrome restart, expired cloud token, network interruption and storage quota. Record limitations and recovery steps. Only enable automatic production sync after operational/security/CFO signoff.
+
+Release blockers: unverified tenant scoping, reconciliation mismatch, missing source coverage, unverified login or page structure, unreviewed PHI handling, unknown backend routes, and duplicate/cross-facility writes. Never declare a partial stage certified.

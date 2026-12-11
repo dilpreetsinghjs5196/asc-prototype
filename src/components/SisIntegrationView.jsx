@@ -39,7 +39,7 @@ import {
 } from '../services/liveCaseLogAnalyticsService';
 import './SisIntegrationView.css';
 
-export default function SisIntegrationView({ activeFacility, surgeries = null }) {
+export default function SisIntegrationView({ activeFacility, surgeries = null, onSisSyncCommitted = null }) {
   const isLiveMode = Array.isArray(surgeries);
   const facilityId = useMemo(() => normalizeFacilityId(activeFacility), [activeFacility]);
   const facilityName = typeof activeFacility === 'object' && activeFacility?.name ? activeFacility.name : 'Naples Surgery Center';
@@ -364,6 +364,7 @@ export default function SisIntegrationView({ activeFacility, surgeries = null })
           facilityId={facilityId}
           onSyncCommitted={(receipt) => {
             setRefreshKey((k) => k + 1);
+            onSisSyncCommitted?.(receipt);
             setBanner({
               show: true,
               type: 'success',

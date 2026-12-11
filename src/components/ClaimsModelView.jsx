@@ -12,11 +12,8 @@ import {
   Eye,
   RefreshCw,
   Send,
-  Building,
   ShieldAlert,
-  ChevronRight,
-  Receipt,
-  Tag
+  Receipt
 } from 'lucide-react';
 import {
   claimsService,
@@ -26,14 +23,27 @@ import {
   ASC_REVENUE_CODES
 } from '../lib/claimsService';
 import { buildLiveRcmViewPayloads } from '../services/liveCaseLogAnalyticsService';
+import { db } from '../lib/supabase';
 import './ClaimsModelView.css';
+
+const PAYMENT_STATUS_BADGE = {
+  PAID: { label: 'Paid', cls: 'badge-emerald' },
+  PARTIAL: { label: 'Partial', cls: 'badge-amber' },
+  DENIED: { label: 'Denied', cls: 'badge-rose' },
+  WRITEOFF: { label: 'Write-Off', cls: 'badge-slate' },
+  PENDING_INSURANCE: { label: 'Pending Ins', cls: 'badge-sky' },
+  PENDING_PATIENT: { label: 'Pending Pt', cls: 'badge-amber' },
+  PENDING: { label: 'Pending', cls: 'badge-slate' }
+};
 
 export default function ClaimsModelView({
   surgeries = null,
   patients = [],
   cptCodes = [],
   payerContracts = [],
-  staffList = []
+  staffList = [],
+  activeFacility = null,
+  onBillingUpdated = null
 }) {
   const isLiveMode = Array.isArray(surgeries);
   const baseSampleData = useMemo(() => claimsService.getBaselineSampleData(), []);
@@ -46,9 +56,82 @@ export default function ClaimsModelView({
   const [selectedPayer, setSelectedPayer] = useState('ALL');
   const [selectedFormat, setSelectedFormat] = useState('ALL');
   const [selectedClaim, setSelectedClaim] = useState(null);
+  const [syncError, setSyncError] = useState(null);
+  const [syncNotice, setSyncNotice] = useState(null);
+  const [updatingClaimId, setUpdatingClaimId] = useState(null);
 
   const claims = isLiveMode ? (livePayloads?.claimsModel || []) : baseSampleData.claims;
   const auditHistory = isLiveMode ? [] : baseSampleData.auditHistory;
+
+  const getClaimPaymentMeta = (c) => {
+    const insurancePaid = Number(c.insurancePaidAmount ?? c.totalPaidAmount ?? 0);
+    const patientBalance = Number(c.totalPatientBalance ?? 0);
+    const insurancePending = Number(
+      c.insurancePendingBalance ?? Math.max(0, Number(c.outstandingArBalance || 0) - patientBalance)
+    );
+    const patientPaid = Number(c.patientPaidAmount ?? 0);
+    const paymentStatus = c.payment_status || (
+      c.rcmStatus === 'PAID' ? 'PAID' :
+      c.rcmStatus === 'PARTIALLY_PAID' ? 'PARTIAL' :
+      c.rcmStatus === 'DENIED' ? 'DENIED' : 'PENDING'
+    );
+    const carcCodes = c.carcCodes ? String(c.carcCodes).trim() : '';
+    const remittanceDate = c.remittanceDate ? String(c.remittanceDate).slice(0, 10) : '';
+    return {
+      insurancePaid,
+      insurancePending,
+      patientPaid,
+      patientBalance,
+      paymentStatus,
+      carcCodes,
+      remittanceDate
+    };
+  };
+
+  const handleClaimStatusUpdate = async (claim, targetStatus) => {
+    if (!isLiveMode || !claim?.surgeryId) return;
+    setSyncError(null);
+    setSyncNotice(null);
+    setUpdatingClaimId(claim.id);
+    try {
+      const updated = await db.updateSurgeryBillingAndPayment(claim.surgeryId, {
+        claim_status: targetStatus,
+        facility_id: activeFacility?.id
+      });
+      const resolvedStatus = updated?.claim_status || targetStatus;
+      const rcmMap = {
+        SUBMITTED: 'IN_ADJUDICATION',
+        BILLED: 'IN_ADJUDICATION',
+        ON_HOLD: 'SCRUB_FAILED',
+        APPEALED: 'APPEALED',
+        READY_TO_BILL: 'READY_TO_TRANSMIT',
+        PAID: 'PAID',
+        DENIED: 'DENIED'
+      };
+      onBillingUpdated?.(claim.surgeryId, {
+        claim_status: resolvedStatus,
+        ...(updated || {})
+      });
+      if (selectedClaim && selectedClaim.id === claim.id) {
+        setSelectedClaim(prev => prev ? {
+          ...prev,
+          claim_status: resolvedStatus,
+          rcmStatus: rcmMap[resolvedStatus] || prev.rcmStatus
+        } : prev);
+      }
+      setSyncNotice(`Claim ${claim.patientControlNumber} synced to status "${resolvedStatus}".`);
+    } catch (err) {
+      const msg = err?.message || 'Unable to update claim status.';
+      const isRls = /row-level security|permission|policy|42501|unauthorized|forbidden/i.test(msg);
+      setSyncError(
+        isRls
+          ? `Supabase RLS blocked claim update for ${claim.patientControlNumber} (${msg}). Sign in as a facility admin or authorized biller.`
+          : `Failed to sync claim ${claim.patientControlNumber}: ${msg}`
+      );
+    } finally {
+      setUpdatingClaimId(null);
+    }
+  };
 
   // Flattened Claim Lines for Tab 2
   const allClaimLines = useMemo(() => {
@@ -159,31 +242,46 @@ export default function ClaimsModelView({
       'Gross Billed ($)',
       'Allowed ($)',
       'Paid ($)',
+      'Insurance Paid ($)',
+      'Insurance Pending ($)',
+      'Patient Paid ($)',
+      'Patient Balance ($)',
+      'Payment Status',
+      'CARC Codes',
+      'Remittance Date',
       'Contractual Write-Off ($)',
-      'Patient Port ($)',
       'Outstanding AR ($)',
       'Clearinghouse Trace ID',
       'Payer ICN'
     ];
 
-    const rows = filteredClaims.map(c => [
-      `"${c.patientControlNumber}"`,
-      `"${c.patientName}"`,
-      c.patientMrn,
-      c.dateOfService,
-      `"${c.procedureName}"`,
-      `"${c.primaryPayerName}"`,
-      c.billingFormat,
-      c.rcmStatus,
-      c.totalGrossCharge,
-      c.totalAllowedAmount,
-      c.totalPaidAmount,
-      c.totalContractualAdjustment,
-      c.totalPatientBalance,
-      c.outstandingArBalance,
-      c.clearinghouseClaimId || 'N/A',
-      c.payerClaimControlNumber || 'N/A'
-    ]);
+    const rows = filteredClaims.map(c => {
+      const meta = getClaimPaymentMeta(c);
+      return [
+        `"${c.patientControlNumber}"`,
+        `"${c.patientName}"`,
+        c.patientMrn,
+        c.dateOfService,
+        `"${c.procedureName}"`,
+        `"${c.primaryPayerName}"`,
+        c.billingFormat,
+        c.rcmStatus,
+        c.totalGrossCharge,
+        c.totalAllowedAmount,
+        c.totalPaidAmount,
+        meta.insurancePaid,
+        meta.insurancePending,
+        meta.patientPaid,
+        meta.patientBalance,
+        meta.paymentStatus,
+        `"${meta.carcCodes || ''}"`,
+        `"${meta.remittanceDate || ''}"`,
+        c.totalContractualAdjustment,
+        c.outstandingArBalance,
+        c.clearinghouseClaimId || 'N/A',
+        c.payerClaimControlNumber || 'N/A'
+      ];
+    });
 
     const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
@@ -208,7 +306,7 @@ export default function ClaimsModelView({
             <h1 className="claims-title">Claims Management & RCM Lifecycle</h1>
             <p className="claims-subtitle">
               {isLiveMode
-                ? `Live Pre-Bill Claim Cohort (${claims.length} cases) • Clearinghouse 835 Feed: Not Connected`
+                ? `Live Claim Cohort (${claims.length} cases) • ${livePayloads?.has835Feed ? '835 / Payment Synced' : 'Pre-Bill Mode (No 835 Feed)'}`
                 : 'UB-04 Institutional & CMS-1500 Adjudication, Clearinghouse Provenance & AR Ledger'}
             </p>
           </div>
@@ -221,6 +319,59 @@ export default function ClaimsModelView({
           </button>
         </div>
       </div>
+
+      {syncError && (
+        <div
+          role="alert"
+          style={{
+            background: 'rgba(244, 63, 94, 0.12)',
+            border: '1px solid rgba(244, 63, 94, 0.4)',
+            color: '#f43f5e',
+            borderRadius: '8px',
+            padding: '10px 14px',
+            marginBottom: '12px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '10px',
+            fontSize: '13px'
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <AlertCircle size={16} />
+            <span>{syncError}</span>
+          </div>
+          <button type="button" onClick={() => setSyncError(null)} style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer' }}>
+            <X size={14} />
+          </button>
+        </div>
+      )}
+
+      {syncNotice && (
+        <div
+          style={{
+            background: 'rgba(16, 185, 129, 0.12)',
+            border: '1px solid rgba(16, 185, 129, 0.35)',
+            color: '#059669',
+            borderRadius: '8px',
+            padding: '10px 14px',
+            marginBottom: '12px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '10px',
+            fontSize: '13px'
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <CheckCircle2 size={16} />
+            <span>{syncNotice}</span>
+          </div>
+          <button type="button" onClick={() => setSyncNotice(null)} style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer' }}>
+            <X size={14} />
+          </button>
+        </div>
+      )}
 
       {/* KPI Cards Banner */}
       <div className="kpi-banner-grid">
@@ -466,16 +617,16 @@ export default function ClaimsModelView({
           <table className="claims-table">
             <thead>
               <tr>
-                <th style={{ width: '150px' }}>Patient Control #</th>
-                <th style={{ width: '180px' }}>Patient & DOS</th>
-                <th style={{ width: '190px' }}>Procedure & Surgeon</th>
-                <th style={{ width: '180px' }}>Payer & Format</th>
-                <th style={{ width: '140px', textAlign: 'center' }}>RCM Status</th>
-                <th style={{ width: '130px', textAlign: 'right' }}>Billed Charge</th>
-                <th style={{ width: '130px', textAlign: 'right' }}>Allowed</th>
-                <th style={{ width: '130px', textAlign: 'right' }}>Paid Amount</th>
-                <th style={{ width: '130px', textAlign: 'right' }}>Outstanding AR</th>
-                <th style={{ width: '100px', textAlign: 'center' }}>Action</th>
+                <th style={{ width: '140px' }}>Patient Control #</th>
+                <th style={{ width: '170px' }}>Patient & DOS</th>
+                <th style={{ width: '180px' }}>Procedure & Surgeon</th>
+                <th style={{ width: '165px' }}>Payer & Format</th>
+                <th style={{ width: '140px', textAlign: 'center' }}>Claim & Pay Status</th>
+                <th style={{ width: '120px', textAlign: 'right' }}>Billed / Allowed</th>
+                <th style={{ width: '135px', textAlign: 'right' }}>Ins Paid / Pending</th>
+                <th style={{ width: '135px', textAlign: 'right' }}>Pt Paid / Balance</th>
+                <th style={{ width: '130px', textAlign: 'center' }}>CARC & Remit Date</th>
+                <th style={{ width: '150px', textAlign: 'center' }}>Action</th>
               </tr>
             </thead>
             <tbody>
@@ -489,11 +640,14 @@ export default function ClaimsModelView({
               ) : (
                 filteredClaims.map(c => {
                   const statusCfg = CLAIM_STATUS_CONFIG[c.rcmStatus] || {};
+                  const meta = getClaimPaymentMeta(c);
+                  const payCfg = PAYMENT_STATUS_BADGE[meta.paymentStatus] || PAYMENT_STATUS_BADGE.PENDING;
+                  const isUpdating = updatingClaimId === c.id;
                   return (
                     <tr key={c.id} className="hover-row" onClick={() => setSelectedClaim(c)}>
                       <td>
                         <div className="font-mono font-semibold text-sky-600">{c.patientControlNumber}</div>
-                        <div className="text-xs text-[var(--text-secondary)] mt-0.5">{c.claimFrequencyType === '1' ? 'Original (1)' : 'Replaced (7)'}</div>
+                        <div className="text-xs text-[var(--text-secondary)] mt-0.5">{c.claimFrequencyType === '1' ? 'Original (1)' : 'Case Claim'}</div>
                       </td>
                       <td>
                         <div className="font-medium text-[var(--text-primary)]">{c.patientName}</div>
@@ -503,7 +657,7 @@ export default function ClaimsModelView({
                         <div className="font-medium text-[var(--text-secondary)] text-truncate" title={c.procedureName}>
                           {c.procedureName}
                         </div>
-                        <div className="text-xs text-[var(--text-secondary)]">{c.surgeonName}</div>
+                        <div className="text-xs text-[var(--text-secondary)]">{c.surgeonName || 'Assigned Surgeon'}</div>
                       </td>
                       <td>
                         <div className="font-medium text-[var(--text-secondary)]">{c.primaryPayerName}</div>
@@ -512,34 +666,77 @@ export default function ClaimsModelView({
                         </div>
                       </td>
                       <td style={{ textAlign: 'center' }}>
-                        <span className={`kpi-badge ${statusCfg.badgeClass || 'badge-slate'}`}>
-                          {statusCfg.label || c.rcmStatus}
-                        </span>
-                      </td>
-                      <td style={{ textAlign: 'right' }} className="font-mono text-[var(--text-primary)] font-semibold">
-                        ${c.totalGrossCharge.toLocaleString('en-US', { minimumFractionDigits: 2 })}
-                      </td>
-                      <td style={{ textAlign: 'right' }} className="font-mono text-[var(--text-secondary)]">
-                        ${c.totalAllowedAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })}
-                      </td>
-                      <td style={{ textAlign: 'right' }} className="font-mono text-emerald-600 font-semibold">
-                        ${c.totalPaidAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px' }}>
+                          <span className={`kpi-badge ${statusCfg.badgeClass || 'badge-slate'}`}>
+                            {statusCfg.label || c.rcmStatus}
+                          </span>
+                          <span className={`kpi-badge ${payCfg.cls}`}>
+                            Pay: {payCfg.label}
+                          </span>
+                        </div>
                       </td>
                       <td style={{ textAlign: 'right' }} className="font-mono">
-                        <span className={c.outstandingArBalance > 0 ? 'text-amber-600 font-bold' : 'text-[var(--text-secondary)]'}>
-                          ${c.outstandingArBalance.toLocaleString('en-US', { minimumFractionDigits: 2 })}
-                        </span>
+                        <div className="text-[var(--text-primary)] font-semibold">
+                          ${Number(c.totalGrossCharge || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                        </div>
+                        <div className="text-xs text-[var(--text-secondary)]">
+                          Allow: ${Number(c.totalAllowedAmount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                        </div>
+                      </td>
+                      <td style={{ textAlign: 'right' }} className="font-mono">
+                        <div className="text-emerald-600 font-semibold">
+                          ${meta.insurancePaid.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                        </div>
+                        <div className={`text-xs ${meta.insurancePending > 0 ? 'text-amber-600 font-semibold' : 'text-[var(--text-secondary)]'}`}>
+                          Pend: ${meta.insurancePending.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                        </div>
+                      </td>
+                      <td style={{ textAlign: 'right' }} className="font-mono">
+                        <div className="text-sky-600 font-semibold">
+                          ${meta.patientPaid.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                        </div>
+                        <div className={`text-xs ${meta.patientBalance > 0 ? 'text-rose-600 font-semibold' : 'text-[var(--text-secondary)]'}`}>
+                          Bal: ${meta.patientBalance.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                        </div>
                       </td>
                       <td style={{ textAlign: 'center' }}>
-                        <button
-                          type="button"
-                          onClick={(e) => { e.stopPropagation(); setSelectedClaim(c); }}
-                          className="claims-inspect-btn"
-                          title="Inspect Claim & Lines"
-                        >
-                          <Eye size={13} style={{ color: '#0284c7' }} />
-                          <span>Inspect</span>
-                        </button>
+                        <div className="font-mono text-xs text-[var(--text-primary)]">
+                          {meta.carcCodes || '—'}
+                        </div>
+                        <div className="text-xs text-[var(--text-secondary)] mt-0.5">
+                          {meta.remittanceDate || 'Awaiting 835'}
+                        </div>
+                      </td>
+                      <td style={{ textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedClaim(c)}
+                            className="claims-inspect-btn"
+                            title="Inspect Claim & Lines"
+                          >
+                            <Eye size={13} style={{ color: '#0284c7' }} />
+                            <span>Inspect</span>
+                          </button>
+                          {isLiveMode && c.surgeryId && (
+                            <select
+                              aria-label={`Update status for ${c.patientControlNumber}`}
+                              className="claims-select"
+                              style={{ fontSize: '11px', padding: '4px 6px', minWidth: '92px' }}
+                              value=""
+                              disabled={isUpdating}
+                              onChange={(e) => {
+                                if (e.target.value) handleClaimStatusUpdate(c, e.target.value);
+                              }}
+                            >
+                              <option value="">{isUpdating ? 'Syncing...' : 'Sync Status...'}</option>
+                              <option value="SUBMITTED">Mark Submitted</option>
+                              <option value="ON_HOLD">Hold Claim</option>
+                              <option value="APPEALED">Mark Appealed</option>
+                              <option value="READY_TO_BILL">Ready to Bill</option>
+                            </select>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -604,24 +801,24 @@ export default function ClaimsModelView({
                       {l.procedureDescription}
                     </td>
                     <td style={{ textAlign: 'right' }} className="font-mono text-[var(--text-primary)] font-semibold">
-                      ${l.grossCharge.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                      ${Number(l.grossCharge ?? l.billedCharge ?? 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
                     </td>
                     <td style={{ textAlign: 'right' }} className="font-mono text-[var(--text-secondary)]">
-                      ${l.allowedAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                      ${Number(l.allowedAmount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
                     </td>
                     <td style={{ textAlign: 'right' }} className="font-mono text-emerald-600 font-semibold">
-                      ${l.paidAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                      ${Number(l.paidAmount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
                     </td>
                     <td style={{ textAlign: 'right' }} className="font-mono text-[var(--text-secondary)]">
-                      ${l.contractualAdjustment.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                      ${Number(l.contractualAdjustment ?? Math.max(0, Number(l.grossCharge ?? l.billedCharge ?? 0) - Number(l.allowedAmount || 0))).toLocaleString('en-US', { minimumFractionDigits: 2 })}
                     </td>
                     <td style={{ textAlign: 'center' }}>
                       <span className={`kpi-badge ${
-                        l.lineRcmStatus === 'ADJUDICATED_PAID' ? 'badge-emerald' :
-                        l.lineRcmStatus === 'ADJUDICATED_DENIED' ? 'badge-rose' :
-                        l.lineRcmStatus === 'SUBMITTED' ? 'badge-sky' : 'badge-slate'
+                        (l.lineRcmStatus || l.claimStatus) === 'ADJUDICATED_PAID' || l.claimStatus === 'PAID' ? 'badge-emerald' :
+                        (l.lineRcmStatus || l.claimStatus) === 'ADJUDICATED_DENIED' || l.claimStatus === 'DENIED' ? 'badge-rose' :
+                        (l.lineRcmStatus || l.claimStatus) === 'SUBMITTED' ? 'badge-sky' : 'badge-slate'
                       }`}>
-                        {l.lineRcmStatus}
+                        {l.lineRcmStatus || l.claimStatus || 'PENDING'}
                       </span>
                     </td>
                   </tr>
@@ -744,65 +941,128 @@ export default function ClaimsModelView({
             </div>
 
             <div className="modal-body">
-              {/* Claim Overview Metadata Grid */}
-              <div className="claim-meta-grid">
-                <div className="meta-item">
-                  <span className="meta-label">Primary Payer</span>
-                  <span className="meta-val font-semibold text-[var(--text-primary)]">{selectedClaim.primaryPayerName}</span>
-                </div>
-                <div className="meta-item">
-                  <span className="meta-label">Billing Format</span>
-                  <span className="meta-val font-mono text-sky-600">
-                    {selectedClaim.billingFormat === BILLING_FORMATS.UB04_INSTITUTIONAL ? 'UB-04 (837I Facility)' : 'CMS-1500 (837P)'}
-                  </span>
-                </div>
-                <div className="meta-item">
-                  <span className="meta-label">RCM Status</span>
-                  <span className={`kpi-badge ${CLAIM_STATUS_CONFIG[selectedClaim.rcmStatus]?.badgeClass || 'badge-slate'}`}>
-                    {CLAIM_STATUS_CONFIG[selectedClaim.rcmStatus]?.label || selectedClaim.rcmStatus}
-                  </span>
-                </div>
-                <div className="meta-item">
-                  <span className="meta-label">Clearinghouse Trace</span>
-                  <span className="meta-val font-mono text-[var(--text-secondary)]">{selectedClaim.clearinghouseClaimId || 'Unassigned'}</span>
-                </div>
-                <div className="meta-item">
-                  <span className="meta-label">Payer ICN / DCN</span>
-                  <span className="meta-val font-mono text-[var(--text-secondary)]">{selectedClaim.payerClaimControlNumber || 'Pending'}</span>
-                </div>
-                <div className="meta-item">
-                  <span className="meta-label">Batch Identifier</span>
-                  <span className="meta-val font-mono text-[var(--text-secondary)]">{selectedClaim.transmissionBatchId || 'None'}</span>
-                </div>
-              </div>
+              {(() => {
+                const modalMeta = getClaimPaymentMeta(selectedClaim);
+                const payBadge = PAYMENT_STATUS_BADGE[modalMeta.paymentStatus] || PAYMENT_STATUS_BADGE.PENDING;
+                const isUpdating = updatingClaimId === selectedClaim.id;
+                return (
+                  <>
+                    {/* Claim Overview Metadata Grid */}
+                    <div className="claim-meta-grid">
+                      <div className="meta-item">
+                        <span className="meta-label">Primary Payer</span>
+                        <span className="meta-val font-semibold text-[var(--text-primary)]">{selectedClaim.primaryPayerName}</span>
+                      </div>
+                      <div className="meta-item">
+                        <span className="meta-label">Billing Format</span>
+                        <span className="meta-val font-mono text-sky-600">
+                          {selectedClaim.billingFormat === BILLING_FORMATS.UB04_INSTITUTIONAL ? 'UB-04 (837I Facility)' : 'CMS-1500 (837P)'}
+                        </span>
+                      </div>
+                      <div className="meta-item">
+                        <span className="meta-label">RCM Status</span>
+                        <span className={`kpi-badge ${CLAIM_STATUS_CONFIG[selectedClaim.rcmStatus]?.badgeClass || 'badge-slate'}`}>
+                          {CLAIM_STATUS_CONFIG[selectedClaim.rcmStatus]?.label || selectedClaim.rcmStatus}
+                        </span>
+                      </div>
+                      <div className="meta-item">
+                        <span className="meta-label">Payment Status</span>
+                        <span className={`kpi-badge ${payBadge.cls}`}>{payBadge.label}</span>
+                      </div>
+                      <div className="meta-item">
+                        <span className="meta-label">Remittance Date</span>
+                        <span className="meta-val font-mono text-[var(--text-secondary)]">{modalMeta.remittanceDate || 'Awaiting 835'}</span>
+                      </div>
+                      <div className="meta-item">
+                        <span className="meta-label">CARC Codes</span>
+                        <span className="meta-val font-mono text-[var(--text-secondary)]">{modalMeta.carcCodes || 'None Recorded'}</span>
+                      </div>
+                      <div className="meta-item">
+                        <span className="meta-label">Clearinghouse Trace</span>
+                        <span className="meta-val font-mono text-[var(--text-secondary)]">{selectedClaim.clearinghouseClaimId || 'Unassigned'}</span>
+                      </div>
+                      <div className="meta-item">
+                        <span className="meta-label">Payer ICN / DCN</span>
+                        <span className="meta-val font-mono text-[var(--text-secondary)]">{selectedClaim.payerClaimControlNumber || 'Pending'}</span>
+                      </div>
+                    </div>
 
-              {/* Financial Balance Summary Ribbon */}
-              <div className="claim-financial-strip">
-                <div className="fin-box">
-                  <span className="fin-lbl">Gross Billed</span>
-                  <span className="fin-num font-mono text-[var(--text-primary)]">${selectedClaim.totalGrossCharge.toFixed(2)}</span>
-                </div>
-                <div className="fin-box">
-                  <span className="fin-lbl">Allowed</span>
-                  <span className="fin-num font-mono text-[var(--text-secondary)]">${selectedClaim.totalAllowedAmount.toFixed(2)}</span>
-                </div>
-                <div className="fin-box">
-                  <span className="fin-lbl">Paid Amount</span>
-                  <span className="fin-num font-mono text-emerald-600 font-bold">${selectedClaim.totalPaidAmount.toFixed(2)}</span>
-                </div>
-                <div className="fin-box">
-                  <span className="fin-lbl">Contractual Adj</span>
-                  <span className="fin-num font-mono text-[var(--text-secondary)]">${selectedClaim.totalContractualAdjustment.toFixed(2)}</span>
-                </div>
-                <div className="fin-box">
-                  <span className="fin-lbl">Patient Due</span>
-                  <span className="fin-num font-mono text-amber-600">${selectedClaim.totalPatientBalance.toFixed(2)}</span>
-                </div>
-                <div className="fin-box highlight-fin">
-                  <span className="fin-lbl">Outstanding AR</span>
-                  <span className="fin-num font-mono text-amber-600 font-bold">${selectedClaim.outstandingArBalance.toFixed(2)}</span>
-                </div>
-              </div>
+                    {/* Financial Balance Summary Ribbon */}
+                    <div className="claim-financial-strip">
+                      <div className="fin-box">
+                        <span className="fin-lbl">Gross Billed</span>
+                        <span className="fin-num font-mono text-[var(--text-primary)]">${Number(selectedClaim.totalGrossCharge || 0).toFixed(2)}</span>
+                      </div>
+                      <div className="fin-box">
+                        <span className="fin-lbl">Allowed</span>
+                        <span className="fin-num font-mono text-[var(--text-secondary)]">${Number(selectedClaim.totalAllowedAmount || 0).toFixed(2)}</span>
+                      </div>
+                      <div className="fin-box">
+                        <span className="fin-lbl">Insurance Paid</span>
+                        <span className="fin-num font-mono text-emerald-600 font-bold">${modalMeta.insurancePaid.toFixed(2)}</span>
+                      </div>
+                      <div className="fin-box">
+                        <span className="fin-lbl">Insurance Pending</span>
+                        <span className="fin-num font-mono text-amber-600">${modalMeta.insurancePending.toFixed(2)}</span>
+                      </div>
+                      <div className="fin-box">
+                        <span className="fin-lbl">Patient Paid</span>
+                        <span className="fin-num font-mono text-sky-600">${modalMeta.patientPaid.toFixed(2)}</span>
+                      </div>
+                      <div className="fin-box">
+                        <span className="fin-lbl">Patient Balance</span>
+                        <span className="fin-num font-mono text-rose-600">${modalMeta.patientBalance.toFixed(2)}</span>
+                      </div>
+                      <div className="fin-box">
+                        <span className="fin-lbl">Contractual Adj</span>
+                        <span className="fin-num font-mono text-[var(--text-secondary)]">${Number(selectedClaim.totalContractualAdjustment || 0).toFixed(2)}</span>
+                      </div>
+                      <div className="fin-box highlight-fin">
+                        <span className="fin-lbl">Outstanding AR</span>
+                        <span className="fin-num font-mono text-amber-600 font-bold">${Number(selectedClaim.outstandingArBalance || 0).toFixed(2)}</span>
+                      </div>
+                    </div>
+
+                    {isLiveMode && selectedClaim.surgeryId && (
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', marginTop: '12px', padding: '10px 12px', borderRadius: '8px', border: '1px solid var(--border-card)', background: 'var(--bg-main)' }}>
+                        <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginRight: '4px' }}>
+                          Claim Workflow Actions:
+                        </span>
+                        <button
+                          type="button"
+                          disabled={isUpdating}
+                          onClick={() => handleClaimStatusUpdate(selectedClaim, 'SUBMITTED')}
+                          className="action-btn export-btn"
+                          style={{ padding: '5px 10px', fontSize: '12px' }}
+                        >
+                          <Send size={12} />
+                          <span>Mark Submitted</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isUpdating}
+                          onClick={() => handleClaimStatusUpdate(selectedClaim, 'ON_HOLD')}
+                          className="action-btn modal-btn"
+                          style={{ padding: '5px 10px', fontSize: '12px' }}
+                        >
+                          <ShieldAlert size={12} />
+                          <span>Hold</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isUpdating}
+                          onClick={() => handleClaimStatusUpdate(selectedClaim, 'APPEALED')}
+                          className="action-btn modal-btn"
+                          style={{ padding: '5px 10px', fontSize: '12px' }}
+                        >
+                          <RefreshCw size={12} />
+                          <span>Mark Appealed</span>
+                        </button>
+                      </div>
+                    )}
+                  </>
+                );
+              })()}
 
               {/* Itemized Claim Service Lines */}
               <h4 className="section-title mt-4 mb-2">Itemized Claim Lines ({selectedClaim.lines.length})</h4>
@@ -830,12 +1090,12 @@ export default function ClaimsModelView({
                         <td className="font-mono font-bold text-[var(--text-primary)]">{l.cptCode}</td>
                         <td className="font-mono text-xs">{l.modifiers?.join(',') || '—'}</td>
                         <td className="text-[var(--text-secondary)] text-xs">{l.procedureDescription}</td>
-                        <td style={{ textAlign: 'right' }} className="font-mono text-[var(--text-primary)]">${l.grossCharge.toFixed(2)}</td>
-                        <td style={{ textAlign: 'right' }} className="font-mono text-[var(--text-secondary)]">${l.allowedAmount.toFixed(2)}</td>
-                        <td style={{ textAlign: 'right' }} className="font-mono text-emerald-600 font-semibold">${l.paidAmount.toFixed(2)}</td>
-                        <td style={{ textAlign: 'right' }} className="font-mono text-amber-600">${l.patientCoinsurance.toFixed(2)}</td>
+                        <td style={{ textAlign: 'right' }} className="font-mono text-[var(--text-primary)]">${Number(l.grossCharge ?? l.billedCharge ?? 0).toFixed(2)}</td>
+                        <td style={{ textAlign: 'right' }} className="font-mono text-[var(--text-secondary)]">${Number(l.allowedAmount || 0).toFixed(2)}</td>
+                        <td style={{ textAlign: 'right' }} className="font-mono text-emerald-600 font-semibold">${Number(l.paidAmount || 0).toFixed(2)}</td>
+                        <td style={{ textAlign: 'right' }} className="font-mono text-amber-600">${Number(l.patientCoinsurance || 0).toFixed(2)}</td>
                         <td style={{ textAlign: 'center' }}>
-                          <span className="kpi-badge badge-sky text-2xs">{l.lineRcmStatus}</span>
+                          <span className="kpi-badge badge-sky text-2xs">{l.lineRcmStatus || selectedClaim.rcmStatus}</span>
                         </td>
                       </tr>
                     ))}

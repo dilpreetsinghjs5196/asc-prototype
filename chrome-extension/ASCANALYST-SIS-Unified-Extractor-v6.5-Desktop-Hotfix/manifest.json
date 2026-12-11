@@ -1,0 +1,26 @@
+{
+  "manifest_version": 3,
+  "name": "ASCANALYST SIS Unified Connector",
+  "version": "6.5.0",
+  "description": "Case ledger, schedule, Excel and tracker automation with controlled staging",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage",
+    "alarms",
+    "tabs"
+  ],
+  "optional_host_permissions": [
+    "https://*.supabase.co/*"
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "ASCANALYST SIS Unified Connector"
+  },
+  "background": {
+    "service_worker": "unified-worker.js"
+  },
+  "host_permissions": [
+    "https://*.siscomplete.cloud/*"
+  ]
+}

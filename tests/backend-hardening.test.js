@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { hasToolPermission } from '../src/services/aiAnalystService.js';
 import { extractFacilitySnapshot } from '../src/services/moduleAnalysis/analysisHelpers.js';
+import { isMissingColumnError, isMissingRelationError } from '../src/lib/supabase.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -56,5 +57,52 @@ describe('Non-Destructive Backend Hardening & Data Truth Fixes', () => {
     assert.match(supaSrc, /function sanitizePostgrestSearch\(value\)/);
     assert.equal(supaSrc.includes('.insert([updates])'), false, 'updateSettings must not insert uncleaned updates');
     assert.match(supaSrc, /const deidentifiedDoc = deidentifyTextForAI\(docText\)/);
+  });
+
+  it('isMissingColumnError and isMissingRelationError classify Postgres and PostgREST schema errors without conflating them', () => {
+    // Missing column cases (42703, PGRST204, message signatures)
+    assert.equal(isMissingColumnError({ code: '42703', message: 'column "insurance_paid" does not exist' }), true);
+    assert.equal(isMissingColumnError({ code: 'PGRST204', message: "Could not find the 'claim_status' column of 'surgeries' in the schema cache" }), true);
+    assert.equal(isMissingColumnError({ message: 'column surgeries.remittance_date does not exist' }), true);
+    assert.equal(isMissingColumnError({ code: '42P01', message: 'relation "public.rcm_payment_batches" does not exist' }), false);
+    assert.equal(isMissingColumnError({ code: '42501', message: 'new row violates row-level security policy' }), false);
+    assert.equal(isMissingColumnError(null), false);
+
+    // Missing relation cases (42P01, PGRST205, must return false on column errors)
+    assert.equal(isMissingRelationError({ code: '42P01', message: 'relation "public.rcm_payment_batches" does not exist' }), true);
+    assert.equal(isMissingRelationError({ code: 'PGRST205', message: "Could not find the table 'public.edi_835_remittance_batches' in the schema cache" }), true);
+    assert.equal(isMissingRelationError({ code: '42703', message: 'column "insurance_paid" does not exist' }), false);
+    assert.equal(isMissingRelationError({ code: 'PGRST204', message: "Could not find the 'claim_status' column of 'surgeries' in the schema cache" }), false);
+    assert.equal(isMissingRelationError({ message: "Could not find the 'patient_balance' column in the schema cache" }), false);
+    assert.equal(isMissingRelationError(null), false);
+  });
+
+  it('supabase.js exposes RCM sync methods, 42703 column fallback retry, 42501 RLS wrapping, and 42P01/PGRST205 safe fallbacks', () => {
+    const supaSrc = fs.readFileSync(path.join(ROOT, 'src', 'lib', 'supabase.js'), 'utf8');
+
+    // Required Migration 174 & RCM persistence methods
+    assert.match(supaSrc, /async updateSurgeryBillingAndPayment\(surgeryId, billingPatch = \{\}\)/);
+    assert.match(supaSrc, /async postRcmPaymentTransaction\(tx = \{\}\)/);
+    assert.match(supaSrc, /async upsertRcmPatientBalance\(balance = \{\}\)/);
+    assert.match(supaSrc, /async importEdi835Batch\(batchPayload = \{\}\)/);
+
+    // 42703 / PGRST204 column fallback retry engine
+    assert.match(supaSrc, /async function executeWriteWithColumnFallback\(tableName, initialPayload, writeFn, fallbackColumns = MIGRATION_174_BILLING_COLUMNS\)/);
+    assert.match(supaSrc, /if \(!isMissingColumnError\(result\.error\)\) return result;/);
+    assert.match(supaSrc, /delete currentPayload\[missingCol\]/);
+    assert.match(supaSrc, /presentFallbackCols\.forEach\(\(col\) => delete currentPayload\[col\]\)/);
+
+    // 42501 RLS administrator error wrapping
+    assert.match(supaSrc, /function isRlsPermissionError\(error\)/);
+    assert.match(supaSrc, /code === '42501'/);
+    assert.match(supaSrc, /function wrapSurgeryRlsError\(error\)/);
+    assert.match(supaSrc, /requires an administrator role \(super_admin, org_admin, or facility_admin\)/);
+    assert.match(supaSrc, /if \(isRlsPermissionError\(error\)\) throw wrapSurgeryRlsError\(error\)/);
+
+    // 42P01 / PGRST205 missing relation safe fallbacks
+    assert.match(supaSrc, /error\.code === '42P01' \|\| error\.code === 'PGRST205'/);
+    assert.match(supaSrc, /if \(isMissingTableError\(result\.error\)\)[\s\S]*?return \{ data: null, error: null, missingTable: true \}/);
+    assert.match(supaSrc, /if \(missingTable\) return null;/);
+    assert.match(supaSrc, /if \(isMissingTableError\(error\)\)[\s\S]*?return \[\];/);
   });
 });

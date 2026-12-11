@@ -1,18 +1,14 @@
 import React, { useState, useMemo } from 'react';
 import {
-  FileText,
   DollarSign,
   TrendingUp,
   AlertCircle,
   CheckCircle2,
-  Filter,
   Plus,
   RotateCcw,
   ShieldCheck,
   Calendar,
-  Layers,
   ArrowDownRight,
-  ArrowUpRight,
   Hash,
   X,
   Scale
@@ -25,10 +21,12 @@ import {
   ENTRY_TYPE_CONFIG
 } from '../lib/caseFinancialLedgerService.js';
 import { buildLiveCaseLedgerAndMargins } from '../services/liveCaseLogAnalyticsService.js';
+import TermTooltip from './TermTooltip.jsx';
 import './CaseFinancialLedgerView.css';
 
 const EMPTY_LEDGER_SUMMARY = {
   totalBilledCharges: 0,
+  contractualWriteOff: 0,
   expectedContractAllowable: 0,
   totalNetCollections: 0,
   totalDirectCaseCosts: 0,
@@ -37,7 +35,55 @@ const EMPTY_LEDGER_SUMMARY = {
   expectedMarginPct: 0,
   expectedMarginPerOrMinute: 0,
   patientAndPayerOutstandingAr: 0,
+  insurancePaid: 0,
+  insurancePending: 0,
+  patientPaid: 0,
+  patientBalance: 0,
+  claimStatus: 'SCHEDULED',
+  paymentStatus: 'UNPAID',
+  carcCodes: [],
+  remittanceDate: null,
   completenessStatus: 'MISSING_DATA'
+};
+
+const getCaseStatusPillStyle = (status) => {
+  const s = String(status || '').toUpperCase();
+  if (s === 'PAID' || s === 'CLOSED' || s === 'CLOSED_BALANCED') {
+    return { background: 'rgba(16, 185, 129, 0.14)', color: '#047857', border: '1px solid rgba(16, 185, 129, 0.35)' };
+  }
+  if (s === 'PARTIAL' || s === 'PARTIALLY_PAID' || s === 'SUBMITTED' || s === 'BILLED') {
+    return { background: 'rgba(2, 132, 199, 0.12)', color: '#0369a1', border: '1px solid rgba(2, 132, 199, 0.3)' };
+  }
+  if (s === 'DENIED') {
+    return { background: 'rgba(225, 29, 72, 0.12)', color: '#be123c', border: '1px solid rgba(225, 29, 72, 0.3)' };
+  }
+  if (s === 'PENDING_INSURANCE' || s === 'PENDING_PATIENT' || s === 'IN_ADJUDICATION' || s === 'READY_TO_BILL' || s === 'ON_HOLD' || s === 'APPEALED') {
+    return { background: 'rgba(217, 119, 6, 0.12)', color: '#b45309', border: '1px solid rgba(217, 119, 6, 0.3)' };
+  }
+  return { background: 'rgba(100, 116, 139, 0.12)', color: '#475569', border: '1px solid rgba(100, 116, 139, 0.3)' };
+};
+
+const resolvePendingArForCase = (c) => {
+  if (!c) return 0;
+  if (c.pendingArBalance !== undefined && c.pendingArBalance !== null) {
+    return Math.max(0, Number(Number(c.pendingArBalance).toFixed(2)));
+  }
+  const hasSplitBalances =
+    c.insurancePendingBalance !== undefined ||
+    c.insurancePending !== undefined ||
+    c.totalPatientBalance !== undefined ||
+    c.patientBalance !== undefined;
+  if (hasSplitBalances) {
+    const insPend = Number(c.insurancePendingBalance ?? c.insurancePending ?? 0);
+    const patBal = Number(c.totalPatientBalance ?? c.patientBalance ?? 0);
+    return Math.max(0, Number((insPend + patBal).toFixed(2)));
+  }
+  return Math.max(
+    0,
+    Number(
+      ((c.expectedContractAllowable || c.expectedReimbursement || 0) - (c.totalNetCollections || 0)).toFixed(2)
+    )
+  );
 };
 
 export default function CaseFinancialLedgerView({ surgeries, cptCodes = [], activeFacility = null }) {
@@ -76,13 +122,14 @@ export default function CaseFinancialLedgerView({ surgeries, cptCodes = [], acti
 
   const entries = useMemo(() => {
     if (!currentCase) return [];
+    const pendingAr = resolvePendingArForCase(currentCase);
     const baseEntries = (liveLedger?.ledgerEntries || [])
       .filter(e => String(e.surgery_id) === String(currentCase.id))
       .map(e => ({
         ...e,
         label: ENTRY_TYPE_CONFIG[e.entry_type]?.label || e.entry_type,
         audit_hash: e.audit_hash || `${String(e.id || 'LIVE')}-${e.entry_number}`,
-        running_patient_ar_balance: Math.max(0, (currentCase.grossBilledCharges || 0) - (currentCase.totalNetCollections || 0)),
+        running_patient_ar_balance: pendingAr,
         status: reversedIds.has(e.id) ? LEDGER_STATUSES.REVERSED : e.status
       }));
     const extras = manualEntriesByCase[String(currentCase.id)] || [];
@@ -93,17 +140,40 @@ export default function CaseFinancialLedgerView({ surgeries, cptCodes = [], acti
     if (!currentCase) return EMPTY_LEDGER_SUMMARY;
     const matchedSurg = (surgeries || []).find(s => String(s.id) === String(currentCase.id));
     const orMins = Math.max(1, Number(matchedSurg?.actual_duration_minutes || matchedSurg?.duration_minutes || 60));
-    const netAr = Math.max(0, Number((currentCase.grossBilledCharges || 0) - (currentCase.totalNetCollections || 0)));
+    const netAr = resolvePendingArForCase(currentCase);
+    const contractualWriteOff = Number(
+      (
+        currentCase.contractualAdjustments ??
+        currentCase.writeOff ??
+        Math.max(0, (currentCase.grossBilledCharges || 0) - (currentCase.expectedContractAllowable || 0))
+      ).toFixed(2)
+    );
+    const carcCodes = Array.isArray(currentCase.carcCodes)
+      ? currentCase.carcCodes
+      : (typeof currentCase.carcCodes === 'string' && currentCase.carcCodes.trim()
+        ? currentCase.carcCodes.split(/[,;\s/|]+/).map(code => code.trim()).filter(Boolean)
+        : []);
     return {
       totalBilledCharges: currentCase.grossBilledCharges || 0,
+      contractualWriteOff,
       expectedContractAllowable: currentCase.expectedContractAllowable || 0,
-      totalNetCollections: currentCase.totalNetCollections || 0,
+      totalNetCollections: currentCase.actualCollectedAmount !== undefined && currentCase.actualCollectedAmount !== null
+        ? Number(currentCase.actualCollectedAmount)
+        : (currentCase.totalNetCollections || 0),
       totalDirectCaseCosts: currentCase.totalDirectCaseCosts || 0,
       expectedContributionMargin: currentCase.expectedContributionMargin || 0,
       actualContributionMargin: currentCase.actualContributionMargin || 0,
       expectedMarginPct: currentCase.marginPct || 0,
       expectedMarginPerOrMinute: Number(((currentCase.expectedContributionMargin || 0) / orMins).toFixed(2)),
       patientAndPayerOutstandingAr: netAr,
+      insurancePaid: Number(currentCase.insurancePaid ?? 0),
+      insurancePending: Number(currentCase.insurancePendingBalance ?? currentCase.insurancePending ?? 0),
+      patientPaid: Number(currentCase.patientPaid ?? 0),
+      patientBalance: Number(currentCase.totalPatientBalance ?? currentCase.patientBalance ?? 0),
+      claimStatus: currentCase.claimStatus || 'SCHEDULED',
+      paymentStatus: currentCase.paymentStatus || 'UNPAID',
+      carcCodes,
+      remittanceDate: currentCase.remittanceDate || null,
       completenessStatus: currentCase.completenessStatus || 'PARTIALLY_COMPLETE'
     };
   }, [currentCase, surgeries]);
@@ -266,6 +336,63 @@ export default function CaseFinancialLedgerView({ surgeries, cptCodes = [], acti
           <span className="meta-label">Surgeon / Facility</span>
           <span className="meta-val">{currentCase.surgeon} • {currentCase.facility}</span>
         </div>
+        <div className="meta-col">
+          <span className="meta-label">
+            <TermTooltip
+              term="Claim & Payment Status"
+              definition="Claim Lifecycle Status (e.g. READY_TO_BILL, SUBMITTED, PAID, DENIED) and Payment Settlement Status (PAID, PARTIAL, PENDING_INSURANCE, PENDING_PATIENT) from live SIS/835 sync."
+            >
+              Claim / Payment Status
+            </TermTooltip>
+          </span>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '2px' }}>
+            <span
+              style={{
+                ...getCaseStatusPillStyle(summary.claimStatus),
+                padding: '3px 9px',
+                borderRadius: '999px',
+                fontSize: '11px',
+                fontWeight: 700
+              }}
+            >
+              Claim: {String(summary.claimStatus).replace(/_/g, ' ')}
+            </span>
+            <span
+              style={{
+                ...getCaseStatusPillStyle(summary.paymentStatus),
+                padding: '3px 9px',
+                borderRadius: '999px',
+                fontSize: '11px',
+                fontWeight: 700
+              }}
+            >
+              Pay: {String(summary.paymentStatus).replace(/_/g, ' ')}
+            </span>
+          </div>
+        </div>
+        <div className="meta-col">
+          <span className="meta-label">
+            <TermTooltip
+              term="Remittance & CARC Codes"
+              definition="ERA 835 Remittance Date and Claim Adjustment Reason Codes (CARC) explaining payer write-offs, deductibles, or denials."
+            >
+              Remittance / CARC Codes
+            </TermTooltip>
+          </span>
+          <span className="meta-val" style={{ fontSize: '12.5px' }}>
+            {summary.remittanceDate ? (
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                <Calendar size={12} className="text-sky" /> {summary.remittanceDate}
+              </span>
+            ) : (
+              <span className="meta-sub">Remit: Pending</span>
+            )}
+            {' • '}
+            <span style={{ color: summary.carcCodes.length > 0 ? '#b45309' : 'var(--text-secondary)' }}>
+              {summary.carcCodes.length > 0 ? `CARC: ${summary.carcCodes.join(', ')}` : 'CARC: None'}
+            </span>
+          </span>
+        </div>
         <div className="meta-col meta-col-right">
           <span className="meta-label">Completeness Status</span>
           <span className={`completeness-badge badge-${summary.completenessStatus.toLowerCase()}`}>
@@ -294,34 +421,88 @@ export default function CaseFinancialLedgerView({ surgeries, cptCodes = [], acti
       <div className="ledger-kpi-grid">
         <div className="kpi-card card-charges">
           <div className="kpi-top">
-            <span className="kpi-title">Gross Billed Charges</span>
+            <span className="kpi-title">
+              <TermTooltip
+                term="Gross Billed Charges"
+                definition="Total chargemaster list price billed on the claim before contractual write-offs."
+              >
+                Gross Billed Charges
+              </TermTooltip>
+            </span>
             <DollarSign size={18} className="kpi-icon" />
           </div>
           <div className="kpi-value">{caseFinancialLedgerService.formatCurrency(summary.totalBilledCharges)}</div>
-          <div className="kpi-caption">Total list prices billed on claims</div>
+          <div className="kpi-caption">
+            Charge Write-off: <strong>{caseFinancialLedgerService.formatCurrency(summary.contractualWriteOff)}</strong>
+          </div>
         </div>
 
         <div className="kpi-card card-allowable">
           <div className="kpi-top">
-            <span className="kpi-title">Contract Total Allowable</span>
+            <span className="kpi-title">
+              <TermTooltip
+                term="Contract Total Allowable"
+                definition="Expected net reimbursement after contractual write-off (Gross Charge minus Contractual Write-off)."
+              >
+                Contract Total Allowable
+              </TermTooltip>
+            </span>
             <ShieldCheck size={18} className="kpi-icon text-sky" />
           </div>
           <div className="kpi-value text-sky">{caseFinancialLedgerService.formatCurrency(summary.expectedContractAllowable)}</div>
-          <div className="kpi-caption">Phase 68 adjudicated baseline</div>
+          <div className="kpi-caption">Adjudicated baseline (after {caseFinancialLedgerService.formatCurrency(summary.contractualWriteOff)} write-off)</div>
         </div>
 
         <div className="kpi-card card-collections">
           <div className="kpi-top">
-            <span className="kpi-title">Total Net Collections</span>
+            <span className="kpi-title">
+              <TermTooltip
+                term="Total Net Collections"
+                definition="Actual cash collected across primary/secondary insurance payments and patient payments."
+              >
+                Total Net Collections
+              </TermTooltip>
+            </span>
             <CheckCircle2 size={18} className="kpi-icon text-emerald" />
           </div>
           <div className="kpi-value text-emerald">{caseFinancialLedgerService.formatCurrency(summary.totalNetCollections)}</div>
-          <div className="kpi-caption">Payer + Patient cash realized</div>
+          <div className="kpi-caption">
+            Ins Paid: <strong>{caseFinancialLedgerService.formatCurrency(summary.insurancePaid)}</strong> • Pat Paid: <strong>{caseFinancialLedgerService.formatCurrency(summary.patientPaid)}</strong>
+            {summary.totalNetCollections === 0 && summary.expectedContractAllowable > 0 && (
+              <span> (Uncollected / Pre-Remit)</span>
+            )}
+          </div>
+        </div>
+
+        <div className="kpi-card">
+          <div className="kpi-top">
+            <span className="kpi-title">
+              <TermTooltip
+                term="Pending AR Balance"
+                definition="Unpaid open receivable balance across insurance pending and patient balance — distinct from contractual charge write-off."
+                formula="Insurance Pending + Patient Balance (or Expected Allowable - Net Collections)"
+              >
+                Pending AR Balance
+              </TermTooltip>
+            </span>
+            <AlertCircle size={18} className="kpi-icon text-amber" />
+          </div>
+          <div className="kpi-value text-amber">{caseFinancialLedgerService.formatCurrency(summary.patientAndPayerOutstandingAr)}</div>
+          <div className="kpi-caption">
+            Ins Pending: <strong>{caseFinancialLedgerService.formatCurrency(summary.insurancePending)}</strong> • Pat Bal: <strong>{caseFinancialLedgerService.formatCurrency(summary.patientBalance)}</strong>
+          </div>
         </div>
 
         <div className="kpi-card card-costs">
           <div className="kpi-top">
-            <span className="kpi-title">Total Direct Case Costs</span>
+            <span className="kpi-title">
+              <TermTooltip
+                term="Total Direct Case Costs"
+                definition="Direct variable case expenses including implants, supplies, medications, trays, and clinical labor."
+              >
+                Total Direct Case Costs
+              </TermTooltip>
+            </span>
             <ArrowDownRight size={18} className="kpi-icon text-amber" />
           </div>
           <div className="kpi-value text-amber">{caseFinancialLedgerService.formatCurrency(summary.totalDirectCaseCosts)}</div>
@@ -330,7 +511,14 @@ export default function CaseFinancialLedgerView({ surgeries, cptCodes = [], acti
 
         <div className={`kpi-card ${summary.expectedContributionMargin >= 0 ? 'card-margin-pos' : 'card-margin-neg'}`}>
           <div className="kpi-top">
-            <span className="kpi-title">Expected Contribution Margin</span>
+            <span className="kpi-title">
+              <TermTooltip
+                term="Expected Contribution Margin"
+                definition="Expected Contract Allowable minus Total Direct Case Costs."
+              >
+                Expected Contribution Margin
+              </TermTooltip>
+            </span>
             <TrendingUp size={18} className="kpi-icon" />
           </div>
           <div className="kpi-value">
