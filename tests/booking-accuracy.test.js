@@ -266,7 +266,7 @@ describe('Phase A6 — Booking Accuracy & Duration Calibration Engine Test Suite
       assert.ok(appJsx.includes("'booking_accuracy'"));
 
       // View rendering
-      assert.ok(appJsx.includes('<BookingAccuracyView />'));
+      assert.ok(appJsx.includes('<BookingAccuracyView'));
     });
   });
 });

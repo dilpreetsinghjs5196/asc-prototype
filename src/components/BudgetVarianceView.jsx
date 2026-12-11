@@ -42,6 +42,8 @@ import {
   saveVarianceExplanation,
   isExpenseOrCostCategory
 } from '../services/budgetVarianceService.js';
+import { buildLiveManagementPnlAndCash } from '../services/liveCaseLogAnalyticsService.js';
+import { loadFacilityOpexConfig, FacilityBaselineInputsBar } from '../utils/facilityOpexConfig.js';
 
 import './BudgetVarianceView.css';
 
@@ -69,14 +71,21 @@ const BVA_SECTION_CONFIG = [
   }
 ];
 
-export default function BudgetVarianceView({ activeFacility }) {
+export default function BudgetVarianceView({
+  surgeries,
+  surgeons = [],
+  operatingRooms = [],
+  activeFacility = null
+}) {
   const rawFacId = activeFacility?.id || (typeof activeFacility === 'string' ? activeFacility : null) || 'fac-naples-01';
   const facilityId = (rawFacId === '00000000-0000-0000-0000-000000000002') ? 'fac-naples-01' : rawFacId;
   const facilityName = activeFacility?.name || 'Naples Surgery Center';
+  const isLiveMode = Array.isArray(surgeries);
+  const [opexConfig, setOpexConfig] = useState(() => loadFacilityOpexConfig(facilityId));
 
   // State
   const [selectedBudgetCode, setSelectedBudgetCode] = useState('FY2026_ORIGINAL');
-  const [selectedPeriodCode, setSelectedPeriodCode] = useState('2026-M10');
+  const [selectedPeriodCode, setSelectedPeriodCode] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
   const [severityFilter, setSeverityFilter] = useState('ALL');
   const [polarityFilter, setPolarityFilter] = useState('ALL');
@@ -88,26 +97,64 @@ export default function BudgetVarianceView({ activeFacility }) {
   const [drawerExplanation, setDrawerExplanation] = useState('');
   const [drawerActionPlan, setDrawerActionPlan] = useState('');
   const [feedbackToast, setFeedbackToast] = useState(null);
+  const [frozenLiveBudget, setFrozenLiveBudget] = useState(false);
 
-  // Budgets & Telemetry
-  const availableBudgets = useMemo(() => getFacilityBudgets(facilityId), [facilityId]);
-  
+  const liveBundle = useMemo(() => {
+    if (!isLiveMode) return null;
+    return buildLiveManagementPnlAndCash(surgeries, surgeons, operatingRooms, opexConfig, activeFacility);
+  }, [isLiveMode, surgeries, surgeons, operatingRooms, opexConfig, activeFacility]);
+
+  const livePeriods = useMemo(() => liveBundle?.budgetVariances || [], [liveBundle]);
+  const activeLivePeriod = useMemo(() => {
+    if (livePeriods.length === 0) return null;
+    return livePeriods.find(p => p.periodCode === selectedPeriodCode) || livePeriods[0];
+  }, [livePeriods, selectedPeriodCode]);
+
+  const availableBudgets = useMemo(() => {
+    if (isLiveMode) {
+      return [{ id: 'live-budget-baseline', budgetCode: 'FACILITY_BASELINE', budgetName: 'Facility Baseline Inputs Budget', isApproved: frozenLiveBudget, status: frozenLiveBudget ? 'APPROVED_ACTIVE' : 'LIVE_DRAFT' }];
+    }
+    return getFacilityBudgets(facilityId);
+  }, [isLiveMode, facilityId, frozenLiveBudget]);
+
   const currentBudget = useMemo(() => {
+    if (isLiveMode) return availableBudgets[0];
     return getBudgetByIdOrCode(selectedBudgetCode, facilityId) || availableBudgets[0];
-  }, [selectedBudgetCode, facilityId, availableBudgets]);
+  }, [isLiveMode, selectedBudgetCode, facilityId, availableBudgets]);
 
   const telemetry = useMemo(() => {
-    return getBvaExecutiveTelemetry(facilityId, selectedPeriodCode, currentBudget?.id);
-  }, [facilityId, selectedPeriodCode, currentBudget]);
+    if (isLiveMode) {
+      return activeLivePeriod?.telemetry || {
+        npr: { actual: 0, budget: opexConfig.budgetNpr || 0, variance: -(opexConfig.budgetNpr || 0), percentVariance: 0, isFavorable: true },
+        directCosts: { actual: 0, budget: opexConfig.budgetDirectCost || 0, variance: 0, percentVariance: 0, isFavorable: true },
+        ebitda: { actual: -(opexConfig.monthlyFixedOpex || 0), budget: opexConfig.budgetEbitda || 0, variance: 0, percentVariance: 0, isFavorable: false },
+        volume: { actual: 0, budget: opexConfig.budgetCases || 0, variance: -(opexConfig.budgetCases || 0), percentVariance: 0, isFavorable: false },
+        counts: { total: 0, favorable: 0, unfavorable: 0, critical: 0 }
+      };
+    }
+    return getBvaExecutiveTelemetry(facilityId, selectedPeriodCode || '2026-M10', currentBudget?.id);
+  }, [isLiveMode, activeLivePeriod, opexConfig, facilityId, selectedPeriodCode, currentBudget]);
 
   const lineItems = useMemo(() => {
-    return getBudgetVarianceLineItems(currentBudget?.id, selectedPeriodCode, {
+    if (isLiveMode) {
+      const q = searchQuery.trim().toLowerCase();
+      return (activeLivePeriod?.lineItems || []).filter(item => {
+        const matchCat = categoryFilter === 'ALL' || item.accountCategory === categoryFilter;
+        const matchSev = severityFilter === 'ALL' || item.severity === severityFilter;
+        const matchPol = polarityFilter === 'ALL'
+          || (polarityFilter === 'FAVORABLE' && item.isFavorable)
+          || (polarityFilter === 'UNFAVORABLE' && !item.isFavorable);
+        const matchSearch = !q || item.lineName.toLowerCase().includes(q) || item.lineCode.toLowerCase().includes(q);
+        return matchCat && matchSev && matchPol && matchSearch;
+      });
+    }
+    return getBudgetVarianceLineItems(currentBudget?.id, selectedPeriodCode || '2026-M10', {
       category: categoryFilter,
       severity: severityFilter,
       favorable: polarityFilter,
       search: searchQuery
     });
-  }, [currentBudget?.id, selectedPeriodCode, categoryFilter, severityFilter, polarityFilter, searchQuery]);
+  }, [isLiveMode, activeLivePeriod, currentBudget?.id, selectedPeriodCode, categoryFilter, severityFilter, polarityFilter, searchQuery]);
 
   // Group line items into 4 clinical sections
   const groupedSections = useMemo(() => {
@@ -134,6 +181,11 @@ export default function BudgetVarianceView({ activeFacility }) {
   };
 
   const handleApproveFreeze = () => {
+    if (isLiveMode) {
+      setFrozenLiveBudget(true);
+      showToast(`Live budget baseline snapshot locked for this session view (DB unchanged).`);
+      return;
+    }
     try {
       const approved = approveAndFreezeBudget(currentBudget.id, 'usr-cfo-001');
       showToast(`Budget ${approved.budgetCode} successfully approved & cryptographically sealed.`);
@@ -243,6 +295,10 @@ export default function BudgetVarianceView({ activeFacility }) {
         </div>
       </div>
 
+      {isLiveMode && (
+        <FacilityBaselineInputsBar config={opexConfig} onUpdate={setOpexConfig} facilityId={facilityId} />
+      )}
+
       {/* 5-Card CFO Executive Ribbon */}
       <div className="bva-telemetry-ribbon">
         {/* Card 1: Net Patient Revenue */}
@@ -346,56 +402,66 @@ export default function BudgetVarianceView({ activeFacility }) {
         </div>
       </div>
 
-      {/* 3-Way Variance Waterfall Bridge Card */}
-      <div className="bva-bridge-card">
-        <div className="bridge-header">
-          <div className="bridge-title-group">
-            <Sliders size={18} className="text-emerald" />
-            <div>
-              <h3>EBITDA Variance Bridge (Volume vs. Rate vs. Mix Decomposition)</h3>
-              <span className="bridge-subtext">
-                Decomposes the -$10,000 EBITDA variance between budgeted $320,000 and actual $310,000 into underlying surgical drivers.
-              </span>
+      {/* 3-Way Variance Bridge Summary Card */}
+      {(() => {
+        const budEbitda = Number(telemetry?.ebitda?.budget || 0);
+        const actEbitda = Number(telemetry?.ebitda?.actual || 0);
+        const diffEbitda = actEbitda - budEbitda;
+        const nprDiff = Number(telemetry?.npr?.variance || 0);
+        const costDiff = -Number(telemetry?.directCosts?.variance || 0);
+        const fixedDiff = Number(diffEbitda - nprDiff - costDiff);
+        return (
+          <div className="bva-bridge-card">
+            <div className="bridge-header">
+              <div className="bridge-title-group">
+                <Sliders size={18} className="text-emerald" />
+                <div>
+                  <h3>EBITDA Variance Bridge (Budget vs. Live Case Log Realization)</h3>
+                  <span className="bridge-subtext">
+                    Decomposes {diffEbitda >= 0 ? '+' : '-'}{formatCurrency(Math.abs(diffEbitda))} EBITDA variance between target {formatCurrency(budEbitda)} and actual {formatCurrency(actEbitda)}.
+                  </span>
+                </div>
+              </div>
+              <div className="bridge-metrics-group">
+                <span className="metric-tag tag-budget">Budget EBITDA: {formatCurrency(budEbitda)}</span>
+                <span className="metric-tag tag-actual">Actual EBITDA: {formatCurrency(actEbitda)}</span>
+              </div>
+            </div>
+
+            <div className="bridge-waterfall-grid">
+              <div className="bridge-step-card step-start">
+                <span className="step-label">1. Budget EBITDA</span>
+                <span className="step-val font-mono">{formatCurrency(budEbitda)}</span>
+                <span className="step-note">Facility Baseline Target</span>
+              </div>
+
+              <div className={`bridge-step-card step-delta ${nprDiff >= 0 ? 'delta-favorable' : 'delta-unfavorable'}`}>
+                <span className="step-label">2. Net Revenue Delta</span>
+                <span className="step-val font-mono">{nprDiff >= 0 ? '+' : '-'}{formatCurrency(Math.abs(nprDiff))}</span>
+                <span className="step-note">{telemetry?.volume?.actual || 0} active cases vs {telemetry?.volume?.budget || 0}</span>
+              </div>
+
+              <div className={`bridge-step-card step-delta ${costDiff >= 0 ? 'delta-favorable' : 'delta-unfavorable'}`}>
+                <span className="step-label">3. Direct Cost Delta</span>
+                <span className="step-val font-mono">{costDiff >= 0 ? '+' : '-'}{formatCurrency(Math.abs(costDiff))}</span>
+                <span className="step-note">Supplies, Implants & Labor</span>
+              </div>
+
+              <div className={`bridge-step-card step-delta ${fixedDiff >= 0 ? 'delta-favorable' : 'delta-unfavorable'}`}>
+                <span className="step-label">4. Overhead & Variable</span>
+                <span className="step-val font-mono">{fixedDiff >= 0 ? '+' : '-'}{formatCurrency(Math.abs(fixedDiff))}</span>
+                <span className="step-note">Room Cost & Fixed OpEx</span>
+              </div>
+
+              <div className="bridge-step-card step-end">
+                <span className="step-label">5. Actual EBITDA</span>
+                <span className="step-val font-mono">{formatCurrency(actEbitda)}</span>
+                <span className="step-note">Realized Live Margin</span>
+              </div>
             </div>
           </div>
-          <div className="bridge-metrics-group">
-            <span className="metric-tag tag-budget">Budget EBITDA: $320,000</span>
-            <span className="metric-tag tag-actual">Actual EBITDA: $310,000</span>
-          </div>
-        </div>
-
-        <div className="bridge-waterfall-grid">
-          <div className="bridge-step-card step-start">
-            <span className="step-label">1. Budget EBITDA</span>
-            <span className="step-val font-mono">$320,000</span>
-            <span className="step-note">Baseline Target</span>
-          </div>
-
-          <div className="bridge-step-card step-delta delta-unfavorable">
-            <span className="step-label">2. Volume Impact</span>
-            <span className="step-val font-mono">-$12,800</span>
-            <span className="step-note">-10 cases @ $1,280/case</span>
-          </div>
-
-          <div className="bridge-step-card step-delta delta-favorable">
-            <span className="step-label">3. Rate / Price Impact</span>
-            <span className="step-val font-mono">+$17,200</span>
-            <span className="step-note">+$71.67 avg yield/case</span>
-          </div>
-
-          <div className="bridge-step-card step-delta delta-unfavorable">
-            <span className="step-label">4. Specialty Mix Impact</span>
-            <span className="step-val font-mono">-$14,400</span>
-            <span className="step-note">Construct acuity shifts</span>
-          </div>
-
-          <div className="bridge-step-card step-end">
-            <span className="step-label">5. Actual EBITDA</span>
-            <span className="step-val font-mono">$310,000</span>
-            <span className="step-note">Realized P&L Margin</span>
-          </div>
-        </div>
-      </div>
+        );
+      })()}
 
       {/* Toolbar: Budget Version, Period, Search & Filter Controls */}
       <div className="bva-toolbar-card">
@@ -425,14 +491,22 @@ export default function BudgetVarianceView({ activeFacility }) {
             <div className="picker-select-wrapper">
               <Calendar size={14} className="picker-icon" />
               <select
-                value={selectedPeriodCode}
+                value={activeLivePeriod?.periodCode || selectedPeriodCode}
                 onChange={(e) => setSelectedPeriodCode(e.target.value)}
                 className="picker-select"
               >
-                <option value="2026-M10">October 2026 (2026-M10)</option>
-                <option value="2026-M09">September 2026 (2026-M09)</option>
-                <option value="2026-Q3">Q3 2026 Full Quarter</option>
-                <option value="2026-FY">FY 2026 Full Year</option>
+                {isLiveMode ? (
+                  livePeriods.length > 0 ? livePeriods.map(p => (
+                    <option key={p.periodCode} value={p.periodCode}>{p.periodCode}</option>
+                  )) : <option value="">No Periods in Filter</option>
+                ) : (
+                  <>
+                    <option value="2026-M10">October 2026 (2026-M10)</option>
+                    <option value="2026-M09">September 2026 (2026-M09)</option>
+                    <option value="2026-Q3">Q3 2026 Full Quarter</option>
+                    <option value="2026-FY">FY 2026 Full Year</option>
+                  </>
+                )}
               </select>
             </div>
           </div>

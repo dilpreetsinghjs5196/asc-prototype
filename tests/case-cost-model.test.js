@@ -252,7 +252,7 @@ describe('Phase 72 — Case Cost Model Verification Suite', () => {
 
       assert.ok(content.includes("import CaseCostModelView from './components/CaseCostModelView';"), 'Must import CaseCostModelView');
       assert.ok(content.includes("activeTab === 'case_cost_model'"), 'Must bind case_cost_model tab');
-      assert.ok(content.includes("<CaseCostModelView />"), 'Must render CaseCostModelView');
+      assert.ok(content.includes("<CaseCostModelView"), 'Must render CaseCostModelView');
       assert.ok(content.includes("Activity-Based Case Cost Model"), 'Must have proper header title');
     });
   });

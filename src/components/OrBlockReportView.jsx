@@ -30,6 +30,8 @@ import {
   dispatchOrBlockDigest,
   normalizeFacilityId
 } from '../services/orBlockReportService';
+import { buildLiveReportViewPayloads } from '../services/liveCaseLogAnalyticsService';
+import { loadFacilityOpexConfig } from '../utils/facilityOpexConfig';
 import './OrBlockReportView.css';
 
 const TIER_BADGE_CLASS = {
@@ -45,7 +47,22 @@ const RELEASE_BADGE_CLASS = {
   NO_SHOW_ABANDONED: 'obr-badge-rose'
 };
 
-export default function OrBlockReportView({ activeFacility }) {
+export default function OrBlockReportView({
+  activeFacility,
+  surgeries = null,
+  surgeonsList = [],
+  operatingRooms = [],
+  orBlockSchedule = [],
+  payers = [],
+  cptCodes = [],
+  staffList = []
+}) {
+  const isLiveMode = Array.isArray(surgeries);
+  const liveReports = useMemo(() => (
+    isLiveMode
+      ? buildLiveReportViewPayloads(surgeries, surgeonsList, operatingRooms, orBlockSchedule, payers, cptCodes, staffList, loadFacilityOpexConfig(), activeFacility)
+      : null
+  ), [isLiveMode, surgeries, surgeonsList, operatingRooms, orBlockSchedule, payers, cptCodes, staffList, activeFacility]);
   const facilityId = useMemo(() => normalizeFacilityId(activeFacility), [activeFacility]);
   const facilityName = typeof activeFacility === 'object' && activeFacility?.name ? activeFacility.name : 'Naples Surgery Center';
 
@@ -104,21 +121,33 @@ export default function OrBlockReportView({ activeFacility }) {
 
         if (!isMounted) return;
         setConfig(cfg);
-        setTelemetry(tel);
         setSuiteBenchmarks(bms);
-        setEditions(eds);
-        setScorecards(cards);
         setReleaseEvents(rels);
         setMecActions(acts);
         setDispatchLogs(dsps);
+        const cardsToSet = isLiveMode && liveReports
+          ? liveReports.orBlock.scorecards.filter((c) => (
+              (selectedTier === 'ALL' || c.block_tier === selectedTier) &&
+              (selectedSpecialty === 'ALL' || c.specialty === selectedSpecialty)
+            ))
+          : cards;
+        if (isLiveMode && liveReports) {
+          setTelemetry(liveReports.orBlock.telemetry);
+          setEditions(liveReports.orBlock.editions);
+          setScorecards(cardsToSet);
+        } else {
+          setTelemetry(tel);
+          setEditions(eds);
+          setScorecards(cards);
+        }
         setDraftConfig({
           target_block_utilization_pct: cfg.target_block_utilization_pct,
           max_allowable_turnover_mins: cfg.max_allowable_turnover_mins,
           release_notice_cutoff_hours: cfg.release_notice_cutoff_hours,
           hourly_margin_benchmark_usd: cfg.hourly_margin_benchmark_usd
         });
-        if (cards.length > 0) {
-          setSelectedBlockId(prev => (cards.some(c => c.id === prev) ? prev : cards[0].id));
+        if (cardsToSet.length > 0) {
+          setSelectedBlockId(prev => (cardsToSet.some(c => c.id === prev) ? prev : cardsToSet[0].id));
         }
       } catch (err) {
         if (isMounted) {
@@ -128,7 +157,7 @@ export default function OrBlockReportView({ activeFacility }) {
     }
     loadData();
     return () => { isMounted = false; };
-  }, [facilityId, selectedEditionId, selectedTier, selectedSpecialty, refreshKey]);
+  }, [facilityId, selectedEditionId, selectedTier, selectedSpecialty, refreshKey, isLiveMode, liveReports]);
 
   const activeBlock = useMemo(
     () => scorecards.find(c => c.id === selectedBlockId) || scorecards[0] || null,

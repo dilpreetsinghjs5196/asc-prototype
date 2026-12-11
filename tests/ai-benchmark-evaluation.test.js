@@ -248,7 +248,7 @@ describe('Phase C8: AI Benchmark & Evaluation Framework', () => {
 
     assert.ok(appContent.includes("import AIBenchmarkEvaluationView from './components/AIBenchmarkEvaluationView';"), 'App.jsx must import AIBenchmarkEvaluationView');
     assert.ok(appContent.includes("activeTab === 'ai_benchmark_evaluation'"), 'App.jsx must handle ai_benchmark_evaluation activeTab');
-    assert.ok(appContent.includes("<AIBenchmarkEvaluationView activeFacility={activeFacility} />"), 'App.jsx must render AIBenchmarkEvaluationView');
+    assert.ok(appContent.includes("<AIBenchmarkEvaluationView"), 'App.jsx must render AIBenchmarkEvaluationView');
     assert.ok(appContent.includes("'ai_benchmark_evaluation'"), 'App.jsx must exclude ai_benchmark_evaluation from generic date filters');
   });
 

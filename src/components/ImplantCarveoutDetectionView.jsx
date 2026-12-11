@@ -28,9 +28,20 @@ import implantCarveoutService, {
   DOCUMENTATION_TIERS,
   DISCREPANCY_STATUSES
 } from '../services/implantCarveoutService';
+import { buildLiveRcmViewPayloads } from '../services/liveCaseLogAnalyticsService';
 import './ImplantCarveoutDetectionView.css';
 
-export default function ImplantCarveoutDetectionView() {
+export default function ImplantCarveoutDetectionView({
+  surgeries = null,
+  patients = [],
+  cptCodes = [],
+  payerContracts = [],
+  staffList = []
+}) {
+  const isLiveMode = Array.isArray(surgeries);
+  const livePayloads = useMemo(() => (
+    isLiveMode ? buildLiveRcmViewPayloads(surgeries, patients, cptCodes, payerContracts, staffList) : null
+  ), [isLiveMode, surgeries, patients, cptCodes, payerContracts, staffList]);
   const [activeTab, setActiveTab] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedLeakageType, setSelectedLeakageType] = useState('ALL');
@@ -56,14 +67,37 @@ export default function ImplantCarveoutDetectionView() {
   const reloadData = () => setDataVersion(v => v + 1);
 
   const discrepancies = useMemo(() => {
+    if (isLiveMode) return livePayloads?.implantCarveouts || [];
     return implantCarveoutService.getAllDiscrepancies();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dataVersion]);
+  }, [isLiveMode, livePayloads, dataVersion]);
 
   const metrics = useMemo(() => {
+    if (isLiveMode) {
+      const list = discrepancies;
+      const totalVar = Math.round(list.reduce((s, d) => s + (d.leakage_amount || 0), 0) * 100) / 100;
+      const t1 = list.filter((d) => d.recovery_action_tier === 'TIER_1_CRITICAL_RECOVERY').length;
+      const t3 = list.filter((d) => d.recovery_action_tier === 'TIER_3_DOCUMENTATION_CURE').length;
+      return {
+        totalActiveCount: list.length,
+        totalActiveVariance: totalVar,
+        unbilledVarianceAtRisk: totalVar,
+        invoiceDeficitsCount: 0,
+        recoveredCashMtd: 0,
+        tierDistribution: {
+          TIER_1_CRITICAL_RECOVERY: t1,
+          TIER_2_HIGH_YIELD_DISPUTE: list.length - t1 - t3,
+          TIER_3_DOCUMENTATION_CURE: t3
+        },
+        leakageDistribution: {
+          UNBILLED_IMPLANT: list.length,
+          ZERO_PAID_BUNDLED: 0
+        }
+      };
+    }
     return implantCarveoutService.getMetrics();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dataVersion]);
+  }, [isLiveMode, discrepancies, dataVersion]);
 
   // Filtered dataset
   const filteredDiscrepancies = useMemo(() => {

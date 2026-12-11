@@ -275,7 +275,7 @@ describe('Phase 92 — Missing Charge Detection Engine Test Suite', () => {
       assert.ok(appCode.includes("{activeTab === 'missing_charges' && 'Missing CPT, Implant & Supply Charge Detection'}"));
 
       // Render block
-      assert.ok(appCode.includes("<MissingChargeDetectionView />"));
+      assert.ok(appCode.includes("<MissingChargeDetectionView"));
     });
 
     test('should verify Phase 92 master markdown specifications exist in both directories', () => {

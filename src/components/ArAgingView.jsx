@@ -30,12 +30,24 @@ import arAgingService, {
   calculateArKpis,
   getBaselineArClaims
 } from '../lib/arAgingService';
+import { buildLiveRcmViewPayloads } from '../services/liveCaseLogAnalyticsService';
 import './ArAgingView.css';
 
-export default function ArAgingView() {
+export default function ArAgingView({
+  surgeries = null,
+  patients = [],
+  cptCodes = [],
+  payerContracts = [],
+  staffList = []
+}) {
+  const isLiveMode = Array.isArray(surgeries);
+  const livePayloads = useMemo(() => (
+    isLiveMode ? buildLiveRcmViewPayloads(surgeries, patients, cptCodes, payerContracts, staffList) : null
+  ), [isLiveMode, surgeries, patients, cptCodes, payerContracts, staffList]);
   const [activeTab, setActiveTab] = useState('matrix'); // 'matrix' | 'queues' | 'payer_class' | 'touches'
   const [agingBasis, setAgingBasis] = useState('DOS'); // 'DOS' | 'BILL_DATE'
-  const [claimsList, setClaimsList] = useState(() => getBaselineArClaims());
+  const [localClaimsList, setClaimsList] = useState(() => (isLiveMode ? [] : getBaselineArClaims()));
+  const claimsList = isLiveMode ? (livePayloads?.arAgingClaims || []) : localClaimsList;
   const [searchQuery, setSearchQuery] = useState('');
   const [financialClassFilter, setFinancialClassFilter] = useState('ALL');
   const [selectedBucketFilter, setSelectedBucketFilter] = useState('ALL');

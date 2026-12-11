@@ -28,9 +28,21 @@ import {
   RECOVERY_ACTION_TIERS,
   CASE_STATUSES
 } from '../lib/patientArRecoveryService';
+import { buildLiveRcmViewPayloads } from '../services/liveCaseLogAnalyticsService';
 import './PatientArRecoveryView.css';
 
-export default function PatientArRecoveryView() {
+export default function PatientArRecoveryView({
+  surgeries = null,
+  patients = [],
+  cptCodes = [],
+  payerContracts = [],
+  staffList = [],
+  activeFacility = null
+}) {
+  const isLiveMode = Array.isArray(surgeries);
+  const livePayloads = useMemo(() => (
+    isLiveMode ? buildLiveRcmViewPayloads(surgeries, patients, cptCodes, payerContracts, staffList) : null
+  ), [isLiveMode, surgeries, patients, cptCodes, payerContracts, staffList]);
   const [activeTab, setActiveTab] = useState('queue'); // 'queue', 'inspector', 'plans', 'charity'
   const [searchTerm, setSearchTerm] = useState('');
   const [tierFilter, setTierFilter] = useState('ALL');
@@ -60,25 +72,49 @@ export default function PatientArRecoveryView() {
 
   // Fetch data
   const cases = useMemo(() => {
+    if (isLiveMode) {
+      const raw = livePayloads?.patientArCases || [];
+      const q = searchTerm.toLowerCase().trim();
+      return raw.filter((c) => {
+        if (tierFilter !== 'ALL' && c.propensity_tier !== tierFilter) return false;
+        if (statusFilter !== 'ALL' && c.status !== statusFilter) return false;
+        if (q && !`${c.patient_name} ${c.claim_number}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+    }
     return patientArRecoveryService.getAllCases(selectedFacility, {
       tier: tierFilter,
       status: statusFilter,
       p2p: p2pFilter,
       search: searchTerm
     });
-  }, [selectedFacility, tierFilter, statusFilter, p2pFilter, searchTerm, refreshKey]);
+  }, [isLiveMode, livePayloads, selectedFacility, tierFilter, statusFilter, p2pFilter, searchTerm, refreshKey]);
 
   const plans = useMemo(() => {
+    if (isLiveMode) return [];
     return patientArRecoveryService.getPaymentPlans(selectedFacility);
-  }, [selectedFacility, refreshKey]);
+  }, [isLiveMode, selectedFacility, refreshKey]);
 
   const metrics = useMemo(() => {
+    if (isLiveMode) {
+      const raw = livePayloads?.patientArCases || [];
+      const openBal = raw.reduce((s, c) => s + Math.max(0, (c.balance_amount || 0) - (c.paid_amount || 0)), 0);
+      const paidBal = raw.reduce((s, c) => s + (c.paid_amount || 0), 0);
+      return {
+        activeAccountsCount: raw.filter((c) => c.status !== 'SETTLED').length,
+        totalBalanceDue: Math.round(openBal * 100) / 100,
+        activePlansValue: 0,
+        avgDaysInAr: 0,
+        recoveredCashMtd: Math.round(paidBal * 100) / 100
+      };
+    }
     return patientArRecoveryService.getMetrics(selectedFacility);
-  }, [selectedFacility, refreshKey]);
+  }, [isLiveMode, livePayloads, selectedFacility, refreshKey]);
 
   const selectedCase = useMemo(() => {
+    if (isLiveMode) return cases.find((c) => c.id === selectedId) || cases[0] || null;
     return patientArRecoveryService.getCaseById(selectedId) || cases[0] || null;
-  }, [selectedId, cases]);
+  }, [isLiveMode, selectedId, cases]);
 
   // Actions
   const handleSendNudge = () => {
@@ -186,7 +222,9 @@ export default function PatientArRecoveryView() {
             <h1 className="par-title">Patient AR Prioritization &amp; Self-Pay Recovery</h1>
           </div>
           <p className="par-subtitle">
-            Post-insurance patient accounts receivable prioritization, Propensity-to-Pay risk segmentation, and compassionate payment plan recovery.
+            {isLiveMode
+              ? `${activeFacility?.name || 'Facility'} • Derived from Self-Pay / Cosmetic Live Case Logs (${surgeries.length} filtered cases)`
+              : 'Post-insurance patient accounts receivable prioritization, Propensity-to-Pay risk segmentation, and compassionate payment plan recovery.'}
           </p>
         </div>
 

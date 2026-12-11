@@ -28,9 +28,20 @@ import {
   RECOVERY_SPECIALISTS,
   DISMISSAL_REASONS
 } from '../services/recoverableRevenueWorkqueueService';
+import { buildLiveRcmViewPayloads } from '../services/liveCaseLogAnalyticsService';
 import './RecoverableRevenueWorkqueueView.css';
 
-export default function RecoverableRevenueWorkqueueView() {
+export default function RecoverableRevenueWorkqueueView({
+  surgeries = null,
+  patients = [],
+  cptCodes = [],
+  payerContracts = [],
+  staffList = []
+}) {
+  const isLiveMode = Array.isArray(surgeries);
+  const livePayloads = useMemo(() => (
+    isLiveMode ? buildLiveRcmViewPayloads(surgeries, patients, cptCodes, payerContracts, staffList) : null
+  ), [isLiveMode, surgeries, patients, cptCodes, payerContracts, staffList]);
   const [items, setItems] = useState([]);
   const [metrics, setMetrics] = useState(null);
   const [specialistsWorkload, setSpecialistsWorkload] = useState([]);
@@ -62,6 +73,34 @@ export default function RecoverableRevenueWorkqueueView() {
   const [dismissNotesInput, setDismissNotesInput] = useState('');
 
   const refreshData = () => {
+    if (isLiveMode) {
+      const raw = livePayloads?.workqueueItems || [];
+      const q = searchQuery.toLowerCase().trim();
+      const filtered = raw.filter((item) => {
+        if (selectedQueue !== 'ALL' && item.workqueue_code !== selectedQueue) return false;
+        if (selectedSpecialist !== 'ALL' && selectedSpecialist !== 'UNASSIGNED' && item.assigned_specialist_id !== selectedSpecialist) return false;
+        if (selectedSpecialist === 'UNASSIGNED' && item.assigned_specialist_id) return false;
+        if (selectedStatus !== 'ALL' && item.lifecycle_status !== selectedStatus) return false;
+        if (selectedSlaStatus !== 'ALL' && item.sla_status !== selectedSlaStatus) return false;
+        if (q && !`${item.claim_number} ${item.patient_name} ${item.procedure_name} ${item.payer_name}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+      const totalGross = Math.round(raw.reduce((s, r) => s + (r.recoverable_amount || 0), 0) * 100) / 100;
+      setItems(filtered);
+      setMetrics({
+        totalActiveGross: totalGross,
+        activeCases: raw.length,
+        totalActiveExpected: Math.round(totalGross * 0.78 * 100) / 100,
+        totalCashRecovered: 0,
+        complianceRate: 100,
+        averageCycleDays: 0,
+        breachedCount: 0,
+        atRiskCount: 0
+      });
+      setSpecialistsWorkload([]);
+      return;
+    }
+
     const data = recoverableRevenueWorkqueueService.getWorkqueueItems({
       queueId: selectedQueue,
       specialistId: selectedSpecialist,
@@ -76,7 +115,7 @@ export default function RecoverableRevenueWorkqueueView() {
 
   useEffect(() => {
     refreshData();
-  }, [selectedQueue, selectedSpecialist, selectedStatus, selectedSlaStatus, searchQuery]);
+  }, [isLiveMode, livePayloads, selectedQueue, selectedSpecialist, selectedStatus, selectedSlaStatus, searchQuery]);
 
   const showToast = (msg, isError = false) => {
     setToastMessage({ text: msg, isError });

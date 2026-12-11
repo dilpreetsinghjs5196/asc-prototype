@@ -25,11 +25,23 @@ import underpaymentService, {
   calculateUnderpaymentVariance,
   calculateUnderpaymentPercentage
 } from '../lib/underpaymentService';
+import { buildLiveRcmViewPayloads } from '../services/liveCaseLogAnalyticsService';
 import './UnderpaymentDetectionView.css';
 
-export default function UnderpaymentDetectionView() {
+export default function UnderpaymentDetectionView({
+  surgeries = null,
+  patients = [],
+  cptCodes = [],
+  payerContracts = [],
+  staffList = []
+}) {
+  const isLiveMode = Array.isArray(surgeries);
+  const livePayloads = useMemo(() => (
+    isLiveMode ? buildLiveRcmViewPayloads(surgeries, patients, cptCodes, payerContracts, staffList) : null
+  ), [isLiveMode, surgeries, patients, cptCodes, payerContracts, staffList]);
   const [activeTab, setActiveTab] = useState('worklist'); // 'worklist' | 'payers' | 'categories' | 'contract_rules'
-  const [items, setItems] = useState(() => underpaymentService.getUnderpayments());
+  const [localItems, setItems] = useState(() => (isLiveMode ? [] : underpaymentService.getUnderpayments()));
+  const items = isLiveMode ? (livePayloads?.underpayments || []) : localItems;
 
   // Search & Filters
   const [searchTerm, setSearchTerm] = useState('');
@@ -142,8 +154,8 @@ export default function UnderpaymentDetectionView() {
   };
 
   const handleRefresh = () => {
-    setItems(underpaymentService.getUnderpayments());
-    showToast('Contract fee schedule audit completed. 835 remittance variances synchronized.');
+    if (!isLiveMode) setItems(underpaymentService.getUnderpayments());
+    showToast(isLiveMode ? 'Recalculated live contractual CPT rate variance.' : 'Contract fee schedule audit completed. 835 remittance variances synchronized.');
   };
 
   const handleExport = () => {

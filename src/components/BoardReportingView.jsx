@@ -29,12 +29,22 @@ import {
   SECTION_CODES,
   generateBoardPackageDossier
 } from '../services/boardReportingService';
+import { buildLiveManagementPnlAndCash } from '../services/liveCaseLogAnalyticsService.js';
+import { loadFacilityOpexConfig, FacilityBaselineInputsBar } from '../utils/facilityOpexConfig.js';
 import './BoardReportingView.css';
 
-export default function BoardReportingView({ activeFacility = 'fac-naples-01' }) {
+export default function BoardReportingView({
+  surgeries,
+  surgeons = [],
+  operatingRooms = [],
+  activeFacility = 'fac-naples-01'
+}) {
   const facilityId = typeof activeFacility === 'object' && activeFacility !== null
     ? (activeFacility.id || 'fac-naples-01')
     : (activeFacility || 'fac-naples-01');
+  const facilityName = activeFacility?.name || 'Naples Surgery Center';
+  const isLiveMode = Array.isArray(surgeries);
+  const [opexConfig, setOpexConfig] = useState(() => loadFacilityOpexConfig(facilityId));
 
   const [packageCode] = useState('BOD_2026_M10');
   const [activeSectionCode, setActiveSectionCode] = useState(SECTION_CODES.FINANCIAL);
@@ -42,23 +52,85 @@ export default function BoardReportingView({ activeFacility = 'fac-naples-01' })
   const [showGovernanceDrawer, setShowGovernanceDrawer] = useState(false);
   const [freezeNotice, setFreezeNotice] = useState(null);
 
-  const telemetry = useMemo(() => {
-    return getBoardPackageTelemetry(facilityId, packageCode);
-  }, [facilityId, packageCode, freezeNotice]);
+  const liveBundle = useMemo(() => {
+    if (!isLiveMode) return null;
+    return buildLiveManagementPnlAndCash(surgeries, surgeons, operatingRooms, opexConfig, activeFacility);
+  }, [isLiveMode, surgeries, surgeons, operatingRooms, opexConfig, activeFacility]);
 
-  const sections = useMemo(() => {
-    return getBoardPackageSections(packageCode);
-  }, [packageCode]);
+  const { telemetry, sections, dossier } = useMemo(() => {
+    if (!isLiveMode) {
+      return {
+        telemetry: getBoardPackageTelemetry(facilityId, packageCode),
+        sections: getBoardPackageSections(packageCode),
+        dossier: generateBoardPackageDossier(packageCode, facilityId)
+      };
+    }
+    const pkg = liveBundle?.boardReport?.package || {};
+    const liveTel = {
+      ...pkg,
+      packageTitle: pkg.packageTitle || `${facilityName} Live Board Executive Packet`,
+      status: freezeNotice?.type === 'success' ? PACKAGE_STATUSES.PUBLISHED_TO_BOARD : PACKAGE_STATUSES.DRAFT,
+      periodCode: pkg.periodCode || 'LIVE',
+      actualNpr: pkg.actualNpr || 0,
+      budgetedNpr: pkg.budgetedNpr || 0,
+      nprVariance: pkg.nprVariance || 0,
+      actualCases: pkg.actualCases || 0,
+      budgetedCases: pkg.budgetedCases || 0,
+      caseVariance: pkg.caseVariance || 0,
+      actualEbitda: pkg.actualEbitda || 0,
+      budgetedEbitda: pkg.budgetedEbitda || 0,
+      ebitdaVariance: pkg.ebitdaVariance || 0,
+      ebitdaMarginPercent: pkg.ebitdaMarginPercent || 0,
+      endingCashBalance: pkg.endingCashBalance || 0,
+      minimumCashCovenant: pkg.minimumCashCovenant || 0,
+      covenantHeadroom: pkg.covenantHeadroom || 0,
+      daysSalesOutstanding: 'N/A (No 835)',
+      cleanClaimRate: pkg.cleanClaimRate || 0,
+      orCapacityUtilizationPercent: pkg.orCapacityUtilizationPercent || 0,
+      orMinutesUtilized: liveBundle?.scenarioBaseline?.orMinutesUtilized || 0,
+      availableOrMinutes: liveBundle?.scenarioBaseline?.availableOrMinutes || 0,
+      roomsCount: Math.max(1, operatingRooms?.length || 1),
+      meetingDate: new Date().toISOString().slice(0, 10),
+      executiveSummary: `Across ${pkg.actualCases || 0} active live surgical cases in the selected timeframe, Net Patient Revenue is $${Number(pkg.actualNpr || 0).toLocaleString()} with ${pkg.orCapacityUtilizationPercent || 0}% OR capacity utilization and $${Number(pkg.actualEbitda || 0).toLocaleString()} operating EBITDA (using client-side Facility Baseline Inputs for Fixed OpEx).`,
+      metadata: { author: 'Live Case Analytics Engine', distribution: 'Board of Managers' }
+    };
+    const secList = (liveBundle?.boardReport?.sections || []).map((sec, idx) => ({
+      ...sec,
+      displayOrder: idx + 1,
+      narrativeText: `Derived deterministically from ${pkg.actualCases || 0} live surgeries and ${pkg.surgeonsCount || 0} surgeons at ${facilityName}.`,
+      cfoCommentary: 'Fixed OpEx and Budget targets reflect client-side Facility Baseline Inputs (zero DB schema modifications).',
+      keyHighlights: (sec.keyHighlights || []).map(h => ({
+        ...h,
+        value: typeof h.value === 'number' && !String(h.label).includes('Cases') ? `$${h.value.toLocaleString()}` : h.value,
+        delta: typeof h.delta === 'number' ? `$${h.delta.toLocaleString()}` : h.delta
+      }))
+    }));
+    return {
+      telemetry: liveTel,
+      sections: secList,
+      dossier: { package: liveTel, sections: secList }
+    };
+  }, [isLiveMode, liveBundle, facilityId, facilityName, packageCode, freezeNotice, operatingRooms]);
 
   const activeSection = useMemo(() => {
-    return sections.find(s => s.sectionCode === activeSectionCode) || sections[0];
+    return sections.find(s => s.sectionCode === activeSectionCode) || sections[0] || {
+      displayOrder: 1,
+      sectionCode: 'FINANCIAL',
+      sectionTitle: 'Live Executive Summary',
+      keyHighlights: [],
+      narrativeText: 'No active cases in the selected timeframe.'
+    };
   }, [sections, activeSectionCode]);
 
-  const dossier = useMemo(() => {
-    return generateBoardPackageDossier(packageCode, facilityId);
-  }, [packageCode, facilityId, freezeNotice]);
-
   const handlePublish = () => {
+    if (isLiveMode) {
+      setFreezeNotice({
+        type: 'success',
+        message: `Live Board Packet ${telemetry.packageCode} prepared for session review (DB unchanged).`
+      });
+      setShowGovernanceDrawer(true);
+      return;
+    }
     try {
       const res = publishAndFreezeBoardPackage(packageCode);
       setFreezeNotice({
@@ -102,7 +174,7 @@ export default function BoardReportingView({ activeFacility = 'fac-naples-01' })
       <div className="board-header-card">
         <div className="board-header-left">
           <div className="board-header-badges">
-            <span className="board-badge board-badge-facility">Naples Surgery Center</span>
+            <span className="board-badge board-badge-facility">{facilityName}</span>
             <span className="board-badge board-badge-phase">Phase E6 - Module 14 CFO</span>
             <span className={`board-badge board-badge-status ${telemetry.status.toLowerCase()}`}>
               {telemetry.status === PACKAGE_STATUSES.PUBLISHED_TO_BOARD ? (
@@ -159,6 +231,10 @@ export default function BoardReportingView({ activeFacility = 'fac-naples-01' })
         </div>
       </div>
 
+      {isLiveMode && (
+        <FacilityBaselineInputsBar config={opexConfig} onUpdate={setOpexConfig} facilityId={facilityId} />
+      )}
+
       {/* Executive Board Scorecard Ribbon (6 Cards) */}
       <div className="board-scorecard-grid">
         {/* KPI 1: Net Patient Revenue */}
@@ -170,8 +246,8 @@ export default function BoardReportingView({ activeFacility = 'fac-naples-01' })
           <div className="board-kpi-value">${(telemetry.actualNpr).toLocaleString()}</div>
           <div className="board-kpi-subtext">
             <span>Budget: ${(telemetry.budgetedNpr).toLocaleString()}</span>
-            <span className="board-delta-negative">
-              -${Math.abs(telemetry.nprVariance).toLocaleString()} (-2.54%)
+            <span className={telemetry.nprVariance >= 0 ? 'board-delta-positive' : 'board-delta-negative'}>
+              {telemetry.nprVariance >= 0 ? '+' : '-'}${Math.abs(telemetry.nprVariance).toLocaleString()}
             </span>
           </div>
         </div>
@@ -185,7 +261,7 @@ export default function BoardReportingView({ activeFacility = 'fac-naples-01' })
           <div className="board-kpi-value">{telemetry.actualCases} cases</div>
           <div className="board-kpi-subtext">
             <span>Budget: {telemetry.budgetedCases} cases</span>
-            <span className="board-delta-negative">{telemetry.caseVariance} cases (-4.0%)</span>
+            <span className={telemetry.caseVariance >= 0 ? 'board-delta-positive' : 'board-delta-negative'}>{telemetry.caseVariance >= 0 ? '+' : ''}{telemetry.caseVariance} cases</span>
           </div>
         </div>
 
@@ -198,8 +274,8 @@ export default function BoardReportingView({ activeFacility = 'fac-naples-01' })
           <div className="board-kpi-value">${(telemetry.actualEbitda).toLocaleString()}</div>
           <div className="board-kpi-subtext">
             <span>{telemetry.ebitdaMarginPercent}% Margin</span>
-            <span className="board-delta-negative">
-              -${Math.abs(telemetry.ebitdaVariance).toLocaleString()} vs Target
+            <span className={telemetry.ebitdaVariance >= 0 ? 'board-delta-positive' : 'board-delta-negative'}>
+              {telemetry.ebitdaVariance >= 0 ? '+' : '-'}${Math.abs(telemetry.ebitdaVariance).toLocaleString()} vs Target
             </span>
           </div>
         </div>
@@ -213,8 +289,8 @@ export default function BoardReportingView({ activeFacility = 'fac-naples-01' })
           <div className="board-kpi-value">${(telemetry.endingCashBalance).toLocaleString()}</div>
           <div className="board-kpi-subtext">
             <span>Floor: ${(telemetry.minimumCashCovenant).toLocaleString()}</span>
-            <span className="board-delta-positive">
-              +${(telemetry.covenantHeadroom).toLocaleString()} Headroom
+            <span className={telemetry.covenantHeadroom >= 0 ? 'board-delta-positive' : 'board-delta-negative'}>
+              {telemetry.covenantHeadroom >= 0 ? '+' : '-'}${Math.abs(telemetry.covenantHeadroom).toLocaleString()} Headroom
             </span>
           </div>
         </div>
@@ -225,10 +301,10 @@ export default function BoardReportingView({ activeFacility = 'fac-naples-01' })
             <span className="board-kpi-label">DAYS SALES OUTSTANDING</span>
             <Clock size={16} className="board-kpi-icon sky" />
           </div>
-          <div className="board-kpi-value">{telemetry.daysSalesOutstanding} days</div>
+          <div className="board-kpi-value">{typeof telemetry.daysSalesOutstanding === 'number' ? `${telemetry.daysSalesOutstanding} days` : telemetry.daysSalesOutstanding}</div>
           <div className="board-kpi-subtext">
-            <span>Clean Claim: {telemetry.cleanClaimRate}%</span>
-            <span className="board-delta-positive">Target: &lt;35d</span>
+            <span>Clean Case Data: {telemetry.cleanClaimRate}%</span>
+            <span className="board-delta-neutral">{isLiveMode ? 'Requires 835 Feed' : 'Target: <35d'}</span>
           </div>
         </div>
 
@@ -240,8 +316,8 @@ export default function BoardReportingView({ activeFacility = 'fac-naples-01' })
           </div>
           <div className="board-kpi-value">{telemetry.orCapacityUtilizationPercent}%</div>
           <div className="board-kpi-subtext">
-            <span>18,240 / 40,320 mins</span>
-            <span className="board-delta-neutral">4 Operating Suites</span>
+            <span>{(telemetry.orMinutesUtilized || 0).toLocaleString()} / {(telemetry.availableOrMinutes || 0).toLocaleString()} mins</span>
+            <span className="board-delta-neutral">{telemetry.roomsCount || Math.max(1, operatingRooms?.length || 1)} Operating Suites</span>
           </div>
         </div>
       </div>

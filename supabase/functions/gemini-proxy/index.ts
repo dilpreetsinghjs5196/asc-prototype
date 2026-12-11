@@ -1,16 +1,38 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.8";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
+const allowedOrigins = (Deno.env.get("ALLOWED_ORIGINS") ?? "")
+  .split(",")
+  .map((o) => o.trim())
+  .filter(Boolean);
+
+function buildCorsHeaders(req: Request) {
+  const reqOrigin = req.headers.get("Origin") ?? "";
+  const allowOrigin = allowedOrigins.length === 0
+    ? "*"
+    : (allowedOrigins.includes(reqOrigin) ? reqOrigin : allowedOrigins[0]);
+  return {
+    "Access-Control-Allow-Origin": allowOrigin,
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+  };
+}
+
+function redactPhiText(raw: string): string {
+  if (!raw || typeof raw !== "string") return "";
+  return raw
+    .replace(/\b\d{3}-\d{2}-\d{4}\b/g, "[REDACTED-SSN]")
+    .replace(/\b(?:\+?1[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}\b/g, "[REDACTED-PHONE]")
+    .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, "[REDACTED-EMAIL]")
+    .replace(/\b(?:MRN[:#\s-]*|MRN#)[A-Z0-9-]{4,16}\b/gi, "[REDACTED-MRN]")
+    .replace(/\b(?:DOB|Birth\s*Date)[:\s-]*\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b/gi, "[REDACTED-DOB]");
+}
 
 const MAX_PROMPT_CHARS = 32000;
 const MAX_CONTEXT_CHARS = 64000;
 
 serve(async (req: Request) => {
+  const corsHeaders = buildCorsHeaders(req);
   // Handle CORS preflight
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -35,7 +57,14 @@ serve(async (req: Request) => {
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
     const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
-    const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? supabaseAnonKey;
+    const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+
+    if (!supabaseUrl || !supabaseAnonKey || !supabaseServiceKey) {
+      return new Response(
+        JSON.stringify({ error: "Server authentication configuration is incomplete." }),
+        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
 
     // Client bound to caller's JWT for authorization checks
     const supabaseCaller = createClient(supabaseUrl, supabaseAnonKey, {
@@ -100,6 +129,14 @@ serve(async (req: Request) => {
       );
     }
 
+    const normalizedRole = String(membership.role || "").toLowerCase().trim();
+    if (!normalizedRole || ["guest", "anonymous", "unauthenticated"].includes(normalizedRole)) {
+      return new Response(
+        JSON.stringify({ error: "Access Denied: Role is not permitted to invoke AI tools" }),
+        { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
     // 4. Securely acquire master Gemini API key from server environment
     const geminiApiKey = Deno.env.get("GEMINI_API_KEY");
     if (!geminiApiKey) {
@@ -134,9 +171,10 @@ Return ONLY valid JSON matching this exact structure:
   ]
 }`;
     }
-    let fullPrompt = message;
+    let fullPrompt = redactPhiText(message);
     if (contextData) {
-      fullPrompt = `[ASC Operational Database Context]:\n${contextData}\n\n[User Inquery]:\n${message}`;
+      const safeContext = redactPhiText(typeof contextData === "string" ? contextData : JSON.stringify(contextData));
+      fullPrompt = `[ASC Operational Database Context]:\n${safeContext}\n\n[User Inquery]:\n${fullPrompt}`;
     }
 
     // Format chat turns if history provided
@@ -146,7 +184,7 @@ Return ONLY valid JSON matching this exact structure:
         if (msg && msg.text) {
           formattedContents.push({
             role: msg.role === 'user' ? 'user' : 'model',
-            parts: [{ text: String(msg.text).slice(0, MAX_PROMPT_CHARS) }]
+            parts: [{ text: redactPhiText(String(msg.text)).slice(0, MAX_PROMPT_CHARS) }]
           });
         }
       }

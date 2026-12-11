@@ -351,7 +351,7 @@ describe('Phase 97 — Implant Carveout Detection Test Suite', () => {
 
       assert.ok(appCode.includes("import ImplantCarveoutDetectionView from './components/ImplantCarveoutDetectionView';"));
       assert.ok(appCode.includes("activeTab === 'implant_carveout'"));
-      assert.ok(appCode.includes("<ImplantCarveoutDetectionView />"));
+      assert.ok(appCode.includes("<ImplantCarveoutDetectionView"));
       assert.ok(appCode.includes("Implant Carveouts"));
     });
 

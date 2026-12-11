@@ -306,7 +306,7 @@ describe('Phase 96 — Patient AR Recovery Test Suite', () => {
         'App.jsx must import PatientArRecoveryView');
       assert.ok(appCode.includes("activeTab === 'patient_ar_recovery'"),
         'App.jsx must register patient_ar_recovery tab and menu');
-      assert.ok(appCode.includes('<PatientArRecoveryView />'),
+      assert.ok(appCode.includes('<PatientArRecoveryView'),
         'App.jsx must render PatientArRecoveryView component');
     });
 

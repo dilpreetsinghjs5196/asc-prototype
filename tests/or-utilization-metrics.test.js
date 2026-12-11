@@ -234,7 +234,7 @@ describe('Phase A4 — OR Utilization Metrics & Benchmarking Engine Test Suite',
 
       assert.ok(app.includes("import OrUtilizationMetricsView from './components/OrUtilizationMetricsView'"));
       assert.ok(app.includes("activeTab === 'or_utilization'"));
-      assert.ok(app.includes("<OrUtilizationMetricsView />"));
+      assert.ok(app.includes("<OrUtilizationMetricsView"));
       assert.ok(app.includes("OR Utilization & Benchmarking"));
       assert.ok(app.includes("Operating Room Utilization Metrics & Governance"));
     });

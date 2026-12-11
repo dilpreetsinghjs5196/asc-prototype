@@ -30,26 +30,24 @@ import {
 import {
   DEFAULT_SHIFT_START,
   DEFAULT_SHIFT_END,
-  DEFAULT_STAFFED_MINUTES,
   OPTIMIZATION_STRATEGIES,
-  SOLVER_STATUSES,
-  SCHEDULE_STATUSES,
   OPERATING_ROOMS_CONFIG,
-  timeStringToMinutes,
   minutesToTimeString,
-  validateNoOverlap,
-  validateSurgeonSingleLocation,
-  calculateScheduleMetrics,
   runCpSatOptimizer,
   SEED_CP_SAT_CANDIDATE_CASES
 } from '../services/cpSatSchedulerService';
+import { buildLiveCpSatInputs } from '../services/liveCaseLogAnalyticsService';
 import './CpSatSchedulerView.css';
 
-export default function CpSatSchedulerView() {
+export default function CpSatSchedulerView({
+  surgeries,
+  operatingRooms = [],
+  orBlockSchedule = [],
+  activeFacility: _activeFacility
+}) {
   const [activeTab, setActiveTab] = useState('gantt'); // 'gantt', 'constraints', 'unscheduled'
   const [selectedStrategy, setSelectedStrategy] = useState('BALANCED');
-  const [selectedDate, setSelectedDate] = useState('2026-11-18');
-  const [candidateCases, setCandidateCases] = useState(SEED_CP_SAT_CANDIDATE_CASES);
+  const [selectedDateOverride, setSelectedDateOverride] = useState(null);
   const [toastMessage, setToastMessage] = useState(null);
 
   // Modal State
@@ -65,21 +63,45 @@ export default function CpSatSchedulerView() {
     }, 4000);
   };
 
-  // Run CP-SAT Solver whenever strategy, candidate cases, or date changes
-  const solverResult = useMemo(() => {
-    return runCpSatOptimizer(candidateCases, OPERATING_ROOMS_CONFIG, selectedStrategy, selectedDate);
-  }, [candidateCases, selectedStrategy, selectedDate]);
+  const isLiveMode = Array.isArray(surgeries);
+  const availableLiveDates = useMemo(() => {
+    if (!isLiveMode) return [];
+    const set = new Set(
+      surgeries
+        .filter(s => s && !['cancelled', 'canceled'].includes(String(s.status || '').toLowerCase()) && !s.cancelled_at)
+        .map(s => (s.date ? String(s.date).slice(0, 10) : null))
+        .filter(Boolean)
+    );
+    return Array.from(set).sort();
+  }, [isLiveMode, surgeries]);
 
-  const { metrics, scheduledCases, unscheduledCases, hardConstraintsStatus } = solverResult;
+  const liveInputs = useMemo(() => {
+    if (!isLiveMode) return null;
+    const validOverride = selectedDateOverride && availableLiveDates.includes(selectedDateOverride)
+      ? selectedDateOverride
+      : null;
+    return buildLiveCpSatInputs(surgeries, operatingRooms, orBlockSchedule, validOverride);
+  }, [isLiveMode, surgeries, operatingRooms, orBlockSchedule, selectedDateOverride, availableLiveDates]);
+
+  const roomsConfig = isLiveMode ? liveInputs.roomsConfig : OPERATING_ROOMS_CONFIG;
+  const candidateCases = isLiveMode ? liveInputs.candidateCases : SEED_CP_SAT_CANDIDATE_CASES;
+  const selectedDate = isLiveMode ? liveInputs.effectiveDate : (selectedDateOverride || '2026-11-18');
+
+  // Run CP-SAT Solver whenever strategy, candidate cases, rooms, or date changes
+  const solverResult = useMemo(() => {
+    return runCpSatOptimizer(candidateCases, roomsConfig, selectedStrategy, selectedDate);
+  }, [candidateCases, roomsConfig, selectedStrategy, selectedDate]);
+
+  const { metrics, scheduledCases, unscheduledCases } = solverResult;
 
   // Group scheduled cases by operating room
   const casesByRoom = useMemo(() => {
     const grouped = {};
-    OPERATING_ROOMS_CONFIG.forEach(r => {
+    roomsConfig.forEach(r => {
       grouped[r.id] = scheduledCases.filter(c => c.operatingRoomId === r.id);
     });
     return grouped;
-  }, [scheduledCases]);
+  }, [roomsConfig, scheduledCases]);
 
   const handleRunOptimizer = (strategyKey) => {
     setSelectedStrategy(strategyKey);
@@ -118,6 +140,22 @@ export default function CpSatSchedulerView() {
           </p>
         </div>
         <div className="cps-header-actions">
+          {isLiveMode && availableLiveDates.length > 0 && (
+            <select
+              aria-label="Select Optimization Date"
+              value={selectedDate}
+              onChange={(e) => {
+                setSelectedDateOverride(e.target.value);
+                setIsCommitted(false);
+              }}
+              className="cps-btn cps-btn-secondary"
+              style={{ cursor: 'pointer' }}
+            >
+              {availableLiveDates.map(d => (
+                <option key={d} value={d}>{d}</option>
+              ))}
+            </select>
+          )}
           <button
             className={`cps-btn ${isCommitted ? 'cps-btn-secondary' : 'cps-btn-primary'}`}
             onClick={() => setIsCommitModalOpen(true)}
@@ -273,8 +311,14 @@ export default function CpSatSchedulerView() {
       {activeTab === 'gantt' && (
         <div className="cps-tab-content">
           <div className="cps-gantt-container">
-            {OPERATING_ROOMS_CONFIG.map((room) => {
+            {roomsConfig.map((room) => {
               const roomCases = casesByRoom[room.id] || [];
+              const shiftStartLabel = Number.isFinite(room.shiftStartMinutes)
+                ? minutesToTimeString(room.shiftStartMinutes)
+                : DEFAULT_SHIFT_START;
+              const shiftEndLabel = Number.isFinite(room.shiftEndMinutes)
+                ? minutesToTimeString(room.shiftEndMinutes)
+                : DEFAULT_SHIFT_END;
 
               return (
                 <div key={room.id} className="cps-gantt-room-row">
@@ -285,7 +329,7 @@ export default function CpSatSchedulerView() {
                       <span className="cps-room-spec-tag">{room.specialties.join(', ')}</span>
                     </div>
                     <div className="cps-room-meta">
-                      <span>Shift: {DEFAULT_SHIFT_START} &ndash; {DEFAULT_SHIFT_END}</span>
+                      <span>Shift: {shiftStartLabel} &ndash; {shiftEndLabel}</span>
                       <span>{roomCases.length} Cases Scheduled</span>
                     </div>
                   </div>

@@ -42,21 +42,28 @@ import {
   CONFIDENCE_TIERS,
   VERIFICATION_STATUSES,
   calculateEvidenceCompleteness,
-  getAllEvidenceItems,
   getEvidenceForAction,
-  getEvidenceById,
   verifyEvidenceItem,
   contestEvidenceItem,
-  getEvidenceTelemetry,
-  getEvidenceAudits
+  getEvidenceTelemetry
 } from '../services/recommendationEvidenceService.js';
+import { buildLiveDecisionActions } from '../services/liveCaseLogAnalyticsService.js';
 
 import './RecommendationEvidenceView.css';
 
-export default function RecommendationEvidenceView({ activeFacility }) {
+export default function RecommendationEvidenceView({
+  activeFacility,
+  surgeries = null,
+  surgeonsList = [],
+  operatingRooms = [],
+  orBlockSchedule = [],
+  cptCodes = []
+}) {
+  const isLiveMode = Array.isArray(surgeries);
   const rawFacId = activeFacility?.id || (typeof activeFacility === 'string' ? activeFacility : null) || 'fac-naples-01';
   const facilityId = (rawFacId === '00000000-0000-0000-0000-000000000002') ? 'fac-naples-01' : rawFacId;
   const facilityName = activeFacility?.name || 'Naples Surgery Center';
+  const [liveEvidenceStatusMap, setLiveEvidenceStatusMap] = useState({});
 
   // State
   const [actions, setActions] = useState([]);
@@ -75,6 +82,29 @@ export default function RecommendationEvidenceView({ activeFacility }) {
 
   // Load facility actions and telemetry
   const refreshData = () => {
+    if (isLiveMode) {
+      const liveBundle = buildLiveDecisionActions(surgeries, surgeonsList, operatingRooms, orBlockSchedule, cptCodes);
+      const actList = liveBundle.actions || [];
+      setActions(actList);
+      if (actList.length > 0) {
+        setSelectedActionId((prev) => (prev && actList.some((a) => a.id === prev)) ? prev : actList[0].id);
+      } else {
+        setSelectedActionId(null);
+      }
+      const totalItems = actList.length;
+      const verifiedItems = actList.filter((a) => (liveEvidenceStatusMap[`ev-${a.id}`]?.status || VERIFICATION_STATUSES.VERIFIED) === VERIFICATION_STATUSES.VERIFIED).length;
+      const avgConf = actList.length > 0 ? Math.round((actList.reduce((s, a) => s + (a.confidenceScore || 85), 0) / actList.length) * 10) / 10 : 0;
+      setTelemetry({
+        totalEvidenceCitations: totalItems,
+        verifiedContractualRatePct: totalItems > 0 ? Math.round((verifiedItems / totalItems) * 1000) / 10 : 0,
+        verifiedCount: verifiedItems,
+        claimLineTraceabilityPct: totalItems > 0 ? 100.0 : 0,
+        avgEvidenceCompletenessPct: avgConf,
+        uncontestedIntegrityPct: totalItems > 0 ? Math.round((verifiedItems / totalItems) * 1000) / 10 : 100
+      });
+      return;
+    }
+
     const actList = getNextBestFinancialActions(facilityId);
     setActions(actList);
     if (actList.length > 0) {
@@ -86,7 +116,7 @@ export default function RecommendationEvidenceView({ activeFacility }) {
 
   useEffect(() => {
     refreshData();
-  }, [facilityId]);
+  }, [isLiveMode, surgeries, surgeonsList, operatingRooms, orBlockSchedule, cptCodes, facilityId, liveEvidenceStatusMap]);
 
   const showToast = (msg) => {
     setToastMessage(msg);
@@ -96,13 +126,43 @@ export default function RecommendationEvidenceView({ activeFacility }) {
   // Currently selected action
   const selectedAction = useMemo(() => {
     if (!selectedActionId) return null;
+    if (isLiveMode) return actions.find((a) => a.id === selectedActionId) || null;
     return getActionById(selectedActionId) || actions.find(a => a.id === selectedActionId);
-  }, [selectedActionId, actions]);
+  }, [isLiveMode, selectedActionId, actions]);
 
   // Evidence items for the currently selected action
   const selectedActionEvidence = useMemo(() => {
     if (!selectedActionId) return [];
-    let items = getEvidenceForAction(selectedActionId, facilityId);
+    let items = isLiveMode
+      ? (() => {
+          const act = actions.find((a) => a.id === selectedActionId);
+          if (!act) return [];
+          const evId = `ev-${act.id}`;
+          const override = liveEvidenceStatusMap[evId];
+          return [
+            {
+              id: evId,
+              evidenceType: act.category === 'IMPLANT_CARVEOUT_CLAIM'
+                ? EVIDENCE_TYPES.IMPLANT_COST_LEDGER
+                : (act.category === 'OR_BLOCK_RELEASE' ? EVIDENCE_TYPES.OR_UTILIZATION_LOG : EVIDENCE_TYPES.OPERATIVE_CASE_LOG || 'OPERATIVE_CASE_LOG'),
+              title: `Primary Live Case Log Citation (${act.cptCode || 'CASE'})`,
+              verificationStatus: override?.status || VERIFICATION_STATUSES.VERIFIED,
+              confidenceScore: act.confidenceScore || 85,
+              sourceTable: 'surgeries',
+              sourceRecordId: act.surgeryId ? `surgery#${act.surgeryId}` : act.actionCode,
+              confidenceTier: CONFIDENCE_TIERS.TIER_1_DETERMINISTIC || 'TIER_1_DETERMINISTIC',
+              citationSnippet: act.description,
+              evidencePayload: {
+                surgeonName: act.surgeonName,
+                cptCode: act.cptCode,
+                expectedRecoveryAmount: act.expectedFinancialValue,
+                priorityScore: act.compositeScore
+              },
+              cryptographicEvidenceHash: `live-sha256-${act.id}`
+            }
+          ];
+        })()
+      : getEvidenceForAction(selectedActionId, facilityId);
     if (evidenceTypeFilter !== 'ALL') {
       items = items.filter(e => e.evidenceType === evidenceTypeFilter);
     }
@@ -110,14 +170,15 @@ export default function RecommendationEvidenceView({ activeFacility }) {
       items = items.filter(e => e.verificationStatus === statusFilter);
     }
     return items;
-  }, [selectedActionId, facilityId, evidenceTypeFilter, statusFilter, actions]);
+  }, [isLiveMode, selectedActionId, actions, liveEvidenceStatusMap, facilityId, evidenceTypeFilter, statusFilter]);
 
   // ECI score for the currently selected action
   const currentECI = useMemo(() => {
     if (!selectedActionId) return 0;
+    if (isLiveMode) return calculateEvidenceCompleteness(selectedActionEvidence);
     const allItems = getEvidenceForAction(selectedActionId, facilityId);
     return calculateEvidenceCompleteness(allItems);
-  }, [selectedActionId, facilityId, actions]);
+  }, [isLiveMode, selectedActionEvidence, selectedActionId, facilityId, actions]);
 
   // Filtered action list on the left
   const filteredActions = useMemo(() => {
@@ -135,10 +196,17 @@ export default function RecommendationEvidenceView({ activeFacility }) {
   // Verify an evidence item
   const handleVerify = (evidenceId) => {
     try {
-      verifyEvidenceItem(evidenceId, 'usr.revenue_auditor', {
-        userName: 'Clinical & Billing Auditor',
-        rationale: 'Verified against primary 835 ERA remittance and executed contract clause.'
-      });
+      if (isLiveMode) {
+        setLiveEvidenceStatusMap((prev) => ({
+          ...prev,
+          [evidenceId]: { status: VERIFICATION_STATUSES.VERIFIED }
+        }));
+      } else {
+        verifyEvidenceItem(evidenceId, 'usr.revenue_auditor', {
+          userName: 'Clinical & Billing Auditor',
+          rationale: 'Verified against primary 835 ERA remittance and executed contract clause.'
+        });
+      }
       showToast('Evidence citation verified and audit entry committed.');
       refreshData();
     } catch (err) {
@@ -154,9 +222,16 @@ export default function RecommendationEvidenceView({ activeFacility }) {
       return;
     }
     try {
-      contestEvidenceItem(contestModalItem.id, contestRationale, 'usr.biller_specialist', {
-        userName: 'Revenue Cycle Specialist'
-      });
+      if (isLiveMode) {
+        setLiveEvidenceStatusMap((prev) => ({
+          ...prev,
+          [contestModalItem.id]: { status: VERIFICATION_STATUSES.CONTESTED, rationale: contestRationale }
+        }));
+      } else {
+        contestEvidenceItem(contestModalItem.id, contestRationale, 'usr.biller_specialist', {
+          userName: 'Revenue Cycle Specialist'
+        });
+      }
       setContestModalItem(null);
       setContestRationale('');
       setContestError('');
@@ -197,7 +272,7 @@ export default function RecommendationEvidenceView({ activeFacility }) {
               <ShieldCheck size={14} />
               {facilityName}
             </span>
-            <span className="rev-ver-badge">Phase D2 - Module 13</span>
+            <span className="rev-ver-badge">{isLiveMode ? 'Live Case Evidence' : 'Phase D2 - Module 13'}</span>
           </div>
           <p className="rev-subtitle">
             Auditable evidence linking financial recommendations to source claims, 835 remittances, contracts, and operative dictations
@@ -225,8 +300,8 @@ export default function RecommendationEvidenceView({ activeFacility }) {
             <FileText size={14} className="rev-ico-sky" />
             Total Evidence Citations
           </div>
-          <div className="rev-ribbon-val">{telemetry?.totalEvidenceCitations ?? 11}</div>
-          <div className="rev-ribbon-sub">Across 7 active financial actions</div>
+          <div className="rev-ribbon-val">{telemetry?.totalEvidenceCitations ?? actions.length}</div>
+          <div className="rev-ribbon-sub">Across {actions.length} active financial actions</div>
         </div>
 
         <div className="rev-ribbon-card">

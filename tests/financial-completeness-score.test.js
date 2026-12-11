@@ -335,7 +335,7 @@ describe('Phase 76 — Financial Completeness Score & Trust Thresholds Verificat
 
       assert.ok(appJsx.includes("import FinancialCompletenessView from './components/FinancialCompletenessView'"), 'App.jsx must import component');
       assert.ok(appJsx.includes("activeTab === 'financial_completeness'"), 'App.jsx must have tab active state');
-      assert.ok(appJsx.includes('<FinancialCompletenessView />'), 'App.jsx must render component');
+      assert.ok(appJsx.includes('<FinancialCompletenessView'), 'App.jsx must render component');
       assert.ok(appJsx.includes('Financial Completeness Score'), 'App.jsx must have menu item text');
     });
   });

@@ -1,0 +1,260 @@
+/**
+ * Shared deterministic helpers for In-Depth Module Overview & AI Analysis.
+ * Pure browser-safe ES module (zero Node-only imports).
+ */
+
+export const EXCLUDED_UTILITY_TABS = new Set([
+  'profile',
+  'help',
+  'instruction',
+  'settings',
+  'facility_management',
+  'user_management',
+  'role_management',
+  'audit_logs'
+]);
+
+export function clamp(val, min = 0, max = 100) {
+  const num = Number(val);
+  if (Number.isNaN(num)) return min;
+  return Math.max(min, Math.min(max, num));
+}
+
+export function roundTo(val, decimals = 1) {
+  const factor = 10 ** decimals;
+  return Math.round((Number(val) || 0) * factor) / factor;
+}
+
+export function formatMoney(amount, decimals = 0) {
+  const num = Number(amount) || 0;
+  const sign = num < 0 ? '-' : '';
+  const abs = Math.abs(num);
+  return `${sign}$${abs.toLocaleString('en-US', {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals
+  })}`;
+}
+
+export function getHealthStatus(score) {
+  const s = clamp(score);
+  if (s >= 82) return { label: 'Optimal', tone: 'emerald', code: 'OPTIMAL' };
+  if (s >= 62) return { label: 'Needs Attention', tone: 'amber', code: 'ATTENTION' };
+  return { label: 'Critical Risk', tone: 'red', code: 'CRITICAL' };
+}
+
+export function buildKpi({ label, value, target = '', delta = '', status = 'neutral', hint = '' }) {
+  return { label, value, target, delta, status, hint };
+}
+
+export function buildRootCause({ driver, count = 0, sharePct = 0, dollarImpact = 0, severity = 'medium', detail = '' }) {
+  return {
+    driver,
+    count: Number(count) || 0,
+    sharePct: roundTo(clamp(sharePct, 0, 100), 1),
+    dollarImpact: Math.round(Number(dollarImpact) || 0),
+    severity,
+    detail
+  };
+}
+
+export function buildOutlier({ entity, metric, value, benchmark, impact = '', severity = 'medium', note = '' }) {
+  return { entity, metric, value, benchmark, impact, severity, note };
+}
+
+export function buildBenchmark({ metric, current, facilityTarget, industryBenchmark, gapLabel = '', status = 'neutral' }) {
+  return { metric, current, facilityTarget, industryBenchmark, gapLabel, status };
+}
+
+export function buildRecommendation({
+  id,
+  priority = 'P1',
+  title,
+  rationale,
+  quantifiedImpact,
+  ownerRole = 'ASC Administrator',
+  timeframe = 'This Week',
+  playbookSteps = [],
+  targetTab = null,
+  actionLabel = 'Open Module'
+}) {
+  return {
+    id,
+    priority,
+    title,
+    rationale,
+    quantifiedImpact,
+    ownerRole,
+    timeframe,
+    playbookSteps: playbookSteps.slice(0, 4),
+    action: targetTab ? { label: actionLabel, targetTab } : null
+  };
+}
+
+/**
+ * Extracts normalized operational metrics from live App.jsx context.
+ */
+export function extractFacilitySnapshot(appContext = {}) {
+  const rawSurgeries = Array.isArray(appContext.filteredSurgeries) && appContext.filteredSurgeries.length > 0
+    ? appContext.filteredSurgeries
+    : (Array.isArray(appContext.surgeries) ? appContext.surgeries : []);
+
+  const allSurgeries = Array.isArray(appContext.surgeries) ? appContext.surgeries : rawSurgeries;
+  const surgeons = Array.isArray(appContext.surgeonsList) ? appContext.surgeonsList : [];
+  const surgeonRows = Array.isArray(appContext.dynamicSurgeonTableData) ? appContext.dynamicSurgeonTableData : [];
+  const patients = Array.isArray(appContext.patients) ? appContext.patients : [];
+  const cptCodes = Array.isArray(appContext.cptCodesList) ? appContext.cptCodesList : [];
+  const cptRows = Array.isArray(appContext.cptTableData) ? appContext.cptTableData : [];
+  const orBlocks = Array.isArray(appContext.orBlocks) ? appContext.orBlocks : [];
+  const waitlist = Array.isArray(appContext.waitlist) ? appContext.waitlist : [];
+  const staff = Array.isArray(appContext.staffList) ? appContext.staffList : [];
+  const otExtraCosts = Array.isArray(appContext.otExtraCosts) ? appContext.otExtraCosts : [];
+  const supplyBreakdown = Array.isArray(appContext.supplyBreakdown) ? appContext.supplyBreakdown : [];
+  const orPerf = appContext.orPerformanceMetrics || {};
+  const fin = appContext.financialMetrics || {};
+  const facilityName = appContext.activeFacility?.name || 'Naples Surgery Center';
+
+  const isCancelledCase = (s) => {
+    const st = String(s.status || '').toLowerCase();
+    return st === 'cancelled' || st === 'canceled' || s.marginType === 'cancelled';
+  };
+  const cancelled = rawSurgeries.filter(isCancelledCase);
+  const completed = rawSurgeries.filter((s) => ['completed', 'billed'].includes(String(s.status || '').toLowerCase()));
+  const scheduled = rawSurgeries.filter((s) => String(s.status || '').toLowerCase() === 'scheduled');
+  const active = rawSurgeries.filter((s) => !isCancelledCase(s) && String(s.status || '').toLowerCase() !== 'void');
+
+  let totalRevenue = 0;
+  let totalSupplies = 0;
+  let totalImplants = 0;
+  let totalLabor = 0;
+  let totalRoom = 0;
+  let totalMargin = 0;
+  let totalDuration = 0;
+  let totalTurnover = 0;
+  let slowTurnoverCount = 0;
+  let negativeMarginCount = 0;
+  let missingCptCount = 0;
+  let missingCostCount = 0;
+  let missingPatientCount = 0;
+  let highImplantCount = 0;
+  const byRoom = {};
+  const bySurgeon = {};
+  const byCpt = {};
+
+  active.forEach((s) => {
+    const rev = Number(s.revenue ?? s.expected_reimbursement ?? 0);
+    const sup = Number(s.supplies ?? s.supplies_cost ?? 0);
+    const imp = Number(s.implants ?? s.implants_cost ?? 0);
+    const lab = Number(s.labor ?? s.actual_labor_cost ?? 0);
+    const rmCost = Number(s.roomCost ?? s.actual_room_cost ?? 0);
+    const meds = Number(s.medications_cost ?? 0);
+    const tray = Number(s.tray_cost ?? 0);
+    const margin = Number.isFinite(Number(s.margin))
+      ? Number(s.margin)
+      : rev - (sup + imp + lab + rmCost + meds + tray);
+    const dur = Number(s.actual_duration_minutes || s.duration_minutes || 60);
+    const turn = Number(s.turnover_time ?? 20);
+    const room = String(s.or || s.or_room || 'OR 1').trim();
+    const doc = String(s.doctor || s.doctor_name || 'Unassigned Surgeon').trim();
+    const code = String(s.code || (s.cpt_codes ? String(s.cpt_codes).split(',')[0] : '') || 'Unmapped').trim();
+
+    totalRevenue += rev;
+    totalSupplies += sup;
+    totalImplants += imp;
+    totalLabor += lab;
+    totalRoom += rmCost;
+    totalMargin += margin;
+    totalDuration += dur;
+    totalTurnover += turn;
+
+    if (turn > 25) slowTurnoverCount++;
+    if (margin < 0) negativeMarginCount++;
+    if (!s.cpt_codes && !s.code) missingCptCount++;
+    if (rev > 0 && sup + imp + lab === 0) missingCostCount++;
+    if (!s.patient_id) missingPatientCount++;
+    if (rev > 0 && imp / rev > 0.35) highImplantCount++;
+
+    if (!byRoom[room]) byRoom[room] = { room, cases: 0, mins: 0, turnover: 0, margin: 0, rev: 0 };
+    byRoom[room].cases++;
+    byRoom[room].mins += dur;
+    byRoom[room].turnover += turn;
+    byRoom[room].margin += margin;
+    byRoom[room].rev += rev;
+
+    if (!bySurgeon[doc]) bySurgeon[doc] = { doctor: doc, cases: 0, rev: 0, margin: 0, supplies: 0, implants: 0, mins: 0, turnover: 0 };
+    bySurgeon[doc].cases++;
+    bySurgeon[doc].rev += rev;
+    bySurgeon[doc].margin += margin;
+    bySurgeon[doc].supplies += sup;
+    bySurgeon[doc].implants += imp;
+    bySurgeon[doc].mins += dur;
+    bySurgeon[doc].turnover += turn;
+
+    if (!byCpt[code]) byCpt[code] = { code, cases: 0, rev: 0, margin: 0, mins: 0, implants: 0 };
+    byCpt[code].cases++;
+    byCpt[code].rev += rev;
+    byCpt[code].margin += margin;
+    byCpt[code].mins += dur;
+    byCpt[code].implants += imp;
+  });
+
+  const activeCount = active.length;
+  const avgTurnover = activeCount > 0 ? roundTo(totalTurnover / activeCount, 1) : Number(orPerf.avgTurnover || 0);
+  const avgDuration = activeCount > 0 ? Math.round(totalDuration / activeCount) : 0;
+  const marginPct = totalRevenue > 0 ? roundTo((totalMargin / totalRevenue) * 100, 1) : 0;
+  const supplyRatioPct = totalRevenue > 0 ? roundTo(((totalSupplies + totalImplants) / totalRevenue) * 100, 1) : 0;
+  const totalOrHours = roundTo(totalDuration / 60, 1);
+  const marginPerOrHour = totalOrHours > 0 ? Math.round(totalMargin / totalOrHours) : 0;
+  const cancelledMargin = cancelled.reduce((acc, c) => acc + Math.abs(Number(c.margin || c.revenue || 2400)), 0);
+  const cancellationRate = rawSurgeries.length > 0 ? roundTo((cancelled.length / rawSurgeries.length) * 100, 1) : 0;
+  const waitlistMargin = waitlist
+    .filter((w) => Number(w.margin || 0) > 0)
+    .reduce((acc, w) => acc + Number(w.margin || 0), 0);
+
+  return {
+    facilityName,
+    rawSurgeries,
+    allSurgeries,
+    active,
+    cancelled,
+    completed,
+    scheduled,
+    activeCount,
+    totalCases: rawSurgeries.length,
+    surgeons,
+    surgeonRows,
+    patients,
+    cptCodes,
+    cptRows,
+    orBlocks,
+    waitlist,
+    waitlistMargin,
+    staff,
+    otExtraCosts,
+    supplyBreakdown,
+    orPerf,
+    fin,
+    totalRevenue,
+    totalSupplies,
+    totalImplants,
+    totalLabor,
+    totalRoom,
+    totalMargin,
+    marginPct,
+    supplyRatioPct,
+    totalOrHours,
+    marginPerOrHour,
+    avgTurnover,
+    avgDuration,
+    slowTurnoverCount,
+    negativeMarginCount,
+    missingCptCount,
+    missingCostCount,
+    missingPatientCount,
+    highImplantCount,
+    cancelledMargin,
+    cancellationRate,
+    roomStats: Object.values(byRoom).sort((a, b) => b.cases - a.cases),
+    surgeonStats: Object.values(bySurgeon).sort((a, b) => b.margin - a.margin),
+    cptStats: Object.values(byCpt).sort((a, b) => b.cases - a.cases)
+  };
+}

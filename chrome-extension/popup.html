@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ASC Analyst — SIS Complete Extractor</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header class="ext-header">
+      <div class="ext-badge">SIS COMPLETE CONNECTOR</div>
+      <h1>ASC Analyst SIS Extractor</h1>
+      <p>Scans your open, logged-in SIS Complete tab and stages updates safely into ASC Analyst.</p>
+    </header>
+
+    <section class="ext-card">
+      <div class="ext-section-label">Datasets to Extract</div>
+      <div class="ext-checks">
+        <label><input type="checkbox" id="chk-blocks" checked /> OR Block Schedules</label>
+        <label><input type="checkbox" id="chk-cases" checked /> Surgical Case Logs</label>
+        <label><input type="checkbox" id="chk-prefs" checked /> Preference Cards &amp; Implants</label>
+        <label><input type="checkbox" id="chk-billing" checked /> Pre-Op Clearance &amp; Billing</label>
+      </div>
+    </section>
+
+    <section class="ext-actions">
+      <button id="btn-scan" class="btn-primary" type="button">1. Scan Open SIS Tab</button>
+      <button id="btn-push" class="btn-secondary" type="button" disabled>2. Send to ASC Staging Preview</button>
+      <button id="btn-download" class="btn-ghost" type="button" disabled>Download Snapshot (.json)</button>
+    </section>
+
+    <section id="status-box" class="ext-status" hidden></section>
+
+    <section id="summary-box" class="ext-card" hidden>
+      <div class="ext-section-label">Extracted Snapshot Preview</div>
+      <div id="summary-counts" class="ext-summary-grid"></div>
+      <div id="summary-source" class="ext-meta"></div>
+    </section>
+
+    <script src="popup.js"></script>
+  </body>
+</html>

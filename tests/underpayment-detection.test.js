@@ -297,7 +297,7 @@ describe('Phase 93 — Underpayment Detection Engine Test Suite', () => {
       assert.ok(appCode.includes("{activeTab === 'underpayments' && 'Contractual Underpayment Detection & Variance Recovery'}"));
 
       // Render block
-      assert.ok(appCode.includes("<UnderpaymentDetectionView />"));
+      assert.ok(appCode.includes("<UnderpaymentDetectionView"));
     });
 
     test('should verify Phase 93 master markdown specification exists and has required sections', () => {

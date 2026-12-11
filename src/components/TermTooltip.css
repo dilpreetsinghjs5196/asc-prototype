@@ -1,0 +1,105 @@
+/* Maestro Clinical Design System — Teal/Slate Tokens */
+.asc-term-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  vertical-align: middle;
+}
+
+.asc-term-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: help;
+  border-bottom: 1px dotted rgba(13, 148, 136, 0.55);
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  outline: none;
+  border-radius: 3px;
+}
+
+.asc-term-trigger:focus-visible {
+  box-shadow: 0 0 0 2px rgba(13, 148, 136, 0.35);
+}
+
+.asc-term-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #0d9488;
+  opacity: 0.78;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+  flex-shrink: 0;
+}
+
+.asc-term-trigger:hover .asc-term-icon,
+.asc-term-trigger:focus-visible .asc-term-icon {
+  opacity: 1;
+  transform: scale(1.08);
+}
+
+.asc-term-popover {
+  background: #0f172a;
+  color: #f8fafc;
+  border: 1px solid #0d9488;
+  border-radius: 10px;
+  padding: 11px 13px;
+  box-shadow: 0 14px 30px rgba(15, 23, 42, 0.32);
+  z-index: 3000;
+  text-align: left;
+  font-style: normal;
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: normal;
+  pointer-events: none;
+  animation: ascTermFadePortal 0.14s ease-out;
+}
+
+.asc-term-popover-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #2dd4bf;
+  margin-bottom: 5px;
+}
+
+.asc-term-popover-def {
+  font-size: 0.76rem;
+  line-height: 1.45;
+  color: #e2e8f0;
+  margin: 0;
+}
+
+.asc-term-popover-formula {
+  margin-top: 7px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: rgba(13, 148, 136, 0.14);
+  border: 1px solid rgba(45, 212, 191, 0.25);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.7rem;
+  color: #99f6e4;
+  line-height: 1.35;
+}
+
+.asc-term-popover-bench {
+  margin-top: 6px;
+  font-size: 0.7rem;
+  color: #94a3b8;
+}
+
+@keyframes ascTermFadePortal {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

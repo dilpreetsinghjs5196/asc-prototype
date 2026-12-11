@@ -27,9 +27,21 @@ import {
   HORIZON_TYPES,
   FACILITY_CAPACITY_CONSTRAINTS
 } from '../services/rollingForecastService';
+import { buildLiveManagementPnlAndCash } from '../services/liveCaseLogAnalyticsService.js';
+import { loadFacilityOpexConfig, FacilityBaselineInputsBar } from '../utils/facilityOpexConfig.js';
 import './RollingForecastView.css';
 
-export default function RollingForecastView({ activeFacility = 'fac-naples-01' }) {
+export default function RollingForecastView({
+  surgeries,
+  surgeons = [],
+  operatingRooms = [],
+  activeFacility = 'fac-naples-01'
+}) {
+  const facilityId = typeof activeFacility === 'object' && activeFacility !== null ? (activeFacility.id || 'fac-naples-01') : (activeFacility || 'fac-naples-01');
+  const facilityName = activeFacility?.name || 'Naples Surgery Center';
+  const isLiveMode = Array.isArray(surgeries);
+  const [opexConfig, setOpexConfig] = useState(() => loadFacilityOpexConfig(facilityId));
+
   const [activeScenario, setActiveScenario] = useState(SCENARIOS.BASELINE);
   const [activeHorizon, setActiveHorizon] = useState(HORIZON_TYPES.TWELVE_MONTH);
   const [activeMethod, setActiveMethod] = useState(FORECAST_METHODS.BLENDED_COMPOSITE);
@@ -37,14 +49,84 @@ export default function RollingForecastView({ activeFacility = 'fac-naples-01' }
   const [collapsedSections, setCollapsedSections] = useState({});
   const [freezeNotice, setFreezeNotice] = useState(null);
 
-  // Load telemetry and matrix
-  const telemetry = useMemo(() => {
-    return getRollingForecastTelemetry(activeFacility, 'RF2026_12M_BASE', activeScenario);
-  }, [activeFacility, activeScenario]);
+  const liveBundle = useMemo(() => {
+    if (!isLiveMode) return null;
+    return buildLiveManagementPnlAndCash(surgeries, surgeons, operatingRooms, opexConfig, activeFacility);
+  }, [isLiveMode, surgeries, surgeons, operatingRooms, opexConfig, activeFacility]);
 
-  const matrix = useMemo(() => {
-    return getRollingForecastMatrix(activeFacility, 'RF2026_12M_BASE', activeScenario, activeHorizon);
-  }, [activeFacility, activeScenario, activeHorizon]);
+  const { telemetry, matrix } = useMemo(() => {
+    if (!isLiveMode) {
+      return {
+        telemetry: getRollingForecastTelemetry(activeFacility, 'RF2026_12M_BASE', activeScenario),
+        matrix: getRollingForecastMatrix(activeFacility, 'RF2026_12M_BASE', activeScenario, activeHorizon)
+      };
+    }
+    const rf = liveBundle?.rollingForecast;
+    const scenarioScale = activeScenario === SCENARIOS.OPTIMISTIC ? 1.08 : (activeScenario === SCENARIOS.CONSERVATIVE ? 0.90 : 1.0);
+    const horizonCount = activeHorizon === HORIZON_TYPES.THREE_MONTH ? 3 : (activeHorizon === HORIZON_TYPES.SIX_MONTH ? 6 : 12);
+    const basePeriods = (rf?.periods || []).slice(0, horizonCount);
+    const periods = basePeriods.map((p, idx) => {
+      const m = Number(String(p.periodCode || '').split('-')[1] || 1);
+      const qNum = Math.ceil(m / 3);
+      const plannedCases = Math.round((p.plannedCases || 0) * scenarioScale);
+      const npr = Number(((p.NPR || 0) * scenarioScale).toFixed(2));
+      const directCosts = Number(((p.DIR_COSTS || 0) * scenarioScale).toFixed(2));
+      const clinicalMargin = Number((npr - directCosts).toFixed(2));
+      const ebitda = Number((clinicalMargin - (opexConfig.monthlyFixedOpex || 0)).toFixed(2));
+      return {
+        ...p,
+        plannedCases,
+        orMinutes: Math.round((p.orMinutes || 0) * scenarioScale),
+        quarterCode: `Q${qNum}`,
+        confidenceScore: Number(Math.max(0.75, 0.98 - idx * 0.02).toFixed(2)),
+        npr,
+        ebitda,
+        NPR: npr,
+        DIR_COSTS: directCosts,
+        CLINICAL_MARGIN: clinicalMargin,
+        EBITDA: ebitda,
+        FIXED_OPEX: opexConfig.monthlyFixedOpex || 0
+      };
+    });
+    const sumField = (key) => periods.reduce((acc, p) => acc + Number(p[key] || 0), 0);
+    const buildRow = (lineCode, lineName, accountCategory) => {
+      const periodValues = {};
+      periods.forEach(p => { periodValues[p.periodCode] = p[lineCode] ?? 0; });
+      return { lineCode, lineName, accountCategory, periodValues, totalAmount: sumField(lineCode) };
+    };
+    const rows = periods.length > 0 ? [
+      buildRow('plannedCases', 'Planned Surgical Cases', 'VOLUME'),
+      buildRow('orMinutes', 'Projected OR Minutes', 'VOLUME'),
+      buildRow('NPR', 'Net Patient Revenue (NPR)', 'NET_REVENUE'),
+      buildRow('DIR_COSTS', 'Total Direct Clinical Costs', 'DIRECT_COST'),
+      buildRow('CLINICAL_MARGIN', 'Direct Clinical Margin', 'MARGIN'),
+      buildRow('FIXED_OPEX', 'Fixed Overhead (Facility Baseline Inputs)', 'FIXED_OVERHEAD'),
+      buildRow('EBITDA', 'Projected Operating EBITDA', 'EBITDA')
+    ] : [];
+
+    const projNpr = sumField('NPR');
+    const projEbitda = sumField('EBITDA');
+    const projCases = sumField('plannedCases');
+    const projCm = sumField('CLINICAL_MARGIN');
+    const annualTarget = (opexConfig.budgetNpr || 0) * 12;
+
+    return {
+      matrix: { periods, rows },
+      telemetry: {
+        projected12mNpr: projNpr,
+        nprVarianceVsBudget: projNpr - annualTarget,
+        isNprFavorable: projNpr >= annualTarget,
+        annualTargetNpr: annualTarget,
+        projected12mEbitda: projEbitda,
+        ebitdaMarginPercent: projNpr > 0 ? Number(((projEbitda / projNpr) * 100).toFixed(1)) : 0,
+        projected12mClinicalMargin: projCm,
+        projected12mCases: projCases,
+        capacityHeadroomPercent: rf?.telemetry?.capacityHeadroomPercent ?? 100,
+        capacityHeadroomMinutes: rf?.telemetry?.capacityHeadroomMinutes ?? 0,
+        avgConfidenceScore: periods.length > 0 ? periods.reduce((s, p) => s + p.confidenceScore, 0) / periods.length : 0
+      }
+    };
+  }, [isLiveMode, liveBundle, activeFacility, activeScenario, activeHorizon, opexConfig]);
 
   const toggleSection = (sectionKey) => {
     setCollapsedSections((prev) => ({
@@ -114,7 +196,7 @@ export default function RollingForecastView({ activeFacility = 'fac-naples-01' }
       <div className="rf-header-card">
         <div className="rf-header-left">
           <div className="rf-header-badges">
-            <span className="rf-badge-facility">Naples Surgery Center</span>
+            <span className="rf-badge-facility">{facilityName}</span>
             <span className="rf-badge-phase">Phase E2 - Module 14</span>
             <span className="rf-badge-status">
               <Lock size={12} /> ACTIVE_PROJECTION
@@ -125,8 +207,8 @@ export default function RollingForecastView({ activeFacility = 'fac-naples-01' }
           </div>
           <h2 className="rf-header-title">12-Month Rolling Forecast & Continuous Projections</h2>
           <p className="rf-header-subtitle">
-            Dynamic 12-month forward-looking trajectory bridging historical accounting actuals (October 2026) with
-            multi-method surgical projections, OR capacity bounds, and CFO sensitivity analysis.
+            Dynamic forward-looking trajectory computed from live surgical run-rate, seasonality factors,
+            and configured OR capacity bounds.
           </p>
         </div>
 
@@ -141,6 +223,10 @@ export default function RollingForecastView({ activeFacility = 'fac-naples-01' }
           </button>
         </div>
       </div>
+
+      {isLiveMode && (
+        <FacilityBaselineInputsBar config={opexConfig} onUpdate={setOpexConfig} facilityId={facilityId} />
+      )}
 
       {/* Executive Horizon Telemetry Ribbon */}
       <div className="rf-ribbon-grid">
@@ -158,7 +244,7 @@ export default function RollingForecastView({ activeFacility = 'fac-naples-01' }
               {telemetry.isNprFavorable ? <ArrowUpRight size={12} /> : <ArrowDownRight size={12} />}
               {formatCurrency(Math.abs(telemetry.nprVarianceVsBudget))} vs Budget
             </span>
-            <span className="rf-meta-sub">Annual target: $14.16M</span>
+            <span className="rf-meta-sub">Annual target: {formatCurrency(telemetry.annualTargetNpr || 0)}</span>
           </div>
         </div>
 
@@ -190,9 +276,9 @@ export default function RollingForecastView({ activeFacility = 'fac-naples-01' }
           </div>
           <div className="rf-card-meta">
             <span className="rf-meta-sub">
-              Avg Run-Rate: ~{Math.round(telemetry.projected12mCases / 12)} cases/mo
+              Avg Run-Rate: ~{matrix.periods.length > 0 ? Math.round(telemetry.projected12mCases / matrix.periods.length) : 0} cases/mo
             </span>
-            <span className="rf-meta-pill neutral">12 Forward Periods</span>
+            <span className="rf-meta-pill neutral">{matrix.periods.length} Forward Periods</span>
           </div>
         </div>
 
@@ -317,8 +403,8 @@ export default function RollingForecastView({ activeFacility = 'fac-naples-01' }
           <div className="rf-trajectory-grid">
             {matrix.periods.map((p) => {
               const cases = p.plannedCases;
-              const npr = cases * 4750;
-              const ebitda = Math.round(npr * 0.268);
+              const npr = isLiveMode ? (p.npr ?? p.NPR ?? 0) : cases * 4750;
+              const ebitda = isLiveMode ? (p.ebitda ?? p.EBITDA ?? 0) : Math.round(npr * 0.268);
               const isPeak = p.seasonalityIndex >= 1.08;
               const isDip = p.seasonalityIndex < 0.95;
 

@@ -78,7 +78,7 @@
   width: 100%;
   border: 1px solid var(--border-color);
   border-radius: 8px;
-  overflow: hidden;
+  overflow-x: auto;
   background-color: var(--bg-main);
 }
 
@@ -156,10 +156,15 @@
 }
 
 .blocks-cell {
-  padding: 12px 16px;
+  padding: 12px 14px;
   display: flex;
   flex-direction: column;
   gap: 8px;
+  border-right: 1px solid var(--border-color);
+}
+
+.blocks-cell:last-child {
+  border-right: none;
 }
 
 .or-block-container .blocks-cell .block-card {

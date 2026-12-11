@@ -27,9 +27,10 @@ import {
   FREEZE_STATUSES,
   FREEZE_STATUS_CONFIG
 } from '../lib/calculationVersioningService.js';
+import { buildLiveCaseLedgerAndMargins } from '../services/liveCaseLogAnalyticsService.js';
 import './CalculationVersioningView.css';
 
-export default function CalculationVersioningView() {
+export default function CalculationVersioningView({ surgeries, cptCodes = [], activeFacility = null }) {
   const [activeTab, setActiveTab] = useState('period_freezes'); // period_freezes, version_inventory, simulation_runs, audit_trail
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedStatus, setSelectedStatus] = useState('ALL');
@@ -37,10 +38,18 @@ export default function CalculationVersioningView() {
   const [preFreezeModalData, setPreFreezeModalData] = useState(null);
   const [simResults, setSimResults] = useState(null);
 
-  // Load baseline data
+  const isLiveMode = Array.isArray(surgeries);
   const { versions, periods, auditHistory, sampleCases } = useMemo(() => {
-    return calculationVersioningService.getBaselineSampleData();
-  }, []);
+    const base = calculationVersioningService.getBaselineSampleData();
+    if (!isLiveMode) return base;
+    const live = buildLiveCaseLedgerAndMargins(surgeries, {}, activeFacility, cptCodes);
+    return {
+      versions: base.versions,
+      periods: live.versionPeriods || [],
+      auditHistory: base.auditHistory,
+      sampleCases: live.completenessReport?.caseInputs || []
+    };
+  }, [isLiveMode, surgeries, activeFacility, cptCodes]);
 
   // Filtered Periods
   const filteredPeriods = useMemo(() => {
@@ -193,7 +202,7 @@ export default function CalculationVersioningView() {
           </div>
           <div className="kpi-meta-row">
             <span className="kpi-badge badge-emerald">GAAP Closed</span>
-            <span className="kpi-subtext">850 Total Cases Locked</span>
+            <span className="kpi-subtext">{periods.reduce((s, p) => s + Number(p.totalCasesFrozen || 0), 0)} Total Cases</span>
           </div>
         </div>
 
@@ -226,7 +235,7 @@ export default function CalculationVersioningView() {
           </div>
           <div className="kpi-meta-row">
             <span className="kpi-badge badge-sky">Favorable Delta</span>
-            <span className="kpi-subtext">7 Sample Cases Tested</span>
+            <span className="kpi-subtext">{sampleCases.length} Live Cases Ready</span>
           </div>
         </div>
       </div>

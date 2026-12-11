@@ -214,7 +214,7 @@ describe('Phase 73 — Facility Financial Settings Verification Suite', () => {
 
       assert.ok(content.includes("import FacilityFinancialSettingsView from './components/FacilityFinancialSettingsView';"), 'Must import FacilityFinancialSettingsView');
       assert.ok(content.includes("activeTab === 'facility_financial_settings'"), 'Must bind facility_financial_settings tab');
-      assert.ok(content.includes("<FacilityFinancialSettingsView />"), 'Must render FacilityFinancialSettingsView');
+      assert.ok(content.includes("<FacilityFinancialSettingsView"), 'Must render FacilityFinancialSettingsView');
       assert.ok(content.includes("Facility Financial & Cost Settings"), 'Must have proper header title');
     });
   });

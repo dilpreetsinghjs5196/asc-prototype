@@ -30,6 +30,8 @@ import {
   dispatchPayerScorecardDigest,
   normalizeFacilityId
 } from '../services/payerScorecardReportService';
+import { buildLiveReportViewPayloads } from '../services/liveCaseLogAnalyticsService';
+import { loadFacilityOpexConfig } from '../utils/facilityOpexConfig';
 import './PayerScorecardReportView.css';
 
 const GRADE_BADGE_CLASS = {
@@ -40,7 +42,22 @@ const GRADE_BADGE_CLASS = {
   F_CRITICAL: 'psr-badge-rose'
 };
 
-export default function PayerScorecardReportView({ activeFacility }) {
+export default function PayerScorecardReportView({
+  activeFacility,
+  surgeries = null,
+  surgeonsList = [],
+  operatingRooms = [],
+  orBlockSchedule = [],
+  payers = [],
+  cptCodes = [],
+  staffList = []
+}) {
+  const isLiveMode = Array.isArray(surgeries);
+  const liveReports = useMemo(() => (
+    isLiveMode
+      ? buildLiveReportViewPayloads(surgeries, surgeonsList, operatingRooms, orBlockSchedule, payers, cptCodes, staffList, loadFacilityOpexConfig(), activeFacility)
+      : null
+  ), [isLiveMode, surgeries, surgeonsList, operatingRooms, orBlockSchedule, payers, cptCodes, staffList, activeFacility]);
   const facilityId = useMemo(() => normalizeFacilityId(activeFacility), [activeFacility]);
   const facilityName = typeof activeFacility === 'object' && activeFacility?.name ? activeFacility.name : 'Naples Surgery Center';
 
@@ -101,13 +118,26 @@ export default function PayerScorecardReportView({ activeFacility }) {
 
         if (!isMounted) return;
         setConfig(cfg);
-        setTelemetry(tel);
         setBenchmarks(bms);
-        setEditions(eds);
-        setScorecards(cards);
         setVariances(varRows);
         setNegotiationActions(acts);
         setDispatchLogs(dsps);
+        if (isLiveMode && liveReports) {
+          const cardsToSet = liveReports.payer.scorecards.filter((c) => (
+            (selectedCategory === 'ALL' || c.payer_category === selectedCategory) &&
+            (selectedGrade === 'ALL' || c.grade === selectedGrade)
+          ));
+          setTelemetry(liveReports.payer.telemetry);
+          setEditions(liveReports.payer.editions);
+          setScorecards(cardsToSet);
+          if (cardsToSet.length > 0) {
+            setSelectedCardId((prev) => (cardsToSet.some((c) => c.id === prev) ? prev : cardsToSet[0].id));
+          }
+        } else {
+          setTelemetry(tel);
+          setEditions(eds);
+          setScorecards(cards);
+        }
         setDraftWeights({
           weight_contract_yield_pct: cfg.weight_contract_yield_pct,
           weight_payment_velocity_pct: cfg.weight_payment_velocity_pct,
@@ -128,7 +158,7 @@ export default function PayerScorecardReportView({ activeFacility }) {
     }
     loadData();
     return () => { isMounted = false; };
-  }, [facilityId, selectedEditionId, selectedCategory, selectedGrade, refreshKey]);
+  }, [facilityId, selectedEditionId, selectedCategory, selectedGrade, refreshKey, isLiveMode, liveReports]);
 
   const activeCard = useMemo(
     () => scorecards.find(c => c.id === selectedCardId) || scorecards[0] || null,

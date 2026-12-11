@@ -35,19 +35,28 @@ import {
   APPROVAL_STATUSES,
   REVIEW_ACTION_TYPES,
   getApprovalQueue,
-  getApprovalById,
   reviewApproval,
   executeApprovedAction,
   getApprovalAuditActions,
   getApprovalTelemetry
 } from '../services/recommendationApprovalService.js';
+import { buildLiveDecisionActions } from '../services/liveCaseLogAnalyticsService.js';
 
 import './RecommendationApprovalWorkflowView.css';
 
-export default function RecommendationApprovalWorkflowView({ activeFacility }) {
+export default function RecommendationApprovalWorkflowView({
+  activeFacility,
+  surgeries = null,
+  surgeonsList = [],
+  operatingRooms = [],
+  orBlockSchedule = [],
+  cptCodes = []
+}) {
+  const isLiveMode = Array.isArray(surgeries);
   const rawFacId = activeFacility?.id || (typeof activeFacility === 'string' ? activeFacility : null) || 'fac-naples-01';
   const facilityId = (rawFacId === '00000000-0000-0000-0000-000000000002') ? 'fac-naples-01' : rawFacId;
   const facilityName = activeFacility?.name || 'Naples Surgery Center';
+  const [liveReviewState, setLiveReviewState] = useState({});
 
   // Filters & State
   const [queue, setQueue] = useState([]);
@@ -70,6 +79,58 @@ export default function RecommendationApprovalWorkflowView({ activeFacility }) {
   const [auditActions, setAuditActions] = useState([]);
 
   const refreshData = () => {
+    if (isLiveMode) {
+      const liveBundle = buildLiveDecisionActions(surgeries, surgeonsList, operatingRooms, orBlockSchedule, cptCodes);
+      const baseList = (liveBundle.actions || []).filter((a) => (a.expectedFinancialValue || 0) > 0).map((a) => {
+        const impact = a.expectedFinancialValue || 0;
+        const approvalTier = impact >= 10000
+          ? APPROVAL_TIERS.TIER_3_EXECUTIVE_QUORUM
+          : (impact >= 2500 ? APPROVAL_TIERS.TIER_2_DUAL_KEY : APPROVAL_TIERS.TIER_1_SINGLE_SIGN);
+        const requiredSignaturesCount = approvalTier === APPROVAL_TIERS.TIER_1_SINGLE_SIGN ? 1 : 2;
+        const override = liveReviewState[a.id] || {};
+        const signaturesCollected = override.signaturesCollected || [];
+        return {
+          id: `app-${a.id}`,
+          sourceActionId: a.id,
+          actionCode: a.actionCode,
+          title: a.title,
+          approvalTier,
+          status: override.status || APPROVAL_STATUSES.PENDING,
+          financialImpactAmount: impact,
+          requestedByName: 'Live Case Analytics Engine',
+          requiredRole: impact >= 10000 ? 'cfo' : 'billing_specialist',
+          collectedSignaturesCount: signaturesCollected.length,
+          requiredSignaturesCount,
+          signaturesCollected,
+          rejectionReason: override.rejectionReason || '',
+          auditActions: override.auditActions || [{ action: 'SUBMITTED', actor: 'System', timestamp: a.createdAt, comments: a.description }],
+          cryptographicDecisionHash: `live-sha256-${a.id}`
+        };
+      });
+
+      const q = (searchQuery || '').toLowerCase().trim();
+      const filtered = baseList.filter((item) => {
+        if (tierFilter !== 'ALL' && item.approvalTier !== tierFilter) return false;
+        if (statusFilter !== 'ALL' && item.status !== statusFilter) return false;
+        if (q) {
+          const hay = `${item.actionCode} ${item.title} ${item.requestedByName}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+      setQueue(filtered);
+      const approvedOrExec = baseList.filter((i) => i.status === APPROVAL_STATUSES.APPROVED || i.status === APPROVAL_STATUSES.EXECUTED);
+      setTelemetry({
+        pendingAuthorizationsCount: baseList.filter((i) => i.status === APPROVAL_STATUSES.PENDING).length,
+        quorumCompletionRatePct: baseList.length > 0 ? Math.round((approvedOrExec.length / baseList.length) * 1000) / 10 : 0,
+        approvedCount: baseList.filter((i) => i.status === APPROVAL_STATUSES.APPROVED).length,
+        executedCount: baseList.filter((i) => i.status === APPROVAL_STATUSES.EXECUTED).length,
+        dualKeyCount: baseList.filter((i) => i.approvalTier !== APPROVAL_TIERS.TIER_1_SINGLE_SIGN).length,
+        totalFinancialImpactUnderReview: Math.round(baseList.reduce((s, i) => s + i.financialImpactAmount, 0) * 100) / 100
+      });
+      return;
+    }
+
     const list = getApprovalQueue(facilityId, {
       tier: tierFilter,
       status: statusFilter,
@@ -82,7 +143,7 @@ export default function RecommendationApprovalWorkflowView({ activeFacility }) {
 
   useEffect(() => {
     refreshData();
-  }, [facilityId, tierFilter, statusFilter, searchQuery]);
+  }, [isLiveMode, surgeries, surgeonsList, operatingRooms, orBlockSchedule, cptCodes, facilityId, tierFilter, statusFilter, searchQuery, liveReviewState]);
 
   const showToast = (msg) => {
     setToastMessage(msg);
@@ -95,6 +156,26 @@ export default function RecommendationApprovalWorkflowView({ activeFacility }) {
     if (!approveModalItem) return;
 
     try {
+      if (isLiveMode) {
+        const sigName = reviewerRole === 'cfo' ? 'Marcus Bell, CPA (CFO)' : 'Audit Reviewer';
+        const nextSigs = [...(approveModalItem.signaturesCollected || []), { name: sigName, role: reviewerRole, timestamp: new Date().toISOString() }];
+        const reached = nextSigs.length >= approveModalItem.requiredSignaturesCount;
+        const nextStatus = reached ? APPROVAL_STATUSES.APPROVED : APPROVAL_STATUSES.PENDING;
+        setLiveReviewState((prev) => ({
+          ...prev,
+          [approveModalItem.sourceActionId]: {
+            ...(prev[approveModalItem.sourceActionId] || {}),
+            status: nextStatus,
+            signaturesCollected: nextSigs,
+            auditActions: [...(approveModalItem.auditActions || []), { action: 'APPROVED_SIGNOFF', actor: sigName, timestamp: new Date().toISOString(), comments: approveComments || 'Approved in-session.' }]
+          }
+        }));
+        setApproveModalItem(null);
+        setApproveComments('');
+        showToast(reached ? 'Quorum reached! Recommendation APPROVED and unlocked for execution.' : 'Signature recorded. Additional signature required for dual-key authorization.');
+        return;
+      }
+
       const result = reviewApproval(approveModalItem.id, {
         actionType: REVIEW_ACTION_TYPES.APPROVE,
         reviewerUserId: `usr_${reviewerRole}_reviewer`,
@@ -125,6 +206,23 @@ export default function RecommendationApprovalWorkflowView({ activeFacility }) {
     }
 
     try {
+      if (isLiveMode) {
+        setLiveReviewState((prev) => ({
+          ...prev,
+          [rejectModalItem.sourceActionId]: {
+            ...(prev[rejectModalItem.sourceActionId] || {}),
+            status: APPROVAL_STATUSES.REJECTED,
+            rejectionReason: rejectReason.trim(),
+            auditActions: [...(rejectModalItem.auditActions || []), { action: 'REJECTED', actor: 'Compliance Officer', timestamp: new Date().toISOString(), comments: rejectReason.trim() }]
+          }
+        }));
+        setRejectModalItem(null);
+        setRejectReason('');
+        setRejectError('');
+        showToast('Recommendation REJECTED and execution halted with audit trail.');
+        return;
+      }
+
       reviewApproval(rejectModalItem.id, {
         actionType: REVIEW_ACTION_TYPES.REJECT,
         reviewerUserId: 'usr_compliance_lead',
@@ -146,6 +244,19 @@ export default function RecommendationApprovalWorkflowView({ activeFacility }) {
   // Handle Execute Action
   const handleExecute = (item) => {
     try {
+      if (isLiveMode) {
+        setLiveReviewState((prev) => ({
+          ...prev,
+          [item.sourceActionId]: {
+            ...(prev[item.sourceActionId] || {}),
+            status: APPROVAL_STATUSES.EXECUTED,
+            auditActions: [...(item.auditActions || []), { action: 'EXECUTED', actor: 'Dispatcher', timestamp: new Date().toISOString(), comments: 'Marked executed in session.' }]
+          }
+        }));
+        showToast(`Action ${item.actionCode} EXECUTED in live session queue.`);
+        return;
+      }
+
       executeApprovedAction(item.id, {
         userId: 'usr_exec_system',
         userName: 'Authoritative Billing Dispatcher',
@@ -161,7 +272,7 @@ export default function RecommendationApprovalWorkflowView({ activeFacility }) {
   // Open Audit Modal
   const openAuditModal = (item) => {
     setAuditModalItem(item);
-    const actions = getApprovalAuditActions(item.id);
+    const actions = isLiveMode ? (item.auditActions || []) : getApprovalAuditActions(item.id);
     setAuditActions(actions);
   };
 
@@ -184,7 +295,7 @@ export default function RecommendationApprovalWorkflowView({ activeFacility }) {
               <ShieldCheck size={14} />
               {facilityName}
             </span>
-            <span className="raw-ver-badge">Phase D3 - Module 13</span>
+            <span className="raw-ver-badge">{isLiveMode ? 'Live Case Approval Queue' : 'Phase D3 - Module 13'}</span>
           </div>
           <p className="raw-subtitle">
             Role-based authorization, multi-tier dual-key signoffs, anti-self-approval enforcement, and execution gating
@@ -234,7 +345,7 @@ export default function RecommendationApprovalWorkflowView({ activeFacility }) {
             Total Impact Under Review
           </div>
           <div className="raw-ribbon-val">
-            ${telemetry?.totalFinancialImpactUnderReview?.toLocaleString('en-US', { minimumFractionDigits: 2 }) ?? '34,749.50'}
+            ${telemetry?.totalFinancialImpactUnderReview?.toLocaleString('en-US', { minimumFractionDigits: 2 }) ?? '0.00'}
           </div>
           <div className="raw-ribbon-sub">Across active approval requests</div>
         </div>

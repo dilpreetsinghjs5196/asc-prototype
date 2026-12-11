@@ -267,7 +267,7 @@ describe('Phase 82 — EDI 835 Remittance Ingestion & Adjudication Suite', () =>
       assert.ok(appCode.includes('import Edi835RemittanceView from'));
       assert.ok(appCode.includes("activeTab === 'edi_835_remittance'"));
       assert.ok(appCode.includes('835 Remittance & Adjudication'));
-      assert.ok(appCode.includes('<Edi835RemittanceView />'));
+      assert.ok(appCode.includes('<Edi835RemittanceView'));
     });
   });
 });

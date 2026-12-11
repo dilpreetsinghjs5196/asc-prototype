@@ -28,9 +28,18 @@ import {
   verifyProvenanceChainIntegrity,
   normalizeFacilityId
 } from '../services/sourceProvenanceService';
+import { buildLiveDataQualityAudit } from '../services/liveCaseLogAnalyticsService';
 import './SourceProvenanceView.css';
 
-export default function SourceProvenanceView({ activeFacility }) {
+export default function SourceProvenanceView({
+  activeFacility,
+  surgeries = null,
+  patients = [],
+  surgeonsList = [],
+  cptCodes = [],
+  auditLogs = []
+}) {
+  const isLiveMode = Array.isArray(surgeries);
   const facilityId = useMemo(() => normalizeFacilityId(activeFacility), [activeFacility]);
   const facilityName = typeof activeFacility === 'object' && activeFacility?.name ? activeFacility.name : 'Naples Surgery Center';
 
@@ -75,13 +84,47 @@ export default function SourceProvenanceView({ activeFacility }) {
         ]);
         if (!isMounted) return;
         setConfig(cfg);
-        setTelemetry(tel);
         setSourceSystems(sys);
         setMappings(map);
         setBatches(bat);
-        setLineages(lin);
-        setAuditChain(chn);
         setVerificationRuns(runs);
+        if (isLiveMode) {
+          const audit = buildLiveDataQualityAudit(surgeries, patients, surgeonsList, cptCodes, auditLogs);
+          const liveLineages = (surgeries || []).slice(0, 60).map((s, idx) => ({
+            id: `lin-live-${s.id ?? idx}`,
+            lineage_code: `LIN-LIVE-${idx + 1}`,
+            source_system: 'SIS_EHR',
+            target_entity_type: 'SURGICAL_CASE',
+            target_record_id: s.case_number || `CASE-${s.id ?? idx + 1}`,
+            source_record_id: String(s.id ?? idx + 1),
+            batch_control_number: `DOS-${s.date || 'LIVE'}`,
+            mapping_version_tag: 'supabase-v1',
+            raw_payload_hash: `live-hash-${s.id ?? idx}`,
+            sha256_lineage_seal: `sha256-live-${s.id ?? idx}`
+          }));
+          const liveChain = (audit.sourceProvenance || []).slice(0, 50).map((ev, idx) => ({
+            id: ev.id || `chn-${idx}`,
+            seq: idx + 1,
+            event_type: ev.action || ev.event_type || 'AUDIT_EVENT',
+            actor: ev.actor || ev.user_id || 'system',
+            mapping_version_tag: 'supabase-v1',
+            prev_chain_seal: idx === 0 ? 'GENESIS' : `sha256-ev-${idx - 1}`,
+            event_seal: `sha256-ev-${idx}`,
+            created_at: ev.created_at || new Date().toISOString()
+          }));
+          setLineages(liveLineages);
+          setAuditChain(liveChain);
+          if (liveLineages.length > 0) setSelectedLineageId(liveLineages[0].id);
+          setTelemetry({
+            ...tel,
+            tracked_lineage_count: surgeries.length,
+            audit_chain_events_count: liveChain.length
+          });
+        } else {
+          setTelemetry(tel);
+          setLineages(lin);
+          setAuditChain(chn);
+        }
       } catch (err) {
         if (isMounted) {
           setBanner({ show: true, type: 'error', message: `Failed to load Source Provenance registry: ${err.message}` });
@@ -90,7 +133,7 @@ export default function SourceProvenanceView({ activeFacility }) {
     }
     loadData();
     return () => { isMounted = false; };
-  }, [facilityId, refreshKey]);
+  }, [facilityId, refreshKey, isLiveMode, surgeries, patients, surgeonsList, cptCodes, auditLogs]);
 
   const filteredLineages = useMemo(() => {
     return lineages.filter(item => {

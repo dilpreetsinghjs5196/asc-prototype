@@ -1,31 +1,20 @@
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   Award,
-  Sparkles,
   CheckCircle2,
   AlertTriangle,
   AlertCircle,
   Search,
-  Filter,
   RefreshCw,
   Info,
-  Calendar,
   Clock,
   Layers,
-  ChevronRight,
   X,
   FileCheck,
-  Activity,
-  Zap,
-  ArrowRight,
   ShieldCheck,
   Sliders,
   DollarSign,
-  TrendingUp,
-  UserCheck,
-  UserX,
   Send,
-  PhoneCall,
   Check,
   CalendarCheck
 } from 'lucide-react';
@@ -34,12 +23,6 @@ import {
   DEFAULT_BENCHMARK_MARGIN,
   PRIOR_AUTH_STATUSES,
   DISQUALIFICATION_REASONS,
-  RECOMMENDATION_STATUSES,
-  calculateReadinessScore,
-  calculateProbabilityScore,
-  calculateFinancialScore,
-  calculateTimeFitScore,
-  calculateCompositeFitScore,
   rankCandidatesForSlot,
   calculateFacilityNbcKpis,
   filterNbcRecommendations
@@ -47,7 +30,7 @@ import {
 import { db } from '../lib/supabase';
 import './NextBestCaseView.css';
 
-export default function NextBestCaseView() {
+export default function NextBestCaseView({ surgeries: propSurgeries, activeFacility }) {
   const [activeTab, setActiveTab] = useState('ranked'); // 'ranked', 'radar', 'backlog'
   const [slots, setSlots] = useState([]);
   const [selectedSlotId, setSelectedSlotId] = useState('');
@@ -56,10 +39,10 @@ export default function NextBestCaseView() {
   const loadData = useCallback(async () => {
     try {
       const session = db.getSession();
-      const facilityId = session?.facility_id || null;
+      const facilityId = activeFacility?.id || db.getActiveFacility()?.id || session?.facility_id || null;
       const [roomsRes, surgeriesRes] = await Promise.all([
         db.getOperatingRooms(facilityId).catch(() => []),
-        db.getSurgeries(facilityId).catch(() => [])
+        Array.isArray(propSurgeries) ? Promise.resolve(propSurgeries) : db.getSurgeries(facilityId).catch(() => [])
       ]);
 
       const builtSlots = (roomsRes || []).map((r, idx) => {
@@ -89,9 +72,9 @@ export default function NextBestCaseView() {
       const scheduledSurgeries = (surgeriesRes || []).filter(s => String(s.status || '').toLowerCase() === 'scheduled');
       const builtBacklog = scheduledSurgeries.map((s, idx) => {
         const dur = Number(s.duration_minutes || s.duration || 90);
-        const rev = Number(s.total_price || s.revenue || 3500);
-        const cost = Number(s.tray_cost || 500);
-        const margin = s.margin != null ? Number(s.margin) : Math.max(1000, rev - cost);
+        const rev = Number(s.revenue || s.total_price || s.expected_reimbursement || 3500);
+        const cost = Number(s.supplies_cost || 0) + Number(s.implants_cost || 0) + Number(s.medications_cost || 0) + Number(s.tray_cost || 500);
+        const margin = s.margin != null ? Number(s.margin) : Math.max(0, rev - cost);
         const cpt = Array.isArray(s.cpt_codes) && s.cpt_codes.length > 0 ? String(s.cpt_codes[0]) : (s.cpt_code || 'GENERAL');
         return {
           id: s.id || `nbc-case-${idx}`,
@@ -104,9 +87,11 @@ export default function NextBestCaseView() {
           estimatedDurationMinutes: dur,
           estimatedMargin: margin,
           projectedContributionMargin: margin,
-          priorAuthStatus: 'APPROVED',
+          priorAuthStatus: s.prior_auth_status || 'APPROVED',
           hpCompleted: true,
+          hpCleared: true,
           labsCompleted: true,
+          labsCleared: true,
           consentSigned: true,
           patientFlexibilityScore: 85,
           daysWaiting: 10,
@@ -117,7 +102,7 @@ export default function NextBestCaseView() {
     } catch (err) {
       console.error('Failed to load next best case data:', err);
     }
-  }, []);
+  }, [activeFacility?.id, propSurgeries]);
 
   useEffect(() => {
     loadData();

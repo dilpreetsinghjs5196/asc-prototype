@@ -25,11 +25,23 @@ import missingChargeService, {
   getCategoryBreakdown,
   calculateEstimatedNetRecovery
 } from '../lib/missingChargeService';
+import { buildLiveRcmViewPayloads } from '../services/liveCaseLogAnalyticsService';
 import './MissingChargeDetectionView.css';
 
-export default function MissingChargeDetectionView() {
+export default function MissingChargeDetectionView({
+  surgeries = null,
+  patients = [],
+  cptCodes = [],
+  payerContracts = [],
+  staffList = []
+}) {
+  const isLiveMode = Array.isArray(surgeries);
+  const livePayloads = useMemo(() => (
+    isLiveMode ? buildLiveRcmViewPayloads(surgeries, patients, cptCodes, payerContracts, staffList) : null
+  ), [isLiveMode, surgeries, patients, cptCodes, payerContracts, staffList]);
   const [activeTab, setActiveTab] = useState('worklist'); // 'worklist' | 'categories' | 'evidence' | 'scorecards'
-  const [charges, setCharges] = useState(() => missingChargeService.getCharges());
+  const [localCharges, setCharges] = useState(() => (isLiveMode ? [] : missingChargeService.getCharges()));
+  const charges = isLiveMode ? (livePayloads?.missingCharges || []) : localCharges;
 
   // Search & Filters
   const [searchTerm, setSearchTerm] = useState('');
@@ -153,7 +165,7 @@ export default function MissingChargeDetectionView() {
   };
 
   const handleRefresh = () => {
-    setCharges(missingChargeService.getCharges());
+    if (!isLiveMode) setCharges(missingChargeService.getCharges());
     showToast('Cross-system missing charge audit scan completed. Data synchronized.');
   };
 

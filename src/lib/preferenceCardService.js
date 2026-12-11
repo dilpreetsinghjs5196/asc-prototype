@@ -1100,6 +1100,260 @@ export const preferenceCardService = {
       ],
       unplannedAdditionFrequency: 12.5 // % of cases with unlisted items requested
     };
+  },
+
+  /**
+   * Non-destructive SIS Complete Preference Card & BOM Importer.
+   * Upserts grouped surgeon+procedure BOM items into active preference cards / baseline store,
+   * and gracefully attempts Supabase sync without failing if table/optional fields differ.
+   */
+  async importSisPreferenceCards(facilityId = NAPLES_FACILITY_ID, prefRows = []) {
+    if (!Array.isArray(prefRows) || prefRows.length === 0) {
+      return { success: true, inserted: 0, updated: 0, totalProcessed: 0, cards: [] };
+    }
+
+    const targetFacilityId = facilityId || NAPLES_FACILITY_ID;
+    const slug = (v, fallback) =>
+      String(v || fallback)
+        .toUpperCase()
+        .replace(/[^A-Z0-9]+/g, '-')
+        .replace(/^-|-$/g, '') || fallback;
+    const normStr = (v) => String(v || '').trim().toLowerCase();
+
+    // Group flat BOM rows by surgeon + CPT/procedure
+    const grouped = new Map();
+    for (const row of prefRows) {
+      if (!row || (!row.itemName && !row.procedureName)) continue;
+      const surgeonName = String(row.surgeonName || 'Unassigned Surgeon').trim();
+      const primaryCpt = String(row.cptCode || '').trim().toUpperCase() || '00000';
+      const procedureName = String(row.procedureName || `SIS Procedure (${primaryCpt})`).trim();
+      const groupKey = `${normStr(surgeonName)}|${primaryCpt}|${normStr(procedureName)}`;
+
+      if (!grouped.has(groupKey)) {
+        grouped.set(groupKey, {
+          surgeonName,
+          primaryCpt,
+          procedureName,
+          cardCode: `SIS-${slug(surgeonName, 'SURG').slice(0, 18)}-${slug(primaryCpt, 'CPT').slice(0, 12)}`.slice(0, 50),
+          rows: []
+        });
+      }
+      grouped.get(groupKey).rows.push(row);
+    }
+
+    let inserted = 0;
+    let updated = 0;
+    const touchedCards = [];
+
+    for (const group of grouped.values()) {
+      let existingCard = BASELINE_PREFERENCE_CARDS.find(
+        (c) =>
+          (!c.facilityId || c.facilityId === targetFacilityId) &&
+          (c.cardCode === group.cardCode ||
+            (normStr(c.surgeonName) === normStr(group.surgeonName) &&
+              String(c.primaryCpt || '').toUpperCase() === group.primaryCpt))
+      );
+
+      let targetRev;
+      if (existingCard) {
+        targetRev =
+          existingCard.revisions?.find((r) => r.status === 'active') ||
+          existingCard.revisions?.[0] ||
+          null;
+      } else {
+        const newCardId = `00000000-0000-0000-0058-${Date.now().toString(16).padStart(12, '0')}`;
+        const newRevId = `00000000-0000-0000-0058-rev-${(Date.now() + inserted).toString(16).padStart(8, '0')}`;
+        targetRev = {
+          id: newRevId,
+          cardId: newCardId,
+          facilityId: targetFacilityId,
+          revisionNumber: 1,
+          status: 'active',
+          effectiveFrom: new Date().toISOString().slice(0, 10),
+          effectiveTo: null,
+          changeSummary: 'Imported via SIS Complete Chrome Extractor',
+          approvedAt: new Date().toISOString(),
+          itemCount: 0,
+          openItemCount: 0,
+          holdItemCount: 0,
+          items: []
+        };
+        existingCard = {
+          id: newCardId,
+          facilityId: targetFacilityId,
+          facilityName: 'Facility Preference Card',
+          surgeonId: null,
+          surgeonName: group.surgeonName,
+          surgeonSpecialty: 'General Surgery',
+          cardCode: group.cardCode,
+          cardName: group.procedureName,
+          specialty: 'General Surgery',
+          primaryCpt: group.primaryCpt,
+          description: 'SIS Complete imported preference card',
+          estimatedDurationMinutes: 60,
+          turnoverTimeMinutes: 20,
+          lateralityApplicable: false,
+          isActive: true,
+          isHouseCard: false,
+          activeRevisionNumber: 1,
+          activeRevisionId: newRevId,
+          createdAt: new Date().toISOString(),
+          revisions: [targetRev]
+        };
+        BASELINE_PREFERENCE_CARDS.push(existingCard);
+      }
+
+      if (!targetRev) {
+        targetRev = {
+          id: `00000000-0000-0000-0058-rev-${Date.now().toString(16).padStart(8, '0')}`,
+          cardId: existingCard.id,
+          facilityId: targetFacilityId,
+          revisionNumber: (existingCard.revisions?.length || 0) + 1,
+          status: 'active',
+          effectiveFrom: new Date().toISOString().slice(0, 10),
+          changeSummary: 'SIS Complete BOM update',
+          items: []
+        };
+        existingCard.revisions = existingCard.revisions || [];
+        existingCard.revisions.push(targetRev);
+      }
+
+      targetRev.items = targetRev.items || [];
+
+      for (const row of group.rows) {
+        const itemName = String(row.itemName || 'SIS Supply Item').trim();
+        const sku = String(row.sku || '').trim();
+        const category = ITEM_CATEGORIES.includes(String(row.category || '').toUpperCase())
+          ? String(row.category).toUpperCase()
+          : 'STERILE_DISPOSABLE';
+        const stagingBehavior = String(row.stagingBehavior || '').toUpperCase() === 'HOLD' ? 'HOLD' : 'OPEN';
+        const plannedQuantity = Math.max(1, Number(row.quantity) || 1);
+        const unitCost = Number(row.unitCost) || 0;
+
+        const existingItem = targetRev.items.find(
+          (it) =>
+            (sku && normStr(it.catalogNumber) === normStr(sku)) ||
+            normStr(it.customItemName) === normStr(itemName)
+        );
+
+        if (existingItem) {
+          existingItem.plannedQuantity = plannedQuantity;
+          existingItem.stagingBehavior = stagingBehavior;
+          if (unitCost > 0) existingItem.unitCost = unitCost;
+          if (sku) existingItem.catalogNumber = sku;
+          updated += 1;
+        } else {
+          targetRev.items.push({
+            id: `00000000-0000-0000-0058-item-${Date.now().toString(16).padStart(6, '0')}-${inserted}`,
+            revisionId: targetRev.id,
+            itemCategory: category,
+            skuId: null,
+            componentId: null,
+            customItemName: itemName,
+            manufacturer: '',
+            catalogNumber: sku,
+            stagingBehavior,
+            plannedQuantity,
+            unitOfMeasure: 'EA',
+            isMandatory: true,
+            lateralityModifier: 'STANDARD',
+            sequenceOrder: targetRev.items.length + 1,
+            notes: 'Imported from SIS Complete',
+            unitCost,
+            substitutions: []
+          });
+          inserted += 1;
+        }
+      }
+
+      targetRev.itemCount = targetRev.items.length;
+      targetRev.openItemCount = targetRev.items.filter((i) => i.stagingBehavior === 'OPEN').length;
+      targetRev.holdItemCount = targetRev.items.filter((i) => i.stagingBehavior === 'HOLD').length;
+      touchedCards.push(existingCard);
+
+      // Best-effort non-destructive Supabase upsert (never throws on schema/offline differences)
+      try {
+        if (supabase && typeof supabase.from === 'function' && targetFacilityId) {
+          const { data: surgRows } = await supabase
+            .from('surgeons')
+            .select('id, firstname, lastname')
+            .eq('facility_id', targetFacilityId);
+
+          const targetSurgKey = normStr(group.surgeonName).replace(/\b(dr\.?|md|do)\b/g, '').replace(/[^a-z0-9]/g, '');
+          const matchedSurgeon = (surgRows || []).find((s) => {
+            const k1 = normStr(`${s.firstname || ''} ${s.lastname || ''}`).replace(/[^a-z0-9]/g, '');
+            const k2 = normStr(`${s.lastname || ''} ${s.firstname || ''}`).replace(/[^a-z0-9]/g, '');
+            return k1 && (k1 === targetSurgKey || k2 === targetSurgKey || k1.includes(targetSurgKey) || targetSurgKey.includes(k1));
+          });
+
+          if (matchedSurgeon?.id != null) {
+            const { data: cardData } = await supabase
+              .from('surgeon_preference_cards')
+              .upsert(
+                [
+                  {
+                    facility_id: targetFacilityId,
+                    surgeon_id: matchedSurgeon.id,
+                    card_code: group.cardCode,
+                    card_name: group.procedureName,
+                    specialty: existingCard.specialty || 'General Surgery',
+                    primary_cpt: group.primaryCpt,
+                    is_active: true
+                  }
+                ],
+                { onConflict: 'facility_id,card_code' }
+              )
+              .select('id')
+              .maybeSingle();
+
+            if (cardData?.id) {
+              const { data: revData } = await supabase
+                .from('surgeon_preference_card_revisions')
+                .upsert(
+                  [
+                    {
+                      card_id: cardData.id,
+                      facility_id: targetFacilityId,
+                      revision_number: 1,
+                      status: 'active',
+                      effective_from: new Date().toISOString().slice(0, 10),
+                      approved_at: new Date().toISOString(),
+                      change_summary: 'Imported via SIS Complete Chrome Extractor'
+                    }
+                  ],
+                  { onConflict: 'card_id,revision_number' }
+                )
+                .select('id')
+                .maybeSingle();
+
+              if (revData?.id) {
+                const dbItems = targetRev.items.map((it) => ({
+                  revision_id: revData.id,
+                  item_category: it.itemCategory,
+                  custom_item_name: it.customItemName,
+                  catalog_number: it.catalogNumber || null,
+                  staging_behavior: it.stagingBehavior,
+                  planned_quantity: it.plannedQuantity,
+                  unit_of_measure: it.unitOfMeasure || 'EA',
+                  sequence_order: it.sequenceOrder || 1
+                }));
+                await supabase.from('preference_card_items').insert(dbItems);
+              }
+            }
+          }
+        }
+      } catch (err) {
+        console.warn('preferenceCardService.importSisPreferenceCards non-blocking Supabase fallback:', err?.message || err);
+      }
+    }
+
+    return {
+      success: true,
+      inserted,
+      updated,
+      totalProcessed: prefRows.length,
+      cards: touchedCards
+    };
   }
 };
 
@@ -1127,6 +1381,7 @@ if (db) {
   db.getCaseReconciliationLedger = preferenceCardService.getCaseReconciliationLedger.bind(preferenceCardService);
   db.executeCaseReconciliation = preferenceCardService.executeCaseReconciliation.bind(preferenceCardService);
   db.getSurgeonVarianceAnalytics = preferenceCardService.getSurgeonVarianceAnalytics.bind(preferenceCardService);
+  db.importSisPreferenceCards = preferenceCardService.importSisPreferenceCards.bind(preferenceCardService);
 }
 
 export default preferenceCardService;

@@ -318,7 +318,7 @@ describe('Phase AA / A10 — Next Best Case Matching Engine Test Suite', () => {
 
       assert.ok(appContent.includes("import NextBestCaseView from './components/NextBestCaseView';"));
       assert.ok(appContent.includes("activeTab === 'next_best_case'"));
-      assert.ok(appContent.includes('<NextBestCaseView />'));
+      assert.ok(appContent.includes('<NextBestCaseView'));
       assert.ok(appContent.includes("'next_best_case'"));
     });
   });

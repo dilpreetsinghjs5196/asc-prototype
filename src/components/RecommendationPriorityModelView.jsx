@@ -26,20 +26,26 @@ import {
   ArrowRight
 } from 'lucide-react';
 import {
-  SEED_SCORING_PROFILES,
   getScoringProfiles,
   getActiveScoringProfile,
-  setActiveScoringProfile,
   calculatePriorityScoreWithTrace,
   recalculateFacilityActionQueue,
   getScoreLogs,
-  getScoringTelemetry,
-  validateWeightsSum
+  getScoringTelemetry
 } from '../services/recommendationPriorityService';
 import { getNextBestFinancialActions } from '../services/nextBestActionService';
+import { buildLiveDecisionActions } from '../services/liveCaseLogAnalyticsService';
 import './RecommendationPriorityModelView.css';
 
-export default function RecommendationPriorityModelView({ activeFacility }) {
+export default function RecommendationPriorityModelView({
+  activeFacility,
+  surgeries = null,
+  surgeonsList = [],
+  operatingRooms = [],
+  orBlockSchedule = [],
+  cptCodes = []
+}) {
+  const isLiveMode = Array.isArray(surgeries);
   const rawFacId = activeFacility?.id || (typeof activeFacility === 'string' ? activeFacility : null) || 'fac-naples-01';
   const facilityId = (rawFacId === '00000000-0000-0000-0000-000000000002') ? 'fac-naples-01' : rawFacId;
   const facilityName = activeFacility?.name || 'Naples Surgery Center';
@@ -60,11 +66,6 @@ export default function RecommendationPriorityModelView({ activeFacility }) {
     setTimeout(() => setToastMessage(null), 3500);
   };
 
-  // Telemetry KPIs
-  const telemetry = useMemo(() => {
-    return getScoringTelemetry(facilityId);
-  }, [facilityId, toastMessage]);
-
   // Scoring Profiles
   const profiles = useMemo(() => {
     return getScoringProfiles(facilityId);
@@ -76,13 +77,50 @@ export default function RecommendationPriorityModelView({ activeFacility }) {
 
   // Actions list for preview
   const actions = useMemo(() => {
+    if (isLiveMode) {
+      return buildLiveDecisionActions(surgeries, surgeonsList, operatingRooms, orBlockSchedule, cptCodes).actions || [];
+    }
     return getNextBestFinancialActions(facilityId);
-  }, [facilityId, toastMessage]);
+  }, [isLiveMode, surgeries, surgeonsList, operatingRooms, orBlockSchedule, cptCodes, facilityId, toastMessage]);
 
   // Score Logs
   const scoreLogs = useMemo(() => {
+    if (isLiveMode) {
+      return actions.slice(0, 25).map((action, idx) => {
+        const trace = calculatePriorityScoreWithTrace(action, activeProfile);
+        return {
+          id: `live-slog-${action.id || idx}`,
+          actionId: action.id,
+          actionCode: action.actionCode,
+          profileCode: activeProfile?.profileCode || 'DEFAULT_BALANCED',
+          compositeScore: trace.compositeScore,
+          priorityTier: trace.priorityTier,
+          formulaTrace: trace.formulaTrace || trace.breakdown,
+          calculatedAt: action.createdAt,
+          verificationHash: `sha256:${action.id}`
+        };
+      });
+    }
     return getScoreLogs();
-  }, [toastMessage]);
+  }, [isLiveMode, actions, activeProfile, toastMessage]);
+
+  // Telemetry KPIs
+  const telemetry = useMemo(() => {
+    if (isLiveMode) {
+      const scored = actions.map((a) => calculatePriorityScoreWithTrace(a, activeProfile));
+      const avg = scored.length > 0
+        ? Math.round((scored.reduce((s, r) => s + r.compositeScore, 0) / scored.length) * 10) / 10
+        : 0;
+      const p0Count = scored.filter((r) => r.priorityTier === 'P0_CRITICAL').length;
+      return {
+        activeProfileCode: activeProfile?.profileCode || 'BALANCED',
+        activeProfileName: activeProfile?.name || 'Balanced ASC Yield',
+        averageCompositeScore: avg,
+        criticalP0ScoredCount: p0Count
+      };
+    }
+    return getScoringTelemetry(facilityId);
+  }, [isLiveMode, actions, activeProfile, facilityId, toastMessage]);
 
   // Weight sum check
   const totalWeightPercent = customValueW + customUrgencyW + customRecovW + customConfW + customEffortW;
@@ -141,7 +179,7 @@ export default function RecommendationPriorityModelView({ activeFacility }) {
               <Building2 size={12} />
               {facilityName}
             </span>
-            <span className="rpm-ver-badge">Formula v1.4 Deterministic</span>
+            <span className="rpm-ver-badge">{isLiveMode ? 'Live Case Scoring Formula v1.4' : 'Formula v1.4 Deterministic'}</span>
           </div>
           <p className="rpm-subtitle">
             Mathematical prioritization model: Expected Value, Confidence, Urgency, Recoverability, and Effort weighting.

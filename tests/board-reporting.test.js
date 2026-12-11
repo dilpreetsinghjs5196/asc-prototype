@@ -245,7 +245,7 @@ describe('Phase E6: Board Reporting & Executive KPI Package Engine', () => {
       'App.jsx must handle board_reporting activeTab'
     );
     assert.ok(
-      appContent.includes('<BoardReportingView activeFacility={activeFacility} />'),
+      appContent.includes('<BoardReportingView'),
       'App.jsx must render BoardReportingView with activeFacility prop'
     );
     assert.ok(

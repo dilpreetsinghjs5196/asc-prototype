@@ -213,7 +213,7 @@ describe('Phase B5 — CPT Intelligence Test Suite', () => {
       const app = fs.readFileSync(appPath, 'utf8');
       assert.ok(app.includes("import CptIntelligenceView from './components/CptIntelligenceView';"), 'Must import view');
       assert.ok(app.includes("activeTab === 'cpt_intelligence'"), 'Must handle cpt_intelligence activeTab');
-      assert.ok(app.includes('<CptIntelligenceView />'), 'Must render CptIntelligenceView');
+      assert.ok(app.includes('<CptIntelligenceView'), 'Must render CptIntelligenceView');
     });
   });
 

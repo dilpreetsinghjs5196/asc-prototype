@@ -193,7 +193,7 @@ describe('Phase 74 — Contribution Margin Engine Verification Suite', () => {
 
       assert.ok(content.includes("import ContributionMarginEngineView from './components/ContributionMarginEngineView';"), 'Must import ContributionMarginEngineView');
       assert.ok(content.includes("activeTab === 'contribution_margin_engine'"), 'Must bind contribution_margin_engine tab');
-      assert.ok(content.includes("<ContributionMarginEngineView />"), 'Must render ContributionMarginEngineView');
+      assert.ok(content.includes("<ContributionMarginEngineView"), 'Must render ContributionMarginEngineView');
       assert.ok(content.includes("Contribution Margin Engine & Yield Analysis"), 'Must have proper header title');
     });
   });

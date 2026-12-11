@@ -256,7 +256,7 @@ describe('Phase E1: Budget vs. Actual & Variance Reporting Engine', () => {
 
     assert.ok(appContent.includes("import BudgetVarianceView from './components/BudgetVarianceView'"), 'Must import BudgetVarianceView');
     assert.ok(appContent.includes("activeTab === 'budget_variance'"), 'Must have activeTab check');
-    assert.ok(appContent.includes('<BudgetVarianceView activeFacility={activeFacility} />'), 'Must render BudgetVarianceView');
+    assert.ok(appContent.includes('<BudgetVarianceView'), 'Must render BudgetVarianceView');
     assert.ok(appContent.includes('Budget vs. Actual (BvA)'), 'Must have sidebar label');
   });
 

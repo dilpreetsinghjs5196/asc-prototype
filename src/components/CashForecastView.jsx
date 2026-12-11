@@ -26,22 +26,102 @@ import {
   CASH_SCENARIOS,
   COVENANT_SEVERITY
 } from '../services/cashForecastService';
+import { buildLiveManagementPnlAndCash } from '../services/liveCaseLogAnalyticsService.js';
+import { loadFacilityOpexConfig, FacilityBaselineInputsBar } from '../utils/facilityOpexConfig.js';
 import './CashForecastView.css';
 
-export default function CashForecastView({ activeFacility = 'fac-naples-01' }) {
+export default function CashForecastView({
+  surgeries,
+  surgeons = [],
+  operatingRooms = [],
+  activeFacility = 'fac-naples-01'
+}) {
+  const facilityId = typeof activeFacility === 'object' && activeFacility !== null ? (activeFacility.id || 'fac-naples-01') : (activeFacility || 'fac-naples-01');
+  const facilityName = activeFacility?.name || 'Naples Surgery Center';
+  const isLiveMode = Array.isArray(surgeries);
+  const [opexConfig, setOpexConfig] = useState(() => loadFacilityOpexConfig(facilityId));
+
   const [activeScenario, setActiveScenario] = useState(CASH_SCENARIOS.BASELINE);
   const [showDrawer, setShowDrawer] = useState(false);
   const [collapsedSections, setCollapsedSections] = useState({});
   const [freezeNotice, setFreezeNotice] = useState(null);
 
-  // Load telemetry and matrix
-  const telemetry = useMemo(() => {
-    return getCashForecastTelemetry(activeFacility, 'CF2026_Q4_13W', activeScenario);
-  }, [activeFacility, activeScenario]);
+  const liveBundle = useMemo(() => {
+    if (!isLiveMode) return null;
+    return buildLiveManagementPnlAndCash(surgeries, surgeons, operatingRooms, opexConfig, activeFacility);
+  }, [isLiveMode, surgeries, surgeons, operatingRooms, opexConfig, activeFacility]);
 
-  const matrix = useMemo(() => {
-    return getCashForecastMatrix(activeFacility, 'CF2026_Q4_13W', activeScenario);
-  }, [activeFacility, activeScenario]);
+  const { telemetry, matrix } = useMemo(() => {
+    if (!isLiveMode) {
+      return {
+        telemetry: getCashForecastTelemetry(activeFacility, 'CF2026_Q4_13W', activeScenario),
+        matrix: getCashForecastMatrix(activeFacility, 'CF2026_Q4_13W', activeScenario)
+      };
+    }
+    const cf = liveBundle?.cashForecast;
+    const receiptScale = activeScenario === CASH_SCENARIOS.PROMPT_PAY ? 1.08 : (activeScenario === CASH_SCENARIOS.SLOW_COLLECTIONS ? 0.88 : 1.0);
+    let running = opexConfig.openingCashBalance || 0;
+    const weeks = (cf?.weeks || []).map((w, idx) => {
+      const dt = new Date(Date.now() + idx * 7 * 86400000).toISOString().slice(0, 10);
+      const totalReceipts = Number((w.totalReceipts * receiptScale).toFixed(2));
+      const beginningCash = Number(running.toFixed(2));
+      const netOperatingCashFlow = Number((totalReceipts - w.totalDisbursements).toFixed(2));
+      const endingCash = Number((beginningCash + netOperatingCashFlow).toFixed(2));
+      running = endingCash;
+      return {
+        ...w,
+        startDate: dt,
+        beginningCash,
+        totalReceipts,
+        netOperatingCashFlow,
+        endingCash,
+        commercial: Number((totalReceipts * 0.65).toFixed(2)),
+        medicare: Number((totalReceipts * 0.30).toFixed(2)),
+        pos: Number((totalReceipts * 0.05).toFixed(2)),
+        patientAr: 0,
+        equipIt: Number(Math.max(0, w.totalDisbursements - w.payroll - w.implants - w.supplies - w.rent - w.debtService).toFixed(2))
+      };
+    });
+    const sumW = (k) => weeks.reduce((s, w) => s + Number(w[k] || 0), 0);
+    const lowestW = weeks.reduce((min, w) => (w.endingCash < min.endingCash ? w : min), weeks[0] || { weekCode: 'W01', endingCash: running });
+    const endingCash = weeks.length > 0 ? weeks[weeks.length - 1].endingCash : running;
+    const minCov = opexConfig.minimumCashCovenant || 0;
+    const total13wRec = sumW('totalReceipts');
+    const total13wDisb = sumW('totalDisbursements');
+    return {
+      matrix: {
+        weeks,
+        totals: {
+          startingCash: opexConfig.openingCashBalance || 0,
+          endingCash,
+          totalCommercial: sumW('commercial'),
+          totalMedicare: sumW('medicare'),
+          totalPos: sumW('pos'),
+          totalPatientAr: 0,
+          totalReceipts: total13wRec,
+          totalPayroll: sumW('payroll'),
+          totalImplants: sumW('implants'),
+          totalSupplies: sumW('supplies'),
+          totalRent: sumW('rent'),
+          totalEquipIt: sumW('equipIt'),
+          totalDebtService: sumW('debtService'),
+          totalDisbursements: total13wDisb,
+          netCashFlow: Number((total13wRec - total13wDisb).toFixed(2))
+        }
+      },
+      telemetry: {
+        startingCashBalance: opexConfig.openingCashBalance || 0,
+        projectedEndingCash: endingCash,
+        net13wCashFlow: Number((total13wRec - total13wDisb).toFixed(2)),
+        total13wReceipts: total13wRec,
+        total13wDisbursements: total13wDisb,
+        minimumCashCovenant: minCov,
+        minimumCovenantHeadroom: Number((endingCash - minCov).toFixed(2)),
+        lowestProjectedCashWeek: lowestW.weekCode || 'W01',
+        lowestProjectedCash: lowestW.endingCash ?? running
+      }
+    };
+  }, [isLiveMode, liveBundle, activeFacility, activeScenario, opexConfig]);
 
   const toggleSection = (sectionKey) => {
     setCollapsedSections(prev => ({
@@ -94,7 +174,7 @@ export default function CashForecastView({ activeFacility = 'fac-naples-01' }) {
       <div className="cf-header-card">
         <div className="cf-header-left">
           <div className="cf-header-badges">
-            <span className="cf-badge-facility">Naples Surgery Center</span>
+            <span className="cf-badge-facility">{facilityName}</span>
             <span className="cf-badge-phase">Phase E3 - Module 14</span>
             <span className="cf-badge-status">
               <Lock size={12} /> ACTIVE_FORECAST
@@ -105,8 +185,7 @@ export default function CashForecastView({ activeFacility = 'fac-naples-01' }) {
           </div>
           <h2 className="cf-header-title">13-Week Cash Forecast & Liquidity Management</h2>
           <p className="cf-header-subtitle">
-            Direct weekly cash flow model tracking receipts aging, bi-weekly clinical payroll timing, vendor AP terms,
-            and covenant liquidity runway for Q4 2026 (Nov 2026 – Jan 2027).
+            Direct weekly cash flow projection driven by live surgical collections run-rate, payroll cadence, and Facility Baseline Inputs.
           </p>
         </div>
 
@@ -122,6 +201,10 @@ export default function CashForecastView({ activeFacility = 'fac-naples-01' }) {
         </div>
       </div>
 
+      {isLiveMode && (
+        <FacilityBaselineInputsBar config={opexConfig} onUpdate={setOpexConfig} facilityId={facilityId} />
+      )}
+
       {/* Executive Liquidity Ribbon */}
       <div className="cf-ribbon-grid">
         {/* Card 1: Starting Operating Cash */}
@@ -134,8 +217,8 @@ export default function CashForecastView({ activeFacility = 'fac-naples-01' }) {
             {formatCurrency(telemetry.startingCashBalance)}
           </div>
           <div className="cf-card-meta">
-            <span className="cf-meta-pill neutral">Verified Bank Balance</span>
-            <span className="cf-meta-sub">Week 1 (Nov 02, 2026)</span>
+            <span className="cf-meta-pill neutral">{isLiveMode ? 'Facility Baseline Input' : 'Verified Bank Balance'}</span>
+            <span className="cf-meta-sub">{matrix.weeks[0]?.startDate || 'Week 1'}</span>
           </div>
         </div>
 
@@ -149,10 +232,10 @@ export default function CashForecastView({ activeFacility = 'fac-naples-01' }) {
             {formatCurrency(telemetry.projectedEndingCash)}
           </div>
           <div className="cf-card-meta">
-            <span className="cf-meta-pill favorable">
-              <ArrowUpRight size={12} /> {formatCurrency(Math.abs(telemetry.net13wCashFlow))} Build
+            <span className={`cf-meta-pill ${telemetry.net13wCashFlow >= 0 ? 'favorable' : 'unfavorable'}`}>
+              <ArrowUpRight size={12} /> {formatCurrency(Math.abs(telemetry.net13wCashFlow))} {telemetry.net13wCashFlow >= 0 ? 'Build' : 'Burn'}
             </span>
-            <span className="cf-meta-sub">Week 13 (Jan 31, 2027)</span>
+            <span className="cf-meta-sub">{matrix.weeks[matrix.weeks.length - 1]?.startDate || 'Week 13'}</span>
           </div>
         </div>
 
@@ -169,7 +252,7 @@ export default function CashForecastView({ activeFacility = 'fac-naples-01' }) {
             <span className="cf-meta-sub">
               Disbursements: {formatCurrency(telemetry.total13wDisbursements)}
             </span>
-            <span className="cf-meta-pill favorable">DSO: 32 Days</span>
+            <span className="cf-meta-pill neutral">{isLiveMode ? 'No Bank Feed' : 'DSO: 32 Days'}</span>
           </div>
         </div>
 
@@ -180,11 +263,13 @@ export default function CashForecastView({ activeFacility = 'fac-naples-01' }) {
             <ShieldCheck size={16} className="text-emerald" />
           </div>
           <div className="cf-card-value font-mono text-emerald">
-            +{formatCurrency(telemetry.minimumCovenantHeadroom)}
+            {telemetry.minimumCovenantHeadroom >= 0 ? '+' : '-'}{formatCurrency(Math.abs(telemetry.minimumCovenantHeadroom))}
           </div>
           <div className="cf-card-meta">
-            <span className="cf-meta-pill favorable">Surplus Cushion</span>
-            <span className="cf-meta-sub">Above $400k debt covenant</span>
+            <span className={`cf-meta-pill ${telemetry.minimumCovenantHeadroom >= 0 ? 'favorable' : 'unfavorable'}`}>
+              {telemetry.minimumCovenantHeadroom >= 0 ? 'Above Floor' : 'Below Floor'}
+            </span>
+            <span className="cf-meta-sub">Floor: {formatCurrency(telemetry.minimumCashCovenant)}</span>
           </div>
         </div>
 
@@ -198,8 +283,8 @@ export default function CashForecastView({ activeFacility = 'fac-naples-01' }) {
             {telemetry.lowestProjectedCashWeek} <span className="cf-card-unit">({formatCurrency(telemetry.lowestProjectedCash)})</span>
           </div>
           <div className="cf-card-meta">
-            <span className="cf-meta-pill neutral">Payroll Trough</span>
-            <span className="cf-meta-sub">Revolver headroom: $1.0M</span>
+            <span className="cf-meta-pill neutral">Liquidity Trough</span>
+            <span className="cf-meta-sub">Floor: {formatCurrency(telemetry.minimumCashCovenant)}</span>
           </div>
         </div>
       </div>

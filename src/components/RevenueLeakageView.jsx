@@ -27,10 +27,22 @@ import revenueLeakageService, {
   getSurgeonScorecards
 } from '../lib/revenueLeakageService';
 import './RevenueLeakageView.css';
+import { buildLiveRcmViewPayloads } from '../services/liveCaseLogAnalyticsService';
 
-export default function RevenueLeakageView() {
+export default function RevenueLeakageView({
+  surgeries = null,
+  patients = [],
+  cptCodes = [],
+  payerContracts = [],
+  staffList = []
+}) {
+  const isLiveMode = Array.isArray(surgeries);
+  const livePayloads = useMemo(() => (
+    isLiveMode ? buildLiveRcmViewPayloads(surgeries, patients, cptCodes, payerContracts, staffList) : null
+  ), [isLiveMode, surgeries, patients, cptCodes, payerContracts, staffList]);
   const [activeTab, setActiveTab] = useState('pipeline'); // 'pipeline' | 'rules' | 'scorecard' | 'lifecycle'
-  const [opportunities, setOpportunities] = useState(() => revenueLeakageService.getOpportunities());
+  const [localOpportunities, setOpportunities] = useState(() => (isLiveMode ? [] : revenueLeakageService.getOpportunities()));
+  const opportunities = isLiveMode ? (livePayloads?.leakageOpportunities || []) : localOpportunities;
   const [rules, setRules] = useState(() => revenueLeakageService.getRules());
 
   // Search & Filter States

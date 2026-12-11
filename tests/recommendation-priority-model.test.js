@@ -232,7 +232,7 @@ describe('Phase D1: Recommendation Priority Model & Scoring Engine', () => {
     assert.ok(content.includes('import RecommendationPriorityModelView'), 'Must import RecommendationPriorityModelView');
     assert.ok(content.includes("activeTab === 'recommendation_priority_model'"), 'Must have sidebar navigation item check');
     assert.ok(content.includes("{activeTab === 'recommendation_priority_model' && 'Recommendation Priority Model & Scoring'}"), 'Must have header title');
-    assert.ok(content.includes('<RecommendationPriorityModelView activeFacility={activeFacility} />'), 'Must render tab view');
+    assert.ok(content.includes('<RecommendationPriorityModelView'), 'Must render tab view');
     assert.ok(content.includes("'recommendation_priority_model'"), 'Must exclude from generic date filters');
   });
 

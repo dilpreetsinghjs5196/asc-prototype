@@ -31,16 +31,41 @@ import {
   SEED_PAYER_INTELLIGENCE_METRICS,
   calculateFacilityPayerKpis
 } from '../services/payerIntelligenceService';
+import { buildLivePayerMetrics } from '../services/liveCaseLogAnalyticsService';
 import './PayerIntelligenceView.css';
 
-export default function PayerIntelligenceView() {
+export default function PayerIntelligenceView({
+  surgeries,
+  payers: propPayers = [],
+  payerContracts = [],
+  activeFacility: _activeFacility
+}) {
   const [activeTab, setActiveTab] = useState('scorecard'); // 'scorecard', 'denials_underpayments', 'ar_aging'
-  const [payers, setPayers] = useState(SEED_PAYER_INTELLIGENCE_METRICS);
   const [selectedCategory, setSelectedCategory] = useState('ALL');
   const [selectedGrade, setSelectedGrade] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedPayer, setSelectedPayer] = useState(null);
   const [toastMessage, setToastMessage] = useState(null);
+
+  const isLiveMode = Array.isArray(surgeries);
+  const payers = useMemo(() => {
+    if (isLiveMode) {
+      return buildLivePayerMetrics(surgeries, propPayers, payerContracts);
+    }
+    return SEED_PAYER_INTELLIGENCE_METRICS;
+  }, [isLiveMode, surgeries, propPayers, payerContracts]);
+
+  const hasAny835Feed = useMemo(() => {
+    if (!isLiveMode) return true;
+    return payers.some(p => p.has835Feed);
+  }, [isLiveMode, payers]);
+
+  const avgOverturnRatePct = useMemo(() => {
+    const withDenials = payers.filter(p => (p.firstPassDenialCount || 0) > 0 && p.denialOverturnRatePct > 0);
+    if (withDenials.length === 0) return null;
+    const avg = withDenials.reduce((sum, p) => sum + (p.denialOverturnRatePct || 0), 0) / withDenials.length;
+    return Number(avg.toFixed(1));
+  }, [payers]);
 
   const showToast = (msg) => {
     setToastMessage(msg);
@@ -119,11 +144,17 @@ export default function PayerIntelligenceView() {
               <Clock size={18} />
             </div>
           </div>
-          <div className="card-metric">{facilityKpis.avgDaysToPay} <span className="metric-unit">days</span></div>
+          <div className="card-metric">
+            {hasAny835Feed ? (
+              <>{facilityKpis.avgDaysToPay} <span className="metric-unit">days</span></>
+            ) : (
+              <span className="metric-unit" style={{ fontSize: '1.05rem', fontWeight: 700 }}>N/A (No 835 Feed)</span>
+            )}
+          </div>
           <div className="card-footer-info">
             <span>Target: ≤ {PAYER_BENCHMARKS.MAX_DAYS_TO_PAY}d</span>
-            <span className={`status-pill ${facilityKpis.avgDaysToPay <= PAYER_BENCHMARKS.MAX_DAYS_TO_PAY ? 'pill-good' : 'pill-warn'}`}>
-              {facilityKpis.avgDaysToPay <= PAYER_BENCHMARKS.MAX_DAYS_TO_PAY ? 'On Target' : 'Lagging'}
+            <span className={`status-pill ${!hasAny835Feed ? 'pill-warn' : facilityKpis.avgDaysToPay <= PAYER_BENCHMARKS.MAX_DAYS_TO_PAY ? 'pill-good' : 'pill-warn'}`}>
+              {!hasAny835Feed ? 'No 835 Feed' : (facilityKpis.avgDaysToPay <= PAYER_BENCHMARKS.MAX_DAYS_TO_PAY ? 'On Target' : 'Lagging')}
             </span>
           </div>
         </div>
@@ -139,8 +170,8 @@ export default function PayerIntelligenceView() {
           <div className="card-metric">{facilityKpis.avgDenialRate}%</div>
           <div className="card-footer-info">
             <span>Target: ≤ {PAYER_BENCHMARKS.MAX_DENIAL_RATE_PCT}%</span>
-            <span className="status-pill pill-good">
-              Overturn: 68.4%
+            <span className={`status-pill ${hasAny835Feed && avgOverturnRatePct !== null ? 'pill-good' : 'pill-warn'}`}>
+              {hasAny835Feed && avgOverturnRatePct !== null ? `Overturn: ${avgOverturnRatePct}%` : 'N/A (No 835 Feed)'}
             </span>
           </div>
         </div>
@@ -296,14 +327,19 @@ export default function PayerIntelligenceView() {
                   <tr>
                     <td colSpan={12} className="empty-row">
                       <AlertCircle size={20} />
-                      <span>No payer records match the selected filter criteria.</span>
+                      <span>
+                        {isLiveMode && payers.length === 0
+                          ? 'No surgical cases match the active facility/timeframe filter.'
+                          : 'No payer records match the selected filter criteria.'}
+                      </span>
                     </td>
                   </tr>
                 ) : (
                   filteredPayers.map(payer => {
                     const gradeConfig = PERFORMANCE_GRADES[payer.performanceGrade] || PERFORMANCE_GRADES.B;
                     const isOverturnHigh = payer.firstPassDenialRatePct > PAYER_BENCHMARKS.MAX_DENIAL_RATE_PCT;
-                    const isDaysHigh = payer.avgDaysToPay > PAYER_BENCHMARKS.MAX_DAYS_TO_PAY;
+                    const hasDays = payer.avgDaysToPay !== null && payer.avgDaysToPay !== undefined;
+                    const isDaysHigh = hasDays && payer.avgDaysToPay > PAYER_BENCHMARKS.MAX_DAYS_TO_PAY;
 
                     return (
                       <tr key={payer.id} className={payer.performanceGrade === 'C' || payer.performanceGrade === 'D' ? 'highlight-friction' : ''}>
@@ -319,7 +355,7 @@ export default function PayerIntelligenceView() {
                         <td>
                           <div className="volume-cell">
                             <strong>{formatNumber(payer.claimsCount)}</strong>
-                            <span className="sub-metric">{payer.cleanClaimsCount} clean ({((payer.cleanClaimsCount / payer.claimsCount) * 100).toFixed(0)}%)</span>
+                            <span className="sub-metric">{payer.cleanClaimsCount} clean ({payer.claimsCount > 0 ? ((payer.cleanClaimsCount / payer.claimsCount) * 100).toFixed(0) : 0}%)</span>
                           </div>
                         </td>
                         <td>{formatCurrency(payer.totalBilledAmount)}</td>
@@ -342,7 +378,7 @@ export default function PayerIntelligenceView() {
                         </td>
                         <td>
                           <span className={`turnaround-pill ${isDaysHigh ? 'pill-slow' : 'pill-fast'}`}>
-                            {payer.avgDaysToPay}d
+                            {hasDays ? `${payer.avgDaysToPay}d` : 'N/A (No 835 Feed)'}
                           </span>
                         </td>
                         <td>
@@ -406,7 +442,11 @@ export default function PayerIntelligenceView() {
             </div>
 
             <div className="denial-reasons-list">
-              {filteredPayers.map(payer => (
+              {filteredPayers.length === 0 ? (
+                <div className="empty-row" style={{ padding: '24px', textAlign: 'center' }}>
+                  <span>{isLiveMode && payers.length === 0 ? 'No surgical cases in active period.' : 'No payer records match the selected filter criteria.'}</span>
+                </div>
+              ) : filteredPayers.map(payer => (
                 <div key={payer.id} className="denial-payer-row">
                   <div className="row-left">
                     <span className="payer-name-tag">{payer.payerName}</span>
@@ -617,7 +657,11 @@ export default function PayerIntelligenceView() {
                 <div className="metrics-triad">
                   <div className="triad-card">
                     <span className="triad-label">Avg Days to Pay</span>
-                    <span className="triad-val">{selectedPayer.avgDaysToPay} days</span>
+                    <span className="triad-val">
+                      {selectedPayer.avgDaysToPay !== null && selectedPayer.avgDaysToPay !== undefined
+                        ? `${selectedPayer.avgDaysToPay} days`
+                        : 'N/A (No 835 Feed)'}
+                    </span>
                     <span className="triad-sub">From 837 claim to 835 remittance</span>
                   </div>
                   <div className="triad-card">

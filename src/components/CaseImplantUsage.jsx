@@ -32,42 +32,48 @@ import {
 } from 'lucide-react';
 import './CaseImplantUsage.css';
 
-const SAMPLE_CASES = [
-  {
-    id: 1042,
-    patientName: 'Doe, John (MRN #8821)',
-    surgeonName: 'Dr. Malinoski',
-    cptCode: '27447',
-    procedureName: 'Total Knee Joint Reconstruction (TKA)',
-    date: '2026-10-28',
-    status: 'IN_PROGRESS'
-  },
-  {
-    id: 1043,
-    patientName: 'Jenkins, Sarah (MRN #8822)',
-    surgeonName: 'Dr. Walsh Mark',
-    cptCode: '22551',
-    procedureName: 'Anterior Cervical Discectomy & Fusion (ACDF)',
-    date: '2026-10-28',
-    status: 'IN_PROGRESS'
-  },
-  {
-    id: 1044,
-    patientName: 'Miller, Robert (MRN #8823)',
-    surgeonName: 'Dr. George Arcos',
-    cptCode: '66984',
-    procedureName: 'Extracapsular Cataract Extraction with IOL',
-    date: '2026-10-28',
-    status: 'COMPLETED'
-  }
-];
-
-export default function CaseImplantUsage({ activeFacility, userPermissions = [] }) {
-  const [selectedCaseId, setSelectedCaseId] = useState(1042);
+export default function CaseImplantUsage({ activeFacility, userPermissions = [], surgeries: propSurgeries }) {
+  const [liveCases, setLiveCases] = useState([]);
+  const [selectedCaseId, setSelectedCaseId] = useState('');
   const [devices, setDevices] = useState([]);
   const [loading, setLoading] = useState(false);
   const [actionError, setActionError] = useState('');
   const [actionSuccess, setActionSuccess] = useState('');
+
+  useEffect(() => {
+    let cancelled = false;
+    const mapSurgery = (s, idx) => ({
+      id: s.id,
+      caseNumber: s.case_number || `CASE-${s.id || idx + 1}`,
+      patientName: s.patient_name || s.patients?.name || (s.patient_id ? `Patient #${s.patient_id}` : 'Recorded Patient'),
+      surgeonName: s.doctor_name || s.doctor || s.surgeon_name || 'Attending Surgeon',
+      cptCode: Array.isArray(s.cpt_codes) && s.cpt_codes.length > 0 ? String(s.cpt_codes[0]) : (s.cpt_code || '—'),
+      procedureName: s.procedure_name || s.label || s.specialty || 'Surgical Procedure',
+      orRoom: s.or_room || s.or || 'OR 1',
+      date: s.date || '—',
+      status: s.status || 'SCHEDULED'
+    });
+
+    const loadCases = async () => {
+      try {
+        const facId = activeFacility?.id || db.getActiveFacility()?.id || null;
+        const rawList = Array.isArray(propSurgeries)
+          ? propSurgeries
+          : await db.getSurgeries(facId).catch(() => []);
+        if (cancelled) return;
+        const mapped = (rawList || []).map(mapSurgery);
+        setLiveCases(mapped);
+        setSelectedCaseId((prev) => {
+          if (prev && mapped.some((c) => String(c.id) === String(prev))) return prev;
+          return mapped[0]?.id ?? '';
+        });
+      } catch {
+        if (!cancelled) setLiveCases([]);
+      }
+    };
+    loadCases();
+    return () => { cancelled = true; };
+  }, [activeFacility?.id, propSurgeries]);
 
   // Barcode Console State
   const [barcodeInput, setBarcodeInput] = useState('');
@@ -113,8 +119,18 @@ export default function CaseImplantUsage({ activeFacility, userPermissions = [] 
   }, [userPermissions]);
 
   const activeCase = useMemo(() => {
-    return SAMPLE_CASES.find((c) => c.id === Number(selectedCaseId)) || SAMPLE_CASES[0];
-  }, [selectedCaseId]);
+    return liveCases.find((c) => String(c.id) === String(selectedCaseId)) || liveCases[0] || {
+      id: '',
+      caseNumber: '—',
+      patientName: 'No matching cases in active filter',
+      surgeonName: '—',
+      cptCode: '—',
+      procedureName: '—',
+      orRoom: '—',
+      date: '—',
+      status: 'NONE'
+    };
+  }, [liveCases, selectedCaseId]);
 
   // Load Case Devices
   const loadCaseData = useCallback(async () => {
@@ -431,12 +447,14 @@ export default function CaseImplantUsage({ activeFacility, userPermissions = [] 
           <select
             className="ciu-select-case"
             value={selectedCaseId}
-            onChange={(e) => setSelectedCaseId(Number(e.target.value))}
+            onChange={(e) => setSelectedCaseId(e.target.value)}
             aria-label="Select Surgical Encounter"
           >
-            {SAMPLE_CASES.map((c) => (
+            {liveCases.length === 0 ? (
+              <option value="">No surgical cases in active facility/filter</option>
+            ) : liveCases.slice(0, 150).map((c) => (
               <option key={c.id} value={c.id}>
-                Case #{c.id} - {c.surgeonName} ({c.cptCode})
+                {c.caseNumber} - {c.surgeonName} ({c.cptCode}) [{c.date}]
               </option>
             ))}
           </select>
@@ -495,7 +513,7 @@ export default function CaseImplantUsage({ activeFacility, userPermissions = [] 
         <div className="ciu-ribbon-divider" />
         <div className="ciu-ribbon-item">
           <Activity size={15} style={{ color: '#38bdf8' }} />
-          <span>Room: <strong>OR Suite #2</strong></span>
+          <span>Room: <strong>{activeCase.orRoom || 'OR 1'}</strong></span>
         </div>
         <div className="ciu-ribbon-divider" style={{ marginLeft: 'auto' }} />
         <div className="ciu-ribbon-item">

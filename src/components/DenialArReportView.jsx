@@ -30,6 +30,8 @@ import {
   dispatchDenialArDigest,
   normalizeFacilityId
 } from '../services/denialArReportService';
+import { buildLiveReportViewPayloads } from '../services/liveCaseLogAnalyticsService';
+import { loadFacilityOpexConfig } from '../utils/facilityOpexConfig';
 import './DenialArReportView.css';
 
 const URGENCY_BADGE_CLASS = {
@@ -39,7 +41,22 @@ const URGENCY_BADGE_CLASS = {
   LOW_RECOVERY_WRITEOFF: 'dar-badge-emerald'
 };
 
-export default function DenialArReportView({ activeFacility }) {
+export default function DenialArReportView({
+  activeFacility,
+  surgeries = null,
+  surgeonsList = [],
+  operatingRooms = [],
+  orBlockSchedule = [],
+  payers = [],
+  cptCodes = [],
+  staffList = []
+}) {
+  const isLiveMode = Array.isArray(surgeries);
+  const liveReports = useMemo(() => (
+    isLiveMode
+      ? buildLiveReportViewPayloads(surgeries, surgeonsList, operatingRooms, orBlockSchedule, payers, cptCodes, staffList, loadFacilityOpexConfig(), activeFacility)
+      : null
+  ), [isLiveMode, surgeries, surgeonsList, operatingRooms, orBlockSchedule, payers, cptCodes, staffList, activeFacility]);
   const facilityId = useMemo(() => normalizeFacilityId(activeFacility), [activeFacility]);
   const facilityName = typeof activeFacility === 'object' && activeFacility?.name ? activeFacility.name : 'Naples Surgery Center';
 
@@ -98,21 +115,30 @@ export default function DenialArReportView({ activeFacility }) {
 
         if (!isMounted) return;
         setConfig(cfg);
-        setTelemetry(tel);
-        setEditions(eds);
-        setAgingBuckets(buckets);
-        setWorkqueue(items);
-        setCarcClusters(carcs);
         setResolutions(ress);
         setDispatchLogs(dsps);
+        const itemsToSet = isLiveMode && liveReports ? liveReports.denialAr.workqueue : items;
+        if (isLiveMode && liveReports) {
+          setTelemetry(liveReports.denialAr.telemetry);
+          setEditions(liveReports.denialAr.editions);
+          setAgingBuckets(liveReports.denialAr.agingBuckets);
+          setWorkqueue(liveReports.denialAr.workqueue);
+          setCarcClusters(liveReports.denialAr.carcClusters);
+        } else {
+          setTelemetry(tel);
+          setEditions(eds);
+          setAgingBuckets(buckets);
+          setWorkqueue(items);
+          setCarcClusters(carcs);
+        }
         setDraftConfig({
           dso_benchmark_days: cfg.dso_benchmark_days,
           max_ar_over_90_pct: cfg.max_ar_over_90_pct,
           target_first_pass_resolution_pct: cfg.target_first_pass_resolution_pct,
           timely_filing_warning_days: cfg.timely_filing_warning_days
         });
-        if (items.length > 0) {
-          setSelectedDenialId(prev => (items.some(i => i.id === prev) ? prev : items[0].id));
+        if (itemsToSet.length > 0) {
+          setSelectedDenialId(prev => (itemsToSet.some(i => i.id === prev) ? prev : itemsToSet[0].id));
         }
       } catch (err) {
         if (isMounted) {
@@ -122,7 +148,7 @@ export default function DenialArReportView({ activeFacility }) {
     }
     loadData();
     return () => { isMounted = false; };
-  }, [facilityId, selectedEditionId, selectedUrgency, selectedCategory, refreshKey]);
+  }, [facilityId, selectedEditionId, selectedUrgency, selectedCategory, refreshKey, isLiveMode, liveReports]);
 
   const activeItem = useMemo(
     () => workqueue.find(w => w.id === selectedDenialId) || workqueue[0] || null,

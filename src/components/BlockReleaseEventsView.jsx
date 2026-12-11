@@ -20,9 +20,9 @@ import {
   Sliders,
   ExternalLink,
   ChevronRight,
-  Sparkles,
-  ArrowLeft
+  Sparkles
 } from 'lucide-react';
+import ModuleOverviewAnalysisView from './ModuleOverviewAnalysisView';
 import {
   RELEASE_TRIGGERS,
   RELEASE_REASONS,
@@ -39,7 +39,7 @@ import {
 import { db } from '../lib/supabase';
 import './BlockReleaseEventsView.css';
 
-export default function BlockReleaseEventsView() {
+export default function BlockReleaseEventsView({ surgeries: propSurgeries, activeFacility }) {
   const [releases, setReleases] = useState([]);
   const [reallocations, setReallocations] = useState([]);
   const [operatingRooms, setOperatingRooms] = useState([]);
@@ -52,11 +52,11 @@ export default function BlockReleaseEventsView() {
     setIsLoading(true);
     try {
       const session = db.getSession();
-      const facilityId = session?.facility_id || null;
+      const facilityId = activeFacility?.id || db.getActiveFacility()?.id || session?.facility_id || null;
       const [roomsRes, blocksRes, surgeriesRes] = await Promise.all([
         db.getOperatingRooms(facilityId).catch(() => []),
         db.getORBlockSchedule(facilityId).catch(() => []),
-        db.getSurgeries(facilityId).catch(() => [])
+        Array.isArray(propSurgeries) ? Promise.resolve(propSurgeries) : db.getSurgeries(facilityId).catch(() => [])
       ]);
 
       const normRooms = (roomsRes || []).map(r => ({
@@ -92,19 +92,21 @@ export default function BlockReleaseEventsView() {
       });
 
       const dbReleases = cancelledSurgeries.map((s, idx) => {
-        const durationHours = Math.max(1, Number(s.duration || 120) / 60);
+        const durationHours = Math.max(1, Number(s.actual_duration_minutes || s.duration_minutes || s.duration || 120) / 60);
         const start = s.start_time ? String(s.start_time).slice(0, 5) : '08:00';
         const leadHours = s.cancelled_at && s.date
           ? Math.max(0, (new Date(`${s.date}T${start}:00`).getTime() - new Date(s.cancelled_at).getTime()) / 3600000)
           : 0;
         const requiredLeadHours = 120;
+        const primaryCpt = Array.isArray(s.cpt_codes) && s.cpt_codes.length > 0 ? String(s.cpt_codes[0]) : (s.cpt_code || 'Cancelled Case');
+        const roomLabel = s.or_room || s.or || normRooms[0]?.room_name || 'Operating Room';
         return {
           id: s.id || `db-rel-${idx}`,
           block_definition_id: normBlocks[0]?.id || '',
-          block_name: `${s.doctor_name || s.surgeon_name || 'Surgeon'} — ${s.cpt_code || 'Cancelled Case'}`,
-          operating_room_id: s.or_room || normRooms[0]?.id || 'OR-1',
-          room_number: s.or_room || normRooms[0]?.room_number || 'OR-1',
-          room_name: s.or_room || normRooms[0]?.room_name || 'Operating Room',
+          block_name: `${s.doctor_name || s.surgeon_name || 'Surgeon'} — ${primaryCpt}`,
+          operating_room_id: roomLabel,
+          room_number: roomLabel,
+          room_name: roomLabel,
           surrendering_owner_name: s.doctor_name || s.surgeon_name || 'Attending Surgeon',
           owner_type: 'INDIVIDUAL',
           specialty_code: s.specialty || 'GENERAL',
@@ -131,7 +133,7 @@ export default function BlockReleaseEventsView() {
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [activeFacility?.id, propSurgeries]);
 
   useEffect(() => {
     loadData();
@@ -363,92 +365,12 @@ export default function BlockReleaseEventsView() {
 
   if (showOverview) {
     return (
-      <div className="or-release-container">
-        <div className="or-release-header">
-          <div className="header-titles">
-            <div className="badge-ribbon">
-              <span className="clinical-badge badge-teal">MODULE 10: OR SCHEDULING</span>
-              <span className="clinical-badge badge-blue">OVERVIEW & AI ANALYSIS</span>
-            </div>
-            <h1>Operating Room Block Release & Open Pool — Overview & AI Analysis</h1>
-            <p className="subtitle">
-              Operational guide and live AI synthesis of surrendered block hours, lead-time compliance, and open-pool recovery.
-            </p>
-          </div>
-          <div className="header-actions">
-            <button type="button" className="btn-secondary" onClick={() => setShowOverview(false)}>
-              <ArrowLeft size={14} />
-              <span>Back to Block Releases</span>
-            </button>
-            <button type="button" className="btn-secondary" onClick={() => window.print()}>
-              <span>Print</span>
-            </button>
-          </div>
-        </div>
-
-        <div className="metrics-ribbon" style={{ marginBottom: '20px' }}>
-          <div className="metric-card card-accent-blue">
-            <div className="metric-header">
-              <span className="metric-title">Total Released Hours</span>
-              <Clock size={18} className="text-blue" />
-            </div>
-            <div className="metric-value">{kpis.totalReleasedHours} hrs</div>
-            <div className="metric-footer">Across {kpis.totalReleasesCount} block release events</div>
-          </div>
-          <div className="metric-card card-accent-emerald">
-            <div className="metric-header">
-              <span className="metric-title">On-Time Release Rate</span>
-              <ShieldCheck size={18} className="text-emerald" />
-            </div>
-            <div className="metric-value">{kpis.onTimeReleaseRatePct}%</div>
-            <div className="metric-footer">{kpis.onTimeReleasesCount} of {kpis.totalReleasesCount} met statutory lead cutoff</div>
-          </div>
-          <div className="metric-card card-accent-teal">
-            <div className="metric-header">
-              <span className="metric-title">Open Pool Reallocation</span>
-              <ArrowRightLeft size={18} className="text-teal" />
-            </div>
-            <div className="metric-value">{kpis.reallocationRatePct}%</div>
-            <div className="metric-footer">{kpis.totalReallocatedHours} hrs successfully re-booked</div>
-          </div>
-          <div className="metric-card card-accent-amber">
-            <div className="metric-header">
-              <span className="metric-title">Downstaffed Savings</span>
-              <DollarSign size={18} className="text-amber" />
-            </div>
-            <div className="metric-value">${kpis.totalDownstaffedSavingsAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
-            <div className="metric-footer">Avoided clinical labor overhead</div>
-          </div>
-        </div>
-
-        <div style={{ background: 'var(--bg-card, #ffffff)', border: '1px solid var(--border-color, #e2e8f0)', borderRadius: '12px', padding: '20px', marginBottom: '20px' }}>
-          <h4 style={{ margin: '0 0 10px', fontSize: '1rem', fontWeight: '700', color: 'var(--text-primary, #0f172a)' }}>
-            How Block Release & Open Pool Works
-          </h4>
-          <ul style={{ margin: 0, paddingLeft: '18px', color: 'var(--text-secondary, #475569)', fontSize: '0.9rem', lineHeight: '1.6' }}>
-            <li><strong>Block Surrender Tracking:</strong> Logs voluntary and automated block releases alongside statutory lead-time compliance.</li>
-            <li><strong>Open Pool Reallocation:</strong> Surfaces released OR slots for immediate re-booking by other surgeons or service lines.</li>
-            <li><strong>Downstaffing Savings:</strong> Quantifies clinical labor overhead avoided when unbooked shifts are downstaffed in time.</li>
-          </ul>
-        </div>
-
-        <div style={{ background: 'var(--bg-card, #ffffff)', border: '1px solid var(--border-color, #e2e8f0)', borderLeft: '4px solid #6366f1', borderRadius: '12px', padding: '20px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
-            <Sparkles size={18} color="#6366f1" />
-            <h4 style={{ margin: 0, fontSize: '1rem', fontWeight: '700', color: 'var(--text-primary, #0f172a)' }}>
-              AI Block Release & Open Pool Analysis
-            </h4>
-          </div>
-          <p style={{ margin: '0 0 10px', color: 'var(--text-secondary, #475569)', fontSize: '0.9rem', lineHeight: '1.6' }}>
-            Currently <strong>{kpis.totalReleasesCount}</strong> block release event(s) are recorded, totaling <strong>{kpis.totalReleasedHours} hrs</strong> with a <strong>{kpis.onTimeReleaseRatePct}%</strong> on-time release rate and <strong>{kpis.reallocationRatePct}%</strong> open-pool reallocation.
-          </p>
-          <p style={{ margin: 0, color: 'var(--text-secondary, #475569)', fontSize: '0.9rem', lineHeight: '1.6' }}>
-            <strong>Recommendation:</strong> {kpis.totalReleasesCount === 0
-              ? 'Zero block surrenders or cancellations are currently recorded; keep auto-release lead times active to capture any future unused block capacity.'
-              : 'Prioritize pending open-pool slots for high-margin add-on cases and downstaff unbooked rooms early to maximize labor savings.'}
-          </p>
-        </div>
-      </div>
+      <ModuleOverviewAnalysisView
+        tabId="block_releases"
+        appContext={{}}
+        onBack={() => setShowOverview(false)}
+        backLabel="Back to Block Releases"
+      />
     );
   }
 

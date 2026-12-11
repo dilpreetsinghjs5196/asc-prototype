@@ -315,7 +315,7 @@ describe('Phase F9: Vendor Invoice & Price Import Gateway', () => {
     const appContent = fs.readFileSync(path.resolve('src/App.jsx'), 'utf8');
     assert.ok(appContent.includes("import VendorInvoiceImportView from './components/VendorInvoiceImportView'"), 'App.jsx must import VendorInvoiceImportView');
     assert.ok(appContent.includes("activeTab === 'vendor_invoice_import'"), 'App.jsx must handle vendor_invoice_import route');
-    assert.ok(appContent.includes('<VendorInvoiceImportView activeFacility={activeFacility} />'), 'App.jsx must render VendorInvoiceImportView');
+    assert.ok(appContent.includes('<VendorInvoiceImportView'), 'App.jsx must render VendorInvoiceImportView');
     assert.ok(appContent.includes('Vendor Invoice & PO Price Gateway'), 'App.jsx must render header title');
   });
 

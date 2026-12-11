@@ -29,9 +29,18 @@ import {
   validateCompletenessRubricWeights,
   normalizeFacilityId
 } from '../services/caseCompletenessService';
+import { buildLiveDataQualityAudit, resolveSurgeonName, getCaseCptCodes } from '../services/liveCaseLogAnalyticsService';
 import './CaseCompletenessView.css';
 
-export default function CaseCompletenessView({ activeFacility }) {
+export default function CaseCompletenessView({
+  activeFacility,
+  surgeries = null,
+  patients = [],
+  surgeonsList = [],
+  cptCodes = [],
+  auditLogs = []
+}) {
+  const isLiveMode = Array.isArray(surgeries);
   const facilityId = useMemo(() => normalizeFacilityId(activeFacility), [activeFacility]);
   const facilityName = typeof activeFacility === 'object' && activeFacility?.name ? activeFacility.name : 'Naples Surgery Center';
 
@@ -65,11 +74,65 @@ export default function CaseCompletenessView({ activeFacility }) {
         ]);
         if (isMounted) {
           setConfig(c);
-          setTelemetry(t);
           setRubrics(r);
-          setScores(sc);
           setBenchmarks(b);
           setRuns(rn);
+          if (isLiveMode) {
+            const audit = buildLiveDataQualityAudit(surgeries, patients, surgeonsList, cptCodes, auditLogs);
+            const ccById = new Map((audit.completenessCases || []).map((x) => [String(x.surgery_id || x.id), x]));
+            const liveScores = surgeries.slice(0, 120).map((s, idx) => {
+              const cc = ccById.get(String(s.id));
+              const cpts = getCaseCptCodes(s);
+              const surgeonName = resolveSurgeonName(s);
+              const hasPat = Boolean(s.patient_id || s.patients?.name || s.patient_name);
+              const hasTime = Number(s.duration_minutes) > 0 && (Number(s.actual_duration_minutes) > 0 || Boolean(s.start_time));
+              const hasCost = Number(s.supplies_cost ?? s.supplies ?? 0) > 0 || Number(s.implants_cost ?? s.implants ?? 0) > 0;
+              const overall = cc?.completeness_score ?? (Math.round(((hasPat ? 25 : 0) + (hasTime ? 25 : 0) + (cpts.length > 0 ? 25 : 0) + (hasCost ? 25 : 0))));
+              const missing = [];
+              if (!hasPat) missing.push('patient');
+              if (!hasTime) missing.push('timestamps');
+              if (cpts.length === 0) missing.push('cpt');
+              if (!hasCost) missing.push('costs');
+              return {
+                id: `live-ccs-${s.id ?? idx}`,
+                case_identifier: s.case_number || `CASE-${s.id ?? idx + 1}`,
+                service_date: s.date || 'N/A',
+                surgeon_name: surgeonName,
+                specialty_name: s.specialty || 'ASC Surgery',
+                primary_cpt: cpts[0] || '',
+                demographics_score: hasPat ? 100 : 0,
+                timestamps_score: hasTime ? 100 : 50,
+                staffing_score: 100,
+                coding_score: cpts.length > 0 ? 100 : 0,
+                attestation_score: hasCost ? 100 : 50,
+                overall_completeness_score: overall,
+                missing_fields_count: missing.length,
+                critical_blockers_count: cpts.length === 0 ? 1 : 0,
+                readiness_status: overall >= 90 ? 'BILLING_READY' : 'INCOMPLETE',
+                sha256_sync_seal: `live-sha256-${s.id ?? idx}`,
+                _gaps: missing.map((f, gIdx) => ({
+                  id: `gap-${idx}-${gIdx}`,
+                  pillar: f.toUpperCase(),
+                  missing_field: f,
+                  severity: f === 'cpt' ? 'CRITICAL' : 'HIGH',
+                  expected_requirement: `Populate ${f} in case log`,
+                  remediation_status: 'OPEN'
+                }))
+              };
+            });
+            setScores(liveScores);
+            if (liveScores.length > 0) setSelectedCaseId(liveScores[0].case_identifier);
+            setTelemetry({
+              ...t,
+              overall_completeness_pct: audit.overallDqi,
+              billing_ready_cases_count: liveScores.filter((x) => x.readiness_status === 'BILLING_READY').length,
+              total_cases_audited: liveScores.length,
+              open_field_gaps_count: liveScores.reduce((acc, x) => acc + x.missing_fields_count, 0)
+            });
+          } else {
+            setTelemetry(t);
+            setScores(sc);
+          }
         }
       } catch (err) {
         console.error('Failed to load Case Completeness data:', err);
@@ -77,18 +140,23 @@ export default function CaseCompletenessView({ activeFacility }) {
     }
     loadData();
     return () => { isMounted = false; };
-  }, [facilityId, refreshKey]);
+  }, [facilityId, refreshKey, isLiveMode, surgeries, patients, surgeonsList, cptCodes, auditLogs]);
 
   useEffect(() => {
     let isMounted = true;
     async function loadGaps() {
       if (!selectedCaseId) return;
+      if (isLiveMode) {
+        const found = scores.find((s) => s.case_identifier === selectedCaseId);
+        if (isMounted) setSelectedGaps(found?._gaps || []);
+        return;
+      }
       const g = await getCaseCompletenessFieldGaps(selectedCaseId);
       if (isMounted) setSelectedGaps(g);
     }
     loadGaps();
     return () => { isMounted = false; };
-  }, [selectedCaseId, refreshKey]);
+  }, [selectedCaseId, refreshKey, isLiveMode, scores]);
 
   const handleRunAudit = async () => {
     setIsAuditing(true);

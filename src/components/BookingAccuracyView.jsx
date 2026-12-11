@@ -23,9 +23,9 @@ import {
   X,
   Zap,
   BarChart3,
-  Sparkles,
-  ArrowLeft
+  Sparkles
 } from 'lucide-react';
+import ModuleOverviewAnalysisView from './ModuleOverviewAnalysisView';
 import {
   ACCURACY_STATUSES,
   SCHEDULING_TENDENCIES,
@@ -43,7 +43,7 @@ import {
 import { db } from '../lib/supabase';
 import './BookingAccuracyView.css';
 
-export default function BookingAccuracyView() {
+export default function BookingAccuracyView({ surgeries: propSurgeries, activeFacility }) {
   const [activeSubTab, setActiveSubTab] = useState('ledger'); // 'ledger', 'tendency', 'benchmarks'
   const [caseLogs, setCaseLogs] = useState([]);
   const [surgeonProfiles, setSurgeonProfiles] = useState([]);
@@ -54,19 +54,24 @@ export default function BookingAccuracyView() {
   const loadData = useCallback(async () => {
     try {
       const session = db.getSession();
-      const facilityId = session?.facility_id || null;
-      const surgeriesRes = await db.getSurgeries(facilityId).catch(() => []);
+      const facilityId = activeFacility?.id || db.getActiveFacility()?.id || session?.facility_id || null;
+      const surgeriesRes = Array.isArray(propSurgeries)
+        ? propSurgeries
+        : await db.getSurgeries(facilityId).catch(() => []);
       const activeSurgeries = (surgeriesRes || []).filter(s => {
         const st = String(s.status || '').toLowerCase();
         return st !== 'cancelled' && st !== 'canceled';
       });
 
       const logs = activeSurgeries.map((s, idx) => {
-        const scheduledMins = Number(s.scheduled_duration || s.duration || 90);
-        const actualMins = Number(s.actual_duration || s.duration || scheduledMins);
+        const scheduledMins = Number(s.duration_minutes ?? s.scheduled_duration ?? s.duration ?? 60);
+        const actualMins = Number(s.actual_duration_minutes ?? s.actual_duration ?? scheduledMins);
         const variance = calculateDurationVariance(scheduledMins, actualMins);
         const status = classifyAccuracyStatus(variance, DEFAULT_TOLERANCE_MINUTES);
         const overrunCost = variance > 0 ? calculateOverrunLaborCost(variance, DEFAULT_OVERTIME_HOURLY_RATE) : 0;
+        const primaryCpt = Array.isArray(s.cpt_codes) && s.cpt_codes.length > 0
+          ? String(s.cpt_codes[0])
+          : (s.cpt_code || 'GENERAL');
 
         return {
           id: s.id || `bacc-case-${idx}`,
@@ -75,9 +80,9 @@ export default function BookingAccuracyView() {
           surgeon_name: s.doctor_name || s.surgeon_name || 'Unassigned Surgeon',
           specialty_code: s.specialty || 'GENERAL',
           specialtyCode: s.specialty || 'GENERAL',
-          cpt_code: s.cpt_code || 'GENERAL',
+          cpt_code: primaryCpt,
           procedure_name: s.label || s.procedure_name || 'Surgical Procedure',
-          room_number: s.or_room || 'OR-1',
+          room_number: s.or_room || s.or || 'OR 1',
           scheduled_duration_minutes: scheduledMins,
           actual_duration_minutes: actualMins,
           variance_minutes: variance,
@@ -157,7 +162,7 @@ export default function BookingAccuracyView() {
     } catch (err) {
       console.error('Failed to load booking accuracy data:', err);
     }
-  }, []);
+  }, [activeFacility?.id, propSurgeries]);
 
   useEffect(() => {
     loadData();
@@ -249,79 +254,12 @@ export default function BookingAccuracyView() {
 
   if (showOverview) {
     return (
-      <div className="bacc-container">
-        <div className="bacc-header-banner">
-          <div className="bacc-header-main">
-            <div className="bacc-header-title-row">
-              <h1 className="bacc-title">Case Booking Accuracy & Duration Calibration — Overview & AI Analysis</h1>
-              <span className="bacc-badge bacc-badge-neutral">Overview & AI Analysis</span>
-            </div>
-            <p className="bacc-subtitle">
-              Operational guide and live AI synthesis of booking accuracy, mean duration bias, downstream delays, and CPT calibration.
-            </p>
-          </div>
-          <div className="bacc-header-actions">
-            <button type="button" className="bacc-btn bacc-btn-secondary" onClick={() => setShowOverview(false)}>
-              <ArrowLeft size={14} />
-              <span>Back to Booking Accuracy</span>
-            </button>
-            <button type="button" className="bacc-btn bacc-btn-secondary" onClick={() => window.print()}>
-              <span>Print</span>
-            </button>
-          </div>
-        </div>
-
-        <div className="bacc-kpi-grid" style={{ marginBottom: '20px' }}>
-          <div className="bacc-kpi-card">
-            <div className="bacc-kpi-top"><span className="bacc-kpi-label">Overall Booking Accuracy</span></div>
-            <div className="bacc-kpi-main"><span className="bacc-kpi-value">{kpis.bookingAccuracyPct}%</span></div>
-            <div className="bacc-kpi-sub">{kpis.accurateCasesCount} of {kpis.totalCasesCount} cases within &plusmn;15 min</div>
-          </div>
-          <div className="bacc-kpi-card">
-            <div className="bacc-kpi-top"><span className="bacc-kpi-label">Mean Duration Bias (MDB)</span></div>
-            <div className="bacc-kpi-main"><span className="bacc-kpi-value">{kpis.meanDurationBiasMinutes > 0 ? `+${kpis.meanDurationBiasMinutes}` : kpis.meanDurationBiasMinutes} m</span></div>
-            <div className="bacc-kpi-sub">Actual &minus; Scheduled duration</div>
-          </div>
-          <div className="bacc-kpi-card">
-            <div className="bacc-kpi-top"><span className="bacc-kpi-label">Downstream Schedule Delays</span></div>
-            <div className="bacc-kpi-main"><span className="bacc-kpi-value">{kpis.totalDownstreamDelayMinutes} m</span></div>
-            <div className="bacc-kpi-sub">{kpis.overrunCasesCount} overrun cases</div>
-          </div>
-          <div className="bacc-kpi-card">
-            <div className="bacc-kpi-top"><span className="bacc-kpi-label">Overtime Labor Impact</span></div>
-            <div className="bacc-kpi-main"><span className="bacc-kpi-value">${kpis.totalOvertimeLaborCost.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span></div>
-            <div className="bacc-kpi-sub">{kpis.totalOvertimeMinutes} overtime minutes</div>
-          </div>
-        </div>
-
-        <div style={{ background: 'var(--bg-card, #ffffff)', border: '1px solid var(--border-color, #e2e8f0)', borderRadius: '12px', padding: '20px', marginBottom: '20px' }}>
-          <h4 style={{ margin: '0 0 10px', fontSize: '1rem', fontWeight: '700', color: 'var(--text-primary, #0f172a)' }}>
-            How Case Booking Accuracy & Duration Calibration Works (All 3 Tabs)
-          </h4>
-          <ul style={{ margin: 0, paddingLeft: '18px', color: 'var(--text-secondary, #475569)', fontSize: '0.9rem', lineHeight: '1.6' }}>
-            <li><strong>Tab 1 — Case Booking Accuracy Ledger:</strong> Compares scheduled vs. actual duration per case within a &plusmn;15 min tolerance.</li>
-            <li><strong>Tab 2 — Surgeon Booking Tendency Matrix:</strong> Classifies each surgeon&apos;s Mean Duration Bias (Under-Estimator, Over-Padder, or Calibrated) and overtime delay impact.</li>
-            <li><strong>Tab 3 — CPT Duration Calibration Benchmarks:</strong> Computes historical median, mean, and P80 durations per CPT code for accurate template scheduling.</li>
-          </ul>
-        </div>
-
-        <div style={{ background: 'var(--bg-card, #ffffff)', border: '1px solid var(--border-color, #e2e8f0)', borderLeft: '4px solid #6366f1', borderRadius: '12px', padding: '20px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
-            <Sparkles size={18} color="#6366f1" />
-            <h4 style={{ margin: 0, fontSize: '1rem', fontWeight: '700', color: 'var(--text-primary, #0f172a)' }}>
-              AI Duration Calibration & Delay Analysis
-            </h4>
-          </div>
-          <p style={{ margin: '0 0 10px', color: 'var(--text-secondary, #475569)', fontSize: '0.9rem', lineHeight: '1.6' }}>
-            Across <strong>{kpis.totalCasesCount}</strong> evaluated case(s), overall booking accuracy is <strong>{kpis.bookingAccuracyPct}%</strong> with a Mean Duration Bias of <strong>{kpis.meanDurationBiasMinutes} min</strong> and <strong>{kpis.overrunCasesCount}</strong> overrun case(s).
-          </p>
-          <p style={{ margin: 0, color: 'var(--text-secondary, #475569)', fontSize: '0.9rem', lineHeight: '1.6' }}>
-            <strong>Recommendation:</strong> {kpis.bookingAccuracyPct < 75 && kpis.totalCasesCount > 0
-              ? 'Apply historical CPT median durations from Tab 3 to surgeons with >15 min bias to eliminate downstream delays and overtime labor costs.'
-              : 'Booking durations are well-calibrated; continue tracking actual vs. scheduled times in the ledger.'}
-          </p>
-        </div>
-      </div>
+      <ModuleOverviewAnalysisView
+        tabId="booking_accuracy"
+        appContext={{}}
+        onBack={() => setShowOverview(false)}
+        backLabel="Back to Booking Accuracy"
+      />
     );
   }
 

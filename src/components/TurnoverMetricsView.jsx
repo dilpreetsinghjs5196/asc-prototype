@@ -40,7 +40,7 @@ import {
 import { db } from '../lib/supabase';
 import './TurnoverMetricsView.css';
 
-export default function TurnoverMetricsView() {
+export default function TurnoverMetricsView({ surgeries: propSurgeries, activeFacility }) {
   const [activeSubTab, setActiveSubTab] = useState('ledger'); // 'ledger', 'pareto', 'benchmarks'
   const [turnoverEvents, setTurnoverEvents] = useState([]);
   const [benchmarks, setBenchmarks] = useState([]);
@@ -49,41 +49,147 @@ export default function TurnoverMetricsView() {
   const loadData = useCallback(async () => {
     try {
       const session = db.getSession();
-      const facilityId = session?.facility_id || null;
-      const surgeriesRes = await db.getSurgeries(facilityId).catch(() => []);
+      const facilityId = activeFacility?.id || db.getActiveFacility()?.id || session?.facility_id || null;
+      const surgeriesRes = Array.isArray(propSurgeries)
+        ? propSurgeries
+        : await db.getSurgeries(facilityId).catch(() => []);
       const activeSurgeries = (surgeriesRes || []).filter(s => {
         const st = String(s.status || '').toLowerCase();
         return st !== 'cancelled' && st !== 'canceled';
       });
 
-      const events = activeSurgeries.map((s, idx) => {
-        const turnMins = Number(s.turnover_minutes || s.turnover_time || 20);
-        const sameSurgeon = idx > 0 && activeSurgeries[idx - 1]?.doctor_name === s.doctor_name;
-        const type = sameSurgeon ? 'SAME_SURGEON' : 'DIFFERENT_SURGEON';
-        const targetMins = sameSurgeon ? 20 : 35;
-        const variance = calculateTurnoverVariance(turnMins, targetMins);
-        const status = classifyTurnoverStatus(variance);
-        const excessCost = variance > 0 ? calculateTurnoverFinancialImpact(variance, DEFAULT_HOURLY_RUN_RATE) : 0;
-        const spec = s.specialty || 'GENERAL';
+      const parseTimeToMinutes = (val) => {
+        if (!val) return null;
+        const str = String(val).trim();
+        const match = str.match(/(\d{1,2}):(\d{2})/);
+        if (str.includes('T') || str.includes('-')) {
+          const parsed = new Date(str);
+          if (!Number.isNaN(parsed.getTime())) {
+            return parsed.getHours() * 60 + parsed.getMinutes();
+          }
+        }
+        if (!match) return null;
+        const hrs = Number(match[1]);
+        const mins = Number(match[2]);
+        if (Number.isNaN(hrs) || Number.isNaN(mins)) return null;
+        return hrs * 60 + mins;
+      };
 
-        return {
-          id: s.id || `to-evt-${idx}`,
-          surgeryDate: s.date || new Date().toISOString().slice(0, 10),
-          roomNumber: s.or_room || 'OR-1',
-          precedingSurgeon: idx > 0 ? (activeSurgeries[idx - 1]?.doctor_name || 'Prior Surgeon') : 'First Case',
-          followingSurgeon: s.doctor_name || s.surgeon_name || 'Attending Surgeon',
-          specialtyCode: spec,
-          turnoverType: type,
-          wheelsOutTime: s.start_time || '08:00',
-          wheelsInTime: s.start_time || '08:20',
-          turnoverDurationMinutes: turnMins,
-          benchmarkTargetMinutes: targetMins,
-          varianceMinutes: variance,
-          status,
-          delayReasonCode: variance > 10 ? 'ROOM_CLEANING_STERILIZATION' : 'NONE',
-          excessCost,
-          excessDelayCost: excessCost
-        };
+      const formatMinutesToHHMM = (totalMins) => {
+        const clamped = ((Math.round(totalMins) % 1440) + 1440) % 1440;
+        const hh = String(Math.floor(clamped / 60)).padStart(2, '0');
+        const mm = String(clamped % 60).padStart(2, '0');
+        return `${hh}:${mm}`;
+      };
+
+      const normRoomKey = (val) => String(val || 'OR 1').trim().toLowerCase().replace(/[^a-z0-9]/g, '') || 'or1';
+
+      const groupedByRoomDate = new Map();
+      activeSurgeries.forEach((s, idx) => {
+        const rawRoom = s.or_room || s.or || s.room_name || 'OR 1';
+        const roomKey = normRoomKey(rawRoom);
+        const dateKey = s.date ? String(s.date).trim().slice(0, 10) : 'undated';
+        const groupKey = `${roomKey}__${dateKey}`;
+        if (!groupedByRoomDate.has(groupKey)) {
+          groupedByRoomDate.set(groupKey, {
+            roomKey,
+            roomName: rawRoom,
+            dateKey,
+            cases: []
+          });
+        }
+        groupedByRoomDate.get(groupKey).cases.push({ s, idx });
+      });
+
+      const events = [];
+      groupedByRoomDate.forEach((group) => {
+        const sorted = [...group.cases].sort((a, b) => {
+          const tA = parseTimeToMinutes(a.s.actual_start_time || a.s.start_time);
+          const tB = parseTimeToMinutes(b.s.actual_start_time || b.s.start_time);
+          const vA = tA !== null ? tA : Number.MAX_SAFE_INTEGER;
+          const vB = tB !== null ? tB : Number.MAX_SAFE_INTEGER;
+          if (vA !== vB) return vA - vB;
+          return a.idx - b.idx;
+        });
+
+        for (let i = 1; i < sorted.length; i += 1) {
+          const prev = sorted[i - 1].s;
+          const next = sorted[i].s;
+
+          const prevStartMins = parseTimeToMinutes(prev.actual_start_time || prev.start_time);
+          const prevDurationMins = Math.max(0, Number(prev.actual_duration_minutes || prev.duration_minutes || prev.duration || 60));
+          const prevEndFromTime = parseTimeToMinutes(prev.actual_end_time || prev.end_time);
+          const wheelsOutMins = prevStartMins !== null ? prevStartMins + prevDurationMins : prevEndFromTime;
+          const wheelsInMins = parseTimeToMinutes(next.actual_start_time || next.start_time);
+
+          const rawExplicit = next.turnover_minutes ?? next.turnover_time;
+          const hasExplicit = rawExplicit !== undefined && rawExplicit !== null && rawExplicit !== '' && Number.isFinite(Number(rawExplicit));
+          const explicitTurnover = hasExplicit ? Number(rawExplicit) : null;
+
+          const hasTimestampGap = wheelsOutMins !== null && wheelsInMins !== null && wheelsInMins > wheelsOutMins;
+          const turnMins = hasTimestampGap
+            ? (wheelsInMins - wheelsOutMins)
+            : (explicitTurnover ?? 20);
+
+          let wheelsOutTime = '08:00';
+          let wheelsInTime = formatMinutesToHHMM(480 + turnMins);
+          if (wheelsOutMins !== null && wheelsInMins !== null) {
+            wheelsOutTime = formatMinutesToHHMM(wheelsOutMins);
+            wheelsInTime = formatMinutesToHHMM(wheelsInMins);
+          } else if (wheelsOutMins !== null) {
+            wheelsOutTime = formatMinutesToHHMM(wheelsOutMins);
+            wheelsInTime = formatMinutesToHHMM(wheelsOutMins + turnMins);
+          } else if (wheelsInMins !== null) {
+            wheelsInTime = formatMinutesToHHMM(wheelsInMins);
+            wheelsOutTime = formatMinutesToHHMM(Math.max(0, wheelsInMins - turnMins));
+          }
+
+          const priorSurgeonName = prev.doctor_name || prev.surgeon_name || 'Prior Surgeon';
+          const nextSurgeonName = next.doctor_name || next.surgeon_name || 'Attending Surgeon';
+          const type = determineTurnoverType(priorSurgeonName, nextSurgeonName);
+          const targetMins = type === 'SAME_SURGEON' ? 20 : 35;
+          const variance = calculateTurnoverVariance(turnMins, targetMins);
+          const turnoverStatus = classifyTurnoverStatus(variance);
+          const impact = calculateTurnoverFinancialImpact(turnMins, variance, DEFAULT_HOURLY_RUN_RATE);
+          const spec = next.specialty || prev.specialty || 'GENERAL';
+          const surgeryDate = group.dateKey !== 'undated' ? group.dateKey : new Date().toISOString().slice(0, 10);
+
+          events.push({
+            id: next.id ? `to-${next.id}` : `to-evt-${group.roomKey}-${group.dateKey}-${i}`,
+            operatingRoomId: group.roomKey,
+            roomName: group.roomName,
+            roomNumber: group.roomName,
+            surgeryDate,
+            priorCaseId: prev.case_number || prev.id || `CASE-${i}`,
+            priorSurgeonName,
+            priorSpecialtyCode: prev.specialty || 'GENERAL',
+            priorProcedureName: prev.procedure_name || prev.procedure || 'Surgical Procedure',
+            nextCaseId: next.case_number || next.id || `CASE-${i + 1}`,
+            nextSurgeonName,
+            nextSpecialtyCode: next.specialty || 'GENERAL',
+            nextProcedureName: next.procedure_name || next.procedure || 'Surgical Procedure',
+            precedingSurgeon: priorSurgeonName,
+            followingSurgeon: nextSurgeonName,
+            specialtyCode: spec,
+            turnoverType: type,
+            wheelsOutTime,
+            wheelsInTime,
+            actualTurnoverMinutes: turnMins,
+            turnoverDurationMinutes: turnMins,
+            benchmarkTargetMinutes: targetMins,
+            turnoverVarianceMinutes: variance,
+            varianceMinutes: variance,
+            turnoverStatus,
+            status: turnoverStatus,
+            delayReasonCode: variance > 10 ? 'EVS_CLEANING_DELAY' : (variance > 0 ? 'EQUIPMENT_MALFUNCTION_SETUP' : null),
+            delayDescription: variance > 0
+              ? `${wheelsOutTime} → ${wheelsInTime} (+${variance}m vs ${targetMins}m target)`
+              : 'Completed within benchmark',
+            financialIdleCost: impact.totalIdleCost,
+            excessDelayCost: impact.excessDelayCost,
+            excessCost: impact.excessDelayCost
+          });
+        }
       });
       setTurnoverEvents(events);
 
@@ -91,17 +197,22 @@ export default function TurnoverMetricsView() {
       const builtBenchmarks = specSet.map((spec, idx) => ({
         id: `to-bench-${idx}`,
         specialtyCode: spec,
+        specialtyName: spec.replace(/_/g, ' '),
+        sameSurgeonBenchmarkMinutes: 20,
         sameSurgeonTargetMinutes: 20,
+        differentSurgeonBenchmarkMinutes: 35,
         differentSurgeonTargetMinutes: 35,
+        warningThresholdMinutes: 10,
         prolongedThresholdMinutes: 10,
         hourlyIdleRunRate: DEFAULT_HOURLY_RUN_RATE,
-        hourlyRunRateCost: DEFAULT_HOURLY_RUN_RATE
+        hourlyRunRateCost: DEFAULT_HOURLY_RUN_RATE,
+        clinicalRationale: 'Live facility benchmark calibrated to same-surgeon (20m) and cross-surgeon (35m) standards.'
       }));
       setBenchmarks(builtBenchmarks);
     } catch (err) {
       console.error('Failed to load turnover metrics:', err);
     }
-  }, []);
+  }, [activeFacility?.id, propSurgeries]);
 
   useEffect(() => {
     loadData();

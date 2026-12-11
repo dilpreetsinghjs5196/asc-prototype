@@ -217,7 +217,7 @@ describe('Phase B6 — CPT Economics Test Suite', () => {
       const app = fs.readFileSync(appPath, 'utf8');
       assert.ok(app.includes("import CptEconomicsView from './components/CptEconomicsView';"), 'Must import view');
       assert.ok(app.includes("activeTab === 'cpt_economics'"), 'Must handle cpt_economics activeTab');
-      assert.ok(app.includes('<CptEconomicsView />'), 'Must render CptEconomicsView');
+      assert.ok(app.includes('<CptEconomicsView'), 'Must render CptEconomicsView');
     });
   });
 

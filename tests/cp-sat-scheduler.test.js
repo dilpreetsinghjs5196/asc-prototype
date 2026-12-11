@@ -442,7 +442,7 @@ describe('Phase AB / A11 — Scheduling Optimizer CP-SAT Engine Test Suite', () 
 
       assert.ok(appContent.includes("import CpSatSchedulerView from './components/CpSatSchedulerView';"));
       assert.ok(appContent.includes("activeTab === 'cp_sat_optimizer'"));
-      assert.ok(appContent.includes('<CpSatSchedulerView />'));
+      assert.ok(appContent.includes('<CpSatSchedulerView'));
       assert.ok(appContent.includes('CP-SAT Schedule Optimizer'));
       assert.ok(appContent.includes('Scheduling Optimizer CP-SAT Engine'));
     });

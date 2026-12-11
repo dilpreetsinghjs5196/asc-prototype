@@ -35,9 +35,11 @@ import {
   resolvePayrollException,
   normalizeFacilityId
 } from '../services/payrollIntegrationService';
+import { getCaseDurationMins, getCaseCptCodes } from '../services/liveCaseLogAnalyticsService';
 import './PayrollIntegrationView.css';
 
-export default function PayrollIntegrationView({ activeFacility }) {
+export default function PayrollIntegrationView({ activeFacility, staffList = [], surgeries = null }) {
+  const isLiveMode = Array.isArray(surgeries);
   const facilityId = useMemo(() => normalizeFacilityId(activeFacility), [activeFacility]);
   const facilityName = typeof activeFacility === 'object' && activeFacility?.name ? activeFacility.name : 'Naples Surgery Center';
 
@@ -78,9 +80,39 @@ export default function PayrollIntegrationView({ activeFacility }) {
         if (isMounted) {
           setConfig(c);
           setTelemetry(t);
-          setEmployees(emp);
+          if (Array.isArray(staffList) && staffList.length > 0) {
+            setEmployees(staffList.map((st, idx) => ({
+              id: st.id || `staff-${idx}`,
+              external_employee_id: st.employee_code || st.id || `EMP-${idx + 1}`,
+              employee_name: st.name || st.full_name || 'Clinical Staff Member',
+              clinical_role: st.role || st.title || 'RN',
+              base_hourly_rate: Number(st.hourly_rate || st.base_rate || 48),
+              overtime_multiplier: 1.5,
+              burden_rate_pct: 22,
+              mapping_status: 'MAPPED'
+            })));
+          } else {
+            setEmployees(emp);
+          }
           setBatches(b);
-          setAllocations(a);
+          if (isLiveMode) {
+            setAllocations(surgeries.slice(0, 50).map((s, idx) => {
+              const mins = getCaseDurationMins(s) || 45;
+              const cost = Number(s.actual_labor_cost ?? s.labor ?? 0);
+              const cpts = getCaseCptCodes(s);
+              return {
+                id: `live-lab-${s.id ?? idx}`,
+                case_identifier: s.case_number || `CASE-${s.id ?? idx + 1}`,
+                procedure_name: s.procedure_name || s.label || (cpts[0] ? `CPT ${cpts[0]}` : 'Surgical Case'),
+                or_minutes: mins,
+                total_burdened_labor_cost: cost,
+                labor_cost_per_or_minute: mins > 0 ? Math.round((cost / mins) * 100) / 100 : 0,
+                staffing_variance_status: cost > 0 ? 'ON_TARGET' : 'UNALLOCATED'
+              };
+            }));
+          } else {
+            setAllocations(a);
+          }
           setExceptions(exc);
         }
       } catch (err) {
@@ -89,7 +121,7 @@ export default function PayrollIntegrationView({ activeFacility }) {
     }
     loadData();
     return () => { isMounted = false; };
-  }, [facilityId, refreshKey]);
+  }, [facilityId, refreshKey, staffList, isLiveMode, surgeries]);
 
   // Action: Test Connection
   const handleTestConnection = async () => {

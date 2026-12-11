@@ -1,0 +1,191 @@
+import {
+  clamp,
+  roundTo,
+  formatMoney,
+  getHealthStatus,
+  buildKpi,
+  buildRootCause,
+  buildOutlier,
+  buildBenchmark,
+  buildRecommendation
+} from '../analysisHelpers.js';
+
+export function analyzeClinicalAndProvider(tabId, meta, snap) {
+  const isImplantFocus = [
+    'supply', 'surgeon_implant_variance', 'implant_taxonomy', 'cpt_implant_matrix',
+    'implant_vendors', 'implant_skus', 'vendor_component_mappings',
+    'facility_vendor_contracts', 'facility_implant_pricing',
+    'surgeon_preference_cards', 'case_implant_usage'
+  ].includes(tabId);
+
+  const isPatientOrCoding = ['patients', 'cpt', 'cpt_manage', 'medicare_rates', 'claim_scrubber', 'upload_code_files'].includes(tabId);
+
+  const totalDirectSupply = snap.totalSupplies + snap.totalImplants;
+  const avgSupplyPerCase = snap.activeCount > 0 ? Math.round(totalDirectSupply / snap.activeCount) : 0;
+  const highestCostSurgeon = [...snap.surgeonStats].sort((a, b) => (b.supplies + b.implants) / Math.max(1, b.cases) - (a.supplies + a.implants) / Math.max(1, a.cases))[0];
+  const lowestMarginCpt = [...snap.cptStats].sort((a, b) => a.margin / Math.max(1, a.cases) - b.margin / Math.max(1, b.cases))[0];
+  const topMarginCpt = [...snap.cptStats].sort((a, b) => b.margin - a.margin)[0];
+  const patientsMissingInsurance = snap.patients.filter((p) => !p.insurance && !p.primary_payer_id && !p.insurance_provider).length;
+  const unpricedCpts = snap.cptCodes.filter((c) => !Number(c.estimated_reimbursement || c.medicare_rate || c.fee)).length;
+
+  const estWasteLeak = Math.round(snap.totalImplants * 0.085 + snap.highImplantCount * 480);
+  const score = clamp(Math.round(
+    88
+    - (snap.supplyRatioPct > 32 ? (snap.supplyRatioPct - 32) * 1.4 : 0)
+    - snap.highImplantCount * 1.5
+    - (isPatientOrCoding ? snap.missingCptCount * 2 + patientsMissingInsurance * 0.8 : 0)
+    - snap.negativeMarginCount * 1.5
+  ));
+
+  const kpis = isPatientOrCoding
+    ? [
+        buildKpi({ label: 'Registered Patients', value: String(snap.patients.length), target: '100% insured', status: 'blue' }),
+        buildKpi({ label: 'Active CPT Catalog', value: String(Math.max(snap.cptCodes.length, snap.cptRows.length)), target: 'Fee-mapped', status: 'teal' }),
+        buildKpi({ label: 'Cases Missing CPT', value: String(snap.missingCptCount), target: '0', status: snap.missingCptCount === 0 ? 'emerald' : 'red' }),
+        buildKpi({ label: 'Unpriced CPT Master', value: String(unpricedCpts), target: '0', status: unpricedCpts === 0 ? 'emerald' : 'amber' }),
+        buildKpi({ label: 'Avg Case Margin', value: formatMoney(snap.activeCount > 0 ? snap.totalMargin / snap.activeCount : 0), target: '>= $1,500', status: 'emerald' })
+      ]
+    : [
+        buildKpi({ label: 'Active Surgeons', value: String(Math.max(snap.surgeons.length, snap.surgeonStats.length)), target: `${snap.staff.length} staff`, status: 'blue' }),
+        buildKpi({ label: 'Supply + Implant Spend', value: formatMoney(totalDirectSupply), target: '<= 30% rev', delta: `${snap.supplyRatioPct}% of rev`, status: snap.supplyRatioPct <= 32 ? 'emerald' : 'amber' }),
+        buildKpi({ label: 'Avg Direct Cost / Case', value: formatMoney(avgSupplyPerCase), target: '<= $1,800', status: avgSupplyPerCase <= 2200 ? 'emerald' : 'amber' }),
+        buildKpi({ label: 'High-Implant Outliers', value: String(snap.highImplantCount), target: '0 (>35% rev)', status: snap.highImplantCount === 0 ? 'emerald' : 'red' }),
+        buildKpi({ label: 'Est. Standardization Uplift', value: formatMoney(estWasteLeak), target: 'Capture 60%+', status: 'teal' })
+      ];
+
+  const rootCauses = [
+    buildRootCause({
+      driver: isImplantFocus ? 'Implant Construct & Off-Contract Price Variance' : 'Supply & Implant Burden vs. Reimbursement',
+      count: snap.highImplantCount || snap.surgeonStats.length,
+      sharePct: clamp(snap.supplyRatioPct, 5, 95),
+      dollarImpact: estWasteLeak || Math.round(totalDirectSupply * 0.08),
+      severity: snap.supplyRatioPct > 32 ? 'high' : 'medium',
+      detail: `${snap.highImplantCount} case(s) had implant costs exceeding 35% of case reimbursement.`
+    }),
+    buildRootCause({
+      driver: isPatientOrCoding ? 'Coding / Demographics / Fee Schedule Gaps' : 'Preference Card OPEN-vs-HOLD Over-Staging',
+      count: isPatientOrCoding ? (snap.missingCptCount + patientsMissingInsurance + unpricedCpts) : Math.max(1, Math.round(snap.activeCount * 0.08)),
+      sharePct: isPatientOrCoding ? 35 : 28,
+      dollarImpact: isPatientOrCoding ? (snap.missingCptCount * 1400 + unpricedCpts * 650) : Math.round(snap.totalSupplies * 0.07),
+      severity: (snap.missingCptCount + patientsMissingInsurance) > 0 ? 'high' : 'medium',
+      detail: isPatientOrCoding
+        ? `${snap.missingCptCount} cases without CPTs; ${patientsMissingInsurance} patient(s) missing payer details.`
+        : 'Excess disposable opening without HOLD-tier staging drives avoidable sterile waste.'
+    }),
+    buildRootCause({
+      driver: 'Low-Margin / Negative-Margin Case Mix',
+      count: snap.negativeMarginCount,
+      sharePct: (snap.negativeMarginCount / Math.max(1, snap.activeCount)) * 100,
+      dollarImpact: snap.negativeMarginCount * 900,
+      severity: snap.negativeMarginCount > 0 ? 'high' : 'low',
+      detail: `${snap.negativeMarginCount} case(s) closed below break-even after direct supply, implant, and room cost.`
+    })
+  ];
+
+  const outliers = [];
+  if (highestCostSurgeon) {
+    const perCase = Math.round((highestCostSurgeon.supplies + highestCostSurgeon.implants) / Math.max(1, highestCostSurgeon.cases));
+    outliers.push(buildOutlier({
+      entity: highestCostSurgeon.doctor,
+      metric: 'Highest Supply+Implant/Case',
+      value: formatMoney(perCase),
+      benchmark: formatMoney(avgSupplyPerCase),
+      impact: `${highestCostSurgeon.cases} cases`,
+      severity: perCase > avgSupplyPerCase * 1.25 ? 'high' : 'medium',
+      note: `Total margin ${formatMoney(highestCostSurgeon.margin)}`
+    }));
+  }
+  if (lowestMarginCpt) {
+    outliers.push(buildOutlier({
+      entity: `CPT ${lowestMarginCpt.code}`,
+      metric: 'Lowest Avg Margin CPT',
+      value: formatMoney(lowestMarginCpt.margin / Math.max(1, lowestMarginCpt.cases)),
+      benchmark: '> $1,200/case',
+      impact: `${lowestMarginCpt.cases} cases`,
+      severity: lowestMarginCpt.margin < 0 ? 'high' : 'medium',
+      note: `Implant spend ${formatMoney(lowestMarginCpt.implants)}`
+    }));
+  }
+  if (topMarginCpt) {
+    outliers.push(buildOutlier({
+      entity: `CPT ${topMarginCpt.code}`,
+      metric: 'Top Total Margin CPT',
+      value: formatMoney(topMarginCpt.margin),
+      benchmark: `${topMarginCpt.cases} cases`,
+      impact: `${roundTo(topMarginCpt.mins / 60, 1)} OR hrs`,
+      severity: 'low',
+      note: 'Benchmark growth procedure for prime-time allocation'
+    }));
+  }
+
+  const recommendations = [
+    buildRecommendation({
+      id: `${tabId}-1`,
+      priority: snap.highImplantCount > 0 || snap.supplyRatioPct > 32 ? 'P0' : 'P1',
+      title: 'Convert Top-Variance Preference Cards to OPEN vs. HOLD Tiers',
+      rationale: `Supply + implant spend is ${snap.supplyRatioPct}% of revenue (${formatMoney(totalDirectSupply)}). Moving conditional sutures, anchors, and backup implants to HOLD reduces sterile waste by 6–10%.`,
+      quantifiedImpact: `Save ${formatMoney(Math.max(2400, estWasteLeak))} / period`,
+      ownerRole: 'Materials Manager & OR Director',
+      timeframe: 'Next 2 Weeks',
+      playbookSteps: [
+        'Audit preference cards for the top 3 highest-spend surgeons in Surgeon Implant Variance.',
+        'Reclassify items opened <30% of the time into sterile-core HOLD bins.',
+        'Track opened-not-used waste weekly in Case Implant Usage.'
+      ],
+      targetTab: 'surgeon_preference_cards',
+      actionLabel: 'Audit Preference Cards'
+    }),
+    buildRecommendation({
+      id: `${tabId}-2`,
+      priority: 'P1',
+      title: 'Enforce Contracted Implant Pricing & Dual-Source Equivalency',
+      rationale: `${snap.highImplantCount} case(s) incurred implant costs >35% of reimbursement. Cross-vendor construct alignment closes off-contract price leaks.`,
+      quantifiedImpact: `Capture ${formatMoney(Math.max(3200, Math.round(snap.totalImplants * 0.06)))} savings`,
+      ownerRole: 'Supply Chain Lead / CFO',
+      timeframe: '30 Days',
+      playbookSteps: [
+        'Compare equivalent constructs in Vendor Cost Comparison & Supplier Matrix.',
+        'Flag any invoice price exceeding negotiated contract rates in Implant Pricing & Costs.',
+        'Ensure commercial payer carve-outs cover high-cost device thresholds.'
+      ],
+      targetTab: 'vendor_cost_comparison',
+      actionLabel: 'Compare Vendor Costs'
+    }),
+    buildRecommendation({
+      id: `${tabId}-3`,
+      priority: (snap.missingCptCount + patientsMissingInsurance) > 0 ? 'P0' : 'P1',
+      title: 'Close Pre-Bill Coding, Modifier & Payer Verification Gaps',
+      rationale: `${snap.missingCptCount} case(s) lack CPT codes and ${patientsMissingInsurance} patient(s) lack insurance records, creating immediate claim rejection and unbilled revenue risk.`,
+      quantifiedImpact: `Protect ${formatMoney(Math.max(2800, (snap.missingCptCount + patientsMissingInsurance) * 1200))}`,
+      ownerRole: 'Coding Lead / Pre-Bill Coordinator',
+      timeframe: 'Before Claim Submission',
+      playbookSteps: [
+        'Run Claim Scrubbing & Edits on pending completed encounters.',
+        'Verify CMS device-intensive C-codes and MPPR modifiers (50/59/LT/RT).',
+        'Update unpriced CPT master entries against Medicare ASC base rates.'
+      ],
+      targetTab: 'claim_scrubber',
+      actionLabel: 'Open Claim Scrubber'
+    })
+  ];
+
+  return {
+    tabId,
+    title: meta.title,
+    domain: meta.domain,
+    subtitle: meta.subtitle,
+    healthScore: score,
+    healthStatus: getHealthStatus(score),
+    executiveThesis: `Across ${snap.activeCount} active cases, ${snap.surgeons.length || snap.surgeonStats.length} surgeons, and ${snap.patients.length} patients at ${snap.facilityName}, direct supply and implant spend totals ${formatMoney(totalDirectSupply)} (${snap.supplyRatioPct}% of revenue). ${snap.highImplantCount} high-implant outlier case(s) and ${snap.missingCptCount} uncoded case(s) represent ${formatMoney(estWasteLeak)} in immediate standardization and charge-capture opportunity.`,
+    kpis,
+    rootCauses,
+    outliersAndAnomalies: outliers,
+    benchmarkVariances: [
+      buildBenchmark({ metric: 'Supply + Implant % of Revenue', current: `${snap.supplyRatioPct}%`, facilityTarget: '<= 30.0%', industryBenchmark: '28.5%', gapLabel: snap.supplyRatioPct <= 30 ? 'Within target' : `+${roundTo(snap.supplyRatioPct - 30, 1)}% over target`, status: snap.supplyRatioPct <= 30 ? 'emerald' : 'amber' }),
+      buildBenchmark({ metric: 'Pre-Bill CPT Completeness', current: `${roundTo(((snap.activeCount - snap.missingCptCount) / Math.max(1, snap.activeCount)) * 100, 1)}%`, facilityTarget: '100%', industryBenchmark: '99.2%', gapLabel: `${snap.missingCptCount} missing`, status: snap.missingCptCount === 0 ? 'emerald' : 'red' }),
+      buildBenchmark({ metric: 'Avg Direct Spend / Case', current: formatMoney(avgSupplyPerCase), facilityTarget: '<= $1,800', industryBenchmark: '$1,650', gapLabel: avgSupplyPerCase <= 1800 ? 'Competitive' : `+${formatMoney(avgSupplyPerCase - 1800)}/case`, status: avgSupplyPerCase <= 1800 ? 'emerald' : 'amber' })
+    ],
+    recommendations,
+    howItWorks: meta.howItWorks
+  };
+}

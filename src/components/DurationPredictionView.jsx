@@ -38,7 +38,7 @@ import {
 import { db } from '../lib/supabase';
 import './DurationPredictionView.css';
 
-export default function DurationPredictionView() {
+export default function DurationPredictionView({ surgeries: propSurgeries, activeFacility }) {
   const [activeSubTab, setActiveSubTab] = useState('models'); // 'models', 'calculator', 'ledger'
   const [models, setModels] = useState([]);
   const [predictionLogs, setPredictionLogs] = useState([]);
@@ -57,8 +57,10 @@ export default function DurationPredictionView() {
   const loadData = useCallback(async () => {
     try {
       const session = db.getSession();
-      const facilityId = session?.facility_id || null;
-      const surgeriesRes = await db.getSurgeries(facilityId).catch(() => []);
+      const facilityId = activeFacility?.id || db.getActiveFacility()?.id || session?.facility_id || null;
+      const surgeriesRes = Array.isArray(propSurgeries)
+        ? propSurgeries
+        : await db.getSurgeries(facilityId).catch(() => []);
       const activeSurgeries = (surgeriesRes || []).filter(s => {
         const st = String(s.status || '').toLowerCase();
         return st !== 'cancelled' && st !== 'canceled';
@@ -74,8 +76,8 @@ export default function DurationPredictionView() {
           : (s.cpt_code || 'GENERAL');
         const procName = s.label || s.procedure_name || 'Surgical Procedure';
         const spec = s.specialty || 'GENERAL';
-        const dur = Number(s.actual_duration || s.duration_minutes || s.duration || 90);
-        const schedDur = Number(s.scheduled_duration || s.duration_minutes || s.duration || dur);
+        const dur = Number(s.actual_duration_minutes || s.actual_duration || s.duration_minutes || s.duration || 60);
+        const schedDur = Number(s.duration_minutes || s.scheduled_duration || s.duration || dur);
 
         const key = `${surgeonName}::${cptCode}`;
         if (!groupMap.has(key)) {
@@ -144,7 +146,7 @@ export default function DurationPredictionView() {
     } catch (err) {
       console.error('Failed to load duration prediction models:', err);
     }
-  }, []);
+  }, [activeFacility?.id, propSurgeries]);
 
   useEffect(() => {
     loadData();

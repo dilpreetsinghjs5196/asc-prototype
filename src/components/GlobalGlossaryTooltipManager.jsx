@@ -1,0 +1,218 @@
+import React, { useEffect, useState, useCallback, useRef } from 'react';
+import { createPortal } from 'react-dom';
+import { lookupGlossaryTerm, matchGlossaryTermFromText } from '../data/ascGlossary';
+import './GlobalGlossaryTooltipManager.css';
+
+const CANDIDATE_SELECTOR = [
+  'th',
+  'dt',
+  'label',
+  'h1',
+  'h2',
+  'h3',
+  'h4',
+  'h5',
+  '.kpi-label',
+  '.metric-title',
+  '.metric-card[title]',
+  '.card-title',
+  '.stat-label',
+  '.moa-kpi-label',
+  '.moa-driver-name',
+  '[class*="badge"]',
+  '[class*="tag"]',
+  '[class*="metric-label"]',
+  '[class*="tcard-label"]',
+  '[class*="stat-title"]',
+  'span',
+  'strong'
+].join(', ');
+
+const SKIP_CLOSEST_SELECTOR = [
+  '.asc-term-wrap',
+  '.asc-term-trigger',
+  '.sidebar',
+  'button',
+  'a',
+  'input',
+  'textarea',
+  'select',
+  'option',
+  'svg',
+  '.recharts-wrapper',
+  '.mcm-backdrop'
+].join(', ');
+
+/**
+ * Global, React-safe glossary annotator and floating portal tooltip renderer.
+ * Only sets `data-asc-term` attributes on matching leaf/heading elements inside `.main-content`
+ * (never mutates React child text nodes), ensuring zero React reconciliation conflicts across all 124+ modules.
+ */
+export default function GlobalGlossaryTooltipManager({ activeTab }) {
+  const [hovered, setHovered] = useState(null);
+  const frameRef = useRef(null);
+
+  const annotateVisibleTerms = useCallback(() => {
+    const container = document.querySelector('.main-content');
+    if (!container) return;
+
+    const elements = container.querySelectorAll(CANDIDATE_SELECTOR);
+    elements.forEach((el) => {
+      if (el.closest(SKIP_CLOSEST_SELECTOR)) return;
+
+      // Skip multi-child container wrappers unless they hold an explicit native title tooltip
+      const tag = el.tagName;
+      if (el.children.length > 1 && !el.hasAttribute('title')) return;
+      if ((tag === 'DIV' || tag === 'SPAN') && el.children.length > 0 && !el.hasAttribute('title') && el.querySelector('[class*="badge"], [class*="tag"], span')) return;
+
+      const text = (el.textContent || '').replace(/\s+/g, ' ').trim();
+      if (!text || text.length < 2 || text.length > 120) return;
+
+      // Skip pure numeric strings or currency amounts
+      if (/^[$€£+-]?[\d,.%\s/:-]+$/.test(text)) return;
+
+      const matched = matchGlossaryTermFromText(text);
+      if (matched) {
+        if (el.getAttribute('data-asc-term') !== matched.key) {
+          el.setAttribute('data-asc-term', matched.key);
+        }
+        // Promote conflicting native browser title attribute into clean portal definition if present
+        const nativeTitle = el.getAttribute('title');
+        if (nativeTitle && !el.getAttribute('data-asc-native-note')) {
+          el.setAttribute('data-asc-native-note', nativeTitle);
+          el.removeAttribute('title');
+        }
+      } else if (el.hasAttribute('title')) {
+        const nativeTitle = el.getAttribute('title');
+        if (nativeTitle && nativeTitle.length > 18 && nativeTitle.length < 240 && !el.closest('button, a')) {
+          el.setAttribute('data-asc-term', text.slice(0, 64));
+          el.setAttribute('data-asc-native-note', nativeTitle);
+          el.removeAttribute('title');
+        }
+      }
+    });
+
+    // De-duplicate nested annotations: keep innermost leaf/badge trigger so parent hover never flickers
+    container.querySelectorAll('[data-asc-term]').forEach((parent) => {
+      if (parent.querySelector('[data-asc-term]')) {
+        parent.removeAttribute('data-asc-term');
+        parent.removeAttribute('data-asc-native-note');
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    const scheduleScan = () => {
+      if (frameRef.current) cancelAnimationFrame(frameRef.current);
+      frameRef.current = requestAnimationFrame(annotateVisibleTerms);
+    };
+
+    scheduleScan();
+
+    const container = document.querySelector('.main-content');
+    let observer = null;
+    if (container && typeof MutationObserver !== 'undefined') {
+      observer = new MutationObserver((mutations) => {
+        const hasStructuralChange = mutations.some(
+          (m) => m.type === 'childList' && (m.addedNodes.length > 0 || m.removedNodes.length > 0)
+        );
+        if (hasStructuralChange) scheduleScan();
+      });
+      observer.observe(container, { childList: true, subtree: true });
+    }
+
+    return () => {
+      if (frameRef.current) cancelAnimationFrame(frameRef.current);
+      observer?.disconnect();
+    };
+  }, [activeTab, annotateVisibleTerms]);
+
+  const showForTarget = useCallback((target) => {
+    const annotated = target?.closest?.('[data-asc-term]');
+    if (!annotated || annotated.closest('.asc-term-wrap')) return;
+
+    const termKey = annotated.getAttribute('data-asc-term');
+    const customNote = annotated.getAttribute('data-asc-native-note');
+    const glossaryEntry = lookupGlossaryTerm(termKey);
+
+    if (!glossaryEntry && !customNote) return;
+
+    const rect = annotated.getBoundingClientRect();
+    if (!rect.width && !rect.height) return;
+
+    const width = Math.min(300, window.innerWidth - 24);
+    const left = Math.max(12, Math.min(rect.left + rect.width / 2 - width / 2, window.innerWidth - width - 12));
+    const placeBelow = rect.top < 175;
+
+    setHovered({
+      element: annotated,
+      title: glossaryEntry?.title || termKey,
+      definition: glossaryEntry?.definition || customNote,
+      formula: glossaryEntry?.formula || null,
+      benchmark: glossaryEntry?.benchmark || null,
+      style: {
+        left: `${left}px`,
+        width: `${width}px`,
+        top: placeBelow ? `${rect.bottom + 8}px` : 'auto',
+        bottom: placeBelow ? 'auto' : `${window.innerHeight - rect.top + 8}px`
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    const handleMouseOver = (e) => showForTarget(e.target);
+    const handleMouseOut = (e) => {
+      const current = e.target?.closest?.('[data-asc-term]');
+      if (!current) return;
+      const related = e.relatedTarget?.closest?.('[data-asc-term]');
+      if (related === current) return;
+      setHovered((prev) => (prev?.element === current ? null : prev));
+    };
+    const handleFocusIn = (e) => showForTarget(e.target);
+    const handleFocusOut = () => setHovered(null);
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') setHovered(null);
+    };
+    const handleScroll = () => setHovered(null);
+
+    document.addEventListener('mouseover', handleMouseOver);
+    document.addEventListener('mouseout', handleMouseOut);
+    document.addEventListener('focusin', handleFocusIn);
+    document.addEventListener('focusout', handleFocusOut);
+    document.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('scroll', handleScroll, true);
+
+    return () => {
+      document.removeEventListener('mouseover', handleMouseOver);
+      document.removeEventListener('mouseout', handleMouseOut);
+      document.removeEventListener('focusin', handleFocusIn);
+      document.removeEventListener('focusout', handleFocusOut);
+      document.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('scroll', handleScroll, true);
+    };
+  }, [showForTarget]);
+
+  if (!hovered || typeof document === 'undefined') return null;
+
+  return createPortal(
+    <div
+      role="tooltip"
+      className="asc-global-popover"
+      style={hovered.style}
+    >
+      <div className="asc-global-popover-title">{hovered.title}</div>
+      <p className="asc-global-popover-def">{hovered.definition}</p>
+      {hovered.formula && (
+        <div className="asc-global-popover-formula">
+          <strong>Formula:</strong> {hovered.formula}
+        </div>
+      )}
+      {hovered.benchmark && (
+        <div className="asc-global-popover-bench">
+          <strong>Benchmark:</strong> {hovered.benchmark}
+        </div>
+      )}
+    </div>,
+    document.body
+  );
+}

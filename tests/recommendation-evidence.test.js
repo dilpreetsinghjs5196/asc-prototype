@@ -213,7 +213,7 @@ describe('Phase D2: Recommendation Evidence Model & Provenance Chain', () => {
     assert.ok(content.includes('import RecommendationEvidenceView'), 'Must import RecommendationEvidenceView');
     assert.ok(content.includes("activeTab === 'recommendation_evidence'"), 'Must have sidebar navigation item check');
     assert.ok(content.includes("{activeTab === 'recommendation_evidence' && 'Recommendation Evidence & Citations'}"), 'Must have header title');
-    assert.ok(content.includes('<RecommendationEvidenceView activeFacility={activeFacility} />'), 'Must render tab view');
+    assert.ok(content.includes('<RecommendationEvidenceView'), 'Must render tab view');
     assert.ok(content.includes("'recommendation_evidence'"), 'Must exclude from generic date filters');
   });
 

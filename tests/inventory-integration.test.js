@@ -279,7 +279,7 @@ describe('Phase F8: Inventory & Materials Management Gateway', () => {
 
     assert.ok(appContent.includes("import InventoryIntegrationView from './components/InventoryIntegrationView'"), 'App.jsx imports InventoryIntegrationView');
     assert.ok(appContent.includes("activeTab === 'inventory_integration'"), 'App.jsx has inventory_integration activeTab routing');
-    assert.ok(appContent.includes('<InventoryIntegrationView activeFacility={activeFacility} />'), 'App.jsx renders InventoryIntegrationView');
+    assert.ok(appContent.includes('<InventoryIntegrationView'), 'App.jsx renders InventoryIntegrationView');
     assert.ok(appContent.includes('Inventory & Materials Management Gateway'), 'App.jsx defines header title');
   });
 

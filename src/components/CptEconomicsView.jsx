@@ -35,16 +35,29 @@ import {
   SEED_CPT_ECONOMICS,
   calculateFacilityEconomicsKpis
 } from '../services/cptEconomicsService';
+import { buildLiveCptEconomics } from '../services/liveCaseLogAnalyticsService';
 import './CptEconomicsView.css';
 
-export default function CptEconomicsView() {
+export default function CptEconomicsView({
+  surgeries,
+  cptCodes = [],
+  overheadRatePerHour = 450,
+  activeFacility: _activeFacility
+}) {
   const [activeTab, setActiveTab] = useState('matrix'); // 'matrix', 'cost_breakdown', 'breakeven_radar'
-  const [cptList, setCptList] = useState(SEED_CPT_ECONOMICS);
   const [selectedSpecialty, setSelectedSpecialty] = useState('ALL');
   const [selectedQuadrant, setSelectedQuadrant] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCpt, setSelectedCpt] = useState(null);
   const [toastMessage, setToastMessage] = useState(null);
+
+  const isLiveMode = Array.isArray(surgeries);
+  const cptList = useMemo(() => {
+    if (isLiveMode) {
+      return buildLiveCptEconomics(surgeries, cptCodes, overheadRatePerHour);
+    }
+    return SEED_CPT_ECONOMICS;
+  }, [isLiveMode, surgeries, cptCodes, overheadRatePerHour]);
 
   const showToast = (msg) => {
     setToastMessage(msg);
@@ -640,7 +653,7 @@ export default function CptEconomicsView() {
                   <div className="triad-card">
                     <span className="triad-label">Allocated Facility Overhead</span>
                     <span className="triad-val">{formatCurrency(selectedCpt.allocatedOverheadPerCase)}</span>
-                    <span className="triad-sub">Fixed suite absorption ($450/hr)</span>
+                    <span className="triad-sub">Fixed suite absorption (${Number(overheadRatePerHour) > 0 ? Number(overheadRatePerHour) : 450}/hr)</span>
                   </div>
                   <div className="triad-card">
                     <span className="triad-label">Fully Loaded Net Income</span>

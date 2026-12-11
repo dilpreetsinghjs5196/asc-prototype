@@ -8,42 +8,41 @@
  * ==============================================================================
  */
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Award,
   ShieldCheck,
   TrendingUp,
   DollarSign,
   Clock,
-  Layers,
   Search,
-  Filter,
   CheckCircle2,
   XCircle,
   Eye,
   RefreshCw,
   Download,
   Cpu,
-  User,
-  Share2,
-  GitFork,
-  ArrowRight,
-  Hash,
-  AlertTriangle
+  GitFork
 } from 'lucide-react';
 
 import {
-  ATTRIBUTION_MODELS,
-  TOUCHPOINT_STAGES,
   getRecommendationOutcomes,
-  getOutcomeById,
   getAttributionTouchpoints,
   getOutcomeTelemetry
 } from '../services/recommendationOutcomeService.js';
+import { buildLiveDecisionActions } from '../services/liveCaseLogAnalyticsService.js';
 
 import './RecommendationOutcomeTrackingView.css';
 
-export default function RecommendationOutcomeTrackingView({ activeFacility }) {
+export default function RecommendationOutcomeTrackingView({
+  activeFacility,
+  surgeries = null,
+  surgeonsList = [],
+  operatingRooms = [],
+  orBlockSchedule = [],
+  cptCodes = []
+}) {
+  const isLiveMode = Array.isArray(surgeries);
   const rawFacId = activeFacility?.id || (typeof activeFacility === 'string' ? activeFacility : null) || 'fac-naples-01';
   const facilityId = (rawFacId === '00000000-0000-0000-0000-000000000002') ? 'fac-naples-01' : rawFacId;
   const facilityName = activeFacility?.name || 'Naples Surgery Center';
@@ -61,6 +60,43 @@ export default function RecommendationOutcomeTrackingView({ activeFacility }) {
   const [toastMessage, setToastMessage] = useState(null);
 
   const loadData = () => {
+    if (isLiveMode) {
+      const liveBundle = buildLiveDecisionActions(surgeries, surgeonsList, operatingRooms, orBlockSchedule, cptCodes);
+      const q = (searchQuery || '').toLowerCase().trim();
+      const rawOutcomes = (liveBundle.actions || []).map((a, idx) => ({
+        id: `rot-live-${a.id || idx}`,
+        actionCode: a.actionCode,
+        title: a.title,
+        category: a.category,
+        attributionModel: 'COLLABORATIVE_ATTRIBUTED',
+        machineAttributionPct: 60,
+        humanAttributionPct: 40,
+        grossRealizedValue: 0,
+        baselineCounterfactualRecovery: a.expectedFinancialValue || 0,
+        incrementalUpliftValue: 0,
+        incrementalUpliftPct: 0,
+        daysSavedCycleTime: 0,
+        modelCalibrationRatio: 1.0,
+        touchpoints: [
+          { id: `tp-${idx}`, stage: 'DETECTION', timestamp: a.createdAt, actor: 'Live Case Log Analytics', sharePct: 100 }
+        ]
+      }));
+      const filtered = rawOutcomes.filter((o) => {
+        if (attributionFilter !== 'ALL' && o.attributionModel !== attributionFilter) return false;
+        if (categoryFilter !== 'ALL' && o.category !== categoryFilter) return false;
+        if (q && !`${o.actionCode} ${o.title} ${o.category}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+      setOutcomes(filtered);
+      setTelemetry({
+        avgModelCalibrationRatio: rawOutcomes.length > 0 ? 1.0 : 0,
+        totalTrackedOutcomesCount: rawOutcomes.length,
+        totalGrossRealizedValue: 0,
+        totalIncrementalUpliftValue: 0
+      });
+      return;
+    }
+
     const list = getRecommendationOutcomes(facilityId, {
       attributionModel: attributionFilter,
       category: categoryFilter,
@@ -74,7 +110,7 @@ export default function RecommendationOutcomeTrackingView({ activeFacility }) {
 
   useEffect(() => {
     loadData();
-  }, [facilityId, attributionFilter, categoryFilter, searchQuery]);
+  }, [isLiveMode, surgeries, surgeonsList, operatingRooms, orBlockSchedule, cptCodes, facilityId, attributionFilter, categoryFilter, searchQuery]);
 
   const showToast = (msg) => {
     setToastMessage(msg);
@@ -83,7 +119,7 @@ export default function RecommendationOutcomeTrackingView({ activeFacility }) {
 
   const handleInspect = (item) => {
     setInspectModalOutcome(item);
-    const tps = getAttributionTouchpoints(item.id);
+    const tps = isLiveMode ? (item.touchpoints || []) : getAttributionTouchpoints(item.id);
     setInspectTouchpoints(tps);
   };
 

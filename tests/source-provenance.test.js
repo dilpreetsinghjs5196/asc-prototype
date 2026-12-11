@@ -209,6 +209,6 @@ describe('Phase G5: Source Provenance, Mapping Versions & Cryptographic Lineage'
     const appSource = fs.readFileSync(path.resolve('src/App.jsx'), 'utf8');
     assert.ok(appSource.includes("import SourceProvenanceView from './components/SourceProvenanceView'"));
     assert.ok(appSource.includes("activeTab === 'source_provenance'"));
-    assert.ok(appSource.includes('<SourceProvenanceView activeFacility={activeFacility} />'));
+    assert.ok(appSource.includes('<SourceProvenanceView'));
   });
 });

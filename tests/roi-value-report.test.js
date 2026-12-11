@@ -270,7 +270,7 @@ describe('Phase E7: ASC Analyst ROI & Validated Value Reporting Engine', () => {
       'App.jsx must handle roi_value_report activeTab'
     );
     assert.ok(
-      appContent.includes('<RoiValueReportView activeFacility={activeFacility} />'),
+      appContent.includes('<RoiValueReportView'),
       'App.jsx must render RoiValueReportView with activeFacility prop'
     );
     assert.ok(

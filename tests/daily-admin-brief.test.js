@@ -215,6 +215,6 @@ describe('Phase H1: Daily Administrator Brief Content & Metrics', () => {
     const appSource = fs.readFileSync(path.resolve('src/App.jsx'), 'utf8');
     assert.ok(appSource.includes("import DailyAdminBriefView from './components/DailyAdminBriefView'"));
     assert.ok(appSource.includes("activeTab === 'daily_admin_brief'"));
-    assert.ok(appSource.includes('<DailyAdminBriefView activeFacility={activeFacility} />'));
+    assert.ok(appSource.includes('<DailyAdminBriefView'));
   });
 });

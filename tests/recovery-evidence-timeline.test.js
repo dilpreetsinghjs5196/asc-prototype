@@ -465,7 +465,7 @@ describe('Phase 93B — Recovery Evidence and Timeline Engine Test Suite', () =>
 
       assert.ok(appContent.includes("import RecoveryEvidenceTimelineView from './components/RecoveryEvidenceTimelineView';"));
       assert.ok(appContent.includes("activeTab === 'recovery_cases'"));
-      assert.ok(appContent.includes('<RecoveryEvidenceTimelineView />'));
+      assert.ok(appContent.includes('<RecoveryEvidenceTimelineView'));
       assert.ok(appContent.includes('Recovery Evidence & Timeline'));
     });
 

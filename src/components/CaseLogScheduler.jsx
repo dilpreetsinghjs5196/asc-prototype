@@ -1,10 +1,21 @@
 import React, { useState, Fragment } from 'react';
-import { Upload, Settings, Play, CheckCircle, FileSpreadsheet, Bot, ChevronRight, BarChart, CalendarDays, ChevronDown, ChevronUp, Sparkles, ArrowLeft } from 'lucide-react';
+import { Upload, Settings, Play, CheckCircle, FileSpreadsheet, Bot, ChevronRight, BarChart, CalendarDays, ChevronDown, ChevronUp, Sparkles } from 'lucide-react';
+import ModuleOverviewAnalysisView from './ModuleOverviewAnalysisView';
 import { parseCaseLogExcel } from '../utils/excelParser';
 import { generateOptimizationModels } from '../services/OptimizationEngine';
+import {
+  getCaseCptCodes,
+  getCaseDurationMins,
+  getCaseGrossCharge,
+  getCaseNetRevenue,
+  normalizeOrRoomLabel,
+  resolveCasePayerName,
+  resolveSurgeonName
+} from '../services/liveCaseLogAnalyticsService';
 import './CaseLogScheduler.css';
 
-export default function CaseLogScheduler({ surgeonsList = [] }) {
+export default function CaseLogScheduler({ surgeonsList = [], surgeries = null }) {
+  const isLiveAvailable = Array.isArray(surgeries) && surgeries.length > 0;
   const [initialSavedState] = useState(() => {
     try {
       const saved = localStorage.getItem('caseLogSchedulerState');
@@ -92,6 +103,30 @@ export default function CaseLogScheduler({ surgeonsList = [] }) {
 
   const delay = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
+  const handleLoadFromLiveCases = () => {
+    if (!isLiveAvailable) return;
+    const mapped = surgeries.map((s, idx) => {
+      const cpts = getCaseCptCodes(s);
+      return {
+        id: s.id ?? `live-${idx}`,
+        date: s.date || new Date().toISOString().slice(0, 10),
+        surgeon: resolveSurgeonName(s),
+        procedure: s.procedure_name || s.label || (cpts[0] ? `CPT ${cpts[0]}` : 'Surgical Procedure'),
+        cpt: cpts[0] || '',
+        duration: getCaseDurationMins(s) || 45,
+        orRoom: normalizeOrRoomLabel(s.or_room || s.or),
+        payer: resolveCasePayerName(s),
+        charges: getCaseGrossCharge(s),
+        reimbursement: getCaseNetRevenue(s),
+        status: s.status || 'Scheduled'
+      };
+    });
+    setFileFingerprint(`live-supabase-${mapped.length}`);
+    setNormalizedData(mapped);
+    setResults(null);
+    setStep(2);
+  };
+
   const handleGenerate = async () => {
     setIsGenerating(true);
     setGenerationProgress([]);
@@ -140,6 +175,14 @@ export default function CaseLogScheduler({ surgeonsList = [] }) {
           <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>XLSX or XLS files only</span>
         </label>
       </div>
+      {isLiveAvailable && (
+        <div style={{ marginTop: '20px', display: 'flex', justifyContent: 'center' }}>
+          <button type="button" className="btn-primary" onClick={handleLoadFromLiveCases} style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+            <Sparkles size={16} />
+            Load From Live Case Logs ({surgeries.length} filtered cases)
+          </button>
+        </div>
+      )}
     </div>
   );
 
@@ -508,93 +551,13 @@ export default function CaseLogScheduler({ surgeonsList = [] }) {
   };
 
   if (showOverview) {
-    const uploadedCount = normalizedData.length;
-    const modelCount = results?.models?.length || 0;
-    const stepLabel = step === 1 ? '1. Upload' : step === 2 ? '2. Configure' : '3. Results';
-
     return (
-      <div className="caselog-scheduler-container fade-in">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--border-color, #e2e8f0)', paddingBottom: '16px', marginBottom: '20px' }}>
-          <div>
-            <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: '700', color: 'var(--text-primary, #0f172a)' }}>
-              Case Log Scheduling Optimization — Overview & AI Analysis
-            </h3>
-            <p style={{ margin: '4px 0 0', fontSize: '0.85rem', color: 'var(--text-secondary, #64748b)' }}>
-              Workflow guide and live AI readiness synthesis for historical case log optimization
-            </p>
-          </div>
-          <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-            <button
-              className="btn-add"
-              onClick={() => setShowOverview(false)}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: '600' }}
-            >
-              <ArrowLeft size={15} />
-              <span>Back to Case Log Scheduling</span>
-            </button>
-            <button
-              type="button"
-              className="btn-add"
-              onClick={() => window.print()}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: '600' }}
-            >
-              <span>Print</span>
-            </button>
-          </div>
-        </div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px', marginBottom: '24px' }}>
-          <div className="dashboard-card" style={{ padding: '16px' }}>
-            <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary, #64748b)', fontWeight: '600', textTransform: 'uppercase' }}>Current Step</div>
-            <div style={{ fontSize: '1.5rem', fontWeight: '700', color: 'var(--text-primary, #0f172a)', marginTop: '4px' }}>{stepLabel}</div>
-          </div>
-          <div className="dashboard-card" style={{ padding: '16px' }}>
-            <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary, #64748b)', fontWeight: '600', textTransform: 'uppercase' }}>Uploaded Cases</div>
-            <div style={{ fontSize: '1.5rem', fontWeight: '700', color: '#2563eb', marginTop: '4px' }}>{uploadedCount}</div>
-          </div>
-          <div className="dashboard-card" style={{ padding: '16px' }}>
-            <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary, #64748b)', fontWeight: '600', textTransform: 'uppercase' }}>Active ORs</div>
-            <div style={{ fontSize: '1.5rem', fontWeight: '700', color: '#059669', marginTop: '4px' }}>{config.activeORs}</div>
-          </div>
-          <div className="dashboard-card" style={{ padding: '16px' }}>
-            <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary, #64748b)', fontWeight: '600', textTransform: 'uppercase' }}>Target Utilization</div>
-            <div style={{ fontSize: '1.5rem', fontWeight: '700', color: '#7c3aed', marginTop: '4px' }}>{config.targetUtilization}%</div>
-          </div>
-        </div>
-
-        <div className="dashboard-card" style={{ padding: '20px', marginBottom: '20px' }}>
-          <h4 style={{ margin: '0 0 10px', fontSize: '1rem', fontWeight: '700', color: 'var(--text-primary, #0f172a)' }}>
-            How Case Log Scheduling Optimization Works
-          </h4>
-          <ul style={{ margin: 0, paddingLeft: '18px', color: 'var(--text-secondary, #475569)', fontSize: '0.9rem', lineHeight: '1.6' }}>
-            <li><strong>Step 1 — Upload:</strong> Parses historical ASC case logs (XLSX/XLS) and normalizes surgeon, procedure, and duration records.</li>
-            <li><strong>Step 2 — Configure:</strong> Sets active OR count, daily room minutes ({config.dailyMinutes} mins), and target utilization ({config.targetUtilization}%).</li>
-            <li><strong>Step 3 — Results:</strong> Runs the optimization engine to rank scheduling models, validate constraints, and generate AI recommendations.</li>
-          </ul>
-        </div>
-
-        <div className="dashboard-card" style={{ padding: '20px', borderLeft: '4px solid #6366f1' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
-            <Sparkles size={18} color="#6366f1" />
-            <h4 style={{ margin: 0, fontSize: '1rem', fontWeight: '700', color: 'var(--text-primary, #0f172a)' }}>
-              AI Optimization & Readiness Analysis
-            </h4>
-          </div>
-          <p style={{ margin: '0 0 10px', color: 'var(--text-secondary, #475569)', fontSize: '0.9rem', lineHeight: '1.6' }}>
-            {uploadedCount > 0
-              ? `Currently loaded ${uploadedCount} historical cases configured for ${config.activeORs} active OR(s) at ${config.dailyMinutes} minutes/day (${config.targetUtilization}% target utilization).`
-              : `No historical case log is currently loaded. Upload an XLSX/XLS case log in Step 1 to begin AI schedule optimization.`}
-            {modelCount > 0 ? ` ${modelCount} optimization model(s) have been generated and ranked.` : ''}
-          </p>
-          <p style={{ margin: 0, color: 'var(--text-secondary, #475569)', fontSize: '0.9rem', lineHeight: '1.6' }}>
-            <strong>Recommendation:</strong> {uploadedCount === 0
-              ? 'Upload a representative 30–90 day surgical case log to give the optimization engine enough volume for accurate block and turnover modeling.'
-              : modelCount > 0
-                ? 'Review the top-ranked schedule model in Step 3 and compare projected OR utilization against your 80% facility benchmark.'
-                : 'Proceed to Step 2 to verify OR capacity constraints and run the AI schedule generator.'}
-          </p>
-        </div>
-      </div>
+      <ModuleOverviewAnalysisView
+        tabId="caselog_scheduling"
+        appContext={{ surgeries: normalizedData, surgeonsList }}
+        onBack={() => setShowOverview(false)}
+        backLabel="Back to Case Log Scheduling"
+      />
     );
   }
 

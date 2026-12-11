@@ -206,7 +206,7 @@ describe('Phase A5 — Block Utilization Metrics & Rightsizing Engine Test Suite
 
       assert.ok(app.includes("import BlockUtilizationMetricsView from './components/BlockUtilizationMetricsView'"));
       assert.ok(app.includes("activeTab === 'block_utilization'"));
-      assert.ok(app.includes("<BlockUtilizationMetricsView />"));
+      assert.ok(app.includes("<BlockUtilizationMetricsView"));
       assert.ok(app.includes("Block Utilization & Rightsizing"));
       assert.ok(app.includes("Block Utilization Metrics, Wastage & Rightsizing"));
     });

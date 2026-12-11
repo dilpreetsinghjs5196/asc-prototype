@@ -219,6 +219,6 @@ describe('Phase F0: Common Integration Framework & Connector Engine', () => {
 
     assert.ok(appJsx.includes('IntegrationFrameworkView'), 'App.jsx must import IntegrationFrameworkView');
     assert.ok(appJsx.includes("activeTab === 'integration_framework'"), 'App.jsx must route integration_framework tab');
-    assert.ok(appJsx.includes("<IntegrationFrameworkView activeFacility={activeFacility} />"), 'App.jsx must render IntegrationFrameworkView');
+    assert.ok(appJsx.includes("<IntegrationFrameworkView"), 'App.jsx must render IntegrationFrameworkView');
   });
 });

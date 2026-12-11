@@ -30,6 +30,8 @@ import {
   dispatchCptEconomicsDigest,
   normalizeFacilityId
 } from '../services/cptEconomicsReportService';
+import { buildLiveReportViewPayloads } from '../services/liveCaseLogAnalyticsService';
+import { loadFacilityOpexConfig } from '../utils/facilityOpexConfig';
 import './CptEconomicsReportView.css';
 
 const QUADRANT_BADGE_CLASS = {
@@ -39,7 +41,22 @@ const QUADRANT_BADGE_CLASS = {
   ECONOMIC_DEFICIT: 'cer-badge-rose'
 };
 
-export default function CptEconomicsReportView({ activeFacility }) {
+export default function CptEconomicsReportView({
+  activeFacility,
+  surgeries = null,
+  surgeonsList = [],
+  operatingRooms = [],
+  orBlockSchedule = [],
+  payers = [],
+  cptCodes = [],
+  staffList = []
+}) {
+  const isLiveMode = Array.isArray(surgeries);
+  const liveReports = useMemo(() => (
+    isLiveMode
+      ? buildLiveReportViewPayloads(surgeries, surgeonsList, operatingRooms, orBlockSchedule, payers, cptCodes, staffList, loadFacilityOpexConfig(), activeFacility)
+      : null
+  ), [isLiveMode, surgeries, surgeonsList, operatingRooms, orBlockSchedule, payers, cptCodes, staffList, activeFacility]);
   const facilityId = useMemo(() => normalizeFacilityId(activeFacility), [activeFacility]);
   const facilityName = typeof activeFacility === 'object' && activeFacility?.name ? activeFacility.name : 'Naples Surgery Center';
 
@@ -98,21 +115,33 @@ export default function CptEconomicsReportView({ activeFacility }) {
 
         if (!isMounted) return;
         setConfig(cfg);
-        setTelemetry(tel);
         setBenchmarks(bms);
-        setEditions(eds);
-        setScorecards(cards);
         setPayerRates(rates);
         setReviews(revs);
         setDispatchLogs(dsps);
+        const cardsToSet = isLiveMode && liveReports
+          ? liveReports.cpt.scorecards.filter((c) => (
+              (selectedSpecialty === 'ALL' || c.specialty === selectedSpecialty) &&
+              (selectedQuadrant === 'ALL' || c.economic_quadrant === selectedQuadrant)
+            ))
+          : cards;
+        if (isLiveMode && liveReports) {
+          setTelemetry(liveReports.cpt.telemetry);
+          setEditions(liveReports.cpt.editions);
+          setScorecards(cardsToSet);
+        } else {
+          setTelemetry(tel);
+          setEditions(eds);
+          setScorecards(cards);
+        }
         setDraftConfig({
           facility_overhead_per_or_hour_usd: cfg.facility_overhead_per_or_hour_usd,
           target_margin_per_or_hour_usd: cfg.target_margin_per_or_hour_usd,
           min_contribution_margin_pct: cfg.min_contribution_margin_pct,
           min_cases_for_statistical_validity: cfg.min_cases_for_statistical_validity
         });
-        if (cards.length > 0) {
-          setSelectedCardId(prev => (cards.some(c => c.id === prev) ? prev : cards[0].id));
+        if (cardsToSet.length > 0) {
+          setSelectedCardId(prev => (cardsToSet.some(c => c.id === prev) ? prev : cardsToSet[0].id));
         }
       } catch (err) {
         if (isMounted) {
@@ -122,7 +151,7 @@ export default function CptEconomicsReportView({ activeFacility }) {
     }
     loadData();
     return () => { isMounted = false; };
-  }, [facilityId, selectedEditionId, selectedSpecialty, selectedQuadrant, refreshKey]);
+  }, [facilityId, selectedEditionId, selectedSpecialty, selectedQuadrant, refreshKey, isLiveMode, liveReports]);
 
   const activeCard = useMemo(
     () => scorecards.find(c => c.id === selectedCardId) || scorecards[0] || null,

@@ -29,12 +29,22 @@ import {
   approveAndFreezeBreakEvenModel,
   MODEL_STATUSES
 } from '../services/breakEvenService';
+import { buildLiveManagementPnlAndCash } from '../services/liveCaseLogAnalyticsService.js';
+import { loadFacilityOpexConfig, FacilityBaselineInputsBar } from '../utils/facilityOpexConfig.js';
 import './BreakEvenView.css';
 
-export default function BreakEvenView({ activeFacility = 'fac-naples-01' }) {
+export default function BreakEvenView({
+  surgeries,
+  surgeons = [],
+  operatingRooms = [],
+  activeFacility = 'fac-naples-01'
+}) {
   const facilityId = typeof activeFacility === 'object' && activeFacility !== null
     ? (activeFacility.id || 'fac-naples-01')
     : (activeFacility || 'fac-naples-01');
+  const facilityName = activeFacility?.name || 'Naples Surgery Center';
+  const isLiveMode = Array.isArray(surgeries);
+  const [opexConfig, setOpexConfig] = useState(() => loadFacilityOpexConfig(facilityId));
 
   const [modelCode, setModelCode] = useState('BE2026_M10_BASE');
   const [showDrawer, setShowDrawer] = useState(false);
@@ -46,14 +56,42 @@ export default function BreakEvenView({ activeFacility = 'fac-naples-01' }) {
   const [reimbursementChangePercent, setReimbursementChangePercent] = useState(0);
   const [fixedCostShift, setFixedCostShift] = useState(0);
 
-  // Analysis & Telemetry
-  const analysis = useMemo(() => {
-    return getBreakEvenAnalysis(facilityId, modelCode);
-  }, [facilityId, modelCode]);
+  const liveBundle = useMemo(() => {
+    if (!isLiveMode) return null;
+    return buildLiveManagementPnlAndCash(surgeries, surgeons, operatingRooms, opexConfig, activeFacility);
+  }, [isLiveMode, surgeries, surgeons, operatingRooms, opexConfig, activeFacility]);
 
-  const telemetry = useMemo(() => {
-    return getBreakEvenTelemetry(facilityId, modelCode);
-  }, [facilityId, modelCode]);
+  const { analysis, telemetry } = useMemo(() => {
+    if (!isLiveMode) {
+      return {
+        analysis: getBreakEvenAnalysis(facilityId, modelCode),
+        telemetry: getBreakEvenTelemetry(facilityId, modelCode)
+      };
+    }
+    const be = liveBundle?.breakEven;
+    const m = be?.model || {};
+    const days = opexConfig.operatingDaysPerMonth || 21;
+    const activePeriod = liveBundle?.pnlPeriods?.[0];
+    const totalCm = activePeriod?.directClinicalMargin || 0;
+    const ebitdaVal = activePeriod?.ebitda ?? -(opexConfig.monthlyFixedOpex || 0);
+    const fullModel = {
+      ...m,
+      baselinePeriodCode: m.periodCode || 'NONE',
+      operatingDaysPerMonth: days,
+      totalVariableCosts: activePeriod?.totalDirectCosts || 0,
+      totalContributionMargin: totalCm,
+      actualEbitda: ebitdaVal
+    };
+    const dailyBe = days > 0 ? Number(((m.breakEvenCases || 0) / days).toFixed(1)) : 0;
+    return {
+      analysis: { model: fullModel, specialties: be?.specialties || [] },
+      telemetry: {
+        ...fullModel,
+        status: MODEL_STATUSES.ACTIVE_BASELINE,
+        dailyBreakEvenCases: dailyBe
+      }
+    };
+  }, [isLiveMode, liveBundle, facilityId, modelCode, opexConfig]);
 
   // Simulation result
   const simulation = useMemo(() => {
@@ -124,19 +162,18 @@ export default function BreakEvenView({ activeFacility = 'fac-naples-01' }) {
       <div className="be-header-card">
         <div className="be-header-left">
           <div className="be-header-badges">
-            <span className="be-badge-facility">Naples Surgery Center</span>
+            <span className="be-badge-facility">{facilityName}</span>
             <span className="be-badge-phase">Phase E4 - Module 14</span>
             <span className="be-badge-status">
               <Lock size={12} /> {telemetry.status}
             </span>
             <span className="be-badge-period">
-              Baseline: {model?.baselinePeriodCode || '2026-M10'} (October Close)
+              Baseline: {model?.baselinePeriodCode || 'LIVE'}
             </span>
           </div>
           <h2 className="be-header-title">Break-Even Analysis & Cost-Volume-Profit (CVP) Engine</h2>
           <p className="be-header-subtitle">
-            Deterministic CVP modeling segregating fixed operating overhead from variable surgical procedural costs,
-            with specialty contribution margins, margin of safety (MOS), and target profit simulations.
+            Deterministic CVP modeling segregating Facility Baseline Fixed Overhead from live surgical variable costs per case.
           </p>
         </div>
 
@@ -152,6 +189,10 @@ export default function BreakEvenView({ activeFacility = 'fac-naples-01' }) {
         </div>
       </div>
 
+      {isLiveMode && (
+        <FacilityBaselineInputsBar config={opexConfig} onUpdate={setOpexConfig} facilityId={facilityId} />
+      )}
+
       {/* Executive CVP Ribbon */}
       <div className="be-ribbon-grid">
         {/* Card 1: Break-Even Volume */}
@@ -165,7 +206,7 @@ export default function BreakEvenView({ activeFacility = 'fac-naples-01' }) {
           </div>
           <div className="be-card-meta">
             <span className="be-meta-pill neutral">Daily Run: {telemetry.dailyBreakEvenCases} cases</span>
-            <span className="be-meta-sub">21 operating days / 4 ORs</span>
+            <span className="be-meta-sub">{model?.operatingDaysPerMonth || 21} operating days / {Math.max(1, operatingRooms?.length || 1)} ORs</span>
           </div>
         </div>
 
@@ -194,7 +235,7 @@ export default function BreakEvenView({ activeFacility = 'fac-naples-01' }) {
             {formatCurrency(telemetry.unitContributionMargin)} <span className="be-card-unit">/ case</span>
           </div>
           <div className="be-card-meta">
-            <span className="be-meta-pill favorable">41.7% of NPR</span>
+            <span className="be-meta-pill favorable">{formatPercent((telemetry.contributionMarginRatio || 0) * 100)} of NPR</span>
             <span className="be-meta-sub">Rev: {formatCurrency(telemetry.averageRevenuePerCase)} - VC: {formatCurrency(telemetry.averageVariableCostPerCase)}</span>
           </div>
         </div>
@@ -209,7 +250,7 @@ export default function BreakEvenView({ activeFacility = 'fac-naples-01' }) {
             {telemetry.marginOfSafetyCases} <span className="be-card-unit">cases ({formatPercent(telemetry.marginOfSafetyPercent)})</span>
           </div>
           <div className="be-card-meta">
-            <span className="be-meta-pill favorable">50.0% Buffer</span>
+            <span className={`be-meta-pill ${telemetry.marginOfSafetyCases >= 0 ? 'favorable' : 'unfavorable'}`}>{formatPercent(telemetry.marginOfSafetyPercent)} Buffer</span>
             <span className="be-meta-sub">Actual: {telemetry.actualCases} cases</span>
           </div>
         </div>
@@ -221,11 +262,11 @@ export default function BreakEvenView({ activeFacility = 'fac-naples-01' }) {
             <Activity size={16} className="text-sky" />
           </div>
           <div className="be-card-value font-mono">
-            {telemetry.degreeOfOperatingLeverage.toFixed(2)}x
+            {Number(telemetry.degreeOfOperatingLeverage || 0).toFixed(2)}x
           </div>
           <div className="be-card-meta">
-            <span className="be-meta-pill neutral">Moderate Leverage</span>
-            <span className="be-meta-sub">Total CM ($480k) / EBITDA ($240k)</span>
+            <span className="be-meta-pill neutral">CM / EBITDA</span>
+            <span className="be-meta-sub">CM: {formatCurrency(model?.totalContributionMargin || 0)}</span>
           </div>
         </div>
       </div>
@@ -238,13 +279,13 @@ export default function BreakEvenView({ activeFacility = 'fac-naples-01' }) {
             <div>
               <h3 className="be-section-title">Cost-Volume-Profit (CVP) Break-Even Curve</h3>
               <p className="be-section-sub">
-                Linear crossover of Total Net Patient Revenue against Fixed ($240k) and Variable ($2,792/case) costs
+                Linear crossover of Total Net Patient Revenue against Fixed ({formatCurrency(telemetry.fixedOverheadCosts)}) and Variable ({formatCurrency(telemetry.averageVariableCostPerCase)}/case) costs
               </p>
             </div>
             <div className="be-chart-legend">
               <span className="be-legend-item"><span className="be-legend-dot blue"></span> Revenue</span>
               <span className="be-legend-item"><span className="be-legend-dot red"></span> Total Costs</span>
-              <span className="be-legend-item"><span className="be-legend-dot dashed"></span> Fixed Costs ($240k)</span>
+              <span className="be-legend-item"><span className="be-legend-dot dashed"></span> Fixed Costs ({formatCurrency(telemetry.fixedOverheadCosts)})</span>
             </div>
           </div>
 
@@ -324,23 +365,23 @@ export default function BreakEvenView({ activeFacility = 'fac-naples-01' }) {
           <div className="be-graph-footer">
             <div className="be-footer-stat">
               <span className="be-fstat-label">Actual Volume:</span>
-              <span className="be-fstat-val">240 Cases</span>
+              <span className="be-fstat-val">{telemetry.actualCases} Cases</span>
             </div>
             <div className="be-footer-stat">
               <span className="be-fstat-label">Net Patient Revenue:</span>
-              <span className="be-fstat-val">$1,150,000</span>
+              <span className="be-fstat-val">{formatCurrency(telemetry.actualRevenue)}</span>
             </div>
             <div className="be-footer-stat">
               <span className="be-fstat-label">Total Variable Cost:</span>
-              <span className="be-fstat-val">$670,000</span>
+              <span className="be-fstat-val">{formatCurrency(model?.totalVariableCosts ?? (telemetry.actualCases * telemetry.averageVariableCostPerCase))}</span>
             </div>
             <div className="be-footer-stat">
               <span className="be-fstat-label">Fixed Overhead:</span>
-              <span className="be-fstat-val">$240,000</span>
+              <span className="be-fstat-val">{formatCurrency(telemetry.fixedOverheadCosts)}</span>
             </div>
             <div className="be-footer-stat highlight">
               <span className="be-fstat-label">Operating EBITDA:</span>
-              <span className="be-fstat-val text-emerald">$240,000</span>
+              <span className="be-fstat-val text-emerald">{formatCurrency(model?.actualEbitda ?? (telemetry.actualRevenue - (telemetry.actualCases * telemetry.averageVariableCostPerCase) - telemetry.fixedOverheadCosts))}</span>
             </div>
           </div>
         </div>

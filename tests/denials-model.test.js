@@ -200,7 +200,7 @@ describe('Phase 85 — Denials Model & Management Engine Suite', () => {
 
       assert.ok(content.includes("import DenialsModelView from './components/DenialsModelView';"), 'Must import DenialsModelView');
       assert.ok(content.includes("activeTab === 'denials_model'"), 'Must bind denials_model activeTab');
-      assert.ok(content.includes('<DenialsModelView />'), 'Must render DenialsModelView component');
+      assert.ok(content.includes('<DenialsModelView'), 'Must render DenialsModelView component');
       assert.ok(content.includes('Denials Management & Appeals Workflow'), 'Must have header title');
     });
   });

@@ -218,6 +218,6 @@ describe('Phase H2: Weekly Revenue Leakage & Prioritized Recovery Report', () =>
     const appSource = fs.readFileSync(path.resolve('src/App.jsx'), 'utf8');
     assert.ok(appSource.includes("import WeeklyRevenueLeakageReportView from './components/WeeklyRevenueLeakageReportView'"));
     assert.ok(appSource.includes("activeTab === 'weekly_revenue_leakage_report'"));
-    assert.ok(appSource.includes('<WeeklyRevenueLeakageReportView activeFacility={activeFacility} />'));
+    assert.ok(appSource.includes('<WeeklyRevenueLeakageReportView'));
   });
 });

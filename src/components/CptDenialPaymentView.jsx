@@ -35,16 +35,34 @@ import {
   SEED_CPT_DENIAL_PAYMENT,
   calculateFacilityDenialPaymentKpis
 } from '../services/cptDenialPaymentService';
+import { buildLiveCptDenialPayment } from '../services/liveCaseLogAnalyticsService';
 import './CptDenialPaymentView.css';
 
-export default function CptDenialPaymentView() {
+export default function CptDenialPaymentView({
+  surgeries,
+  cptCodes = [],
+  payers = [],
+  activeFacility: _activeFacility
+}) {
   const [activeTab, setActiveTab] = useState('matrix'); // 'matrix', 'carc_radar', 'payer_variation'
-  const [cptList, setCptList] = useState(SEED_CPT_DENIAL_PAYMENT);
   const [selectedSpecialty, setSelectedSpecialty] = useState('ALL');
   const [selectedTier, setSelectedTier] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCpt, setSelectedCpt] = useState(null);
   const [toastMessage, setToastMessage] = useState(null);
+
+  const isLiveMode = Array.isArray(surgeries);
+  const cptList = useMemo(() => {
+    if (isLiveMode) {
+      return buildLiveCptDenialPayment(surgeries, cptCodes, payers);
+    }
+    return SEED_CPT_DENIAL_PAYMENT;
+  }, [isLiveMode, surgeries, cptCodes, payers]);
+
+  const hasAny835Feed = useMemo(() => {
+    if (!isLiveMode) return true;
+    return cptList.some(c => c.has835Feed || c.avgDaysToPay !== null);
+  }, [isLiveMode, cptList]);
 
   const showToast = (msg) => {
     setToastMessage(msg);
@@ -196,18 +214,30 @@ export default function CptDenialPaymentView() {
             </div>
           </div>
           <div className="cptdp-card-value">
-            {facilityKpis.avgDaysToPay}{' '}
-            <span className="cptdp-card-unit">days</span>
+            {hasAny835Feed ? (
+              <>
+                {facilityKpis.avgDaysToPay}{' '}
+                <span className="cptdp-card-unit">days</span>
+              </>
+            ) : (
+              <span className="cptdp-card-unit" style={{ fontSize: '1.05rem', fontWeight: 700 }}>
+                N/A
+              </span>
+            )}
           </div>
           <div className="cptdp-card-footer">
             <span
               className={`cptdp-badge ${
-                facilityKpis.avgDaysToPay <= DENIAL_BENCHMARKS.MAX_ACCEPTABLE_DAYS_TO_PAY
+                !hasAny835Feed
+                  ? 'cptdp-badge-amber'
+                  : facilityKpis.avgDaysToPay <= DENIAL_BENCHMARKS.MAX_ACCEPTABLE_DAYS_TO_PAY
                   ? 'cptdp-badge-emerald'
                   : 'cptdp-badge-amber'
               }`}
             >
-              {facilityKpis.avgDaysToPay <= DENIAL_BENCHMARKS.MAX_ACCEPTABLE_DAYS_TO_PAY
+              {!hasAny835Feed
+                ? 'No 835 Feed'
+                : facilityKpis.avgDaysToPay <= DENIAL_BENCHMARKS.MAX_ACCEPTABLE_DAYS_TO_PAY
                 ? 'Within Benchmark'
                 : 'Turnaround Lag'}
             </span>
@@ -264,6 +294,29 @@ export default function CptDenialPaymentView() {
           </div>
         </div>
       </div>
+
+      {/* Live 835 Notice when clearinghouse CARC feed is not connected */}
+      {isLiveMode && !hasAny835Feed && (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '10px',
+            padding: '10px 14px',
+            marginBottom: '14px',
+            borderRadius: '8px',
+            backgroundColor: 'var(--bg-card, #f8fafc)',
+            border: '1px solid #bae6fd',
+            color: 'var(--text-primary, #0f172a)',
+            fontSize: '0.85rem'
+          }}
+        >
+          <AlertCircle size={16} style={{ color: '#0284c7', flexShrink: 0 }} />
+          <span>
+            Clearinghouse 835 CARC feed not connected — showing live case cleanliness &amp; contractual write-off variance.
+          </span>
+        </div>
+      )}
 
       {/* Navigation Sub-Tabs */}
       <div className="cptdp-tabs-nav">
@@ -349,8 +402,7 @@ export default function CptDenialPaymentView() {
               <button
                 className="cptdp-refresh-btn"
                 onClick={() => {
-                  setCptList([...SEED_CPT_DENIAL_PAYMENT]);
-                  showToast('CPT denial and payment benchmarks refreshed');
+                  showToast(isLiveMode ? 'Live case cleanliness & contractual variance synchronized' : 'CPT denial and payment benchmarks refreshed');
                 }}
               >
                 <RefreshCw size={14} />
@@ -445,14 +497,16 @@ export default function CptDenialPaymentView() {
                           <td className="cptdp-num-cell">
                             <span
                               className={`cptdp-metric-cell ${
-                                cpt.avgDaysToPay <= 21
+                                cpt.avgDaysToPay == null
+                                  ? 'cptdp-text-amber'
+                                  : cpt.avgDaysToPay <= 21
                                   ? 'cptdp-text-emerald'
                                   : cpt.avgDaysToPay <= 30
                                   ? 'cptdp-text-blue'
                                   : 'cptdp-text-amber'
                               }`}
                             >
-                              {cpt.avgDaysToPay}d
+                              {cpt.avgDaysToPay !== null && cpt.avgDaysToPay !== undefined ? `${cpt.avgDaysToPay}d` : 'N/A'}
                             </span>
                           </td>
                           <td className="cptdp-num-cell">
@@ -537,7 +591,18 @@ export default function CptDenialPaymentView() {
                   </tr>
                 </thead>
                 <tbody>
-                  {allCarcRecords.map((carc, idx) => (
+                  {allCarcRecords.length === 0 ? (
+                    <tr>
+                      <td colSpan={8} className="cptdp-empty-state">
+                        <AlertCircle size={24} className="cptdp-empty-icon" />
+                        <div>
+                          {isLiveMode && !hasAny835Feed
+                            ? 'Clearinghouse 835 CARC feed not connected — showing live case cleanliness & contractual write-off variance.'
+                            : 'No CARC denial records reported.'}
+                        </div>
+                      </td>
+                    </tr>
+                  ) : allCarcRecords.map((carc, idx) => (
                     <tr key={`${carc.cptCode}-${carc.carcCode}-${idx}`}>
                       <td>
                         <div className="cptdp-carc-badge-group">
@@ -642,7 +707,7 @@ export default function CptDenialPaymentView() {
                 <tbody>
                   {allPayerVariations.map((pv, idx) => {
                     const isFrictionPayer =
-                      pv.denialRatePct > 12 || pv.avgDaysToPay > 40;
+                      pv.denialRatePct > 12 || (pv.avgDaysToPay != null && pv.avgDaysToPay > 40);
                     return (
                       <tr key={`${pv.cptCode}-${pv.payerCode}-${idx}`}>
                         <td>
@@ -684,14 +749,16 @@ export default function CptDenialPaymentView() {
                         <td className="cptdp-num-cell">
                           <span
                             className={
-                              pv.avgDaysToPay <= 21
+                              pv.avgDaysToPay == null
+                                ? 'cptdp-text-amber'
+                                : pv.avgDaysToPay <= 21
                                 ? 'cptdp-text-emerald'
                                 : pv.avgDaysToPay <= 30
                                 ? 'cptdp-text-blue'
                                 : 'cptdp-text-amber'
                             }
                           >
-                            {pv.avgDaysToPay}d
+                            {pv.avgDaysToPay !== null && pv.avgDaysToPay !== undefined ? `${pv.avgDaysToPay}d` : 'N/A'}
                           </span>
                         </td>
                         <td className="cptdp-num-cell">
@@ -816,7 +883,7 @@ export default function CptDenialPaymentView() {
                 <div className="cptdp-modal-kpi">
                   <span className="cptdp-modal-kpi-label">DAYS TO PAY</span>
                   <span className="cptdp-modal-kpi-value cptdp-text-sky">
-                    {selectedCpt.avgDaysToPay} days
+                    {selectedCpt.avgDaysToPay !== null && selectedCpt.avgDaysToPay !== undefined ? `${selectedCpt.avgDaysToPay} days` : 'N/A'}
                   </span>
                 </div>
                 <div className="cptdp-modal-kpi">
@@ -952,14 +1019,16 @@ export default function CptDenialPaymentView() {
                             <td>
                               <span
                                 className={
-                                  pv.avgDaysToPay <= 21
+                                  pv.avgDaysToPay == null
+                                    ? 'cptdp-text-amber'
+                                    : pv.avgDaysToPay <= 21
                                     ? 'cptdp-text-emerald'
                                     : pv.avgDaysToPay <= 30
                                     ? 'cptdp-text-blue'
                                     : 'cptdp-text-amber'
                                 }
                               >
-                                {pv.avgDaysToPay}d
+                                {pv.avgDaysToPay !== null && pv.avgDaysToPay !== undefined ? `${pv.avgDaysToPay}d` : 'N/A'}
                               </span>
                             </td>
                             <td className="cptdp-text-crimson">

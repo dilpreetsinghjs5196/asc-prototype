@@ -289,7 +289,7 @@ describe('Phase A7 — Turnover Metrics & Benchmark Engine Test Suite', () => {
       assert.ok(appJsx.includes("'turnover_metrics'"));
 
       // View rendering
-      assert.ok(appJsx.includes('<TurnoverMetricsView />'));
+      assert.ok(appJsx.includes('<TurnoverMetricsView'));
     });
   });
 });

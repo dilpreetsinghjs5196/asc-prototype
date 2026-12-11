@@ -28,10 +28,41 @@ import paymentAdjustmentService, {
   validateRefundApproval,
   calculatePaymentKpis
 } from '../lib/paymentAdjustmentService';
+import { buildLiveRcmViewPayloads } from '../services/liveCaseLogAnalyticsService';
 import './PaymentAdjustmentView.css';
 
-export default function PaymentAdjustmentView() {
-  const initialData = useMemo(() => paymentAdjustmentService.getBaselineSampleData(), []);
+export default function PaymentAdjustmentView({
+  surgeries = null,
+  patients = [],
+  cptCodes = [],
+  payerContracts = [],
+  staffList = []
+}) {
+  const isLiveMode = Array.isArray(surgeries);
+  const initialData = useMemo(() => {
+    if (isLiveMode) {
+      const payloads = buildLiveRcmViewPayloads(surgeries, patients, cptCodes, payerContracts, staffList);
+      return {
+        batches: [],
+        transactions: (payloads.claimsModel || []).slice(0, 60).map((cl, idx) => ({
+          id: `tx-live-${idx + 1}`,
+          claimControlNumber: cl.patientControlNumber,
+          referenceNumber: cl.claim_status === 'PAID' ? `PAID-${cl.patientControlNumber}` : 'DOS-EST-UNPAID',
+          patientMrn: cl.patientMrn,
+          patientName: cl.patientName,
+          payerName: cl.primaryPayerName,
+          transactionType: 'EXPECTED_REIMB_BASELINE',
+          paymentMethod: 'DOS_ESTIMATE',
+          amount: cl.totalAllowedAmount || 0,
+          carcCode: 'N/A (No 835 Feed)',
+          postDate: cl.dateOfService,
+          notes: 'Derived from surgical case logs (No Bank/ERA Lockbox Feed Connected)'
+        })),
+        refunds: []
+      };
+    }
+    return paymentAdjustmentService.getBaselineSampleData();
+  }, [isLiveMode, surgeries, patients, cptCodes, payerContracts, staffList]);
 
   const [batches, setBatches] = useState(initialData.batches);
   const [transactions, setTransactions] = useState(initialData.transactions);

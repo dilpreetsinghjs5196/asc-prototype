@@ -1,6 +1,12 @@
 import { createClient } from '@supabase/supabase-js';
 import { ENV } from './env.js';
 import { CANONICAL_ASC_MODIFIERS, INCOMPATIBLE_MODIFIER_PAIRS, validateProcedureLineClient } from '../utils/hospitalUtils.js';
+import { deidentifyTextForAI } from '../utils/phiMasking.js';
+
+function sanitizePostgrestSearch(value) {
+  if (typeof value !== 'string') return '';
+  return value.replace(/[(),*\\]/g, ' ').replace(/\s+/g, ' ').trim();
+}
 
 const supabaseUrl = ENV.supabaseUrl || '';
 const supabaseAnonKey = ENV.supabaseAnonKey || '';
@@ -17,8 +23,9 @@ export const supabase = (supabaseUrl && supabaseAnonKey)
     });
 
 export const db = {
-  // Ensures Supabase client possesses an authenticated GoTrue JWT session for RLS evaluation
+  // Ensures Supabase client possesses an authenticated GoTrue JWT session for local demo mode only
   async ensureAuthSession() {
+    if (!ENV.enableDemoAuth) return;
     try {
       const { data } = await supabase.auth.getSession();
       if (!data?.session) {
@@ -1413,8 +1420,9 @@ export const db = {
       query = query.or(`facility_id.is.null,facility_id.eq.${targetFac}`);
     }
 
-    if (search) {
-      query = query.or(`code.ilike.%${search}%,description.ilike.%${search}%`);
+    const safeSearch = sanitizePostgrestSearch(search);
+    if (safeSearch) {
+      query = query.or(`code.ilike.%${safeSearch}%,description.ilike.%${safeSearch}%`);
     }
 
     if (category && category !== 'All') {
@@ -1905,8 +1913,9 @@ export const db = {
       if (releaseId) query = query.eq('release_id', releaseId);
       if (addendumSource) query = query.eq('addendum_source', addendumSource);
       if (paymentIndicator) query = query.eq('payment_indicator', paymentIndicator);
-      if (search) {
-        query = query.or(`code.ilike.%${search}%,short_descriptor.ilike.%${search}%`);
+      const safeSearch = sanitizePostgrestSearch(search);
+      if (safeSearch) {
+        query = query.or(`code.ilike.%${safeSearch}%,short_descriptor.ilike.%${safeSearch}%`);
       }
       const from = (page - 1) * pageSize;
       const to = from + pageSize - 1;
@@ -2362,7 +2371,8 @@ export const db = {
     }
 
     // 1. Create session record
-    const session = await this.createCodingSession({ caseId, facilityId, clinicalNotes: docText });
+    const deidentifiedDoc = deidentifyTextForAI(docText);
+    const session = await this.createCodingSession({ caseId, facilityId, clinicalNotes: deidentifiedDoc });
 
     // 2. Call Edge Function or client analyzer
     let rawCandidates = [];
@@ -2370,7 +2380,7 @@ export const db = {
       const { data: proxyData, error: proxyError } = await supabase.functions.invoke('gemini-proxy', {
         body: {
           mode: 'cpt-coding-assistant',
-          message: docText,
+          message: deidentifiedDoc,
           facilityId: facilityId || this.getActiveFacility()?.id
         }
       });
@@ -2470,11 +2480,15 @@ export const db = {
     };
   },
 
-  async getSettings() {
-    const { data, error } = await supabase
+  async getSettings(facilityId = null) {
+    const targetFac = facilityId || this.getActiveFacility()?.id || null;
+    let query = supabase
       .from('settings')
-      .select('*')
-      .limit(1);
+      .select('*');
+    if (targetFac) {
+      query = query.eq('facility_id', targetFac);
+    }
+    const { data, error } = await query.limit(1);
 
     // Don't throw error if no rows found, just return null
     if (error) {
@@ -2493,16 +2507,18 @@ export const db = {
     return null;
   },
 
-  async updateSettings(updates) {
+  async updateSettings(updates, facilityId = null) {
+    const targetFac = facilityId || this.getActiveFacility()?.id || null;
     const cleanUpdates = { ...updates };
     delete cleanUpdates.gemini_api_key; // Third-party AI secrets are managed in server Vault
 
-    // Get the first (and only) settings record
-    const { data: existing } = await supabase
+    let existingQuery = supabase
       .from('settings')
-      .select('id')
-      .limit(1)
-      .single();
+      .select('id');
+    if (targetFac) {
+      existingQuery = existingQuery.eq('facility_id', targetFac);
+    }
+    const { data: existing } = await existingQuery.limit(1).maybeSingle();
 
     if (existing) {
       const { data, error } = await supabase
@@ -2515,10 +2531,10 @@ export const db = {
       if (error) throw error;
       return data;
     } else {
-      // Insert if no settings exist
+      const insertPayload = targetFac ? { ...cleanUpdates, facility_id: targetFac } : cleanUpdates;
       const { data, error } = await supabase
         .from('settings')
-        .insert([updates])
+        .insert([insertPayload])
         .select()
         .single();
 
@@ -3118,26 +3134,21 @@ export const db = {
 
 
   async updateUser(id, updates) {
-    try {
-      const payload = { ...updates, updated_at: new Date().toISOString() };
-      const { data, error } = await supabase
-        .from('users')
-        .update(payload)
-        .eq('id', id)
-        .select()
-        .single();
+    const payload = { ...updates, updated_at: new Date().toISOString() };
+    const { data, error } = await supabase
+      .from('users')
+      .update(payload)
+      .eq('id', id)
+      .select()
+      .single();
 
-      if (error) {
-        if (error.code === 'PGRST205' || error.code === '42P01') {
-          return { id, ...updates };
-        }
-        throw error;
+    if (error) {
+      if (error.code === 'PGRST205' || error.code === '42P01') {
+        return { id, ...updates };
       }
-      return data || { id, ...updates };
-    } catch (err) {
-      console.warn('updateUser fallback:', err);
-      return { id, ...updates };
+      throw error;
     }
+    return data || { id, ...updates };
   },
 
   // Phase 25: HIPAA Compliant Password Update via Supabase Auth
@@ -3145,16 +3156,11 @@ export const db = {
     if (!newPassword || newPassword.length < 8) {
       throw new Error('HIPAA Security Safeguard (45 CFR § 164.312): Password must be at least 8 characters long.');
     }
-    try {
-      const { data, error } = await supabase.auth.updateUser({ password: newPassword });
-      if (error) {
-        console.warn('Supabase Auth update password note:', error.message);
-      }
-      return data;
-    } catch (e) {
-      console.warn('Local credential update mode:', e.message);
-      return true;
+    const { data, error } = await supabase.auth.updateUser({ password: newPassword });
+    if (error) {
+      throw error;
     }
+    return data;
   },
 
   async clearSession() {
@@ -3422,12 +3428,12 @@ export const db = {
       try {
         const { data: surg } = await supabase
           .from('surgeries')
-          .select('date, payer_id')
+          .select('date, primary_payer_id')
           .eq('id', surgeryId)
           .single();
         if (surg) {
           surgeryDOS = surg.date;
-          if (!surgeryPayerId) surgeryPayerId = surg.payer_id;
+          if (!surgeryPayerId) surgeryPayerId = surg.primary_payer_id || surg.payer_id || null;
         }
       } catch {
         // Fallback to today if surgery record not yet persisted
@@ -4140,8 +4146,10 @@ export const db = {
       }
 
       if (options.search && typeof options.search === 'string' && options.search.trim()) {
-        const term = options.search.trim();
-        query = query.or(`actor_email.ilike.%${term}%,record_id.ilike.%${term}%,table_name.ilike.%${term}%`);
+        const term = sanitizePostgrestSearch(options.search);
+        if (term) {
+          query = query.or(`actor_email.ilike.%${term}%,record_id.ilike.%${term}%,table_name.ilike.%${term}%`);
+        }
       }
 
       query = query.range(offset, offset + limit - 1);

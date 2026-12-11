@@ -34,16 +34,30 @@ import {
   SEED_PAYER_CONTRACT_PERFORMANCE,
   calculateFacilityContractKpis
 } from '../services/payerContractPerformanceService';
+import { buildLivePayerContractPerformance } from '../services/liveCaseLogAnalyticsService';
 import './PayerContractPerformanceView.css';
 
-export default function PayerContractPerformanceView() {
+export default function PayerContractPerformanceView({
+  surgeries,
+  payers: propPayers = [],
+  payerContracts = [],
+  cptCodes = [],
+  activeFacility: _activeFacility
+}) {
   const [activeTab, setActiveTab] = useState('matrix'); // 'matrix', 'renewal_radar', 'cpt_carveout'
-  const [contracts, setContracts] = useState(SEED_PAYER_CONTRACT_PERFORMANCE);
   const [selectedMethodology, setSelectedMethodology] = useState('ALL');
   const [selectedStatus, setSelectedStatus] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedContract, setSelectedContract] = useState(null);
   const [toastMessage, setToastMessage] = useState(null);
+
+  const isLiveMode = Array.isArray(surgeries);
+  const contracts = useMemo(() => {
+    if (isLiveMode) {
+      return buildLivePayerContractPerformance(surgeries, propPayers, payerContracts, cptCodes);
+    }
+    return SEED_PAYER_CONTRACT_PERFORMANCE;
+  }, [isLiveMode, surgeries, propPayers, payerContracts, cptCodes]);
 
   const showToast = (msg) => {
     setToastMessage(msg);
@@ -109,7 +123,7 @@ export default function PayerContractPerformanceView() {
           <div className="card-metric">{formatCurrency(facilityKpis.totalExpectedAllowed)}</div>
           <div className="card-footer-info">
             <span>Portfolio entitlement</span>
-            <span className="rate-badge">8 active contracts</span>
+            <span className="rate-badge">{contracts.length} active {contracts.length === 1 ? 'contract' : 'contracts'}</span>
           </div>
         </div>
 
@@ -205,7 +219,7 @@ export default function PayerContractPerformanceView() {
         <div className="quick-actions">
           <button
             className="action-btn secondary"
-            onClick={() => showToast('Payer contracts reconciled with latest 835 remittance data.')}
+            onClick={() => showToast(isLiveMode ? 'Live payer contract performance synchronized with surgical case logs.' : 'Payer contracts reconciled with latest 835 remittance data.')}
           >
             <RefreshCw size={14} />
             <span>Reconcile Contracts</span>

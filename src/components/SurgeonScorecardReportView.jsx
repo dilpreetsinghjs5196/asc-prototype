@@ -31,6 +31,8 @@ import {
   dispatchSurgeonScorecardDigest,
   normalizeFacilityId
 } from '../services/surgeonScorecardReportService';
+import { buildLiveReportViewPayloads } from '../services/liveCaseLogAnalyticsService';
+import { loadFacilityOpexConfig } from '../utils/facilityOpexConfig';
 import './SurgeonScorecardReportView.css';
 
 const TIER_BADGE_CLASS = {
@@ -40,7 +42,22 @@ const TIER_BADGE_CLASS = {
   ACTION_REQUIRED: 'ssr-badge-rose'
 };
 
-export default function SurgeonScorecardReportView({ activeFacility }) {
+export default function SurgeonScorecardReportView({
+  activeFacility,
+  surgeries = null,
+  surgeonsList = [],
+  operatingRooms = [],
+  orBlockSchedule = [],
+  payers = [],
+  cptCodes = [],
+  staffList = []
+}) {
+  const isLiveMode = Array.isArray(surgeries);
+  const liveReports = useMemo(() => (
+    isLiveMode
+      ? buildLiveReportViewPayloads(surgeries, surgeonsList, operatingRooms, orBlockSchedule, payers, cptCodes, staffList, loadFacilityOpexConfig(), activeFacility)
+      : null
+  ), [isLiveMode, surgeries, surgeonsList, operatingRooms, orBlockSchedule, payers, cptCodes, staffList, activeFacility]);
   const facilityId = useMemo(() => normalizeFacilityId(activeFacility), [activeFacility]);
   const facilityName = typeof activeFacility === 'object' && activeFacility?.name ? activeFacility.name : 'Naples Surgery Center';
 
@@ -101,13 +118,22 @@ export default function SurgeonScorecardReportView({ activeFacility }) {
 
         if (!isMounted) return;
         setConfig(cfg);
-        setTelemetry(tel);
         setBenchmarks(bms);
-        setEditions(eds);
-        setScorecards(cards);
         setCptMix(cptRows);
         setPeerReviews(revs);
         setDispatchLogs(dsps);
+        if (isLiveMode && liveReports) {
+          setTelemetry(liveReports.surgeon.telemetry);
+          setEditions(liveReports.surgeon.editions);
+          setScorecards(liveReports.surgeon.scorecards);
+          if (liveReports.surgeon.scorecards.length > 0) {
+            setSelectedSurgeonId((prev) => (liveReports.surgeon.scorecards.some((c) => c.id === prev) ? prev : liveReports.surgeon.scorecards[0].id));
+          }
+        } else {
+          setTelemetry(tel);
+          setEditions(eds);
+          setScorecards(cards);
+        }
         setDraftWeights({
           weight_contribution_margin_pct: cfg.weight_contribution_margin_pct,
           weight_or_efficiency_pct: cfg.weight_or_efficiency_pct,
@@ -127,7 +153,7 @@ export default function SurgeonScorecardReportView({ activeFacility }) {
     }
     loadData();
     return () => { isMounted = false; };
-  }, [facilityId, selectedEditionId, selectedSpecialty, actorRole, refreshKey]);
+  }, [facilityId, selectedEditionId, selectedSpecialty, actorRole, refreshKey, isLiveMode, liveReports]);
 
   const activeCard = useMemo(
     () => scorecards.find(c => c.id === selectedSurgeonId) || scorecards[0] || null,

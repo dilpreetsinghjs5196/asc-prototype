@@ -443,6 +443,50 @@ body {
   transform: translateY(-2px);
 }
 
+.kpi-card-clickable,
+.dashboard-card-clickable {
+  cursor: pointer;
+  position: relative;
+}
+
+.kpi-card-clickable:hover,
+.dashboard-card-clickable:hover {
+  border-color: #0d9488;
+  box-shadow: 0 8px 20px rgba(13, 148, 136, 0.14);
+}
+
+.kpi-card-clickable:focus-visible,
+.dashboard-card-clickable:focus-visible {
+  outline: 2px solid #0d9488;
+  outline-offset: 2px;
+}
+
+.kpi-click-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.66rem;
+  font-weight: 600;
+  color: #0d9488;
+  margin-top: 6px;
+  opacity: 0.85;
+}
+
+.kpi-card-clickable:hover .kpi-click-hint,
+.dashboard-card-clickable:hover .kpi-click-hint {
+  opacity: 1;
+  text-decoration: underline;
+}
+
+.clickable-scorecard-row {
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.clickable-scorecard-row:hover {
+  background-color: rgba(13, 148, 136, 0.08);
+}
+
 .kpi-card-header {
   display: flex;
   align-items: center;

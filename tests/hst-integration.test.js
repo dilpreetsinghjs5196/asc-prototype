@@ -223,7 +223,7 @@ describe('Phase F4: HST Pathways EHR/PMS Gateway', () => {
 
     assert.ok(appContent.includes("import HstIntegrationView from './components/HstIntegrationView';"));
     assert.ok(appContent.includes("activeTab === 'hst_integration'"));
-    assert.ok(appContent.includes("<HstIntegrationView activeFacility={activeFacility} />"));
+    assert.ok(appContent.includes("<HstIntegrationView"));
     assert.ok(appContent.includes("HST Pathways Integration"));
     assert.ok(appContent.includes("HST Pathways EHR/PMS Gateway"));
   });

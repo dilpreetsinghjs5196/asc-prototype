@@ -270,7 +270,7 @@ describe('Phase A9 — Recoverable Capacity & Opportunity Value Engine Test Suit
 
       assert.ok(appContent.includes("import RecoverableCapacityView from './components/RecoverableCapacityView';"));
       assert.ok(appContent.includes("activeTab === 'recoverable_capacity'"));
-      assert.ok(appContent.includes('<RecoverableCapacityView />'));
+      assert.ok(appContent.includes('<RecoverableCapacityView'));
       assert.ok(appContent.includes("'recoverable_capacity'"));
     });
   });

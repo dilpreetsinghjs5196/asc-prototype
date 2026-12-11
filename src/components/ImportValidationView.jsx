@@ -34,9 +34,18 @@ import {
   EXCEPTION_STATUSES,
   RESOLUTION_ACTIONS
 } from '../services/importValidationService';
+import { buildLiveDataQualityAudit } from '../services/liveCaseLogAnalyticsService';
 import './ImportValidationView.css';
 
-export default function ImportValidationView({ activeFacility = 'fac-naples-01' }) {
+export default function ImportValidationView({
+  activeFacility = 'fac-naples-01',
+  surgeries = null,
+  patients = [],
+  surgeonsList = [],
+  cptCodes = [],
+  auditLogs = []
+}) {
+  const isLiveMode = Array.isArray(surgeries);
   const facilityId = typeof activeFacility === 'object' && activeFacility !== null
     ? (activeFacility.id || 'fac-naples-01')
     : (activeFacility || 'fac-naples-01');
@@ -48,20 +57,66 @@ export default function ImportValidationView({ activeFacility = 'fac-naples-01' 
   const [notification, setNotification] = useState(null);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
 
+  const liveAudit = useMemo(() => {
+    if (!isLiveMode) return null;
+    return buildLiveDataQualityAudit(surgeries, patients, surgeonsList, cptCodes, auditLogs);
+  }, [isLiveMode, surgeries, patients, surgeonsList, cptCodes, auditLogs]);
+
   // Telemetry, Batches, Exceptions, Rules
   const telemetry = useMemo(() => {
+    if (isLiveMode && liveAudit) {
+      const staged = liveAudit.counts.surgeries;
+      const excCount = liveAudit.exceptionTickets.length;
+      const committed = Math.max(0, staged - excCount);
+      return {
+        totalStaged24h: staged,
+        totalBatches24h: staged > 0 ? 1 : 0,
+        cleanPassRatePercent: staged > 0 ? Math.round((committed / staged) * 1000) / 10 : 100,
+        activeExceptionsCount: excCount,
+        totalCommitted24h: committed,
+        avgDurationMs: 12,
+        cryptographicCommitSeal: `live-audit-${staged}-${excCount}`
+      };
+    }
     return getImportPipelineTelemetry(facilityId);
-  }, [facilityId, refreshTrigger]);
+  }, [isLiveMode, liveAudit, facilityId, refreshTrigger]);
 
   const batches = useMemo(() => {
+    if (isLiveMode && liveAudit) {
+      return [
+        {
+          id: 'live-batch-1',
+          batchCode: 'LIVE-CASE-COHORT',
+          sourceSystem: 'Supabase Case Logs',
+          status: 'COMMITTED',
+          totalStaged: liveAudit.counts.surgeries,
+          recordsCommitted: Math.max(0, liveAudit.counts.surgeries - liveAudit.exceptionTickets.length),
+          exceptionsCount: liveAudit.exceptionTickets.length,
+          createdAt: new Date().toISOString()
+        }
+      ];
+    }
     return getImportPipelineBatches(facilityId);
-  }, [facilityId, refreshTrigger]);
+  }, [isLiveMode, liveAudit, facilityId, refreshTrigger]);
 
   const exceptions = useMemo(() => {
+    if (isLiveMode && liveAudit) {
+      const mapped = (liveAudit.exceptionTickets || []).map((t) => ({
+        id: t.id,
+        sourceRecordId: t.caseRef,
+        ruleCode: (t.missingFields || [])[0] || 'DATA_CHECK',
+        exceptionCategory: t.missingFields?.join(', ') || 'Field Missing',
+        severity: t.severity === 'CRITICAL' ? EXCEPTION_SEVERITIES.FATAL : EXCEPTION_SEVERITIES.WARNING,
+        sourceValue: t.surgeonName,
+        status: EXCEPTION_STATUSES.OPEN,
+        description: t.summary
+      }));
+      return severityFilter === 'ALL' ? mapped : mapped.filter((e) => e.severity === severityFilter);
+    }
     return getImportExceptions(facilityId, {
       severity: severityFilter
     });
-  }, [facilityId, severityFilter, refreshTrigger]);
+  }, [isLiveMode, liveAudit, facilityId, severityFilter, refreshTrigger]);
 
   const rules = useMemo(() => {
     return getValidationRules();

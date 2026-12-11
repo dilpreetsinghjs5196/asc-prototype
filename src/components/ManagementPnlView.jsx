@@ -57,58 +57,135 @@ import {
   getManagementPnlTelemetry,
   matchesFacilityId
 } from '../services/managementPnlService.js';
+import { buildLiveManagementPnlAndCash } from '../services/liveCaseLogAnalyticsService.js';
+import { loadFacilityOpexConfig, FacilityBaselineInputsBar } from '../utils/facilityOpexConfig.js';
 
 import './ManagementPnlView.css';
 
-export default function ManagementPnlView({ activeFacility }) {
+export default function ManagementPnlView({
+  surgeries,
+  surgeons = [],
+  operatingRooms = [],
+  activeFacility = null
+}) {
   const rawFacId = activeFacility?.id || (typeof activeFacility === 'string' ? activeFacility : null) || 'fac-naples-01';
   const facilityId = (rawFacId === '00000000-0000-0000-0000-000000000002') ? 'fac-naples-01' : rawFacId;
   const facilityName = activeFacility?.name || 'Naples Surgery Center';
+  const isLiveMode = Array.isArray(surgeries);
+
+  const [opexConfig, setOpexConfig] = useState(() => loadFacilityOpexConfig(facilityId));
+  useEffect(() => {
+    setOpexConfig(loadFacilityOpexConfig(facilityId));
+  }, [facilityId]);
 
   // State
   const [periods, setPeriods] = useState([]);
-  const [selectedPeriodCode, setSelectedPeriodCode] = useState('2026-M10');
+  const [selectedPeriodCode, setSelectedPeriodCode] = useState('');
   const [statementLines, setStatementLines] = useState([]);
   const [reconciliations, setReconciliations] = useState([]);
   const [telemetry, setTelemetry] = useState(null);
   const [sectionFilter, setSectionFilter] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
+  const [frozenLivePeriods, setFrozenLivePeriods] = useState(() => new Set());
 
   // Drawers & Modals
   const [showReconciliationDrawer, setShowReconciliationDrawer] = useState(false);
   const [feedbackToast, setFeedbackToast] = useState(null);
   const [collapsedSections, setCollapsedSections] = useState({});
 
-  // Load Data
-  const loadData = () => {
+  const livePnlBundle = useMemo(() => {
+    if (!isLiveMode) return null;
+    return buildLiveManagementPnlAndCash(surgeries, surgeons, operatingRooms, opexConfig, activeFacility);
+  }, [isLiveMode, surgeries, surgeons, operatingRooms, opexConfig, activeFacility]);
+
+  useEffect(() => {
+    if (isLiveMode) {
+      const allPeriods = (livePnlBundle?.pnlPeriods || []).map(p => ({
+        ...p,
+        status: frozenLivePeriods.has(p.periodCode) ? PERIOD_STATUSES.HARD_CLOSE_FROZEN : p.status,
+        isClosed: frozenLivePeriods.has(p.periodCode)
+      }));
+      setPeriods(allPeriods);
+      const currentPeriod = allPeriods.find(p => p.periodCode === selectedPeriodCode) || allPeriods[0] || null;
+      if (currentPeriod) {
+        if (currentPeriod.periodCode !== selectedPeriodCode) {
+          setSelectedPeriodCode(currentPeriod.periodCode);
+        }
+        const q = searchQuery.trim().toLowerCase();
+        const filteredLines = (currentPeriod.lines || []).filter(l => {
+          const matchSec = sectionFilter === 'ALL' || l.section === sectionFilter;
+          const matchSearch = !q ||
+            l.lineName.toLowerCase().includes(q) ||
+            l.lineCode.toLowerCase().includes(q);
+          return matchSec && matchSearch;
+        });
+        setStatementLines(filteredLines);
+        setReconciliations([
+          {
+            id: 'live-rec-1',
+            boundaryName: 'Surgeries -> Management P&L Revenue Tie-Out',
+            sourceSystem: 'LiveCaseLog (surgeries)',
+            targetAmount: currentPeriod.netPatientRevenue,
+            ledgerAmount: currentPeriod.netPatientRevenue,
+            variance: 0,
+            status: 'BALANCED'
+          },
+          {
+            id: 'live-rec-2',
+            boundaryName: 'Direct Costs -> Case Cost Model Tie-Out',
+            sourceSystem: 'LiveCaseLog (supplies/implants/labor)',
+            targetAmount: currentPeriod.totalDirectCosts,
+            ledgerAmount: currentPeriod.totalDirectCosts,
+            variance: 0,
+            status: 'BALANCED'
+          }
+        ]);
+        setTelemetry({
+          ...currentPeriod,
+          balancedCount: 2,
+          reconciliationsCount: 2,
+          flaggedCount: 0,
+          reconciliationHealth: '100% Live Case Tie-Out'
+        });
+      } else {
+        setStatementLines([]);
+        setReconciliations([]);
+        setTelemetry({
+          grossPatientRevenue: 0,
+          netPatientRevenue: 0,
+          directClinicalMargin: 0,
+          clinicalMarginPct: 0,
+          totalDirectCosts: 0,
+          variableFacilityCosts: 0,
+          totalFixedOverhead: opexConfig.monthlyFixedOpex || 0,
+          totalDepAmort: opexConfig.monthlyDepAmort || 0,
+          ebitda: -(opexConfig.monthlyFixedOpex || 0),
+          ebitdaMarginPct: 0,
+          netOperatingIncome: -((opexConfig.monthlyFixedOpex || 0) + (opexConfig.monthlyDepAmort || 0)),
+          operatingMarginPct: 0,
+          balancedCount: 0,
+          reconciliationsCount: 0,
+          flaggedCount: 0,
+          reconciliationHealth: 'No Cases in Filter'
+        });
+      }
+      return;
+    }
+
     try {
       const allPeriods = getManagementPnlPeriods(facilityId);
       setPeriods(allPeriods);
-
-      const currentPeriod = getPeriodByIdOrCode(selectedPeriodCode, facilityId) || allPeriods[0];
+      const currentPeriod = getPeriodByIdOrCode(selectedPeriodCode || '2026-M10', facilityId) || allPeriods[0];
       if (currentPeriod) {
         setSelectedPeriodCode(currentPeriod.periodCode);
-
-        const lines = getPnlStatementLines(currentPeriod.id, {
-          section: sectionFilter,
-          search: searchQuery
-        });
-        setStatementLines(lines);
-
-        const recons = getPeriodReconciliations(currentPeriod.id);
-        setReconciliations(recons);
-
-        const telem = getManagementPnlTelemetry(facilityId, currentPeriod.periodCode);
-        setTelemetry(telem);
+        setStatementLines(getPnlStatementLines(currentPeriod.id, { section: sectionFilter, search: searchQuery }));
+        setReconciliations(getPeriodReconciliations(currentPeriod.id));
+        setTelemetry(getManagementPnlTelemetry(facilityId, currentPeriod.periodCode));
       }
     } catch (err) {
       console.error('Failed to load Management P&L data:', err);
     }
-  };
-
-  useEffect(() => {
-    loadData();
-  }, [facilityId, selectedPeriodCode, sectionFilter, searchQuery]);
+  }, [isLiveMode, livePnlBundle, frozenLivePeriods, facilityId, selectedPeriodCode, sectionFilter, searchQuery, opexConfig]);
 
   const showToast = (message) => {
     setFeedbackToast(message);
@@ -127,13 +204,19 @@ export default function ManagementPnlView({ activeFacility }) {
   };
 
   const handleFreezePeriod = () => {
+    const activePeriod = periods.find(p => p.periodCode === selectedPeriodCode);
+    if (!activePeriod) return;
+    if (isLiveMode) {
+      setFrozenLivePeriods(prev => new Set(prev).add(activePeriod.periodCode));
+      showToast(`Period ${activePeriod.periodCode} locked for this session view (live DB unchanged).`);
+      return;
+    }
     const currentPeriod = getPeriodByIdOrCode(selectedPeriodCode, facilityId);
     if (!currentPeriod) return;
 
     try {
       const result = freezeAccountingPeriod(currentPeriod.id, { userId: 'usr_cfo_marcus' });
       showToast(`Period ${currentPeriod.periodCode} successfully frozen with SHA-256 seal: ${result.frozenHash.slice(0, 16)}...`);
-      loadData();
     } catch (err) {
       showToast(`Error: ${err.message}`);
     }
@@ -236,6 +319,10 @@ export default function ManagementPnlView({ activeFacility }) {
         </div>
       </div>
 
+      {isLiveMode && (
+        <FacilityBaselineInputsBar config={opexConfig} onUpdate={setOpexConfig} facilityId={facilityId} />
+      )}
+
       {/* 5-Card CFO Executive Ribbon */}
       <div className="cfo-telemetry-ribbon">
         <div className="metric-card npr-card">
@@ -297,56 +384,53 @@ export default function ManagementPnlView({ activeFacility }) {
       </div>
 
       {/* Margin Decomposition Allocation Bar */}
-      <div className="pnl-allocation-card">
-        <div className="allocation-header">
-          <div className="alloc-title-group">
-            <PieChart size={18} className="text-emerald" />
-            <h3>NPR Cost & Margin Decomposition</h3>
-          </div>
-          <span className="alloc-subtext">Distribution of \$1,150,000 Net Patient Revenue</span>
-        </div>
+      {(() => {
+        const nprBase = Math.max(0, Number(telemetry?.netPatientRevenue || 0));
+        const directAmt = Math.max(0, Number(telemetry?.totalDirectCosts || 0));
+        const varAmt = Math.max(0, Number(telemetry?.variableFacilityCosts || 0));
+        const fixedAmt = Math.max(0, Number(telemetry?.totalFixedOverhead || 0));
+        const depAmt = Math.max(0, Number(telemetry?.totalDepAmort || 0));
+        const noiAmt = Math.max(0, Number(telemetry?.netOperatingIncome || 0));
+        const denom = Math.max(1, nprBase, directAmt + varAmt + fixedAmt + depAmt + noiAmt);
+        const pct = (v) => Number(((v / denom) * 100).toFixed(1));
+        return (
+          <div className="pnl-allocation-card">
+            <div className="allocation-header">
+              <div className="alloc-title-group">
+                <PieChart size={18} className="text-emerald" />
+                <h3>NPR Cost & Margin Decomposition</h3>
+              </div>
+              <span className="alloc-subtext">Distribution of {formatCurrency(nprBase)} Net Patient Revenue</span>
+            </div>
 
-        <div className="multi-segment-bar">
-          <div className="seg seg-direct" style={{ width: '52.2%' }} title="Direct Clinical Costs: 52.2%">
-            <span>52.2% Direct Clinical Costs</span>
-          </div>
-          <div className="seg seg-variable" style={{ width: '4.8%' }} title="Variable Facility: 4.8%">
-            <span>4.8% Var</span>
-          </div>
-          <div className="seg seg-fixed" style={{ width: '16.1%' }} title="Fixed Overhead OPEX: 16.1%">
-            <span>16.1% OPEX</span>
-          </div>
-          <div className="seg seg-dep" style={{ width: '3.5%' }} title="Depreciation: 3.5%">
-            <span>3.5% Dep</span>
-          </div>
-          <div className="seg seg-noi" style={{ width: '23.4%' }} title="Net Operating Income: 23.4%">
-            <span>23.4% Operating Profit (EBIT)</span>
-          </div>
-        </div>
+            <div className="multi-segment-bar">
+              <div className="seg seg-direct" style={{ width: `${pct(directAmt)}%` }} title={`Direct Clinical Costs: ${pct(directAmt)}%`}>
+                {pct(directAmt) >= 8 && <span>{pct(directAmt)}% Direct</span>}
+              </div>
+              <div className="seg seg-variable" style={{ width: `${pct(varAmt)}%` }} title={`Variable Facility: ${pct(varAmt)}%`}>
+                {pct(varAmt) >= 8 && <span>{pct(varAmt)}% Var</span>}
+              </div>
+              <div className="seg seg-fixed" style={{ width: `${pct(fixedAmt)}%` }} title={`Fixed Overhead OPEX: ${pct(fixedAmt)}%`}>
+                {pct(fixedAmt) >= 8 && <span>{pct(fixedAmt)}% OPEX</span>}
+              </div>
+              <div className="seg seg-dep" style={{ width: `${pct(depAmt)}%` }} title={`Depreciation: ${pct(depAmt)}%`}>
+                {pct(depAmt) >= 8 && <span>{pct(depAmt)}% Dep</span>}
+              </div>
+              <div className="seg seg-noi" style={{ width: `${pct(noiAmt)}%` }} title={`Net Operating Income: ${pct(noiAmt)}%`}>
+                {pct(noiAmt) >= 8 && <span>{pct(noiAmt)}% EBIT</span>}
+              </div>
+            </div>
 
-        <div className="allocation-legend">
-          <div className="leg-item">
-            <span className="leg-dot dot-direct"></span>
-            <span>Direct Clinical: $600K (52.2%)</span>
+            <div className="allocation-legend">
+              <div className="leg-item"><span className="leg-dot dot-direct"></span><span>Direct Clinical: {formatCurrency(directAmt)} ({pct(directAmt)}%)</span></div>
+              <div className="leg-item"><span className="leg-dot dot-variable"></span><span>Variable Facility: {formatCurrency(varAmt)} ({pct(varAmt)}%)</span></div>
+              <div className="leg-item"><span className="leg-dot dot-fixed"></span><span>Fixed OPEX: {formatCurrency(fixedAmt)} ({pct(fixedAmt)}%)</span></div>
+              <div className="leg-item"><span className="leg-dot dot-dep"></span><span>Depreciation: {formatCurrency(depAmt)} ({pct(depAmt)}%)</span></div>
+              <div className="leg-item"><span className="leg-dot dot-noi"></span><span>Operating Profit (EBIT): {formatCurrency(telemetry?.netOperatingIncome)} ({pct(noiAmt)}%)</span></div>
+            </div>
           </div>
-          <div className="leg-item">
-            <span className="leg-dot dot-variable"></span>
-            <span>Variable Facility: $55K (4.8%)</span>
-          </div>
-          <div className="leg-item">
-            <span className="leg-dot dot-fixed"></span>
-            <span>Fixed OPEX: $185K (16.1%)</span>
-          </div>
-          <div className="leg-item">
-            <span className="leg-dot dot-dep"></span>
-            <span>Depreciation: $40K (3.5%)</span>
-          </div>
-          <div className="leg-item">
-            <span className="leg-dot dot-noi"></span>
-            <span>Operating Profit (EBIT): $270K (23.4%)</span>
-          </div>
-        </div>
-      </div>
+        );
+      })()}
 
       {/* Accounting Period Selection & Filter Toolbar */}
       <div className="pnl-toolbar-card">

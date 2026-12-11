@@ -285,7 +285,7 @@ describe('Phase 81 — EDI 837 Ingestion & Case Matching Engine', () => {
       assert.ok(appCode.includes('import Edi837IngestionView from'));
       assert.ok(appCode.includes("activeTab === 'edi_837_ingestion'"));
       assert.ok(appCode.includes('837 Ingestion & Case Matching'));
-      assert.ok(appCode.includes('<Edi837IngestionView />'));
+      assert.ok(appCode.includes('<Edi837IngestionView'));
     });
 
     it('should have updated index.css to prevent header title and facility switcher overlap', () => {

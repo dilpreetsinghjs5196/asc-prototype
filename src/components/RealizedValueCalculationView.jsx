@@ -41,23 +41,30 @@ import {
   VALUE_PILLARS,
   BASELINE_CM_PER_OR_HOUR,
   BASELINE_HOURLY_LABOR_RATE,
-  calculateCapacityValue,
-  calculateGrossValue,
-  calculateNetRealizedValue,
-  calculateRoiMultiplier,
   getRealizedValueCalculations,
-  getCalculationById,
   getCalculationLineItems,
-  getRealizedValueTelemetry,
-  matchesFacilityId
+  getRealizedValueTelemetry
 } from '../services/realizedValueService.js';
+import { buildLiveDecisionActions } from '../services/liveCaseLogAnalyticsService.js';
 
 import './RealizedValueCalculationView.css';
 
-export default function RealizedValueCalculationView({ activeFacility }) {
+export default function RealizedValueCalculationView({
+  activeFacility,
+  surgeries = null,
+  surgeonsList = [],
+  operatingRooms = [],
+  orBlockSchedule = [],
+  cptCodes = []
+}) {
+  const isLiveMode = Array.isArray(surgeries);
   const rawFacId = activeFacility?.id || (typeof activeFacility === 'string' ? activeFacility : null) || 'fac-naples-01';
   const facilityId = (rawFacId === '00000000-0000-0000-0000-000000000002') ? 'fac-naples-01' : rawFacId;
   const facilityName = activeFacility?.name || 'Naples Surgery Center';
+  const [liveBaselineRates, setLiveBaselineRates] = useState({
+    baselineCmPerOrHour: BASELINE_CM_PER_OR_HOUR,
+    baselineHourlyLaborRate: BASELINE_HOURLY_LABOR_RATE
+  });
 
   // State
   const [calculations, setCalculations] = useState([]);
@@ -74,6 +81,82 @@ export default function RealizedValueCalculationView({ activeFacility }) {
   // Load calculations and telemetry
   const loadData = () => {
     try {
+      if (isLiveMode) {
+        const liveBundle = buildLiveDecisionActions(surgeries, surgeonsList, operatingRooms, orBlockSchedule, cptCodes);
+        const cmPerHr = liveBundle.baselineRates?.baselineCmPerOrHour || 0;
+        const laborHr = liveBundle.baselineRates?.baselineHourlyLaborRate || 0;
+        setLiveBaselineRates({ baselineCmPerOrHour: cmPerHr, baselineHourlyLaborRate: laborHr });
+
+        const mappedAll = (liveBundle.actions || []).map((a, idx) => {
+          const isOr = a.category === 'OR_BLOCK_RELEASE';
+          const isImplant = a.category === 'IMPLANT_CARVEOUT_CLAIM';
+          const valuePillar = isOr
+            ? VALUE_PILLARS.CAPACITY_VALUE
+            : (isImplant ? VALUE_PILLARS.DIRECT_SAVINGS : VALUE_PILLARS.RECOVERED_REVENUE);
+          const gross = Math.max(0, a.expectedFinancialValue || 0);
+          const laborHours = Math.max(0.5, Math.round(((a.effortScore || 25) / 25) * 10) / 10);
+          const laborCost = Math.round(laborHours * (laborHr || BASELINE_HOURLY_LABOR_RATE) * 100) / 100;
+          const net = Math.round((gross - laborCost) * 100) / 100;
+          const capHrs = isOr && cmPerHr > 0 ? Math.round((gross / cmPerHr) * 10) / 10 : 0;
+          return {
+            id: `rv-live-${a.id || idx}`,
+            calculationCode: `RVC-LIVE-${idx + 1}`,
+            actionCode: a.actionCode,
+            title: a.title,
+            category: a.category,
+            valuePillar,
+            recoveredRevenueAmount: valuePillar === VALUE_PILLARS.RECOVERED_REVENUE ? gross : 0,
+            capacityValueAmount: valuePillar === VALUE_PILLARS.CAPACITY_VALUE ? gross : 0,
+            avoidedCostAmount: 0,
+            directSavingsAmount: valuePillar === VALUE_PILLARS.DIRECT_SAVINGS ? gross : 0,
+            capacityHoursFreed: capHrs,
+            interventionLaborCost: laborCost,
+            grossValueAmount: gross,
+            netValueAmount: net,
+            roiMultiplier: laborCost > 0 ? Math.round((gross / laborCost) * 10) / 10 : 1,
+            sourceSystem: 'LiveCaseLog',
+            lineItems: [
+              {
+                id: `li-${idx}-1`,
+                description: a.description,
+                amount: gross,
+                pillar: valuePillar,
+                sourceRecord: a.cptCode || 'LiveCase'
+              }
+            ]
+          };
+        });
+
+        const q = (searchQuery || '').toLowerCase().trim();
+        const filtered = mappedAll.filter((c) => {
+          if (pillarFilter !== 'ALL' && c.valuePillar !== pillarFilter) return false;
+          if (categoryFilter !== 'ALL' && c.category !== categoryFilter) return false;
+          if (q) {
+            const hay = `${c.calculationCode} ${c.actionCode} ${c.title} ${c.category}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+        setCalculations(filtered);
+
+        const totalGross = mappedAll.reduce((s, c) => s + c.grossValueAmount, 0);
+        const totalLabor = mappedAll.reduce((s, c) => s + c.interventionLaborCost, 0);
+        const totalCapHrs = Math.round(mappedAll.reduce((s, c) => s + c.capacityHoursFreed, 0) * 10) / 10;
+        setTelemetry({
+          totalCalculationsCount: mappedAll.length,
+          totalGrossValue: Math.round(totalGross * 100) / 100,
+          totalInterventionLaborCost: Math.round(totalLabor * 100) / 100,
+          totalNetValue: Math.round((totalGross - totalLabor) * 100) / 100,
+          cumulativeRoiMultiplier: totalLabor > 0 ? Math.round((totalGross / totalLabor) * 10) / 10 : 0,
+          totalRecoveredRevenueAmount: mappedAll.reduce((s, c) => s + c.recoveredRevenueAmount, 0),
+          totalCapacityValueAmount: mappedAll.reduce((s, c) => s + c.capacityValueAmount, 0),
+          totalAvoidedCostAmount: 0,
+          totalDirectSavingsAmount: mappedAll.reduce((s, c) => s + c.directSavingsAmount, 0),
+          totalCapacityHoursFreed: totalCapHrs
+        });
+        return;
+      }
+
       const data = getRealizedValueCalculations(facilityId, {
         valuePillar: pillarFilter,
         category: categoryFilter,
@@ -90,7 +173,7 @@ export default function RealizedValueCalculationView({ activeFacility }) {
 
   useEffect(() => {
     loadData();
-  }, [facilityId, pillarFilter, categoryFilter, searchQuery]);
+  }, [isLiveMode, surgeries, surgeonsList, operatingRooms, orBlockSchedule, cptCodes, facilityId, pillarFilter, categoryFilter, searchQuery]);
 
   const showToast = (message) => {
     setFeedbackToast(message);
@@ -99,7 +182,7 @@ export default function RealizedValueCalculationView({ activeFacility }) {
 
   const handleOpenItemization = (calc) => {
     setSelectedCalculation(calc);
-    const lineItems = getCalculationLineItems(calc.id);
+    const lineItems = isLiveMode ? (calc.lineItems || []) : getCalculationLineItems(calc.id);
     setItemizedLineItems(lineItems);
   };
 
@@ -177,7 +260,7 @@ export default function RealizedValueCalculationView({ activeFacility }) {
           <div className="header-title-row">
             <h2>Realized Value & Multi-Pillar ROI Accounting</h2>
             <span className="badge-facility">{facilityName}</span>
-            <span className="badge-module">Phase D6 - Module 13</span>
+            <span className="badge-module">{isLiveMode ? 'Live Case Value Accounting' : 'Phase D6 - Module 13'}</span>
           </div>
           <p className="header-description">
             Authoritative quantification of realized economic yield across Recovered Cash, Direct Savings,
@@ -304,7 +387,10 @@ export default function RealizedValueCalculationView({ activeFacility }) {
             <div className="legend-info">
               <span className="legend-title">OR Capacity Monetization</span>
               <span className="legend-amount">{formatExactCurrency(telemetry?.totalCapacityValueAmount)}</span>
-              <span className="legend-desc">8.0 freed OR block hours valued at baseline $1,975/hr</span>
+              <span className="legend-desc">
+                {telemetry?.totalCapacityHoursFreed || 0} freed OR block hours valued at baseline{' '}
+                {formatCurrency(isLiveMode ? liveBaselineRates.baselineCmPerOrHour : BASELINE_CM_PER_OR_HOUR)}/hr
+              </span>
             </div>
           </div>
           <div className="legend-item">

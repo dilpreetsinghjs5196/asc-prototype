@@ -217,7 +217,7 @@ describe('Phase F3: Surgical Information Systems (SIS) EHR/PMS Gateway', () => {
 
     assert.ok(appContent.includes("import SisIntegrationView from './components/SisIntegrationView';"));
     assert.ok(appContent.includes("activeTab === 'sis_integration'"));
-    assert.ok(appContent.includes("<SisIntegrationView activeFacility={activeFacility} />"));
+    assert.ok(appContent.includes("<SisIntegrationView"));
     assert.ok(appContent.includes("SIS Integration"));
     assert.ok(appContent.includes("Surgical Information Systems (SIS) EHR Gateway"));
   });

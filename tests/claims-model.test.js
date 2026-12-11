@@ -313,7 +313,7 @@ describe('Phase 80 — Claims Model Verification Suite', () => {
 
       assert.ok(appJsx.includes("import ClaimsModelView from './components/ClaimsModelView'"), 'App.jsx must import component');
       assert.ok(appJsx.includes("activeTab === 'claims_model'"), 'App.jsx must have tab active state');
-      assert.ok(appJsx.includes('<ClaimsModelView />'), 'App.jsx must render component');
+      assert.ok(appJsx.includes('<ClaimsModelView'), 'App.jsx must render component');
       assert.ok(appJsx.includes('Claims Management & Lifecycle'), 'App.jsx must have menu item text');
     });
   });

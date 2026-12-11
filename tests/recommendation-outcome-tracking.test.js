@@ -215,7 +215,7 @@ describe('Phase D5: Recommendation Outcome Tracking & Attribution Engine', () =>
     assert.ok(appContent.includes("import RecommendationOutcomeTrackingView from './components/RecommendationOutcomeTrackingView'"));
     assert.ok(appContent.includes("activeTab === 'recommendation_outcomes'"));
     assert.ok(appContent.includes("Recommendation Outcome Tracking & Attribution"));
-    assert.ok(appContent.includes("<RecommendationOutcomeTrackingView activeFacility={activeFacility} />"));
+    assert.ok(appContent.includes("<RecommendationOutcomeTrackingView"));
   });
 
 });

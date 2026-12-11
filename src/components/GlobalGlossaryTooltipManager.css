@@ -1,0 +1,75 @@
+/* Maestro Clinical Design System — Global Hover Glossary Affordance */
+.main-content [data-asc-term] {
+  border-bottom: 1px dotted rgba(13, 148, 136, 0.55);
+  cursor: help;
+  text-decoration: none;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.main-content [data-asc-term]:hover,
+.main-content [data-asc-term]:focus-visible {
+  border-bottom-color: #0d9488;
+  background-color: rgba(13, 148, 136, 0.06);
+  border-radius: 3px;
+}
+
+.asc-global-popover {
+  position: fixed;
+  background: #0f172a;
+  color: #f8fafc;
+  border: 1px solid #0d9488;
+  border-radius: 10px;
+  padding: 11px 13px;
+  box-shadow: 0 16px 34px rgba(15, 23, 42, 0.34);
+  z-index: 3200;
+  text-align: left;
+  font-style: normal;
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: normal;
+  pointer-events: none;
+  animation: ascGlobalFade 0.12s ease-out;
+}
+
+.asc-global-popover-title {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #2dd4bf;
+  margin-bottom: 5px;
+}
+
+.asc-global-popover-def {
+  font-size: 0.76rem;
+  line-height: 1.45;
+  color: #e2e8f0;
+  margin: 0;
+}
+
+.asc-global-popover-formula {
+  margin-top: 7px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: rgba(13, 148, 136, 0.14);
+  border: 1px solid rgba(45, 212, 191, 0.25);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.7rem;
+  color: #99f6e4;
+  line-height: 1.35;
+}
+
+.asc-global-popover-bench {
+  margin-top: 6px;
+  font-size: 0.7rem;
+  color: #94a3b8;
+}
+
+@keyframes ascGlobalFade {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

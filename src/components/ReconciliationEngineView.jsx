@@ -23,11 +23,38 @@ import reconciliationService, {
   calculateReconciliationKpis,
   getBaselineReconciliationRecords
 } from '../lib/reconciliationService';
+import { buildLiveRcmViewPayloads } from '../services/liveCaseLogAnalyticsService';
 import './ReconciliationEngineView.css';
 
-export default function ReconciliationEngineView() {
+export default function ReconciliationEngineView({
+  surgeries = null,
+  patients = [],
+  cptCodes = [],
+  payerContracts = [],
+  staffList = []
+}) {
+  const isLiveMode = Array.isArray(surgeries);
+  const livePayloads = useMemo(() => (
+    isLiveMode ? buildLiveRcmViewPayloads(surgeries, patients, cptCodes, payerContracts, staffList) : null
+  ), [isLiveMode, surgeries, patients, cptCodes, payerContracts, staffList]);
   const [activeTab, setActiveTab] = useState('ledger'); // 'ledger' | 'discrepancies' | 'deposits' | 'audit'
-  const [recordsList, setRecordsList] = useState(() => getBaselineReconciliationRecords());
+  const [localRecordsList, setRecordsList] = useState(() => (isLiveMode ? [] : getBaselineReconciliationRecords()));
+  const recordsList = useMemo(() => {
+    if (!isLiveMode) return localRecordsList;
+    return (livePayloads?.claimsModel || []).map((cl, idx) => ({
+      id: `live-rec-${cl.id || idx}`,
+      reconciliationControlNumber: `REC-DOS-${idx + 1}`,
+      claimNumber: cl.patientControlNumber,
+      patientName: cl.patientName,
+      primaryPayerName: cl.primaryPayerName,
+      expectedReimbursementAmount: cl.totalAllowedAmount || 0,
+      remittancePaidAmount: 0,
+      bankDepositAmount: 0,
+      varianceAmount: cl.totalAllowedAmount || 0,
+      status: 'AWAITING_835_ERA',
+      notes: 'DOS-Based Expected Baseline (No 835 ERA / Bank Lockbox Feed Connected)'
+    }));
+  }, [isLiveMode, livePayloads, localRecordsList]);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
 
@@ -38,7 +65,7 @@ export default function ReconciliationEngineView() {
   const [resolutionNotes, setResolutionNotes] = useState('');
 
   // Discrepancy Audit Log
-  const [auditLog, setAuditLog] = useState([
+  const [auditLog, setAuditLog] = useState(() => (isLiveMode ? [] : [
     {
       id: 'aud-001',
       recordCtrl: 'REC-2026-0034',
@@ -61,7 +88,7 @@ export default function ReconciliationEngineView() {
       timestamp: '2026-10-25T11:30:00Z',
       notes: 'CO-45 contractual allowance verified and balanced to bank lockbox slip.'
     }
-  ]);
+  ]));
 
   // Executive KPIs
   const kpis = useMemo(() => {

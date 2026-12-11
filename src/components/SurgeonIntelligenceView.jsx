@@ -63,17 +63,21 @@ export default function SurgeonIntelligenceView({
         db.getSurgeries(facId),
         db.getORBlockSchedule(facId)
       ]);
-      if (Array.isArray(srg)) setLiveSurgeons(srg);
-      if (Array.isArray(surg)) setLiveSurgeries(surg);
-      if (Array.isArray(blks)) setLiveOrBlocks(blks);
       if (showFeedback) {
+        if (Array.isArray(srg)) setLiveSurgeons(srg);
+        if (Array.isArray(surg)) setLiveSurgeries(surg);
+        if (Array.isArray(blks)) setLiveOrBlocks(blks);
         setToastMessage(`Synced ${srg?.length || 0} active surgeons and ${surg?.length || 0} surgery case logs.`);
         setTimeout(() => setToastMessage(null), 4000);
+      } else {
+        if (!propSurgeons?.length && Array.isArray(srg)) setLiveSurgeons(srg);
+        if (!propSurgeries?.length && Array.isArray(surg)) setLiveSurgeries(surg);
+        if (!propOrBlocks?.length && Array.isArray(blks)) setLiveOrBlocks(blks);
       }
     } catch (err) {
       console.error('SurgeonIntelligenceView sync error:', err);
     }
-  }, [activeFacility?.id]);
+  }, [activeFacility?.id, propSurgeons?.length, propSurgeries?.length, propOrBlocks?.length]);
 
   useEffect(() => {
     if (!propSurgeons?.length || !propSurgeries?.length || !propOrBlocks?.length) {

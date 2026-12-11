@@ -24,16 +24,35 @@ import {
   LEDGER_STATUSES,
   ENTRY_TYPE_CONFIG
 } from '../lib/caseFinancialLedgerService.js';
+import { buildLiveCaseLedgerAndMargins } from '../services/liveCaseLogAnalyticsService.js';
 import './CaseFinancialLedgerView.css';
 
-const SAMPLE_CASES = [
-  { id: 101, patient: 'Marcus Vance', mrn: 'MRN-78491', procedure: 'Left Knee Arthroscopy & Meniscectomy', date: '2026-10-24', surgeon: 'Dr. Sarah Lin, MD', facility: 'ASC North Suite 2', payer: 'Blue Cross PPO' },
-  { id: 102, patient: 'Eleanor Rigby', mrn: 'MRN-88210', procedure: 'Right Cataract Phacoemulsification w/ IOL', date: '2026-10-25', surgeon: 'Dr. James Thorne, MD', facility: 'ASC Eye Pavilion', payer: 'Medicare Part B' },
-  { id: 103, patient: 'David Kowalski', mrn: 'MRN-64022', procedure: 'Open Reduction Internal Fixation (ORIF) Ankle', date: '2026-10-26', surgeon: 'Dr. Robert Chen, MD', facility: 'ASC Main Suite 1', payer: 'Aetna HMO' }
-];
+const EMPTY_LEDGER_SUMMARY = {
+  totalBilledCharges: 0,
+  expectedContractAllowable: 0,
+  totalNetCollections: 0,
+  totalDirectCaseCosts: 0,
+  expectedContributionMargin: 0,
+  actualContributionMargin: 0,
+  expectedMarginPct: 0,
+  expectedMarginPerOrMinute: 0,
+  patientAndPayerOutstandingAr: 0,
+  completenessStatus: 'MISSING_DATA'
+};
 
-export default function CaseFinancialLedgerView() {
-  const [selectedCaseId, setSelectedCaseId] = useState(101);
+export default function CaseFinancialLedgerView({ surgeries, cptCodes = [], activeFacility = null }) {
+  const isLiveMode = Array.isArray(surgeries);
+  const liveLedger = useMemo(() => {
+    if (!isLiveMode) return null;
+    return buildLiveCaseLedgerAndMargins(surgeries, {}, activeFacility, cptCodes);
+  }, [isLiveMode, surgeries, activeFacility, cptCodes]);
+
+  const availableCases = useMemo(() => {
+    if (isLiveMode) return liveLedger?.ledgerCases || [];
+    return [];
+  }, [isLiveMode, liveLedger]);
+
+  const [selectedCaseId, setSelectedCaseId] = useState(null);
   const [activeCategoryFilter, setActiveCategoryFilter] = useState('ALL');
   const [showPostModal, setShowPostModal] = useState(false);
   const [showReverseModal, setShowReverseModal] = useState(false);
@@ -41,6 +60,8 @@ export default function CaseFinancialLedgerView() {
   const [reversalReason, setReversalReason] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
+  const [manualEntriesByCase, setManualEntriesByCase] = useState({});
+  const [reversedIds, setReversedIds] = useState(() => new Set());
 
   // Form state for new entry
   const [newEntryType, setNewEntryType] = useState(LEDGER_ENTRY_TYPES.PATIENT_PAYMENT);
@@ -49,17 +70,43 @@ export default function CaseFinancialLedgerView() {
   const [newEntryRef, setNewEntryRef] = useState('');
 
   const currentCase = useMemo(() => {
-    return SAMPLE_CASES.find(c => c.id === selectedCaseId) || SAMPLE_CASES[0];
-  }, [selectedCaseId]);
+    if (availableCases.length === 0) return null;
+    return availableCases.find(c => String(c.id) === String(selectedCaseId)) || availableCases[0];
+  }, [availableCases, selectedCaseId]);
 
-  // Retrieve ledger entries & calculated summary
   const entries = useMemo(() => {
-    return caseFinancialLedgerService.getCaseLedgerEntries(currentCase.id);
-  }, [currentCase.id, successMessage]);
+    if (!currentCase) return [];
+    const baseEntries = (liveLedger?.ledgerEntries || [])
+      .filter(e => String(e.surgery_id) === String(currentCase.id))
+      .map(e => ({
+        ...e,
+        label: ENTRY_TYPE_CONFIG[e.entry_type]?.label || e.entry_type,
+        audit_hash: e.audit_hash || `${String(e.id || 'LIVE')}-${e.entry_number}`,
+        running_patient_ar_balance: Math.max(0, (currentCase.grossBilledCharges || 0) - (currentCase.totalNetCollections || 0)),
+        status: reversedIds.has(e.id) ? LEDGER_STATUSES.REVERSED : e.status
+      }));
+    const extras = manualEntriesByCase[String(currentCase.id)] || [];
+    return [...baseEntries, ...extras];
+  }, [currentCase, liveLedger, manualEntriesByCase, reversedIds]);
 
   const summary = useMemo(() => {
-    return caseFinancialLedgerService.getCaseFinancialSummary(currentCase.id);
-  }, [currentCase.id, successMessage]);
+    if (!currentCase) return EMPTY_LEDGER_SUMMARY;
+    const matchedSurg = (surgeries || []).find(s => String(s.id) === String(currentCase.id));
+    const orMins = Math.max(1, Number(matchedSurg?.actual_duration_minutes || matchedSurg?.duration_minutes || 60));
+    const netAr = Math.max(0, Number((currentCase.grossBilledCharges || 0) - (currentCase.totalNetCollections || 0)));
+    return {
+      totalBilledCharges: currentCase.grossBilledCharges || 0,
+      expectedContractAllowable: currentCase.expectedContractAllowable || 0,
+      totalNetCollections: currentCase.totalNetCollections || 0,
+      totalDirectCaseCosts: currentCase.totalDirectCaseCosts || 0,
+      expectedContributionMargin: currentCase.expectedContributionMargin || 0,
+      actualContributionMargin: currentCase.actualContributionMargin || 0,
+      expectedMarginPct: currentCase.marginPct || 0,
+      expectedMarginPerOrMinute: Number(((currentCase.expectedContributionMargin || 0) / orMins).toFixed(2)),
+      patientAndPayerOutstandingAr: netAr,
+      completenessStatus: currentCase.completenessStatus || 'PARTIALLY_COMPLETE'
+    };
+  }, [currentCase, surgeries]);
 
   // Filter entries
   const filteredEntries = useMemo(() => {
@@ -69,23 +116,36 @@ export default function CaseFinancialLedgerView() {
 
   const handlePostEntry = (e) => {
     e.preventDefault();
+    if (!currentCase) return;
     setErrorMessage('');
     try {
       const amt = parseFloat(newEntryAmount);
       if (isNaN(amt) || amt <= 0) {
         throw new Error('Please enter a valid amount greater than $0.00');
       }
+      const cfg = ENTRY_TYPE_CONFIG[newEntryType];
+      const key = String(currentCase.id);
+      const nextNum = entries.length + 1;
+      const newLine = {
+        id: `session-ledg-${key}-${nextNum}`,
+        surgery_id: currentCase.id,
+        entry_number: nextNum,
+        entry_type: newEntryType,
+        label: cfg?.label || newEntryType,
+        category: cfg?.category || LEDGER_CATEGORIES.ADJUSTMENTS,
+        entry_sign: cfg?.sign || 1,
+        amount: Number(amt.toFixed(2)),
+        effective_date: new Date().toISOString().slice(0, 10),
+        description: newEntryDesc || cfg?.label || newEntryType,
+        source_reference_id: newEntryRef || `SESSION-${Date.now()}`,
+        source_module: 'SessionManualPosting',
+        status: LEDGER_STATUSES.POSTED,
+        audit_hash: `SESSION-${nextNum}-${Math.round(amt * 100)}`,
+        running_patient_ar_balance: summary.patientAndPayerOutstandingAr
+      };
+      setManualEntriesByCase(prev => ({ ...prev, [key]: [...(prev[key] || []), newLine] }));
 
-      caseFinancialLedgerService.postLedgerEntry({
-        surgeryId: currentCase.id,
-        entryType: newEntryType,
-        amount: amt,
-        description: newEntryDesc || ENTRY_TYPE_CONFIG[newEntryType].label,
-        sourceReferenceId: newEntryRef || `MANUAL-${Date.now()}`,
-        sourceModule: 'ManualLedgerPosting'
-      });
-
-      setSuccessMessage('Ledger transaction line successfully posted and fingerprinted.');
+      setSuccessMessage('Session ledger line recorded in memory (live DB unchanged).');
       setShowPostModal(false);
       setNewEntryAmount('');
       setNewEntryDesc('');
@@ -106,17 +166,26 @@ export default function CaseFinancialLedgerView() {
 
   const handleExecuteReversal = (e) => {
     e.preventDefault();
+    if (!currentCase || !reversalTarget) return;
     setErrorMessage('');
     try {
       if (!reversalReason || reversalReason.trim().length < 10) {
         throw new Error('Reversal rationale must be at least 10 characters detailing justification');
       }
-
-      caseFinancialLedgerService.reverseLedgerEntry(
-        currentCase.id,
-        reversalTarget.id,
-        reversalReason
-      );
+      setReversedIds(prev => new Set(prev).add(reversalTarget.id));
+      const key = String(currentCase.id);
+      const nextNum = entries.length + 1;
+      const offsetLine = {
+        ...reversalTarget,
+        id: `rev-${reversalTarget.id}-${nextNum}`,
+        entry_number: nextNum,
+        entry_sign: reversalTarget.entry_sign * -1,
+        description: `REVERSAL (#${reversalTarget.entry_number}): ${reversalReason.trim()}`,
+        source_module: 'SessionReversal',
+        status: LEDGER_STATUSES.POSTED,
+        audit_hash: `REV-${nextNum}`
+      };
+      setManualEntriesByCase(prev => ({ ...prev, [key]: [...(prev[key] || []), offsetLine] }));
 
       setSuccessMessage(`Entry #${reversalTarget.entry_number} reversed. Offsetting transaction posted.`);
       setShowReverseModal(false);
@@ -128,6 +197,16 @@ export default function CaseFinancialLedgerView() {
     }
   };
 
+  if (!currentCase) {
+    return (
+      <div className="case-ledger-container">
+        <div className="case-meta-banner" style={{ padding: '24px', justifyContent: 'center' }}>
+          <span>No active surgical cases found in the selected timeframe. Adjust your header date filter or sync SIS cases.</span>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="case-ledger-container">
       {/* Top Action & Selector Toolbar */}
@@ -137,12 +216,12 @@ export default function CaseFinancialLedgerView() {
             <label className="selector-label">Select Case:</label>
             <select
               className="case-dropdown"
-              value={selectedCaseId}
-              onChange={(e) => setSelectedCaseId(Number(e.target.value))}
+              value={String(currentCase.id)}
+              onChange={(e) => setSelectedCaseId(e.target.value)}
             >
-              {SAMPLE_CASES.map(c => (
-                <option key={c.id} value={c.id}>
-                  Case #{c.id} — {c.patient} ({c.procedure.substring(0, 30)}...)
+              {availableCases.map(c => (
+                <option key={c.id} value={String(c.id)}>
+                  Case #{c.id} — {c.patient} ({String(c.procedure || '').substring(0, 30)}...)
                 </option>
               ))}
             </select>

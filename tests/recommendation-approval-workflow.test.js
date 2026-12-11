@@ -277,7 +277,7 @@ describe('Phase D3: Recommendation Human Approval Workflow Engine', () => {
     assert.ok(appContent.includes("import RecommendationApprovalWorkflowView from './components/RecommendationApprovalWorkflowView'"));
     assert.ok(appContent.includes("activeTab === 'recommendation_approvals'"));
     assert.ok(appContent.includes("Human Approval & Quorum Workflow"));
-    assert.ok(appContent.includes("<RecommendationApprovalWorkflowView activeFacility={activeFacility} />"));
+    assert.ok(appContent.includes("<RecommendationApprovalWorkflowView"));
   });
 
 });

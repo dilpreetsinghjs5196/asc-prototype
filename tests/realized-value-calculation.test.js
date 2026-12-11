@@ -281,7 +281,7 @@ describe('Phase D6: Realized Value Calculation & Multi-Pillar ROI Engine', () =>
       'App.jsx must set header title for realized_value'
     );
     assert.ok(
-      appJsx.includes('<RealizedValueCalculationView activeFacility={activeFacility} />'),
+      appJsx.includes('<RealizedValueCalculationView'),
       'App.jsx must render RealizedValueCalculationView'
     );
   });

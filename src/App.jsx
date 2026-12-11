@@ -162,6 +162,21 @@ import BackupDisasterRecoveryView from './components/BackupDisasterRecoveryView'
 import ChangeManagementView from './components/ChangeManagementView';
 import CustomerSuccessRoiView from './components/CustomerSuccessRoiView';
 import ErrorBoundary from './components/ErrorBoundary';
+import ModuleOverviewAnalysisView from './components/ModuleOverviewAnalysisView';
+import TermTooltip from './components/TermTooltip';
+import MetricCalculationModal from './components/MetricCalculationModal';
+import GlobalGlossaryTooltipManager from './components/GlobalGlossaryTooltipManager';
+import { isModuleAnalysisEligible } from './services/moduleAnalysis/index.js';
+import { buildLiveCaseLedgerAndMargins } from './services/liveCaseLogAnalyticsService';
+import {
+  buildLiveDashboardInsights,
+  buildExecutiveSummaryMetricPayload,
+  getTabDataTruthBadge,
+  buildFilteredSurgeonsDetails,
+  buildDynamicCptRows,
+  buildDynamicSupplySummary,
+  formatCurrency
+} from './utils/executiveKpiBreakdowns';
 import { rbacService, CANONICAL_ROLES } from './lib/rbacService';
 import Swal from 'sweetalert2';
 import { useInactivityTimeout } from './hooks/useInactivityTimeout';
@@ -236,7 +251,7 @@ import {
   Send,
   Landmark,
   Database,
-  ArrowLeft
+  Calculator
 } from 'lucide-react';
 
 // ==========================================
@@ -254,7 +269,7 @@ const _MOCK_CASE_DIST = [
 const MOCK_SUPPLY_BREAKDOWN = [
   { name: 'Implants', value: 129185, percentage: 39, color: 'var(--color-blue)' },
   { name: 'Medical Supplies', value: 92145, percentage: 28, color: 'var(--color-green)' },
-  { name: 'Pharmaceuticals', value: 49420, percentage: 15, color: 'var(--color-purple)' },
+  { name: 'Pharmaceuticals', value: 49420, percentage: 15, color: '#0284c7' },
   { name: 'Sutures & Disposables', value: 32970, percentage: 10, color: 'var(--color-pink)' },
   { name: 'Other', value: 26985, percentage: 8, color: 'var(--color-red)' }
 ];
@@ -297,13 +312,13 @@ const INITIAL_SURGERIES = [
   { id: 24, date: '2026-02-24', or: 'OR 6', label: 'Block / Unavailable', doctor: 'Maintenance', start: '7:00 AM', end: '5:00 PM', startMin: 420, endMin: 1020, marginType: 'blocked' }
 ];
 
-const WAITLIST_CASES = [
+const _WAITLIST_CASES = [
   { id: 101, code: '29827', desc: 'Knee Scope / Arthroscopy', surgeon: 'Dr. Malinoski Kelly', duration: 60, rev: 12842, supplies: 3400, implants: 1819, labor: 900, room: 900, margin: 5823 },
   { id: 102, code: '27447', desc: 'Total Knee Joint Repair', surgeon: 'Dr. Gardner Paul', duration: 90, rev: 21105, supplies: 4500, implants: 6000, labor: 1350, room: 1350, margin: 7905 },
   { id: 103, code: '63030', desc: 'Carpal Tunnel Release', surgeon: 'Dr. Bonett Andrew', duration: 45, rev: 3420, supplies: 850, implants: 0, labor: 675, room: 675, margin: 1220 }
 ];
 
-const PREFERENCE_CARDS = [
+const _PREFERENCE_CARDS = [
   {
     procedure: 'Knee Arthroscopy (CPT 29827)',
     standardCost: 1200,
@@ -387,6 +402,17 @@ function SurgeonProfilePage({ surgeonName, onBack, activeProfileTab, setActivePr
       </div>
     );
   }
+
+  const activeSurgeonProfiles = Object.values(surgeonsDetails || {}).filter(s => (s?.metrics?.cases || 0) > 0);
+  const facAvgDur = activeSurgeonProfiles.length > 0
+    ? Math.round(activeSurgeonProfiles.reduce((acc, s) => acc + Number(s.metrics?.avgDuration || 0), 0) / activeSurgeonProfiles.length)
+    : (surg.metrics.avgDuration || 0);
+  const facAvgTurn = activeSurgeonProfiles.length > 0
+    ? Math.round(activeSurgeonProfiles.reduce((acc, s) => acc + Number(s.metrics?.avgTurnover || 0), 0) / activeSurgeonProfiles.length)
+    : (surg.metrics.avgTurnover || 0);
+  const facAvgUtil = activeSurgeonProfiles.length > 0
+    ? Number((activeSurgeonProfiles.reduce((acc, s) => acc + Number(s.metrics?.utilization || 0), 0) / activeSurgeonProfiles.length).toFixed(1))
+    : (surg.metrics.utilization || 0);
 
   return (
     <div className="surgeon-profile-page" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
@@ -505,11 +531,11 @@ function SurgeonProfilePage({ surgeonName, onBack, activeProfileTab, setActivePr
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem' }}>
                     <span style={{ color: 'var(--text-secondary)' }}>Avg Procedure Duration</span>
-                    <span style={{ fontWeight: '600' }}>{surg.metrics.avgDuration} mins <span style={{ color: surg.metrics.avgDuration > 64 ? 'var(--color-red)' : 'var(--color-green)', fontSize: '0.75rem' }}>({surg.metrics.avgDuration > 64 ? '+' : ''}{surg.metrics.avgDuration - 64}m vs facility avg 64m)</span></span>
+                    <span style={{ fontWeight: '600' }}>{surg.metrics.avgDuration} mins <span style={{ color: surg.metrics.avgDuration > facAvgDur ? 'var(--color-red)' : 'var(--color-green)', fontSize: '0.75rem' }}>({surg.metrics.avgDuration > facAvgDur ? '+' : ''}{surg.metrics.avgDuration - facAvgDur}m vs facility avg {facAvgDur}m)</span></span>
                   </div>
                   <div style={{ height: '8px', width: '100%', backgroundColor: 'var(--border-color)', borderRadius: '4px', overflow: 'hidden', position: 'relative' }}>
-                    <div style={{ height: '100%', width: `${Math.min(100, (surg.metrics.avgDuration / 120) * 100)}%`, backgroundColor: surg.metrics.avgDuration > 64 ? 'var(--color-orange)' : 'var(--color-green)' }} />
-                    <div style={{ position: 'absolute', left: `${(64 / 120) * 100}%`, top: '0', bottom: '0', width: '2px', backgroundColor: '#fff', opacity: '0.6' }} title="Facility Average" />
+                    <div style={{ height: '100%', width: `${Math.min(100, (surg.metrics.avgDuration / 120) * 100)}%`, backgroundColor: surg.metrics.avgDuration > facAvgDur ? 'var(--color-orange)' : 'var(--color-green)' }} />
+                    <div style={{ position: 'absolute', left: `${Math.min(100, (facAvgDur / 120) * 100)}%`, top: '0', bottom: '0', width: '2px', backgroundColor: '#fff', opacity: '0.6' }} title="Facility Average" />
                   </div>
                 </div>
 
@@ -517,11 +543,11 @@ function SurgeonProfilePage({ surgeonName, onBack, activeProfileTab, setActivePr
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem' }}>
                     <span style={{ color: 'var(--text-secondary)' }}>Avg Room Turnover Time</span>
-                    <span style={{ fontWeight: '600' }}>{surg.metrics.avgTurnover} mins <span style={{ color: surg.metrics.avgTurnover > 24 ? 'var(--color-red)' : 'var(--color-green)', fontSize: '0.75rem' }}>({surg.metrics.avgTurnover > 24 ? '+' : ''}{surg.metrics.avgTurnover - 24}m vs facility avg 24m)</span></span>
+                    <span style={{ fontWeight: '600' }}>{surg.metrics.avgTurnover} mins <span style={{ color: surg.metrics.avgTurnover > facAvgTurn ? 'var(--color-red)' : 'var(--color-green)', fontSize: '0.75rem' }}>({surg.metrics.avgTurnover > facAvgTurn ? '+' : ''}{surg.metrics.avgTurnover - facAvgTurn}m vs facility avg {facAvgTurn}m)</span></span>
                   </div>
                   <div style={{ height: '8px', width: '100%', backgroundColor: 'var(--border-color)', borderRadius: '4px', overflow: 'hidden', position: 'relative' }}>
-                    <div style={{ height: '100%', width: `${Math.min(100, (surg.metrics.avgTurnover / 45) * 100)}%`, backgroundColor: surg.metrics.avgTurnover > 24 ? 'var(--color-red)' : 'var(--color-green)' }} />
-                    <div style={{ position: 'absolute', left: `${(24 / 45) * 100}%`, top: '0', bottom: '0', width: '2px', backgroundColor: '#fff', opacity: '0.6' }} title="Facility Average" />
+                    <div style={{ height: '100%', width: `${Math.min(100, (surg.metrics.avgTurnover / 45) * 100)}%`, backgroundColor: surg.metrics.avgTurnover > facAvgTurn ? 'var(--color-red)' : 'var(--color-green)' }} />
+                    <div style={{ position: 'absolute', left: `${Math.min(100, (facAvgTurn / 45) * 100)}%`, top: '0', bottom: '0', width: '2px', backgroundColor: '#fff', opacity: '0.6' }} title="Facility Average" />
                   </div>
                 </div>
 
@@ -540,7 +566,7 @@ function SurgeonProfilePage({ surgeonName, onBack, activeProfileTab, setActivePr
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem' }}>
                     <span style={{ color: 'var(--text-secondary)' }}>OR Block Utilization Rate</span>
-                    <span style={{ fontWeight: '600' }}>{surg.metrics.utilization}% <span style={{ color: surg.metrics.utilization >= 70 ? 'var(--color-green)' : 'var(--color-orange)', fontSize: '0.75rem' }}>(Facility avg: 62.4%)</span></span>
+                    <span style={{ fontWeight: '600' }}>{surg.metrics.utilization}% <span style={{ color: surg.metrics.utilization >= 70 ? 'var(--color-green)' : 'var(--color-orange)', fontSize: '0.75rem' }}>(Facility avg: {facAvgUtil}%)</span></span>
                   </div>
                   <div style={{ height: '8px', width: '100%', backgroundColor: 'var(--border-color)', borderRadius: '4px', overflow: 'hidden', position: 'relative' }}>
                     <div style={{ height: '100%', width: `${surg.metrics.utilization}%`, backgroundColor: 'var(--color-blue)' }} />
@@ -846,7 +872,7 @@ function SurgeonProfilePage({ surgeonName, onBack, activeProfileTab, setActivePr
 const _MOCK_SPECIALTY_DIST = [
   { name: 'Orthopedics', value: 580, percentage: 38, revenue: 1102450, margin: 468450, color: 'var(--color-blue)' },
   { name: 'Ophthalmology', value: 450, percentage: 29, revenue: 327780, margin: 215630, color: 'var(--color-green)' },
-  { name: 'Spine Surgery', value: 180, percentage: 12, revenue: 531200, margin: 157850, color: 'var(--color-purple)' },
+  { name: 'Spine Surgery', value: 180, percentage: 12, revenue: 531200, margin: 157850, color: '#0d9488' },
   { name: 'General Surgery', value: 240, percentage: 16, revenue: 418300, margin: 142910, color: 'var(--color-orange)' },
   { name: 'Gynecology', value: 84, percentage: 5, revenue: 141020, margin: 85230, color: 'var(--color-pink)' }
 ];
@@ -985,7 +1011,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('dashboard');
   const [dashboardSubTab, setDashboardSubTab] = useState('overview');
   const [timeFilter, setTimeFilter] = useState('All');
-  const [filterDate, setFilterDate] = useState(new Date('2026-02-23T12:00:00'));
+  const [filterDate, setFilterDate] = useState(() => new Date());
   const [surgeries, setSurgeries] = useState(INITIAL_SURGERIES);
   const includeAdvancedCosts = false;
   const [theme, setTheme] = useState(() => localStorage.getItem('asc_theme') || 'light');
@@ -1045,12 +1071,16 @@ export default function App() {
 
   const isDateInFilter = React.useCallback((surgDateStr, fDate, tFilter) => {
     if (tFilter === 'All') return true;
-    if (!surgDateStr || !fDate) return true;
-    // Handle different possible date formats, defaulting to YYYY-MM-DD
-    const [y, m, d] = surgDateStr.includes('-') ? surgDateStr.split('-').map(Number) : [null, null, null];
+    if (!fDate) return true;
+    if (!surgDateStr) return false;
+    const datePart = String(surgDateStr).trim().slice(0, 10);
+    const isoMatch = datePart.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
     let surgDate;
-    if (y && m && d) surgDate = new Date(y, m - 1, d);
-    else surgDate = new Date(surgDateStr + 'T12:00:00');
+    if (isoMatch) {
+      surgDate = new Date(Number(isoMatch[1]), Number(isoMatch[2]) - 1, Number(isoMatch[3]));
+    } else {
+      surgDate = new Date(`${datePart}T12:00:00`);
+    }
 
     if (isNaN(surgDate)) return false;
 
@@ -1150,10 +1180,15 @@ export default function App() {
         turnoverOverrunMins += (turnover - 20);
       }
 
-      if (surg.actual_start_time && surg.start_time && surg.actual_start_time > surg.start_time) {
-        lateStartsMins += 15;
-      } else if (turnoverCount % 3 === 0) {
-        lateStartsMins += 10;
+      const toClockMins = (val) => {
+        if (!val || typeof val !== 'string') return null;
+        const m = val.match(/^(\d{1,2}):(\d{2})/);
+        return m ? (Number(m[1]) * 60 + Number(m[2])) : null;
+      };
+      const schedStartM = toClockMins(surg.start_time);
+      const actStartM = toClockMins(surg.actual_start_time);
+      if (schedStartM !== null && actStartM !== null && actStartM > schedStartM) {
+        lateStartsMins += (actStartM - schedStartM);
       }
 
       if (dur > schedDur) {
@@ -1170,10 +1205,17 @@ export default function App() {
 
     Object.values(byDateAndOR).forEach(orGroups => {
       Object.values(orGroups).forEach(slist => {
-        const activeSurgeries = slist.filter(s => s.status?.toLowerCase() !== 'cancelled');
-        if (activeSurgeries.length > 1) {
-          gapsCount += activeSurgeries.length - 1;
-          totalLeakageMinutes += (activeSurgeries.length - 1) * 35;
+        const activeSurgeries = slist
+          .filter(s => s.status?.toLowerCase() !== 'cancelled')
+          .sort((a, b) => (a.startMin || 0) - (b.startMin || 0));
+        for (let i = 1; i < activeSurgeries.length; i++) {
+          const prevEnd = Number(activeSurgeries[i - 1].startMin || 0) + Number(activeSurgeries[i - 1].actual_duration_minutes || activeSurgeries[i - 1].duration_minutes || 60);
+          const nextStart = Number(activeSurgeries[i].startMin || prevEnd);
+          const gap = Math.max(0, nextStart - prevEnd);
+          if (gap > 0) {
+            gapsCount += 1;
+            totalLeakageMinutes += gap;
+          }
         }
       });
     });
@@ -1331,7 +1373,7 @@ export default function App() {
     const ebitdaPct = netRevenue > 0 ? ((operatingMargin / netRevenue) * 100).toFixed(1) : 0;
 
     // Process Specialty Data
-    const specialtyColors = ['var(--color-blue)', 'var(--color-green)', 'var(--color-purple)', 'var(--color-orange)', 'var(--color-pink)', 'var(--color-red)'];
+    const specialtyColors = ['#2563eb', '#059669', '#0d9488', '#d97706', '#0284c7', '#dc2626'];
     const specialtyDistArray = Object.entries(specialtyAgg).map(([name, data], i) => ({
       name,
       value: data.count,
@@ -1383,8 +1425,8 @@ export default function App() {
     const dynamicSupplyBreakdown = [
       { name: 'Implants', value: Math.round(totalImplants), percentage: totalCalcCost > 0 ? Math.round((totalImplants / totalCalcCost) * 100) : 0, color: 'var(--color-blue)' },
       { name: 'Medical Supplies', value: Math.round(totalSupplies), percentage: totalCalcCost > 0 ? Math.round((totalSupplies / totalCalcCost) * 100) : 0, color: 'var(--color-green)' },
-      { name: 'Pharmaceuticals', value: Math.round(totalMeds), percentage: totalCalcCost > 0 ? Math.round((totalMeds / totalCalcCost) * 100) : 0, color: 'var(--color-purple)' },
-      { name: 'Surgical Trays', value: Math.round(totalTrays), percentage: totalCalcCost > 0 ? Math.round((totalTrays / totalCalcCost) * 100) : 0, color: 'var(--color-pink)' },
+      { name: 'Pharmaceuticals', value: Math.round(totalMeds), percentage: totalCalcCost > 0 ? Math.round((totalMeds / totalCalcCost) * 100) : 0, color: '#0284c7' },
+      { name: 'Surgical Trays', value: Math.round(totalTrays), percentage: totalCalcCost > 0 ? Math.round((totalTrays / totalCalcCost) * 100) : 0, color: '#0d9488' },
       ...(includeAdvancedCosts && totalOverhead > 0 ? [{ name: 'Labor & Room Overhead', value: Math.round(totalOverhead), percentage: totalCalcCost > 0 ? Math.round((totalOverhead / totalCalcCost) * 100) : 0, color: 'var(--color-orange)' }] : [])
     ].filter(item => item.value > 0 || item.name === 'Medical Supplies');
 
@@ -1414,29 +1456,93 @@ export default function App() {
   // Schedule Optimizer Simulation State
   const [showAutoSuggest, setShowAutoSuggest] = useState(false);
   const [showCancellationsOverview, setShowCancellationsOverview] = useState(false);
+  const [overviewAnalysisTab, setOverviewAnalysisTab] = useState(null);
+  const [selectedExecMetric, setSelectedExecMetric] = useState(null);
+
+  const liveDashboardInsights = React.useMemo(
+    () => buildLiveDashboardInsights({
+      filteredSurgeries,
+      executiveOverviewMetrics,
+      timeframe: timeFilter,
+      includeAdvancedCosts
+    }),
+    [filteredSurgeries, executiveOverviewMetrics, timeFilter, includeAdvancedCosts]
+  );
+
+  const selectedExecMetricPayload = React.useMemo(() => {
+    if (!selectedExecMetric) return null;
+    return buildExecutiveSummaryMetricPayload({
+      key: selectedExecMetric.key,
+      facilityRow: selectedExecMetric.facilityRow || null,
+      executiveOverviewMetrics,
+      filteredSurgeries,
+      timeframe: timeFilter,
+      includeAdvancedCosts,
+      liveInsights: liveDashboardInsights
+    });
+  }, [
+    selectedExecMetric,
+    executiveOverviewMetrics,
+    filteredSurgeries,
+    timeFilter,
+    includeAdvancedCosts,
+    liveDashboardInsights
+  ]);
+
+  const handleExecCardKeyDown = (e, key, facilityRow = null) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      setSelectedExecMetric({ key, facilityRow });
+    }
+  };
+
+  useEffect(() => {
+    setOverviewAnalysisTab(null);
+  }, [activeTab, selectedSurgeon, activeFacility?.id]);
+
+  useEffect(() => {
+    const handleNavigateTab = (evt) => {
+      const nextTab = evt?.detail;
+      if (typeof nextTab === 'string' && nextTab.trim()) {
+        setOverviewAnalysisTab(null);
+        setSelectedSurgeon(null);
+        setActiveTab(nextTab);
+      }
+    };
+    const handleExtensionPayload = (evt) => {
+      if (evt.origin !== window.location.origin) return;
+      if (evt.data?.type === 'ASC_SIS_EXTENSION_PAYLOAD' && evt.data?.payload) {
+        setOverviewAnalysisTab(null);
+        setSelectedSurgeon(null);
+        setActiveTab('sis_integration');
+      }
+    };
+    window.addEventListener('asc-navigate-tab', handleNavigateTab);
+    window.addEventListener('message', handleExtensionPayload);
+    return () => {
+      window.removeEventListener('asc-navigate-tab', handleNavigateTab);
+      window.removeEventListener('message', handleExtensionPayload);
+    };
+  }, []);
 
   // Loading and Database States
   const [loading, setLoading] = useState(true);
   const [surgeonsDetails, setSurgeonsDetails] = useState({});
   const [patients, setPatients] = useState(MOCK_PATIENTS);
+  const [cptSearchQuery, setCptSearchQuery] = useState('');
 
-  // CPT Codes List State (for SurgeryScheduler)
+  // Surgeon & CPT List States (live Supabase tables)
   const [cptCodesList, setCptCodesList] = useState([]);
-
-  // Surgeon Management State
   const [surgeonsList, setSurgeonsList] = useState([]);
+  const [operatingRoomsList, setOperatingRoomsList] = useState([]);
+  const [orBlockScheduleList, setOrBlockScheduleList] = useState([]);
+  const [payersList, setPayersList] = useState([]);
+  const [payerContractsList, setPayerContractsList] = useState([]);
+  const [staffList, setStaffList] = useState([]);
+  const [auditLogsList, setAuditLogsList] = useState([]);
 
   const [surgeonTableData, setSurgeonTableData] = useState([]);
-
-  const [cptTableData, setCptTableData] = useState([
-    { code: '27130', desc: 'Total Knee Replacement', time: 120, turn: 25, fee: 22125, med: 18500, labor: 1800, supply: 11000, margin: 9325, pct: 42.1 },
-    { code: '29827', desc: 'Knee Scope / Arthroscopy', time: 60, turn: 15, fee: 12842, med: 10200, labor: 900, supply: 5219, margin: 6723, pct: 52.3 },
-    { code: '27447', desc: 'Cataract Surgery', time: 60, turn: 15, fee: 9105, med: 7800, labor: 900, supply: 3050, margin: 5155, pct: 56.6 },
-    { code: '23430', desc: 'Laparoscopic Cholecystectomy', time: 90, turn: 20, fee: 8732, med: 7100, labor: 1350, supply: 3000, margin: 4382, pct: 50.1 },
-    { code: '29824', desc: 'Shoulder Arthroscopy', time: 90, turn: 20, fee: 11230, med: 9100, labor: 1350, supply: 5200, margin: 4680, pct: 41.6 },
-    { code: '63030', desc: 'Carpal Tunnel Release', time: 45, turn: 15, fee: 3420, med: 2900, labor: 675, supply: 850, margin: 1895, pct: 55.4 },
-    { code: '49505', desc: 'Inguinal Hernia Repair', time: 90, turn: 20, fee: 10200, med: 8200, labor: 1350, supply: 3000, margin: 5850, pct: 57.3 }
-  ]);
+  const [cptTableData, setCptTableData] = useState([]);
 
   const [_surgeonPerf, setSurgeonPerf] = useState([]);
   const [supplyBreakdown] = useState(MOCK_SUPPLY_BREAKDOWN);
@@ -1444,10 +1550,39 @@ export default function App() {
   // ASC Analyst Modal State
   const [showAscAnalyst, setShowAscAnalyst] = useState(false);
 
+  const moduleAnalysisContext = React.useMemo(() => ({
+    activeFacility,
+    surgeries,
+    filteredSurgeries,
+    surgeonsList,
+    dynamicSurgeonTableData: surgeonTableData,
+    patients,
+    cptCodesList,
+    cptTableData,
+    waitlist: (filteredSurgeries || []).filter(s => String(s.status || '').toLowerCase() === 'scheduled'),
+    supplyBreakdown,
+    orPerformanceMetrics,
+    financialMetrics: executiveOverviewMetrics
+  }), [
+    activeFacility,
+    surgeries,
+    filteredSurgeries,
+    surgeonsList,
+    surgeonTableData,
+    patients,
+    cptCodesList,
+    cptTableData,
+    supplyBreakdown,
+    orPerformanceMetrics,
+    executiveOverviewMetrics
+  ]);
+
   // Dynamic real-time calculation for Surgeon Performance tab
   const dynamicSurgeonTableData = React.useMemo(() => {
-    const dataList = filteredSurgeries && filteredSurgeries.length > 0 ? filteredSurgeries : surgeries;
-    if (!dataList || dataList.length === 0) return surgeonTableData;
+    const dataList = timeFilter === 'All'
+      ? (filteredSurgeries && filteredSurgeries.length > 0 ? filteredSurgeries : surgeries)
+      : (filteredSurgeries || []);
+    if (!dataList || dataList.length === 0) return timeFilter === 'All' ? surgeonTableData : [];
 
     let globalCases = 0;
     let globalSupplyCost = 0;
@@ -1461,7 +1596,7 @@ export default function App() {
     const avgSupplyGlobal = globalCases > 0 ? globalSupplyCost / globalCases : 1;
 
     const surgeonMap = {};
-    const colors = ['#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#06b6d4', '#84cc16', '#6366f1'];
+    const colors = ['#2563eb', '#059669', '#d97706', '#0d9488', '#0284c7', '#0891b2', '#65a30d', '#0f766e'];
     let colorIdx = 0;
 
     dataList.forEach(s => {
@@ -1540,8 +1675,18 @@ export default function App() {
       };
     }).sort((a, b) => b.margin - a.margin);
 
-    return result.length > 0 ? result : surgeonTableData;
-  }, [filteredSurgeries, surgeries, includeAdvancedCosts, surgeonTableData, surgeonsList]);
+    return result.length > 0 ? result : (timeFilter === 'All' ? surgeonTableData : []);
+  }, [filteredSurgeries, surgeries, includeAdvancedCosts, surgeonTableData, surgeonsList, timeFilter]);
+
+  const filteredSurgeonsDetails = React.useMemo(
+    () => buildFilteredSurgeonsDetails(surgeonsDetails, filteredSurgeries),
+    [surgeonsDetails, filteredSurgeries]
+  );
+
+  const tabDataTruthBadge = React.useMemo(
+    () => getTabDataTruthBadge(activeTab),
+    [activeTab]
+  );
 
   // Fetch from Supabase on component mount or authentication/facility change
   useEffect(() => {
@@ -1556,11 +1701,28 @@ export default function App() {
         const currentFacId = activeFacility?.id;
         console.log("Loading Supabase tables for active facility:", currentFacId, activeFacility?.name);
 
-        const [loadedSurgeons, loadedSurgeries, loadedPatients, loadedCPTList] = await Promise.all([
+        const [
+          loadedSurgeons,
+          loadedSurgeries,
+          loadedPatients,
+          loadedCPTList,
+          loadedRooms,
+          loadedBlocks,
+          loadedPayers,
+          loadedContracts,
+          loadedStaff,
+          loadedAuditLogs
+        ] = await Promise.all([
           db.getSurgeons(currentFacId),
           db.getSurgeries(currentFacId),
           db.getPatients(currentFacId),
-          db.getCPTCodes(currentFacId)
+          db.getCPTCodes(currentFacId),
+          db.getOperatingRooms ? db.getOperatingRooms(currentFacId).catch(() => []) : Promise.resolve([]),
+          db.getORBlockSchedule ? db.getORBlockSchedule(currentFacId).catch(() => []) : Promise.resolve([]),
+          db.getPayers ? db.getPayers(currentFacId).catch(() => []) : Promise.resolve([]),
+          db.getPayerContracts ? db.getPayerContracts({ facilityId: currentFacId }).catch(() => []) : Promise.resolve([]),
+          db.getStaff ? db.getStaff(currentFacId).catch(() => []) : Promise.resolve([]),
+          db.getAuditLogs ? db.getAuditLogs(currentFacId).catch(() => []) : Promise.resolve([])
         ]);
 
         const isNaples = !currentFacId || currentFacId === '00000000-0000-0000-0000-000000000002';
@@ -1579,8 +1741,26 @@ export default function App() {
           return `Dr. ${last} ${first}`.trim();
         };
 
-        // Store CPT codes in state for SurgeryScheduler
-        setCptCodesList(loadedCPTList);
+        // Store CPT codes and master facility tables (read-only)
+        setCptCodesList(loadedCPTList || []);
+        setOperatingRoomsList(loadedRooms || []);
+        setOrBlockScheduleList(loadedBlocks || []);
+        setPayersList(loadedPayers || []);
+        setPayerContractsList(loadedContracts || []);
+        setStaffList(loadedStaff || []);
+        setAuditLogsList(loadedAuditLogs || []);
+        setCptTableData((loadedCPTList || []).map(c => ({
+          code: c.code,
+          desc: c.description || c.code,
+          time: Number(c.avg_duration || 60),
+          turn: 20,
+          fee: Number(c.reimbursement || 0),
+          med: Number(c.reimbursement || 0),
+          labor: 0,
+          supply: Number(c.cost || 0),
+          margin: Number(c.reimbursement || 0) - Number(c.cost || 0),
+          pct: Number(c.reimbursement || 0) > 0 ? Number((((Number(c.reimbursement || 0) - Number(c.cost || 0)) / Number(c.reimbursement || 0)) * 100).toFixed(1)) : 0
+        })));
 
         // 1. Process surgeries list
         const mappedSurgeries = loadedSurgeries.map(surg => {
@@ -1668,6 +1848,8 @@ export default function App() {
             or_room: surg.or_room,
             status: surg.status || 'scheduled',
             cancellation_reason: surg.cancellation_reason,
+            cancelled_at: surg.cancelled_at || null,
+            primary_payer_id: surg.primary_payer_id || null,
             notes: surg.notes,
             patients: surg.patients
           };
@@ -1678,7 +1860,7 @@ export default function App() {
 
         // 2. Process surgeons details
         const surgeonsDetailsObj = {};
-        const surgeonColors = ['#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#6366f1', '#14b8a6', '#f43f5e'];
+        const surgeonColors = ['#2563eb', '#059669', '#d97706', '#0d9488', '#0284c7', '#0891b2', '#14b8a6', '#e11d48'];
 
         (loadedSurgeons || []).forEach((s, idx) => {
           const fullName = formatDoctorName(s);
@@ -3584,18 +3766,18 @@ export default function App() {
                   {activeTab === 'import_test_cases' && 'Import Test Cases & Ingestion QA'}
                   {activeTab === 'ai_test_cases' && 'AI Test Cases & Safety QA'}
                   {activeTab === 'scheduling_optimizer_tests' && 'Scheduling Optimizer Tests & CP-SAT QA'}
-              {activeTab === 'performance_test_plan' && 'Performance Test Plan & Scalability QA'}
-              {activeTab === 'uat_plan' && 'UAT Plan & Multi-Persona Go-Live Sign-Off'}
-              {activeTab === 'security_test_plan' && 'Security Test Plan, Pentest & Remediation SLA'}
-              {activeTab === 'release_checklist' && 'Production Release Checklist & Go-Live Gate'}
-              {activeTab === 'customer_onboarding' && 'Customer Onboarding Workflow & Milestones'}
-              {activeTab === 'facility_configuration' && 'Facility Configuration & Financial Assumptions'}
-              {activeTab === 'data_migration_checklist' && 'Data Migration & Reconciliation Checklist'}
-              {activeTab === 'user_and_role_setup' && 'User Invitation, Role Assignment & Access Review'}
-              {activeTab === 'support_incident_process' && 'Support Triage, Escalation & Incident Process'}
-              {activeTab === 'backup_disaster_recovery' && 'Backup, Recovery, RPO/RTO & DR Testing'}
-              {activeTab === 'change_management' && 'Change Control, Communication, Training & Release Notes'}
-              {activeTab === 'customer_success_roi' && 'Customer Value Validation, Adoption & ROI Tracking'}
+                  {activeTab === 'performance_test_plan' && 'Performance Test Plan & Scalability QA'}
+                  {activeTab === 'uat_plan' && 'UAT Plan & Multi-Persona Go-Live Sign-Off'}
+                  {activeTab === 'security_test_plan' && 'Security Test Plan, Pentest & Remediation SLA'}
+                  {activeTab === 'release_checklist' && 'Production Release Checklist & Go-Live Gate'}
+                  {activeTab === 'customer_onboarding' && 'Customer Onboarding Workflow & Milestones'}
+                  {activeTab === 'facility_configuration' && 'Facility Configuration & Financial Assumptions'}
+                  {activeTab === 'data_migration_checklist' && 'Data Migration & Reconciliation Checklist'}
+                  {activeTab === 'user_and_role_setup' && 'User Invitation, Role Assignment & Access Review'}
+                  {activeTab === 'support_incident_process' && 'Support Triage, Escalation & Incident Process'}
+                  {activeTab === 'backup_disaster_recovery' && 'Backup, Recovery, RPO/RTO & DR Testing'}
+                  {activeTab === 'change_management' && 'Change Control, Communication, Training & Release Notes'}
+                  {activeTab === 'customer_success_roi' && 'Customer Value Validation, Adoption & ROI Tracking'}
                   {activeTab === 'claims_model' && 'Claims Management & RCM Lifecycle'}
                   {activeTab === 'edi_837_ingestion' && '837 Ingestion & Case Matching Engine'}
                   {activeTab === 'edi_835_remittance' && '835 Remittance Advice & Electronic Posting Engine'}
@@ -3742,18 +3924,18 @@ export default function App() {
                   {activeTab === 'import_test_cases' && 'CSV/Excel schema validation, MRN/name entity matching, SHA-256 batch idempotency, error quarantine & atomic rollback'}
                   {activeTab === 'ai_test_cases' && 'Numeric grounding, RBAC & tenancy permissions, tool contracts, prompt-injection defense & evidence citations'}
                   {activeTab === 'scheduling_optimizer_tests' && 'OR room disjointness, surgeon no-overlap, turnover buffers, overtime horizon limits & NOI objective uplift'}
-              {activeTab === 'performance_test_plan' && 'Load, p95/p99 latency SLAs, throughput, data-volume scaling, solver latency & soak memory stability'}
-              {activeTab === 'uat_plan' && 'End-to-end UAT across Admin, Scheduler, Billing, Coder, Finance, Clinical & Surgeon personas'}
-              {activeTab === 'security_test_plan' && 'SAST secret scanning, DAST OWASP probes, dependency CVE audits, pentest & remediation SLA'}
-              {activeTab === 'release_checklist' && 'Build/lint/tests, migrations/RLS, Phase 18 sign-offs, rollback drill & production go-live gate'}
-              {activeTab === 'customer_onboarding' && '30-day ASC go-live playbook: BAA, connectors, master data, parallel run & CSM handoff'}
-              {activeTab === 'facility_configuration' && 'Facility identity, financial assumptions, OR master, users/RBAC, payers & vendors'}
-              {activeTab === 'data_migration_checklist' && 'Row-count parity, 837/835 & A/R financial tie-out (<= $0.01), FK integrity & cutover'}
-              {activeTab === 'user_and_role_setup' && 'Least-privilege RBAC provisioning, Segregation of Duties (SoD), MFA & access review'}
-              {activeTab === 'support_incident_process' && 'SEV1-SEV4 triage SLAs, L1->L3 on-call escalation, containment & postmortem RCA'}
-              {activeTab === 'backup_disaster_recovery' && 'Encrypted PITR backups, cross-region replication, RPO/RTO SLAs & quarterly DR drills'}
-              {activeTab === 'change_management' && 'CAB risk classification, 48h stakeholder notice, role-based training >= 95% & release notes'}
-              {activeTab === 'customer_success_roi' && 'Realized financial value attribution, seat adoption >= 80%, ROI multiple & QBR health'}
+                  {activeTab === 'performance_test_plan' && 'Load, p95/p99 latency SLAs, throughput, data-volume scaling, solver latency & soak memory stability'}
+                  {activeTab === 'uat_plan' && 'End-to-end UAT across Admin, Scheduler, Billing, Coder, Finance, Clinical & Surgeon personas'}
+                  {activeTab === 'security_test_plan' && 'SAST secret scanning, DAST OWASP probes, dependency CVE audits, pentest & remediation SLA'}
+                  {activeTab === 'release_checklist' && 'Build/lint/tests, migrations/RLS, Phase 18 sign-offs, rollback drill & production go-live gate'}
+                  {activeTab === 'customer_onboarding' && '30-day ASC go-live playbook: BAA, connectors, master data, parallel run & CSM handoff'}
+                  {activeTab === 'facility_configuration' && 'Facility identity, financial assumptions, OR master, users/RBAC, payers & vendors'}
+                  {activeTab === 'data_migration_checklist' && 'Row-count parity, 837/835 & A/R financial tie-out (<= $0.01), FK integrity & cutover'}
+                  {activeTab === 'user_and_role_setup' && 'Least-privilege RBAC provisioning, Segregation of Duties (SoD), MFA & access review'}
+                  {activeTab === 'support_incident_process' && 'SEV1-SEV4 triage SLAs, L1->L3 on-call escalation, containment & postmortem RCA'}
+                  {activeTab === 'backup_disaster_recovery' && 'Encrypted PITR backups, cross-region replication, RPO/RTO SLAs & quarterly DR drills'}
+                  {activeTab === 'change_management' && 'CAB risk classification, 48h stakeholder notice, role-based training >= 95% & release notes'}
+                  {activeTab === 'customer_success_roi' && 'Realized financial value attribution, seat adoption >= 80%, ROI multiple & QBR health'}
                   {activeTab === 'claims_model' && 'UB-04 Institutional & CMS-1500 Adjudication, Clearinghouse Provenance & AR Ledger'}
                   {activeTab === 'edi_837_ingestion' && 'ANSI ASC X12 837I/P Clearinghouse Ingestion, WEDI SNIP 1–4 Validation & Case Linking'}
                   {activeTab === 'edi_835_remittance' && 'ANSI ASC X12 835 ERA Ingestion, CLP Adjudication, CARC Balancing & Auto-Post'}
@@ -3809,6 +3991,27 @@ export default function App() {
                 </>
               )}
             </span>
+            {!selectedSurgeon && (
+              <span
+                title={tabDataTruthBadge.title}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  marginLeft: '10px',
+                  padding: '2px 8px',
+                  borderRadius: '999px',
+                  fontSize: '0.68rem',
+                  fontWeight: 700,
+                  background: tabDataTruthBadge.bg,
+                  color: tabDataTruthBadge.color,
+                  border: `1px solid ${tabDataTruthBadge.border}`,
+                  verticalAlign: 'middle'
+                }}
+              >
+                {tabDataTruthBadge.label}
+              </span>
+            )}
           </div>
 
           <div className="header-actions" style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
@@ -3897,8 +4100,33 @@ export default function App() {
               )}
             </div>
 
+            {!selectedSurgeon && isModuleAnalysisEligible(activeTab) && (
+              <button
+                type="button"
+                className="btn-header"
+                onClick={() => setOverviewAnalysisTab((prev) => (prev === activeTab ? null : activeTab))}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  fontWeight: '700',
+                  padding: '7px 14px',
+                  borderRadius: '8px',
+                  border: overviewAnalysisTab === activeTab ? '1px solid #0f766e' : '1px solid rgba(13, 148, 136, 0.35)',
+                  backgroundColor: overviewAnalysisTab === activeTab ? '#0d9488' : 'rgba(13, 148, 136, 0.1)',
+                  color: overviewAnalysisTab === activeTab ? '#ffffff' : '#0f766e',
+                  cursor: 'pointer',
+                  fontSize: '0.82rem',
+                  flexShrink: 0
+                }}
+                title="Open in-depth Overview, Diagnostics & AI Recommendations for this module"
+              >
+                <Sparkles size={14} />
+                <span>{overviewAnalysisTab === activeTab ? 'Close AI Analysis' : 'Overview & AI Analysis'}</span>
+              </button>
+            )}
 
-            {!['settings', 'profile', 'business_analysis', 'instruction', 'ai_agent', 'ai_ops_analyst', 'ai_analyst', 'ai_tool_gateway', 'ai_permissions', 'ai_tool_definitions', 'ai_evidence_citations', 'ai_hallucination_rules', 'ai_human_approval', 'ai_voice_architecture', 'ai_benchmark_evaluation', 'next_best_financial_action', 'recommendation_priority_model', 'recommendation_evidence', 'recommendation_approvals', 'decision_ledger', 'recommendation_outcomes', 'realized_value', 'management_pnl', 'budget_variance', 'rolling_forecast', 'cash_forecast', 'break_even', 'scenario_modeling', 'board_reporting', 'roi_value_report', 'integration_framework', 'import_validation', 'excel_csv_import', 'sis_integration', 'hst_integration', 'clearinghouse_integration', 'accounting_integration', 'payroll_integration', 'inventory_integration', 'vendor_invoice_import', 'data_quality_framework', 'case_completeness_score', 'dq_financial_completeness', 'import_exception_queue', 'duplicate_matching_rules', 'source_provenance', 'reporting_architecture', 'daily_admin_brief', 'weekly_revenue_leakage_report', 'monthly_cfo_report', 'surgeon_scorecard_report', 'payer_scorecard_report', 'cpt_economics_report', 'or_block_report', 'denial_ar_report', 'board_package_report', 'master_qa_plan', 'golden_dataset', 'financial_test_cases', 'payer_contract_test_cases', 'rls_tenant_isolation', 'rcm_test_cases', 'import_test_cases', 'ai_test_cases', 'scheduling_optimizer_tests', 'performance_test_plan', 'uat_plan', 'security_test_plan', 'release_checklist', 'customer_onboarding', 'facility_configuration', 'data_migration_checklist', 'user_and_role_setup', 'support_incident_process', 'backup_disaster_recovery', 'change_management', 'customer_success_roi', 'or_block_schedule', 'cancellations', 'or_model', 'room_staffing', 'block_schedule', 'block_releases', 'or_utilization', 'block_utilization', 'booking_accuracy', 'turnover_metrics', 'duration_prediction', 'recoverable_capacity', 'next_best_case', 'cp_sat_optimizer', 'surgeon_intelligence', 'surgeon_financial_scorecard', 'surgeon_implant_variance', 'ot_cost_manage', 'cpt_manage', 'medicare_rates', 'payer_master', 'payer', 'payer_intelligence', 'payer_contract_performance', 'cpt_intelligence', 'cpt_economics', 'cpt_denial_payment', 'vendor_cost_comparison', 'surgeons_manage', 'staff_manage', 'patients', 'scheduler', 'facility_management', 'user_management', 'role_management', 'audit_logs'].includes(activeTab) && (
+            {!['settings', 'profile', 'instruction', 'ai_permissions', 'ai_human_approval', 'ai_voice_architecture', 'ai_benchmark_evaluation', 'integration_framework', 'excel_csv_import', 'hst_integration', 'clearinghouse_integration', 'accounting_integration', 'vendor_invoice_import', 'master_qa_plan', 'golden_dataset', 'financial_test_cases', 'payer_contract_test_cases', 'rls_tenant_isolation', 'rcm_test_cases', 'import_test_cases', 'ai_test_cases', 'scheduling_optimizer_tests', 'performance_test_plan', 'uat_plan', 'security_test_plan', 'release_checklist', 'customer_onboarding', 'facility_configuration', 'data_migration_checklist', 'user_and_role_setup', 'support_incident_process', 'backup_disaster_recovery', 'change_management', 'customer_success_roi', 'or_block_schedule', 'or_model', 'room_staffing', 'block_schedule', 'ot_cost_manage', 'cpt_manage', 'medicare_rates', 'surgeons_manage', 'staff_manage', 'patients', 'facility_management', 'user_management', 'role_management', 'audit_logs'].includes(activeTab) && (
               <>
 
                 {/* Toggle Group */}
@@ -4039,7 +4267,17 @@ export default function App() {
               onBack={() => setSelectedSurgeon(null)}
               activeProfileTab={profileTab}
               setActiveProfileTab={setProfileTab}
-              surgeonsDetails={surgeonsDetails}
+              surgeonsDetails={filteredSurgeonsDetails}
+            />
+          ) : overviewAnalysisTab === activeTab && isModuleAnalysisEligible(activeTab) ? (
+            <ModuleOverviewAnalysisView
+              tabId={activeTab}
+              appContext={moduleAnalysisContext}
+              onBack={() => setOverviewAnalysisTab(null)}
+              onNavigate={(nextTab) => {
+                setOverviewAnalysisTab(null);
+                setActiveTab(nextTab);
+              }}
             />
           ) : (
             <>
@@ -4055,7 +4293,7 @@ export default function App() {
               )}
 
               {activeTab === 'caselog_scheduling' && (
-                <CaseLogScheduler surgeonsList={surgeonsList} />
+                <CaseLogScheduler surgeonsList={surgeonsList} surgeries={filteredSurgeries} />
               )}
 
               {/* ==========================================
@@ -4073,6 +4311,8 @@ export default function App() {
                   <CommandCenter
                     surgeries={surgeries}
                     patients={patients}
+                    operatingRooms={operatingRoomsList}
+                    orBlockSchedule={orBlockScheduleList}
                     activeSubTab={dashboardSubTab}
                     onSubTabChange={setDashboardSubTab}
                     onTabChange={setActiveTab}
@@ -4083,159 +4323,179 @@ export default function App() {
 
                   {/* Lower Section: Supply cost breakdown, AI suggestions and Cancellation Insights */}
                   {dashboardSubTab === 'overview' && (
-                  <div className="three-column-row">
+                    <div className="three-column-row">
 
-                    {/* Supply Cost Breakdown */}
-                    <div className="dashboard-card">
-                      <div className="card-header">
-                        <h3 className="card-title">Supply Cost Analysis (MTD)</h3>
-                      </div>
-
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.4fr', gap: '8px', height: '200px', alignItems: 'center' }}>
-                        <div style={{ position: 'relative', width: '100%', height: '130px' }}>
-                          <ResponsiveContainer width="100%" height="100%">
-                            <PieChart>
-                              <Pie
-                                data={executiveOverviewMetrics.dynamicSupplyBreakdown || supplyBreakdown}
-                                cx="50%"
-                                cy="50%"
-                                innerRadius={40}
-                                outerRadius={55}
-                                paddingAngle={2}
-                                dataKey="value"
-                              >
-                                {(executiveOverviewMetrics.dynamicSupplyBreakdown || supplyBreakdown).map((entry, index) => (
-                                  <Cell key={`cell-${index}`} fill={entry.color} />
-                                ))}
-                              </Pie>
-                            </PieChart>
-                          </ResponsiveContainer>
-                          <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', textAlign: 'center' }}>
-                            <div style={{ fontSize: '0.85rem', fontWeight: '700', color: 'var(--text-primary)' }}>
-                              {executiveOverviewMetrics.totalDirectCost > 1000 ? '$' + (executiveOverviewMetrics.totalDirectCost / 1000).toFixed(1) + 'k' : '$' + executiveOverviewMetrics.totalDirectCost.toLocaleString()}
-                            </div>
-                            <div style={{ fontSize: '0.55rem', color: 'var(--text-secondary)' }}>Total Cost</div>
-                          </div>
+                      {/* Supply Cost Breakdown */}
+                      <div
+                        className="dashboard-card dashboard-card-clickable"
+                        role="button"
+                        tabIndex={0}
+                        aria-label="Inspect Supply Cost Analysis calculation"
+                        onClick={() => setSelectedExecMetric({ key: 'supply_cost_mtd' })}
+                        onKeyDown={(e) => handleExecCardKeyDown(e, 'supply_cost_mtd')}
+                      >
+                        <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <h3 className="card-title"><TermTooltip term="Case Cost Ratio" align="left">Supply Cost Analysis ({timeFilter})</TermTooltip></h3>
+                          <span className="kpi-click-hint" style={{ marginTop: 0 }}><Calculator size={11} /> Breakdown</span>
                         </div>
 
-                        <div className="donut-legend-container">
-                          {(executiveOverviewMetrics.dynamicSupplyBreakdown || supplyBreakdown).map((item, idx) => (
-                            <div className="donut-legend-item" key={idx}>
-                              <div className="donut-legend-label">
-                                <div className="donut-legend-color" style={{ backgroundColor: item.color }} />
-                                <span style={{ fontSize: '0.65rem' }}>{item.name}</span>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.4fr', gap: '8px', height: '200px', alignItems: 'center' }}>
+                          <div style={{ position: 'relative', width: '100%', height: '130px' }}>
+                            <ResponsiveContainer width="100%" height="100%">
+                              <PieChart>
+                                <Pie
+                                  data={executiveOverviewMetrics.dynamicSupplyBreakdown || supplyBreakdown}
+                                  cx="50%"
+                                  cy="50%"
+                                  innerRadius={40}
+                                  outerRadius={55}
+                                  paddingAngle={2}
+                                  dataKey="value"
+                                >
+                                  {(executiveOverviewMetrics.dynamicSupplyBreakdown || supplyBreakdown).map((entry, index) => (
+                                    <Cell key={`cell-${index}`} fill={entry.color} />
+                                  ))}
+                                </Pie>
+                              </PieChart>
+                            </ResponsiveContainer>
+                            <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', textAlign: 'center' }}>
+                              <div style={{ fontSize: '0.85rem', fontWeight: '700', color: 'var(--text-primary)' }}>
+                                {executiveOverviewMetrics.totalDirectCost > 1000 ? '$' + (executiveOverviewMetrics.totalDirectCost / 1000).toFixed(1) + 'k' : '$' + executiveOverviewMetrics.totalDirectCost.toLocaleString()}
                               </div>
-                              <div className="donut-legend-value">
-                                <span className="donut-legend-pct">{item.percentage}%</span>
+                              <div style={{ fontSize: '0.55rem', color: 'var(--text-secondary)' }}>Total Cost</div>
+                            </div>
+                          </div>
+
+                          <div className="donut-legend-container">
+                            {(executiveOverviewMetrics.dynamicSupplyBreakdown || supplyBreakdown).map((item, idx) => (
+                              <div className="donut-legend-item" key={idx}>
+                                <div className="donut-legend-label">
+                                  <div className="donut-legend-color" style={{ backgroundColor: item.color }} />
+                                  <span style={{ fontSize: '0.65rem' }}>{item.name}</span>
+                                </div>
+                                <div className="donut-legend-value">
+                                  <span className="donut-legend-pct">{item.percentage}%</span>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                        <a
+                          className="card-link"
+                          href="#"
+                          style={{ fontSize: '0.8rem', marginTop: '4px' }}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            setActiveTab('supply');
+                          }}
+                        >
+                          View Supply Chain Analytics →
+                        </a>
+                      </div>
+
+                      {/* AI Recommendations (Live) */}
+                      <div
+                        className="dashboard-card dashboard-card-clickable"
+                        role="button"
+                        tabIndex={0}
+                        aria-label="Inspect live AI Recommendations calculation"
+                        onClick={() => setSelectedExecMetric({ key: 'ai_recommendations' })}
+                        onKeyDown={(e) => handleExecCardKeyDown(e, 'ai_recommendations')}
+                      >
+                        <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <h3 className="card-title"><Sparkles size={14} className="text-blue" /> AI Recommendations</h3>
+                          <span className="ai-badge">{liveDashboardInsights.recommendations.length} Live</span>
+                        </div>
+
+                        <div className="ai-recommendations-list" style={{ display: 'flex', flexDirection: 'column', gap: '2px', height: '180px', overflowY: 'auto' }}>
+                          {liveDashboardInsights.recommendations.map((rec) => (
+                            <div key={rec.id} className="ai-recommendation-item">
+                              <span className="ai-rec-icon">{rec.icon}</span>
+                              <div className="ai-rec-details">
+                                <div className="ai-rec-header">
+                                  {rec.title}
+                                  <span className={`ai-rec-impact ${rec.impactTone}`}>{rec.impact}</span>
+                                </div>
+                                <span className="ai-rec-desc">{rec.description}</span>
+                                <span className="ai-rec-est">Est. Impact: {rec.estImpact}</span>
                               </div>
                             </div>
                           ))}
                         </div>
+                        <a
+                          className="card-link"
+                          href="#"
+                          style={{ fontSize: '0.8rem', marginTop: '4px' }}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            setActiveTab('ai_ops_analyst');
+                          }}
+                        >
+                          View All Recommendations →
+                        </a>
                       </div>
-                      <a className="card-link" href="#" style={{ fontSize: '0.8rem', marginTop: '4px' }} onClick={(e) => { e.preventDefault(); setActiveTab('supply'); }}>View Supply Chain Analytics →</a>
-                    </div>
 
-                    {/* AI Recommendations */}
-                    <div className="dashboard-card">
-                      <div className="card-header">
-                        <h3 className="card-title"><Sparkles size={14} className="text-blue" /> AI Recommendations</h3>
-                        <span className="ai-badge">3 New</span>
-                      </div>
+                      {/* Cancellation Recovery Insights (Live) */}
+                      <div
+                        className="dashboard-card dashboard-card-clickable"
+                        role="button"
+                        tabIndex={0}
+                        aria-label="Inspect Cancellation Impact Analysis calculation"
+                        onClick={() => setSelectedExecMetric({ key: 'cancellation_impact' })}
+                        onKeyDown={(e) => handleExecCardKeyDown(e, 'cancellation_impact')}
+                      >
+                        <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <h3 className="card-title"><TermTooltip term="Cancellation Rate" align="right">Cancellation Impact ({timeFilter})</TermTooltip></h3>
+                          <span className="kpi-click-hint" style={{ marginTop: 0 }}><Calculator size={11} /> Breakdown</span>
+                        </div>
 
-                      <div className="ai-recommendations-list" style={{ display: 'flex', flexDirection: 'column', gap: '2px', height: '180px', overflowY: 'auto' }}>
-                        <div className="ai-recommendation-item">
-                          <span className="ai-rec-icon">⚡</span>
-                          <div className="ai-rec-details">
-                            <div className="ai-rec-header">
-                              Optimize Block Utilization
-                              <span className="ai-rec-impact high">High Impact</span>
+                        <div className="cancel-recovery-header">
+                          <div className="cancel-stat-box">
+                            <span className="cancel-stat-num">{liveDashboardInsights.cancelledCount}</span>
+                            <span className="cancel-stat-label">Cancelled Cases ({timeFilter})</span>
+                            <span className="cancel-stat-comparison">Out of {filteredSurgeries.length} filtered cases</span>
+                          </div>
+                          <div className="cancel-stat-box">
+                            <span className="cancel-stat-num" style={{ color: 'var(--color-green)' }}>{formatCurrency(liveDashboardInsights.totalCancelledRevenue)}</span>
+                            <span className="cancel-stat-label">Revenue Impact</span>
+                            <span className="cancel-stat-comparison">
+                              {filteredSurgeries.length > 0
+                                ? `${((liveDashboardInsights.cancelledCount / filteredSurgeries.length) * 100).toFixed(1)}% cancel rate`
+                                : '0.0% cancel rate'}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                          {liveDashboardInsights.cancellationRows.map((row) => (
+                            <div key={row.name} className="cancel-progress-row">
+                              <div className="cancel-progress-labels">
+                                <span className="cancel-progress-name">{row.name} ({row.pct}%)</span>
+                                <span className="cancel-progress-val">{formatCurrency(row.revenue)}</span>
+                              </div>
+                              <div className="cancel-progress-bar-container">
+                                <div className="cancel-progress-bar-fill" style={{ width: `${Math.min(100, row.pct)}%` }} />
+                              </div>
                             </div>
-                            <span className="ai-rec-desc">3 OR blocks show &lt; 50% utilization. Potential to add 12-15 cases.</span>
-                            <span className="ai-rec-est">Est. Impact: $18,400 monthly</span>
-                          </div>
+                          ))}
                         </div>
-
-                        <div className="ai-recommendation-item">
-                          <span className="ai-rec-icon">💲</span>
-                          <div className="ai-rec-details">
-                            <div className="ai-rec-header">
-                              Review Supply Costs
-                              <span className="ai-rec-impact med">Medium Impact</span>
-                            </div>
-                            <span className="ai-rec-desc">Implant costs up 12% vs prior month for similar cases.</span>
-                            <span className="ai-rec-est">Est. Impact: $8,200 monthly</span>
-                          </div>
-                        </div>
-
-                        <div className="ai-recommendation-item">
-                          <span className="ai-rec-icon">⏳</span>
-                          <div className="ai-rec-details">
-                            <div className="ai-rec-header">
-                              Reduce Turnover Time
-                              <span className="ai-rec-impact med">Medium Impact</span>
-                            </div>
-                            <span className="ai-rec-desc">3 ORs have turnover &gt; 30 mins. Best practice: 20-25 mins.</span>
-                            <span className="ai-rec-est">Est. Impact: $14,600 monthly</span>
-                          </div>
-                        </div>
+                        <a
+                          className="card-link"
+                          href="#"
+                          style={{ fontSize: '0.8rem', marginTop: '6px' }}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            setActiveTab('cancellations');
+                          }}
+                        >
+                          View Cancellation Analytics →
+                        </a>
                       </div>
-                      <a className="card-link" href="#" style={{ fontSize: '0.8rem', marginTop: '4px' }} onClick={(e) => { e.preventDefault(); setActiveTab('ai'); }}>View All Recommendations →</a>
+
                     </div>
-
-                    {/* Cancellation Recovery Insights */}
-                    <div className="dashboard-card">
-                      <div className="card-header">
-                        <h3 className="card-title">Cancellation Impact Analysis</h3>
-                      </div>
-
-                      <div className="cancel-recovery-header">
-                        <div className="cancel-stat-box">
-                          <span className="cancel-stat-num">12</span>
-                          <span className="cancel-stat-label">Cancelled Cases (MTD)</span>
-                          <span className="cancel-stat-comparison">vs Prior MTD 8</span>
-                        </div>
-                        <div className="cancel-stat-box">
-                          <span className="cancel-stat-num" style={{ color: 'var(--color-green)' }}>$24,850</span>
-                          <span className="cancel-stat-label">Revenue Impact</span>
-                          <span className="cancel-stat-comparison">vs Prior MTD $16,200</span>
-                        </div>
-                      </div>
-
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                        <div className="cancel-progress-row">
-                          <div className="cancel-progress-labels">
-                            <span className="cancel-progress-name">Patient Decision (42%)</span>
-                            <span className="cancel-progress-val">$10,450</span>
-                          </div>
-                          <div className="cancel-progress-bar-container">
-                            <div className="cancel-progress-bar-fill" style={{ width: '42%' }} />
-                          </div>
-                        </div>
-
-                        <div className="cancel-progress-row">
-                          <div className="cancel-progress-labels">
-                            <span className="cancel-progress-name">Insurance Issues (25%)</span>
-                            <span className="cancel-progress-val">$6,200</span>
-                          </div>
-                          <div className="cancel-progress-bar-container">
-                            <div className="cancel-progress-bar-fill" style={{ width: '25%' }} />
-                          </div>
-                        </div>
-
-                        <div className="cancel-progress-row">
-                          <div className="cancel-progress-labels">
-                            <span className="cancel-progress-name">Medical Clearance (17%)</span>
-                            <span className="cancel-progress-val">$4,100</span>
-                          </div>
-                          <div className="cancel-progress-bar-container">
-                            <div className="cancel-progress-bar-fill" style={{ width: '17%' }} />
-                          </div>
-                        </div>
-                      </div>
-                      <a className="card-link" href="#" style={{ fontSize: '0.8rem', marginTop: '6px' }} onClick={(e) => { e.preventDefault(); setActiveTab('cancellations'); }}>View Cancellation Analytics →</a>
-                    </div>
-
-                  </div>
                   )}
 
                   {/* Bottom Table: Profitability Summary */}
@@ -4306,15 +4566,23 @@ export default function App() {
 
                   {/* 3 KPI Cards Row */}
                   <div className="kpi-row" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
-                    <div className="kpi-card">
+                    <div
+                      className="kpi-card kpi-card-clickable"
+                      role="button"
+                      tabIndex={0}
+                      aria-label="Inspect Net Revenue calculation"
+                      onClick={() => setSelectedExecMetric({ key: 'net_revenue' })}
+                      onKeyDown={(e) => handleExecCardKeyDown(e, 'net_revenue')}
+                    >
                       <div className="kpi-card-header">
-                        <span className="kpi-label">Net Revenue</span>
+                        <span className="kpi-label"><TermTooltip term="Net Revenue" align="left">Net Revenue</TermTooltip></span>
                         <div className="kpi-icon-container blue"><DollarSign size={12} /></div>
                       </div>
                       <span className="kpi-value">{executiveOverviewMetrics.netRevenue.toLocaleString('en-US', { style: 'currency', currency: 'USD' })}</span>
                       <div className="kpi-trend positive">
                         Real-time <span className="kpi-trend-change">{executiveOverviewMetrics.totalCases} cases logged</span>
                       </div>
+                      <span className="kpi-click-hint"><Calculator size={11} /> Click to see calculation</span>
                       <div className="sparkline-container">
                         <svg viewBox="0 0 100 30" width="100%" height="100%" preserveAspectRatio="none">
                           <path d="M0,28 L30,22 L60,14 L100,5" fill="none" stroke="var(--color-green)" strokeWidth="2" />
@@ -4322,15 +4590,23 @@ export default function App() {
                       </div>
                     </div>
 
-                    <div className="kpi-card">
+                    <div
+                      className="kpi-card kpi-card-clickable"
+                      role="button"
+                      tabIndex={0}
+                      aria-label="Inspect Operating Margin calculation"
+                      onClick={() => setSelectedExecMetric({ key: 'operating_margin' })}
+                      onKeyDown={(e) => handleExecCardKeyDown(e, 'operating_margin')}
+                    >
                       <div className="kpi-card-header">
-                        <span className="kpi-label">Operating Margin</span>
+                        <span className="kpi-label"><TermTooltip term="Operating Margin">Operating Margin</TermTooltip></span>
                         <div className="kpi-icon-container green"><TrendingUp size={12} /></div>
                       </div>
                       <span className="kpi-value">{executiveOverviewMetrics.operatingMargin.toLocaleString('en-US', { style: 'currency', currency: 'USD' })}</span>
                       <div className="kpi-trend positive">
                         Margin Ratio <span className="kpi-trend-change">{(executiveOverviewMetrics.ebitdaPct)}%</span>
                       </div>
+                      <span className="kpi-click-hint"><Calculator size={11} /> Click to see calculation</span>
                       <div className="sparkline-container">
                         <svg viewBox="0 0 100 30" width="100%" height="100%" preserveAspectRatio="none">
                           <path d="M0,25 Q30,12 60,18 T100,8" fill="none" stroke="var(--color-green)" strokeWidth="2" />
@@ -4338,15 +4614,23 @@ export default function App() {
                       </div>
                     </div>
 
-                    <div className="kpi-card">
+                    <div
+                      className="kpi-card kpi-card-clickable"
+                      role="button"
+                      tabIndex={0}
+                      aria-label="Inspect Avg Contribution per Case calculation"
+                      onClick={() => setSelectedExecMetric({ key: 'avg_contribution' })}
+                      onKeyDown={(e) => handleExecCardKeyDown(e, 'avg_contribution')}
+                    >
                       <div className="kpi-card-header">
-                        <span className="kpi-label">Avg Contribution / Case</span>
+                        <span className="kpi-label"><TermTooltip term="Avg Contribution / Case" align="right">Avg Contribution / Case</TermTooltip></span>
                         <div className="kpi-icon-container blue"><Stethoscope size={12} /></div>
                       </div>
                       <span className="kpi-value">{executiveOverviewMetrics.avgContribution.toLocaleString('en-US', { style: 'currency', currency: 'USD' })}</span>
                       <div className="kpi-trend positive">
                         Profitable Rate <span className="kpi-trend-change">{executiveOverviewMetrics.totalCases > 0 ? Math.round((executiveOverviewMetrics.profitableCases / executiveOverviewMetrics.totalCases) * 100) : 0}% ({executiveOverviewMetrics.profitableCases} cases)</span>
                       </div>
+                      <span className="kpi-click-hint"><Calculator size={11} /> Click to see calculation</span>
                       <div className="sparkline-container">
                         <svg viewBox="0 0 100 30" width="100%" height="100%" preserveAspectRatio="none">
                           <path d="M0,28 L35,20 L70,10 L100,5" fill="none" stroke="var(--color-green)" strokeWidth="2" />
@@ -4359,9 +4643,18 @@ export default function App() {
                   <div className="dashboard-grid" style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr', gap: '20px' }}>
 
                     {/* Financial Trends combination chart */}
-                    <div className="dashboard-card" style={{ display: 'flex', flexDirection: 'column' }}>
-                      <div className="card-header">
+                    <div
+                      className="dashboard-card dashboard-card-clickable"
+                      style={{ display: 'flex', flexDirection: 'column' }}
+                      role="button"
+                      tabIndex={0}
+                      aria-label="Inspect Weekly Financial Performance calculation"
+                      onClick={() => setSelectedExecMetric({ key: 'weekly_financials' })}
+                      onKeyDown={(e) => handleExecCardKeyDown(e, 'weekly_financials')}
+                    >
+                      <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                         <h3 className="card-title">Weekly Financial Performance</h3>
+                        <span className="kpi-click-hint" style={{ marginTop: 0 }}><Calculator size={11} /> Breakdown</span>
                       </div>
                       <div style={{ width: '100%', height: '240px', marginTop: '10px' }}>
                         <ResponsiveContainer width="100%" height="100%">
@@ -4378,9 +4671,17 @@ export default function App() {
                     </div>
 
                     {/* Specialty Case Distribution Donut */}
-                    <div className="dashboard-card">
-                      <div className="card-header">
+                    <div
+                      className="dashboard-card dashboard-card-clickable"
+                      role="button"
+                      tabIndex={0}
+                      aria-label="Inspect Case Distribution calculation"
+                      onClick={() => setSelectedExecMetric({ key: 'case_distribution' })}
+                      onKeyDown={(e) => handleExecCardKeyDown(e, 'case_distribution')}
+                    >
+                      <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                         <h3 className="card-title">Case Distribution</h3>
+                        <span className="kpi-click-hint" style={{ marginTop: 0 }}><Calculator size={11} /> Breakdown</span>
                       </div>
 
                       <div style={{ display: 'grid', gridTemplateColumns: '1.1fr 1.3fr', gap: '8px', height: '240px', alignItems: 'center' }}>
@@ -4429,24 +4730,32 @@ export default function App() {
 
                   {/* AI Strategic briefing panel */}
                   <div
+                    className="dashboard-card-clickable"
+                    role="button"
+                    tabIndex={0}
+                    aria-label="Inspect Executive Insights calculation"
+                    onClick={() => setSelectedExecMetric({ key: 'executive_insights' })}
+                    onKeyDown={(e) => handleExecCardKeyDown(e, 'executive_insights')}
                     style={{
-                      backgroundColor: 'rgba(59, 130, 246, 0.05)',
+                      backgroundColor: 'rgba(13, 148, 136, 0.06)',
                       border: '1px solid var(--border-color)',
-                      borderLeft: '4px solid var(--color-blue)',
+                      borderLeft: '4px solid #0d9488',
                       borderRadius: '8px',
                       padding: '16px 20px',
                       display: 'flex',
                       alignItems: 'center',
-                      justifyContent: 'space-between'
+                      justifyContent: 'space-between',
+                      gap: '16px'
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-                      <div style={{ color: 'var(--color-blue)', fontSize: '1.5rem' }}>
+                      <div style={{ color: '#0d9488', fontSize: '1.5rem' }}>
                         <Sparkles />
                       </div>
                       <div>
-                        <h4 style={{ fontWeight: '700', color: 'var(--text-primary)', fontSize: '0.9rem' }}>
-                          Executive Insights & Recommendations
+                        <h4 style={{ fontWeight: '700', color: 'var(--text-primary)', fontSize: '0.9rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                          Executive Insights &amp; Recommendations
+                          <span className="kpi-click-hint" style={{ marginTop: 0 }}><Calculator size={11} /> Click to inspect math</span>
                         </h4>
                         <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', margin: '4px 0 0 0', lineHeight: '1.4' }}>
                           1. <strong>Top Specialty Performance:</strong> {executiveOverviewMetrics.topSpecialty ? `${executiveOverviewMetrics.topSpecialty.name} leads volume with ${executiveOverviewMetrics.topSpecialty.value} completed cases generating ${executiveOverviewMetrics.topSpecialty.revenue.toLocaleString('en-US', { style: 'currency', currency: 'USD' })} in gross billing.` : 'No specialty data available.'}<br />
@@ -4456,8 +4765,12 @@ export default function App() {
                       </div>
                     </div>
                     <button
+                      type="button"
                       className="btn-header btn-primary"
-                      onClick={() => { setActiveTab('ai'); alert('Navigated to AI Prescriptive Action Center.'); }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setActiveTab('ai_ops_analyst');
+                      }}
                     >
                       Go to Action Hub
                     </button>
@@ -4465,9 +4778,9 @@ export default function App() {
 
                   {/* Facility Comparative Scoreboard table */}
                   <div className="dashboard-card">
-                    <div className="card-header">
+                    <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
                       <h3 className="card-title">ASC Facility Scorecard</h3>
-                      <span className="card-subtitle-note">Last updated: {new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
+                      <span className="card-subtitle-note">Click any row to inspect calculation • Updated {new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
                     </div>
 
                     <div className="custom-table-container">
@@ -4476,8 +4789,8 @@ export default function App() {
                           <tr>
                             <th>Facility Location</th>
                             <th>Completed Cases</th>
-                            <th>OR Utilization %</th>
-                            <th>Profitable Util %</th>
+                            <th><TermTooltip term="OR Utilization">OR Utilization %</TermTooltip></th>
+                            <th><TermTooltip term="Profitable Utilization">Profitable Util %</TermTooltip></th>
                             <th>Gross Revenue</th>
                             <th>Direct Cost</th>
                             <th>Net Margin</th>
@@ -4486,8 +4799,16 @@ export default function App() {
                         </thead>
                         <tbody>
                           {executiveOverviewMetrics.facilityComparative.map(facility => (
-                            <tr key={facility.name}>
-                              <td style={{ fontWeight: '600' }}>{facility.name}</td>
+                            <tr
+                              key={facility.name}
+                              className="clickable-scorecard-row"
+                              tabIndex={0}
+                              role="button"
+                              aria-label={`Inspect ${facility.name} calculation`}
+                              onClick={() => setSelectedExecMetric({ key: 'facility_scorecard_row', facilityRow: facility })}
+                              onKeyDown={(e) => handleExecCardKeyDown(e, 'facility_scorecard_row', facility)}
+                            >
+                              <td style={{ fontWeight: '600', color: '#0f766e' }}>{facility.name}</td>
                               <td>{facility.cases}</td>
                               <td>{facility.util}%</td>
                               <td>{facility.profitUtil}%</td>
@@ -4833,97 +5154,97 @@ export default function App() {
                             >
                               Overview &amp; AI Analysis
                             </button>
-                        <button
-                          type="button"
-                          className="btn-header"
-                          onClick={() => {
-                            const headers = [
-                              'Surgeon',
-                              'Cases Done',
-                              'Avg Procedure Duration',
-                              'Avg Turnover Time',
-                              'Total Revenue ($)',
-                              'Total Supplies ($)',
-                              'Net Margin Contribution ($)',
-                              'Avg Margin / Case ($)'
-                            ];
-                            const escapeCsv = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-                            const rows = (dynamicSurgeonTableData || []).map((surg) =>
-                              [
-                                surg.name,
-                                surg.cases,
-                                surg.proced,
-                                surg.turn,
-                                Number(surg.rev || 0),
-                                Number(surg.supply || 0),
-                                Number(surg.margin || 0),
-                                Number(surg.avg || 0)
-                              ].map(escapeCsv).join(',')
-                            );
-                            const csvContent = [headers.join(','), ...rows].join('\n');
-                            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-                            const url = URL.createObjectURL(blob);
-                            const link = document.createElement('a');
-                            link.href = url;
-                            link.download = `surgeon-performance-${new Date().toISOString().slice(0, 10)}.csv`;
-                            document.body.appendChild(link);
-                            link.click();
-                            document.body.removeChild(link);
-                            URL.revokeObjectURL(url);
-                          }}
-                        >
-                          Download CSV
-                        </button>
-                        <button
-                          type="button"
-                          className="btn-header"
-                          onClick={() => window.print()}
-                        >
-                          Print Reports
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="custom-table-container">
-                      <table className="custom-table">
-                        <thead>
-                          <tr>
-                            <th style={{ cursor: 'help' }} title="Attending surgeon name.">Surgeon</th>
-                            <th style={{ cursor: 'help' }} title="Cases Done: Total number of surgical cases completed by the surgeon in the selected timeframe.">Cases Done</th>
-                            <th style={{ cursor: 'help' }} title="Avg Procedure Duration: Mean operative time (in minutes) per surgical case.">Avg Procedure Duration</th>
-                            <th style={{ cursor: 'help' }} title="Avg Turnover Time: Mean OR room turnover duration (in minutes) between consecutive cases.">Avg Turnover Time</th>
-                            <th style={{ cursor: 'help' }} title="Total Revenue: Gross/net revenue generated across all cases performed by the surgeon.">Total Revenue</th>
-                            <th style={{ cursor: 'help' }} title="Total Supplies: Total direct supply and implant costs incurred across the surgeon's cases.">Total Supplies</th>
-                            <th style={{ cursor: 'help' }} title="Net Margin Contribution: Total Revenue minus Total Supplies and direct case costs.">Net Margin Contribution</th>
-                            <th style={{ cursor: 'help' }} title="Avg Margin / Case: Average net margin contribution earned per surgical case.">Avg Margin / Case</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {dynamicSurgeonTableData.map(surg => (
-                            <tr
-                              key={surg.name}
-                              onClick={() => { setSelectedSurgeon(surg.name); setProfileTab('overview'); }}
-                              style={{ cursor: 'pointer' }}
-                              className="clickable-row"
+                            <button
+                              type="button"
+                              className="btn-header"
+                              onClick={() => {
+                                const headers = [
+                                  'Surgeon',
+                                  'Cases Done',
+                                  'Avg Procedure Duration',
+                                  'Avg Turnover Time',
+                                  'Total Revenue ($)',
+                                  'Total Supplies ($)',
+                                  'Net Margin Contribution ($)',
+                                  'Avg Margin / Case ($)'
+                                ];
+                                const escapeCsv = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+                                const rows = (dynamicSurgeonTableData || []).map((surg) =>
+                                  [
+                                    surg.name,
+                                    surg.cases,
+                                    surg.proced,
+                                    surg.turn,
+                                    Number(surg.rev || 0),
+                                    Number(surg.supply || 0),
+                                    Number(surg.margin || 0),
+                                    Number(surg.avg || 0)
+                                  ].map(escapeCsv).join(',')
+                                );
+                                const csvContent = [headers.join(','), ...rows].join('\n');
+                                const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+                                const url = URL.createObjectURL(blob);
+                                const link = document.createElement('a');
+                                link.href = url;
+                                link.download = `surgeon-performance-${new Date().toISOString().slice(0, 10)}.csv`;
+                                document.body.appendChild(link);
+                                link.click();
+                                document.body.removeChild(link);
+                                URL.revokeObjectURL(url);
+                              }}
                             >
-                              <td>
-                                <div className="doctor-avatar-row">
-                                  <div className="doctor-tiny-avatar" style={{ backgroundColor: surg.color }}></div>
-                                  <span style={{ fontWeight: '600', color: 'var(--color-blue)' }}>{surg.name}</span>
-                                </div>
-                              </td>
-                              <td>{surg.cases}</td>
-                              <td>{surg.proced}</td>
-                              <td style={{ color: parseInt(surg.turn) > 20 ? 'var(--color-orange)' : 'var(--text-primary)' }}>{surg.turn}</td>
-                              <td>${Number(surg.rev || 0).toLocaleString('en-US')}</td>
-                              <td>${Number(surg.supply || 0).toLocaleString('en-US')}</td>
-                              <td style={{ color: 'var(--color-green)', fontWeight: '700' }}>${Number(surg.margin || 0).toLocaleString('en-US')}</td>
-                              <td style={{ fontWeight: '600' }}>${Number(surg.avg || 0).toLocaleString('en-US')}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
+                              Download CSV
+                            </button>
+                            <button
+                              type="button"
+                              className="btn-header"
+                              onClick={() => window.print()}
+                            >
+                              Print Reports
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="custom-table-container">
+                          <table className="custom-table">
+                            <thead>
+                              <tr>
+                                <th style={{ cursor: 'help' }} title="Attending surgeon name.">Surgeon</th>
+                                <th style={{ cursor: 'help' }} title="Cases Done: Total number of surgical cases completed by the surgeon in the selected timeframe.">Cases Done</th>
+                                <th style={{ cursor: 'help' }} title="Avg Procedure Duration: Mean operative time (in minutes) per surgical case.">Avg Procedure Duration</th>
+                                <th style={{ cursor: 'help' }} title="Avg Turnover Time: Mean OR room turnover duration (in minutes) between consecutive cases.">Avg Turnover Time</th>
+                                <th style={{ cursor: 'help' }} title="Total Revenue: Gross/net revenue generated across all cases performed by the surgeon.">Total Revenue</th>
+                                <th style={{ cursor: 'help' }} title="Total Supplies: Total direct supply and implant costs incurred across the surgeon's cases.">Total Supplies</th>
+                                <th style={{ cursor: 'help' }} title="Net Margin Contribution: Total Revenue minus Total Supplies and direct case costs.">Net Margin Contribution</th>
+                                <th style={{ cursor: 'help' }} title="Avg Margin / Case: Average net margin contribution earned per surgical case.">Avg Margin / Case</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {dynamicSurgeonTableData.map(surg => (
+                                <tr
+                                  key={surg.name}
+                                  onClick={() => { setSelectedSurgeon(surg.name); setProfileTab('overview'); }}
+                                  style={{ cursor: 'pointer' }}
+                                  className="clickable-row"
+                                >
+                                  <td>
+                                    <div className="doctor-avatar-row">
+                                      <div className="doctor-tiny-avatar" style={{ backgroundColor: surg.color }}></div>
+                                      <span style={{ fontWeight: '600', color: 'var(--color-blue)' }}>{surg.name}</span>
+                                    </div>
+                                  </td>
+                                  <td>{surg.cases}</td>
+                                  <td>{surg.proced}</td>
+                                  <td style={{ color: parseInt(surg.turn) > 20 ? 'var(--color-orange)' : 'var(--text-primary)' }}>{surg.turn}</td>
+                                  <td>${Number(surg.rev || 0).toLocaleString('en-US')}</td>
+                                  <td>${Number(surg.supply || 0).toLocaleString('en-US')}</td>
+                                  <td style={{ color: 'var(--color-green)', fontWeight: '700' }}>${Number(surg.margin || 0).toLocaleString('en-US')}</td>
+                                  <td style={{ fontWeight: '600' }}>${Number(surg.avg || 0).toLocaleString('en-US')}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
                       </>
                     )}
                   </div>
@@ -4963,76 +5284,114 @@ export default function App() {
               {/* ==========================================
               TAB: FINANCIAL PERFORMANCE
               ========================================== */}
-              {activeTab === 'financial' && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                  <div className="dashboard-card">
-                    <div className="card-header">
-                      <h3 className="card-title">Facility Financial Analytics</h3>
+              {activeTab === 'financial' && (() => {
+                const fin = buildLiveCaseLedgerAndMargins(filteredSurgeries, {}, activeFacility, cptCodesList).summary || {};
+                const activeCount = fin.totalCases || 0;
+                const cancelledCount = Math.max(0, filteredSurgeries.length - activeCount);
+                return (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                    <div className="dashboard-card">
+                      <div className="card-header">
+                        <h3 className="card-title">Facility Financial Analytics ({timeFilter})</h3>
+                        <div style={{ display: 'flex', gap: '8px' }}>
+                          <button type="button" className="btn-header" onClick={() => setActiveTab('case_ledger')}>Open Case Ledger</button>
+                          <button type="button" className="btn-header" onClick={() => setActiveTab('management_pnl')}>Open Management P&amp;L</button>
+                        </div>
+                      </div>
+                      <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '12px' }}>
+                        Live cohort across {filteredSurgeries.length} filtered surgical cases ({activeCount} active, {cancelledCount} cancelled).
+                      </p>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' }}>
+                        <div style={{ padding: '12px', border: '1px solid var(--border-light)', borderRadius: '8px' }}>
+                          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Gross Charges</div>
+                          <div style={{ fontSize: '1.2rem', fontWeight: 700 }}>${Math.round(fin.totalGrossCharges || 0).toLocaleString()}</div>
+                        </div>
+                        <div style={{ padding: '12px', border: '1px solid var(--border-light)', borderRadius: '8px' }}>
+                          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Expected Net Revenue</div>
+                          <div style={{ fontSize: '1.2rem', fontWeight: 700 }}>${Math.round(fin.totalNetRevenue || 0).toLocaleString()}</div>
+                        </div>
+                        <div style={{ padding: '12px', border: '1px solid var(--border-light)', borderRadius: '8px' }}>
+                          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Direct Clinical Cost</div>
+                          <div style={{ fontSize: '1.2rem', fontWeight: 700 }}>${Math.round(fin.totalDirectCost || 0).toLocaleString()}</div>
+                        </div>
+                        <div style={{ padding: '12px', border: '1px solid var(--border-light)', borderRadius: '8px' }}>
+                          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Contribution Margin</div>
+                          <div style={{ fontSize: '1.2rem', fontWeight: 700, color: '#0d9488' }}>${Math.round(fin.totalContributionMargin || 0).toLocaleString()}</div>
+                        </div>
+                      </div>
                     </div>
-                    <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-                      Visual ledger summaries of monthly expenditures, room utility margins, and net EBITDA profit indicators.
-                    </p>
                   </div>
-                </div>
-              )}
+                );
+              })()}
 
               {/* ==========================================
               TAB: CASE PROFITABILITY
               ========================================== */}
-              {activeTab === 'cpt' && (
-                <div className="dashboard-card">
-                  <div className="card-header">
-                    <h3 className="card-title">Ambulatory Surgery Code Financial Base</h3>
-                    <div style={{ display: 'flex', gap: '10px' }}>
-                      <div style={{ position: 'relative' }}>
-                        <Search size={14} style={{ position: 'absolute', left: '10px', top: '10px', color: 'var(--text-muted)' }} />
-                        <input
-                          type="text"
-                          placeholder="Search CPT code..."
-                          className="date-range-selector"
-                          style={{ paddingLeft: '30px' }}
-                        />
+              {activeTab === 'cpt' && (() => {
+                const liveCptRows = buildDynamicCptRows(filteredSurgeries, cptTableData, cptSearchQuery, timeFilter);
+                return (
+                  <div className="dashboard-card">
+                    <div className="card-header">
+                      <h3 className="card-title">Ambulatory Surgery Code Financial Base ({timeFilter})</h3>
+                      <div style={{ display: 'flex', gap: '10px' }}>
+                        <div style={{ position: 'relative' }}>
+                          <Search size={14} style={{ position: 'absolute', left: '10px', top: '10px', color: 'var(--text-muted)' }} />
+                          <input
+                            type="text"
+                            placeholder="Search CPT code..."
+                            value={cptSearchQuery}
+                            onChange={(e) => setCptSearchQuery(e.target.value)}
+                            className="date-range-selector"
+                            style={{ paddingLeft: '30px' }}
+                          />
+                        </div>
+                        <button type="button" className="btn-header" onClick={() => setActiveTab('cpt_manage')}>Add / Manage CPT Codes</button>
                       </div>
-                      <button className="btn-header">Add CPT Code</button>
+                    </div>
+
+                    <div className="custom-table-container">
+                      <table className="custom-table">
+                        <thead>
+                          <tr>
+                            <th><TermTooltip term="CPT">CPT Code</TermTooltip></th>
+                            <th>Description</th>
+                            <th>Avg Duration</th>
+                            <th><TermTooltip term="Turnover Time">Avg Turnover</TermTooltip></th>
+                            <th>Facility Fee</th>
+                            <th>Medicare Rate</th>
+                            <th>Labor Cost</th>
+                            <th>Implants / Supplies</th>
+                            <th><TermTooltip term="Contribution Margin">Contrib. Margin</TermTooltip></th>
+                            <th><TermTooltip term="EBITDA">EBITDA %</TermTooltip></th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {liveCptRows.length === 0 ? (
+                            <tr>
+                              <td colSpan={10} style={{ textAlign: 'center', color: 'var(--text-secondary)', padding: '20px' }}>
+                                No CPT case logs recorded for {timeFilter}. Switch filter to Month or All to inspect all procedures.
+                              </td>
+                            </tr>
+                          ) : liveCptRows.map(cpt => (
+                            <tr key={cpt.code}>
+                              <td style={{ fontWeight: '600' }}>{cpt.code}</td>
+                              <td>{cpt.desc}</td>
+                              <td>{cpt.time} mins</td>
+                              <td>{cpt.turn} mins</td>
+                              <td>${cpt.fee.toLocaleString()}</td>
+                              <td>${cpt.med.toLocaleString()}</td>
+                              <td>${cpt.labor.toLocaleString()}</td>
+                              <td>${cpt.supply.toLocaleString()}</td>
+                              <td style={{ color: 'var(--color-green)', fontWeight: '700' }}>${cpt.margin.toLocaleString()}</td>
+                              <td style={{ fontWeight: '600' }}>{cpt.pct}%</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
                     </div>
                   </div>
-
-                  <div className="custom-table-container">
-                    <table className="custom-table">
-                      <thead>
-                        <tr>
-                          <th>CPT Code</th>
-                          <th>Description</th>
-                          <th>Avg Duration</th>
-                          <th>Avg Turnover</th>
-                          <th>Facility Fee</th>
-                          <th>Medicare Rate</th>
-                          <th>Labor Cost</th>
-                          <th>Implants / Supplies</th>
-                          <th>Contrib. Margin</th>
-                          <th>EBITDA %</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {cptTableData.map(cpt => (
-                          <tr key={cpt.code}>
-                            <td style={{ fontWeight: '600' }}>{cpt.code}</td>
-                            <td>{cpt.desc}</td>
-                            <td>{cpt.time} mins</td>
-                            <td>{cpt.turn} mins</td>
-                            <td>${cpt.fee.toLocaleString()}</td>
-                            <td>${cpt.med.toLocaleString()}</td>
-                            <td>${cpt.labor.toLocaleString()}</td>
-                            <td>${cpt.supply.toLocaleString()}</td>
-                            <td style={{ color: 'var(--color-green)', fontWeight: '700' }}>${cpt.margin.toLocaleString()}</td>
-                            <td style={{ fontWeight: '600' }}>{cpt.pct}%</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              )}
+                );
+              })()}
 
               {/* ==========================================
               TAB: PAYER INTELLIGENCE / PAYER MASTER
@@ -5042,6 +5401,9 @@ export default function App() {
                   <ErrorBoundary>
                     <PayerMasterDirectory
                       activeFacility={activeFacility}
+                      surgeries={filteredSurgeries}
+                      payers={payersList}
+                      payerContracts={payerContractsList}
                     />
                   </ErrorBoundary>
                 </RoleGate>
@@ -5050,110 +5412,115 @@ export default function App() {
               {/* ==========================================
               TAB: SUPPLY CHAIN
               ========================================== */}
-              {activeTab === 'supply' && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+              {activeTab === 'supply' && (() => {
+                const supplySummary = buildDynamicSupplySummary(filteredSurgeries);
+                return (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
 
-                  {/* Supply KPI insights */}
-                  <div className="kpi-row" style={{ gridTemplateColumns: '1fr 1fr 1fr' }}>
-                    <div className="kpi-card">
-                      <span className="kpi-label">Annual Standardization Saving Opportunity</span>
-                      <span className="kpi-value" style={{ color: 'var(--color-green)' }}>$84,500</span>
-                      <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Standardizing implant suppliers & sutures</span>
+                    {/* Live Supply KPI insights */}
+                    <div className="kpi-row" style={{ gridTemplateColumns: '1fr 1fr 1fr' }}>
+                      <div className="kpi-card">
+                        <span className="kpi-label">Total Recorded Direct Supply &amp; Implant Spend ({timeFilter})</span>
+                        <span className="kpi-value" style={{ color: '#0d9488' }}>{formatCurrency(supplySummary.totalSpend)}</span>
+                        <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                          Across {supplySummary.caseCount} active cases (${supplySummary.avgPerCase.toLocaleString()}/case)
+                        </span>
+                      </div>
+                      <div className="kpi-card">
+                        <span className="kpi-label"><TermTooltip term="Case Cost Ratio">Direct Spend Cost Ratio</TermTooltip></span>
+                        <span className="kpi-value" style={{ color: supplySummary.costRatioPct > 40 ? 'var(--color-red)' : 'var(--color-green)' }}>
+                          {supplySummary.costRatioPct}%
+                        </span>
+                        <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                          Implants ${supplySummary.implantsTotal.toLocaleString()} • Supplies ${supplySummary.suppliesTotal.toLocaleString()}
+                        </span>
+                      </div>
+                      <div className="kpi-card">
+                        <span className="kpi-label">Estimated 8% Standardization Opportunity</span>
+                        <span className="kpi-value">{formatCurrency(supplySummary.estSavingsOpportunity)}</span>
+                        <span className="kpi-trend positive">Target contract / preference-card savings</span>
+                      </div>
                     </div>
-                    <div className="kpi-card">
-                      <span className="kpi-label">Implant Supply Variance</span>
-                      <span className="kpi-value" style={{ color: 'var(--color-red)' }}>+14.8%</span>
-                      <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Above preference card baseline standard</span>
-                    </div>
-                    <div className="kpi-card">
-                      <span className="kpi-label">Waste Reduction Score</span>
-                      <span className="kpi-value">92 / 100</span>
-                      <span className="kpi-trend positive">↗ +4pts vs last quarter</span>
+
+                    {/* Live Specialty & Surgeon Supply Spend Breakdown */}
+                    <div className="dashboard-card">
+                      <div className="card-header">
+                        <h3 className="card-title"><Package size={16} /> Live Supply &amp; Implant Spend Breakdown ({timeFilter})</h3>
+                        <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                          Meds ${supplySummary.medsTotal.toLocaleString()} • Trays ${supplySummary.traysTotal.toLocaleString()}
+                        </span>
+                      </div>
+
+                      {supplySummary.caseCount === 0 ? (
+                        <div style={{ padding: '24px', textAlign: 'center', color: 'var(--text-secondary)' }}>
+                          No supply cases logged for {timeFilter}. Switch filter to Month or All to inspect facility spend.
+                        </div>
+                      ) : (
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.2fr', gap: '20px' }}>
+                          <div>
+                            <h4 style={{ fontSize: '0.85rem', color: 'var(--text-primary)', marginBottom: '10px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Spend by Specialty</h4>
+                            <div className="custom-table-container" style={{ border: '1px solid var(--border-color)', borderRadius: '6px' }}>
+                              <table className="custom-table" style={{ fontSize: '0.8rem' }}>
+                                <thead>
+                                  <tr>
+                                    <th>Specialty</th>
+                                    <th>Cases</th>
+                                    <th>Implants</th>
+                                    <th>Total Spend</th>
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  {supplySummary.bySpecialty.map(sp => (
+                                    <tr key={sp.specialty}>
+                                      <td style={{ fontWeight: 600 }}>{sp.specialty}</td>
+                                      <td>{sp.cases}</td>
+                                      <td>{formatCurrency(sp.implants)}</td>
+                                      <td style={{ fontWeight: 700 }}>{formatCurrency(sp.totalSpend)}</td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
+                          </div>
+
+                          <div>
+                            <h4 style={{ fontSize: '0.85rem', color: 'var(--text-primary)', marginBottom: '10px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Surgeon Cost per Case Variance</h4>
+                            <div className="custom-table-container" style={{ border: '1px solid var(--border-color)', borderRadius: '6px' }}>
+                              <table className="custom-table" style={{ fontSize: '0.8rem' }}>
+                                <thead>
+                                  <tr>
+                                    <th>Surgeon</th>
+                                    <th>Cases</th>
+                                    <th>Avg / Case</th>
+                                    <th>Variance vs Facility</th>
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  {supplySummary.bySurgeon.slice(0, 12).map(surg => (
+                                    <tr
+                                      key={surg.name}
+                                      onClick={() => { setSelectedSurgeon(surg.name); setProfileTab('supply'); }}
+                                      style={{ cursor: 'pointer' }}
+                                      className="clickable-row"
+                                    >
+                                      <td style={{ fontWeight: '600', color: 'var(--color-blue)' }}>{surg.name}</td>
+                                      <td>{surg.cases}</td>
+                                      <td>{formatCurrency(surg.avgCost)}</td>
+                                      <td style={{ color: surg.variancePct > 0 ? 'var(--color-red)' : 'var(--color-green)', fontWeight: '600' }}>
+                                        {surg.variancePct > 0 ? `+${surg.variancePct}%` : `${surg.variancePct}%`}
+                                      </td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   </div>
-
-                  {/* Preference cards & surgeon variance breakdown */}
-                  {PREFERENCE_CARDS.map(card => (
-                    <div className="dashboard-card" key={card.procedure}>
-                      <div className="card-header">
-                        <h3 className="card-title"><Package size={16} /> Preference Card Analysis: {card.procedure}</h3>
-                        <span style={{ fontSize: '0.85rem', fontWeight: '600' }}>Standard Cost Base: ${card.standardCost}</span>
-                      </div>
-
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.2fr', gap: '20px' }}>
-                        <div>
-                          <h4 style={{ fontSize: '0.85rem', color: 'var(--text-primary)', marginBottom: '10px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Standard Supply Item List</h4>
-                          <div className="custom-table-container" style={{ border: '1px solid var(--border-color)', borderRadius: '6px' }}>
-                            <table className="custom-table" style={{ fontSize: '0.8rem' }}>
-                              <thead>
-                                <tr>
-                                  <th>Item Name</th>
-                                  <th>Qty</th>
-                                  <th>Unit Cost</th>
-                                </tr>
-                              </thead>
-                              <tbody>
-                                {card.items.map(item => (
-                                  <tr key={item.name}>
-                                    <td>{item.name}</td>
-                                    <td>{item.qty}</td>
-                                    <td>${item.cost}</td>
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          </div>
-                        </div>
-
-                        <div>
-                          <h4 style={{ fontSize: '0.85rem', color: 'var(--text-primary)', marginBottom: '10px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Surgeon Utilization Variance</h4>
-                          <div className="custom-table-container" style={{ border: '1px solid var(--border-color)', borderRadius: '6px' }}>
-                            <table className="custom-table" style={{ fontSize: '0.8rem' }}>
-                              <thead>
-                                <tr>
-                                  <th>Surgeon</th>
-                                  <th>Actual Cost</th>
-                                  <th>Variance %</th>
-                                  <th>Items Opened</th>
-                                  <th>Action</th>
-                                </tr>
-                              </thead>
-                              <tbody>
-                                {card.surgeons.map(surg => (
-                                  <tr
-                                    key={surg.name}
-                                    onClick={() => { setSelectedSurgeon(surg.name); setProfileTab('supply'); }}
-                                    style={{ cursor: 'pointer' }}
-                                    className="clickable-row"
-                                  >
-                                    <td style={{ fontWeight: '600', color: 'var(--color-blue)' }}>{surg.name}</td>
-                                    <td>${surg.actualCost}</td>
-                                    <td style={{ color: surg.variance > 0 ? 'var(--color-red)' : 'var(--color-green)', fontWeight: '600' }}>
-                                      {surg.variance > 0 ? `+${surg.variance}%` : `${surg.variance}%`}
-                                    </td>
-                                    <td>{surg.supplyItems} items</td>
-                                    <td>
-                                      {surg.variance > 10 && (
-                                        <button
-                                          className="btn-header"
-                                          style={{ padding: '2px 6px', fontSize: '0.7rem', borderColor: 'var(--color-orange)', color: 'var(--color-orange)' }}
-                                          onClick={(e) => { e.stopPropagation(); alert(`Standardization recommendation email sent to ${surg.name}`); }}
-                                        >
-                                          Standardize
-                                        </button>
-                                      )}
-                                    </td>
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
+                );
+              })()}
 
               {/* ==========================================
               TAB: CANCELLATIONS
@@ -5166,21 +5533,35 @@ export default function App() {
                 const totalLostMargin = cancelledSurgeriesList.reduce((sum, s) => sum + Math.abs(Number(s.margin || 0)), 0);
                 const activeCancelledCase = cancelledSurgeriesList.length > 0 ? cancelledSurgeriesList[0] : null;
 
-                // Dynamic waitlist candidates generated from real database CPT codes & surgeons
-                const dynamicWaitlist = (cptTableData && cptTableData.length > 0 ? cptTableData.slice(0, 4) : WAITLIST_CASES).map((cpt, index) => {
-                  const realDoc = surgeonsList && surgeonsList.length > 0 ? (surgeonsList[index % surgeonsList.length].name || `Dr. ${surgeonsList[index % surgeonsList.length].lastname} ${surgeonsList[index % surgeonsList.length].firstname}`.trim()) : (cpt.surgeon || 'Staff Surgeon');
-                  return {
-                    id: index + 101,
-                    code: cpt.code || 'General',
-                    desc: cpt.desc || cpt.label || 'Surgical Procedure',
-                    surgeon: realDoc,
-                    duration: cpt.time || cpt.duration || 60,
-                    rev: Math.round(Number(cpt.fee || cpt.rev || 12000)),
-                    supplies: Math.round(Number(cpt.supply || cpt.supplies || 2500)),
-                    implants: Math.round(Number(cpt.implants || 0)),
-                    margin: Math.round(Number(cpt.margin || 5000))
-                  };
-                });
+                // Dynamic waitlist candidates generated from live scheduled/filtered CPT procedures (never hardcoded fake WAITLIST_CASES)
+                const scheduledPool = (filteredSurgeries || []).filter(s => String(s.status || '').toLowerCase() === 'scheduled');
+                const waitlistSource = scheduledPool.length > 0
+                  ? scheduledPool.slice(0, 4).map((s, index) => ({
+                    id: s.id || index + 101,
+                    code: (Array.isArray(s.cpt_codes) && s.cpt_codes[0]) || s.cpt_code || 'General',
+                    desc: s.procedure_name || s.label || s.specialty || 'Surgical Procedure',
+                    surgeon: s.doctor_name || s.doctor || 'Staff Surgeon',
+                    duration: Number(s.duration_minutes || 60),
+                    rev: Math.round(Number(s.revenue || s.expected_reimbursement || 0)),
+                    supplies: Math.round(Number(s.supplies_cost || 0)),
+                    implants: Math.round(Number(s.implants_cost || 0)),
+                    margin: Math.round(Number(s.margin || (Number(s.revenue || s.expected_reimbursement || 0) - Number(s.supplies_cost || 0) - Number(s.implants_cost || 0))))
+                  }))
+                  : (cptTableData && cptTableData.length > 0 ? cptTableData.slice(0, 4).map((cpt, index) => {
+                    const realDoc = surgeonsList && surgeonsList.length > 0 ? (surgeonsList[index % surgeonsList.length].name || `Dr. ${surgeonsList[index % surgeonsList.length].lastname} ${surgeonsList[index % surgeonsList.length].firstname}`.trim()) : 'Staff Surgeon';
+                    return {
+                      id: index + 101,
+                      code: cpt.code || 'General',
+                      desc: cpt.desc || 'Surgical Procedure',
+                      surgeon: realDoc,
+                      duration: cpt.time || 60,
+                      rev: Math.round(Number(cpt.fee || 0)),
+                      supplies: Math.round(Number(cpt.supply || 0)),
+                      implants: 0,
+                      margin: Math.round(Number(cpt.margin || 0))
+                    };
+                  }) : []);
+                const dynamicWaitlist = waitlistSource;
 
                 // Calculate reasons breakdown dynamically
                 let medCount = 0;
@@ -5208,94 +5589,17 @@ export default function App() {
                 const adminPct = cancelledCount > 0 ? Math.max(0, 100 - medPct - insPct - noShowPct) : 0;
 
                 if (showCancellationsOverview) {
-                  const reasons = [
-                    { label: 'Medical / Pre-Op Clearance', count: medCount },
-                    { label: 'Insurance / Authorization', count: insCount },
-                    { label: 'Patient No-Show / Late', count: noShowCount },
-                    { label: 'Administrative / Scheduling', count: adminCount }
-                  ].sort((a, b) => b.count - a.count);
-                  const topReason = reasons[0];
-
                   return (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--border-color)', paddingBottom: '14px' }}>
-                        <div>
-                          <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: '700', color: 'var(--text-primary)' }}>
-                            Cancellations — Overview & AI Analysis
-                          </h3>
-                          <p style={{ margin: '4px 0 0', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-                            Operational guide and live AI synthesis of cancellation rate, lost margin, and standby backfill readiness
-                          </p>
-                        </div>
-                        <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                          <button
-                            className="btn-header"
-                            onClick={() => setShowCancellationsOverview(false)}
-                            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: '600' }}
-                          >
-                            <ArrowLeft size={14} />
-                            <span>Back to Cancellations</span>
-                          </button>
-                          <button
-                            type="button"
-                            className="btn-header"
-                            onClick={() => window.print()}
-                            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: '600' }}
-                          >
-                            <span>Print</span>
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="kpi-row" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
-                        <div className="kpi-card">
-                          <span className="kpi-label">Total Cases</span>
-                          <span className="kpi-value">{totalCases}</span>
-                        </div>
-                        <div className="kpi-card">
-                          <span className="kpi-label">Cancelled Cases</span>
-                          <span className="kpi-value" style={{ color: cancelledCount > 0 ? 'var(--color-red)' : 'var(--color-green)' }}>{cancelledCount}</span>
-                        </div>
-                        <div className="kpi-card">
-                          <span className="kpi-label">Cancellation Rate</span>
-                          <span className="kpi-value" style={{ color: cancelledCount > 0 ? 'var(--color-red)' : 'var(--color-green)' }}>{cancelRate}%</span>
-                        </div>
-                        <div className="kpi-card">
-                          <span className="kpi-label">Lost Contrib. Margin</span>
-                          <span className="kpi-value" style={{ color: totalLostMargin > 0 ? 'var(--color-red)' : 'var(--color-green)' }}>${totalLostMargin.toLocaleString('en-US')}</span>
-                        </div>
-                      </div>
-
-                      <div className="dashboard-card" style={{ padding: '20px' }}>
-                        <h4 style={{ margin: '0 0 10px', fontSize: '1rem', fontWeight: '700', color: 'var(--text-primary)' }}>
-                          How Case Cancellations Works
-                        </h4>
-                        <ul style={{ margin: 0, paddingLeft: '18px', color: 'var(--text-secondary)', fontSize: '0.9rem', lineHeight: '1.6' }}>
-                          <li><strong>Cancellation Rate & Target:</strong> Tracks cancelled surgeries against total cases, benchmarked against the facility target of &lt; 5.0%.</li>
-                          <li><strong>Revenue Leakage Tracking:</strong> Quantifies lost contribution margin from cancelled procedures in the active filter.</li>
-                          <li><strong>Root-Cause Breakdown:</strong> Categorizes cancellations across Medical/Pre-Op, Insurance/Auth, Patient No-Show, and Administrative causes.</li>
-                          <li><strong>Proactive Standby Pool:</strong> Surfaces high-margin waitlist candidates to backfill vacant OR slots immediately.</li>
-                        </ul>
-                      </div>
-
-                      <div className="dashboard-card" style={{ padding: '20px', borderLeft: '4px solid #6366f1' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
-                          <Sparkles size={18} color="#6366f1" />
-                          <h4 style={{ margin: 0, fontSize: '1rem', fontWeight: '700', color: 'var(--text-primary)' }}>
-                            AI Cancellation & Revenue Leakage Analysis
-                          </h4>
-                        </div>
-                        <p style={{ margin: '0 0 10px', color: 'var(--text-secondary)', fontSize: '0.9rem', lineHeight: '1.6' }}>
-                          Across <strong>{totalCases}</strong> filtered cases, <strong>{cancelledCount}</strong> cancellation(s) were recorded ({cancelRate}% rate), representing <strong>${totalLostMargin.toLocaleString('en-US')}</strong> in lost contribution margin.
-                          {cancelledCount > 0 && topReason.count > 0 ? ` Primary driver: ${topReason.label} (${topReason.count} case(s)).` : ''}
-                        </p>
-                        <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.9rem', lineHeight: '1.6' }}>
-                          <strong>Recommendation:</strong> {cancelledCount > 0
-                            ? 'Use the Proactive Standby Pool / Action Engine to backfill open OR slots and enforce 72-hour pre-op clearance and authorization checks.'
-                            : 'Schedule adherence is at 100% with zero cancellation leakage; keep the standby pool ready to protect OR block utilization.'}
-                        </p>
-                      </div>
-                    </div>
+                    <ModuleOverviewAnalysisView
+                      tabId="cancellations"
+                      appContext={{ ...moduleAnalysisContext, waitlist: dynamicWaitlist }}
+                      onBack={() => setShowCancellationsOverview(false)}
+                      onNavigate={(nextTab) => {
+                        setShowCancellationsOverview(false);
+                        setActiveTab(nextTab);
+                      }}
+                      backLabel="Back to Cancellations"
+                    />
                   );
                 }
 
@@ -5551,10 +5855,14 @@ export default function App() {
               {activeTab === 'reports' && (
                 <div className="dashboard-card">
                   <div className="card-header">
-                    <h3 className="card-title">Reports & Analytics</h3>
+                    <h3 className="card-title">Reports &amp; Analytics ({timeFilter})</h3>
+                    <div style={{ display: 'flex', gap: '8px' }}>
+                      <button type="button" className="btn-header" onClick={() => setActiveTab('daily_admin_brief')}>Daily Admin Brief</button>
+                      <button type="button" className="btn-header" onClick={() => setActiveTab('monthly_cfo_report')}>Monthly CFO Report</button>
+                    </div>
                   </div>
                   <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-                    Export monthly clinical logs, surgeon score sheets, and billing ledgers.
+                    Live reporting backed by {filteredSurgeries.length} filtered surgical cases, {surgeonsList.length} surgeons, {payersList.length} payers, and {cptCodesList.length} CPT codes.
                   </p>
                 </div>
               )}
@@ -5565,10 +5873,11 @@ export default function App() {
               {activeTab === 'data' && (
                 <div className="dashboard-card">
                   <div className="card-header">
-                    <h3 className="card-title">Ad-hoc Data Explorer</h3>
+                    <h3 className="card-title">Live Data Explorer ({timeFilter})</h3>
+                    <button type="button" className="btn-header" onClick={() => setActiveTab('case_ledger')}>Open Full Case Ledger</button>
                   </div>
                   <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-                    Query facility databases and build customized tabular grids.
+                    Connected datasets: {surgeries.length} total surgical cases ({filteredSurgeries.length} in current filter), {patients.length} patients, {operatingRoomsList.length} OR suites, and {orBlockScheduleList.length} block schedules.
                   </p>
                 </div>
               )}
@@ -5622,56 +5931,89 @@ export default function App() {
               TAB: CASE FINANCIAL LEDGER (PHASE 71)
               ========================================== */}
               {activeTab === 'case_ledger' && (
-                <CaseFinancialLedgerView />
+                <CaseFinancialLedgerView
+                  surgeries={filteredSurgeries}
+                  cptCodes={cptCodesList}
+                  activeFacility={activeFacility}
+                />
               )}
 
               {/* ==========================================
               TAB: CASE COST MODEL (PHASE 72)
               ========================================== */}
               {activeTab === 'case_cost_model' && (
-                <CaseCostModelView />
+                <CaseCostModelView
+                  surgeries={filteredSurgeries}
+                  cptCodes={cptCodesList}
+                  activeFacility={activeFacility}
+                />
               )}
 
               {/* ==========================================
               TAB: FACILITY FINANCIAL SETTINGS (PHASE 73)
               ========================================== */}
               {activeTab === 'facility_financial_settings' && (
-                <FacilityFinancialSettingsView />
+                <FacilityFinancialSettingsView
+                  facilities={facilities}
+                  activeFacility={activeFacility}
+                />
               )}
 
               {/* ==========================================
               TAB: CONTRIBUTION MARGIN ENGINE (PHASE 74)
               ========================================== */}
               {activeTab === 'contribution_margin_engine' && (
-                <ContributionMarginEngineView />
+                <ContributionMarginEngineView
+                  surgeries={filteredSurgeries}
+                  cptCodes={cptCodesList}
+                  activeFacility={activeFacility}
+                />
               )}
 
               {/* ==========================================
               TAB: CONTRIBUTION PER OR HOUR (PHASE 75)
               ========================================== */}
               {activeTab === 'contribution_per_or_hour' && (
-                <ContributionPerOrHourView />
+                <ContributionPerOrHourView
+                  surgeries={filteredSurgeries}
+                  cptCodes={cptCodesList}
+                  activeFacility={activeFacility}
+                />
               )}
 
               {/* ==========================================
               TAB: FINANCIAL COMPLETENESS SCORE (PHASE 76)
               ========================================== */}
               {activeTab === 'financial_completeness' && (
-                <FinancialCompletenessView />
+                <FinancialCompletenessView
+                  surgeries={filteredSurgeries}
+                  cptCodes={cptCodesList}
+                  activeFacility={activeFacility}
+                />
               )}
 
               {/* ==========================================
               TAB: FINANCIAL CALCULATION VERSIONING (PHASE 77)
               ========================================== */}
               {activeTab === 'calculation_versioning' && (
-                <CalculationVersioningView />
+                <CalculationVersioningView
+                  surgeries={filteredSurgeries}
+                  cptCodes={cptCodesList}
+                  activeFacility={activeFacility}
+                />
               )}
 
               {/* ==========================================
               TAB: CLAIMS MODEL (PHASE 80 - REVENUE CYCLE)
               ========================================== */}
               {activeTab === 'claims_model' && (
-                <ClaimsModelView />
+                <ClaimsModelView
+                  surgeries={filteredSurgeries}
+                  patients={patients}
+                  cptCodes={cptCodesList}
+                  payerContracts={payerContractsList}
+                  staffList={staffList}
+                />
               )}
 
               {/* ==========================================
@@ -5692,7 +6034,13 @@ export default function App() {
               TAB: PAYMENTS & ADJUSTMENTS (PHASE 83 - REVENUE CYCLE)
               ========================================== */}
               {activeTab === 'payment_adjustments' && (
-                <PaymentAdjustmentView />
+                <PaymentAdjustmentView
+                  surgeries={filteredSurgeries}
+                  patients={patients}
+                  cptCodes={cptCodesList}
+                  payerContracts={payerContractsList}
+                  staffList={staffList}
+                />
               )}
 
               {/* ==========================================
@@ -5720,77 +6068,140 @@ export default function App() {
               TAB: PATIENT BALANCES (PHASE 87 - REVENUE CYCLE)
               ========================================== */}
               {activeTab === 'patient_balances' && (
-                <PatientBalancesView />
+                <PatientBalancesView
+                  surgeries={filteredSurgeries}
+                  patients={patients}
+                  cptCodes={cptCodesList}
+                  payerContracts={payerContractsList}
+                  staffList={staffList}
+                />
               )}
 
               {/* ==========================================
               TAB: AR AGING (PHASE 88 - REVENUE CYCLE)
               ========================================== */}
               {activeTab === 'ar_aging' && (
-                <ArAgingView />
+                <ArAgingView
+                  surgeries={filteredSurgeries}
+                  patients={patients}
+                  cptCodes={cptCodesList}
+                  payerContracts={payerContractsList}
+                  staffList={staffList}
+                />
               )}
 
               {/* ==========================================
               TAB: RECONCILIATION ENGINE (PHASE 89 - REVENUE CYCLE)
               ========================================== */}
               {activeTab === 'reconciliation_engine' && (
-                <ReconciliationEngineView />
+                <ReconciliationEngineView
+                  surgeries={filteredSurgeries}
+                  patients={patients}
+                  cptCodes={cptCodesList}
+                  payerContracts={payerContractsList}
+                  staffList={staffList}
+                />
               )}
 
               {/* ==========================================
               TAB: REVENUE LEAKAGE ENGINE (PHASE 90 - REVENUE CYCLE)
               ========================================== */}
               {activeTab === 'revenue_leakage' && (
-                <RevenueLeakageView />
+                <RevenueLeakageView
+                  surgeries={filteredSurgeries}
+                  patients={patients}
+                  cptCodes={cptCodesList}
+                  payerContracts={payerContractsList}
+                  staffList={staffList}
+                />
               )}
 
               {/* ==========================================
               TAB: UNBILLED CASE DETECTION (PHASE 91 - REVENUE CYCLE)
               ========================================== */}
               {activeTab === 'unbilled_cases' && (
-                <UnbilledCaseDetectionView />
+                <UnbilledCaseDetectionView
+                  surgeries={filteredSurgeries}
+                  patients={patients}
+                  cptCodes={cptCodesList}
+                  payerContracts={payerContractsList}
+                  staffList={staffList}
+                />
               )}
 
               {/* ==========================================
               TAB: MISSING CHARGE DETECTION (PHASE 92 - REVENUE CYCLE)
               ========================================== */}
               {activeTab === 'missing_charges' && (
-                <MissingChargeDetectionView />
+                <MissingChargeDetectionView
+                  surgeries={filteredSurgeries}
+                  patients={patients}
+                  cptCodes={cptCodesList}
+                  payerContracts={payerContractsList}
+                  staffList={staffList}
+                />
               )}
 
               {/* ==========================================
               TAB: UNDERPAYMENT DETECTION (PHASE 93 - REVENUE CYCLE)
               ========================================== */}
               {activeTab === 'underpayments' && (
-                <UnderpaymentDetectionView />
+                <UnderpaymentDetectionView
+                  surgeries={filteredSurgeries}
+                  patients={patients}
+                  cptCodes={cptCodesList}
+                  payerContracts={payerContractsList}
+                  staffList={staffList}
+                />
               )}
 
               {/* ==========================================
               TAB: PAYMENT VARIANCE VALIDATION (PHASE 93A - REVENUE CYCLE)
               ========================================== */}
               {activeTab === 'variance_validation' && (
-                <PaymentVarianceValidationView />
+                <PaymentVarianceValidationView
+                  surgeries={filteredSurgeries}
+                  patients={patients}
+                  cptCodes={cptCodesList}
+                  payerContracts={payerContractsList}
+                  staffList={staffList}
+                />
               )}
 
               {/* ==========================================
               TAB: RECOVERY EVIDENCE & TIMELINE (PHASE 93B - REVENUE CYCLE)
               ========================================== */}
               {activeTab === 'recovery_cases' && (
-                <RecoveryEvidenceTimelineView />
+                <RecoveryEvidenceTimelineView
+                  surgeries={filteredSurgeries}
+                  patients={patients}
+                  cptCodes={cptCodesList}
+                  payerContracts={payerContractsList}
+                  staffList={staffList}
+                />
               )}
 
               {/* ==========================================
               TAB: PAYER UNDERPAYMENT PATTERNS (PHASE 93C - REVENUE CYCLE)
               ========================================== */}
               {activeTab === 'payer_patterns' && (
-                <PayerUnderpaymentPatternsView />
+                <PayerUnderpaymentPatternsView
+                  surgeries={filteredSurgeries}
+                  patients={patients}
+                  cptCodes={cptCodesList}
+                  payerContracts={payerContractsList}
+                  staffList={staffList}
+                />
               )}
 
               {/* ==========================================
               TAB: DENIAL RECOVERY PRIORITIZATION (PHASE 94 - REVENUE CYCLE)
               ========================================== */}
               {activeTab === 'denial_prioritization' && (
-                <DenialRecoveryPrioritizationView />
+                <DenialRecoveryPrioritizationView
+                  surgeries={filteredSurgeries}
+                  activeFacility={activeFacility}
+                />
               )}
 
               {/* ==========================================
@@ -5804,28 +6215,53 @@ export default function App() {
               TAB: PATIENT AR RECOVERY (PHASE 96 - REVENUE CYCLE)
               ========================================== */}
               {activeTab === 'patient_ar_recovery' && (
-                <PatientArRecoveryView />
+                <PatientArRecoveryView
+                  surgeries={filteredSurgeries}
+                  patients={patients}
+                  cptCodes={cptCodesList}
+                  payerContracts={payerContractsList}
+                  staffList={staffList}
+                  activeFacility={activeFacility}
+                />
               )}
 
               {/* ==========================================
               TAB: IMPLANT CARVEOUT DETECTION (PHASE 97 - REVENUE CYCLE)
               ========================================== */}
               {activeTab === 'implant_carveout' && (
-                <ImplantCarveoutDetectionView />
+                <ImplantCarveoutDetectionView
+                  surgeries={filteredSurgeries}
+                  patients={patients}
+                  cptCodes={cptCodesList}
+                  payerContracts={payerContractsList}
+                  staffList={staffList}
+                />
               )}
 
               {/* ==========================================
               TAB: REVENUE OPPORTUNITY PRIORITY (PHASE 98 - REVENUE CYCLE)
               ========================================== */}
               {activeTab === 'opportunity_priority' && (
-                <RevenueOpportunityPriorityView />
+                <RevenueOpportunityPriorityView
+                  surgeries={filteredSurgeries}
+                  patients={patients}
+                  cptCodes={cptCodesList}
+                  payerContracts={payerContractsList}
+                  staffList={staffList}
+                />
               )}
 
               {/* ==========================================
               TAB: RECOVERABLE REVENUE WORKQUEUE (PHASE 99 - REVENUE CYCLE)
               ========================================== */}
               {activeTab === 'recovery_workqueue' && (
-                <RecoverableRevenueWorkqueueView />
+                <RecoverableRevenueWorkqueueView
+                  surgeries={filteredSurgeries}
+                  patients={patients}
+                  cptCodes={cptCodesList}
+                  payerContracts={payerContractsList}
+                  staffList={staffList}
+                />
               )}
 
               {/* ==========================================
@@ -5853,63 +6289,68 @@ export default function App() {
               TAB: BLOCK RELEASE EVENTS (PHASE A3 - MODULE 10 OR SCHEDULING)
               ========================================== */}
               {activeTab === 'block_releases' && (
-                <BlockReleaseEventsView />
+                <BlockReleaseEventsView surgeries={filteredSurgeries} activeFacility={activeFacility} />
               )}
 
               {/* ==========================================
               TAB: OR UTILIZATION METRICS (PHASE A4 - MODULE 10 OR SCHEDULING)
               ========================================== */}
               {activeTab === 'or_utilization' && (
-                <OrUtilizationMetricsView />
+                <OrUtilizationMetricsView surgeries={filteredSurgeries} activeFacility={activeFacility} />
               )}
 
               {/* ==========================================
               TAB: BLOCK UTILIZATION METRICS (PHASE A5 - MODULE 10 OR SCHEDULING)
               ========================================== */}
               {activeTab === 'block_utilization' && (
-                <BlockUtilizationMetricsView />
+                <BlockUtilizationMetricsView surgeries={filteredSurgeries} activeFacility={activeFacility} />
               )}
 
               {/* ==========================================
               TAB: BOOKING ACCURACY & DURATION CALIBRATION (PHASE A6 - MODULE 10 OR SCHEDULING)
               ========================================== */}
               {activeTab === 'booking_accuracy' && (
-                <BookingAccuracyView />
+                <BookingAccuracyView surgeries={filteredSurgeries} activeFacility={activeFacility} />
               )}
 
               {/* ==========================================
               TAB: TURNOVER METRICS & BENCHMARKS (PHASE A7 - MODULE 10 OR SCHEDULING)
               ========================================== */}
               {activeTab === 'turnover_metrics' && (
-                <TurnoverMetricsView />
+                <TurnoverMetricsView surgeries={filteredSurgeries} activeFacility={activeFacility} />
               )}
 
               {/* ==========================================
               TAB: DURATION PREDICTION MODELS (PHASE A8 - MODULE 10 OR SCHEDULING)
               ========================================== */}
               {activeTab === 'duration_prediction' && (
-                <DurationPredictionView />
+                <DurationPredictionView surgeries={filteredSurgeries} activeFacility={activeFacility} />
               )}
 
               {/* ==========================================
               TAB: RECOVERABLE CAPACITY & YIELD (PHASE A9 - MODULE 10 OR SCHEDULING)
               ========================================== */}
               {activeTab === 'recoverable_capacity' && (
-                <RecoverableCapacityView />
+                <RecoverableCapacityView surgeries={filteredSurgeries} activeFacility={activeFacility} />
               )}
 
               {/* ==========================================
               TAB: NEXT BEST CASE ENGINE (PHASE AA / A10 - MODULE 10 OR SCHEDULING)
               ========================================== */}
               {activeTab === 'next_best_case' && (
-                <NextBestCaseView />
+                <NextBestCaseView surgeries={filteredSurgeries} activeFacility={activeFacility} />
               )}
 
               {/* ==========================================
               TAB: SCHEDULING OPTIMIZER CP-SAT ENGINE (PHASE AB / A11 - MODULE 10 OR SCHEDULING)
               ========================================== */}
               {activeTab === 'cp_sat_optimizer' && (
-                <CpSatSchedulerView />
+                <CpSatSchedulerView
+                  surgeries={filteredSurgeries}
+                  operatingRooms={operatingRoomsList}
+                  orBlockSchedule={orBlockScheduleList}
+                  activeFacility={activeFacility}
+                />
               )}
 
               {/* ==========================================
@@ -5953,56 +6394,100 @@ export default function App() {
               TAB: PAYER INTELLIGENCE (PHASE B3 - MODULE 11 INTELLIGENCE)
               ========================================== */}
               {activeTab === 'payer_intelligence' && (
-                <PayerIntelligenceView />
+                <PayerIntelligenceView
+                  surgeries={filteredSurgeries}
+                  payers={payersList}
+                  payerContracts={payerContractsList}
+                  activeFacility={activeFacility}
+                />
               )}
 
               {/* ==========================================
               TAB: PAYER CONTRACT PERFORMANCE (PHASE B4 - MODULE 11 INTELLIGENCE)
               ========================================== */}
               {activeTab === 'payer_contract_performance' && (
-                <PayerContractPerformanceView />
+                <PayerContractPerformanceView
+                  surgeries={filteredSurgeries}
+                  payers={payersList}
+                  payerContracts={payerContractsList}
+                  cptCodes={cptCodesList}
+                  activeFacility={activeFacility}
+                />
               )}
 
               {/* ==========================================
               TAB: CPT INTELLIGENCE (PHASE B5 - MODULE 11 INTELLIGENCE)
               ========================================== */}
               {activeTab === 'cpt_intelligence' && (
-                <CptIntelligenceView />
+                <CptIntelligenceView
+                  surgeries={filteredSurgeries}
+                  cptCodes={cptCodesList}
+                  surgeons={surgeonsList}
+                  payers={payersList}
+                  activeFacility={activeFacility}
+                />
               )}
 
               {/* ==========================================
               TAB: CPT ECONOMICS (PHASE B6 - MODULE 11 INTELLIGENCE)
               ========================================== */}
               {activeTab === 'cpt_economics' && (
-                <CptEconomicsView />
+                <CptEconomicsView
+                  surgeries={filteredSurgeries}
+                  cptCodes={cptCodesList}
+                  activeFacility={activeFacility}
+                />
               )}
 
               {/* ==========================================
               TAB: CPT DENIAL & PAYMENT PERFORMANCE (PHASE B7 - MODULE 11 INTELLIGENCE)
               ========================================== */}
               {activeTab === 'cpt_denial_payment' && (
-                <CptDenialPaymentView />
+                <CptDenialPaymentView
+                  surgeries={filteredSurgeries}
+                  cptCodes={cptCodesList}
+                  payers={payersList}
+                  activeFacility={activeFacility}
+                />
               )}
 
               {/* ==========================================
               TAB: VENDOR COST COMPARISON (PHASE B8 - MODULE 11 INTELLIGENCE)
               ========================================== */}
               {activeTab === 'vendor_cost_comparison' && (
-                <VendorCostComparisonView />
+                <VendorCostComparisonView
+                  surgeries={filteredSurgeries}
+                  surgeons={surgeonsList}
+                  cptCodes={cptCodesList}
+                  activeFacility={activeFacility}
+                />
               )}
 
               {/* ==========================================
               TAB: AI ANALYST ARCHITECTURE (PHASE C0 - MODULE 12 AI)
               ========================================== */}
               {activeTab === 'ai_analyst' && (
-                <AIAnalystView />
+                <AIAnalystView
+                  surgeries={filteredSurgeries}
+                  surgeonsList={surgeonsList}
+                  patients={patients}
+                  cptCodes={cptCodesList}
+                  payers={payersList}
+                  payerContracts={payerContractsList}
+                  operatingRooms={operatingRoomsList}
+                  orBlockSchedule={orBlockScheduleList}
+                  activeFacility={activeFacility}
+                />
               )}
 
               {/* ==========================================
               TAB: AI TOOL GATEWAY (PHASE C1 - MODULE 12 AI)
               ========================================== */}
               {activeTab === 'ai_tool_gateway' && (
-                <AIToolGatewayView />
+                <AIToolGatewayView
+                  auditLogs={auditLogsList}
+                  activeFacility={activeFacility}
+                />
               )}
 
               {/* ==========================================
@@ -6016,21 +6501,30 @@ export default function App() {
               TAB: AI TOOL DEFINITIONS (PHASE C3 - MODULE 12 AI)
               ========================================== */}
               {activeTab === 'ai_tool_definitions' && (
-                <AIToolDefinitionsView />
+                <AIToolDefinitionsView
+                  surgeries={filteredSurgeries}
+                  activeFacility={activeFacility}
+                />
               )}
 
               {/* ==========================================
               TAB: AI EVIDENCE & CITATIONS (PHASE C4 - MODULE 12 AI)
               ========================================== */}
               {activeTab === 'ai_evidence_citations' && (
-                <AIEvidenceCitationsView activeFacility={activeFacility} />
+                <AIEvidenceCitationsView
+                  activeFacility={activeFacility}
+                  surgeries={filteredSurgeries}
+                />
               )}
 
               {/* ==========================================
               TAB: AI HALLUCINATION RULES (PHASE C5 - MODULE 12 AI)
               ========================================== */}
               {activeTab === 'ai_hallucination_rules' && (
-                <AIHallucinationRulesView activeFacility={activeFacility} />
+                <AIHallucinationRulesView
+                  activeFacility={activeFacility}
+                  surgeries={filteredSurgeries}
+                />
               )}
 
               {/* ==========================================
@@ -6058,105 +6552,194 @@ export default function App() {
               TAB: NEXT BEST FINANCIAL ACTION (PHASE D0 - MODULE 13 DECISION INTELLIGENCE)
               ========================================== */}
               {activeTab === 'next_best_financial_action' && (
-                <NextBestFinancialActionView activeFacility={activeFacility} />
+                <NextBestFinancialActionView
+                  activeFacility={activeFacility}
+                  surgeries={filteredSurgeries}
+                  surgeonsList={surgeonsList}
+                  operatingRooms={operatingRoomsList}
+                  orBlockSchedule={orBlockScheduleList}
+                  cptCodes={cptCodesList}
+                />
               )}
 
               {/* ==========================================
               TAB: RECOMMENDATION PRIORITY MODEL (PHASE D1 - MODULE 13 DECISION INTELLIGENCE)
               ========================================== */}
               {activeTab === 'recommendation_priority_model' && (
-                <RecommendationPriorityModelView activeFacility={activeFacility} />
+                <RecommendationPriorityModelView
+                  activeFacility={activeFacility}
+                  surgeries={filteredSurgeries}
+                  surgeonsList={surgeonsList}
+                  operatingRooms={operatingRoomsList}
+                  orBlockSchedule={orBlockScheduleList}
+                  cptCodes={cptCodesList}
+                />
               )}
 
               {/* ==========================================
               TAB: RECOMMENDATION EVIDENCE (PHASE D2 - MODULE 13 DECISION INTELLIGENCE)
               ========================================== */}
               {activeTab === 'recommendation_evidence' && (
-                <RecommendationEvidenceView activeFacility={activeFacility} />
+                <RecommendationEvidenceView
+                  activeFacility={activeFacility}
+                  surgeries={filteredSurgeries}
+                  surgeonsList={surgeonsList}
+                  operatingRooms={operatingRoomsList}
+                  orBlockSchedule={orBlockScheduleList}
+                  cptCodes={cptCodesList}
+                />
               )}
 
               {/* ==========================================
               TAB: RECOMMENDATION APPROVALS (PHASE D3 - MODULE 13 DECISION INTELLIGENCE)
               ========================================== */}
               {activeTab === 'recommendation_approvals' && (
-                <RecommendationApprovalWorkflowView activeFacility={activeFacility} />
+                <RecommendationApprovalWorkflowView
+                  activeFacility={activeFacility}
+                  surgeries={filteredSurgeries}
+                  surgeonsList={surgeonsList}
+                  operatingRooms={operatingRoomsList}
+                  orBlockSchedule={orBlockScheduleList}
+                  cptCodes={cptCodesList}
+                />
               )}
 
               {/* ==========================================
               TAB: DECISION LEDGER (PHASE D4 - MODULE 13 DECISION INTELLIGENCE)
               ========================================== */}
               {activeTab === 'decision_ledger' && (
-                <DecisionLedgerView activeFacility={activeFacility} />
+                <DecisionLedgerView
+                  activeFacility={activeFacility}
+                  surgeries={filteredSurgeries}
+                  surgeonsList={surgeonsList}
+                  operatingRooms={operatingRoomsList}
+                  orBlockSchedule={orBlockScheduleList}
+                  cptCodes={cptCodesList}
+                />
               )}
 
               {/* ==========================================
               TAB: RECOMMENDATION OUTCOMES (PHASE D5 - MODULE 13 DECISION INTELLIGENCE)
               ========================================== */}
               {activeTab === 'recommendation_outcomes' && (
-                <RecommendationOutcomeTrackingView activeFacility={activeFacility} />
+                <RecommendationOutcomeTrackingView
+                  activeFacility={activeFacility}
+                  surgeries={filteredSurgeries}
+                  surgeonsList={surgeonsList}
+                  operatingRooms={operatingRoomsList}
+                  orBlockSchedule={orBlockScheduleList}
+                  cptCodes={cptCodesList}
+                />
               )}
 
               {/* ==========================================
               TAB: REALIZED VALUE & MULTI-PILLAR ROI (PHASE D6 - MODULE 13 DECISION INTELLIGENCE)
               ========================================== */}
               {activeTab === 'realized_value' && (
-                <RealizedValueCalculationView activeFacility={activeFacility} />
+                <RealizedValueCalculationView
+                  activeFacility={activeFacility}
+                  surgeries={filteredSurgeries}
+                  surgeonsList={surgeonsList}
+                  operatingRooms={operatingRoomsList}
+                  orBlockSchedule={orBlockScheduleList}
+                  cptCodes={cptCodesList}
+                />
               )}
 
               {/* ==========================================
               TAB: MANAGEMENT P&L (PHASE E0 - MODULE 14 CFO)
               ========================================== */}
               {activeTab === 'management_pnl' && (
-                <ManagementPnlView activeFacility={activeFacility} />
+                <ManagementPnlView
+                  surgeries={filteredSurgeries}
+                  surgeons={surgeonsList}
+                  operatingRooms={operatingRoomsList}
+                  activeFacility={activeFacility}
+                />
               )}
 
               {/* ==========================================
               TAB: BUDGET VS ACTUAL (PHASE E1 - MODULE 14 CFO)
               ========================================== */}
               {activeTab === 'budget_variance' && (
-                <BudgetVarianceView activeFacility={activeFacility} />
+                <BudgetVarianceView
+                  surgeries={filteredSurgeries}
+                  surgeons={surgeonsList}
+                  operatingRooms={operatingRoomsList}
+                  activeFacility={activeFacility}
+                />
               )}
 
               {/* ==========================================
               TAB: ROLLING FORECAST (PHASE E2 - MODULE 14 CFO)
               ========================================== */}
               {activeTab === 'rolling_forecast' && (
-                <RollingForecastView activeFacility={activeFacility} />
+                <RollingForecastView
+                  surgeries={filteredSurgeries}
+                  surgeons={surgeonsList}
+                  operatingRooms={operatingRoomsList}
+                  activeFacility={activeFacility}
+                />
               )}
 
               {/* ==========================================
               TAB: 13-WEEK CASH FORECAST (PHASE E3 - MODULE 14 CFO)
               ========================================== */}
               {activeTab === 'cash_forecast' && (
-                <CashForecastView activeFacility={activeFacility} />
+                <CashForecastView
+                  surgeries={filteredSurgeries}
+                  surgeons={surgeonsList}
+                  operatingRooms={operatingRoomsList}
+                  activeFacility={activeFacility}
+                />
               )}
 
               {/* ==========================================
               TAB: BREAK-EVEN ANALYSIS (PHASE E4 - MODULE 14 CFO)
               ========================================== */}
               {activeTab === 'break_even' && (
-                <BreakEvenView activeFacility={activeFacility} />
+                <BreakEvenView
+                  surgeries={filteredSurgeries}
+                  surgeons={surgeonsList}
+                  operatingRooms={operatingRoomsList}
+                  activeFacility={activeFacility}
+                />
               )}
 
               {/* ==========================================
               TAB: SCENARIO MODELING (PHASE E5 - MODULE 14 CFO)
               ========================================== */}
               {activeTab === 'scenario_modeling' && (
-                <ScenarioModelingView activeFacility={activeFacility} />
+                <ScenarioModelingView
+                  surgeries={filteredSurgeries}
+                  surgeons={surgeonsList}
+                  operatingRooms={operatingRoomsList}
+                  activeFacility={activeFacility}
+                />
               )}
 
               {/* ==========================================
               TAB: BOARD REPORTING (PHASE E6 - MODULE 14 CFO)
               ========================================== */}
               {activeTab === 'board_reporting' && (
-                <BoardReportingView activeFacility={activeFacility} />
+                <BoardReportingView
+                  surgeries={filteredSurgeries}
+                  surgeons={surgeonsList}
+                  operatingRooms={operatingRoomsList}
+                  activeFacility={activeFacility}
+                />
               )}
 
               {/* ==========================================
               TAB: ROI & VALUE REPORT (PHASE E7 - MODULE 14 CFO)
               ========================================== */}
               {activeTab === 'roi_value_report' && (
-                <RoiValueReportView activeFacility={activeFacility} />
+                <RoiValueReportView
+                  surgeries={filteredSurgeries}
+                  surgeons={surgeonsList}
+                  operatingRooms={operatingRoomsList}
+                  activeFacility={activeFacility}
+                />
               )}
 
               {/* ==========================================
@@ -6170,7 +6753,14 @@ export default function App() {
               TAB: IMPORT VALIDATION PIPELINE (PHASE F1 - MODULE 15 INTEGRATIONS)
               ========================================== */}
               {activeTab === 'import_validation' && (
-                <ImportValidationView activeFacility={activeFacility} />
+                <ImportValidationView
+                  activeFacility={activeFacility}
+                  surgeries={filteredSurgeries}
+                  patients={patients}
+                  surgeonsList={surgeonsList}
+                  cptCodes={cptCodesList}
+                  auditLogs={auditLogsList}
+                />
               )}
 
               {/* ==========================================
@@ -6184,7 +6774,10 @@ export default function App() {
               TAB: SIS EHR/PMS GATEWAY (PHASE F3 - MODULE 15 INTEGRATIONS)
               ========================================== */}
               {activeTab === 'sis_integration' && (
-                <SisIntegrationView activeFacility={activeFacility} />
+                <SisIntegrationView
+                  activeFacility={activeFacility}
+                  surgeries={filteredSurgeries}
+                />
               )}
 
               {/* ==========================================
@@ -6212,14 +6805,21 @@ export default function App() {
               TAB: PAYROLL & CLINICAL LABOR GATEWAY (PHASE F7 - MODULE 15 INTEGRATIONS)
               ========================================== */}
               {activeTab === 'payroll_integration' && (
-                <PayrollIntegrationView activeFacility={activeFacility} />
+                <PayrollIntegrationView
+                  activeFacility={activeFacility}
+                  staffList={staffList}
+                  surgeries={filteredSurgeries}
+                />
               )}
 
               {/* ==========================================
               TAB: INVENTORY & MATERIALS GATEWAY (PHASE F8 - MODULE 15 INTEGRATIONS)
               ========================================== */}
               {activeTab === 'inventory_integration' && (
-                <InventoryIntegrationView activeFacility={activeFacility} />
+                <InventoryIntegrationView
+                  activeFacility={activeFacility}
+                  surgeries={filteredSurgeries}
+                />
               )}
 
               {/* ==========================================
@@ -6233,112 +6833,239 @@ export default function App() {
               TAB: DATA QUALITY FRAMEWORK (PHASE G0 - MODULE 16 DATA QUALITY)
               ========================================== */}
               {activeTab === 'data_quality_framework' && (
-                <DataQualityFrameworkView activeFacility={activeFacility} />
+                <DataQualityFrameworkView
+                  activeFacility={activeFacility}
+                  surgeries={filteredSurgeries}
+                  patients={patients}
+                  surgeonsList={surgeonsList}
+                  cptCodes={cptCodesList}
+                  auditLogs={auditLogsList}
+                />
               )}
 
               {/* ==========================================
               TAB: CASE COMPLETENESS SCORE (PHASE G1 - MODULE 16 DATA QUALITY)
               ========================================== */}
               {activeTab === 'case_completeness_score' && (
-                <CaseCompletenessView activeFacility={activeFacility} />
+                <CaseCompletenessView
+                  activeFacility={activeFacility}
+                  surgeries={filteredSurgeries}
+                  patients={patients}
+                  surgeonsList={surgeonsList}
+                  cptCodes={cptCodesList}
+                  auditLogs={auditLogsList}
+                />
               )}
 
               {/* ==========================================
               TAB: FINANCIAL COMPLETENESS (PHASE G2 - MODULE 16 DATA QUALITY)
               ========================================== */}
               {activeTab === 'dq_financial_completeness' && (
-                <DqFinancialCompletenessView activeFacility={activeFacility} />
+                <DqFinancialCompletenessView
+                  activeFacility={activeFacility}
+                  surgeries={filteredSurgeries}
+                  patients={patients}
+                  surgeonsList={surgeonsList}
+                  cptCodes={cptCodesList}
+                  auditLogs={auditLogsList}
+                />
               )}
 
               {/* ==========================================
               TAB: IMPORT EXCEPTION QUEUE (PHASE G3 - MODULE 16 DATA QUALITY)
               ========================================== */}
               {activeTab === 'import_exception_queue' && (
-                <ImportExceptionQueueView activeFacility={activeFacility} />
+                <ImportExceptionQueueView
+                  activeFacility={activeFacility}
+                  surgeries={filteredSurgeries}
+                  patients={patients}
+                  surgeonsList={surgeonsList}
+                  cptCodes={cptCodesList}
+                  auditLogs={auditLogsList}
+                />
               )}
 
               {/* ==========================================
               TAB: DUPLICATE & MATCHING RULES (PHASE G4 - MODULE 16 DATA QUALITY)
               ========================================== */}
               {activeTab === 'duplicate_matching_rules' && (
-                <DuplicateMatchingRulesView activeFacility={activeFacility} />
+                <DuplicateMatchingRulesView
+                  activeFacility={activeFacility}
+                  surgeries={filteredSurgeries}
+                  patients={patients}
+                  surgeonsList={surgeonsList}
+                  cptCodes={cptCodesList}
+                  auditLogs={auditLogsList}
+                />
               )}
 
               {/* ==========================================
               TAB: SOURCE PROVENANCE LINEAGE (PHASE G5 - MODULE 16 DATA QUALITY)
               ========================================== */}
               {activeTab === 'source_provenance' && (
-                <SourceProvenanceView activeFacility={activeFacility} />
+                <SourceProvenanceView
+                  activeFacility={activeFacility}
+                  surgeries={filteredSurgeries}
+                  patients={patients}
+                  surgeonsList={surgeonsList}
+                  cptCodes={cptCodesList}
+                  auditLogs={auditLogsList}
+                />
               )}
 
               {/* ==========================================
               TAB: REPORTING ARCHITECTURE (PHASE H0 - MODULE 17 REPORTING)
               ========================================== */}
               {activeTab === 'reporting_architecture' && (
-                <ReportingArchitectureView activeFacility={activeFacility} />
+                <ReportingArchitectureView
+                  activeFacility={activeFacility}
+                  surgeries={filteredSurgeries}
+                  auditLogs={auditLogsList}
+                />
               )}
 
               {/* ==========================================
               TAB: DAILY ADMIN BRIEF (PHASE H1 - MODULE 17 REPORTING)
               ========================================== */}
               {activeTab === 'daily_admin_brief' && (
-                <DailyAdminBriefView activeFacility={activeFacility} />
+                <DailyAdminBriefView
+                  activeFacility={activeFacility}
+                  surgeries={filteredSurgeries}
+                  surgeonsList={surgeonsList}
+                  operatingRooms={operatingRoomsList}
+                  orBlockSchedule={orBlockScheduleList}
+                  payers={payersList}
+                  cptCodes={cptCodesList}
+                  staffList={staffList}
+                />
               )}
 
               {/* ==========================================
               TAB: WEEKLY REVENUE LEAKAGE REPORT (PHASE H2 - MODULE 17 REPORTING)
               ========================================== */}
               {activeTab === 'weekly_revenue_leakage_report' && (
-                <WeeklyRevenueLeakageReportView activeFacility={activeFacility} />
+                <WeeklyRevenueLeakageReportView
+                  activeFacility={activeFacility}
+                  surgeries={filteredSurgeries}
+                  surgeonsList={surgeonsList}
+                  operatingRooms={operatingRoomsList}
+                  orBlockSchedule={orBlockScheduleList}
+                  payers={payersList}
+                  cptCodes={cptCodesList}
+                  staffList={staffList}
+                />
               )}
 
               {/* ==========================================
               TAB: MONTHLY CFO REPORT (PHASE H3 - MODULE 17 REPORTING)
               ========================================== */}
               {activeTab === 'monthly_cfo_report' && (
-                <MonthlyCfoReportView activeFacility={activeFacility} />
+                <MonthlyCfoReportView
+                  activeFacility={activeFacility}
+                  surgeries={filteredSurgeries}
+                  surgeonsList={surgeonsList}
+                  operatingRooms={operatingRoomsList}
+                  orBlockSchedule={orBlockScheduleList}
+                  payers={payersList}
+                  cptCodes={cptCodesList}
+                  staffList={staffList}
+                />
               )}
 
               {/* ==========================================
               TAB: SURGEON SCORECARD REPORT (PHASE H4 - MODULE 17 REPORTING)
               ========================================== */}
               {activeTab === 'surgeon_scorecard_report' && (
-                <SurgeonScorecardReportView activeFacility={activeFacility} />
+                <SurgeonScorecardReportView
+                  activeFacility={activeFacility}
+                  surgeries={filteredSurgeries}
+                  surgeonsList={surgeonsList}
+                  operatingRooms={operatingRoomsList}
+                  orBlockSchedule={orBlockScheduleList}
+                  payers={payersList}
+                  cptCodes={cptCodesList}
+                  staffList={staffList}
+                />
               )}
 
               {/* ==========================================
               TAB: PAYER SCORECARD REPORT (PHASE H5 - MODULE 17 REPORTING)
               ========================================== */}
               {activeTab === 'payer_scorecard_report' && (
-                <PayerScorecardReportView activeFacility={activeFacility} />
+                <PayerScorecardReportView
+                  activeFacility={activeFacility}
+                  surgeries={filteredSurgeries}
+                  surgeonsList={surgeonsList}
+                  operatingRooms={operatingRoomsList}
+                  orBlockSchedule={orBlockScheduleList}
+                  payers={payersList}
+                  cptCodes={cptCodesList}
+                  staffList={staffList}
+                />
               )}
 
               {/* ==========================================
               TAB: CPT ECONOMICS REPORT (PHASE H6 - MODULE 17 REPORTING)
               ========================================== */}
               {activeTab === 'cpt_economics_report' && (
-                <CptEconomicsReportView activeFacility={activeFacility} />
+                <CptEconomicsReportView
+                  activeFacility={activeFacility}
+                  surgeries={filteredSurgeries}
+                  surgeonsList={surgeonsList}
+                  operatingRooms={operatingRoomsList}
+                  orBlockSchedule={orBlockScheduleList}
+                  payers={payersList}
+                  cptCodes={cptCodesList}
+                  staffList={staffList}
+                />
               )}
 
               {/* ==========================================
               TAB: OR BLOCK REPORT (PHASE H7 - MODULE 17 REPORTING)
               ========================================== */}
               {activeTab === 'or_block_report' && (
-                <OrBlockReportView activeFacility={activeFacility} />
+                <OrBlockReportView
+                  activeFacility={activeFacility}
+                  surgeries={filteredSurgeries}
+                  surgeonsList={surgeonsList}
+                  operatingRooms={operatingRoomsList}
+                  orBlockSchedule={orBlockScheduleList}
+                  payers={payersList}
+                  cptCodes={cptCodesList}
+                  staffList={staffList}
+                />
               )}
 
               {/* ==========================================
               TAB: DENIAL & AR REPORT (PHASE H8 - MODULE 17 REPORTING)
               ========================================== */}
               {activeTab === 'denial_ar_report' && (
-                <DenialArReportView activeFacility={activeFacility} />
+                <DenialArReportView
+                  activeFacility={activeFacility}
+                  surgeries={filteredSurgeries}
+                  surgeonsList={surgeonsList}
+                  operatingRooms={operatingRoomsList}
+                  orBlockSchedule={orBlockScheduleList}
+                  payers={payersList}
+                  cptCodes={cptCodesList}
+                  staffList={staffList}
+                />
               )}
 
               {/* ==========================================
               TAB: BOARD PACKAGE REPORT (PHASE H9 - MODULE 17 REPORTING)
               ========================================== */}
               {activeTab === 'board_package_report' && (
-                <BoardPackageReportView activeFacility={activeFacility} />
+                <BoardPackageReportView
+                  activeFacility={activeFacility}
+                  surgeries={filteredSurgeries}
+                  surgeonsList={surgeonsList}
+                  operatingRooms={operatingRoomsList}
+                  orBlockSchedule={orBlockScheduleList}
+                  payers={payersList}
+                  cptCodes={cptCodesList}
+                  staffList={staffList}
+                />
               )}
 
               {/* ==========================================
@@ -6697,6 +7424,9 @@ export default function App() {
               {activeTab === 'claim_scrubber' && (
                 <ClaimScrubberWorkbench
                   activeFacility={activeFacility}
+                  surgeries={filteredSurgeries}
+                  patients={patients}
+                  cptCodes={cptCodesList}
                   onSelectSurgery={() => setActiveTab('scheduler')}
                 />
               )}
@@ -6814,6 +7544,7 @@ export default function App() {
               {activeTab === 'case_implant_usage' && (
                 <CaseImplantUsage
                   activeFacility={activeFacility}
+                  surgeries={filteredSurgeries}
                   userPermissions={
                     (['super_admin', 'org_admin', 'facility_admin', 'cfo', 'clinical_manager', 'admin'].includes(userRole) || !authUser)
                       ? ['admin', 'implants.manage_contracts', 'implants.view_costs', 'circulating_nurse', 'materials_manager']
@@ -6921,6 +7652,17 @@ export default function App() {
         cptCodes={cptCodesList}
         settings={{}}
       />
+
+      <MetricCalculationModal
+        metric={selectedExecMetricPayload}
+        onClose={() => setSelectedExecMetric(null)}
+        onNavigate={(tab) => {
+          setSelectedExecMetric(null);
+          setActiveTab(tab);
+        }}
+      />
+
+      <GlobalGlossaryTooltipManager activeTab={activeTab} />
 
       <Chatbot />
 

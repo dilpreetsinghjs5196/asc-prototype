@@ -30,9 +30,26 @@ import {
   dispatchDailyBriefDigest,
   normalizeFacilityId
 } from '../services/dailyAdminBriefService';
+import { buildLiveReportViewPayloads } from '../services/liveCaseLogAnalyticsService';
+import { loadFacilityOpexConfig } from '../utils/facilityOpexConfig';
 import './DailyAdminBriefView.css';
 
-export default function DailyAdminBriefView({ activeFacility }) {
+export default function DailyAdminBriefView({
+  activeFacility,
+  surgeries = null,
+  surgeonsList = [],
+  operatingRooms = [],
+  orBlockSchedule = [],
+  payers = [],
+  cptCodes = [],
+  staffList = []
+}) {
+  const isLiveMode = Array.isArray(surgeries);
+  const liveReports = useMemo(() => (
+    isLiveMode
+      ? buildLiveReportViewPayloads(surgeries, surgeonsList, operatingRooms, orBlockSchedule, payers, cptCodes, staffList, loadFacilityOpexConfig(), activeFacility)
+      : null
+  ), [isLiveMode, surgeries, surgeonsList, operatingRooms, orBlockSchedule, payers, cptCodes, staffList, activeFacility]);
   const facilityId = useMemo(() => normalizeFacilityId(activeFacility), [activeFacility]);
   const facilityName = typeof activeFacility === 'object' && activeFacility?.name ? activeFacility.name : 'Naples Surgery Center';
 
@@ -77,13 +94,22 @@ export default function DailyAdminBriefView({ activeFacility }) {
         ]);
         if (!isMounted) return;
         setConfig(cfg);
-        setTelemetry(tel);
-        setSnapshots(snaps);
-        setActionItems(acts);
-        setOrPulse(rooms);
-        setSurgeonRoster(docs);
         setAcknowledgments(acks);
         setDispatchLogs(dlog);
+        if (isLiveMode && liveReports) {
+          setTelemetry(liveReports.daily.telemetry);
+          setSnapshots([liveReports.daily.snapshot]);
+          setSelectedSnapshotId(liveReports.daily.snapshot.id);
+          setActionItems(liveReports.daily.actions);
+          setOrPulse(liveReports.daily.orPulse);
+          setSurgeonRoster(liveReports.daily.surgeons);
+        } else {
+          setTelemetry(tel);
+          setSnapshots(snaps);
+          setActionItems(acts);
+          setOrPulse(rooms);
+          setSurgeonRoster(docs);
+        }
         setDraftConfig({
           brief_cutoff_hour: cfg.brief_cutoff_hour,
           prebill_hold_alert_limit: cfg.prebill_hold_alert_limit,
@@ -99,7 +125,7 @@ export default function DailyAdminBriefView({ activeFacility }) {
     }
     loadData();
     return () => { isMounted = false; };
-  }, [facilityId, refreshKey]);
+  }, [facilityId, refreshKey, isLiveMode, liveReports]);
 
   const activeSnapshot = useMemo(() => {
     return snapshots.find(s => s.id === selectedSnapshotId) || snapshots[0] || null;

@@ -258,7 +258,7 @@ describe('Phase 90 — Revenue Leakage Engine Test Suite', () => {
 
       assert.ok(appCode.includes("import RevenueLeakageView from './components/RevenueLeakageView'"));
       assert.ok(appCode.includes("activeTab === 'revenue_leakage'"));
-      assert.ok(appCode.includes('<RevenueLeakageView />'));
+      assert.ok(appCode.includes('<RevenueLeakageView'));
     });
 
     test('should verify 90_REVENUE_LEAKAGE_ENGINE.md specification exists and has all required sections', () => {

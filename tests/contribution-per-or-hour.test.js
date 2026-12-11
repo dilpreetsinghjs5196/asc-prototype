@@ -338,7 +338,7 @@ describe('Phase 75 — Contribution Per OR Hour & Financial Yield Verification S
 
       assert.ok(appJsx.includes("import ContributionPerOrHourView from './components/ContributionPerOrHourView'"), 'App.jsx must import component');
       assert.ok(appJsx.includes("activeTab === 'contribution_per_or_hour'"), 'App.jsx must have tab active state');
-      assert.ok(appJsx.includes('<ContributionPerOrHourView />'), 'App.jsx must render component');
+      assert.ok(appJsx.includes('<ContributionPerOrHourView'), 'App.jsx must render component');
       assert.ok(appJsx.includes('Contribution Per OR Hour'), 'App.jsx must have menu item text');
     });
   });

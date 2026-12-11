@@ -32,9 +32,18 @@ import {
   validateDimensionWeights,
   normalizeFacilityId
 } from '../services/dataQualityFrameworkService';
+import { buildLiveDataQualityAudit } from '../services/liveCaseLogAnalyticsService';
 import './DataQualityFrameworkView.css';
 
-export default function DataQualityFrameworkView({ activeFacility }) {
+export default function DataQualityFrameworkView({
+  activeFacility,
+  surgeries = null,
+  patients = [],
+  surgeonsList = [],
+  cptCodes = [],
+  auditLogs = []
+}) {
+  const isLiveMode = Array.isArray(surgeries);
   const facilityId = useMemo(() => normalizeFacilityId(activeFacility), [activeFacility]);
   const facilityName = typeof activeFacility === 'object' && activeFacility?.name ? activeFacility.name : 'Naples Surgery Center';
 
@@ -68,12 +77,51 @@ export default function DataQualityFrameworkView({ activeFacility }) {
         ]);
         if (isMounted) {
           setConfig(c);
-          setTelemetry(t);
-          setWeights(w);
           setRules(r);
           setRuns(rn);
-          setDomains(d);
-          setExceptions(exc);
+          if (isLiveMode) {
+            const audit = buildLiveDataQualityAudit(surgeries, patients, surgeonsList, cptCodes, auditLogs);
+            const liveDomains = audit.domainScores.map((ds, idx) => ({
+              id: `live-dom-${idx}`,
+              domain_code: ds.domain.toUpperCase().replace(/[^A-Z]+/g, '_'),
+              domain_label: ds.domain,
+              dqi_score: ds.score,
+              records_scanned: ds.evaluated,
+              open_exceptions: idx === 1 ? audit.exceptionTickets.length : 0,
+              trust_status: ds.score >= 85 ? 'CERTIFIED' : 'WATCH'
+            }));
+            const liveWeights = w.map((wt, idx) => {
+              const matched = audit.domainScores[idx % audit.domainScores.length];
+              return matched ? { ...wt, current_score: matched.score } : wt;
+            });
+            const liveExc = audit.exceptionTickets.map((tItem) => ({
+              id: tItem.id,
+              rule_code: tItem.missingFields[0] || 'CASE_CHECK',
+              domain_code: 'CASE_COMPLETENESS',
+              record_ref: tItem.caseRef,
+              severity: tItem.severity,
+              remediation_status: tItem.status,
+              detected_issue: tItem.summary,
+              detected_at: new Date().toISOString()
+            }));
+            setDomains(liveDomains);
+            setWeights(liveWeights);
+            setExceptions(liveExc);
+            setTelemetry({
+              ...t,
+              overall_dqi_score: audit.overallDqi,
+              active_rules_count: r.length,
+              critical_exceptions_count: audit.exceptionTickets.filter((x) => x.severity === 'HIGH').length,
+              open_exceptions_count: audit.exceptionTickets.length,
+              certified_domains_count: liveDomains.filter((dm) => dm.trust_status === 'CERTIFIED').length,
+              total_domains_count: liveDomains.length
+            });
+          } else {
+            setTelemetry(t);
+            setWeights(w);
+            setDomains(d);
+            setExceptions(exc);
+          }
         }
       } catch (err) {
         console.error('Failed to load Data Quality Framework data:', err);
@@ -81,7 +129,7 @@ export default function DataQualityFrameworkView({ activeFacility }) {
     }
     loadData();
     return () => { isMounted = false; };
-  }, [facilityId, refreshKey]);
+  }, [facilityId, refreshKey, isLiveMode, surgeries, patients, surgeonsList, cptCodes, auditLogs]);
 
   const handleRunScan = async () => {
     setIsScanning(true);

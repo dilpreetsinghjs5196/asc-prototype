@@ -255,7 +255,7 @@ describe('Phase B2 — Surgeon Implant Variance Test Suite', () => {
 
       // Tab view render check
       assert.ok(
-        appJsx.includes("<SurgeonImplantVarianceView />"),
+        appJsx.includes("<SurgeonImplantVarianceView"),
         'Must render <SurgeonImplantVarianceView />'
       );
 

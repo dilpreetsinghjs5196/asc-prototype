@@ -35,7 +35,8 @@ import {
 } from '../services/reportingArchitectureService';
 import './ReportingArchitectureView.css';
 
-export default function ReportingArchitectureView({ activeFacility }) {
+export default function ReportingArchitectureView({ activeFacility, surgeries = null, auditLogs = [] }) {
+  const isLiveMode = Array.isArray(surgeries);
   const facilityId = useMemo(() => normalizeFacilityId(activeFacility), [activeFacility]);
   const facilityName = typeof activeFacility === 'object' && activeFacility?.name ? activeFacility.name : 'Naples Surgery Center';
 
@@ -102,7 +103,7 @@ export default function ReportingArchitectureView({ activeFacility }) {
         setSchedules(sch);
         setExecutions(exe);
         setArtifacts(art);
-        setAccessAudit(aud);
+        setAccessAudit(isLiveMode && Array.isArray(auditLogs) && auditLogs.length > 0 ? auditLogs : aud);
         setDraftConfig({
           enforce_dq_trust_gate: cfg.enforce_dq_trust_gate,
           min_financial_trust_score: cfg.min_financial_trust_score,
@@ -117,7 +118,7 @@ export default function ReportingArchitectureView({ activeFacility }) {
     }
     loadData();
     return () => { isMounted = false; };
-  }, [facilityId, refreshKey]);
+  }, [facilityId, refreshKey, isLiveMode, auditLogs]);
 
   const filteredDefs = useMemo(() => {
     return definitions.filter(d => {

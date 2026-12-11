@@ -275,7 +275,7 @@ describe('Phase 86 — Appeals Workflow & Dispute Management Engine Suite', () =
         'Must import AppealsWorkflowView in src/App.jsx');
       assert.ok(appContent.includes("activeTab === 'appeals_workflow'"),
         'Must route appeals_workflow in src/App.jsx');
-      assert.ok(appContent.includes('<AppealsWorkflowView />'),
+      assert.ok(appContent.includes('<AppealsWorkflowView'),
         'Must render <AppealsWorkflowView /> in src/App.jsx');
       assert.ok(appContent.includes('Appeals & Dispute Workflow'),
         'Must render Appeals & Dispute Workflow sidebar label');

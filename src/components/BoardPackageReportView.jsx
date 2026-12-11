@@ -31,6 +31,8 @@ import {
   dispatchBoardPackageDigest,
   normalizeFacilityId
 } from '../services/boardPackageReportService';
+import { buildLiveReportViewPayloads } from '../services/liveCaseLogAnalyticsService';
+import { loadFacilityOpexConfig } from '../utils/facilityOpexConfig';
 import './BoardPackageReportView.css';
 
 const STATUS_BADGE_CLASS = {
@@ -46,7 +48,22 @@ const COVENANT_BADGE_CLASS = {
   BREACH: 'bpk-badge-rose'
 };
 
-export default function BoardPackageReportView({ activeFacility }) {
+export default function BoardPackageReportView({
+  activeFacility,
+  surgeries = null,
+  surgeonsList = [],
+  operatingRooms = [],
+  orBlockSchedule = [],
+  payers = [],
+  cptCodes = [],
+  staffList = []
+}) {
+  const isLiveMode = Array.isArray(surgeries);
+  const liveReports = useMemo(() => (
+    isLiveMode
+      ? buildLiveReportViewPayloads(surgeries, surgeonsList, operatingRooms, orBlockSchedule, payers, cptCodes, staffList, loadFacilityOpexConfig(), activeFacility)
+      : null
+  ), [isLiveMode, surgeries, surgeonsList, operatingRooms, orBlockSchedule, payers, cptCodes, staffList, activeFacility]);
   const facilityId = useMemo(() => normalizeFacilityId(activeFacility), [activeFacility]);
   const facilityName = typeof activeFacility === 'object' && activeFacility?.name ? activeFacility.name : 'Naples Surgery Center';
 
@@ -99,13 +116,21 @@ export default function BoardPackageReportView({ activeFacility }) {
 
         if (!isMounted) return;
         setConfig(cfg);
-        setTelemetry(tel);
-        setPackages(pkgs);
-        setCovenants(covs);
-        setSections(secs);
         setResolutions(ress);
         setSignoffAudit(auds);
         setDispatchLogs(dsps);
+        if (isLiveMode && liveReports) {
+          setTelemetry(liveReports.board.telemetry);
+          setPackages(liveReports.board.packages);
+          setSelectedPkgId(liveReports.board.packages[0].id);
+          setCovenants(liveReports.board.covenants);
+          setSections(liveReports.board.sections);
+        } else {
+          setTelemetry(tel);
+          setPackages(pkgs);
+          setCovenants(covs);
+          setSections(secs);
+        }
         setDraftConfig({
           min_dq_trust_score_for_board: cfg.min_dq_trust_score_for_board,
           min_dscr_covenant: cfg.min_dscr_covenant,
@@ -123,7 +148,7 @@ export default function BoardPackageReportView({ activeFacility }) {
     }
     loadData();
     return () => { isMounted = false; };
-  }, [facilityId, selectedPkgId, refreshKey]);
+  }, [facilityId, selectedPkgId, refreshKey, isLiveMode, liveReports]);
 
   const activePackage = useMemo(
     () => packages.find(p => p.id === selectedPkgId) || packages[0] || null,

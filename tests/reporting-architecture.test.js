@@ -239,6 +239,6 @@ describe('Phase H0: Reporting Architecture, Exports, Scheduling & RBAC', () => {
     const appSource = fs.readFileSync(path.resolve('src/App.jsx'), 'utf8');
     assert.ok(appSource.includes("import ReportingArchitectureView from './components/ReportingArchitectureView'"));
     assert.ok(appSource.includes("activeTab === 'reporting_architecture'"));
-    assert.ok(appSource.includes('<ReportingArchitectureView activeFacility={activeFacility} />'));
+    assert.ok(appSource.includes('<ReportingArchitectureView'));
   });
 });

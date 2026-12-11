@@ -31,12 +31,22 @@ import {
   ROI_REPORT_STATUSES,
   VALUE_PILLARS
 } from '../services/roiValueReportService';
+import { buildLiveManagementPnlAndCash } from '../services/liveCaseLogAnalyticsService.js';
+import { loadFacilityOpexConfig, FacilityBaselineInputsBar } from '../utils/facilityOpexConfig.js';
 import './RoiValueReportView.css';
 
-export default function RoiValueReportView({ activeFacility = 'fac-naples-01' }) {
+export default function RoiValueReportView({
+  surgeries,
+  surgeons = [],
+  operatingRooms = [],
+  activeFacility = 'fac-naples-01'
+}) {
   const facilityId = typeof activeFacility === 'object' && activeFacility !== null
     ? (activeFacility.id || 'fac-naples-01')
     : (activeFacility || 'fac-naples-01');
+  const facilityName = activeFacility?.name || 'Naples Surgery Center';
+  const isLiveMode = Array.isArray(surgeries);
+  const [opexConfig, setOpexConfig] = useState(() => loadFacilityOpexConfig(facilityId));
 
   const [reportCode] = useState('VAL_ROI_2026_YTD');
   const [selectedPillarFilter, setSelectedPillarFilter] = useState('ALL');
@@ -45,13 +55,48 @@ export default function RoiValueReportView({ activeFacility = 'fac-naples-01' })
   const [showGovernanceDrawer, setShowGovernanceDrawer] = useState(false);
   const [freezeNotice, setFreezeNotice] = useState(null);
 
-  const telemetry = useMemo(() => {
-    return getRoiReportTelemetry(facilityId, reportCode);
-  }, [facilityId, reportCode, freezeNotice]);
+  const liveBundle = useMemo(() => {
+    if (!isLiveMode) return null;
+    return buildLiveManagementPnlAndCash(surgeries, surgeons, operatingRooms, opexConfig, activeFacility);
+  }, [isLiveMode, surgeries, surgeons, operatingRooms, opexConfig, activeFacility]);
 
-  const lineItems = useMemo(() => {
-    return getRoiValueLineItems(reportCode);
-  }, [reportCode]);
+  const { telemetry, lineItems, dossier } = useMemo(() => {
+    if (!isLiveMode) {
+      return {
+        telemetry: getRoiReportTelemetry(facilityId, reportCode),
+        lineItems: getRoiValueLineItems(reportCode),
+        dossier: generateRoiDossier(reportCode, facilityId)
+      };
+    }
+    const roi = liveBundle?.roiReport || {};
+    const liveTel = {
+      ...roi,
+      reportCode: `ROI-LIVE-${roi.periodCode || 'ACTIVE'}`,
+      reportTitle: `${facilityName} Realized Economic ROI Audit`,
+      status: freezeNotice?.type === 'success' ? ROI_REPORT_STATUSES.PUBLISHED_AUDITED : ROI_REPORT_STATUSES.DRAFT,
+      periodCode: roi.periodCode || 'LIVE',
+      activeMonths: roi.activeMonths || 0,
+      netRoiPercent: roi.netRoiPercent || 0,
+      roiMultiplier: roi.roiMultiplier || 0,
+      netValidatedValue: roi.netValidatedValue || 0,
+      grossValidatedValue: roi.grossValidatedValue || 0,
+      staffLaborCost: roi.staffLaborCost || 0,
+      totalPlatformInvestment: roi.totalPlatformInvestment || 0,
+      paybackPeriodMonths: roi.paybackPeriodMonths || 0,
+      costOfInaction: roi.costOfInaction || 0,
+      recoveredRevenue: roi.recoveredRevenue || 0,
+      directSavings: roi.directSavings || 0,
+      capacityValue: roi.capacityValue || 0,
+      avoidedCosts: roi.avoidedCosts || 0,
+      executiveNarrative: roi.statusNote || 'Live ROI tracking excludes unverified synthetic 835/invoice recoveries until clearinghouse and vendor invoice feeds are connected.',
+      metadata: { author: 'Live Case Analytics Engine', distribution: 'Board of Managers' }
+    };
+    return {
+      telemetry: liveTel,
+      lineItems: roi.lineItems || [],
+      dossier: { report: liveTel, lineItems: roi.lineItems || [] }
+    };
+  }, [isLiveMode, liveBundle, facilityId, facilityName, reportCode, freezeNotice]);
 
   const filteredLineItems = useMemo(() => {
     return lineItems.filter(item => {
@@ -65,11 +110,15 @@ export default function RoiValueReportView({ activeFacility = 'fac-naples-01' })
     });
   }, [lineItems, selectedPillarFilter, searchQuery]);
 
-  const dossier = useMemo(() => {
-    return generateRoiDossier(reportCode, facilityId);
-  }, [reportCode, facilityId, freezeNotice]);
-
   const handlePublish = () => {
+    if (isLiveMode) {
+      setFreezeNotice({
+        type: 'success',
+        message: `Live ROI Dossier ${telemetry.reportCode} snapshot ready for review (DB unchanged).`
+      });
+      setShowGovernanceDrawer(true);
+      return;
+    }
     try {
       const res = publishAndFreezeRoiReport(reportCode);
       setFreezeNotice({
@@ -113,7 +162,7 @@ export default function RoiValueReportView({ activeFacility = 'fac-naples-01' })
       <div className="roi-header-card">
         <div className="roi-header-left">
           <div className="roi-header-badges">
-            <span className="roi-badge roi-badge-facility">Naples Surgery Center</span>
+            <span className="roi-badge roi-badge-facility">{facilityName}</span>
             <span className="roi-badge roi-badge-phase">Phase E7 - Module 14 CFO</span>
             <span className={`roi-badge roi-badge-status ${telemetry.status.toLowerCase()}`}>
               {telemetry.status === ROI_REPORT_STATUSES.PUBLISHED_AUDITED ? (
@@ -170,6 +219,10 @@ export default function RoiValueReportView({ activeFacility = 'fac-naples-01' })
         </div>
       </div>
 
+      {isLiveMode && (
+        <FacilityBaselineInputsBar config={opexConfig} onUpdate={setOpexConfig} facilityId={facilityId} />
+      )}
+
       {/* Executive ROI Scorecard (6 Cards) */}
       <div className="roi-scorecard-grid">
         {/* KPI 1: Net Platform ROI % */}
@@ -219,8 +272,8 @@ export default function RoiValueReportView({ activeFacility = 'fac-naples-01' })
           </div>
           <div className="roi-kpi-value">${(telemetry.totalPlatformInvestment).toLocaleString()}</div>
           <div className="roi-kpi-subtext">
-            <span>License: $30k | Setup: $12k</span>
-            <span className="roi-delta-neutral">10 Months YTD</span>
+            <span>{isLiveMode ? 'From Facility Baseline Inputs' : 'License: $30k | Setup: $12k'}</span>
+            <span className="roi-delta-neutral">{telemetry.activeMonths || 0} Active Months</span>
           </div>
         </div>
 
@@ -233,7 +286,7 @@ export default function RoiValueReportView({ activeFacility = 'fac-naples-01' })
           <div className="roi-kpi-value">{telemetry.paybackPeriodMonths} mos</div>
           <div className="roi-kpi-subtext">
             <span>Full Capital Recoupment</span>
-            <span className="roi-delta-positive">31 Calendar Days</span>
+            <span className="roi-delta-neutral">{telemetry.grossValidatedValue > 0 ? 'Audited' : 'Awaiting 835/GL Feed'}</span>
           </div>
         </div>
 
@@ -270,93 +323,66 @@ export default function RoiValueReportView({ activeFacility = 'fac-naples-01' })
       </div>
 
       {/* 4-Pillar Value Decomposition */}
-      <div className="roi-pillars-card">
-        <div className="roi-pillars-header">
-          <h3 className="roi-pillars-title">4-Pillar Validated Economic Value Decomposition</h3>
-          <span className="roi-pillars-total">
-            Total Gross Economic Impact: <strong>${(telemetry.grossValidatedValue).toLocaleString()}</strong>
-          </span>
-        </div>
-
-        {/* Progress Decomposition Bar */}
-        <div className="roi-progress-track">
-          <div
-            className="roi-progress-segment revenue"
-            style={{ width: `${(telemetry.recoveredRevenue / telemetry.grossValidatedValue) * 100}%` }}
-            title={`Recovered Revenue: $${telemetry.recoveredRevenue.toLocaleString()} (35.2%)`}
-          />
-          <div
-            className="roi-progress-segment savings"
-            style={{ width: `${(telemetry.directSavings / telemetry.grossValidatedValue) * 100}%` }}
-            title={`Direct Savings: $${telemetry.directSavings.toLocaleString()} (22.8%)`}
-          />
-          <div
-            className="roi-progress-segment capacity"
-            style={{ width: `${(telemetry.capacityValue / telemetry.grossValidatedValue) * 100}%` }}
-            title={`Capacity Monetization: $${telemetry.capacityValue.toLocaleString()} (31.3%)`}
-          />
-          <div
-            className="roi-progress-segment avoided"
-            style={{ width: `${(telemetry.avoidedCosts / telemetry.grossValidatedValue) * 100}%` }}
-            title={`Avoided Costs: $${telemetry.avoidedCosts.toLocaleString()} (10.7%)`}
-          />
-        </div>
-
-        {/* Pillar Metric Cards */}
-        <div className="roi-pillar-grid">
-          {/* Pillar 1: Recovered Revenue */}
-          <div className="roi-pillar-box revenue">
-            <div className="roi-pillar-top">
-              <span className="roi-pillar-tag">PILLAR 1</span>
-              <span className="roi-pillar-share">35.2% of Gross</span>
+      {(() => {
+        const g = Math.max(1, Number(telemetry.grossValidatedValue || 0));
+        const pctOfGross = (v) => telemetry.grossValidatedValue > 0 ? Number(((Number(v || 0) / g) * 100).toFixed(1)) : 0;
+        return (
+          <div className="roi-pillars-card">
+            <div className="roi-pillars-header">
+              <h3 className="roi-pillars-title">4-Pillar Validated Economic Value Decomposition</h3>
+              <span className="roi-pillars-total">
+                Total Gross Economic Impact: <strong>${(telemetry.grossValidatedValue).toLocaleString()}</strong>
+              </span>
             </div>
-            <h4 className="roi-pillar-name">Recovered Revenue</h4>
-            <div className="roi-pillar-amount">${(telemetry.recoveredRevenue).toLocaleString()}</div>
-            <p className="roi-pillar-desc">
-              Payer underpayments, secondary claim recoupments & surgical implant carve-out reconciliation.
-            </p>
-          </div>
 
-          {/* Pillar 2: Direct Savings */}
-          <div className="roi-pillar-box savings">
-            <div className="roi-pillar-top">
-              <span className="roi-pillar-tag">PILLAR 2</span>
-              <span className="roi-pillar-share">22.8% of Gross</span>
+            <div className="roi-progress-track">
+              <div className="roi-progress-segment revenue" style={{ width: `${pctOfGross(telemetry.recoveredRevenue)}%` }} />
+              <div className="roi-progress-segment savings" style={{ width: `${pctOfGross(telemetry.directSavings)}%` }} />
+              <div className="roi-progress-segment capacity" style={{ width: `${pctOfGross(telemetry.capacityValue)}%` }} />
+              <div className="roi-progress-segment avoided" style={{ width: `${pctOfGross(telemetry.avoidedCosts)}%` }} />
             </div>
-            <h4 className="roi-pillar-name">Direct Non-Labor Savings</h4>
-            <div className="roi-pillar-amount">${(telemetry.directSavings).toLocaleString()}</div>
-            <p className="roi-pillar-desc">
-              Implant vendor contract renegotiation, custom pack standardization & waste elimination.
-            </p>
-          </div>
 
-          {/* Pillar 3: Capacity Monetization */}
-          <div className="roi-pillar-box capacity">
-            <div className="roi-pillar-top">
-              <span className="roi-pillar-tag">PILLAR 3</span>
-              <span className="roi-pillar-share">31.3% of Gross</span>
+            <div className="roi-pillar-grid">
+              <div className="roi-pillar-box revenue">
+                <div className="roi-pillar-top">
+                  <span className="roi-pillar-tag">PILLAR 1</span>
+                  <span className="roi-pillar-share">{pctOfGross(telemetry.recoveredRevenue)}% of Gross</span>
+                </div>
+                <h4 className="roi-pillar-name">Recovered Revenue</h4>
+                <div className="roi-pillar-amount">${(telemetry.recoveredRevenue).toLocaleString()}</div>
+                <p className="roi-pillar-desc">Payer underpayments, secondary claim recoupments &amp; implant carve-out reconciliation.</p>
+              </div>
+              <div className="roi-pillar-box savings">
+                <div className="roi-pillar-top">
+                  <span className="roi-pillar-tag">PILLAR 2</span>
+                  <span className="roi-pillar-share">{pctOfGross(telemetry.directSavings)}% of Gross</span>
+                </div>
+                <h4 className="roi-pillar-name">Direct Non-Labor Savings</h4>
+                <div className="roi-pillar-amount">${(telemetry.directSavings).toLocaleString()}</div>
+                <p className="roi-pillar-desc">Implant vendor contract renegotiation, custom pack standardization &amp; waste elimination.</p>
+              </div>
+              <div className="roi-pillar-box capacity">
+                <div className="roi-pillar-top">
+                  <span className="roi-pillar-tag">PILLAR 3</span>
+                  <span className="roi-pillar-share">{pctOfGross(telemetry.capacityValue)}% of Gross</span>
+                </div>
+                <h4 className="roi-pillar-name">Capacity Monetization</h4>
+                <div className="roi-pillar-amount">${(telemetry.capacityValue).toLocaleString()}</div>
+                <p className="roi-pillar-desc">Reclaimed OR block hours monetized via automated release lead times.</p>
+              </div>
+              <div className="roi-pillar-box avoided">
+                <div className="roi-pillar-top">
+                  <span className="roi-pillar-tag">PILLAR 4</span>
+                  <span className="roi-pillar-share">{pctOfGross(telemetry.avoidedCosts)}% of Gross</span>
+                </div>
+                <h4 className="roi-pillar-name">Avoided Costs &amp; Penalties</h4>
+                <div className="roi-pillar-amount">${(telemetry.avoidedCosts).toLocaleString()}</div>
+                <p className="roi-pillar-desc">Timely filing denial prevention rules and Friday clinical nursing overtime mitigation.</p>
+              </div>
             </div>
-            <h4 className="roi-pillar-name">Capacity Monetization</h4>
-            <div className="roi-pillar-amount">${(telemetry.capacityValue).toLocaleString()}</div>
-            <p className="roi-pillar-desc">
-              67.0 reclaimed OR block hours monetized at $1,975/hr CM via automated release lead times.
-            </p>
           </div>
-
-          {/* Pillar 4: Avoided Costs */}
-          <div className="roi-pillar-box avoided">
-            <div className="roi-pillar-top">
-              <span className="roi-pillar-tag">PILLAR 4</span>
-              <span className="roi-pillar-share">10.7% of Gross</span>
-            </div>
-            <h4 className="roi-pillar-name">Avoided Costs & Penalties</h4>
-            <div className="roi-pillar-amount">${(telemetry.avoidedCosts).toLocaleString()}</div>
-            <p className="roi-pillar-desc">
-              Timely filing denial prevention rules and Friday clinical nursing overtime mitigation.
-            </p>
-          </div>
-        </div>
-      </div>
+        );
+      })()}
 
       {/* Granular Line-Item Transaction Provenance Table */}
       <div className="roi-table-card">

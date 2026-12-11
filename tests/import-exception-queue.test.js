@@ -255,7 +255,7 @@ describe('Phase G3: Import Exception Queue & Resolution', () => {
     const appContent = fs.readFileSync(path.resolve('src/App.jsx'), 'utf8');
     assert.ok(appContent.includes("import ImportExceptionQueueView from './components/ImportExceptionQueueView'"));
     assert.ok(appContent.includes("activeTab === 'import_exception_queue'"));
-    assert.ok(appContent.includes('<ImportExceptionQueueView activeFacility={activeFacility} />'));
+    assert.ok(appContent.includes('<ImportExceptionQueueView'));
     assert.ok(appContent.includes('Import Exception Queue & Resolution'));
   });
 

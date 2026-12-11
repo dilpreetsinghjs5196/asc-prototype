@@ -220,7 +220,7 @@ describe('Phase C7: AI Voice Architecture & Ephemeral Credential Governance', ()
 
     assert.ok(appContent.includes("import AIVoiceArchitectureView from './components/AIVoiceArchitectureView';"), 'App.jsx must import AIVoiceArchitectureView');
     assert.ok(appContent.includes("activeTab === 'ai_voice_architecture'"), 'App.jsx must handle ai_voice_architecture activeTab');
-    assert.ok(appContent.includes("<AIVoiceArchitectureView activeFacility={activeFacility} />"), 'App.jsx must render AIVoiceArchitectureView');
+    assert.ok(appContent.includes("<AIVoiceArchitectureView"), 'App.jsx must render AIVoiceArchitectureView');
     assert.ok(appContent.includes("'ai_voice_architecture'"), 'App.jsx must exclude ai_voice_architecture from generic date filters');
   });
 

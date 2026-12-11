@@ -268,7 +268,7 @@ describe('Phase F6: Accounting & General Ledger Gateway', () => {
     // App shell integration check
     assert.ok(appContent.includes("import AccountingIntegrationView from './components/AccountingIntegrationView'"));
     assert.ok(appContent.includes("activeTab === 'accounting_integration'"));
-    assert.ok(appContent.includes("<AccountingIntegrationView activeFacility={activeFacility} />"));
+    assert.ok(appContent.includes("<AccountingIntegrationView"));
     assert.ok(appContent.match(/import\s*\{[^}]*\bLandmark\b[^}]*\}\s*from\s*['"]lucide-react['"]/), "Landmark icon must be imported from lucide-react in App.jsx");
   });
 

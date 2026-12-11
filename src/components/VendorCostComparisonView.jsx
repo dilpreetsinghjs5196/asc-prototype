@@ -39,18 +39,49 @@ import {
   SEED_SURGEON_VENDOR_PREFERENCES,
   calculateFacilityVendorKpis
 } from '../services/vendorCostComparisonService';
+import { buildLiveVendorCostComparison } from '../services/liveCaseLogAnalyticsService';
 import './VendorCostComparisonView.css';
 
-export default function VendorCostComparisonView() {
+export default function VendorCostComparisonView({
+  surgeries,
+  caseImplantUsage = [],
+  facilityImplantPricing = [],
+  surgeons = [],
+  cptCodes = [],
+  activeFacility: _activeFacility
+}) {
   const [activeTab, setActiveTab] = useState('construct_matrix'); // 'construct_matrix', 'surgeon_sourcing', 'sku_audit'
-  const [comparisonList, setComparisonList] = useState(SEED_VENDOR_COST_COMPARISONS);
-  const [skuList, setSkuList] = useState(SEED_VENDOR_SKU_PRICING);
-  const [surgeonPrefs, setSurgeonPrefs] = useState(SEED_SURGEON_VENDOR_PREFERENCES);
   const [selectedSpecialty, setSelectedSpecialty] = useState('ALL');
   const [selectedGrade, setSelectedGrade] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedItem, setSelectedItem] = useState(null);
   const [toastMessage, setToastMessage] = useState(null);
+
+  const isLiveMode = Array.isArray(surgeries);
+  const liveVendorData = useMemo(() => {
+    if (!isLiveMode) return null;
+    return buildLiveVendorCostComparison(
+      surgeries,
+      caseImplantUsage,
+      facilityImplantPricing,
+      surgeons,
+      cptCodes
+    );
+  }, [isLiveMode, surgeries, caseImplantUsage, facilityImplantPricing, surgeons, cptCodes]);
+
+  const comparisonList = useMemo(
+    () => (isLiveMode ? (liveVendorData?.comparisons || []) : SEED_VENDOR_COST_COMPARISONS),
+    [isLiveMode, liveVendorData]
+  );
+  const skuList = useMemo(
+    () => (isLiveMode ? (liveVendorData?.skuPricing || []) : SEED_VENDOR_SKU_PRICING),
+    [isLiveMode, liveVendorData]
+  );
+  const surgeonPrefs = useMemo(
+    () => (isLiveMode ? (liveVendorData?.surgeonPreferences || []) : SEED_SURGEON_VENDOR_PREFERENCES),
+    [isLiveMode, liveVendorData]
+  );
+  const unlinkedMessage = isLiveMode ? (liveVendorData?.unlinkedMessage || '') : '';
 
   const showToast = (msg) => {
     setToastMessage(msg);
@@ -222,6 +253,27 @@ export default function VendorCostComparisonView() {
         </div>
       </div>
 
+      {/* Notice when live implant spend lacks SKU invoice linkage */}
+      {isLiveMode && unlinkedMessage && (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '10px',
+            padding: '10px 14px',
+            marginBottom: '14px',
+            borderRadius: '8px',
+            backgroundColor: 'var(--bg-card, #f8fafc)',
+            border: '1px solid #bae6fd',
+            color: 'var(--text-primary, #0f172a)',
+            fontSize: '0.85rem'
+          }}
+        >
+          <AlertCircle size={16} style={{ color: '#0284c7', flexShrink: 0 }} />
+          <span>{unlinkedMessage}</span>
+        </div>
+      )}
+
       {/* Navigation Sub-Tabs */}
       <div className="vcc-tabs-nav">
         <button
@@ -306,8 +358,7 @@ export default function VendorCostComparisonView() {
               <button
                 className="vcc-refresh-btn"
                 onClick={() => {
-                  setComparisonList([...SEED_VENDOR_COST_COMPARISONS]);
-                  showToast('Vendor pricing benchmarks refreshed');
+                  showToast(isLiveMode ? 'Live implant vendor spend synchronized with surgical case logs' : 'Vendor pricing benchmarks refreshed');
                 }}
               >
                 <RefreshCw size={14} />
@@ -504,7 +555,14 @@ export default function VendorCostComparisonView() {
                   </tr>
                 </thead>
                 <tbody>
-                  {surgeonPrefs.map((pref, idx) => (
+                  {surgeonPrefs.length === 0 ? (
+                    <tr>
+                      <td colSpan={10} className="vcc-empty-state">
+                        <AlertCircle size={24} className="vcc-empty-icon" />
+                        <div>No live implant-bearing cases found in the active filter.</div>
+                      </td>
+                    </tr>
+                  ) : surgeonPrefs.map((pref, idx) => (
                     <tr key={`${pref.surgeonId}-${pref.cptCode}-${idx}`}>
                       <td>
                         <div className="vcc-surgeon-name-box">
@@ -626,7 +684,16 @@ export default function VendorCostComparisonView() {
                   </tr>
                 </thead>
                 <tbody>
-                  {skuList.map((sku, idx) => {
+                  {skuList.length === 0 ? (
+                    <tr>
+                      <td colSpan={11} className="vcc-empty-state">
+                        <AlertCircle size={24} className="vcc-empty-icon" />
+                        <div>
+                          {unlinkedMessage || 'No itemized implant SKU invoice pricing records linked.'}
+                        </div>
+                      </td>
+                    </tr>
+                  ) : skuList.map((sku, idx) => {
                     const isCreep = sku.invoiceVarianceDollars > 0;
                     return (
                       <tr key={`${sku.skuCode}-${idx}`}>

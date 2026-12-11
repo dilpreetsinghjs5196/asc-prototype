@@ -27,14 +27,20 @@ import {
 } from '../lib/facilityFinancialSettingsService.js';
 import './FacilityFinancialSettingsView.css';
 
-const SAMPLE_FACILITIES = [
-  { id: 'fac-001', name: 'Naples Surgery Center', code: 'NSC-MAIN', location: 'ASC North Suite 2' },
-  { id: 'fac-002', name: 'ASC Eye Pavilion', code: 'EYE-PAV', location: 'Building B Suite 100' },
-  { id: 'fac-003', name: 'ASC Main Surgical Pavilion', code: 'MAIN-OR', location: 'Main Suite 1' }
-];
+export default function FacilityFinancialSettingsView({ facilities = [], activeFacility = null }) {
+  const facilityOptions = useMemo(() => {
+    const list = Array.isArray(facilities) && facilities.length > 0
+      ? facilities
+      : (activeFacility ? [activeFacility] : []);
+    return list.map((f, idx) => ({
+      id: f.id || `fac-${idx + 1}`,
+      name: f.name || 'Surgery Center',
+      code: f.code || f.slug || `ASC-${idx + 1}`,
+      location: f.city && f.state ? `${f.city}, ${f.state}` : (f.location || f.address || 'Active Facility')
+    }));
+  }, [facilities, activeFacility]);
 
-export default function FacilityFinancialSettingsView() {
-  const [selectedFacilityId, setSelectedFacilityId] = useState('fac-001');
+  const [selectedFacilityId, setSelectedFacilityId] = useState(activeFacility?.id || '');
   const [showDraftModal, setShowDraftModal] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
@@ -54,8 +60,11 @@ export default function FacilityFinancialSettingsView() {
   const [newNotes, setNewNotes] = useState('Updated facility labor burden and sterile supply index.');
 
   const currentFacility = useMemo(() => {
-    return SAMPLE_FACILITIES.find(f => f.id === selectedFacilityId) || SAMPLE_FACILITIES[0];
-  }, [selectedFacilityId]);
+    return facilityOptions.find(f => String(f.id) === String(selectedFacilityId))
+      || facilityOptions.find(f => String(f.id) === String(activeFacility?.id))
+      || facilityOptions[0]
+      || { id: activeFacility?.id || 'fac-001', name: activeFacility?.name || 'Naples Surgery Center', code: 'ASC-MAIN', location: 'Active Facility' };
+  }, [facilityOptions, selectedFacilityId, activeFacility]);
 
   // Retrieve active schedule & all historical schedules
   const activeSettings = useMemo(() => {
@@ -137,10 +146,10 @@ export default function FacilityFinancialSettingsView() {
             <span className="selector-label">Active Facility:</span>
             <select
               className="facility-dropdown"
-              value={selectedFacilityId}
+              value={currentFacility.id}
               onChange={(e) => setSelectedFacilityId(e.target.value)}
             >
-              {SAMPLE_FACILITIES.map(f => (
+              {facilityOptions.map(f => (
                 <option key={f.id} value={f.id}>
                   {f.name} ({f.code}) — {f.location}
                 </option>

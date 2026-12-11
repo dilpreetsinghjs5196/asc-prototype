@@ -21,66 +21,49 @@ import {
   PROFITABILITY_TIERS,
   TIER_CONFIG
 } from '../lib/contributionMarginEngineService.js';
+import { buildLiveCaseLedgerAndMargins } from '../services/liveCaseLogAnalyticsService.js';
 import './ContributionMarginEngineView.css';
 
-const SAMPLE_CASES = [
-  {
-    id: 101,
-    patient: 'Marcus Vance',
-    mrn: 'MRN-78491',
-    procedure: 'Left Knee Arthroscopy & Meniscectomy',
-    date: '2026-10-24',
-    surgeon: 'Dr. Sarah Lin, MD',
-    facility: 'ASC North Suite 2',
-    payer: 'Blue Cross PPO'
-  },
-  {
-    id: 102,
-    patient: 'Eleanor Rigby',
-    mrn: 'MRN-88210',
-    procedure: 'Right Cataract Phacoemulsification w/ IOL',
-    date: '2026-10-25',
-    surgeon: 'Dr. James Thorne, MD',
-    facility: 'ASC Eye Pavilion',
-    payer: 'Medicare Part B'
-  },
-  {
-    id: 103,
-    patient: 'David Kowalski',
-    mrn: 'MRN-64022',
-    procedure: 'Open Reduction Internal Fixation (ORIF) Ankle',
-    date: '2026-10-26',
-    surgeon: 'Dr. Robert Chen, MD',
-    facility: 'ASC Main Suite 1',
-    payer: 'Aetna HMO'
-  }
-];
+export default function ContributionMarginEngineView({ surgeries, cptCodes = [], activeFacility = null }) {
+  const isLiveMode = Array.isArray(surgeries);
+  const liveData = useMemo(() => {
+    if (!isLiveMode) return null;
+    return buildLiveCaseLedgerAndMargins(surgeries, {}, activeFacility, cptCodes);
+  }, [isLiveMode, surgeries, activeFacility, cptCodes]);
 
-export default function ContributionMarginEngineView() {
-  const [selectedCaseId, setSelectedCaseId] = useState(101);
+  const [selectedCaseId, setSelectedCaseId] = useState(null);
   const [activeTabFilter, setActiveTabFilter] = useState('ALL');
   const [refreshTrigger, setRefreshTrigger] = useState(0);
   const [successMessage, setSuccessMessage] = useState('');
 
-  const currentCase = useMemo(() => {
-    return SAMPLE_CASES.find(c => c.id === selectedCaseId) || SAMPLE_CASES[0];
-  }, [selectedCaseId]);
-
-  // Retrieve deterministic margin evaluation
-  const marginMetrics = useMemo(() => {
-    return contributionMarginEngineService.evaluateCaseContributionMargin(currentCase.id);
-  }, [currentCase.id, refreshTrigger]);
-
-  // Retrieve multi-case profitability matrix
   const profitabilityMatrix = useMemo(() => {
+    void refreshTrigger;
+    if (isLiveMode) return liveData?.marginEvaluations || [];
     return contributionMarginEngineService.getProfitabilityMatrix();
-  }, [refreshTrigger]);
+  }, [isLiveMode, liveData, refreshTrigger]);
+
+  const marginMetrics = useMemo(() => {
+    if (profitabilityMatrix.length === 0) return null;
+    return profitabilityMatrix.find(r => String(r.surgeryId) === String(selectedCaseId)) || profitabilityMatrix[0];
+  }, [profitabilityMatrix, selectedCaseId]);
+
+  const currentCase = marginMetrics;
 
   const handleRecalculate = () => {
     setRefreshTrigger(prev => prev + 1);
-    setSuccessMessage('Contribution margins recalculated from source ledger & cost items.');
+    setSuccessMessage('Contribution margins recalculated from live surgical case logs.');
     setTimeout(() => setSuccessMessage(''), 3500);
   };
+
+  if (!currentCase || !marginMetrics) {
+    return (
+      <div className="margin-engine-container">
+        <div className="case-meta-card" style={{ padding: '24px', justifyContent: 'center' }}>
+          <span>No active surgical cases found in the selected timeframe. Adjust your header date filter or sync SIS cases.</span>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="margin-engine-container">
@@ -91,12 +74,12 @@ export default function ContributionMarginEngineView() {
             <span className="selector-label">Select Case:</span>
             <select
               className="case-dropdown"
-              value={selectedCaseId}
-              onChange={(e) => setSelectedCaseId(Number(e.target.value))}
+              value={String(currentCase.surgeryId)}
+              onChange={(e) => setSelectedCaseId(e.target.value)}
             >
-              {SAMPLE_CASES.map(c => (
-                <option key={c.id} value={c.id}>
-                  Case #{c.id}: {c.patient} — {c.procedure}
+              {profitabilityMatrix.map(c => (
+                <option key={c.surgeryId} value={String(c.surgeryId)}>
+                  Case #{c.surgeryId}: {c.patient} — {c.procedure}
                 </option>
               ))}
             </select>

@@ -26,50 +26,25 @@ import {
   COST_CATEGORY_CONFIG,
   DEFAULT_FACILITY_RATES
 } from '../lib/caseCostModelService.js';
+import { buildLiveCaseLedgerAndMargins } from '../services/liveCaseLogAnalyticsService.js';
 import './CaseCostModelView.css';
 
-const SAMPLE_CASES = [
-  {
-    id: 101,
-    patient: 'Marcus Vance',
-    mrn: 'MRN-78491',
-    procedure: 'Left Knee Arthroscopy & Meniscectomy',
-    date: '2026-10-24',
-    surgeon: 'Dr. Sarah Lin, MD',
-    facility: 'ASC North Suite 2',
-    payer: 'Blue Cross PPO'
-  },
-  {
-    id: 102,
-    patient: 'Eleanor Rigby',
-    mrn: 'MRN-88210',
-    procedure: 'Right Cataract Phacoemulsification w/ IOL',
-    date: '2026-10-25',
-    surgeon: 'Dr. James Thorne, MD',
-    facility: 'ASC Eye Pavilion',
-    payer: 'Medicare Part B'
-  },
-  {
-    id: 103,
-    patient: 'David Kowalski',
-    mrn: 'MRN-64022',
-    procedure: 'Open Reduction Internal Fixation (ORIF) Ankle',
-    date: '2026-10-26',
-    surgeon: 'Dr. Robert Chen, MD',
-    facility: 'ASC Main Suite 1',
-    payer: 'Aetna HMO'
-  }
-];
+export default function CaseCostModelView({ surgeries, cptCodes = [], activeFacility = null }) {
+  const isLiveMode = Array.isArray(surgeries);
+  const liveData = useMemo(() => {
+    if (!isLiveMode) return null;
+    return buildLiveCaseLedgerAndMargins(surgeries, {}, activeFacility, cptCodes);
+  }, [isLiveMode, surgeries, activeFacility, cptCodes]);
 
-export default function CaseCostModelView() {
-  const [selectedCaseId, setSelectedCaseId] = useState(101);
+  const availableCases = useMemo(() => liveData?.ledgerCases || [], [liveData]);
+  const [selectedCaseId, setSelectedCaseId] = useState(null);
   const [activeCategoryFilter, setActiveCategoryFilter] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [showAddModal, setShowAddModal] = useState(false);
   const [showTrayCatalog, setShowTrayCatalog] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
-  const [refreshTrigger, setRefreshTrigger] = useState(0);
+  const [sessionItemsByCase, setSessionItemsByCase] = useState({});
 
   // Form State for Adding Item
   const [newItemCategory, setNewItemCategory] = useState(COST_CATEGORIES.SUPPLY_COST);
@@ -81,17 +56,70 @@ export default function CaseCostModelView() {
   const [newItemCompleteness, setNewItemCompleteness] = useState('VERIFIED');
 
   const currentCase = useMemo(() => {
-    return SAMPLE_CASES.find(c => c.id === selectedCaseId) || SAMPLE_CASES[0];
-  }, [selectedCaseId]);
+    if (availableCases.length === 0) return null;
+    return availableCases.find(c => String(c.id) === String(selectedCaseId)) || availableCases[0];
+  }, [availableCases, selectedCaseId]);
 
-  // Retrieve cost items and calculated breakdown
   const costItems = useMemo(() => {
-    return caseCostModelService.getCostItems(currentCase.id);
-  }, [currentCase.id, refreshTrigger]);
+    if (!currentCase) return [];
+    const model = (liveData?.costModels || []).find(m => String(m.surgeryId) === String(currentCase.id));
+    const derived = [];
+    if (model) {
+      Object.entries(model.categoryBreakdown || {}).forEach(([catKey, amt]) => {
+        if (Number(amt) > 0) {
+          const cfg = COST_CATEGORY_CONFIG[catKey];
+          derived.push({
+            id: `live-cost-${currentCase.id}-${catKey}`,
+            cost_category: catKey,
+            item_code: catKey,
+            item_description: `${cfg?.label || catKey} — ${currentCase.procedure}`,
+            quantity: 1,
+            unit_cost: Number(amt),
+            total_cost: Number(amt),
+            vendor_invoice_number: null,
+            completeness_status: model.completenessStatus === 'COMPLETE' ? 'VERIFIED' : 'ESTIMATED',
+            source_module: 'LiveCaseLog'
+          });
+        }
+      });
+    }
+    return [...derived, ...(sessionItemsByCase[String(currentCase.id)] || [])];
+  }, [currentCase, liveData, sessionItemsByCase]);
 
   const costBreakdown = useMemo(() => {
-    return caseCostModelService.getCaseCostBreakdown(currentCase.id);
-  }, [currentCase.id, refreshTrigger]);
+    const categoryBreakdown = {};
+    const categoryCounts = {};
+    Object.keys(COST_CATEGORIES).forEach(k => {
+      categoryBreakdown[k] = 0;
+      categoryCounts[k] = 0;
+    });
+    let totalDirectCost = 0;
+    costItems.forEach(item => {
+      const cat = item.cost_category;
+      const tot = Number(item.total_cost || 0);
+      if (cat in categoryBreakdown) {
+        categoryBreakdown[cat] += tot;
+        categoryCounts[cat] += 1;
+      }
+      totalDirectCost += tot;
+    });
+    const categoryPercentages = {};
+    Object.keys(COST_CATEGORIES).forEach(k => {
+      categoryPercentages[k] = totalDirectCost > 0 ? Number(((categoryBreakdown[k] / totalDirectCost) * 100).toFixed(2)) : 0;
+    });
+    const status = currentCase?.completenessStatus || 'PARTIALLY_COMPLETE';
+    return {
+      totalDirectCost: Number(totalDirectCost.toFixed(2)),
+      totalItemCount: costItems.length,
+      categoryBreakdown,
+      categoryPercentages,
+      categoryCounts,
+      completenessDetails: {
+        label: status,
+        badgeClass: status === 'COMPLETE' ? 'badge-emerald' : 'badge-amber'
+      }
+    };
+  }, [costItems, currentCase]);
 
   const trayCatalog = useMemo(() => {
     return caseCostModelService.getTrayCatalog();
@@ -113,6 +141,7 @@ export default function CaseCostModelView() {
 
   const handleAddCostItem = (e) => {
     e.preventDefault();
+    if (!currentCase) return;
     setErrorMessage('');
     try {
       const qty = parseFloat(newItemQty);
@@ -128,20 +157,23 @@ export default function CaseCostModelView() {
         throw new Error('Item description is required.');
       }
 
-      caseCostModelService.addCostItem({
-        surgeryId: currentCase.id,
-        costCategory: newItemCategory,
-        itemCode: newItemCode.trim(),
-        itemDescription: newItemDesc.trim(),
+      const key = String(currentCase.id);
+      const newLine = {
+        id: `session-cost-${key}-${Date.now()}`,
+        cost_category: newItemCategory,
+        item_code: newItemCode.trim() || newItemCategory,
+        item_description: newItemDesc.trim(),
         quantity: qty,
-        unitCost: unitCost,
-        vendorInvoiceNumber: newItemInvoice.trim() || null,
-        completenessFlag: newItemCompleteness
-      });
+        unit_cost: unitCost,
+        total_cost: Number((qty * unitCost).toFixed(2)),
+        vendor_invoice_number: newItemInvoice.trim() || null,
+        completeness_status: newItemCompleteness,
+        source_module: 'SessionManualCost'
+      };
+      setSessionItemsByCase(prev => ({ ...prev, [key]: [...(prev[key] || []), newLine] }));
 
-      setSuccessMessage(`Direct cost item successfully added to Case #${currentCase.id}`);
+      setSuccessMessage(`Session cost item added to Case #${currentCase.id} (live DB unchanged).`);
       setShowAddModal(false);
-      setRefreshTrigger(prev => prev + 1);
 
       // Reset form
       setNewItemCode('');
@@ -156,10 +188,15 @@ export default function CaseCostModelView() {
   };
 
   const handleRemoveItem = (itemId, description) => {
-    if (window.confirm(`Are you sure you want to remove "${description}" from this case?`)) {
-      caseCostModelService.removeCostItem(currentCase.id, itemId);
-      setRefreshTrigger(prev => prev + 1);
-      setSuccessMessage(`Cost line removed successfully.`);
+    if (!currentCase) return;
+    if (!String(itemId).startsWith('session-cost-')) {
+      setErrorMessage('Base surgery cost lines come directly from Supabase surgical logs and are read-only here.');
+      return;
+    }
+    if (window.confirm(`Are you sure you want to remove "${description}" from this session?`)) {
+      const key = String(currentCase.id);
+      setSessionItemsByCase(prev => ({ ...prev, [key]: (prev[key] || []).filter(i => i.id !== itemId) }));
+      setSuccessMessage(`Session cost line removed.`);
       setTimeout(() => setSuccessMessage(''), 3000);
     }
   };
@@ -176,6 +213,16 @@ export default function CaseCostModelView() {
     (costBreakdown.categoryBreakdown[COST_CATEGORIES.REPROCESSING_COST] || 0) +
     (costBreakdown.categoryBreakdown[COST_CATEGORIES.EQUIPMENT_COST] || 0);
 
+  if (!currentCase) {
+    return (
+      <div className="case-cost-container">
+        <div className="case-meta-card" style={{ padding: '24px', justifyContent: 'center' }}>
+          <span>No active surgical cases found in the selected timeframe. Adjust your header filter or sync SIS cases.</span>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="case-cost-container">
       {/* Top Action & Case Selector Toolbar */}
@@ -185,15 +232,15 @@ export default function CaseCostModelView() {
             <span className="selector-label">Select Case:</span>
             <select
               className="case-dropdown"
-              value={selectedCaseId}
+              value={String(currentCase.id)}
               onChange={(e) => {
-                setSelectedCaseId(Number(e.target.value));
+                setSelectedCaseId(e.target.value);
                 setActiveCategoryFilter('ALL');
                 setSearchQuery('');
               }}
             >
-              {SAMPLE_CASES.map(c => (
-                <option key={c.id} value={c.id}>
+              {availableCases.map(c => (
+                <option key={c.id} value={String(c.id)}>
                   Case #{c.id}: {c.patient} — {c.procedure}
                 </option>
               ))}

@@ -264,7 +264,7 @@ describe('Phase G0: Data Quality Framework & Governance', () => {
     const appContent = fs.readFileSync(path.resolve('src/App.jsx'), 'utf8');
     assert.ok(appContent.includes("import DataQualityFrameworkView from './components/DataQualityFrameworkView'"), 'App.jsx must import DataQualityFrameworkView');
     assert.ok(appContent.includes("activeTab === 'data_quality_framework'"), 'App.jsx must route data_quality_framework tab');
-    assert.ok(appContent.includes('<DataQualityFrameworkView activeFacility={activeFacility} />'), 'App.jsx must render DataQualityFrameworkView');
+    assert.ok(appContent.includes('<DataQualityFrameworkView'), 'App.jsx must render DataQualityFrameworkView');
     assert.ok(appContent.includes('Data Quality Framework & Governance'), 'App.jsx must define header title');
   });
 

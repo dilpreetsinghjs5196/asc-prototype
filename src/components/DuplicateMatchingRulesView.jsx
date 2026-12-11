@@ -32,9 +32,18 @@ import {
   runDuplicateMatchScan,
   normalizeFacilityId
 } from '../services/duplicateMatchingService';
+import { buildLiveDataQualityAudit } from '../services/liveCaseLogAnalyticsService';
 import './DuplicateMatchingRulesView.css';
 
-export default function DuplicateMatchingRulesView({ activeFacility }) {
+export default function DuplicateMatchingRulesView({
+  activeFacility,
+  surgeries = null,
+  patients = [],
+  surgeonsList = [],
+  cptCodes = [],
+  auditLogs = []
+}) {
+  const isLiveMode = Array.isArray(surgeries);
   const facilityId = useMemo(() => normalizeFacilityId(activeFacility), [activeFacility]);
   const facilityName = typeof activeFacility === 'object' && activeFacility?.name ? activeFacility.name : 'Naples Surgery Center';
 
@@ -82,13 +91,54 @@ export default function DuplicateMatchingRulesView({ activeFacility }) {
         ]);
         if (!isMounted) return;
         setConfig(cfg);
-        setTelemetry(tel);
         setRules(rls);
         setPolicies(pol);
-        setPairs(prs);
         setGoldenRecords(gld);
         setMergeHistory(hist);
         setMatchRuns(runs);
+        if (isLiveMode) {
+          const audit = buildLiveDataQualityAudit(surgeries, patients, surgeonsList, cptCodes, auditLogs);
+          const livePairs = audit.duplicateCandidates.map((dc, idx) => ({
+            id: dc.id,
+            pair_code: `DUP-LIVE-${idx + 1}`,
+            entity_type: dc.entityType,
+            confidence_score: dc.confidence,
+            match_classification: dc.confidence >= 90 ? 'HIGH_CONFIDENCE_MATCH' : 'PROBABLE_MATCH',
+            resolution_status: 'PENDING_REVIEW',
+            source_module_a: dc.entityType === 'PATIENT' ? 'PATIENT_MASTER' : 'CASE_LOG',
+            source_module_b: dc.entityType === 'PATIENT' ? 'PATIENT_MASTER' : 'CASE_LOG',
+            source_record_a_id: String(dc.recordA?.id ?? 'A'),
+            source_record_b_id: String(dc.recordB?.id ?? 'B'),
+            financial_exposure_usd: 0,
+            sha256_sync_seal: `live-dup-${dc.id}`,
+            record_a_snapshot: {
+              id: dc.recordA?.id,
+              name: dc.recordA?.name || dc.recordA?.patient_name || dc.recordA?.date || '',
+              key: dc.matchKey
+            },
+            record_b_snapshot: {
+              id: dc.recordB?.id,
+              name: dc.recordB?.name || dc.recordB?.patient_name || dc.recordB?.date || '',
+              key: dc.matchKey
+            },
+            score_breakdown: { key: dc.confidence },
+            matched_fields: ['key']
+          }));
+          setPairs(livePairs);
+          if (livePairs.length > 0) setSelectedPairId(livePairs[0].id);
+          setTelemetry({
+            ...tel,
+            pending_review_count: livePairs.length,
+            total_exposure_protected_usd: 0,
+            active_golden_records_count: Math.max(0, audit.counts.patients),
+            avg_match_confidence: livePairs.length > 0
+              ? Math.round((livePairs.reduce((s, p) => s + p.confidence_score, 0) / livePairs.length) * 10) / 10
+              : 100
+          });
+        } else {
+          setTelemetry(tel);
+          setPairs(prs);
+        }
         setDraftThresholds({
           auto_merge_threshold: cfg.auto_merge_threshold,
           manual_review_threshold: cfg.manual_review_threshold,
@@ -103,7 +153,7 @@ export default function DuplicateMatchingRulesView({ activeFacility }) {
     }
     loadData();
     return () => { isMounted = false; };
-  }, [facilityId, refreshKey]);
+  }, [facilityId, refreshKey, isLiveMode, surgeries, patients, surgeonsList, cptCodes, auditLogs]);
 
   const filteredPairs = useMemo(() => {
     return pairs.filter(pair => {

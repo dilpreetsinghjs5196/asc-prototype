@@ -25,10 +25,21 @@ import {
   BILLING_FORMATS,
   ASC_REVENUE_CODES
 } from '../lib/claimsService';
+import { buildLiveRcmViewPayloads } from '../services/liveCaseLogAnalyticsService';
 import './ClaimsModelView.css';
 
-export default function ClaimsModelView() {
-  const [data] = useState(() => claimsService.getBaselineSampleData());
+export default function ClaimsModelView({
+  surgeries = null,
+  patients = [],
+  cptCodes = [],
+  payerContracts = [],
+  staffList = []
+}) {
+  const isLiveMode = Array.isArray(surgeries);
+  const baseSampleData = useMemo(() => claimsService.getBaselineSampleData(), []);
+  const livePayloads = useMemo(() => (
+    isLiveMode ? buildLiveRcmViewPayloads(surgeries, patients, cptCodes, payerContracts, staffList) : null
+  ), [isLiveMode, surgeries, patients, cptCodes, payerContracts, staffList]);
   const [activeTab, setActiveTab] = useState('all_claims');
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedStatus, setSelectedStatus] = useState('ALL');
@@ -36,8 +47,8 @@ export default function ClaimsModelView() {
   const [selectedFormat, setSelectedFormat] = useState('ALL');
   const [selectedClaim, setSelectedClaim] = useState(null);
 
-  const claims = data.claims;
-  const auditHistory = data.auditHistory;
+  const claims = isLiveMode ? (livePayloads?.claimsModel || []) : baseSampleData.claims;
+  const auditHistory = isLiveMode ? [] : baseSampleData.auditHistory;
 
   // Flattened Claim Lines for Tab 2
   const allClaimLines = useMemo(() => {
@@ -196,7 +207,9 @@ export default function ClaimsModelView() {
           <div>
             <h1 className="claims-title">Claims Management & RCM Lifecycle</h1>
             <p className="claims-subtitle">
-              UB-04 Institutional & CMS-1500 Adjudication, Clearinghouse Provenance & AR Ledger
+              {isLiveMode
+                ? `Live Pre-Bill Claim Cohort (${claims.length} cases) • Clearinghouse 835 Feed: Not Connected`
+                : 'UB-04 Institutional & CMS-1500 Adjudication, Clearinghouse Provenance & AR Ledger'}
             </p>
           </div>
         </div>

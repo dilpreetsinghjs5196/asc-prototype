@@ -217,7 +217,7 @@ describe('Phase 84 — CARC / RARC Model & Denial Intelligence Suite', () => {
 
       assert.ok(content.includes("import CarcRarcModelView from './components/CarcRarcModelView';"), 'Must import CarcRarcModelView');
       assert.ok(content.includes("activeTab === 'carc_rarc_model'"), 'Must bind carc_rarc_model activeTab');
-      assert.ok(content.includes('<CarcRarcModelView />'), 'Must render CarcRarcModelView component');
+      assert.ok(content.includes('<CarcRarcModelView'), 'Must render CarcRarcModelView component');
       assert.ok(content.includes('CARC & RARC Denial Intelligence Matrix'), 'Must have header title');
     });
   });

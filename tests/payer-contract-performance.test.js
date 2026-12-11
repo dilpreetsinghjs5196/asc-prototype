@@ -219,7 +219,7 @@ describe('Phase B4 — Payer Contract Performance Test Suite', () => {
       const app = fs.readFileSync(appPath, 'utf8');
       assert.ok(app.includes("import PayerContractPerformanceView from './components/PayerContractPerformanceView';"), 'Must import view');
       assert.ok(app.includes("activeTab === 'payer_contract_performance'"), 'Must handle payer_contract_performance activeTab');
-      assert.ok(app.includes('<PayerContractPerformanceView />'), 'Must render PayerContractPerformanceView');
+      assert.ok(app.includes('<PayerContractPerformanceView'), 'Must render PayerContractPerformanceView');
     });
   });
 

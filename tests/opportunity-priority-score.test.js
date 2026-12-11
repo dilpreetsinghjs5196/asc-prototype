@@ -313,7 +313,7 @@ describe('Phase 98 — Revenue Opportunity Priority Score (ROPS) Test Suite', ()
 
       assert.ok(appCode.includes("import RevenueOpportunityPriorityView from './components/RevenueOpportunityPriorityView';"));
       assert.ok(appCode.includes("activeTab === 'opportunity_priority'"));
-      assert.ok(appCode.includes("<RevenueOpportunityPriorityView />"));
+      assert.ok(appCode.includes("<RevenueOpportunityPriorityView"));
       assert.ok(appCode.includes("Opportunity Priority (ROPS)"));
     });
 

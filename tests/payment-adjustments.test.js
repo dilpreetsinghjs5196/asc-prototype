@@ -301,7 +301,7 @@ describe('Phase 83 — Payments, Adjustments & Cash Posting Suite', () => {
 
       assert.match(appContent, /import PaymentAdjustmentView from '\.\/components\/PaymentAdjustmentView'/i);
       assert.match(appContent, /activeTab === 'payment_adjustments'/i);
-      assert.match(appContent, /<PaymentAdjustmentView \/>/i);
+      assert.match(appContent, /<PaymentAdjustmentView\b/i);
       assert.match(appContent, /Payments & Cash Posting/i);
     });
   });

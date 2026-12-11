@@ -31,7 +31,8 @@ import {
 } from '../lib/denialPrioritizationService';
 import './DenialRecoveryPrioritizationView.css';
 
-export default function DenialRecoveryPrioritizationView() {
+export default function DenialRecoveryPrioritizationView({ surgeries = null, activeFacility = null }) {
+  const isLiveMode = Array.isArray(surgeries);
   const [activeTab, setActiveTab] = useState('queue'); // 'queue', 'inspector', 'teams', 'matrix'
   const [searchTerm, setSearchTerm] = useState('');
   const [tierFilter, setTierFilter] = useState('ALL');
@@ -53,17 +54,29 @@ export default function DenialRecoveryPrioritizationView() {
 
   // Fetch prioritized list and metrics
   const priorities = useMemo(() => {
+    if (isLiveMode) return [];
     return denialPrioritizationService.getAllPriorities(selectedFacility, {
       tier: tierFilter,
       status: statusFilter,
       category: categoryFilter,
       search: searchTerm
     });
-  }, [selectedFacility, tierFilter, statusFilter, categoryFilter, searchTerm, refreshKey]);
+  }, [isLiveMode, selectedFacility, tierFilter, statusFilter, categoryFilter, searchTerm, refreshKey]);
 
   const metrics = useMemo(() => {
+    if (isLiveMode) {
+      return {
+        totalActive: 0,
+        totalDeniedAmount: 0,
+        totalExpectedRecovery: 0,
+        criticalHighPipeline: 0,
+        avgYieldPerHour: 0,
+        highPriorityCount: 0,
+        unassignedCount: 0
+      };
+    }
     return denialPrioritizationService.getMetrics(selectedFacility);
-  }, [selectedFacility, refreshKey]);
+  }, [isLiveMode, selectedFacility, refreshKey]);
 
   const selectedDenial = useMemo(() => {
     return denialPrioritizationService.getPriorityById(selectedId) || priorities[0] || null;
@@ -165,7 +178,9 @@ export default function DenialRecoveryPrioritizationView() {
             <h1 className="drp-title">Denial Recovery Prioritization & Yield Queue</h1>
           </div>
           <p className="drp-subtitle">
-            Authoritative multi-factor ranking by recoverable yield, overturn probability, filing deadline urgency, and staff effort.
+            {isLiveMode
+              ? `${activeFacility?.name || 'Facility'} • Live Case Cohort (${surgeries.length} cases): 0 External 835 CARC Denials Connected`
+              : 'Authoritative multi-factor ranking by recoverable yield, overturn probability, filing deadline urgency, and staff effort.'}
           </p>
         </div>
 

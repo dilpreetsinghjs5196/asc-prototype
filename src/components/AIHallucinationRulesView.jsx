@@ -42,9 +42,18 @@ import {
   validateAiResponse,
   generateStructuredUnknown
 } from '../services/aiHallucinationRulesService.js';
+import { getCaseNetRevenue, getCaseGrossCharge } from '../services/liveCaseLogAnalyticsService.js';
 import './AIHallucinationRulesView.css';
 
-export default function AIHallucinationRulesView({ activeFacility = 'fac-naples-01' }) {
+export default function AIHallucinationRulesView({ activeFacility = 'fac-naples-01', surgeries = null }) {
+  const isLiveMode = Array.isArray(surgeries);
+  const facId = typeof activeFacility === 'object' ? (activeFacility?.id || 'fac-naples-01') : activeFacility;
+  const liveTotals = useMemo(() => {
+    if (!isLiveMode) return null;
+    const net = Math.round(surgeries.reduce((s, r) => s + getCaseNetRevenue(r), 0) * 100) / 100;
+    const gross = Math.round(surgeries.reduce((s, r) => s + getCaseGrossCharge(r), 0) * 100) / 100;
+    return { net, gross, count: surgeries.length };
+  }, [isLiveMode, surgeries]);
   const [activeTab, setActiveTab] = useState('policies'); // 'policies', 'intercepts', 'unknown', 'sandbox'
   const [categoryFilter, setCategoryFilter] = useState('ALL');
   const [interceptTypeFilter, setInterceptTypeFilter] = useState('ALL');
@@ -53,14 +62,24 @@ export default function AIHallucinationRulesView({ activeFacility = 'fac-naples-
   const [toastMessage, setToastMessage] = useState(null);
 
   // Sandbox State
-  const [sandboxPrompt, setSandboxPrompt] = useState('What was our total allowable reimbursement and underpayment on Case #2026-9041?');
-  const [sandboxCandidateText, setSandboxCandidateText] = useState('According to our estimation, total allowable reimbursement on Case #2026-9041 was approximately $4,500.00 from Aetna, leaving an underpayment of $1,240.50.');
-  const [sandboxGroundTruth, setSandboxGroundTruth] = useState('5100.00, 3859.50, 1240.50, 14200.00');
+  const [sandboxPrompt, setSandboxPrompt] = useState(
+    liveTotals
+      ? `Validate numerical grounding across ${liveTotals.count} active surgical cases`
+      : 'What was our total allowable reimbursement and underpayment on Case #2026-9041?'
+  );
+  const [sandboxCandidateText, setSandboxCandidateText] = useState(
+    liveTotals
+      ? `Total gross charges across active cases equal $${liveTotals.gross.toLocaleString('en-US', { minimumFractionDigits: 2 })} with $${liveTotals.net.toLocaleString('en-US', { minimumFractionDigits: 2 })} expected net collections.`
+      : 'According to our estimation, total allowable reimbursement on Case #2026-9041 was approximately $4,500.00 from Aetna, leaving an underpayment of $1,240.50.'
+  );
+  const [sandboxGroundTruth, setSandboxGroundTruth] = useState(
+    liveTotals ? `${liveTotals.gross}, ${liveTotals.net}` : '5100.00, 3859.50, 1240.50, 14200.00'
+  );
   const [sandboxResult, setSandboxResult] = useState(null);
 
   const telemetry = useMemo(() => {
-    return getHallucinationTelemetry(activeFacility);
-  }, [activeFacility, toastMessage]);
+    return getHallucinationTelemetry(facId);
+  }, [facId, toastMessage]);
 
   const guardrails = useMemo(() => {
     return getGuardrailCatalog().filter(r => {
@@ -70,11 +89,11 @@ export default function AIHallucinationRulesView({ activeFacility = 'fac-naples-
   }, [categoryFilter]);
 
   const interceptLogs = useMemo(() => {
-    return getInterceptLogs(activeFacility, {
+    return getInterceptLogs(facId, {
       type: interceptTypeFilter,
       searchQuery
     });
-  }, [activeFacility, interceptTypeFilter, searchQuery, toastMessage]);
+  }, [facId, interceptTypeFilter, searchQuery, toastMessage]);
 
   const showToast = (msg) => {
     setToastMessage(msg);

@@ -335,7 +335,7 @@ describe('Phase 94 — Denial Recovery Prioritization Test Suite', () => {
         'App.jsx must import DenialRecoveryPrioritizationView');
       assert.ok(appCode.includes("activeTab === 'denial_prioritization'"),
         'App.jsx must register denial_prioritization tab and menu');
-      assert.ok(appCode.includes('<DenialRecoveryPrioritizationView />'),
+      assert.ok(appCode.includes('<DenialRecoveryPrioritizationView'),
         'App.jsx must render DenialRecoveryPrioritizationView component');
     });
 

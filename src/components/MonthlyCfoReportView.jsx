@@ -30,9 +30,26 @@ import {
   dispatchMonthlyCfoDigest,
   normalizeFacilityId
 } from '../services/monthlyCfoReportService';
+import { buildLiveReportViewPayloads } from '../services/liveCaseLogAnalyticsService';
+import { loadFacilityOpexConfig } from '../utils/facilityOpexConfig';
 import './MonthlyCfoReportView.css';
 
-export default function MonthlyCfoReportView({ activeFacility }) {
+export default function MonthlyCfoReportView({
+  activeFacility,
+  surgeries = null,
+  surgeonsList = [],
+  operatingRooms = [],
+  orBlockSchedule = [],
+  payers = [],
+  cptCodes = [],
+  staffList = []
+}) {
+  const isLiveMode = Array.isArray(surgeries);
+  const liveReports = useMemo(() => (
+    isLiveMode
+      ? buildLiveReportViewPayloads(surgeries, surgeonsList, operatingRooms, orBlockSchedule, payers, cptCodes, staffList, loadFacilityOpexConfig(), activeFacility)
+      : null
+  ), [isLiveMode, surgeries, surgeonsList, operatingRooms, orBlockSchedule, payers, cptCodes, staffList, activeFacility]);
   const facilityId = useMemo(() => normalizeFacilityId(activeFacility), [activeFacility]);
   const facilityName = typeof activeFacility === 'object' && activeFacility?.name ? activeFacility.name : 'Naples Surgery Center';
 
@@ -81,13 +98,22 @@ export default function MonthlyCfoReportView({ activeFacility }) {
 
         if (!isMounted) return;
         setConfig(cfg);
-        setTelemetry(tel);
-        setEditions(eds);
-        setPnlLines(pnl);
-        setCashBridge(cash);
-        setVariances(vars);
         setSignoffs(sgn);
         setDispatchLogs(dsp);
+        if (isLiveMode && liveReports) {
+          setTelemetry(liveReports.monthly.telemetry);
+          setEditions([liveReports.monthly.edition]);
+          setSelectedEditionId(liveReports.monthly.edition.id);
+          setPnlLines(liveReports.monthly.pnlLines);
+          setCashBridge(liveReports.monthly.cashBridge);
+          setVariances([]);
+        } else {
+          setTelemetry(tel);
+          setEditions(eds);
+          setPnlLines(pnl);
+          setCashBridge(cash);
+          setVariances(vars);
+        }
         setDraftConfig({
           close_day_of_month: cfg.close_day_of_month,
           min_trust_score_for_signoff: cfg.min_trust_score_for_signoff,
@@ -101,7 +127,7 @@ export default function MonthlyCfoReportView({ activeFacility }) {
     }
     loadData();
     return () => { isMounted = false; };
-  }, [facilityId, selectedEditionId, refreshKey]);
+  }, [facilityId, selectedEditionId, refreshKey, isLiveMode, liveReports]);
 
   const activeEdition = useMemo(() => {
     return editions.find(e => e.id === selectedEditionId) || editions[0] || null;

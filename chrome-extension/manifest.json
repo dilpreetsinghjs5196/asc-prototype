@@ -1,0 +1,28 @@
+{
+  "manifest_version": 3,
+  "name": "ASC Analyst — SIS Complete Extractor",
+  "version": "1.0.0",
+  "description": "On-click companion extractor reading OR block schedules, surgical cases, preference cards, and billing clearance from an open logged-in SIS Complete tab into ASC Analyst Staging Preview.",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage",
+    "clipboardWrite"
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Extract SIS Complete Data to ASC"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://localhost:*/*",
+        "http://127.0.0.1:*/*",
+        "https://asc-management.japnaazsoftware.com/*",
+        "https://*.vercel.app/*"
+      ],
+      "js": ["asc_bridge.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

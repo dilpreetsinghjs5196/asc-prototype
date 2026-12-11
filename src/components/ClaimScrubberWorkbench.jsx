@@ -7,6 +7,7 @@ import {
 import { db } from '../lib/supabase';
 import { rbacService } from '../lib/rbacService';
 import ReimbursementInspectorModal from './ReimbursementInspectorModal';
+import { buildLiveRcmAndLeakage, getCaseCptCodes, resolveCasePayerName, resolveSurgeonName } from '../services/liveCaseLogAnalyticsService';
 
 const SAMPLE_CLAIMS = [
   {
@@ -125,7 +126,8 @@ const SAMPLE_CLAIMS = [
   }
 ];
 
-export default function ClaimScrubberWorkbench({ activeFacility, onSelectSurgery: _onSelectSurgery }) {
+export default function ClaimScrubberWorkbench({ activeFacility, surgeries = null, patients = [], cptCodes = [], onSelectSurgery: _onSelectSurgery }) {
+  const isLiveMode = Array.isArray(surgeries);
   const [claims, setClaims] = useState([]);
   const [selectedClaim, setSelectedClaim] = useState(null);
   const [claimLines, setClaimLines] = useState([]);
@@ -162,7 +164,69 @@ export default function ClaimScrubberWorkbench({ activeFacility, onSelectSurgery
       const options = statusFilter !== 'ALL' ? { status: statusFilter } : {};
       let data = await db.getClaims(targetFacilityId, options);
       if (!data || data.length === 0) {
-        data = SAMPLE_CLAIMS;
+        if (isLiveMode) {
+          const liveRcm = buildLiveRcmAndLeakage(surgeries, patients, cptCodes, [], []);
+          const patMap = new Map((Array.isArray(patients) ? patients : []).map((p) => [String(p.id), p]));
+          const liveBySurgery = new Map((surgeries || []).map((s) => [String(s.id), s]));
+          data = (liveRcm.claims || []).map((cl, idx) => {
+            const s = liveBySurgery.get(String(cl.surgery_id)) || {};
+            const pat = patMap.get(String(s.patient_id)) || s.patients || {};
+            const cpts = getCaseCptCodes(s);
+            const issues = cl.scrubIssues || [];
+            const mappedFindings = issues.map((msg, fIdx) => ({
+              id: `f-live-${cl.surgery_id ?? idx}-${fIdx}`,
+              rule_id: `LIVE-SCRUB-${fIdx + 1}`,
+              rule_category: 'FINANCIAL',
+              severity: msg.includes('Missing CPT') ? 'FATAL' : 'WARNING',
+              edi_loop_reference: 'LiveCaseLog',
+              finding_message: msg,
+              remediation_guidance: 'Update case record in Surgical Case Log and re-scrub.',
+              is_overridden: false
+            }));
+            const fatalCount = mappedFindings.filter((f) => f.severity === 'FATAL').length;
+            const warnCount = mappedFindings.filter((f) => f.severity === 'WARNING').length;
+            const scrubStatus = fatalCount > 0 ? 'SCRUB_FAILED' : (warnCount > 0 ? 'NEEDS_REVIEW' : 'READY_FOR_SUBMISSION');
+            return {
+              id: cl.id,
+              surgery_id: cl.surgery_id,
+              claim_number: cl.claim_number,
+              patient_control_number: cl.claim_number,
+              patient_name: cl.patient_name,
+              patients: { name: cl.patient_name, mrn: pat.mrn || '—', dob: pat.dob || '—', gender: pat.gender || '—' },
+              surgeries: { id: cl.surgery_id, date: cl.dos, status: s.status || 'Recorded', procedure_name: cl.procedure_name },
+              payers: { name: resolveCasePayerName(s), payer_code: cl.payer_name },
+              primary_procedure: `${cl.primary_cpt} - ${cl.procedure_name}`,
+              total_charge: cl.total_charges,
+              total_gross_charge: cl.total_charges,
+              total_expected_reimbursement: cl.expected_reimbursement,
+              billing_provider_npi: '—',
+              billing_provider_tax_id: '—',
+              rendering_provider_npi: '—',
+              place_of_service: '24',
+              scrub_status: scrubStatus,
+              fatal_error_count: fatalCount,
+              warning_count: warnCount,
+              lines: (cpts.length > 0 ? cpts : ['UNASSIGNED']).map((code, lIdx) => ({
+                id: `line-live-${idx}-${lIdx}`,
+                line_number: lIdx + 1,
+                cpt_code: code,
+                procedure_description: cl.procedure_name,
+                modifiers: [],
+                units: 1,
+                gross_charge: lIdx === 0 ? cl.total_charges : 0,
+                line_charge: lIdx === 0 ? cl.total_charges : 0,
+                expected_reimbursement: lIdx === 0 ? cl.expected_reimbursement : 0,
+                diagnosis_pointers: ['A'],
+                line_scrub_status: issues.length === 0 ? 'PASSED' : 'FAILED'
+              })),
+              findings: mappedFindings,
+              proposedEdits: [],
+              _surgeonName: resolveSurgeonName(s)
+            };
+          });
+        } else {
+          data = SAMPLE_CLAIMS;
+        }
         if (statusFilter !== 'ALL') {
           data = data.filter(c => c.scrub_status === statusFilter);
         }
@@ -178,7 +242,7 @@ export default function ClaimScrubberWorkbench({ activeFacility, onSelectSurgery
       }
     } catch (err) {
       console.error('Failed to load claims list:', err);
-      let fallbackList = SAMPLE_CLAIMS;
+      let fallbackList = isLiveMode ? [] : SAMPLE_CLAIMS;
       if (statusFilter !== 'ALL') {
         fallbackList = fallbackList.filter(c => c.scrub_status === statusFilter);
       }
@@ -187,10 +251,17 @@ export default function ClaimScrubberWorkbench({ activeFacility, onSelectSurgery
     } finally {
       setLoading(false);
     }
-  }, [targetFacilityId, statusFilter]);
+  }, [targetFacilityId, statusFilter, isLiveMode, surgeries, patients, cptCodes]);
 
   const loadClaimDetails = useCallback(async (claimId) => {
     if (!claimId) return;
+    if (String(claimId).startsWith('live-clm-')) {
+      const liveMatch = claims.find((c) => c.id === claimId);
+      setClaimLines(liveMatch?.lines || []);
+      setFindings(liveMatch?.findings || []);
+      setProposedEdits(liveMatch?.proposedEdits || []);
+      return;
+    }
     try {
       const [lines, fList, eList] = await Promise.all([
         db.getClaimLines(claimId).catch(() => []),
@@ -212,7 +283,7 @@ export default function ClaimScrubberWorkbench({ activeFacility, onSelectSurgery
         setProposedEdits(sampleMatch.proposedEdits || []);
       }
     }
-  }, []);
+  }, [claims]);
 
   useEffect(() => {
     loadPermissions();

@@ -300,7 +300,7 @@ describe('Phase B3 — Payer Intelligence Test Suite', () => {
 
       // Tab view render check
       assert.ok(
-        appJsx.includes("<PayerIntelligenceView />"),
+        appJsx.includes("<PayerIntelligenceView"),
         'Must render <PayerIntelligenceView />'
       );
 

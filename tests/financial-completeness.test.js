@@ -279,7 +279,7 @@ describe('Phase G2: Financial Completeness & Trust Thresholds', () => {
     const appContent = fs.readFileSync(path.resolve('src/App.jsx'), 'utf8');
     assert.ok(appContent.includes("import DqFinancialCompletenessView from './components/DqFinancialCompletenessView'"));
     assert.ok(appContent.includes("activeTab === 'dq_financial_completeness'"));
-    assert.ok(appContent.includes('<DqFinancialCompletenessView activeFacility={activeFacility} />'));
+    assert.ok(appContent.includes('<DqFinancialCompletenessView'));
     assert.ok(appContent.includes('Financial Completeness & Trust Thresholds'));
   });
 

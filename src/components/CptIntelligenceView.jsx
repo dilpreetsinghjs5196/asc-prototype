@@ -36,16 +36,35 @@ import {
   SEED_CPT_INTELLIGENCE,
   calculateFacilityCptKpis
 } from '../services/cptIntelligenceService';
+import { buildLiveCptIntelligence } from '../services/liveCaseLogAnalyticsService';
 import './CptIntelligenceView.css';
 
-export default function CptIntelligenceView() {
+export default function CptIntelligenceView({
+  surgeries,
+  cptCodes = [],
+  surgeons = [],
+  payers = [],
+  activeFacility: _activeFacility
+}) {
   const [activeTab, setActiveTab] = useState('matrix'); // 'matrix', 'surgeon_variance', 'payer_spread'
-  const [cptList, setCptList] = useState(SEED_CPT_INTELLIGENCE);
   const [selectedSpecialty, setSelectedSpecialty] = useState('ALL');
   const [selectedTier, setSelectedTier] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCpt, setSelectedCpt] = useState(null);
   const [toastMessage, setToastMessage] = useState(null);
+
+  const isLiveMode = Array.isArray(surgeries);
+  const cptList = useMemo(() => {
+    if (isLiveMode) {
+      return buildLiveCptIntelligence(surgeries, cptCodes, surgeons, payers);
+    }
+    return SEED_CPT_INTELLIGENCE;
+  }, [isLiveMode, surgeries, cptCodes, surgeons, payers]);
+
+  const hasAny835Feed = useMemo(() => {
+    if (!isLiveMode) return true;
+    return cptList.some(c => c.has835Feed || c.avgDaysToPay !== null);
+  }, [isLiveMode, cptList]);
 
   const showToast = (msg) => {
     setToastMessage(msg);
@@ -156,10 +175,10 @@ export default function CptIntelligenceView() {
             </div>
           </div>
           <div className="card-metric text-warn">{facilityKpis.avgFirstPassDenialRatePct}%</div>
-          <div className="card-footer-info">
-            <span>First-pass rejections</span>
+            <div className="card-footer-info">
+            <span>{hasAny835Feed ? 'First-pass rejections' : '835 feed not connected'}</span>
             <span className={`status-pill ${facilityKpis.avgFirstPassDenialRatePct <= CPT_BENCHMARKS.MAX_ACCEPTABLE_DENIAL_RATE_PCT ? 'pill-good' : 'pill-alert'}`}>
-              {facilityKpis.avgFirstPassDenialRatePct <= CPT_BENCHMARKS.MAX_ACCEPTABLE_DENIAL_RATE_PCT ? 'Controlled' : 'Elevated'}
+              {!hasAny835Feed ? '0% (No 835)' : (facilityKpis.avgFirstPassDenialRatePct <= CPT_BENCHMARKS.MAX_ACCEPTABLE_DENIAL_RATE_PCT ? 'Controlled' : 'Elevated')}
             </span>
           </div>
         </div>
@@ -632,12 +651,12 @@ export default function CptIntelligenceView() {
                   <div className="triad-card">
                     <span className="triad-label">Implant Hardware Cost</span>
                     <span className="triad-val">{formatCurrency(selectedCpt.implantCost)}</span>
-                    <span className="triad-sub">{selectedCpt.implantCost > 0 ? `${formatCurrency(selectedCpt.implantCost / selectedCpt.annualCaseVolume)} / case` : 'No Implants'}</span>
+                    <span className="triad-sub">{selectedCpt.implantCost > 0 && selectedCpt.annualCaseVolume > 0 ? `${formatCurrency(selectedCpt.implantCost / selectedCpt.annualCaseVolume)} / case` : 'No Implants'}</span>
                   </div>
                   <div className="triad-card">
                     <span className="triad-label">Specialized Sterile Supplies</span>
                     <span className="triad-val">{formatCurrency(selectedCpt.supplyCost)}</span>
-                    <span className="triad-sub">{formatCurrency(selectedCpt.supplyCost / selectedCpt.annualCaseVolume)} / case</span>
+                    <span className="triad-sub">{selectedCpt.annualCaseVolume > 0 ? `${formatCurrency(selectedCpt.supplyCost / selectedCpt.annualCaseVolume)} / case` : '$0 / case'}</span>
                   </div>
                   <div className="triad-card">
                     <span className="triad-label">OR Nursing Labor Cost</span>
@@ -718,7 +737,7 @@ export default function CptIntelligenceView() {
                     <p>{selectedCpt.primaryOpportunity}</p>
                     <ul className="strategy-points">
                       <li>Medicare ASC statutory base rate: <strong>{formatCurrency(selectedCpt.medicareAscBaseRate)}</strong> vs commercial average allowed: <strong>{formatCurrency(selectedCpt.commercialAvgAllowed)}</strong> ({selectedCpt.medicareParityPct}% parity).</li>
-                      <li>First-pass denial rate: <strong>{selectedCpt.firstPassDenialRatePct}%</strong> ({selectedCpt.denialOverturnRatePct}% overturn resolution). Adjudication velocity: <strong>{selectedCpt.avgDaysToPay} days</strong>.</li>
+                      <li>First-pass denial rate: <strong>{selectedCpt.firstPassDenialRatePct}%</strong> ({selectedCpt.denialOverturnRatePct}% overturn resolution). Adjudication velocity: <strong>{selectedCpt.avgDaysToPay !== null && selectedCpt.avgDaysToPay !== undefined ? `${selectedCpt.avgDaysToPay} days` : 'N/A (No 835 Feed)'}</strong>.</li>
                       <li>Operative report documentation lag: <strong>{selectedCpt.avgDocumentationLagDays} days</strong> from surgery to billable sign-off.</li>
                     </ul>
                   </div>

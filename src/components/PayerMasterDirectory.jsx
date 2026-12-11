@@ -35,9 +35,11 @@ import {
   DEFAULT_CARVE_OUTS,
   DEFAULT_RATE_EXCEPTIONS
 } from '../lib/payerRateService.js';
+import { buildLivePayerMetrics } from '../services/liveCaseLogAnalyticsService.js';
 import './PayerMasterDirectory.css';
 
-export function PayerMasterDirectory({ activeFacility }) {
+export function PayerMasterDirectory({ activeFacility, surgeries = null, payers: dbPayers = [], payerContracts = [] }) {
+  const isLiveMode = Array.isArray(surgeries);
   const [activeSubTab, setActiveSubTab] = useState('master'); // 'master' | 'plans' | 'facility' | 'contracts' | 'staging'
   const [payers, setPayers] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -345,6 +347,11 @@ export function PayerMasterDirectory({ activeFacility }) {
     alert(`Successfully committed ${validRows.length} CPT rate exhibits.`);
   };
 
+  const livePayerMetrics = useMemo(() => {
+    if (!isLiveMode) return [];
+    return buildLivePayerMetrics(surgeries, dbPayers, payerContracts) || [];
+  }, [isLiveMode, surgeries, dbPayers, payerContracts]);
+
   // Summary Metrics
   const summary = useMemo(() => {
     const totalPayers = payers.length;
@@ -416,6 +423,16 @@ export function PayerMasterDirectory({ activeFacility }) {
           <span className="kpi-value">{summary.totalPlans}</span>
           <span className="kpi-sub">HMO, PPO, EPO & Indemnity</span>
         </div>
+        {isLiveMode && (
+          <div className="payer-kpi-card">
+            <span className="kpi-label">Live Case Payer Cohort</span>
+            <span className="kpi-value">{livePayerMetrics.length}</span>
+            <span className="kpi-sub">
+              {livePayerMetrics.reduce((s, p) => s + (p.claimsCount || 0), 0)} cases • $
+              {Math.round(livePayerMetrics.reduce((s, p) => s + (p.totalNetCollections || 0), 0)).toLocaleString()} net
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Navigation Sub-Tabs */}

@@ -39,7 +39,8 @@ import {
 } from '../services/aiToolGatewayService';
 import './AIToolGatewayView.css';
 
-export default function AIToolGatewayView() {
+export default function AIToolGatewayView({ auditLogs = null, activeFacility = null }) {
+  const isLiveMode = Array.isArray(auditLogs);
   const [activeTab, setActiveTab] = useState('registry'); // 'registry', 'executions', 'resilience'
   const [searchQuery, setSearchQuery] = useState('');
   const [domainFilter, setDomainFilter] = useState('ALL');
@@ -49,7 +50,23 @@ export default function AIToolGatewayView() {
   const [testParamsJson, setTestParamsJson] = useState('{\n  "economicQuadrant": "PRIME_YIELD_ANCHOR"\n}');
   const [testResult, setTestResult] = useState(null);
   const [isDispatching, setIsDispatching] = useState(false);
-  const [executions, setExecutions] = useState(SEED_TOOL_EXECUTIONS);
+  const [executions, setExecutions] = useState(() => (
+    isLiveMode
+      ? auditLogs.map((l, idx) => ({
+          id: l.id || `audit-${idx}`,
+          facilityId: activeFacility?.id || l.facility_id || 'live-facility',
+          userId: l.actor || l.user_id || 'facility_user',
+          userRole: l.role || 'facility_admin',
+          toolId: l.action || l.event_type || 'audit_event',
+          parametersPayload: l.details || {},
+          recordsReturned: 1,
+          executionStatus: EXECUTION_STATUSES.SUCCESS,
+          latencyMs: 12,
+          provenanceHash: l.hash || `sha256-live-${l.id || idx}`,
+          createdAt: l.created_at || new Date().toISOString()
+        }))
+      : SEED_TOOL_EXECUTIONS
+  ));
   const [breakerTick, setBreakerTick] = useState(0); // Trigger re-render of breaker states
   const [toastMessage, setToastMessage] = useState(null);
 

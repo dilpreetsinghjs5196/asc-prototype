@@ -227,6 +227,6 @@ describe('Phase H3: Monthly CFO Financial & Operational Report', () => {
     const appSource = fs.readFileSync(path.resolve('src/App.jsx'), 'utf8');
     assert.ok(appSource.includes("import MonthlyCfoReportView from './components/MonthlyCfoReportView'"));
     assert.ok(appSource.includes("activeTab === 'monthly_cfo_report'"));
-    assert.ok(appSource.includes('<MonthlyCfoReportView activeFacility={activeFacility} />'));
+    assert.ok(appSource.includes('<MonthlyCfoReportView'));
   });
 });

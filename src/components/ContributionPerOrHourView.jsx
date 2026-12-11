@@ -24,9 +24,10 @@ import {
   OR_YIELD_TIER_CONFIG,
   DEFAULT_TARGET_HOURLY_HURDLE
 } from '../lib/contributionPerOrHourService.js';
+import { buildLiveCaseLedgerAndMargins } from '../services/liveCaseLogAnalyticsService.js';
 import './ContributionPerOrHourView.css';
 
-export default function ContributionPerOrHourView() {
+export default function ContributionPerOrHourView({ surgeries, cptCodes = [], activeFacility = null }) {
   const [targetHurdle, setTargetHurdle] = useState(DEFAULT_TARGET_HOURLY_HURDLE);
   const [activeTab, setActiveTab] = useState('case_matrix'); // case_matrix, surgeon_benchmarks, room_economics, specialty_matrix
   const [searchTerm, setSearchTerm] = useState('');
@@ -35,10 +36,13 @@ export default function ContributionPerOrHourView() {
   const [selectedTier, setSelectedTier] = useState('ALL');
   const [inspectedCase, setInspectedCase] = useState(null);
 
-  // Load baseline seed cases
+  const isLiveMode = Array.isArray(surgeries);
   const allCases = useMemo(() => {
+    if (isLiveMode) {
+      return buildLiveCaseLedgerAndMargins(surgeries, { targetHourlyHurdle: targetHurdle }, activeFacility, cptCodes).orHourContributions || [];
+    }
     return contributionPerOrHourService.getBaselineSampleCases();
-  }, []);
+  }, [isLiveMode, surgeries, targetHurdle, activeFacility, cptCodes]);
 
   // Filter cases
   const filteredCases = useMemo(() => {

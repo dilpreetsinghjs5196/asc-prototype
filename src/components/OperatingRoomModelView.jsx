@@ -16,9 +16,9 @@ import {
   Wind,
   Check,
   X,
-  FileText,
-  ArrowLeft
+  FileText
 } from 'lucide-react';
+import ModuleOverviewAnalysisView from './ModuleOverviewAnalysisView';
 import {
   ROOM_TYPES,
   OPERATING_STATUSES,
@@ -265,89 +265,12 @@ export default function OperatingRoomModelView({ activeFacility = null }) {
 
   if (showOverview) {
     return (
-      <div className="or-model-container">
-        <div className="or-model-header">
-          <div className="or-model-header-title">
-            <div className="or-header-icon-box">
-              <Building2 size={24} className="or-header-icon" />
-            </div>
-            <div>
-              <h1>Operating Room Master Model — Overview & AI Analysis</h1>
-              <p>
-                Operational guide and live AI synthesis of OR capacity, availability, turnover benchmarks, and high-tech room readiness.
-              </p>
-            </div>
-          </div>
-          <div className="or-header-actions">
-            <button
-              type="button"
-              className="or-btn or-btn-secondary"
-              onClick={() => setShowOverview(false)}
-            >
-              <ArrowLeft size={16} />
-              <span>Back to OR Master Model</span>
-            </button>
-            <button
-              type="button"
-              className="or-btn or-btn-secondary"
-              onClick={() => window.print()}
-            >
-              <span>Print</span>
-            </button>
-          </div>
-        </div>
-
-        <div className="or-kpi-grid" style={{ marginBottom: '20px' }}>
-          <div className="or-kpi-card">
-            <div className="or-kpi-label">TOTAL OPERATING ROOMS</div>
-            <div className="or-kpi-value">{kpis.total_rooms}</div>
-            <div className="or-kpi-subtext">{kpis.unique_suites_count} Active Surgical Suites</div>
-          </div>
-          <div className="or-kpi-card">
-            <div className="or-kpi-label">OPERATIONAL AVAILABILITY</div>
-            <div className="or-kpi-value" style={{ color: '#059669' }}>{kpis.operational_rate_pct}%</div>
-            <div className="or-kpi-subtext">{kpis.operational_count} of {kpis.total_rooms} Rooms Schedulable</div>
-          </div>
-          <div className="or-kpi-card">
-            <div className="or-kpi-label">AVG TURNOVER TARGET</div>
-            <div className="or-kpi-value">{kpis.avg_standard_turnover_min} min</div>
-            <div className="or-kpi-subtext">Standard Target Benchmark</div>
-          </div>
-          <div className="or-kpi-card">
-            <div className="or-kpi-label">HIGH-TECH & LAMINAR ROOMS</div>
-            <div className="or-kpi-value" style={{ color: '#2563eb' }}>{kpis.high_tech_rooms_count}</div>
-            <div className="or-kpi-subtext">Laminar Flow / Robotic / Hybrid</div>
-          </div>
-        </div>
-
-        <div style={{ background: 'var(--bg-card, #ffffff)', border: '1px solid var(--border-color, #e2e8f0)', borderRadius: '12px', padding: '20px', marginBottom: '20px' }}>
-          <h4 style={{ margin: '0 0 10px', fontSize: '1rem', fontWeight: '700', color: 'var(--text-primary, #0f172a)' }}>
-            How Operating Room Master Model Works
-          </h4>
-          <ul style={{ margin: 0, paddingLeft: '18px', color: 'var(--text-secondary, #475569)', fontSize: '0.9rem', lineHeight: '1.6' }}>
-            <li><strong>Physical Asset Registry:</strong> Configures each OR suite with room status, HVAC cleanroom class, bariatric weight limits, and specialty compatibility.</li>
-            <li><strong>Case Fit Simulator:</strong> Tests whether a specific procedure, patient weight, and equipment requirement can safely run in each room.</li>
-            <li><strong>Turnover & Overhead Baselines:</strong> Establishes standard turnover minutes and hourly OR overhead for downstream scheduling and financial models.</li>
-          </ul>
-        </div>
-
-        <div style={{ background: 'var(--bg-card, #ffffff)', border: '1px solid var(--border-color, #e2e8f0)', borderLeft: '4px solid #6366f1', borderRadius: '12px', padding: '20px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
-            <Sparkles size={18} color="#6366f1" />
-            <h4 style={{ margin: 0, fontSize: '1rem', fontWeight: '700', color: 'var(--text-primary, #0f172a)' }}>
-              AI Facility Capacity & Readiness Analysis
-            </h4>
-          </div>
-          <p style={{ margin: '0 0 10px', color: 'var(--text-secondary, #475569)', fontSize: '0.9rem', lineHeight: '1.6' }}>
-            The facility currently has <strong>{kpis.total_rooms}</strong> operating room(s) across <strong>{kpis.unique_suites_count}</strong> suite(s), with <strong>{kpis.operational_rate_pct}%</strong> operational availability ({kpis.operational_count} schedulable) and <strong>{kpis.high_tech_rooms_count}</strong> high-tech/laminar flow room(s). Average turnover target is <strong>{kpis.avg_standard_turnover_min} min</strong>.
-          </p>
-          <p style={{ margin: 0, color: 'var(--text-secondary, #475569)', fontSize: '0.9rem', lineHeight: '1.6' }}>
-            <strong>Recommendation:</strong> {kpis.operational_rate_pct < 100
-              ? 'Review non-schedulable rooms to resolve maintenance or staffing holds and restore full OR capacity.'
-              : 'All operating rooms are schedulable; use the Case Fit Simulator before booking complex bariatric or robotic cases to prevent day-of-surgery room conflicts.'}
-          </p>
-        </div>
-      </div>
+      <ModuleOverviewAnalysisView
+        tabId="or_model"
+        appContext={{ activeFacility }}
+        onBack={() => setShowOverview(false)}
+        backLabel="Back to OR Master Model"
+      />
     );
   }
 

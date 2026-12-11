@@ -38,9 +38,11 @@ import {
   resolveInventoryException,
   normalizeFacilityId
 } from '../services/inventoryIntegrationService';
+import { getCaseCptCodes } from '../services/liveCaseLogAnalyticsService';
 import './InventoryIntegrationView.css';
 
-export default function InventoryIntegrationView({ activeFacility }) {
+export default function InventoryIntegrationView({ activeFacility, surgeries = null, caseImplantUsage = [] }) {
+  const isLiveMode = Array.isArray(surgeries);
   const facilityId = useMemo(() => normalizeFacilityId(activeFacility), [activeFacility]);
   const facilityName = typeof activeFacility === 'object' && activeFacility?.name ? activeFacility.name : 'Naples Surgery Center';
 
@@ -85,7 +87,25 @@ export default function InventoryIntegrationView({ activeFacility }) {
           setTelemetry(t);
           setItems(itm);
           setStockLevels(stk);
-          setCaseUsage(use);
+          if (isLiveMode) {
+            const usageByCase = surgeries.slice(0, 60).map((s, idx) => {
+              const linked = (Array.isArray(caseImplantUsage) ? caseImplantUsage : []).filter((u) => String(u.surgery_id) === String(s.id));
+              const impCost = Number(s.implants_cost ?? s.implants ?? 0);
+              const supCost = Number(s.supplies_cost ?? s.supplies ?? 0);
+              const cpts = getCaseCptCodes(s);
+              return {
+                id: `live-use-${s.id ?? idx}`,
+                case_identifier: s.case_number || `CASE-${s.id ?? idx + 1}`,
+                item_sku: linked[0]?.sku || (impCost > 0 ? 'IMPLANT-LOG' : 'SUPPLY-PACK'),
+                procedure_name: s.procedure_name || s.label || (cpts[0] ? `CPT ${cpts[0]}` : 'Surgical Case'),
+                quantity_used: linked.length > 0 ? linked.reduce((q, u) => q + (Number(u.quantity) || 1), 0) : 1,
+                total_case_supply_cost: Math.round((impCost + supCost) * 100) / 100
+              };
+            });
+            setCaseUsage(usageByCase);
+          } else {
+            setCaseUsage(use);
+          }
           setWasteLogs(wst);
           setExceptions(exc);
         }
@@ -95,7 +115,7 @@ export default function InventoryIntegrationView({ activeFacility }) {
     }
     loadData();
     return () => { isMounted = false; };
-  }, [facilityId, refreshKey]);
+  }, [facilityId, refreshKey, isLiveMode, surgeries, caseImplantUsage]);
 
   // Action: Test Connection
   const handleTestConnection = async () => {

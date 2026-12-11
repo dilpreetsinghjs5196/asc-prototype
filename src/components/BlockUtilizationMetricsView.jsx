@@ -21,9 +21,9 @@ import {
   Award,
   AlertCircle,
   FileCheck,
-  Sparkles,
-  ArrowLeft
+  Sparkles
 } from 'lucide-react';
+import ModuleOverviewAnalysisView from './ModuleOverviewAnalysisView';
 import {
   RIGHTSIZING_ACTIONS,
   DEFAULT_HOURLY_CONTRIBUTION_MARGIN,
@@ -40,7 +40,16 @@ import {
 import { db } from '../lib/supabase';
 import './BlockUtilizationMetricsView.css';
 
-export default function BlockUtilizationMetricsView() {
+const computeBlockDurationMinutes = (block) => {
+  if (!block?.start_time || !block?.end_time) return 480;
+  const [sh, sm] = String(block.start_time).split(':').map(Number);
+  const [eh, em] = String(block.end_time).split(':').map(Number);
+  if (Number.isNaN(sh) || Number.isNaN(sm) || Number.isNaN(eh) || Number.isNaN(em)) return 480;
+  const diff = (eh * 60 + em) - (sh * 60 + sm);
+  return diff > 0 ? diff : 480;
+};
+
+export default function BlockUtilizationMetricsView({ surgeries: propSurgeries, activeFacility }) {
   const [activeSubTab, setActiveSubTab] = useState('performance'); // 'performance', 'wastage', 'governance'
   const [ledgers, setLedgers] = useState([]);
   const [governanceActions, setGovernanceActions] = useState([]);
@@ -49,48 +58,93 @@ export default function BlockUtilizationMetricsView() {
 
   const loadData = useCallback(async () => {
     try {
-      const session = db.getSession();
-      const facilityId = session?.facility_id || null;
-      const [blocksRes, surgeriesRes] = await Promise.all([
+      const facilityId = activeFacility?.id || db.getActiveFacility()?.id || db.getSession()?.facility_id || null;
+      const [blocksRes, fetchedSurgeries] = await Promise.all([
         db.getORBlockSchedule(facilityId).catch(() => []),
-        db.getSurgeries(facilityId).catch(() => [])
+        Array.isArray(propSurgeries) ? Promise.resolve(propSurgeries) : db.getSurgeries(facilityId).catch(() => [])
       ]);
 
-      const activeSurgeries = (surgeriesRes || []).filter(s => {
-        const st = String(s.status || '').toLowerCase();
-        return st !== 'cancelled' && st !== 'canceled';
-      });
+      const isCancelledCase = (s) => {
+        const st = String(s?.status || '').toLowerCase();
+        return st === 'cancelled' || st === 'canceled';
+      };
+
+      const activeSurgeries = (fetchedSurgeries || []).filter(s => !isCancelledCase(s));
+      const cancelledSurgeries = (fetchedSurgeries || []).filter(isCancelledCase);
 
       const surgeonMap = new Map();
-      activeSurgeries.forEach(s => {
+      const ensureSurgeonEntry = (s) => {
         const name = s.doctor_name || s.surgeon_name || 'Unassigned Surgeon';
         if (!surgeonMap.has(name)) {
           surgeonMap.set(name, {
             surgeon_name: name,
             specialty_code: s.specialty || 'GENERAL',
             utilized_minutes: 0,
-            case_count: 0
+            case_count: 0,
+            cancelled_cases: []
           });
         }
-        const entry = surgeonMap.get(name);
-        entry.utilized_minutes += Number(s.duration || 90);
+        return surgeonMap.get(name);
+      };
+
+      activeSurgeries.forEach(s => {
+        const entry = ensureSurgeonEntry(s);
+        entry.utilized_minutes += Number(s.actual_duration_minutes || s.duration_minutes || s.duration || 60);
         entry.case_count += 1;
+      });
+
+      cancelledSurgeries.forEach(s => {
+        const entry = ensureSurgeonEntry(s);
+        entry.cancelled_cases.push(s);
       });
 
       const builtLedgers = Array.from(surgeonMap.values()).map((entry, idx) => {
         const surgeonBlocks = (blocksRes || []).filter(b => String(b.provider_name || '').toLowerCase() === entry.surgeon_name.toLowerCase());
         const firstBlock = surgeonBlocks[0];
-        const allocatedMinutes = surgeonBlocks.length > 0 ? surgeonBlocks.length * 480 : Math.max(480, entry.utilized_minutes);
-        const onTimeRel = 0;
-        const lateRel = 0;
+        const allocatedMinutes = surgeonBlocks.length > 0
+          ? surgeonBlocks.reduce((sum, blk) => sum + computeBlockDurationMinutes(blk), 0)
+          : Math.max(480, entry.utilized_minutes);
+
+        let onTimeRel = 0;
+        let lateRel = 0;
+
+        entry.cancelled_cases.forEach(c => {
+          const caseDate = c.date ? String(c.date).trim().slice(0, 10) : null;
+          const matchingBlock = surgeonBlocks.find(b => {
+            const bDate = b.date ? String(b.date).trim().slice(0, 10) : null;
+            return !bDate || !caseDate || bDate === caseDate;
+          }) || firstBlock;
+
+          const leadDays = Number(matchingBlock?.auto_release_lead_days);
+          const leadThresholdHours = (Number.isFinite(leadDays) && leadDays > 0) ? leadDays * 24 : 48;
+          const caseMins = Math.max(0, Number(c.duration_minutes || c.actual_duration_minutes || c.duration || 60));
+
+          const timeRaw = c.start_time ? String(c.start_time).trim() : '08:00:00';
+          const timeNorm = /^\d{1,2}:\d{2}$/.test(timeRaw) ? `${timeRaw}:00` : timeRaw;
+          const scheduledMs = caseDate ? new Date(`${caseDate}T${timeNorm}`).getTime() : NaN;
+          const cancelledAtRaw = c.cancelled_at || c.canceled_at || null;
+          const cancelledMs = cancelledAtRaw ? new Date(cancelledAtRaw).getTime() : NaN;
+
+          if (Number.isFinite(scheduledMs) && Number.isFinite(cancelledMs)) {
+            const noticeHours = (scheduledMs - cancelledMs) / 3600000;
+            if (noticeHours >= leadThresholdHours) {
+              onTimeRel += caseMins;
+            } else {
+              lateRel += caseMins;
+            }
+          } else {
+            lateRel += caseMins;
+          }
+        });
+
         const rawPct = calculateRawBlockUtilization(entry.utilized_minutes, allocatedMinutes);
         const adjResult = calculateAdjustedBlockUtilization(entry.utilized_minutes, allocatedMinutes, onTimeRel);
         const adjPct = typeof adjResult === 'object' && adjResult !== null ? adjResult.utilizationPct : Number(adjResult || 0);
-        const unusedMins = calculateUnusedBlockMinutes(allocatedMinutes, entry.utilized_minutes, onTimeRel);
+        const unusedMins = calculateUnusedBlockMinutes(allocatedMinutes, entry.utilized_minutes, onTimeRel, lateRel);
         const oppCost = calculateOpportunityCost(unusedMins, DEFAULT_HOURLY_CONTRIBUTION_MARGIN);
-        const compliancePct = calculateReleaseCompliance(onTimeRel, onTimeRel + lateRel);
-        const sbpi = calculateSbpiScore(adjPct, compliancePct, 0);
-        const recAction = determineRightsizingRecommendation(adjPct, sbpi);
+        const compliancePct = calculateReleaseCompliance(onTimeRel, lateRel, adjPct);
+        const sbpi = calculateSbpiScore(adjPct, compliancePct, 0, allocatedMinutes);
+        const recAction = determineRightsizingRecommendation(sbpi, adjPct);
 
         return {
           id: `bu-ledger-${idx}`,
@@ -113,6 +167,7 @@ export default function BlockUtilizationMetricsView() {
           release_compliance_pct: compliancePct,
           sbpi_score: sbpi,
           recommended_action: recAction,
+          rightsizing_action: recAction,
           case_count: entry.case_count
         };
       });
@@ -122,7 +177,7 @@ export default function BlockUtilizationMetricsView() {
     } catch (err) {
       console.error('Failed to load block utilization metrics:', err);
     }
-  }, []);
+  }, [activeFacility?.id, propSurgeries]);
 
   useEffect(() => {
     loadData();
@@ -227,92 +282,12 @@ export default function BlockUtilizationMetricsView() {
 
   if (showOverview) {
     return (
-      <div className="or-blockutil-container">
-        <div className="or-blockutil-header">
-          <div className="header-titles">
-            <div className="badge-ribbon">
-              <span className="clinical-badge badge-teal">MODULE 10: OR SCHEDULING</span>
-              <span className="clinical-badge badge-blue">OVERVIEW & AI ANALYSIS</span>
-            </div>
-            <h1>Block Utilization Metrics, Wastage & Rightsizing — Overview & AI Analysis</h1>
-            <p className="subtitle">
-              Operational guide and live AI synthesis of block utilization, idle wastage, opportunity cost, and MEC rightsizing actions.
-            </p>
-          </div>
-          <div className="header-actions">
-            <button type="button" className="btn-secondary" onClick={() => setShowOverview(false)}>
-              <ArrowLeft size={14} />
-              <span>Back to Block Utilization</span>
-            </button>
-            <button type="button" className="btn-secondary" onClick={() => window.print()}>
-              <span>Print</span>
-            </button>
-          </div>
-        </div>
-
-        <div className="metrics-ribbon" style={{ marginBottom: '20px' }}>
-          <div className="metric-card card-accent-blue">
-            <div className="metric-header">
-              <span className="metric-title">Avg Adjusted Block Util</span>
-              <ShieldCheck size={18} className="text-blue" />
-            </div>
-            <div className="metric-value">{kpis.avgAdjustedUtilPct}%</div>
-            <div className="metric-footer">Across {kpis.activeBlocksCount} active master blocks</div>
-          </div>
-          <div className="metric-card card-accent-emerald">
-            <div className="metric-header">
-              <span className="metric-title">Release Compliance</span>
-              <CheckCircle2 size={18} className="text-emerald" />
-            </div>
-            <div className="metric-value">{kpis.avgReleaseCompliancePct}%</div>
-            <div className="metric-footer">On-time surrenders (&ge;120h advance notice)</div>
-          </div>
-          <div className="metric-card card-accent-amber">
-            <div className="metric-header">
-              <span className="metric-title">Abandoned Block Wastage</span>
-              <Clock size={18} className="text-amber" />
-            </div>
-            <div className="metric-value">{kpis.totalUnusedHours} hrs</div>
-            <div className="metric-footer">Unutilized and unreleased prime time</div>
-          </div>
-          <div className="metric-card card-accent-slate">
-            <div className="metric-header">
-              <span className="metric-title">Hoarding Opportunity Cost</span>
-              <DollarSign size={18} className="text-slate" />
-            </div>
-            <div className="metric-value">${kpis.totalOpportunityCost.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
-            <div className="metric-footer">Valued at $1,250.00/hr facility margin</div>
-          </div>
-        </div>
-
-        <div style={{ background: 'var(--bg-card, #ffffff)', border: '1px solid var(--border-color, #e2e8f0)', borderRadius: '12px', padding: '20px', marginBottom: '20px' }}>
-          <h4 style={{ margin: '0 0 10px', fontSize: '1rem', fontWeight: '700', color: 'var(--text-primary, #0f172a)' }}>
-            How Block Utilization & Rightsizing Works (All 3 Tabs)
-          </h4>
-          <ul style={{ margin: 0, paddingLeft: '18px', color: 'var(--text-secondary, #475569)', fontSize: '0.9rem', lineHeight: '1.6' }}>
-            <li><strong>Tab 1 — Block Performance & SBPI Scorecards:</strong> Scores each surgeon&apos;s block using Adjusted Utilization, Release Compliance, and Out-of-Block Absorption.</li>
-            <li><strong>Tab 2 — Block Wastage & Opportunity Cost Rankings:</strong> Ranks unused, unreleased block hours and quantifies forfeited contribution margin at $1,250/hr.</li>
-            <li><strong>Tab 3 — MEC Rightsizing Committee Log:</strong> Records formal Medical Executive Committee block expansion, probation, or downgrade decisions.</li>
-          </ul>
-        </div>
-
-        <div style={{ background: 'var(--bg-card, #ffffff)', border: '1px solid var(--border-color, #e2e8f0)', borderLeft: '4px solid #6366f1', borderRadius: '12px', padding: '20px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
-            <Sparkles size={18} color="#6366f1" />
-            <h4 style={{ margin: 0, fontSize: '1rem', fontWeight: '700', color: 'var(--text-primary, #0f172a)' }}>
-              AI Block Economics & Rightsizing Analysis
-            </h4>
-          </div>
-          <p style={{ margin: '0 0 10px', color: 'var(--text-secondary, #475569)', fontSize: '0.9rem', lineHeight: '1.6' }}>
-            Across <strong>{kpis.activeBlocksCount}</strong> active master block(s), average adjusted utilization is <strong>{kpis.avgAdjustedUtilPct}%</strong> with <strong>{kpis.totalUnusedHours} hrs</strong> of abandoned wastage (<strong>${kpis.totalOpportunityCost.toLocaleString(undefined, { minimumFractionDigits: 2 })}</strong> opportunity cost).
-          </p>
-          <p style={{ margin: 0, color: 'var(--text-secondary, #475569)', fontSize: '0.9rem', lineHeight: '1.6' }}>
-            <strong>Recommendation:</strong> {kpis.totalUnusedHours > 50
-              ? 'Target the top wastage blocks in Tab 2 for alternate-week downgrades or earlier open-pool release to recover stranded OR margin.'
-              : 'Block utilization is well-aligned with allocated capacity; continue monitoring release compliance.'}
-          </p>
-        </div>
-      </div>
+      <ModuleOverviewAnalysisView
+        tabId="block_utilization"
+        appContext={{}}
+        onBack={() => setShowOverview(false)}
+        backLabel="Back to Block Utilization"
+      />
     );
   }
 
@@ -503,7 +478,7 @@ export default function BlockUtilizationMetricsView() {
                     </tr>
                   ) : (
                     filteredLedgers.map(l => {
-                      const actionMeta = RIGHTSIZING_ACTIONS[l.rightsizing_action] || RIGHTSIZING_ACTIONS.MAINTAIN;
+                      const actionMeta = RIGHTSIZING_ACTIONS[l.rightsizing_action || l.recommended_action] || RIGHTSIZING_ACTIONS.MAINTAIN;
                       const allocHrs = (l.allocated_minutes / 60).toFixed(1);
                       const utilHrs = (l.utilized_minutes / 60).toFixed(1);
                       const onTimeHrs = (l.on_time_released_minutes / 60).toFixed(1);

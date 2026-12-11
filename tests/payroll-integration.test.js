@@ -284,7 +284,7 @@ describe('Phase F7: Payroll & Clinical Labor Gateway', () => {
 
     assert.ok(appContent.includes("import PayrollIntegrationView from './components/PayrollIntegrationView'"), 'App.jsx imports PayrollIntegrationView');
     assert.ok(appContent.includes("activeTab === 'payroll_integration'"), 'App.jsx has payroll_integration activeTab routing');
-    assert.ok(appContent.includes('<PayrollIntegrationView activeFacility={activeFacility} />'), 'App.jsx renders PayrollIntegrationView');
+    assert.ok(appContent.includes('<PayrollIntegrationView'), 'App.jsx renders PayrollIntegrationView');
     assert.ok(appContent.includes('Payroll & Clinical Labor Gateway'), 'App.jsx defines header title');
   });
 

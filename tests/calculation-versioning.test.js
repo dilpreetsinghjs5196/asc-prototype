@@ -273,7 +273,7 @@ describe('Phase 77 — Financial Calculation Versioning & Freeze Engine Verifica
 
       assert.ok(appJsx.includes("import CalculationVersioningView from './components/CalculationVersioningView'"), 'App.jsx must import component');
       assert.ok(appJsx.includes("activeTab === 'calculation_versioning'"), 'App.jsx must have tab active state');
-      assert.ok(appJsx.includes('<CalculationVersioningView />'), 'App.jsx must render component');
+      assert.ok(appJsx.includes('<CalculationVersioningView'), 'App.jsx must render component');
       assert.ok(appJsx.includes('Calculation Versioning & Freeze'), 'App.jsx must have menu item text');
     });
   });

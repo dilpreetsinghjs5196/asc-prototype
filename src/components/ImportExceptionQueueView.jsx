@@ -32,9 +32,18 @@ import {
   dismissIeqException,
   normalizeFacilityId
 } from '../services/importExceptionQueueService';
+import { buildLiveDataQualityAudit } from '../services/liveCaseLogAnalyticsService';
 import './ImportExceptionQueueView.css';
 
-export default function ImportExceptionQueueView({ activeFacility }) {
+export default function ImportExceptionQueueView({
+  activeFacility,
+  surgeries = null,
+  patients = [],
+  surgeonsList = [],
+  cptCodes = [],
+  auditLogs = []
+}) {
+  const isLiveMode = Array.isArray(surgeries);
   const facilityId = useMemo(() => normalizeFacilityId(activeFacility), [activeFacility]);
   const facilityName = typeof activeFacility === 'object' && activeFacility?.name ? activeFacility.name : 'Naples Surgery Center';
 
@@ -69,11 +78,38 @@ export default function ImportExceptionQueueView({ activeFacility }) {
         ]);
         if (isMounted) {
           setConfig(c);
-          setTelemetry(t);
           setRoutes(r);
-          setExceptions(exc);
           setWorkloads(wl);
           setReplays(rpl);
+          if (isLiveMode) {
+            const audit = buildLiveDataQualityAudit(surgeries, patients, surgeonsList, cptCodes, auditLogs);
+            const liveExc = audit.exceptionTickets.map((tItem, idx) => ({
+              id: tItem.id,
+              exception_ticket_code: `IEQ-LIVE-${idx + 1}`,
+              source_module: 'CASE_LOG',
+              exception_code: (tItem.missingFields[0] || 'DATA_GAP').toUpperCase(),
+              severity: tItem.severity,
+              financial_impact_usd: 0,
+              assigned_role: tItem.missingFields.includes('cpt_codes') ? 'CODER' : 'BILLING_SPEC',
+              assigned_to: tItem.surgeonName,
+              queue_status: 'OPEN',
+              batch_control_number: `LIVE-${tItem.caseRef}`,
+              sla_due_at: new Date(Date.now() + 86400000).toISOString(),
+              summary: tItem.summary
+            }));
+            setExceptions(liveExc);
+            if (liveExc.length > 0) setSelectedTicketId(liveExc[0].id);
+            setTelemetry({
+              ...t,
+              open_exceptions_count: liveExc.length,
+              escalated_sla_count: liveExc.filter((e) => e.severity === 'HIGH').length,
+              financial_impact_at_risk_usd: 0,
+              resolved_replayed_count: Math.max(0, audit.counts.surgeries - liveExc.length)
+            });
+          } else {
+            setTelemetry(t);
+            setExceptions(exc);
+          }
         }
       } catch (err) {
         console.error('Failed to load Import Exception Queue data:', err);
@@ -81,7 +117,7 @@ export default function ImportExceptionQueueView({ activeFacility }) {
     }
     loadData();
     return () => { isMounted = false; };
-  }, [facilityId, refreshKey]);
+  }, [facilityId, refreshKey, isLiveMode, surgeries, patients, surgeonsList, cptCodes, auditLogs]);
 
   useEffect(() => {
     let isMounted = true;

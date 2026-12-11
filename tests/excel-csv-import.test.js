@@ -259,7 +259,7 @@ describe('Phase F2: Excel / CSV File Import & Schema Ingestion Engine', () => {
 
     assert.ok(appContent.includes("import ExcelCsvImportView from './components/ExcelCsvImportView';"));
     assert.ok(appContent.includes("activeTab === 'excel_csv_import'"));
-    assert.ok(appContent.includes("<ExcelCsvImportView activeFacility={activeFacility} />"));
+    assert.ok(appContent.includes("<ExcelCsvImportView"));
     assert.ok(appContent.includes("Excel / CSV Import"));
     assert.ok(appContent.includes("Excel & CSV Schema Ingestion Engine"));
   });

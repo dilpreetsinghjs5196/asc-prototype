@@ -25,9 +25,20 @@ import opportunityPriorityService, {
   ITEM_STATUSES,
   DEFAULT_ROPS_WEIGHTS
 } from '../services/opportunityPriorityScoreService';
+import { buildLiveRcmViewPayloads } from '../services/liveCaseLogAnalyticsService';
 import './RevenueOpportunityPriorityView.css';
 
-export default function RevenueOpportunityPriorityView() {
+export default function RevenueOpportunityPriorityView({
+  surgeries = null,
+  patients = [],
+  cptCodes = [],
+  payerContracts = [],
+  staffList = []
+}) {
+  const isLiveMode = Array.isArray(surgeries);
+  const livePayloads = useMemo(() => (
+    isLiveMode ? buildLiveRcmViewPayloads(surgeries, patients, cptCodes, payerContracts, staffList) : null
+  ), [isLiveMode, surgeries, patients, cptCodes, payerContracts, staffList]);
   const [activeSourceTab, setActiveSourceTab] = useState('ALL');
   const [activeTierFilter, setActiveTierFilter] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
@@ -56,14 +67,36 @@ export default function RevenueOpportunityPriorityView() {
   const reloadData = () => setDataVersion(v => v + 1);
 
   const opportunities = useMemo(() => {
+    if (isLiveMode) return livePayloads?.priorityOpportunities || [];
     return opportunityPriorityService.getAllOpportunities();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dataVersion]);
+  }, [isLiveMode, livePayloads, dataVersion]);
 
   const metrics = useMemo(() => {
+    if (isLiveMode) {
+      const list = opportunities;
+      const totalPipe = Math.round(list.reduce((s, o) => s + (o.expected_recovery_amount || 0), 0) * 100) / 100;
+      const avgScore = list.length > 0 ? Math.round((list.reduce((s, o) => s + (o.rops_priority_score || 0), 0) / list.length) * 10) / 10 : 0;
+      return {
+        totalPipelineAmount: totalPipe,
+        totalOpportunitiesCount: list.length,
+        totalExpectedYield: Math.round(totalPipe * 0.78 * 100) / 100,
+        avgRopsScore: avgScore,
+        urgentDeadlinesCount: list.filter((o) => (o.days_until_deadline ?? 99) < 15).length,
+        recoveredCashMtd: 0,
+        moduleDistribution: {
+          IMPLANT_CARVEOUT: list.filter((o) => o.source_module === 'IMPLANT_CARVEOUT').length,
+          DENIAL_APPEAL: 0,
+          SECONDARY_COB: 0,
+          PAYER_UNDERPAYMENT: list.filter((o) => o.source_module === 'PAYER_UNDERPAYMENT').length,
+          RECURRING_PATTERN: 0,
+          UNBILLED_CASE: list.filter((o) => o.source_module === 'UNBILLED_CASE').length
+        }
+      };
+    }
     return opportunityPriorityService.getMetrics();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dataVersion]);
+  }, [isLiveMode, opportunities, dataVersion]);
 
   // Filtered dataset
   const filteredItems = useMemo(() => {

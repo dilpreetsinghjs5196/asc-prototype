@@ -249,6 +249,6 @@ describe('Phase G4: Duplicate Detection, Matching Rules & Survivorship', () => {
     const appSource = fs.readFileSync(path.resolve('src/App.jsx'), 'utf8');
     assert.ok(appSource.includes("import DuplicateMatchingRulesView from './components/DuplicateMatchingRulesView'"));
     assert.ok(appSource.includes("activeTab === 'duplicate_matching_rules'"));
-    assert.ok(appSource.includes('<DuplicateMatchingRulesView activeFacility={activeFacility} />'));
+    assert.ok(appSource.includes('<DuplicateMatchingRulesView'));
   });
 });

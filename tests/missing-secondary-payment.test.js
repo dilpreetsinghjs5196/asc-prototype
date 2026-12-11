@@ -346,7 +346,7 @@ describe('Phase 95 — Missing Secondary Payment & COB Leakage Test Suite', () =
         'App.jsx must import MissingSecondaryPaymentView');
       assert.ok(appCode.includes("activeTab === 'missing_secondary'"),
         'App.jsx must register missing_secondary tab and menu');
-      assert.ok(appCode.includes('<MissingSecondaryPaymentView />'),
+      assert.ok(appCode.includes('<MissingSecondaryPaymentView'),
         'App.jsx must render MissingSecondaryPaymentView component');
     });
 

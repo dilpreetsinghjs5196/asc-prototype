@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import {
   Server,
   Activity,
@@ -7,20 +7,16 @@ import {
   RefreshCw,
   Clock,
   Layers,
-  Database,
   ShieldCheck,
   Search,
-  Filter,
   DollarSign,
-  FileText,
-  ExternalLink,
-  ChevronRight,
   Sliders,
   X,
   Play,
-  Zap,
-  Tag
+  Tag,
+  Globe
 } from 'lucide-react';
+import SisChromeExtractorPanel from './SisChromeExtractorPanel';
 import {
   getSisConnectorConfig,
   getSisTelemetry,
@@ -33,14 +29,40 @@ import {
   auditCaseCharges,
   normalizeFacilityId
 } from '../services/sisIntegrationService';
+import {
+  getCaseCptCodes,
+  getCaseDurationMins,
+  getCaseGrossCharge,
+  getCaseTurnoverMins,
+  normalizeOrRoomLabel,
+  resolveSurgeonName
+} from '../services/liveCaseLogAnalyticsService';
 import './SisIntegrationView.css';
 
-export default function SisIntegrationView({ activeFacility }) {
+export default function SisIntegrationView({ activeFacility, surgeries = null }) {
+  const isLiveMode = Array.isArray(surgeries);
   const facilityId = useMemo(() => normalizeFacilityId(activeFacility), [activeFacility]);
   const facilityName = typeof activeFacility === 'object' && activeFacility?.name ? activeFacility.name : 'Naples Surgery Center';
 
-  // Navigation State
-  const [activeSubTab, setActiveSubTab] = useState('milestones'); // 'milestones' | 'charges' | 'batches' | 'config'
+  // Navigation State — auto-focus Chrome Extractor Staging tab if extension payload is pending
+  const [activeSubTab, setActiveSubTab] = useState(() => {
+    try {
+      return window.sessionStorage.getItem('asc_sis_staged_payload') ? 'chrome_extractor' : 'milestones';
+    } catch {
+      return 'milestones';
+    }
+  }); // 'milestones' | 'charges' | 'batches' | 'config' | 'chrome_extractor'
+
+  useEffect(() => {
+    const onMessage = (event) => {
+      if (event.origin !== window.location.origin) return;
+      if (event.data?.type === 'ASC_SIS_EXTENSION_PAYLOAD') {
+        setActiveSubTab('chrome_extractor');
+      }
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, []);
   const [selectedCaseId, setSelectedCaseId] = useState('SIS-2026-8801');
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -53,17 +75,83 @@ export default function SisIntegrationView({ activeFacility }) {
   // Refresh trigger
   const [refreshKey, setRefreshKey] = useState(0);
 
-  // Load Data
-  const config = useMemo(() => getSisConnectorConfig(facilityId), [facilityId, refreshKey]);
-  const telemetry = useMemo(() => getSisTelemetry(facilityId), [facilityId, refreshKey]);
-  const batches = useMemo(() => getSisSyncBatches(facilityId), [facilityId, refreshKey]);
-  const caseMappings = useMemo(() => getSisCaseMappings(facilityId), [facilityId, refreshKey]);
-  const milestones = useMemo(() => getSisMilestones(facilityId), [facilityId, refreshKey]);
-  const chargeItems = useMemo(() => getSisChargeItems(facilityId), [facilityId, refreshKey]);
+  // Load Data (refreshKey invalidates cached in-memory telemetry after sync)
+  const config = useMemo(() => { void refreshKey; return getSisConnectorConfig(facilityId); }, [facilityId, refreshKey]);
+  const telemetry = useMemo(() => {
+    void refreshKey;
+    if (isLiveMode) {
+      const base = getSisTelemetry(facilityId);
+      const count = surgeries.length;
+      const rooms = new Set(surgeries.map((s) => normalizeOrRoomLabel(s.or_room || s.or))).size;
+      const avgTurn = count > 0 ? Math.round(surgeries.reduce((sum, s) => sum + getCaseTurnoverMins(s), 0) / count) : 0;
+      return {
+        ...base,
+        syncedCasesCount: count,
+        activeOrRooms: rooms,
+        avgTurnoverMinutes: avgTurn
+      };
+    }
+    return getSisTelemetry(facilityId);
+  }, [facilityId, refreshKey, isLiveMode, surgeries]);
+  const batches = useMemo(() => { void refreshKey; return getSisSyncBatches(facilityId); }, [facilityId, refreshKey]);
+  const caseMappings = useMemo(() => {
+    void refreshKey;
+    if (isLiveMode && surgeries.length > 0) {
+      return surgeries.slice(0, 60).map((s, idx) => {
+        const cpts = getCaseCptCodes(s);
+        return {
+          sisCaseId: s.case_number || `LIVE-${s.id ?? idx + 1}`,
+          surgeonName: resolveSurgeonName(s),
+          primaryCpt: cpts[0] || 'UNASSIGNED',
+          orRoomName: normalizeOrRoomLabel(s.or_room || s.or),
+          dos: s.date || '',
+          status: s.status || 'Recorded'
+        };
+      });
+    }
+    return getSisCaseMappings(facilityId);
+  }, [facilityId, refreshKey, isLiveMode, surgeries]);
+  const milestones = useMemo(() => {
+    void refreshKey;
+    if (isLiveMode && surgeries.length > 0) {
+      return surgeries.slice(0, 60).map((s, idx) => {
+        const dur = getCaseDurationMins(s);
+        const turn = getCaseTurnoverMins(s);
+        return {
+          id: `live-ms-${s.id ?? idx + 1}`,
+          sisCaseId: s.case_number || `LIVE-${s.id ?? idx + 1}`,
+          wheelsInAt: s.start_time || s.actual_start_time || '08:00',
+          incisionAt: s.start_time || '08:10',
+          closureAt: s.end_time || '09:00',
+          wheelsOutAt: s.end_time || s.actual_end_time || '09:10',
+          orMinutes: dur,
+          turnoverMinutes: turn,
+          delayFlag: turn > 30
+        };
+      });
+    }
+    return getSisMilestones(facilityId);
+  }, [facilityId, refreshKey, isLiveMode, surgeries]);
+  const chargeItems = useMemo(() => {
+    void refreshKey;
+    if (isLiveMode && surgeries.length > 0) {
+      return surgeries.slice(0, 60).map((s, idx) => {
+        const cpts = getCaseCptCodes(s);
+        return {
+          id: `live-chg-${s.id ?? idx + 1}`,
+          sisCaseId: s.case_number || `LIVE-${s.id ?? idx + 1}`,
+          cptCode: cpts[0] || 'UNASSIGNED',
+          description: s.procedure_name || s.label || 'Surgical Case Charge',
+          quantity: 1,
+          unitCharge: getCaseGrossCharge(s),
+          status: s.status || 'Recorded'
+        };
+      });
+    }
+    return getSisChargeItems(facilityId);
+  }, [facilityId, refreshKey, isLiveMode, surgeries]);
 
   // Selected Case Details
-  const selectedCase = useMemo(() => caseMappings.find(c => c.sisCaseId === selectedCaseId) || caseMappings[0], [caseMappings, selectedCaseId]);
-  const selectedMilestone = useMemo(() => milestones.find(m => m.sisCaseId === selectedCaseId), [milestones, selectedCaseId]);
   const selectedCharges = useMemo(() => chargeItems.filter(c => c.sisCaseId === selectedCaseId), [chargeItems, selectedCaseId]);
   const chargeAudit = useMemo(() => auditCaseCharges(selectedCharges), [selectedCharges]);
 
@@ -143,7 +231,9 @@ export default function SisIntegrationView({ activeFacility }) {
             <span className="sis-badge-phase">Phase F3: SIS Gateway</span>
             <span className="sis-badge-status">
               <span className="sis-status-dot"></span>
-              {telemetry.syncStatus} - {telemetry.healthStatus}
+              {activeSubTab === 'chrome_extractor'
+                ? 'LIVE DB RECONCILIATION - NON-DESTRUCTIVE'
+                : `${telemetry.syncStatus} - SIMULATED BASELINE TELEMETRY`}
             </span>
           </div>
           <p className="sis-header-note">
@@ -158,6 +248,10 @@ export default function SisIntegrationView({ activeFacility }) {
           <button className="sis-btn-secondary" onClick={() => setIsDrawerOpen(true)} title="View Cryptographic Ingestion Ledger">
             <ShieldCheck size={14} />
             <span>Audit Provenance</span>
+          </button>
+          <button className="sis-btn-secondary" onClick={() => setActiveSubTab('chrome_extractor')}>
+            <Globe size={14} />
+            <span>Chrome Extractor</span>
           </button>
           <button className="sis-btn-primary" onClick={handleTriggerSync} disabled={isSyncing}>
             {isSyncing ? <RefreshCw size={14} className="sis-spin" /> : <Play size={14} />}
@@ -249,6 +343,13 @@ export default function SisIntegrationView({ activeFacility }) {
           <span>Sync Batches Ledger ({batches.length})</span>
         </button>
         <button
+          className={`sis-tab-btn ${activeSubTab === 'chrome_extractor' ? 'active' : ''}`}
+          onClick={() => setActiveSubTab('chrome_extractor')}
+        >
+          <Globe size={15} />
+          <span>Chrome Extractor &amp; Staging</span>
+        </button>
+        <button
           className={`sis-tab-btn ${activeSubTab === 'config' ? 'active' : ''}`}
           onClick={() => setActiveSubTab('config')}
         >
@@ -256,6 +357,21 @@ export default function SisIntegrationView({ activeFacility }) {
           <span>Connector Configuration</span>
         </button>
       </div>
+
+      {/* SUB-TAB 5: CHROME EXTENSION LIVE EXTRACTOR & STAGING DIFF */}
+      {activeSubTab === 'chrome_extractor' && (
+        <SisChromeExtractorPanel
+          facilityId={facilityId}
+          onSyncCommitted={(receipt) => {
+            setRefreshKey((k) => k + 1);
+            setBanner({
+              show: true,
+              type: 'success',
+              message: `SIS Extractor sync committed (${receipt.inserted} inserted, ${receipt.updated} updated). Seal: ${receipt.provenanceSeal?.slice(0, 14)}...`
+            });
+          }}
+        />
+      )}
 
       {/* SUB-TAB 1: PERIOPERATIVE MILESTONES & CHRONOLOGY */}
       {activeSubTab === 'milestones' && (

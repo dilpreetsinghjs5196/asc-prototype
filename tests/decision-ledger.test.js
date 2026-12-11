@@ -216,7 +216,7 @@ describe('Phase D4: Recommendation Decision Ledger & Realized Value Engine', () 
     assert.ok(appContent.includes("import DecisionLedgerView from './components/DecisionLedgerView'"));
     assert.ok(appContent.includes("activeTab === 'decision_ledger'"));
     assert.ok(appContent.includes("Decision Ledger & Realized Value History"));
-    assert.ok(appContent.includes("<DecisionLedgerView activeFacility={activeFacility} />"));
+    assert.ok(appContent.includes("<DecisionLedgerView"));
   });
 
 });

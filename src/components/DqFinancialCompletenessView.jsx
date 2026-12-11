@@ -29,9 +29,22 @@ import {
   validateFinPillarWeights,
   normalizeFacilityId
 } from '../services/dqFinancialCompletenessService';
+import {
+  buildLiveDataQualityAudit,
+  buildLiveCaseLedgerAndMargins,
+  getCaseCptCodes
+} from '../services/liveCaseLogAnalyticsService';
 import './DqFinancialCompletenessView.css';
 
-export default function DqFinancialCompletenessView({ activeFacility }) {
+export default function DqFinancialCompletenessView({
+  activeFacility,
+  surgeries = null,
+  patients = [],
+  surgeonsList = [],
+  cptCodes = [],
+  auditLogs = []
+}) {
+  const isLiveMode = Array.isArray(surgeries);
   const facilityId = useMemo(() => normalizeFacilityId(activeFacility), [activeFacility]);
   const facilityName = typeof activeFacility === 'object' && activeFacility?.name ? activeFacility.name : 'Naples Surgery Center';
 
@@ -65,12 +78,59 @@ export default function DqFinancialCompletenessView({ activeFacility }) {
         ]);
         if (isMounted) {
           setConfig(c);
-          setTelemetry(t);
-          setPillars(p);
-          setPeriods(prd);
-          setCaseMargins(cm);
-          setExceptions(exc);
           setRuns(rn);
+          if (isLiveMode) {
+            const audit = buildLiveDataQualityAudit(surgeries, patients, surgeonsList, cptCodes, auditLogs);
+            const ledger = buildLiveCaseLedgerAndMargins(surgeries, {}, null, cptCodes);
+            const ledgerCases = ledger.ledgerCases || [];
+            const liveMargins = ledgerCases.slice(0, 120).map((lc, idx) => ({
+              id: `live-finm-${lc.surgery_id ?? idx}`,
+              case_identifier: lc.case_number || `CASE-${lc.surgery_id ?? idx + 1}`,
+              service_date: lc.dos || 'N/A',
+              primary_cpt: lc.primary_cpt || getCaseCptCodes(lc)[0] || '—',
+              billed_revenue: lc.net_revenue || 0,
+              direct_supply_implant_cost: (lc.implants_cost || 0) + (lc.supplies_cost || 0),
+              direct_labor_cost: lc.labor_cost || 0,
+              margin_readiness_status: (lc.net_revenue || 0) > 0 && ((lc.implants_cost || 0) + (lc.supplies_cost || 0) + (lc.labor_cost || 0)) > 0 ? 'COMPLETE' : 'PARTIAL'
+            }));
+            const livePeriods = (audit.dqFinancialPeriods || []).map((vp, idx) => ({
+              id: `live-prd-${idx}`,
+              period_code: vp.period || '2026-Q4',
+              revenue_score: audit.overallDqi,
+              direct_cost_score: audit.domainScores[2]?.score ?? audit.overallDqi,
+              labor_score: audit.overallDqi,
+              cash_recon_score: 0,
+              gl_integrity_score: 0,
+              financial_trust_score: audit.overallDqi,
+              cash_variance_usd: 0,
+              missing_cost_cases_count: liveMargins.filter((m) => m.margin_readiness_status !== 'COMPLETE').length,
+              trust_tier: audit.overallDqi >= 90 ? 'BOARD_TRUSTED' : 'PROVISIONAL',
+              sha256_sync_seal: `live-fin-${idx}-${surgeries.length}`
+            }));
+            const liveExc = audit.exceptionTickets.map((eItem) => ({
+              id: eItem.id,
+              case_identifier: eItem.caseRef,
+              missing_component: eItem.missingFields.join(', '),
+              financial_impact_usd: 0,
+              remediation_status: 'OPEN',
+              detected_at: new Date().toISOString()
+            }));
+            setPeriods(livePeriods.length > 0 ? livePeriods : prd);
+            setCaseMargins(liveMargins);
+            setExceptions(liveExc);
+            setPillars(p.map((pil) => ({ ...pil, current_score: audit.overallDqi })));
+            setTelemetry({
+              ...t,
+              financial_trust_score: audit.overallDqi,
+              open_exceptions_count: liveExc.length
+            });
+          } else {
+            setTelemetry(t);
+            setPillars(p);
+            setPeriods(prd);
+            setCaseMargins(cm);
+            setExceptions(exc);
+          }
         }
       } catch (err) {
         console.error('Failed to load Financial Completeness data:', err);
@@ -78,7 +138,7 @@ export default function DqFinancialCompletenessView({ activeFacility }) {
     }
     loadData();
     return () => { isMounted = false; };
-  }, [facilityId, refreshKey]);
+  }, [facilityId, refreshKey, isLiveMode, surgeries, patients, surgeonsList, cptCodes, auditLogs]);
 
   const handleRunTrustAudit = async () => {
     setIsAuditing(true);

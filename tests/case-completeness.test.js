@@ -273,7 +273,7 @@ describe('Phase G1: Case Completeness Score & Clinical Readiness', () => {
     const appContent = fs.readFileSync(path.resolve('src/App.jsx'), 'utf8');
     assert.ok(appContent.includes("import CaseCompletenessView from './components/CaseCompletenessView'"));
     assert.ok(appContent.includes("activeTab === 'case_completeness_score'"));
-    assert.ok(appContent.includes('<CaseCompletenessView activeFacility={activeFacility} />'));
+    assert.ok(appContent.includes('<CaseCompletenessView'));
     assert.ok(appContent.includes('Case Completeness Score & Clinical Readiness'));
   });
 

@@ -31,11 +31,23 @@ import patientBalancesService, {
   calculatePatientBalanceKpis,
   getBaselinePatientBalances
 } from '../lib/patientBalancesService';
+import { buildLiveRcmViewPayloads } from '../services/liveCaseLogAnalyticsService';
 import './PatientBalancesView.css';
 
-export default function PatientBalancesView() {
+export default function PatientBalancesView({
+  surgeries = null,
+  patients = [],
+  cptCodes = [],
+  payerContracts = [],
+  staffList = []
+}) {
+  const isLiveMode = Array.isArray(surgeries);
+  const livePayloads = useMemo(() => (
+    isLiveMode ? buildLiveRcmViewPayloads(surgeries, patients, cptCodes, payerContracts, staffList) : null
+  ), [isLiveMode, surgeries, patients, cptCodes, payerContracts, staffList]);
   const [activeTab, setActiveTab] = useState('queue'); // 'queue' | 'aging' | 'plans' | 'collections'
-  const [balancesList, setAppealsList] = useState(() => getBaselinePatientBalances());
+  const [localBalancesList, setAppealsList] = useState(() => (isLiveMode ? [] : getBaselinePatientBalances()));
+  const balancesList = isLiveMode ? (livePayloads?.patientBalances || []) : localBalancesList;
   const [searchQuery, setSearchQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');

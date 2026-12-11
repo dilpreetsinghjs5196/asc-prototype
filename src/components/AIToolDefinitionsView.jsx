@@ -41,9 +41,11 @@ import {
   getToolDefinitionsTelemetry,
   SAVED_SCENARIO_SIMULATIONS
 } from '../services/aiToolDefinitionsService';
+import { getCaseNetRevenue, getCaseVariableCost, resolveSurgeonName, getCaseCptCodes } from '../services/liveCaseLogAnalyticsService';
 import './AIToolDefinitionsView.css';
 
-export default function AIToolDefinitionsView() {
+export default function AIToolDefinitionsView({ surgeries = null, activeFacility = null }) {
+  const isLiveMode = Array.isArray(surgeries);
   const [activeTab, setActiveTab] = useState('schemas'); // 'schemas', 'tester', 'simulators', 'history'
   const [domainFilter, setDomainFilter] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
@@ -125,6 +127,35 @@ export default function AIToolDefinitionsView() {
   const handleRunToolTest = () => {
     setIsExecuting(true);
     setTimeout(() => {
+      if (isLiveMode) {
+        const minMargin = Number(testerParams?.minMarginPct ?? 0);
+        const limit = Number(testerParams?.limit ?? 10);
+        const rows = surgeries.slice(0, Math.max(1, limit)).map((s, idx) => {
+          const net = getCaseNetRevenue(s);
+          const vc = getCaseVariableCost(s);
+          const marginPct = net > 0 ? Math.round(((net - vc) / net) * 1000) / 10 : 0;
+          return {
+            caseId: s.id ?? idx + 1,
+            date: s.date || 'N/A',
+            surgeon: resolveSurgeonName(s),
+            cpts: getCaseCptCodes(s),
+            netRevenue: net,
+            variableCost: vc,
+            marginPct
+          };
+        }).filter((r) => r.marginPct >= minMargin || testerToolId !== 'case_financial_ledger_query');
+        setTesterResult({
+          status: 'SUCCESS',
+          toolId: testerToolId,
+          facility: activeFacility?.name || 'Live Facility',
+          executionMs: 4,
+          recordsCount: rows.length,
+          data: rows
+        });
+        setIsExecuting(false);
+        showToast(`Executed ${testerToolId} on ${surgeries.length} live surgeries`);
+        return;
+      }
       const res = executeToolByName(testerToolId, testerParams);
       setTesterResult(res);
       setIsExecuting(false);

@@ -21,9 +21,9 @@ import {
   ArrowRightLeft,
   Percent,
   FileText,
-  Sparkles,
-  ArrowLeft
+  Sparkles
 } from 'lucide-react';
+import ModuleOverviewAnalysisView from './ModuleOverviewAnalysisView';
 import {
   BENCHMARK_TIERS,
   DEFAULT_BENCHMARK_TARGET_PCT,
@@ -40,7 +40,16 @@ import {
 import { db } from '../lib/supabase';
 import './OrUtilizationMetricsView.css';
 
-export default function OrUtilizationMetricsView() {
+const computeBlockDurationMinutes = (block) => {
+  if (!block?.start_time || !block?.end_time) return 480;
+  const [sh, sm] = String(block.start_time).split(':').map(Number);
+  const [eh, em] = String(block.end_time).split(':').map(Number);
+  if (Number.isNaN(sh) || Number.isNaN(sm) || Number.isNaN(eh) || Number.isNaN(em)) return 480;
+  const diff = (eh * 60 + em) - (sh * 60 + sm);
+  return diff > 0 ? diff : 480;
+};
+
+export default function OrUtilizationMetricsView({ surgeries: propSurgeries, activeFacility }) {
   const [activeSubTab, setActiveSubTab] = useState('rooms'); // 'rooms', 'surgeons', 'financial'
   const [roomSnapshots, setRoomSnapshots] = useState([]);
   const [surgeonSnapshots, setSurgeonSnapshots] = useState([]);
@@ -49,34 +58,81 @@ export default function OrUtilizationMetricsView() {
 
   const loadData = useCallback(async () => {
     try {
-      const session = db.getSession();
-      const facilityId = session?.facility_id || null;
-      const [roomsRes, surgeriesRes, blocksRes] = await Promise.all([
+      const facilityId = activeFacility?.id || db.getActiveFacility()?.id || db.getSession()?.facility_id || null;
+      const [roomsRes, fetchedSurgeries, blocksRes] = await Promise.all([
         db.getOperatingRooms(facilityId).catch(() => []),
-        db.getSurgeries(facilityId).catch(() => []),
+        Array.isArray(propSurgeries) ? Promise.resolve(propSurgeries) : db.getSurgeries(facilityId).catch(() => []),
         db.getORBlockSchedule(facilityId).catch(() => [])
       ]);
 
-      const activeSurgeries = (surgeriesRes || []).filter(s => {
+      const activeSurgeries = (fetchedSurgeries || []).filter(s => {
         const st = String(s.status || '').toLowerCase();
         return st !== 'cancelled' && st !== 'canceled';
       });
 
+      const normLabel = (val) => String(val || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+
       const normRooms = (roomsRes || []).map((r, idx) => ({
         id: r.id || `or-${idx}`,
         room_number: r.room_number != null ? String(r.room_number) : (r.name || r.room_name || `OR-${idx + 1}`),
-        room_name: r.room_name || r.name || `Operating Room ${idx + 1}`
+        room_name: r.room_name || r.name || `Operating Room ${idx + 1}`,
+        configured_daily_minutes: Number(r.staffed_minutes || r.daily_capacity_minutes || r.shift_minutes || 0)
       }));
 
+      const matchesRoom = (rawRoomLabel, roomId, room) => {
+        if (roomId && room.id && roomId === room.id) return true;
+        const target = normLabel(rawRoomLabel);
+        if (!target) return false;
+        const rNameNorm = normLabel(room.room_name);
+        const rNumNorm = normLabel(room.room_number);
+        return target === rNameNorm || target === rNumNorm || (rNumNorm && target === `or${rNumNorm}`);
+      };
+
       const builtRooms = normRooms.map(room => {
-        const roomCases = activeSurgeries.filter(s => {
-          const rName = String(s.or_room || s.room_name || '').toLowerCase();
-          return rName === room.room_name.toLowerCase() || rName === room.room_number.toLowerCase();
+        const roomCases = activeSurgeries.filter(s =>
+          matchesRoom(s.or_room || s.or || s.room_name, s.operating_room_id, room)
+        );
+        const roomBlocks = (blocksRes || []).filter(b =>
+          matchesRoom(b.room_name || b.room_number, b.operating_room_id, room)
+        );
+
+        const blocksByDate = new Map();
+        const undatedBlockMins = [];
+        roomBlocks.forEach(blk => {
+          const mins = computeBlockDurationMinutes(blk);
+          const dateKey = blk.date ? String(blk.date).trim().slice(0, 10) : null;
+          if (dateKey) {
+            blocksByDate.set(dateKey, (blocksByDate.get(dateKey) || 0) + mins);
+          } else {
+            undatedBlockMins.push(mins);
+          }
         });
-        const uniqueDates = new Set(roomCases.map(c => c.date).filter(Boolean)).size || 1;
-        const staffedMinutes = 480 * uniqueDates;
-        const inRoomMinutes = roomCases.reduce((sum, c) => sum + Number(c.duration || 90), 0);
-        const turnoverMinutes = roomCases.length * 20;
+
+        const datedBlockTotals = Array.from(blocksByDate.values());
+        const allBlockDailyTotals = datedBlockTotals.length > 0 ? datedBlockTotals : undatedBlockMins;
+        const avgBlockDailyMins = allBlockDailyTotals.length > 0
+          ? Math.round(allBlockDailyTotals.reduce((s, m) => s + m, 0) / allBlockDailyTotals.length)
+          : 0;
+        const defaultDailyStaffedMins = avgBlockDailyMins > 0
+          ? avgBlockDailyMins
+          : (room.configured_daily_minutes > 0 ? room.configured_daily_minutes : 480);
+
+        const caseDates = Array.from(new Set(roomCases.map(c => c.date ? String(c.date).trim().slice(0, 10) : null).filter(Boolean)));
+        let staffedMinutes = defaultDailyStaffedMins;
+        if (caseDates.length > 0) {
+          staffedMinutes = caseDates.reduce(
+            (sum, d) => sum + (blocksByDate.has(d) ? blocksByDate.get(d) : defaultDailyStaffedMins),
+            0
+          );
+        } else if (datedBlockTotals.length > 0) {
+          staffedMinutes = datedBlockTotals.reduce((sum, m) => sum + m, 0);
+        }
+
+        const inRoomMinutes = roomCases.reduce((sum, c) => sum + Number(c.actual_duration_minutes || c.duration_minutes || c.duration || 60), 0);
+        const turnoverMinutes = roomCases.reduce((sum, c) => {
+          const val = Number(c.turnover_time ?? c.turnoverMinutes ?? 20);
+          return sum + (Number.isFinite(val) ? val : 20);
+        }, 0);
         const idleMinutes = Math.max(0, staffedMinutes - inRoomMinutes - turnoverMinutes);
         const totalMargin = roomCases.reduce((sum, c) => sum + Number(c.margin || (Number(c.total_price || 0) - Number(c.tray_cost || 0))), 0);
 
@@ -113,7 +169,7 @@ export default function OrUtilizationMetricsView() {
         }
         const entry = surgeonMap.get(name);
         entry.case_count += 1;
-        entry.actual_case_minutes += Number(s.duration || 90);
+        entry.actual_case_minutes += Number(s.actual_duration_minutes || s.duration_minutes || s.duration || 60);
         const rev = Number(s.total_price || s.revenue || 0);
         const cost = Number(s.tray_cost || s.supply_cost || 0);
         const margin = s.margin != null ? Number(s.margin) : (rev - cost);
@@ -123,7 +179,9 @@ export default function OrUtilizationMetricsView() {
 
       const builtSurgeons = Array.from(surgeonMap.values()).map((entry, idx) => {
         const surgeonBlocks = (blocksRes || []).filter(b => String(b.provider_name || '').toLowerCase() === entry.surgeon_name.toLowerCase());
-        const allocatedMinutes = surgeonBlocks.length > 0 ? surgeonBlocks.length * 480 : Math.max(480, entry.actual_case_minutes);
+        const allocatedMinutes = surgeonBlocks.length > 0
+          ? surgeonBlocks.reduce((sum, blk) => sum + computeBlockDurationMinutes(blk), 0)
+          : Math.max(480, entry.actual_case_minutes);
         const utilResult = calculateBlockUtilization(entry.actual_case_minutes, allocatedMinutes);
         const utilPct = typeof utilResult === 'object' && utilResult !== null ? utilResult.utilizationPct : Number(utilResult || 0);
         const firstBlock = surgeonBlocks[0];
@@ -154,7 +212,7 @@ export default function OrUtilizationMetricsView() {
     } catch (err) {
       console.error('Failed to load OR utilization metrics:', err);
     }
-  }, []);
+  }, [activeFacility?.id, propSurgeries]);
 
   useEffect(() => {
     loadData();
@@ -238,92 +296,12 @@ export default function OrUtilizationMetricsView() {
 
   if (showOverview) {
     return (
-      <div className="or-util-container">
-        <div className="or-util-header">
-          <div className="header-titles">
-            <div className="badge-ribbon">
-              <span className="clinical-badge badge-teal">MODULE 10: OR SCHEDULING</span>
-              <span className="clinical-badge badge-blue">OVERVIEW & AI ANALYSIS</span>
-            </div>
-            <h1>Operating Room Utilization Metrics & Governance — Overview & AI Analysis</h1>
-            <p className="subtitle">
-              Operational guide and live AI synthesis across room utilization, surgeon block rightsizing, and financial yield per OR hour.
-            </p>
-          </div>
-          <div className="header-actions">
-            <button type="button" className="btn-secondary" onClick={() => setShowOverview(false)}>
-              <ArrowLeft size={14} />
-              <span>Back to OR Utilization</span>
-            </button>
-            <button type="button" className="btn-secondary" onClick={() => window.print()}>
-              <span>Print</span>
-            </button>
-          </div>
-        </div>
-
-        <div className="metrics-ribbon" style={{ marginBottom: '20px' }}>
-          <div className="metric-card card-accent-blue">
-            <div className="metric-header">
-              <span className="metric-title">Gross Staffed Util</span>
-              <Activity size={18} className="text-blue" />
-            </div>
-            <div className="metric-value">{kpis.grossStaffedUtilPct}%</div>
-            <div className="metric-footer">{kpis.totalInRoomHours}h in-room of {kpis.totalStaffedHours}h staffed</div>
-          </div>
-          <div className="metric-card card-accent-teal">
-            <div className="metric-header">
-              <span className="metric-title">Turnover Occupancy</span>
-              <Layers size={18} className="text-teal" />
-            </div>
-            <div className="metric-value">{kpis.turnoverInclusivePct}%</div>
-            <div className="metric-footer">Includes {kpis.totalTurnoverHours}h capped changeover time</div>
-          </div>
-          <div className="metric-card card-accent-amber">
-            <div className="metric-header">
-              <span className="metric-title">Block Compliance</span>
-              <ShieldCheck size={18} className="text-amber" />
-            </div>
-            <div className="metric-value">{kpis.blockComplianceRatePct}%</div>
-            <div className="metric-footer">Surgeons meeting &ge;75.0% target benchmark</div>
-          </div>
-          <div className="metric-card card-accent-slate">
-            <div className="metric-header">
-              <span className="metric-title">Margin / Staffed Hour</span>
-              <DollarSign size={18} className="text-slate" />
-            </div>
-            <div className="metric-value">${kpis.marginPerStaffedHour.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
-            <div className="metric-footer">Total Margin: ${kpis.totalMargin.toLocaleString()}</div>
-          </div>
-        </div>
-
-        <div style={{ background: 'var(--bg-card, #ffffff)', border: '1px solid var(--border-color, #e2e8f0)', borderRadius: '12px', padding: '20px', marginBottom: '20px' }}>
-          <h4 style={{ margin: '0 0 10px', fontSize: '1rem', fontWeight: '700', color: 'var(--text-primary, #0f172a)' }}>
-            How OR Utilization Metrics & Governance Works (All 3 Tabs)
-          </h4>
-          <ul style={{ margin: 0, paddingLeft: '18px', color: 'var(--text-secondary, #475569)', fontSize: '0.9rem', lineHeight: '1.6' }}>
-            <li><strong>Tab 1 — Operating Suite Utilization Matrix:</strong> Tracks staffed shift hours, in-room case time, turnover time, idle staffed time, and raw/turnover-inclusive/prime-time utilization % per OR.</li>
-            <li><strong>Tab 2 — Surgeon Block Governance & Rightsizing:</strong> Applies the statutory denominator rule (Allocated &minus; On-Time Released) to score surgeon block utilization and recommend Maintain, Expand, or Rightsize Down actions.</li>
-            <li><strong>Tab 3 — Financial Yield & Contribution per OR Hour:</strong> Pairs net revenue and contribution margin against utilized and staffed OR hours to rank financial efficiency per surgeon.</li>
-          </ul>
-        </div>
-
-        <div style={{ background: 'var(--bg-card, #ffffff)', border: '1px solid var(--border-color, #e2e8f0)', borderLeft: '4px solid #6366f1', borderRadius: '12px', padding: '20px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
-            <Sparkles size={18} color="#6366f1" />
-            <h4 style={{ margin: 0, fontSize: '1rem', fontWeight: '700', color: 'var(--text-primary, #0f172a)' }}>
-              AI Utilization, Rightsizing & Financial Yield Analysis
-            </h4>
-          </div>
-          <p style={{ margin: '0 0 10px', color: 'var(--text-secondary, #475569)', fontSize: '0.9rem', lineHeight: '1.6' }}>
-            Across <strong>{roomSnapshots.length}</strong> operating suite(s) and <strong>{surgeonSnapshots.length}</strong> surgeon block profile(s), gross staffed utilization is <strong>{kpis.grossStaffedUtilPct}%</strong> ({kpis.turnoverInclusivePct}% turnover-inclusive) with <strong>{kpis.blockComplianceRatePct}%</strong> block compliance and <strong>${kpis.marginPerStaffedHour.toLocaleString(undefined, { minimumFractionDigits: 2 })}/hr</strong> margin per staffed hour.
-          </p>
-          <p style={{ margin: 0, color: 'var(--text-secondary, #475569)', fontSize: '0.9rem', lineHeight: '1.6' }}>
-            <strong>Recommendation:</strong> {kpis.grossStaffedUtilPct < 60
-              ? 'Consolidate low-utilization OR suites and rightsize under-performing surgeon blocks to reduce idle staffed overhead and improve margin per staffed hour.'
-              : 'Maintain current room staffing balance and prioritize high-margin specialties when reallocating open block capacity.'}
-          </p>
-        </div>
-      </div>
+      <ModuleOverviewAnalysisView
+        tabId="or_utilization"
+        appContext={{}}
+        onBack={() => setShowOverview(false)}
+        backLabel="Back to OR Utilization"
+      />
     );
   }
 

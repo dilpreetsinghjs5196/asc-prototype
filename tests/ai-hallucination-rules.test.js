@@ -217,7 +217,7 @@ describe('Phase C5: AI Hallucination Rules & Deterministic Number Governance', (
 
     assert.ok(appContent.includes("import AIHallucinationRulesView from './components/AIHallucinationRulesView'"));
     assert.ok(appContent.includes("activeTab === 'ai_hallucination_rules'"));
-    assert.ok(appContent.includes('<AIHallucinationRulesView activeFacility={activeFacility} />'));
+    assert.ok(appContent.includes('<AIHallucinationRulesView'));
   });
 
   test('15. src/lib facade re-exports aiHallucinationRulesService cleanly', () => {

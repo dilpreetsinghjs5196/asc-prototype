@@ -216,6 +216,6 @@ describe('Phase F1: Import Validation Pipeline & Exception Workqueue', () => {
 
     assert.ok(appJsx.includes('ImportValidationView'), 'App.jsx must import ImportValidationView');
     assert.ok(appJsx.includes("activeTab === 'import_validation'"), 'App.jsx must route import_validation tab');
-    assert.ok(appJsx.includes('<ImportValidationView activeFacility={activeFacility} />'), 'App.jsx must render ImportValidationView');
+    assert.ok(appJsx.includes('<ImportValidationView'), 'App.jsx must render ImportValidationView');
   });
 });

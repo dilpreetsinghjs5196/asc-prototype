@@ -266,7 +266,7 @@ describe('Phase 91 — Unbilled Case Detection Engine Test Suite', () => {
 
       assert.ok(appCode.includes("import UnbilledCaseDetectionView from './components/UnbilledCaseDetectionView'"));
       assert.ok(appCode.includes("activeTab === 'unbilled_cases'"));
-      assert.ok(appCode.includes('<UnbilledCaseDetectionView />'));
+      assert.ok(appCode.includes('<UnbilledCaseDetectionView'));
     });
 
     test('should verify 91_UNBILLED_CASE_DETECTION.md specification exists and has all required sections', () => {

@@ -26,10 +26,22 @@ import unbilledCaseService, {
   getHoldReasonBreakdown
 } from '../lib/unbilledCaseService';
 import './UnbilledCaseDetectionView.css';
+import { buildLiveRcmViewPayloads } from '../services/liveCaseLogAnalyticsService';
 
-export default function UnbilledCaseDetectionView() {
+export default function UnbilledCaseDetectionView({
+  surgeries = null,
+  patients = [],
+  cptCodes = [],
+  payerContracts = [],
+  staffList = []
+}) {
+  const isLiveMode = Array.isArray(surgeries);
+  const livePayloads = useMemo(() => (
+    isLiveMode ? buildLiveRcmViewPayloads(surgeries, patients, cptCodes, payerContracts, staffList) : null
+  ), [isLiveMode, surgeries, patients, cptCodes, payerContracts, staffList]);
   const [activeTab, setActiveTab] = useState('worklist'); // 'worklist' | 'aging' | 'diagnostics' | 'scorecard'
-  const [cases, setCases] = useState(() => unbilledCaseService.getCases());
+  const [localCases, setCases] = useState(() => (isLiveMode ? [] : unbilledCaseService.getCases()));
+  const cases = isLiveMode ? (livePayloads?.unbilledCases || []) : localCases;
 
   // Search & Filters
   const [searchTerm, setSearchTerm] = useState('');

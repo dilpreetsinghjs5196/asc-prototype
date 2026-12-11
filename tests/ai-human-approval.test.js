@@ -311,7 +311,7 @@ describe('Phase C6: AI Human Approval & Consequential Action Governance', () => 
 
     assert.ok(appContent.includes("import AIHumanApprovalView from './components/AIHumanApprovalView';"), 'App.jsx must import AIHumanApprovalView');
     assert.ok(appContent.includes("activeTab === 'ai_human_approval'"), 'App.jsx must handle ai_human_approval activeTab');
-    assert.ok(appContent.includes("<AIHumanApprovalView activeFacility={activeFacility} />"), 'App.jsx must render AIHumanApprovalView');
+    assert.ok(appContent.includes("<AIHumanApprovalView"), 'App.jsx must render AIHumanApprovalView');
     assert.ok(appContent.includes("'ai_human_approval'"), 'App.jsx must exclude ai_human_approval from generic date range filters');
   });
 

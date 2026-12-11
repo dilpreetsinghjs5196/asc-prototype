@@ -283,7 +283,7 @@ describe('Phase A8 — Duration Prediction Models (P50/P75/P80/P90) Test Suite',
       assert.ok(appJsx.includes("'duration_prediction'"));
 
       // View rendering
-      assert.ok(appJsx.includes('<DurationPredictionView />'));
+      assert.ok(appJsx.includes('<DurationPredictionView'));
     });
   });
 });

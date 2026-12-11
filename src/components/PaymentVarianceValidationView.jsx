@@ -26,11 +26,23 @@ import paymentVarianceValidationService, {
   calculateVarianceAmount,
   calculateVariancePercentage
 } from '../lib/paymentVarianceValidationService';
+import { buildLiveRcmViewPayloads } from '../services/liveCaseLogAnalyticsService';
 import './PaymentVarianceValidationView.css';
 
-export default function PaymentVarianceValidationView() {
+export default function PaymentVarianceValidationView({
+  surgeries = null,
+  patients = [],
+  cptCodes = [],
+  payerContracts = [],
+  staffList = []
+}) {
+  const isLiveMode = Array.isArray(surgeries);
+  const livePayloads = useMemo(() => (
+    isLiveMode ? buildLiveRcmViewPayloads(surgeries, patients, cptCodes, payerContracts, staffList) : null
+  ), [isLiveMode, surgeries, patients, cptCodes, payerContracts, staffList]);
   const [activeTab, setActiveTab] = useState('worklist'); // 'worklist' | 'claim_lines' | 'outcomes' | 'lineage'
-  const [variances, setVariances] = useState(() => paymentVarianceValidationService.getVariances());
+  const [localVariances, setVariances] = useState(() => (isLiveMode ? [] : paymentVarianceValidationService.getVariances()));
+  const variances = isLiveMode ? (livePayloads?.paymentVariances || []) : localVariances;
 
   // Search & Filters
   const [searchTerm, setSearchTerm] = useState('');

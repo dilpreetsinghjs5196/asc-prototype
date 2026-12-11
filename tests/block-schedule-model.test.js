@@ -295,7 +295,7 @@ describe('Phase A2 — Block Schedule Model & Allocation Architecture Test Suite
 
       assert.ok(app.includes("import BlockScheduleModelView from './components/BlockScheduleModelView'"));
       assert.ok(app.includes("activeTab === 'block_schedule'"));
-      assert.ok(app.includes("<BlockScheduleModelView />"));
+      assert.ok(app.includes("<BlockScheduleModelView"));
       assert.ok(app.includes("Block Schedule Master"));
     });
 

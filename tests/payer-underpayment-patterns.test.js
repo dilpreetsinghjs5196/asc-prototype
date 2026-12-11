@@ -435,7 +435,7 @@ describe('Phase 93C — Recurring Payer Underpayment Patterns Test Suite', () =>
 
       assert.ok(appContent.includes("import PayerUnderpaymentPatternsView from './components/PayerUnderpaymentPatternsView';"));
       assert.ok(appContent.includes("activeTab === 'payer_patterns'"));
-      assert.ok(appContent.includes('<PayerUnderpaymentPatternsView />'));
+      assert.ok(appContent.includes('<PayerUnderpaymentPatternsView'));
       assert.ok(appContent.includes('Payer Underpayment Patterns'));
     });
 

@@ -34,46 +34,79 @@ import {
 } from '../services/aiAnalystService';
 import './AIAnalystView.css';
 
-export default function AIAnalystView() {
+export default function AIAnalystView({
+  surgeries = null,
+  surgeonsList = [],
+  patients = [],
+  cptCodes = [],
+  payers = [],
+  payerContracts = [],
+  operatingRooms = [],
+  orBlockSchedule = [],
+  activeFacility = null
+}) {
+  const isLiveMode = Array.isArray(surgeries);
+  const liveContext = useMemo(() => (
+    isLiveMode
+      ? {
+          surgeries,
+          surgeons: surgeonsList,
+          patients,
+          cptCodes,
+          payers,
+          payerContracts,
+          operatingRooms,
+          orBlockSchedule,
+          activeFacility
+        }
+      : null
+  ), [isLiveMode, surgeries, surgeonsList, patients, cptCodes, payers, payerContracts, operatingRooms, orBlockSchedule, activeFacility]);
+
   const [activeTab, setActiveTab] = useState('workspace'); // 'workspace', 'tool_registry', 'audit_ledger'
   const [messages, setMessages] = useState([
     {
       id: 'msg-welcome',
       senderRole: 'ASSISTANT',
-      text: '### Welcome to the ASCANALYST AI Intelligence Gateway\n\nI am your **Clinical & Financial Operations Analyst**. All calculations are derived exclusively from verified, server-authoritative tools covering:\n- **Surgeon Intelligence & Financial Scorecards** (Phases B0/B1)\n- **Implant Variance & Preference Card Harmonization** (Phase B2)\n- **Payer Intelligence & Contract Performance** (Phases B3/B4)\n- **CPT Procedural Economics & Denial Velocity** (Phases B5/B6/B7)\n- **Cross-Vendor Construct Pricing Benchmarks** (Phase B8)\n\nSelect a suggested topic below or type your specific operational inquiry.',
+      text: isLiveMode
+        ? `### Welcome to the ASCANALYST AI Intelligence Gateway\n\nI am connected to **${surgeries.length.toLocaleString()} live filtered surgical cases** in ${activeFacility?.name || 'your facility'}. All calculations execute deterministically against live case logs, surgeon rosters, CPTs, payers, and OR block tables.`
+        : '### Welcome to the ASCANALYST AI Intelligence Gateway\n\nI am your **Clinical & Financial Operations Analyst**. All calculations are derived exclusively from verified, server-authoritative tools covering:\n- **Surgeon Intelligence & Financial Scorecards** (Phases B0/B1)\n- **Implant Variance & Preference Card Harmonization** (Phase B2)\n- **Payer Intelligence & Contract Performance** (Phases B3/B4)\n- **CPT Procedural Economics & Denial Velocity** (Phases B5/B6/B7)\n- **Cross-Vendor Construct Pricing Benchmarks** (Phase B8)\n\nSelect a suggested topic below or type your specific operational inquiry.',
       toolCalls: [],
       citations: [
-        { source: 'ASCANALYST Tool Gateway', metric: 'Status', value: '100% Tool-Gated' }
+        { source: isLiveMode ? 'Live Supabase Case Cohort' : 'ASCANALYST Tool Gateway', metric: 'Status', value: isLiveMode ? `${surgeries.length} Active Cases` : '100% Tool-Gated' }
       ],
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     }
   ]);
   const [inputQuery, setInputQuery] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
-  const [auditLogs, setAuditLogs] = useState([
-    {
-      id: 'log-seed-1',
-      toolName: 'getFacilityExecutiveKpis',
-      category: 'FINANCIAL',
-      userRole: 'facility_admin',
-      userId: 'usr_admin',
-      status: EXECUTION_STATUSES.SUCCESS,
-      durationMs: 14,
-      executionHash: generateExecutionHash('fac_1', 'usr_admin', 'getFacilityExecutiveKpis', {}, Date.now() - 3600000),
-      timestamp: new Date(Date.now() - 3600000).toLocaleTimeString()
-    },
-    {
-      id: 'log-seed-2',
-      toolName: 'getCptDenialAndPaymentMetrics',
-      category: 'RCM',
-      userRole: 'biller',
-      userId: 'usr_biller',
-      status: EXECUTION_STATUSES.SUCCESS,
-      durationMs: 18,
-      executionHash: generateExecutionHash('fac_1', 'usr_biller', 'getCptDenialAndPaymentMetrics', {}, Date.now() - 1800000),
-      timestamp: new Date(Date.now() - 1800000).toLocaleTimeString()
-    }
-  ]);
+  const [auditLogs, setAuditLogs] = useState(() => (
+    isLiveMode
+      ? []
+      : [
+          {
+            id: 'log-seed-1',
+            toolName: 'getFacilityExecutiveKpis',
+            category: 'FINANCIAL',
+            userRole: 'facility_admin',
+            userId: 'usr_admin',
+            status: EXECUTION_STATUSES.SUCCESS,
+            durationMs: 14,
+            executionHash: generateExecutionHash('fac_1', 'usr_admin', 'getFacilityExecutiveKpis', {}, Date.now() - 3600000),
+            timestamp: new Date(Date.now() - 3600000).toLocaleTimeString()
+          },
+          {
+            id: 'log-seed-2',
+            toolName: 'getCptDenialAndPaymentMetrics',
+            category: 'RCM',
+            userRole: 'biller',
+            userId: 'usr_biller',
+            status: EXECUTION_STATUSES.SUCCESS,
+            durationMs: 18,
+            executionHash: generateExecutionHash('fac_1', 'usr_biller', 'getCptDenialAndPaymentMetrics', {}, Date.now() - 1800000),
+            timestamp: new Date(Date.now() - 1800000).toLocaleTimeString()
+          }
+        ]
+  ));
   const [toastMessage, setToastMessage] = useState(null);
   const [selectedToolForInspect, setSelectedToolForInspect] = useState(null);
   const [toolTestResult, setToolTestResult] = useState(null);
@@ -116,9 +149,10 @@ export default function AIAnalystView() {
 
     setTimeout(() => {
       const sessionContext = {
-        facilityId: 'fac_naples_01',
+        facilityId: activeFacility?.id || 'fac_naples_01',
         userId: 'usr_director',
-        role: 'facility_admin'
+        role: 'facility_admin',
+        ...(liveContext ? { liveContext } : {})
       };
 
       const result = processAnalystQuery(query, messages, sessionContext);
@@ -183,9 +217,10 @@ export default function AIAnalystView() {
 
   const handleTestTool = (toolName) => {
     const sessionContext = {
-      facilityId: 'fac_naples_01',
+      facilityId: activeFacility?.id || 'fac_naples_01',
       userId: 'usr_tester',
-      role: 'facility_admin'
+      role: 'facility_admin',
+      ...(liveContext ? { liveContext } : {})
     };
     const exec = executeToolCall(toolName, {}, sessionContext);
     setToolTestResult({

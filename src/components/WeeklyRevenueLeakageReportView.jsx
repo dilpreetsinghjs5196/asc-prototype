@@ -31,9 +31,26 @@ import {
   dispatchWeeklyLeakageDigest,
   normalizeFacilityId
 } from '../services/weeklyLeakageReportService';
+import { buildLiveReportViewPayloads } from '../services/liveCaseLogAnalyticsService';
+import { loadFacilityOpexConfig } from '../utils/facilityOpexConfig';
 import './WeeklyRevenueLeakageReportView.css';
 
-export default function WeeklyRevenueLeakageReportView({ activeFacility }) {
+export default function WeeklyRevenueLeakageReportView({
+  activeFacility,
+  surgeries = null,
+  surgeonsList = [],
+  operatingRooms = [],
+  orBlockSchedule = [],
+  payers: dbPayers = [],
+  cptCodes = [],
+  staffList = []
+}) {
+  const isLiveMode = Array.isArray(surgeries);
+  const liveReports = useMemo(() => (
+    isLiveMode
+      ? buildLiveReportViewPayloads(surgeries, surgeonsList, operatingRooms, orBlockSchedule, dbPayers, cptCodes, staffList, loadFacilityOpexConfig(), activeFacility)
+      : null
+  ), [isLiveMode, surgeries, surgeonsList, operatingRooms, orBlockSchedule, dbPayers, cptCodes, staffList, activeFacility]);
   const facilityId = useMemo(() => normalizeFacilityId(activeFacility), [activeFacility]);
   const facilityName = typeof activeFacility === 'object' && activeFacility?.name ? activeFacility.name : 'Naples Surgery Center';
 
@@ -79,13 +96,21 @@ export default function WeeklyRevenueLeakageReportView({ activeFacility }) {
         ]);
         if (!isMounted) return;
         setConfig(cfg);
-        setTelemetry(tel);
-        setEditions(eds);
-        setOpportunities(opps);
-        setCategories(cats);
-        setPayers(pays);
         setActions(acts);
         setDispatchLogs(dsp);
+        if (isLiveMode && liveReports) {
+          setTelemetry(liveReports.weekly.telemetry);
+          setEditions([liveReports.weekly.edition]);
+          setOpportunities(liveReports.weekly.opportunities);
+          setCategories([]);
+          setPayers([]);
+        } else {
+          setTelemetry(tel);
+          setEditions(eds);
+          setOpportunities(opps);
+          setCategories(cats);
+          setPayers(pays);
+        }
         setDraftConfig({
           materiality_threshold_usd: cfg.materiality_threshold_usd,
           include_unbilled_cases: cfg.include_unbilled_cases,
@@ -100,7 +125,7 @@ export default function WeeklyRevenueLeakageReportView({ activeFacility }) {
     }
     loadData();
     return () => { isMounted = false; };
-  }, [facilityId, refreshKey]);
+  }, [facilityId, refreshKey, isLiveMode, liveReports]);
 
   const activeEdition = editions[0] || null;
 

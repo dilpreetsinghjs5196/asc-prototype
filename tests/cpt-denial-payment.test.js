@@ -210,5 +210,5 @@ test('App.jsx correctly imports and registers CptDenialPaymentView', () => {
   assert.ok(appContent.includes("import CptDenialPaymentView from './components/CptDenialPaymentView'"), 'App imports CptDenialPaymentView');
   assert.ok(appContent.includes("activeTab === 'cpt_denial_payment'"), 'App routes cpt_denial_payment');
   assert.ok(appContent.includes('Denial & Payment Performance'), 'Sidebar item labeled correctly');
-  assert.ok(appContent.includes('<CptDenialPaymentView />'), 'Component mounted in main tab body');
+  assert.ok(appContent.includes('<CptDenialPaymentView'), 'Component mounted in main tab body');
 });

@@ -439,7 +439,7 @@ describe('Phase C3 — AI Tool Definitions & What-If Simulation Engines Suite', 
       );
       assert.ok(appJsx.includes("import AIToolDefinitionsView from './components/AIToolDefinitionsView';"));
       assert.ok(appJsx.includes("activeTab === 'ai_tool_definitions'"));
-      assert.ok(appJsx.includes("<AIToolDefinitionsView />"));
+      assert.ok(appJsx.includes("<AIToolDefinitionsView"));
       assert.ok(appJsx.includes("AI Tool Definitions, Schemas & Scenario Simulators"));
     });
   });

@@ -33,12 +33,22 @@ import {
   OR_CAPACITY_CONSTANTS,
   BASELINE_NAPLES_OPERATING_DATA
 } from '../services/scenarioModelingService';
+import { buildLiveManagementPnlAndCash } from '../services/liveCaseLogAnalyticsService.js';
+import { loadFacilityOpexConfig, FacilityBaselineInputsBar } from '../utils/facilityOpexConfig.js';
 import './ScenarioModelingView.css';
 
-export default function ScenarioModelingView({ activeFacility = 'fac-naples-01' }) {
+export default function ScenarioModelingView({
+  surgeries,
+  surgeons = [],
+  operatingRooms = [],
+  activeFacility = 'fac-naples-01'
+}) {
   const facilityId = typeof activeFacility === 'object' && activeFacility !== null
     ? (activeFacility.id || 'fac-naples-01')
     : (activeFacility || 'fac-naples-01');
+  const facilityName = activeFacility?.name || 'Naples Surgery Center';
+  const isLiveMode = Array.isArray(surgeries);
+  const [opexConfig, setOpexConfig] = useState(() => loadFacilityOpexConfig(facilityId));
 
   const [selectedScenarioCode, setSelectedScenarioCode] = useState('SCEN_BASE_2026');
   const [showDrawer, setShowDrawer] = useState(false);
@@ -55,18 +65,38 @@ export default function ScenarioModelingView({ activeFacility = 'fac-naples-01' 
     fixedOverheadDelta: 0
   });
 
+  const liveBundle = useMemo(() => {
+    if (!isLiveMode) return null;
+    return buildLiveManagementPnlAndCash(surgeries, surgeons, operatingRooms, opexConfig, activeFacility);
+  }, [isLiveMode, surgeries, surgeons, operatingRooms, opexConfig, activeFacility]);
+
+  const baseData = useMemo(() => {
+    if (isLiveMode && liveBundle?.scenarioBaseline) return liveBundle.scenarioBaseline;
+    return BASELINE_NAPLES_OPERATING_DATA;
+  }, [isLiveMode, liveBundle]);
+
+  const scenarioPresets = useMemo(() => getFacilityScenarios(facilityId), [facilityId]);
   const scenario = useMemo(() => {
     return getScenarioByIdOrCode(selectedScenarioCode, facilityId);
   }, [selectedScenarioCode, facilityId]);
 
   const telemetry = useMemo(() => {
-    if (isCustomMode) {
-      const proj = calculateScenarioProjections(BASELINE_NAPLES_OPERATING_DATA, customLevers);
+    if (isLiveMode || isCustomMode) {
+      const preset = !isCustomMode ? scenario : null;
+      const levers = isCustomMode ? customLevers : {
+        caseVolumeDeltaPercent: preset?.caseVolumeDeltaPercent || 0,
+        reimbursementRateDeltaPercent: preset?.reimbursementRateDeltaPercent || 0,
+        implantCostInflationPercent: preset?.implantCostInflationPercent || 0,
+        supplyCostInflationPercent: preset?.supplyCostInflationPercent || 0,
+        laborWageInflationPercent: preset?.laborWageInflationPercent || 0,
+        fixedOverheadDelta: preset?.fixedOverheadDelta || 0
+      };
+      const proj = calculateScenarioProjections(baseData, levers);
       return {
-        scenarioId: 'custom',
-        scenarioCode: 'SCEN_CUSTOM',
-        scenarioName: 'Interactive Custom Simulation',
-        scenarioType: SCENARIO_TYPES.WHAT_IF,
+        scenarioId: isCustomMode ? 'custom' : (preset?.id || 'live-base'),
+        scenarioCode: isCustomMode ? 'SCEN_CUSTOM' : (preset?.scenarioCode || 'SCEN_BASE_2026'),
+        scenarioName: isCustomMode ? 'Interactive Custom Simulation' : (preset?.scenarioName || 'Live Baseline'),
+        scenarioType: isCustomMode ? SCENARIO_TYPES.WHAT_IF : (preset?.scenarioType || SCENARIO_TYPES.BASELINE),
         status: SCENARIO_STATUSES.DRAFT,
         isActive: true,
         isApproved: false,
@@ -80,23 +110,39 @@ export default function ScenarioModelingView({ activeFacility = 'fac-naples-01' 
         projectedBreakEvenCases: proj.projectedBreakEvenCases,
         projectedMarginOfSafetyCases: proj.projectedMarginOfSafetyCases,
         orMinutesUtilized: proj.orMinutesUtilized,
-        orCapacityUtilizationPercent: proj.orCapacityUtilizationPercent,
+        orCapacityUtilizationPercent: baseData.availableOrMinutes > 0
+          ? Number(((proj.orMinutesUtilized / baseData.availableOrMinutes) * 100).toFixed(2))
+          : 0,
         frozenHash: null,
         approvedAt: null,
         deltaCases: proj.deltaCases,
         deltaNpr: proj.deltaNpr,
         deltaEbitda: proj.deltaEbitda,
-        deltaMarginPct: Number((proj.projectedEbitdaMarginPercent - BASELINE_NAPLES_OPERATING_DATA.ebitdaMarginPercent).toFixed(2)),
+        deltaMarginPct: Number((proj.projectedEbitdaMarginPercent - (baseData.ebitdaMarginPercent || 0)).toFixed(2)),
         deltaOrMinutes: proj.deltaOrMinutes,
-        availableOrMinutes: OR_CAPACITY_CONSTANTS.TOTAL_AVAILABLE_OR_MINUTES
+        availableOrMinutes: baseData.availableOrMinutes || OR_CAPACITY_CONSTANTS.TOTAL_AVAILABLE_OR_MINUTES
       };
     }
     return getScenarioTelemetry(facilityId, selectedScenarioCode);
-  }, [selectedScenarioCode, facilityId, isCustomMode, customLevers]);
+  }, [isLiveMode, baseData, scenario, selectedScenarioCode, facilityId, isCustomMode, customLevers]);
 
   const comparativeData = useMemo(() => {
-    return getScenarioComparativeMatrix(facilityId);
-  }, [facilityId]);
+    if (!isLiveMode) return getScenarioComparativeMatrix(facilityId);
+    return scenarioPresets.map(p => {
+      const proj = calculateScenarioProjections(baseData, p);
+      return {
+        ...p,
+        projectedCases: proj.projectedCases,
+        projectedNpr: proj.projectedNpr,
+        projectedEbitda: proj.projectedEbitda,
+        projectedEbitdaMarginPercent: proj.projectedEbitdaMarginPercent,
+        deltaEbitda: proj.deltaEbitda,
+        orCapacityUtilizationPercent: baseData.availableOrMinutes > 0
+          ? Number(((proj.orMinutesUtilized / baseData.availableOrMinutes) * 100).toFixed(1))
+          : 0
+      };
+    });
+  }, [isLiveMode, scenarioPresets, baseData, facilityId]);
 
   const handleSelectPreset = (code) => {
     setSelectedScenarioCode(code);
@@ -177,7 +223,7 @@ export default function ScenarioModelingView({ activeFacility = 'fac-naples-01' 
       <div className="scen-header-card">
         <div className="scen-header-left">
           <div className="scen-header-badges">
-            <span className="scen-badge-facility">Naples Surgery Center</span>
+            <span className="scen-badge-facility">{facilityName}</span>
             <span className="scen-badge-phase">Phase E5 - Module 14</span>
             <span className={`scen-badge-status ${telemetry.isApproved ? 'approved' : 'draft'}`}>
               <Lock size={12} /> {telemetry.status}
@@ -186,7 +232,7 @@ export default function ScenarioModelingView({ activeFacility = 'fac-naples-01' 
               {telemetry.scenarioType}
             </span>
             <span className="scen-badge-baseline">
-              Baseline: 2026-M10 (October Close)
+              Baseline: {liveBundle?.pnlPeriods?.[0]?.periodCode || 'Live Case Logs'}
             </span>
           </div>
           <h2 className="scen-header-title">Financial & Operational Scenario Modeling</h2>
@@ -212,6 +258,10 @@ export default function ScenarioModelingView({ activeFacility = 'fac-naples-01' 
           </button>
         </div>
       </div>
+
+      {isLiveMode && (
+        <FacilityBaselineInputsBar config={opexConfig} onUpdate={setOpexConfig} facilityId={facilityId} />
+      )}
 
       {/* Scenario Preset Selector Toolbar */}
       <div className="scen-toolbar-card">
@@ -343,9 +393,9 @@ export default function ScenarioModelingView({ activeFacility = 'fac-naples-01' 
           </div>
           <div className="scen-card-meta">
             <span className={`scen-meta-pill ${telemetry.orCapacityUtilizationPercent > 80 ? 'unfavorable' : 'neutral'}`}>
-              {telemetry.orMinutesUtilized.toLocaleString()} / 40,320 mins
+              {telemetry.orMinutesUtilized.toLocaleString()} / {(telemetry.availableOrMinutes || OR_CAPACITY_CONSTANTS.TOTAL_AVAILABLE_OR_MINUTES).toLocaleString()} mins
             </span>
-            <span className="scen-meta-sub">4 OR Suites @ 8 hrs/day</span>
+            <span className="scen-meta-sub">{Math.max(1, operatingRooms?.length || 1)} OR Suites @ {opexConfig.operatingDaysPerMonth || 21} days</span>
           </div>
         </div>
       </div>

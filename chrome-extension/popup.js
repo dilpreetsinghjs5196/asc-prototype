@@ -1,0 +1,141 @@
+/* global chrome */
+let lastPayload = null;
+
+const btnScan = document.getElementById('btn-scan');
+const btnPush = document.getElementById('btn-push');
+const btnDownload = document.getElementById('btn-download');
+const statusBox = document.getElementById('status-box');
+const summaryBox = document.getElementById('summary-box');
+const summaryCounts = document.getElementById('summary-counts');
+const summarySource = document.getElementById('summary-source');
+
+function showStatus(msg, tone = 'ok') {
+  statusBox.textContent = msg;
+  statusBox.className = `ext-status ${tone === 'warn' ? 'warn' : tone === 'err' ? 'err' : ''}`.trim();
+  statusBox.hidden = false;
+}
+
+function getSelectedScopes() {
+  return {
+    blocks: document.getElementById('chk-blocks').checked,
+    cases: document.getElementById('chk-cases').checked,
+    preferenceCards: document.getElementById('chk-prefs').checked,
+    billingAndClearance: document.getElementById('chk-billing').checked
+  };
+}
+
+btnScan.addEventListener('click', async () => {
+  try {
+    showStatus('Scanning active tab...');
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (!tab?.id) {
+      showStatus('No active browser tab found.', 'err');
+      return;
+    }
+
+    await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      files: ['extractors/sisCompleteExtractor.js']
+    });
+
+    const [{ result }] = await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      func: () => (typeof window.__ASC_SIS_EXTRACTOR__ === 'function'
+        ? window.__ASC_SIS_EXTRACTOR__(document, window.location.href)
+        : null)
+    });
+
+    if (!result) {
+      showStatus('Unable to read DOM from this page.', 'err');
+      return;
+    }
+
+    if (result.isLikelyLoginScreen) {
+      showStatus('SIS login screen detected. Please sign in to SIS Complete first, navigate to your schedule or report view, and click Scan again.', 'warn');
+      return;
+    }
+
+    lastPayload = {
+      ...result,
+      requestedScopes: getSelectedScopes()
+    };
+
+    const buildStatNode = (value, label) => {
+      const stat = document.createElement('div');
+      stat.className = 'ext-stat';
+      const valNode = document.createElement('div');
+      valNode.className = 'ext-stat-val';
+      valNode.textContent = String(value ?? 0);
+      const lblNode = document.createElement('div');
+      lblNode.className = 'ext-stat-lbl';
+      lblNode.textContent = label;
+      stat.append(valNode, lblNode);
+      return stat;
+    };
+
+    summaryCounts.replaceChildren(
+      buildStatNode(result.rawTablesCount, 'Tables / Grids Found'),
+      buildStatNode(result.totalRowsDetected, 'Total Rows Captured')
+    );
+    summarySource.textContent = `Source: ${result.pageTitle || result.sourceUrl}`;
+    summaryBox.hidden = false;
+
+    const enableActions = result.totalRowsDetected > 0;
+    btnPush.disabled = !enableActions;
+    btnDownload.disabled = !enableActions;
+
+    if (enableActions) {
+      showStatus(`Captured ${result.totalRowsDetected} row(s) across ${result.rawTablesCount} table(s)/grid(s). Ready to stage in ASC Analyst.`);
+    } else {
+      showStatus('No tables or schedule grids detected on this visible view. Open your OR Block Schedule, Case Schedule, Preference Card, or Billing view in SIS Complete and re-scan.', 'warn');
+    }
+  } catch (err) {
+    showStatus(`Scan failed: ${err?.message || 'Restricted browser page (chrome:// or extension store cannot be scanned).'}`, 'err');
+  }
+});
+
+btnPush.addEventListener('click', async () => {
+  if (!lastPayload) return;
+  try {
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(lastPayload));
+    } catch {
+      // Clipboard fallback optional
+    }
+
+    const tabs = await chrome.tabs.query({
+      url: [
+        'http://localhost/*',
+        'http://127.0.0.1/*',
+        'https://asc-management.japnaazsoftware.com/*',
+        'https://*.vercel.app/*'
+      ]
+    });
+
+    if (tabs.length === 0) {
+      showStatus('Snapshot copied to clipboard! Open ASC Analyst → SIS Integration → Chrome Extractor & Staging and click "Paste Clipboard".', 'warn');
+      return;
+    }
+
+    const targetTab = tabs[0];
+    await chrome.tabs.sendMessage(targetTab.id, {
+      type: 'SIS_PUSH_TO_ASC',
+      payload: lastPayload
+    });
+    await chrome.tabs.update(targetTab.id, { active: true });
+    showStatus('Delivered to your open ASC Analyst tab! Review diffs before saving.');
+  } catch (err) {
+    showStatus(`Copied to clipboard instead (${err?.message || 'ASC bridge idle'}). Use "Paste Clipboard" inside SIS Integration.`, 'warn');
+  }
+});
+
+btnDownload.addEventListener('click', () => {
+  if (!lastPayload) return;
+  const blob = new Blob([JSON.stringify(lastPayload, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `sis-complete-snapshot-${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+});

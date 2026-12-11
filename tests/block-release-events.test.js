@@ -226,7 +226,7 @@ describe('Phase A3 — Block Release Events & Open-Pool Reallocation Engine Test
 
       assert.ok(app.includes("import BlockReleaseEventsView from './components/BlockReleaseEventsView'"));
       assert.ok(app.includes("activeTab === 'block_releases'"));
-      assert.ok(app.includes("<BlockReleaseEventsView />"));
+      assert.ok(app.includes("<BlockReleaseEventsView"));
       assert.ok(app.includes("Block Releases & Open Pool"));
       assert.ok(app.includes("Operating Room Block Release & Open Pool Engine"));
     });

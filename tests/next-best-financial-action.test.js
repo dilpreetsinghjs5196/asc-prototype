@@ -254,7 +254,7 @@ describe('Phase D0: Next Best Financial Action Engine', () => {
 
     assert.ok(appContent.includes("import NextBestFinancialActionView from './components/NextBestFinancialActionView';"), 'App.jsx must import NextBestFinancialActionView');
     assert.ok(appContent.includes("activeTab === 'next_best_financial_action'"), 'App.jsx must handle next_best_financial_action activeTab');
-    assert.ok(appContent.includes("<NextBestFinancialActionView activeFacility={activeFacility} />"), 'App.jsx must render NextBestFinancialActionView');
+    assert.ok(appContent.includes("<NextBestFinancialActionView"), 'App.jsx must render NextBestFinancialActionView');
     assert.ok(appContent.includes("'next_best_financial_action'"), 'App.jsx must exclude next_best_financial_action from generic date filters');
   });
 

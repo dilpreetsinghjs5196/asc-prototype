@@ -27,9 +27,10 @@ import {
   TRUST_TIER_CONFIG,
   SCORING_DIMENSIONS
 } from '../lib/financialCompletenessService.js';
+import { buildLiveCaseLedgerAndMargins } from '../services/liveCaseLogAnalyticsService.js';
 import './FinancialCompletenessView.css';
 
-export default function FinancialCompletenessView() {
+export default function FinancialCompletenessView({ surgeries, cptCodes = [], activeFacility = null }) {
   const [activeTab, setActiveTab] = useState('case_matrix'); // case_matrix, payer_summary, surgeon_rankings, remediation_hub
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedSpecialty, setSelectedSpecialty] = useState('ALL');
@@ -37,10 +38,13 @@ export default function FinancialCompletenessView() {
   const [selectedTier, setSelectedTier] = useState('ALL');
   const [inspectedCase, setInspectedCase] = useState(null);
 
-  // Load baseline cases
+  const isLiveMode = Array.isArray(surgeries);
   const allCases = useMemo(() => {
+    if (isLiveMode) {
+      return buildLiveCaseLedgerAndMargins(surgeries, {}, activeFacility, cptCodes).completenessReport?.caseInputs || [];
+    }
     return financialCompletenessService.getBaselineSampleCases();
-  }, []);
+  }, [isLiveMode, surgeries, activeFacility, cptCodes]);
 
   // Filter cases
   const filteredCases = useMemo(() => {

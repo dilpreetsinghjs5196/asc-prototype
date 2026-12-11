@@ -220,5 +220,5 @@ test('App.jsx correctly imports and registers VendorCostComparisonView', () => {
   assert.ok(appContent.includes("import VendorCostComparisonView from './components/VendorCostComparisonView'"), 'App imports VendorCostComparisonView');
   assert.ok(appContent.includes("activeTab === 'vendor_cost_comparison'"), 'App routes vendor_cost_comparison');
   assert.ok(appContent.includes('Vendor Cost Comparison'), 'Sidebar item labeled correctly');
-  assert.ok(appContent.includes('<VendorCostComparisonView />'), 'Component mounted in main tab body');
+  assert.ok(appContent.includes('<VendorCostComparisonView'), 'Component mounted in main tab body');
 });

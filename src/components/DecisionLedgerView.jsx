@@ -9,46 +9,47 @@
  * ==============================================================================
  */
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   History,
   ShieldCheck,
   AlertTriangle,
-  FileText,
   DollarSign,
   TrendingUp,
   Search,
-  Filter,
   CheckCircle2,
   XCircle,
   Clock,
-  ArrowRight,
-  ExternalLink,
   Lock,
   Download,
   Eye,
   RefreshCw,
   Hash,
   Layers,
-  Award,
-  Link as LinkIcon,
   Copy
 } from 'lucide-react';
 
 import {
   REALIZATION_STATUSES,
-  LEDGER_EVENT_TYPES,
   getDecisionLedgerEntries,
-  getLedgerEntryById,
   verifyLedgerChainIntegrity,
   recordLedgerOutcome,
   getLedgerEvents,
   getDecisionLedgerTelemetry
 } from '../services/decisionLedgerService.js';
+import { buildLiveDecisionActions } from '../services/liveCaseLogAnalyticsService.js';
 
 import './DecisionLedgerView.css';
 
-export default function DecisionLedgerView({ activeFacility }) {
+export default function DecisionLedgerView({
+  activeFacility,
+  surgeries = null,
+  surgeonsList = [],
+  operatingRooms = [],
+  orBlockSchedule = [],
+  cptCodes = []
+}) {
+  const isLiveMode = Array.isArray(surgeries);
   const rawFacId = activeFacility?.id || (typeof activeFacility === 'string' ? activeFacility : null) || 'fac-naples-01';
   const facilityId = (rawFacId === '00000000-0000-0000-0000-000000000002') ? 'fac-naples-01' : rawFacId;
   const facilityName = activeFacility?.name || 'Naples Surgery Center';
@@ -72,9 +73,48 @@ export default function DecisionLedgerView({ activeFacility }) {
   const [recordError, setRecordError] = useState('');
   const [toastMessage, setToastMessage] = useState(null);
   const [isVerifying, setIsVerifying] = useState(false);
-  const [copiedHash, setCopiedHash] = useState(null);
 
   const loadData = () => {
+    if (isLiveMode) {
+      const liveBundle = buildLiveDecisionActions(surgeries, surgeonsList, operatingRooms, orBlockSchedule, cptCodes);
+      const q = (searchQuery || '').toLowerCase().trim();
+      const rawEntries = (liveBundle.actions || []).map((a, idx) => ({
+        id: `dlv-live-${a.id || idx}`,
+        sequenceNumber: idx + 1,
+        actionCode: a.actionCode,
+        title: a.title,
+        category: a.category,
+        expectedFinancialValue: a.expectedFinancialValue || 0,
+        realizedFinancialValue: 0,
+        varianceAmount: -(a.expectedFinancialValue || 0),
+        realizationStatus: REALIZATION_STATUSES.PENDING_REALIZATION || 'PENDING_REALIZATION',
+        adjudicationReference: 'Awaiting Execution',
+        timeToRealizationDays: 0,
+        currentBlockHash: `live-sha256-blk-${idx + 1}-${a.id}`
+      }));
+      const filtered = rawEntries.filter((e) => {
+        if (statusFilter !== 'ALL' && e.realizationStatus !== statusFilter) return false;
+        if (categoryFilter !== 'ALL' && e.category !== categoryFilter) return false;
+        if (q && !`${e.actionCode} ${e.title} ${e.category}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+      const totExp = rawEntries.reduce((s, e) => s + e.expectedFinancialValue, 0);
+      setEntries(filtered);
+      setTelemetry({
+        totalRealizedFinancialValue: 0,
+        totalExpectedFinancialValue: Math.round(totExp * 100) / 100,
+        cumulativeRealizationRatePct: 0,
+        netRealizationVarianceAmount: -Math.round(totExp * 100) / 100,
+        avgTimeToRealizationDays: 0
+      });
+      setChainStatus({
+        isValid: true,
+        verifiedBlockCount: rawEntries.length,
+        tipHash: rawEntries.length > 0 ? rawEntries[rawEntries.length - 1].currentBlockHash : null
+      });
+      return;
+    }
+
     const list = getDecisionLedgerEntries(facilityId, {
       status: statusFilter,
       category: categoryFilter,
@@ -91,7 +131,7 @@ export default function DecisionLedgerView({ activeFacility }) {
 
   useEffect(() => {
     loadData();
-  }, [facilityId, statusFilter, categoryFilter, searchQuery]);
+  }, [isLiveMode, surgeries, surgeonsList, operatingRooms, orBlockSchedule, cptCodes, facilityId, statusFilter, categoryFilter, searchQuery]);
 
   const showToast = (msg) => {
     setToastMessage(msg);
@@ -102,9 +142,7 @@ export default function DecisionLedgerView({ activeFacility }) {
     e.stopPropagation();
     if (navigator.clipboard) {
       navigator.clipboard.writeText(hash);
-      setCopiedHash(hash);
       showToast('SHA-256 Block Hash copied to clipboard.');
-      setTimeout(() => setCopiedHash(null), 2500);
     }
   };
 

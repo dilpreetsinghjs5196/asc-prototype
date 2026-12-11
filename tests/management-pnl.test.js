@@ -264,7 +264,7 @@ describe('Phase E0: Management P&L & Reconciliation Boundaries Engine', () => {
       'App.jsx must set header title for management_pnl'
     );
     assert.ok(
-      appJsx.includes('<ManagementPnlView activeFacility={activeFacility} />'),
+      appJsx.includes('<ManagementPnlView'),
       'App.jsx must render ManagementPnlView'
     );
   });

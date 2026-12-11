@@ -37,9 +37,20 @@ import recoveryEvidenceService, {
   OUTCOME_TYPES,
   calculateRecoveryProgress
 } from '../lib/recoveryEvidenceService';
+import { buildLiveRcmViewPayloads } from '../services/liveCaseLogAnalyticsService';
 import './RecoveryEvidenceTimelineView.css';
 
-export default function RecoveryEvidenceTimelineView() {
+export default function RecoveryEvidenceTimelineView({
+  surgeries = null,
+  patients = [],
+  cptCodes = [],
+  payerContracts = [],
+  staffList = []
+}) {
+  const isLiveMode = Array.isArray(surgeries);
+  const livePayloads = useMemo(() => (
+    isLiveMode ? buildLiveRcmViewPayloads(surgeries, patients, cptCodes, payerContracts, staffList) : null
+  ), [isLiveMode, surgeries, patients, cptCodes, payerContracts, staffList]);
   const [cases, setCases] = useState([]);
   const [selectedCaseId, setSelectedCaseId] = useState(null);
   const [activeTab, setActiveTab] = useState('worklist'); // 'worklist' | 'timeline' | 'evidence' | 'responses'
@@ -81,6 +92,14 @@ export default function RecoveryEvidenceTimelineView() {
 
   // Load cases from service
   const refreshData = () => {
+    if (isLiveMode) {
+      const data = livePayloads?.recoveryTimelineCases || [];
+      setCases(data);
+      if (data.length > 0 && (!selectedCaseId || !data.some((d) => d.id === selectedCaseId))) {
+        setSelectedCaseId(data[0].id);
+      }
+      return;
+    }
     const data = recoveryEvidenceService.getAll();
     setCases(data);
     if (!selectedCaseId && data.length > 0) {
@@ -90,11 +109,23 @@ export default function RecoveryEvidenceTimelineView() {
 
   useEffect(() => {
     refreshData();
-  }, []);
+  }, [isLiveMode, livePayloads]);
 
   const metrics = useMemo(() => {
+    if (isLiveMode) {
+      const totalVal = Math.round(cases.reduce((s, c) => s + (c.disputed_amount || 0), 0) * 100) / 100;
+      return {
+        totalCases: cases.length,
+        activeCases: cases.length,
+        totalValidated: totalVal,
+        approvedInFlight: 0,
+        totalRecovered: 0,
+        realizationRate: 0,
+        avgResolutionDays: 0
+      };
+    }
     return recoveryEvidenceService.getMetrics();
-  }, [cases]);
+  }, [isLiveMode, cases]);
 
   const selectedCase = useMemo(() => {
     return cases.find(c => c.id === selectedCaseId) || cases[0] || null;

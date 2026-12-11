@@ -350,7 +350,7 @@ describe('Phase 93A — Payment Variance Validation Engine Test Suite', () => {
       assert.ok(appCode.includes("{activeTab === 'variance_validation' && 'Payment Variance Validation & Contract Lineage'}"));
 
       // Render block
-      assert.ok(appCode.includes("<PaymentVarianceValidationView />"));
+      assert.ok(appCode.includes("<PaymentVarianceValidationView"));
     });
 
     test('should verify Phase 93A master markdown specification exists and has required sections', () => {

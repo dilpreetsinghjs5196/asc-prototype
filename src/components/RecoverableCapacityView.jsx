@@ -39,7 +39,7 @@ import {
 import { db } from '../lib/supabase';
 import './RecoverableCapacityView.css';
 
-export default function RecoverableCapacityView() {
+export default function RecoverableCapacityView({ surgeries: propSurgeries, activeFacility }) {
   const [activeTab, setActiveTab] = useState('slots'); // 'slots', 'decomposition', 'thresholds'
   const [slots, setSlots] = useState([]);
   const [thresholds, setThresholds] = useState([]);
@@ -48,51 +48,181 @@ export default function RecoverableCapacityView() {
   const loadData = useCallback(async () => {
     try {
       const session = db.getSession();
-      const facilityId = session?.facility_id || null;
-      const [roomsRes, surgeriesRes] = await Promise.all([
+      const facilityId = activeFacility?.id || db.getActiveFacility()?.id || session?.facility_id || null;
+      const [roomsRes, fetchedSurgeries] = await Promise.all([
         db.getOperatingRooms(facilityId).catch(() => []),
-        db.getSurgeries(facilityId).catch(() => [])
+        Array.isArray(propSurgeries) ? Promise.resolve(propSurgeries) : db.getSurgeries(facilityId).catch(() => [])
       ]);
 
-      const activeSurgeries = (surgeriesRes || []).filter(s => {
+      const activeSurgeries = (fetchedSurgeries || []).filter(s => {
         const st = String(s.status || '').toLowerCase();
         return st !== 'cancelled' && st !== 'canceled';
       });
 
+      const normRoom = (val) => String(val || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+      const roomDigits = (val) => {
+        const m = String(val || '').match(/\d+/);
+        return m ? m[0] : '';
+      };
+
+      const parseTimeToMinutes = (val) => {
+        if (!val) return null;
+        const str = String(val).trim();
+        if (str.includes('T') || str.includes('-')) {
+          const parsed = new Date(str);
+          if (!Number.isNaN(parsed.getTime())) {
+            return parsed.getHours() * 60 + parsed.getMinutes();
+          }
+        }
+        const match = str.match(/(\d{1,2}):(\d{2})/);
+        if (!match) return null;
+        const hrs = Number(match[1]);
+        const mins = Number(match[2]);
+        if (Number.isNaN(hrs) || Number.isNaN(mins)) return null;
+        return hrs * 60 + mins;
+      };
+
+      const formatMinutesToHHMM = (totalMins) => {
+        const clamped = Math.max(0, Math.min(1439, Math.round(totalMins)));
+        const hh = String(Math.floor(clamped / 60)).padStart(2, '0');
+        const mm = String(clamped % 60).padStart(2, '0');
+        return `${hh}:${mm}`;
+      };
+
+      const todayStr = new Date().toISOString().slice(0, 10);
+
       const builtSlots = (roomsRes || []).map((r, idx) => {
         const roomName = r.room_name || r.name || `OR ${r.room_number || idx + 1}`;
         const roomNum = r.room_number != null ? String(r.room_number) : roomName;
+        const rNorm = normRoom(roomName);
+        const rNumNorm = normRoom(roomNum);
+        const rDig = roomDigits(roomNum || roomName);
+
         const roomCases = activeSurgeries.filter(s => {
-          const sr = String(s.or_room || s.room_name || '').toLowerCase();
-          return sr === roomName.toLowerCase() || sr === roomNum.toLowerCase();
+          const rawRoom = s.or_room || s.or || s.room_name || '';
+          const srNorm = normRoom(rawRoom);
+          if (!srNorm) return false;
+          if (srNorm === rNorm || srNorm === rNumNorm) return true;
+          const sDig = roomDigits(rawRoom);
+          return Boolean(rDig && sDig && rDig === sDig);
         });
-        const uniqueDates = new Set(roomCases.map(c => c.date).filter(Boolean)).size || 1;
-        const totalInRoom = roomCases.reduce((sum, c) => sum + Number(c.duration || 90), 0);
-        const avgDailyUsed = Math.round(totalInRoom / uniqueDates);
-        const gapMinutes = Math.max(0, 480 - avgDailyUsed);
-        const leadHours = 72;
+
+        const roomCapacityMins = Number(r.staffed_minutes || r.daily_capacity_minutes || r.shift_minutes || 480);
+        const configuredStart = parseTimeToMinutes(r.start_time || r.shift_start);
+
+        const casesByDate = new Map();
+        roomCases.forEach(c => {
+          const dateKey = c.date ? String(c.date).trim().slice(0, 10) : todayStr;
+          if (!casesByDate.has(dateKey)) casesByDate.set(dateKey, []);
+          casesByDate.get(dateKey).push(c);
+        });
+
+        const uniqueDates = casesByDate.size;
+        let bestDate = todayStr;
+        let bestGapStart = configuredStart !== null ? configuredStart : 480;
+        let bestGapEnd = bestGapStart + roomCapacityMins;
+        let gapMinutes = roomCapacityMins;
+
+        if (uniqueDates > 0) {
+          let bestGap = { date: todayStr, start: bestGapStart, end: bestGapStart, minutes: 0 };
+
+          casesByDate.forEach((dayCases, dateKey) => {
+            const parsedStarts = dayCases
+              .map(c => parseTimeToMinutes(c.actual_start_time || c.start_time))
+              .filter(m => m !== null);
+            const earliestCase = parsedStarts.length > 0 ? Math.min(...parsedStarts) : null;
+            const dayStartMins = configuredStart !== null
+              ? configuredStart
+              : (earliestCase !== null && earliestCase < 480 ? Math.max(420, Math.min(450, earliestCase)) : 480);
+            const dayEndMins = dayStartMins + roomCapacityMins;
+
+            let seqCursor = dayStartMins;
+            const intervals = dayCases.map(c => {
+              const dur = Math.max(0, Number(c.actual_duration_minutes || c.duration_minutes || c.duration || 60));
+              const parsedStart = parseTimeToMinutes(c.actual_start_time || c.start_time);
+              const start = parsedStart !== null ? parsedStart : seqCursor;
+              const end = start + dur;
+              seqCursor = Math.max(seqCursor, end);
+              return [Math.max(dayStartMins, start), Math.min(dayEndMins, end)];
+            }).filter(([s, e]) => e > s).sort((a, b) => a[0] - b[0]);
+
+            const merged = [];
+            intervals.forEach(([s, e]) => {
+              if (merged.length === 0 || s > merged[merged.length - 1][1]) {
+                merged.push([s, e]);
+              } else {
+                merged[merged.length - 1][1] = Math.max(merged[merged.length - 1][1], e);
+              }
+            });
+
+            let cursor = dayStartMins;
+            let dayLargest = { start: dayStartMins, end: dayStartMins, minutes: 0 };
+            merged.forEach(([s, e]) => {
+              if (s > cursor && (s - cursor) > dayLargest.minutes) {
+                dayLargest = { start: cursor, end: s, minutes: s - cursor };
+              }
+              cursor = Math.max(cursor, e);
+            });
+            if (dayEndMins > cursor && (dayEndMins - cursor) > dayLargest.minutes) {
+              dayLargest = { start: cursor, end: dayEndMins, minutes: dayEndMins - cursor };
+            }
+
+            if (dayLargest.minutes > bestGap.minutes || (dayLargest.minutes === bestGap.minutes && dateKey > bestGap.date)) {
+              bestGap = { date: dateKey, ...dayLargest };
+            }
+          });
+
+          bestDate = bestGap.date;
+          bestGapStart = bestGap.start;
+          bestGapEnd = bestGap.end;
+          gapMinutes = bestGap.minutes;
+        }
+
+        const windowStart = formatMinutesToHHMM(bestGapStart);
+        const windowEnd = formatMinutesToHHMM(bestGapEnd);
+        const targetMs = new Date(`${bestDate}T08:00:00`).getTime();
+        const leadHours = Number.isFinite(targetMs)
+          ? Math.max(0, Math.round((targetMs - Date.now()) / 3600000))
+          : 0;
+
         const actionability = classifySlotActionability(gapMinutes, leadHours);
-        const val = calculateRecoverableValue(gapMinutes, DEFAULT_CONTRIBUTION_MARGIN_RATE, DEFAULT_DOWNSTAFFING_HOURLY_RATE);
+        const val = calculateRecoverableValue(
+          gapMinutes,
+          actionability.recommendedPathway,
+          DEFAULT_CONTRIBUTION_MARGIN_RATE,
+          DEFAULT_DOWNSTAFFING_HOURLY_RATE
+        );
+        const specCode = roomCases[0]?.specialty || 'GENERAL';
+        const roomOperatingId = r.id || roomNum;
 
         return {
           id: `rc-slot-${r.id || idx}`,
-          roomId: r.id || roomNum,
+          operatingRoomId: roomOperatingId,
+          roomId: roomOperatingId,
           roomName,
           roomNumber: roomNum,
-          specialtyCode: roomCases[0]?.specialty || 'GENERAL',
-          targetDate: new Date().toISOString().slice(0, 10),
-          windowStart: '12:00',
-          windowEnd: '15:00',
-          gapMinutes,
+          assignedSpecialtyCode: specCode,
+          specialtyCode: specCode,
+          slotDate: bestDate,
+          targetDate: bestDate,
+          startTime: windowStart,
+          endTime: windowEnd,
+          windowStart,
+          windowEnd,
           slotDurationMinutes: gapMinutes,
+          gapMinutes,
           leadTimeHours: leadHours,
           leadTimeDays: Number((leadHours / 24).toFixed(1)),
-          actionabilityTier: actionability,
-          recommendedPathway: gapMinutes >= 60 ? 'SURGICAL_BACKFILL' : 'NONE',
+          isActionable: actionability.isActionable,
+          actionabilityTier: actionability.actionabilityTier,
+          recoveryPathway: actionability.recommendedPathway,
+          recommendedPathway: actionability.recommendedPathway,
           recoveryStatus: 'IDENTIFIED',
-          potentialBackfillMargin: val.backfillMargin || 0,
-          potentialContributionMargin: val.backfillMargin || 0,
-          avoidedLaborCost: val.downstaffSavings || 0,
+          potentialContributionMargin: val.potentialContributionMargin || 0,
+          potentialBackfillMargin: val.potentialContributionMargin || 0,
+          avoidedLaborCost: val.avoidedLaborCost || 0,
+          netRecoverableValue: val.netRecoverableValue || 0,
+          actionNotes: `${roomCases.length} case(s) across ${uniqueDates} active day(s)`,
           notes: `${roomCases.length} case(s) across ${uniqueDates} active day(s)`
         };
       }).filter(s => s.gapMinutes > 0);
@@ -102,18 +232,21 @@ export default function RecoverableCapacityView() {
       const builtThresholds = specs.map((spec, idx) => ({
         id: `rc-thresh-${idx}`,
         specialtyCode: spec,
+        specialtyName: spec.replace(/_/g, ' '),
+        minViableCaseDurationMinutes: 60,
         minViableSlotMinutes: 60,
         minLeadTimeHours: 48,
         avgContributionMarginPerHour: DEFAULT_CONTRIBUTION_MARGIN_RATE,
         hourlyContributionMargin: DEFAULT_CONTRIBUTION_MARGIN_RATE,
         downstaffHourlyRate: DEFAULT_DOWNSTAFFING_HOURLY_RATE,
-        hourlyDownstaffingRate: DEFAULT_DOWNSTAFFING_HOURLY_RATE
+        hourlyDownstaffingRate: DEFAULT_DOWNSTAFFING_HOURLY_RATE,
+        clinicalRationale: 'Derived from active facility case logs and specialty turnaround benchmarks.'
       }));
       setThresholds(builtThresholds);
     } catch (err) {
       console.error('Failed to load recoverable capacity data:', err);
     }
-  }, []);
+  }, [activeFacility?.id, propSurgeries]);
 
   useEffect(() => {
     loadData();
@@ -422,10 +555,9 @@ export default function RecoverableCapacityView() {
                   onChange={(e) => setRoomFilter(e.target.value)}
                 >
                   <option value="ALL">All Suites</option>
-                  <option value="or-1">OR 1 - Orthopedic</option>
-                  <option value="or-2">OR 2 - Robotic &amp; MIS</option>
-                  <option value="or-3">OR 3 - Ophthalmology</option>
-                  <option value="or-4">OR 4 - Spine &amp; Pain</option>
+                  {Array.from(new Map(slots.map(s => [s.operatingRoomId, s.roomName])).entries()).map(([id, name]) => (
+                    <option key={id} value={id}>{name}</option>
+                  ))}
                 </select>
               </div>
 

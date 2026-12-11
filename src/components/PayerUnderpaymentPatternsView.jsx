@@ -36,9 +36,20 @@ import payerPatternService, {
   PATTERN_STATUSES,
   BATCH_STATUSES
 } from '../lib/payerPatternService';
+import { buildLiveRcmViewPayloads } from '../services/liveCaseLogAnalyticsService';
 import './PayerUnderpaymentPatternsView.css';
 
-export default function PayerUnderpaymentPatternsView() {
+export default function PayerUnderpaymentPatternsView({
+  surgeries = null,
+  patients = [],
+  cptCodes = [],
+  payerContracts = [],
+  staffList = []
+}) {
+  const isLiveMode = Array.isArray(surgeries);
+  const livePayloads = useMemo(() => (
+    isLiveMode ? buildLiveRcmViewPayloads(surgeries, patients, cptCodes, payerContracts, staffList) : null
+  ), [isLiveMode, surgeries, patients, cptCodes, payerContracts, staffList]);
   const [patterns, setPatterns] = useState([]);
   const [selectedPatternId, setSelectedPatternId] = useState(null);
   const [activeTab, setActiveTab] = useState('patterns'); // 'patterns' | 'claims' | 'batches' | 'analytics'
@@ -63,6 +74,14 @@ export default function PayerUnderpaymentPatternsView() {
 
   // Load data
   const refreshData = () => {
+    if (isLiveMode) {
+      const data = livePayloads?.payerPatterns || [];
+      setPatterns(data);
+      if (data.length > 0 && (!selectedPatternId || !data.some((d) => d.id === selectedPatternId))) {
+        setSelectedPatternId(data[0].id);
+      }
+      return;
+    }
     const data = payerPatternService.getAllPatterns();
     setPatterns(data);
     if (!selectedPatternId && data.length > 0) {
@@ -72,11 +91,24 @@ export default function PayerUnderpaymentPatternsView() {
 
   useEffect(() => {
     refreshData();
-  }, []);
+  }, [isLiveMode, livePayloads]);
 
   const metrics = useMemo(() => {
+    if (isLiveMode) {
+      const totalExp = Math.round(patterns.reduce((s, p) => s + (p.amount || 0), 0) * 100) / 100;
+      const top = [...patterns].sort((a, b) => (b.amount || 0) - (a.amount || 0))[0] || null;
+      return {
+        totalPatterns: patterns.length,
+        activePatterns: patterns.length,
+        totalAffectedClaims: patterns.reduce((s, p) => s + (p.claim_count || 0), 0),
+        totalValidatedClaims: patterns.reduce((s, p) => s + (p.claim_count || 0), 0),
+        totalValidatedRecoverable: totalExp,
+        batchPipeline: 0,
+        highestImpactPattern: top
+      };
+    }
     return payerPatternService.getMetrics();
-  }, [patterns]);
+  }, [isLiveMode, patterns]);
 
   const selectedPattern = useMemo(() => {
     return patterns.find(p => p.id === selectedPatternId) || patterns[0] || null;
@@ -85,8 +117,16 @@ export default function PayerUnderpaymentPatternsView() {
   // Statistical impact for selected pattern
   const selectedImpact = useMemo(() => {
     if (!selectedPattern) return null;
+    if (isLiveMode) {
+      return {
+        totalVariance: selectedPattern.amount || 0,
+        claimCount: selectedPattern.claim_count || 0,
+        avgPerClaim: selectedPattern.claim_count > 0 ? Math.round((selectedPattern.amount / selectedPattern.claim_count) * 100) / 100 : 0,
+        annualizedProjection: Math.round((selectedPattern.amount || 0) * 4 * 100) / 100
+      };
+    }
     return payerPatternService.calculate_pattern_financial_impact(selectedPattern.id);
-  }, [selectedPattern]);
+  }, [isLiveMode, selectedPattern]);
 
   // Filtered patterns
   const filteredPatterns = useMemo(() => {
