@@ -609,7 +609,7 @@ export default function CommandCenter({
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={surgeonPerf} layout="vertical" margin={{ top: 5, right: 15, left: 20, bottom: 5 }}>
                 <XAxis type="number" stroke="var(--text-muted)" fontSize={10} tickLine={false} />
-                <YAxis dataKey="name" type="category" stroke="var(--text-muted)" fontSize={11} fontWeight={500} width={135} tickLine={false} tickFormatter={(str) => str.length > 18 ? `${str.substring(0, 16)}...` : str} />
+                <YAxis dataKey="name" type="category" stroke="var(--text-muted)" fontSize={11} fontWeight={500} width={135} tickLine={false} tickFormatter={(str) => { const safe = String(str || ''); return safe.length > 18 ? `${safe.substring(0, 16)}...` : safe; }} />
                 <Tooltip contentStyle={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)', fontSize: '11px', color: 'var(--text-primary)', borderRadius: '8px', boxShadow: 'var(--shadow-card)' }} formatter={(value) => value >= 0 ? `$${Math.round(value).toLocaleString()}` : `-$${Math.abs(Math.round(value)).toLocaleString()}`} labelFormatter={(label) => label} />
                 <Bar
                   dataKey="netMargin"

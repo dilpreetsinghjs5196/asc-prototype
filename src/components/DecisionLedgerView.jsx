@@ -444,7 +444,7 @@ export default function DecisionLedgerView({
                           title="Click to copy full SHA-256 hash"
                         >
                           <Hash size={11} />
-                          <span>{item.currentBlockHash.substring(0, 8)}...</span>
+                          <span>{item.currentBlockHash ? `${String(item.currentBlockHash).substring(0, 8)}...` : '—'}</span>
                           <Copy size={10} />
                         </button>
                       </div>

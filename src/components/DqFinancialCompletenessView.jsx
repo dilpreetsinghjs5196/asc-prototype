@@ -437,7 +437,7 @@ export default function DqFinancialCompletenessView({
                     <td>
                       <span className="fcs-seal-badge" title={prd.sha256_sync_seal}>
                         <ShieldCheck size={13} />
-                        {prd.sha256_sync_seal.substring(0, 16)}...
+                        {prd.sha256_sync_seal ? `${String(prd.sha256_sync_seal).substring(0, 16)}...` : '—'}
                       </span>
                     </td>
                   </tr>
@@ -576,7 +576,7 @@ export default function DqFinancialCompletenessView({
                     <td>
                       <span className="fcs-seal-badge" title={rn.sha256_sync_seal}>
                         <ShieldCheck size={13} />
-                        {rn.sha256_sync_seal.substring(0, 16)}...
+                        {rn.sha256_sync_seal ? `${String(rn.sha256_sync_seal).substring(0, 16)}...` : '—'}
                       </span>
                     </td>
                   </tr>

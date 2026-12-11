@@ -1,7 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import {
   ClipboardList,
-  Activity,
   CheckCircle2,
   AlertTriangle,
   Search,
@@ -601,7 +600,7 @@ export default function ImportExceptionQueueView({
                     <td>
                       <span className="ieq-seal-badge" title={rpl.sha256_sync_seal}>
                         <ShieldCheck size={13} />
-                        {rpl.sha256_sync_seal.substring(0, 16)}...
+                        {rpl.sha256_sync_seal ? `${String(rpl.sha256_sync_seal).substring(0, 16)}...` : '—'}
                       </span>
                     </td>
                   </tr>

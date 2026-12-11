@@ -19,11 +19,7 @@ import {
   Building2,
   RefreshCw,
   Scale,
-  Layers,
-  ShieldCheck,
-  TrendingUp,
-  Clock,
-  ArrowRight
+  ShieldCheck
 } from 'lucide-react';
 import {
   getScoringProfiles,
@@ -574,7 +570,7 @@ export default function RecommendationPriorityModelView({
                         </td>
                         <td>
                           <code className="hash-code" title={log.calculationHash}>
-                            {log.calculationHash.substring(0, 16)}...
+                            {log.calculationHash ? `${String(log.calculationHash).substring(0, 16)}...` : '—'}
                           </code>
                         </td>
                         <td className="timestamp-cell">

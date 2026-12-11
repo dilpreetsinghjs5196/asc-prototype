@@ -1,4 +1,5 @@
 import { computeSisProvenanceSeal } from './sisIntegrationService.js';
+import { normalizePrepaymentMethod } from '../utils/patientPrepaymentUtils.js';
 
 const DAY_NAMES = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 
@@ -450,8 +451,17 @@ function normalizeCaseRecord(raw = {}, idx = 0) {
     claimStatus: normalizeClaimStatusValue(raw.claimStatus ?? raw.claim_status),
     insurancePaid: parseCurrencyNumber(raw.insurancePaid ?? raw.insurance_paid),
     insurancePending: parseCurrencyNumber(raw.insurancePending ?? raw.insurance_pending),
-    patientPaid: parseCurrencyNumber(raw.patientPaid ?? raw.patient_paid),
+    patientPaid: (() => {
+      const pp = parseCurrencyNumber(raw.patientPaid ?? raw.patient_paid);
+      const prepay = parseCurrencyNumber(raw.patientPrepayment ?? raw.patient_prepayment ?? raw.prepayment ?? raw.depositPaid ?? raw.patientDeposit ?? raw.preOpDeposit);
+      if (pp != null && prepay != null) return Math.max(pp, prepay);
+      return pp != null ? pp : prepay;
+    })(),
     patientBalance: parseCurrencyNumber(raw.patientBalance ?? raw.patient_balance),
+    patientPrepayment: parseCurrencyNumber(raw.patientPrepayment ?? raw.patient_prepayment ?? raw.prepayment ?? raw.depositPaid ?? raw.patientDeposit ?? raw.preOpDeposit),
+    prepaymentDate: normalizeDateISO(raw.prepaymentDate ?? raw.prepayment_date),
+    prepaymentMethod: normalizePrepaymentMethod(raw.prepaymentMethod ?? raw.prepayment_method),
+    prepaymentReference: norm(raw.prepaymentReference ?? raw.prepayment_reference) || null,
     remittanceDate: normalizeDateISO(raw.remittanceDate ?? raw.remittance_date),
     paidAt: normalizeTimestampOrDateISO(raw.paidAt ?? raw.paid_at),
     carcCodes: normalizeCarcCodes(raw.carcCodes ?? raw.carc_codes),
@@ -479,7 +489,11 @@ function normalizeBillingRecord(raw = {}, idx = 0) {
   const billedAmount = parseCurrencyNumber(raw.billedAmount ?? raw.billed_amount);
   const insurancePaid = parseCurrencyNumber(raw.insurancePaid ?? raw.insurance_paid);
   const insurancePending = parseCurrencyNumber(raw.insurancePending ?? raw.insurance_pending);
-  const patientPaid = parseCurrencyNumber(raw.patientPaid ?? raw.patient_paid);
+  const patientPrepayment = parseCurrencyNumber(raw.patientPrepayment ?? raw.patient_prepayment ?? raw.prepayment ?? raw.depositPaid ?? raw.patientDeposit ?? raw.preOpDeposit);
+  const rawPatientPaid = parseCurrencyNumber(raw.patientPaid ?? raw.patient_paid);
+  const patientPaid = rawPatientPaid != null && patientPrepayment != null
+    ? Math.max(rawPatientPaid, patientPrepayment)
+    : (rawPatientPaid != null ? rawPatientPaid : patientPrepayment);
   const patientBalance = parseCurrencyNumber(raw.patientBalance ?? raw.patient_balance);
   const claimStatus = normalizeClaimStatusValue(raw.claimStatus ?? raw.claim_status);
   const carcCodes = normalizeCarcCodes(raw.carcCodes ?? raw.carc_codes);
@@ -518,6 +532,10 @@ function normalizeBillingRecord(raw = {}, idx = 0) {
     insurancePending,
     patientPaid,
     patientBalance,
+    patientPrepayment,
+    prepaymentDate: normalizeDateISO(raw.prepaymentDate ?? raw.prepayment_date),
+    prepaymentMethod: normalizePrepaymentMethod(raw.prepaymentMethod ?? raw.prepayment_method),
+    prepaymentReference: norm(raw.prepaymentReference ?? raw.prepayment_reference) || null,
     remittanceDate: normalizeDateISO(raw.remittanceDate ?? raw.remittance_date),
     paidAt: normalizeTimestampOrDateISO(raw.paidAt ?? raw.paid_at),
     carcCodes,
@@ -595,6 +613,10 @@ function parseCaseTableRow(row, idx) {
       insurancePending: getFieldValue(row, ['insurance pending', 'ins pending', 'payer pending', 'insurance balance', 'ins bal', 'insurance due'], ['patient', 'pat ']),
       patientPaid: getFieldValue(row, ['patient paid', 'pat paid', 'copay paid', 'patient pmt']),
       patientBalance: getFieldValue(row, ['patient balance', 'pat balance', 'patient bal', 'pat bal', 'patient due', 'patient responsibility', 'balance due']),
+      patientPrepayment: getFieldValue(row, ['patient prepayment', 'prepayment', 'pre-op deposit', 'patient deposit', 'deposit paid', 'prepay amt', 'prepay']),
+      prepaymentDate: getFieldValue(row, ['prepayment date', 'prepay date', 'deposit date']),
+      prepaymentMethod: getFieldValue(row, ['prepayment method', 'prepay method', 'deposit method']),
+      prepaymentReference: getFieldValue(row, ['prepayment ref', 'prepay ref', 'deposit ref', 'receipt #']),
       remittanceDate: getFieldValue(row, ['remittance date', 'remit date', 'era date', 'eob date']),
       paidAt: getFieldValue(row, ['paid at', 'paid date', 'payment date']),
       carcCodes: getFieldValue(row, ['carc codes', 'carc code', 'carc', 'rarc']),
@@ -1353,6 +1375,10 @@ function buildCaseDiffComparable(c, resolved) {
   if (c.insurancePending != null) comparable.insurance_pending = c.insurancePending;
   if (c.patientPaid != null) comparable.patient_paid = c.patientPaid;
   if (c.patientBalance != null) comparable.patient_balance = c.patientBalance;
+  if (c.patientPrepayment != null) comparable.patient_prepayment = c.patientPrepayment;
+  if (c.prepaymentDate) comparable.prepayment_date = c.prepaymentDate;
+  if (c.prepaymentMethod) comparable.prepayment_method = c.prepaymentMethod;
+  if (c.prepaymentReference) comparable.prepayment_reference = c.prepaymentReference;
   if (c.remittanceDate) comparable.remittance_date = c.remittanceDate;
   if (c.paidAt) comparable.paid_at = c.paidAt;
   if (Array.isArray(c.carcCodes) && c.carcCodes.length > 0) comparable.carc_codes = c.carcCodes;
@@ -1456,7 +1482,8 @@ function computeCaseFieldDiffs(comparable, existing, resolved) {
     ['insurance_paid', existing.insurance_paid ?? 0],
     ['insurance_pending', existing.insurance_pending ?? 0],
     ['patient_paid', existing.patient_paid ?? 0],
-    ['patient_balance', existing.patient_balance ?? 0]
+    ['patient_balance', existing.patient_balance ?? 0],
+    ['patient_prepayment', existing.patient_prepayment ?? 0]
   ];
   for (const [field, existingVal] of currencyFields) {
     if (comparable[field] != null && Number(comparable[field]) !== Number(existingVal)) {
@@ -1484,6 +1511,15 @@ function computeCaseFieldDiffs(comparable, existing, resolved) {
   }
   if (comparable.statement_date && comparable.statement_date !== normalizeDateISO(existing.statement_date)) {
     push('statement_date', normalizeDateISO(existing.statement_date) || '—', comparable.statement_date);
+  }
+  if (comparable.prepayment_date && comparable.prepayment_date !== normalizeDateISO(existing.prepayment_date)) {
+    push('prepayment_date', normalizeDateISO(existing.prepayment_date) || '—', comparable.prepayment_date);
+  }
+  if (comparable.prepayment_method && upper(comparable.prepayment_method) !== upper(existing.prepayment_method)) {
+    push('prepayment_method', existing.prepayment_method || '—', comparable.prepayment_method);
+  }
+  if (comparable.prepayment_reference && lower(comparable.prepayment_reference) !== lower(existing.prepayment_reference)) {
+    push('prepayment_reference', existing.prepayment_reference || '—', comparable.prepayment_reference);
   }
   if (Array.isArray(comparable.carc_codes) && comparable.carc_codes.length > 0) {
     const existingCarcs = normalizeCarcCodes(existing.carc_codes);
@@ -1835,6 +1871,10 @@ export function computeSisStagingDiff(extractedPayload, existingData = {}) {
       if (normalizedBill.insurancePending != null) comparable.insurance_pending = normalizedBill.insurancePending;
       if (normalizedBill.patientPaid != null) comparable.patient_paid = normalizedBill.patientPaid;
       if (normalizedBill.patientBalance != null) comparable.patient_balance = normalizedBill.patientBalance;
+      if (normalizedBill.patientPrepayment != null) comparable.patient_prepayment = normalizedBill.patientPrepayment;
+      if (normalizedBill.prepaymentDate) comparable.prepayment_date = normalizedBill.prepaymentDate;
+      if (normalizedBill.prepaymentMethod) comparable.prepayment_method = normalizedBill.prepaymentMethod;
+      if (normalizedBill.prepaymentReference) comparable.prepayment_reference = normalizedBill.prepaymentReference;
       if (normalizedBill.remittanceDate) comparable.remittance_date = normalizedBill.remittanceDate;
       if (normalizedBill.paidAt) comparable.paid_at = normalizedBill.paidAt;
       if (normalizedBill.carcCodes.length > 0) comparable.carc_codes = normalizedBill.carcCodes;
@@ -1998,6 +2038,10 @@ function buildCaseInsertPayload(item, facilityId) {
   if (c.insurancePending != null) payload.insurance_pending = c.insurancePending;
   if (c.patientPaid != null) payload.patient_paid = c.patientPaid;
   if (c.patientBalance != null) payload.patient_balance = c.patientBalance;
+  if (c.patientPrepayment != null) payload.patient_prepayment = c.patientPrepayment;
+  if (c.prepaymentDate) payload.prepayment_date = c.prepaymentDate;
+  if (c.prepaymentMethod) payload.prepayment_method = c.prepaymentMethod;
+  if (c.prepaymentReference) payload.prepayment_reference = c.prepaymentReference;
   if (c.remittanceDate) payload.remittance_date = c.remittanceDate;
   if (c.paidAt) payload.paid_at = c.paidAt;
   if (Array.isArray(c.carcCodes) && c.carcCodes.length > 0) payload.carc_codes = c.carcCodes.join(', ');
@@ -2049,6 +2093,10 @@ function buildCaseSparseUpdatePayload(item) {
   if (c.insurancePending != null) patch.insurance_pending = c.insurancePending;
   if (c.patientPaid != null) patch.patient_paid = c.patientPaid;
   if (c.patientBalance != null) patch.patient_balance = c.patientBalance;
+  if (c.patientPrepayment != null) patch.patient_prepayment = c.patientPrepayment;
+  if (c.prepaymentDate) patch.prepayment_date = c.prepaymentDate;
+  if (c.prepaymentMethod) patch.prepayment_method = c.prepaymentMethod;
+  if (c.prepaymentReference) patch.prepayment_reference = c.prepaymentReference;
   if (c.remittanceDate) patch.remittance_date = c.remittanceDate;
   if (c.paidAt) patch.paid_at = c.paidAt;
   if (Array.isArray(c.carcCodes) && c.carcCodes.length > 0) patch.carc_codes = c.carcCodes.join(', ');
@@ -2067,6 +2115,10 @@ const BILLING_SYNC_PATCH_KEYS = [
   'insurance_pending',
   'patient_paid',
   'patient_balance',
+  'patient_prepayment',
+  'prepayment_date',
+  'prepayment_method',
+  'prepayment_reference',
   'remittance_date',
   'paid_at',
   'carc_codes',
@@ -2097,6 +2149,10 @@ function buildBillingSparseUpdatePayload(item) {
   if (b.insurancePending != null) patch.insurance_pending = b.insurancePending;
   if (b.patientPaid != null) patch.patient_paid = b.patientPaid;
   if (b.patientBalance != null) patch.patient_balance = b.patientBalance;
+  if (b.patientPrepayment != null) patch.patient_prepayment = b.patientPrepayment;
+  if (b.prepaymentDate) patch.prepayment_date = b.prepaymentDate;
+  if (b.prepaymentMethod) patch.prepayment_method = b.prepaymentMethod;
+  if (b.prepaymentReference) patch.prepayment_reference = b.prepaymentReference;
   if (b.remittanceDate) patch.remittance_date = b.remittanceDate;
   if (b.paidAt) patch.paid_at = b.paidAt;
   if (Array.isArray(b.carcCodes) && b.carcCodes.length > 0) patch.carc_codes = b.carcCodes.join(', ');

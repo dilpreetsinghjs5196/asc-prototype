@@ -448,7 +448,7 @@ export default function CaseCompletenessView({
                       <td>
                         <span className="ccs-seal-badge" title={s.sha256_sync_seal}>
                           <ShieldCheck size={13} />
-                          {s.sha256_sync_seal.substring(0, 16)}...
+                          {s.sha256_sync_seal ? `${String(s.sha256_sync_seal).substring(0, 16)}...` : '—'}
                         </span>
                       </td>
                     </tr>
@@ -605,7 +605,7 @@ export default function CaseCompletenessView({
                     <td>
                       <span className="ccs-seal-badge" title={rn.sha256_sync_seal}>
                         <ShieldCheck size={13} />
-                        {rn.sha256_sync_seal.substring(0, 16)}...
+                        {rn.sha256_sync_seal ? `${String(rn.sha256_sync_seal).substring(0, 16)}...` : '—'}
                       </span>
                     </td>
                   </tr>

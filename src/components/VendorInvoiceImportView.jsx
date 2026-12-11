@@ -506,7 +506,7 @@ export default function VendorInvoiceImportView({ activeFacility }) {
                       <td>
                         <span className="vinv-seal-badge" title={b.sha256_sync_seal}>
                           <ShieldCheck size={13} />
-                          {b.sha256_sync_seal.substring(0, 16)}...
+                          {b.sha256_sync_seal ? `${String(b.sha256_sync_seal).substring(0, 16)}...` : '—'}
                         </span>
                       </td>
                       <td onClick={e => e.stopPropagation()}>

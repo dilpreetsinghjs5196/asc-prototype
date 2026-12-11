@@ -365,7 +365,10 @@ export default function Edi835RemittanceView({
         const curInsPaid = Number(surg.insurance_paid ?? liveClm?.insurancePaidAmount ?? 0);
         const curInsPend = Number(surg.insurance_pending ?? liveClm?.insurancePendingBalance ?? 0);
         const curPtBal = Number(surg.patient_balance ?? liveClm?.totalPatientBalance ?? 0);
-        const curPtPaid = Number(surg.patient_paid ?? liveClm?.patientPaidAmount ?? 0);
+        const curPtPaid = Math.max(
+          Number(surg.patient_paid ?? liveClm?.patientPaidAmount ?? 0),
+          Number(surg.patient_prepayment ?? liveClm?.patientPrepaymentAmount ?? 0)
+        );
         const curWriteOff = Number(surg.write_off ?? 0);
 
         const cpPaid = Number(cp.totalClaimPaidAmount || 0);
@@ -374,7 +377,8 @@ export default function Edi835RemittanceView({
         const isDenied = String(cp.claimStatusCode) === '4' && cpPaid <= 0;
 
         const nextInsPaid = round2(curInsPaid + cpPaid);
-        const nextPtBal = cpPtResp > 0 ? round2(cpPtResp) : curPtBal;
+        // Credit already-collected patient prepayments/payments before setting remaining ERA patient responsibility
+        const nextPtBal = cpPtResp > 0 ? Math.max(0, round2(cpPtResp - curPtPaid)) : curPtBal;
         const nextInsPend = isDenied
           ? 0
           : Math.max(0, round2(curInsPend - cpPaid - cpCoAdj - (cpPtResp > 0 ? cpPtResp : 0)));

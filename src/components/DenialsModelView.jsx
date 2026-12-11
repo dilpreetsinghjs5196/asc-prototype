@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   AlertOctagon,
   AlertTriangle,
@@ -6,23 +6,15 @@ import {
   Clock,
   ArrowRight,
   Search,
-  Filter,
   Download,
-  PlusCircle,
-  RotateCcw,
   ShieldAlert,
-  HelpCircle,
-  ExternalLink,
-  ChevronRight,
   TrendingUp,
   X,
   UserCheck,
   FileText,
-  DollarSign,
-  Calendar,
   Send
 } from 'lucide-react';
-import denialsService, {
+import {
   DENIAL_CATEGORIES,
   DENIAL_STATUSES,
   ASSIGNED_TEAMS,
@@ -33,15 +25,37 @@ import denialsService, {
   calculateDenialKpis,
   getBaselineDenials
 } from '../lib/denialsService';
+import { buildLiveRcmViewPayloads } from '../services/liveCaseLogAnalyticsService';
+import { db } from '../lib/supabase';
 import './DenialsModelView.css';
 
-export default function DenialsModelView() {
+export default function DenialsModelView({
+  surgeries = null,
+  patients = [],
+  cptCodes = [],
+  payerContracts = [],
+  staffList = [],
+  activeFacility = null,
+  onBillingUpdated = null
+}) {
+  const isLiveMode = Array.isArray(surgeries);
+  const livePayloads = useMemo(() => (
+    isLiveMode ? buildLiveRcmViewPayloads(surgeries, patients, cptCodes, payerContracts, staffList) : null
+  ), [isLiveMode, surgeries, patients, cptCodes, payerContracts, staffList]);
   const [activeTab, setActiveTab] = useState('queue'); // 'queue' | 'deadlines' | 'teams' | 'analytics'
-  const [denials, setDenials] = useState(() => getBaselineDenials());
+  const [denials, setDenials] = useState(() => (
+    isLiveMode ? (livePayloads?.denialsQueue || []) : getBaselineDenials()
+  ));
+
+  useEffect(() => {
+    if (isLiveMode) {
+      setDenials(livePayloads?.denialsQueue || []);
+    }
+  }, [isLiveMode, livePayloads]);
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
-  const [teamFilter, setTeamFilter] = useState('ALL');
-  const [urgencyFilter, setUrgencyFilter] = useState('ALL');
+  const [teamFilter, _setTeamFilter] = useState('ALL');
+  const [urgencyFilter, _setUrgencyFilter] = useState('ALL');
 
   // Modal State
   const [appealModalItem, setAppealModalItem] = useState(null);
@@ -94,7 +108,7 @@ export default function DenialsModelView() {
   }, [processedDenials, categoryFilter, teamFilter, urgencyFilter, searchQuery]);
 
   // Handle Appeal Submission
-  const handleExecuteAppeal = (e) => {
+  const handleExecuteAppeal = async (e) => {
     e.preventDefault();
     if (!appealModalItem) return;
 
@@ -109,6 +123,16 @@ export default function DenialsModelView() {
       }
       return d;
     }));
+
+    if (isLiveMode && appealModalItem.surgeryId) {
+      try {
+        const patch = { facility_id: activeFacility?.id, claim_status: 'APPEALED' };
+        const updated = await db.updateSurgeryBillingAndPayment(appealModalItem.surgeryId, patch);
+        onBillingUpdated?.(appealModalItem.surgeryId, updated || patch);
+      } catch {
+        // Non-blocking fallback
+      }
+    }
 
     setAppealModalItem(null);
     setAppealTrackingNum('');
@@ -136,7 +160,8 @@ export default function DenialsModelView() {
   };
 
   // Handle Direct Quick Resolution (Mark Paid or Written Off)
-  const handleQuickResolve = (denialId, newStatus) => {
+  const _handleQuickResolve = async (denialId, newStatus) => {
+    const target = denials.find((d) => d.id === denialId);
     setDenials(prev => prev.map(d => {
       if (d.id === denialId) {
         return {
@@ -148,6 +173,28 @@ export default function DenialsModelView() {
       }
       return d;
     }));
+    if (isLiveMode && target?.surgeryId) {
+      try {
+        const patch = newStatus === 'OVERTURNED_PAID'
+          ? {
+              facility_id: activeFacility?.id,
+              claim_status: 'PAID',
+              payment_status: 'PAID',
+              insurance_paid: target.deniedAmount,
+              insurance_pending: 0
+            }
+          : {
+              facility_id: activeFacility?.id,
+              claim_status: 'CLOSED',
+              payment_status: 'WRITEOFF',
+              insurance_pending: 0
+            };
+        const updated = await db.updateSurgeryBillingAndPayment(target.surgeryId, patch);
+        onBillingUpdated?.(target.surgeryId, updated || patch);
+      } catch {
+        // Non-blocking fallback
+      }
+    }
   };
 
   // Export CSV

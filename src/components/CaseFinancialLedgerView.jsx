@@ -636,7 +636,7 @@ export default function CaseFinancialLedgerView({ surgeries, cptCodes = [], acti
                     <td>
                       <span className="hash-code" title={e.audit_hash}>
                         <Hash size={11} />
-                        {e.audit_hash.substring(0, 8)}...
+                        {e.audit_hash ? `${String(e.audit_hash).substring(0, 8)}...` : '—'}
                       </span>
                     </td>
                     <td className="text-center">

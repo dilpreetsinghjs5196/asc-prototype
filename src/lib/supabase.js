@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import { ENV } from './env.js';
 import { CANONICAL_ASC_MODIFIERS, INCOMPATIBLE_MODIFIER_PAIRS, validateProcedureLineClient } from '../utils/hospitalUtils.js';
 import { deidentifyTextForAI } from '../utils/phiMasking.js';
+import { normalizePrepaymentMethod } from '../utils/patientPrepaymentUtils.js';
 
 function sanitizePostgrestSearch(value) {
   if (typeof value !== 'string') return '';
@@ -16,6 +17,10 @@ const MIGRATION_174_BILLING_COLUMNS = [
   'insurance_pending',
   'patient_paid',
   'patient_balance',
+  'patient_prepayment',
+  'prepayment_date',
+  'prepayment_method',
+  'prepayment_reference',
   'remittance_date',
   'paid_at',
   'carc_codes',
@@ -195,6 +200,7 @@ function normalizeSurgeryBillingPatch(billingPatch = {}) {
     ['insurance_pending', 'insurancePending'],
     ['patient_paid', 'patientPaid'],
     ['patient_balance', 'patientBalance'],
+    ['patient_prepayment', 'patientPrepayment'],
     ['expected_reimbursement', 'expectedReimbursement'],
     ['supplies_cost', 'suppliesCost'],
     ['implants_cost', 'implantsCost'],
@@ -241,13 +247,26 @@ function normalizeSurgeryBillingPatch(billingPatch = {}) {
   const dateFields = [
     ['remittance_date', 'remittanceDate'],
     ['paid_at', 'paidAt'],
-    ['statement_date', 'statementDate']
+    ['statement_date', 'statementDate'],
+    ['prepayment_date', 'prepaymentDate']
   ];
   for (const [snake, camel] of dateFields) {
     const raw = pick(snake, camel);
     if (raw !== undefined && raw !== null && String(raw).trim() !== '') {
       patch[snake] = String(raw).trim();
     }
+  }
+
+  const rawPrepayMethod = pick('prepayment_method', 'prepaymentMethod');
+  if (rawPrepayMethod !== undefined && rawPrepayMethod !== null && String(rawPrepayMethod).trim() !== '') {
+    patch.prepayment_method = normalizePrepaymentMethod(rawPrepayMethod);
+  }
+  const rawPrepayRef = pick('prepayment_reference', 'prepaymentReference');
+  if (rawPrepayRef !== undefined && rawPrepayRef !== null && String(rawPrepayRef).trim() !== '') {
+    patch.prepayment_reference = String(rawPrepayRef).trim().slice(0, 120);
+  }
+  if (patch.patient_prepayment !== undefined && patch.patient_prepayment > 0) {
+    patch.patient_paid = Math.max(patch.patient_prepayment, patch.patient_paid ?? 0);
   }
 
   const carcRaw = pick('carc_codes', 'carcCodes');
@@ -274,9 +293,10 @@ function normalizeSurgeryBillingPatch(billingPatch = {}) {
       patch.insurance_paid !== undefined ||
       patch.insurance_pending !== undefined ||
       patch.patient_paid !== undefined ||
-      patch.patient_balance !== undefined;
+      patch.patient_balance !== undefined ||
+      patch.patient_prepayment !== undefined;
     if (hasPaymentAmounts) {
-      const totalPaid = (patch.insurance_paid ?? 0) + (patch.patient_paid ?? 0);
+      const totalPaid = (patch.insurance_paid ?? 0) + Math.max(patch.patient_paid ?? 0, patch.patient_prepayment ?? 0);
       const totalPending = (patch.insurance_pending ?? 0) + (patch.patient_balance ?? 0);
       if (patch.claim_status === 'DENIED') {
         patch.payment_status = 'DENIED';

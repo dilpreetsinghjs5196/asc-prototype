@@ -1,42 +1,57 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   FileText,
   AlertTriangle,
   CheckCircle2,
-  Clock,
   ArrowRight,
   Search,
   Filter,
   Download,
   Play,
-  RotateCcw,
   Shield,
   HelpCircle,
-  ExternalLink,
-  ChevronRight,
   TrendingUp,
-  X,
-  Plus
+  X
 } from 'lucide-react';
-import carcRarcService, {
+import {
   CARC_GROUP_CODES,
-  ROOT_CAUSE_CATEGORIES,
   ACTION_WORKFLOWS,
   CARC_CATALOG,
   RARC_CATALOG,
-  COMBINATORIAL_MAPPING_RULES,
   interpretAdjustment,
   calculateCarcKpis,
   getBaselineDenialQueue
 } from '../lib/carcRarcService';
+import { buildLiveRcmViewPayloads } from '../services/liveCaseLogAnalyticsService';
+import { db } from '../lib/supabase';
 import './CarcRarcModelView.css';
 
-export default function CarcRarcModelView() {
+export default function CarcRarcModelView({
+  surgeries = null,
+  patients = [],
+  cptCodes = [],
+  payerContracts = [],
+  staffList = [],
+  activeFacility = null,
+  onBillingUpdated = null
+}) {
+  const isLiveMode = Array.isArray(surgeries);
+  const livePayloads = useMemo(() => (
+    isLiveMode ? buildLiveRcmViewPayloads(surgeries, patients, cptCodes, payerContracts, staffList) : null
+  ), [isLiveMode, surgeries, patients, cptCodes, payerContracts, staffList]);
   const [activeTab, setActiveTab] = useState('queue'); // 'queue' | 'carc_master' | 'rarc_master' | 'simulator'
-  const [denialQueue, setDenialQueue] = useState(() => getBaselineDenialQueue());
+  const [denialQueue, setDenialQueue] = useState(() => (
+    isLiveMode ? (livePayloads?.carcRarcDenialQueue || []) : getBaselineDenialQueue()
+  ));
+
+  useEffect(() => {
+    if (isLiveMode) {
+      setDenialQueue(livePayloads?.carcRarcDenialQueue || []);
+    }
+  }, [isLiveMode, livePayloads]);
   const [searchQuery, setSearchQuery] = useState('');
   const [groupFilter, setGroupFilter] = useState('ALL');
-  const [rootCauseFilter, setRootCauseFilter] = useState('ALL');
+  const [rootCauseFilter, _setRootCauseFilter] = useState('ALL');
 
   // Simulator State
   const [simGroup, setSimGroup] = useState('CO');
@@ -114,21 +129,29 @@ export default function CarcRarcModelView() {
     setActionNotes(item.guidanceText);
   };
 
-  const handleExecuteAction = () => {
+  const handleExecuteAction = async () => {
     if (!actionModalItem) return;
-    setDenialQueue(prev => prev.map(d => {
-      if (d.id === actionModalItem.id) {
-        let newStatus = 'APPEAL_INITIATED';
-        if (selectedActionType === 'CORRECT_AND_RESUBMIT') newStatus = 'REBILLED';
-        if (selectedActionType === 'TRANSFER_TO_PATIENT') newStatus = 'PATIENT_BILLED';
-        if (selectedActionType === 'CONTRACTUAL_WRITE_OFF' || selectedActionType === 'ADMIN_WRITE_OFF') newStatus = 'WRITTEN_OFF';
-        return {
-          ...d,
-          status: newStatus
+    let newStatus = 'APPEAL_INITIATED';
+    if (selectedActionType === 'CORRECT_AND_RESUBMIT') newStatus = 'REBILLED';
+    if (selectedActionType === 'TRANSFER_TO_PATIENT') newStatus = 'PATIENT_BILLED';
+    if (selectedActionType === 'CONTRACTUAL_WRITE_OFF' || selectedActionType === 'ADMIN_WRITE_OFF') newStatus = 'WRITTEN_OFF';
+
+    setDenialQueue(prev => prev.map(d => (d.id === actionModalItem.id ? { ...d, status: newStatus } : d)));
+    if (isLiveMode && actionModalItem.surgeryId) {
+      const claimStatusPatch = newStatus === 'APPEAL_INITIATED' ? 'APPEALED' : (newStatus === 'WRITTEN_OFF' ? 'CLOSED' : 'SUBMITTED');
+      const payStatusPatch = newStatus === 'WRITTEN_OFF' ? 'WRITEOFF' : (newStatus === 'PATIENT_BILLED' ? 'PENDING_PATIENT' : undefined);
+      try {
+        const patch = {
+          facility_id: activeFacility?.id,
+          claim_status: claimStatusPatch,
+          ...(payStatusPatch ? { payment_status: payStatusPatch } : {})
         };
+        const updated = await db.updateSurgeryBillingAndPayment(actionModalItem.surgeryId, patch);
+        onBillingUpdated?.(actionModalItem.surgeryId, updated || patch);
+      } catch {
+        // Non-blocking UI fallback when DB offline
       }
-      return d;
-    }));
+    }
     setActionModalItem(null);
   };
 

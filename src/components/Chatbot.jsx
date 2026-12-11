@@ -432,6 +432,8 @@ const Chatbot = () => {
         let totalExpectedReimbAll = 0;
         let totalInsPaidAll = 0;
         let totalInsPendingAll = 0;
+        let totalPatPaidAll = 0;
+        let totalPrepayAll = 0;
         let totalPatBalanceAll = 0;
         const statusCounts = new Map();
 
@@ -442,6 +444,9 @@ const Chatbot = () => {
           totalExpectedReimbAll += getSurgeryReimbursement(s);
           totalInsPaidAll += Number(s.insurance_paid || 0);
           totalInsPendingAll += Number(s.insurance_pending || 0);
+          const patPrepay = Math.max(0, Number(s.patient_prepayment || 0));
+          totalPrepayAll += patPrepay;
+          totalPatPaidAll += Math.max(patPrepay, Number(s.patient_paid || 0));
           totalPatBalanceAll += Number(s.patient_balance || 0);
         });
 
@@ -475,7 +480,7 @@ const Chatbot = () => {
         contextParts.push(
           `--- FACILITY LIVE ROLLUPS (${surgList.length} Total Cases) ---\n` +
           `Case Status Breakdown: ${statusSummary}\n` +
-          `Aggregate Financials: Total Cost=${fmtUsd(totalCostAll)} | Expected Reimbursement=${fmtUsd(totalExpectedReimbAll)} | Insurance Paid=${fmtUsd(totalInsPaidAll)} | Insurance Pending=${fmtUsd(totalInsPendingAll)} | Patient Balance=${fmtUsd(totalPatBalanceAll)}\n` +
+          `Aggregate Financials: Total Cost=${fmtUsd(totalCostAll)} | Expected Reimbursement=${fmtUsd(totalExpectedReimbAll)} | Insurance Paid=${fmtUsd(totalInsPaidAll)} | Insurance Pending=${fmtUsd(totalInsPendingAll)} | Patient Paid=${fmtUsd(totalPatPaidAll)} (Prepaid=${fmtUsd(totalPrepayAll)}) | Patient Balance=${fmtUsd(totalPatBalanceAll)}\n` +
           `OR Capacity Summary: Active Rooms=${cap.activeRoomsCount || 0}/${cap.configuredRoomsCount || 0} | In-Room Mins=${cap.totalInRoomMinutes || 0} | Turnover Mins=${cap.totalTurnoverMinutes || 0} | Unused Staffed Mins=${cap.totalUnusedOrMinutes || 0} | Block Surgeons=${cap.blockedSurgeonsCount || 0} | Open-Pool Surgeons=${cap.openPoolSurgeonsCount || 0} | Unused Block Mins=${cap.totalUnusedBlockMinutes || 0}` +
           (monthlyText ? `\n\nMonthly P&L & Volume Rollups (Recent ${Math.min(12, pnlBundle.pnlPeriods.length)} Months):\n${monthlyText}` : '') +
           (payerRollupText ? `\n\nPayer Performance Rollups (Top ${Math.min(15, payerMetrics.length)}):\n${payerRollupText}` : '') +

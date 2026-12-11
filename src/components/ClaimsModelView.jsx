@@ -70,6 +70,9 @@ export default function ClaimsModelView({
       c.insurancePendingBalance ?? Math.max(0, Number(c.outstandingArBalance || 0) - patientBalance)
     );
     const patientPaid = Number(c.patientPaidAmount ?? 0);
+    const patientPrepayment = Number(c.patientPrepaymentAmount ?? 0);
+    const prepaymentDate = c.prepaymentDate ? String(c.prepaymentDate).slice(0, 10) : '';
+    const prepaymentMethod = c.prepaymentMethod || '';
     const paymentStatus = c.payment_status || (
       c.rcmStatus === 'PAID' ? 'PAID' :
       c.rcmStatus === 'PARTIALLY_PAID' ? 'PARTIAL' :
@@ -81,6 +84,9 @@ export default function ClaimsModelView({
       insurancePaid,
       insurancePending,
       patientPaid,
+      patientPrepayment,
+      prepaymentDate,
+      prepaymentMethod,
       patientBalance,
       paymentStatus,
       carcCodes,
@@ -244,6 +250,7 @@ export default function ClaimsModelView({
       'Paid ($)',
       'Insurance Paid ($)',
       'Insurance Pending ($)',
+      'Patient Prepayment ($)',
       'Patient Paid ($)',
       'Patient Balance ($)',
       'Payment Status',
@@ -271,6 +278,7 @@ export default function ClaimsModelView({
         c.totalPaidAmount,
         meta.insurancePaid,
         meta.insurancePending,
+        meta.patientPrepayment,
         meta.patientPaid,
         meta.patientBalance,
         meta.paymentStatus,
@@ -695,6 +703,11 @@ export default function ClaimsModelView({
                         <div className="text-sky-600 font-semibold">
                           ${meta.patientPaid.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                         </div>
+                        {meta.patientPrepayment > 0 && (
+                          <div className="text-xs text-emerald-700 font-semibold">
+                            Prepay: ${meta.patientPrepayment.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                          </div>
+                        )}
                         <div className={`text-xs ${meta.patientBalance > 0 ? 'text-rose-600 font-semibold' : 'text-[var(--text-secondary)]'}`}>
                           Bal: ${meta.patientBalance.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                         </div>
@@ -1008,6 +1021,11 @@ export default function ClaimsModelView({
                       <div className="fin-box">
                         <span className="fin-lbl">Patient Paid</span>
                         <span className="fin-num font-mono text-sky-600">${modalMeta.patientPaid.toFixed(2)}</span>
+                        {modalMeta.patientPrepayment > 0 && (
+                          <span className="text-xs text-emerald-700 font-semibold">
+                            Incl. ${modalMeta.patientPrepayment.toFixed(2)} Prepay
+                          </span>
+                        )}
                       </div>
                       <div className="fin-box">
                         <span className="fin-lbl">Patient Balance</span>

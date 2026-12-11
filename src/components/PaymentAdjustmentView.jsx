@@ -479,7 +479,10 @@ export default function PaymentAdjustmentView({
       if (targetSurg) {
         const curInsPaid = Number(targetSurg.insurance_paid ?? matchedLiveClaim?.insurancePaidAmount ?? 0);
         const curInsPend = Number(targetSurg.insurance_pending ?? matchedLiveClaim?.insurancePendingBalance ?? 0);
-        const curPtPaid = Number(targetSurg.patient_paid ?? matchedLiveClaim?.patientPaidAmount ?? 0);
+        const curPtPaid = Math.max(
+          Number(targetSurg.patient_paid ?? matchedLiveClaim?.patientPaidAmount ?? 0),
+          Number(targetSurg.patient_prepayment ?? matchedLiveClaim?.patientPrepaymentAmount ?? 0)
+        );
         const curPtBal = Number(targetSurg.patient_balance ?? matchedLiveClaim?.totalPatientBalance ?? 0);
         const curWriteOff = Number(targetSurg.write_off ?? 0);
         const existingCarcs = String(targetSurg.carc_codes || '')

@@ -18,17 +18,12 @@ import {
   Layers,
   Search,
   CheckCircle2,
-  AlertCircle,
-  ExternalLink,
   RefreshCw,
   Calculator,
   ChevronRight,
   Code2,
   FileText,
-  Clock,
   ArrowRight,
-  Sparkles,
-  Info,
   X
 } from 'lucide-react';
 import {
@@ -40,8 +35,6 @@ import {
   verifyCitation,
   batchVerifyCitations,
   rebaselineCitation,
-  decomposeMetricExplainability,
-  parseInlineCitations,
   getEvidenceTelemetry
 } from '../services/aiEvidenceService.js';
 import { getCaseNetRevenue, resolveSurgeonName, getCaseCptCodes } from '../services/liveCaseLogAnalyticsService.js';
@@ -373,7 +366,7 @@ export default function AIEvidenceCitationsView({ activeFacility = 'fac-naples-0
                   <div className="citation-footer">
                     <div className="hash-preview" title={citation.provenanceHash}>
                       <span className="hash-prefix">SHA256:</span>
-                      <code>{citation.provenanceHash.substring(0, 14)}...</code>
+                      <code>{citation.provenanceHash ? `${String(citation.provenanceHash).substring(0, 14)}...` : '—'}</code>
                     </div>
                     <div className="footer-actions">
                       <button
@@ -757,14 +750,15 @@ export default function AIEvidenceCitationsView({ activeFacility = 'fac-naples-0
 
 // Helper to render narrative text with clickable citation tokens [E-101]
 function renderNarrativeWithCitations(text, onCitationClick) {
+  const safeText = String(text || '');
   const parts = [];
   const regex = /\[(E-\d+|E\d+|CIT-\d+)\]/g;
   let lastIndex = 0;
   let match;
 
-  while ((match = regex.exec(text)) !== null) {
+  while ((match = regex.exec(safeText)) !== null) {
     if (match.index > lastIndex) {
-      parts.push(text.substring(lastIndex, match.index));
+      parts.push(safeText.substring(lastIndex, match.index));
     }
 
     const token = match[1];
@@ -782,8 +776,8 @@ function renderNarrativeWithCitations(text, onCitationClick) {
     lastIndex = regex.lastIndex;
   }
 
-  if (lastIndex < text.length) {
-    parts.push(text.substring(lastIndex));
+  if (lastIndex < safeText.length) {
+    parts.push(safeText.substring(lastIndex));
   }
 
   return parts;

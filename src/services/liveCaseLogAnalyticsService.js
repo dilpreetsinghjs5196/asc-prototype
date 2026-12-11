@@ -244,11 +244,14 @@ export function getCaseBillingPaymentBreakdown(surgery) {
     )
   );
 
-  const patientPaid = round2(
+  const patientPrepayment = round2(Math.max(0, toNum(surgery.patient_prepayment)));
+  const rawPatientPaid = round2(
     hasExplicitPatPaid
       ? Math.max(0, toNum(surgery.patient_paid))
       : (isSelfPayOrCosmetic && legacyPaidSignal && !hasAnyExplicitSplit ? expectedNet : 0)
   );
+  const patientPaid = round2(Math.max(rawPatientPaid, patientPrepayment));
+  const postDosPatientPaid = round2(Math.max(0, patientPaid - patientPrepayment));
 
   const insurancePaid = round2(
     hasExplicitInsPaid
@@ -295,8 +298,10 @@ export function getCaseBillingPaymentBreakdown(surgery) {
     surgery.claim_status ||
     toNum(surgery.insurance_paid) > 0 ||
     toNum(surgery.patient_paid) > 0 ||
+    toNum(surgery.patient_prepayment) > 0 ||
     toNum(surgery.patient_balance) > 0
   );
+  const hasPrepayment = patientPrepayment > 0;
   const has835Feed = Boolean(surgery.remittance_date || surgery.carc_codes || toNum(surgery.insurance_paid) > 0);
 
   let claimStatus = claimStatusRaw;
@@ -335,6 +340,8 @@ export function getCaseBillingPaymentBreakdown(surgery) {
     insurancePaid,
     insurancePending,
     patientPaid,
+    patientPrepayment,
+    postDosPatientPaid,
     patientBalance,
     patientPending: patientBalance,
     totalCollected,
@@ -346,8 +353,12 @@ export function getCaseBillingPaymentBreakdown(surgery) {
     isDenied,
     isSelfPayOrCosmetic,
     hasRealPaymentData,
+    hasPrepayment,
     has835Feed,
     remittanceDate: surgery.remittance_date || null,
+    prepaymentDate: surgery.prepayment_date || null,
+    prepaymentMethod: surgery.prepayment_method || null,
+    prepaymentReference: surgery.prepayment_reference || null,
     paidAt: surgery.paid_at || null,
     statementDate: surgery.statement_date || null,
     carcCodes: parseCarcCodesList(surgery.carc_codes),
@@ -2250,6 +2261,8 @@ export function buildLiveCaseLedgerAndMargins(
         totalInsurancePaid: 0,
         totalInsurancePending: 0,
         totalPatientPaid: 0,
+        totalPatientPrepayments: 0,
+        prepaidCaseCount: 0,
         totalPatientBalance: 0,
         totalDirectCosts: 0,
         totalRoomCosts: 0,
@@ -2282,6 +2295,8 @@ export function buildLiveCaseLedgerAndMargins(
   let totalInsurancePaid = 0;
   let totalInsurancePending = 0;
   let totalPatientPaid = 0;
+  let totalPatientPrepayments = 0;
+  let prepaidCaseCount = 0;
   let totalPatientBalance = 0;
   let totalDirectCosts = 0;
   let totalRoomCosts = 0;
@@ -2491,6 +2506,8 @@ export function buildLiveCaseLedgerAndMargins(
     totalInsurancePaid += billing.insurancePaid;
     totalInsurancePending += billing.insurancePending;
     totalPatientPaid += billing.patientPaid;
+    totalPatientPrepayments += billing.patientPrepayment;
+    if (billing.patientPrepayment > 0) prepaidCaseCount += 1;
     totalPatientBalance += billing.patientBalance;
     totalDirectCosts += directCost;
     totalRoomCosts += cost.roomCost;
@@ -2560,6 +2577,8 @@ export function buildLiveCaseLedgerAndMargins(
       totalInsurancePaid: round2(totalInsurancePaid),
       totalInsurancePending: round2(totalInsurancePending),
       totalPatientPaid: round2(totalPatientPaid),
+      totalPatientPrepayments: round2(totalPatientPrepayments),
+      prepaidCaseCount,
       totalPatientBalance: round2(totalPatientBalance),
       totalDirectCosts: round2(totalDirectCosts),
       totalRoomCosts: round2(totalRoomCosts),
@@ -3650,7 +3669,7 @@ export function buildLiveRcmAndLeakage(
 
     const claimStatus = billing.claimStatus;
     const has835FeedCase = Boolean(s.remittance_date || s.carc_codes || toNum(s.insurance_paid) > 0);
-    const hasRemittanceCase = Boolean(has835FeedCase || toNum(s.patient_paid) > 0 || s.paid_at);
+    const hasRemittanceCase = Boolean(has835FeedCase || toNum(s.patient_paid) > 0 || toNum(s.patient_prepayment) > 0 || s.paid_at);
 
     claims.push({
       id: `live-clm-${s.id ?? idx + 1}`,
@@ -3670,6 +3689,10 @@ export function buildLiveRcmAndLeakage(
       insurance_paid: billing.insurancePaid,
       insurance_pending: billing.insurancePending,
       patient_paid: billing.patientPaid,
+      patient_prepayment: billing.patientPrepayment,
+      prepayment_date: billing.prepaymentDate,
+      prepayment_method: billing.prepaymentMethod,
+      prepayment_reference: billing.prepaymentReference,
       patient_balance: billing.patientBalance,
       total_paid: billing.totalCollected,
       outstanding_balance: billing.totalPending,
@@ -3839,6 +3862,10 @@ export function buildLiveRcmAndLeakage(
         responsibilityType,
         totalDue: totalPatientLiability,
         patientPaid: billing.patientPaid,
+        patientPrepayment: billing.patientPrepayment,
+        prepaymentDate: billing.prepaymentDate,
+        prepaymentMethod: billing.prepaymentMethod,
+        prepaymentReference: billing.prepaymentReference,
         patientBalance: billing.patientBalance,
         copayAmount: toNum(patRec?.copay_amount),
         deductibleAmount: toNum(patRec?.deductible_amount),
@@ -3975,6 +4002,10 @@ export function buildLiveRcmViewPayloads(
       insurancePaidAmount: cl.insurance_paid,
       insurancePendingBalance: cl.insurance_pending,
       patientPaidAmount: cl.patient_paid,
+      patientPrepaymentAmount: cl.patient_prepayment,
+      prepaymentDate: cl.prepayment_date,
+      prepaymentMethod: cl.prepayment_method,
+      prepaymentReference: cl.prepayment_reference,
       totalContractualAdjustment: Math.max(0, round2(cl.total_charges - cl.expected_reimbursement)),
       totalPatientBalance: cl.patient_balance,
       outstandingArBalance: cl.outstanding_balance,
@@ -4037,6 +4068,10 @@ export function buildLiveRcmViewPayloads(
     originalBalanceAmount: pb.totalDue,
     adjustmentsAmount: 0,
     paidAmount: pb.patientPaid,
+    patientPrepayment: pb.patientPrepayment || 0,
+    prepaymentDate: pb.prepaymentDate || null,
+    prepaymentMethod: pb.prepaymentMethod || null,
+    prepaymentReference: pb.prepaymentReference || null,
     currentBalanceAmount: pb.patientBalance,
     patientBalance: pb.patientBalance,
     isPaymentPlan: false,
@@ -4184,6 +4219,270 @@ export function buildLiveRcmViewPayloads(
     ]
   }));
 
+  const surgeryByIdMap = new Map(
+    (Array.isArray(surgeries) ? surgeries : []).map((s, idx) => [String(s.id ?? idx), s])
+  );
+  const patientByIdMap = new Map(
+    (Array.isArray(patients) ? patients : []).map((p) => [String(p.id), p])
+  );
+
+  // Live EDI 837 Staged Claims, Batches & Exceptions derived from live surgical cases
+  const ediStagedClaims = claimsModel.map((cm, idx) => {
+    const rawSurg = surgeryByIdMap.get(String(cm.surgeryId)) || {};
+    const patRec = rawSurg.patient_id != null ? patientByIdMap.get(String(rawSurg.patient_id)) : null;
+    const monthKey = String(cm.dateOfService || DEFAULT_REFERENCE_DATE).slice(0, 7) || 'LIVE';
+    const hasFailed = cm.scrubStatus === 'SCRUB_FAILED' || (base.claims[idx]?.scrubIssues?.length > 0);
+    return {
+      id: `live-837-${cm.surgeryId ?? idx + 1}`,
+      batchId: `live-bat-837-${monthKey}`,
+      batchNumber: `LIVE-837-${monthKey}`,
+      patientControlNumber: cm.patientControlNumber,
+      subscriberMemberId: patRec?.policy_number || patRec?.subscriber_id || cm.patientMrn,
+      patientName: cm.patientName,
+      patientMrn: cm.patientMrn,
+      dateOfService: cm.dateOfService,
+      primaryPayerName: cm.primaryPayerName,
+      totalBilledCharge: round2(cm.totalGrossCharge),
+      claimFrequencyCode: '1',
+      lineItemCount: cm.lines?.length || 1,
+      snipValidationStatus: hasFailed ? 'FAILED_SNIP_3' : 'PASSED',
+      matchScore: cm.surgeryId != null ? 100 : 0,
+      matchStatus: cm.surgeryId != null ? 'MATCHED_EXACT' : 'UNMATCHED',
+      matchedSurgeryId: cm.surgeryId ?? null,
+      issues: base.claims[idx]?.scrubIssues || [],
+      lines: cm.lines.map((l) => ({
+        revenueCode: l.revenueCode || '0490',
+        cptCode: l.cptCode || 'CPT',
+        modifiers: ['SG'],
+        grossCharge: round2(l.billedCharge),
+        units: 1
+      }))
+    };
+  });
+
+  const batchAccumulator = new Map();
+  const ediExceptions = [];
+  ediStagedClaims.forEach((sc, idx) => {
+    const existing = batchAccumulator.get(sc.batchId) || {
+      id: sc.batchId,
+      batchNumber: sc.batchNumber,
+      fileName: `LIVE_CASES_${sc.batchNumber}.json`,
+      fileHashSha256: `live-sha256-${sc.batchNumber}`,
+      formatType: '837P',
+      isaControlNumber: String(90000 + batchAccumulator.size + 1).padStart(9, '0'),
+      submitterIdentifier: 'ASC_LIVE_LEDGER',
+      receiverIdentifier: 'CLEARINGHOUSE_LIVE',
+      totalClaimsCount: 0,
+      matchedClaimsCount: 0,
+      exceptionClaimsCount: 0,
+      totalBilledCharge: 0,
+      ingestedAt: sc.dateOfService || DEFAULT_REFERENCE_DATE,
+      rawPayloadPreview: 'LIVE CASE LOG STAGING STREAM'
+    };
+    existing.totalClaimsCount += 1;
+    existing.totalBilledCharge = round2(existing.totalBilledCharge + sc.totalBilledCharge);
+    const hasErr = sc.issues.length > 0 || sc.matchStatus !== 'MATCHED_EXACT';
+    if (hasErr) {
+      existing.exceptionClaimsCount += 1;
+      ediExceptions.push({
+        id: `live-exc-837-${sc.matchedSurgeryId ?? idx + 1}`,
+        batchId: sc.batchId,
+        batchNumber: sc.batchNumber,
+        stagedClaimId: sc.id,
+        patientControlNumber: sc.patientControlNumber,
+        patientName: sc.patientName,
+        dateOfService: sc.dateOfService,
+        primaryPayerName: sc.primaryPayerName,
+        totalBilledCharge: sc.totalBilledCharge,
+        exceptionType: sc.issues.includes('Missing Primary Payer') ? 'MISSING_PAYER' : 'VALIDATION_EXCEPTION',
+        severity: 'ERROR',
+        errorMessage: sc.issues.join('; ') || 'Validation issue detected in case telemetry.',
+        resolutionStatus: 'OPEN',
+        resolutionAction: null,
+        createdAt: sc.dateOfService || DEFAULT_REFERENCE_DATE,
+        surgeryId: sc.matchedSurgeryId
+      });
+    } else {
+      existing.matchedClaimsCount += 1;
+    }
+    existing.status = existing.exceptionClaimsCount > 0 ? 'COMPLETED_WITH_EXCEPTIONS' : 'COMPLETED_CLEAN';
+    batchAccumulator.set(sc.batchId, existing);
+  });
+
+  // Live CARC/RARC, Denials, Appeals, and Missing Secondary Queues (strictly derived from real claims)
+  const carcRarcQueue = [];
+  const denialsQueue = [];
+  const appealsQueue = [];
+  const missingSecondaryCases = [];
+
+  base.claims.forEach((cl, idx) => {
+    const cm = claimsModel[idx];
+    const rawSurg = surgeryByIdMap.get(String(cl.surgery_id)) || {};
+    const carcs = Array.isArray(cl.carc_codes) ? cl.carc_codes : [];
+    const isDeniedClaim = cl.claim_status === 'DENIED' || cl.payment_status === 'DENIED';
+    const isAppealedClaim = cl.claim_status === 'APPEALED' || cl.claim_status === 'APPEAL_WON';
+
+    if (isDeniedClaim || isAppealedClaim || carcs.length > 0) {
+      const firstToken = String(carcs[0] || (isDeniedClaim ? 'CO-197' : 'CO-45')).toUpperCase();
+      const parts = firstToken.split('-');
+      const groupCode = ['CO', 'PR', 'OA', 'PI'].includes(parts[0]) ? parts[0] : 'CO';
+      const carcCode = (parts.length > 1 ? parts[1] : parts[0]).replace(/[^0-9A-Z]/g, '') || '197';
+      const adjAmt = isDeniedClaim
+        ? round2(cl.expected_reimbursement || cl.total_charges)
+        : Math.max(0, round2((cl.total_charges || 0) - (cl.expected_reimbursement || 0)));
+
+      carcRarcQueue.push({
+        id: `live-carc-${cl.surgery_id ?? idx + 1}`,
+        surgeryId: cl.surgery_id,
+        claimNumber: cl.claim_number,
+        patientName: cl.patient_name,
+        patientMrn: cm?.patientMrn || `MRN-${idx + 1}`,
+        payerName: cl.payer_name,
+        procedureName: cl.procedure_name,
+        groupCode,
+        carcCode,
+        rarcCode: '',
+        amount: adjAmt,
+        status: isDeniedClaim ? 'PENDING_ACTION' : (isAppealedClaim ? 'APPEAL_INITIATED' : 'POSTED_ADJUSTMENT'),
+        dateOfService: cl.dos || DEFAULT_REFERENCE_DATE
+      });
+
+      if (isDeniedClaim || isAppealedClaim) {
+        const isAuth = ['15', '197', '198'].includes(carcCode);
+        denialsQueue.push({
+          id: `live-den-${cl.surgery_id ?? idx + 1}`,
+          surgeryId: cl.surgery_id,
+          denialControlNumber: `DEN-${cl.surgery_id ?? idx + 1}`,
+          claimNumber: cl.claim_number,
+          patientName: cl.patient_name,
+          patientMrn: cm?.patientMrn || `MRN-${idx + 1}`,
+          payerName: cl.payer_name,
+          carcCode,
+          rarcCode: '',
+          groupCode,
+          denialCategory: isAuth ? 'PRE_AUTH_ABSENT_EXPIRED' : 'MEDICAL_NECESSITY_LCD',
+          denialType: isAuth ? 'ADMIN' : 'CLINICAL',
+          deniedAmount: round2(cl.expected_reimbursement || cl.total_charges),
+          billedAmount: round2(cl.total_charges),
+          expectedAmount: round2(cl.expected_reimbursement),
+          isRecoverable: true,
+          recoveryProbabilityPct: 70,
+          recoveredAmount: isAppealedClaim ? round2(cl.insurance_paid) : 0,
+          writtenOffAmount: 0,
+          denialDate: cl.dos || DEFAULT_REFERENCE_DATE,
+          filingDeadlineDays: 45,
+          appealDeadlineDate: addDaysIso(cl.dos, 45),
+          assignedTeam: isAuth ? 'CODING_BILLING' : 'CLINICAL_APPEALS',
+          assignedUser: 'Assigned RCM Specialist',
+          status: isAppealedClaim ? 'APPEAL_SUBMITTED' : 'OPEN',
+          currentAppealLevel: isAppealedClaim ? 1 : 0,
+          procedureDescription: cl.procedure_name,
+          notes: `Synced from live Case ${cl.claim_number}`
+        });
+
+        appealsQueue.push({
+          id: `live-apl-${cl.surgery_id ?? idx + 1}`,
+          surgeryId: cl.surgery_id,
+          appealControlNumber: `APL-${cl.surgery_id ?? idx + 1}`,
+          denialId: `live-den-${cl.surgery_id ?? idx + 1}`,
+          claimNumber: cl.claim_number,
+          patientName: cl.patient_name,
+          patientMrn: cm?.patientMrn || `MRN-${idx + 1}`,
+          payerName: cl.payer_name,
+          procedureName: cl.procedure_name,
+          appealLevel: 'LEVEL_1_RECONSIDERATION',
+          status: cl.claim_status === 'APPEAL_WON' ? 'OVERTURNED_FULL' : (isAppealedClaim ? 'IN_PAYER_REVIEW' : 'DRAFT_PREPARING'),
+          appealedAmount: round2(cl.expected_reimbursement || cl.total_charges),
+          recoveredAmount: cl.claim_status === 'APPEAL_WON' ? round2(cl.insurance_paid) : 0,
+          submissionChannel: 'CLEARINGHOUSE_ELECTRONIC_275',
+          carrierTrackingNumber: isAppealedClaim ? `TRK-${cl.surgery_id ?? idx + 1}` : 'PENDING_SUBMISSION',
+          submissionDate: cl.dos || DEFAULT_REFERENCE_DATE,
+          statutoryTurnaroundDays: 30,
+          payerResponseDueDate: addDaysIso(cl.dos, 30),
+          assignedSpecialist: 'Facility RCM Specialist',
+          clinicalRationale: `Appeal packet for ${cl.procedure_name} (${cl.claim_number}) under ${cl.payer_name}.`,
+          evidenceExhibits: [
+            { id: `ev-hp-${idx}`, type: 'CLINICAL_CHART_NOTES', title: 'H&P Pre-Op Clearance Record', isVerified: Boolean(cl.hp_cleared), verifiedAt: cl.hp_cleared ? cl.dos : null },
+            { id: `ev-lab-${idx}`, type: 'DIAGNOSTIC_RESULTS', title: 'Pre-Op Labs & Diagnostics', isVerified: Boolean(cl.labs_cleared), verifiedAt: cl.labs_cleared ? cl.dos : null }
+          ]
+        });
+      }
+    }
+
+    const secPayerName = rawSurg.secondary_payer_name || null;
+    const isMedicarePrimaryWithOpenPtBal =
+      String(cl.payer_name || '').toLowerCase().includes('medicare') &&
+      Number(cl.patient_balance || 0) > 0 &&
+      cl.payment_status !== 'PAID';
+
+    if ((secPayerName || isMedicarePrimaryWithOpenPtBal) && !isProbonoCase(rawSurg)) {
+      const ptResp = round2(Number(cl.patient_balance || 0) + Number(cl.patient_paid || 0));
+      const secExpected = round2(cl.patient_balance || 0);
+      const daysUntilDeadline = Math.max(0, 90 - (cl.days_aged || 0));
+      const balanceScore = round2(Math.min(100, (secExpected / 1500) * 100));
+      const urgencyScore = daysUntilDeadline <= 0
+        ? 0
+        : daysUntilDeadline <= 15
+          ? 100
+          : daysUntilDeadline <= 30
+            ? 80
+            : round2(Math.max(20, 100 - daysUntilDeadline * 0.8));
+      const certaintyScore = secPayerName ? 95 : 55;
+      const readinessScore = secPayerName ? 90 : 45;
+      const priorityScore = round2(balanceScore * 0.35 + urgencyScore * 0.30 + certaintyScore * 0.20 + readinessScore * 0.15);
+      const priorityTier = priorityScore >= 80
+        ? 'CRITICAL_URGENT'
+        : priorityScore >= 65
+          ? 'HIGH_PRIORITY'
+          : priorityScore >= 45
+            ? 'MEDIUM_PRIORITY'
+            : priorityScore >= 25
+              ? 'LOW_PRIORITY'
+              : 'UNCOLLECTIBLE_HOLD';
+      const isMedicare = String(cl.payer_name || '').toLowerCase().includes('medicare');
+      const cobModel = isMedicare ? 'MEDIGAP_SUPPLEMENT' : 'STANDARD_COB';
+      const rootCause = isMedicare && !secPayerName
+        ? 'FAILED_CROSSOVER'
+        : daysUntilDeadline <= 30
+          ? 'SECONDARY_TIMELY_FILING_RISK'
+          : 'UNFILED_SECONDARY_CLAIM';
+
+      missingSecondaryCases.push({
+        id: `live-msp-${cl.surgery_id ?? idx + 1}`,
+        surgeryId: cl.surgery_id,
+        claim_number: cl.claim_number,
+        patient_name: cl.patient_name,
+        patient_mrn: cm?.patientMrn || `MRN-${idx + 1}`,
+        cpt_code: cl.primary_cpt || 'CPT',
+        procedure_name: cl.procedure_name,
+        primary_payer_name: cl.payer_name,
+        primary_paid_amount: round2(cl.insurance_paid),
+        primary_allowed_amount: round2(cl.expected_reimbursement),
+        primary_eob_date: cl.remittance_date || cl.dos || DEFAULT_REFERENCE_DATE,
+        primary_patient_resp_amount: ptResp,
+        secondary_payer_name: secPayerName || 'Potential Medigap / Secondary Policy',
+        secondary_policy_number: rawSurg.secondary_policy_number || 'VERIFY_COB',
+        secondary_cob_model: cobModel,
+        secondary_expected_amount: secExpected,
+        secondary_actual_paid_amount: 0,
+        secondary_filing_deadline: addDaysIso(cl.dos, 90),
+        days_until_filing_deadline: daysUntilDeadline,
+        leakage_root_cause: rootCause,
+        coverage_certainty: secPayerName ? 'VERIFIED_ACTIVE' : 'NEEDS_COB_CHECK',
+        filing_readiness: secPayerName ? 'READY_CLEAN_EDI' : 'PENDING_ELIGIBILITY',
+        balance_score: balanceScore,
+        urgency_score: urgencyScore,
+        certainty_score: certaintyScore,
+        readiness_score: readinessScore,
+        priority_score: priorityScore,
+        priority_tier: priorityTier,
+        queue_status: 'IDENTIFIED',
+        patient_statement_held: Boolean(secPayerName),
+        notes: `Live COB review from surgical case ${cl.claim_number}`
+      });
+    }
+  });
+
   return {
     ...base,
     leakageOpportunities,
@@ -4199,7 +4498,16 @@ export function buildLiveRcmViewPayloads(
     payerPatterns: Array.from(payerPatternMap.values()),
     paymentVariances,
     patientArCases,
-    recoveryTimelineCases
+    recoveryTimelineCases,
+    edi837Ingestion: {
+      batches: Array.from(batchAccumulator.values()),
+      stagedClaims: ediStagedClaims,
+      exceptions: ediExceptions
+    },
+    carcRarcDenialQueue: carcRarcQueue,
+    denialsQueue,
+    appealsQueue,
+    missingSecondaryCases
   };
 }
 

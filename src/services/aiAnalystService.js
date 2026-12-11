@@ -651,6 +651,8 @@ export const TOOL_REGISTRY = {
           totalInsurancePaid: ledger.summary.totalInsurancePaid,
           totalInsurancePending: ledger.summary.totalInsurancePending,
           totalPatientPaid: ledger.summary.totalPatientPaid,
+          totalPatientPrepayments: ledger.summary.totalPatientPrepayments || 0,
+          prepaidCaseCount: ledger.summary.prepaidCaseCount || 0,
           totalPatientBalance: ledger.summary.totalPatientBalance,
           unbilledCasesCount: rcm.unbilledCases.length,
           underpaymentsCount: rcm.underpayments.length,
@@ -673,6 +675,8 @@ export const TOOL_REGISTRY = {
         totalInsurancePaid: 0,
         totalInsurancePending: 0,
         totalPatientPaid: 0,
+        totalPatientPrepayments: 0,
+        prepaidCaseCount: 0,
         totalPatientBalance: 0,
         unbilledCasesCount: 0,
         underpaymentsCount: 0,
@@ -894,6 +898,8 @@ export function processAnalystQuery(query = '', _conversationHistory = [], sessi
   else if (
     cleanQuery.includes('billing') ||
     cleanQuery.includes('payment') ||
+    cleanQuery.includes('prepay') ||
+    cleanQuery.includes('deposit') ||
     cleanQuery.includes('remittance') ||
     cleanQuery.includes('835') ||
     cleanQuery.includes('837') ||
@@ -930,7 +936,10 @@ export function processAnalystQuery(query = '', _conversationHistory = [], sessi
           ? `- **EDI 835 Remittance Feed:** ${b.edi835Summary.batchesCount} batch(es), ${b.edi835Summary.claimPaymentsCount} claim payment line(s), **$${Math.round(b.edi835Summary.totalRemittedAmount).toLocaleString()}** remitted (${b.edi835Summary.matchedClaimsCount} matched, ${b.edi835Summary.exceptionClaimsCount} exceptions)`
           : `- **EDI 835 Remittance Feed:** ${b.has835Feed ? 'Case-level remittance dates detected' : 'Not Connected (No 835 EDI batches or remittance lines present — figures reflect case-log billing & DOS AR)'}`;
 
-        responseMarkdown = `### Live Billing, Payment Status & Remittance Summary (${b.totalCases} Active Cases)\n\n- **Expected Net Revenue:** **$${Math.round(b.totalNetRevenue || 0).toLocaleString()}** (Gross Charges: $${Math.round(b.totalGrossCharges || 0).toLocaleString()})\n- **Actual Collected:** **$${Math.round(b.totalActualCollected || 0).toLocaleString()}** (Insurance: $${Math.round(b.totalInsurancePaid || 0).toLocaleString()} | Patient: $${Math.round(b.totalPatientPaid || 0).toLocaleString()})\n- **Pending AR:** **$${Math.round(b.totalPendingAr || 0).toLocaleString()}** (Insurance Pending: $${Math.round(b.totalInsurancePending || 0).toLocaleString()} | Patient Balance: $${Math.round(b.totalPatientBalance || 0).toLocaleString()})\n- **Payment Status Mix:** ${statusBreakdown}\n- **Claim Status Mix:** ${claimBreakdown}\n- **Unbilled Completed Cases:** ${b.unbilledCasesCount} | **Underpayment Variances:** ${b.underpaymentsCount}\n${ediLine}${recentClaimLines ? `\n\n**Recent Claims:**\n${recentClaimLines}` : ''}`;
+        const prepaySegment = (b.totalPatientPrepayments || 0) > 0
+          ? ` (incl. $${Math.round(b.totalPatientPrepayments).toLocaleString()} Prepayment across ${b.prepaidCaseCount || 0} case(s))`
+          : '';
+        responseMarkdown = `### Live Billing, Payment Status & Remittance Summary (${b.totalCases} Active Cases)\n\n- **Expected Net Revenue:** **$${Math.round(b.totalNetRevenue || 0).toLocaleString()}** (Gross Charges: $${Math.round(b.totalGrossCharges || 0).toLocaleString()})\n- **Actual Collected:** **$${Math.round(b.totalActualCollected || 0).toLocaleString()}** (Insurance: $${Math.round(b.totalInsurancePaid || 0).toLocaleString()} | Patient: $${Math.round(b.totalPatientPaid || 0).toLocaleString()}${prepaySegment})\n- **Pending AR:** **$${Math.round(b.totalPendingAr || 0).toLocaleString()}** (Insurance Pending: $${Math.round(b.totalInsurancePending || 0).toLocaleString()} | Patient Balance: $${Math.round(b.totalPatientBalance || 0).toLocaleString()})\n- **Payment Status Mix:** ${statusBreakdown}\n- **Claim Status Mix:** ${claimBreakdown}\n- **Unbilled Completed Cases:** ${b.unbilledCasesCount} | **Underpayment Variances:** ${b.underpaymentsCount}\n${ediLine}${recentClaimLines ? `\n\n**Recent Claims:**\n${recentClaimLines}` : ''}`;
       } else {
         citations.push({ source: 'RCM Billing Engine', metric: '835 Feed Status', value: 'Offline Baseline' });
         responseMarkdown = '### Billing, Payment & Remittance Status (Offline Mode)\n\nConnect live facility surgical logs and EDI 835 remittance batches to inspect real-time collections, pending AR buckets, and claim payment status.';

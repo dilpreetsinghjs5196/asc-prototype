@@ -17,6 +17,10 @@ import PrebillCompletenessModal from './PrebillCompletenessModal';
 import SearchableSelect from './SearchableSelect';
 import TermTooltip from './TermTooltip';
 import { getCaseBillingPaymentBreakdown } from '../services/liveCaseLogAnalyticsService';
+import {
+    PREPAYMENT_METHOD_OPTIONS,
+    reconcilePrepaymentWithBilling
+} from '../utils/patientPrepaymentUtils';
 import './SurgeryScheduler.css';
 
 const getBillingStatusPillStyle = (status) => {
@@ -137,6 +141,10 @@ const SurgeryScheduler = ({
         insurance_pending: '',
         patient_paid: '',
         patient_balance: '',
+        patient_prepayment: '',
+        prepayment_date: '',
+        prepayment_method: 'CARD',
+        prepayment_reference: '',
         remittance_date: '',
         statement_date: '',
         carc_codes: '',
@@ -244,6 +252,10 @@ const SurgeryScheduler = ({
         applyFixedCosmeticFee: false,
         cosmeticFacilityFee: calculateCosmeticFees(60).facilityFee,
         cosmeticAnesthesiaFee: 0,
+        patientPrepayment: 0,
+        prepaymentMethod: 'CARD',
+        prepaymentDate: '',
+        prepaymentReference: '',
         circulatorStaffId: '',
         scrubStaffId: '',
         anesthesiaStaffId: '',
@@ -374,6 +386,10 @@ const SurgeryScheduler = ({
             applyFixedCosmeticFee: false,
             cosmeticFacilityFee: calculateCosmeticFees(60).facilityFee,
             cosmeticAnesthesiaFee: 0,
+            patientPrepayment: 0,
+            prepaymentMethod: 'CARD',
+            prepaymentDate: '',
+            prepaymentReference: '',
             circulatorStaffId: '',
             scrubStaffId: '',
             anesthesiaStaffId: '',
@@ -572,6 +588,10 @@ const SurgeryScheduler = ({
             applyFixedCosmeticFee: surgery.payment_model === 'Cosmetic_Fixed' || parseFloat(surgery.cosmetic_facility_fee || 0) > 0,
             cosmeticFacilityFee: parseFloat(surgery.cosmetic_facility_fee) || calculateCosmeticFees(surgery.duration_minutes || 60).facilityFee,
             cosmeticAnesthesiaFee: parseFloat(surgery.cosmetic_anesthesia_fee || 0),
+            patientPrepayment: parseFloat(surgery.patient_prepayment || 0),
+            prepaymentMethod: surgery.prepayment_method || 'CARD',
+            prepaymentDate: (surgery.prepayment_date || '').slice(0, 10),
+            prepaymentReference: surgery.prepayment_reference || '',
             circulatorStaffId: '',
             scrubStaffId: '',
             anesthesiaStaffId: '',
@@ -1043,6 +1063,33 @@ const SurgeryScheduler = ({
             _staff_fee_total: calculatedStaffFee
         };
 
+        const previousPrepayment = editingSurgery ? (Number(editingSurgery.patient_prepayment || 0) || 0) : 0;
+        const nextPrepayment = Math.max(0, parseFloat(formData.patientPrepayment || 0) || 0);
+        const reconciledPrepay = reconcilePrepaymentWithBilling({
+            previousPrepayment,
+            nextPrepayment,
+            previousPatientPaid: editingSurgery ? (Number(editingSurgery.patient_paid || 0) || 0) : 0,
+            previousPatientBalance: editingSurgery?.patient_balance != null ? Number(editingSurgery.patient_balance) : null,
+            expectedNet: reimbursementSum,
+            insurancePaid: editingSurgery ? (Number(editingSurgery.insurance_paid || 0) || 0) : 0,
+            insurancePending: editingSurgery?.insurance_pending != null ? Number(editingSurgery.insurance_pending) : 0,
+            isSelfPayOrCosmetic: useCosmeticOverride || formData.paymentModel === 'Self_Pay',
+            isProbono: formData.paymentModel === 'Pro_Bono' || formData.isProbono,
+            claimStatus: editingSurgery?.claim_status || null
+        });
+        const prepaymentChanged = nextPrepayment > 0 || (editingSurgery != null && nextPrepayment !== previousPrepayment);
+        const prepaymentPatch = prepaymentChanged ? {
+            patient_prepayment: reconciledPrepay.patient_prepayment,
+            prepayment_date: nextPrepayment > 0 ? (formData.prepaymentDate || new Date().toISOString().slice(0, 10)) : null,
+            prepayment_method: nextPrepayment > 0 ? (formData.prepaymentMethod || 'CARD') : null,
+            prepayment_reference: nextPrepayment > 0 && formData.prepaymentReference?.trim() ? formData.prepaymentReference.trim() : null,
+            patient_paid: reconciledPrepay.patient_paid,
+            ...(reconciledPrepay.patient_balance !== undefined ? { patient_balance: reconciledPrepay.patient_balance } : {}),
+            ...(reconciledPrepay.payment_status && (!editingSurgery || !editingSurgery.payment_status || editingSurgery.payment_status === 'UNPAID' || nextPrepayment !== previousPrepayment)
+                ? { payment_status: reconciledPrepay.payment_status }
+                : {})
+        } : {};
+
         const surgeryData = {
             patient_id: parseInt(formData.patientId),
             surgeon_id: selectedSurgeonObj?.id || null,
@@ -1079,6 +1126,7 @@ const SurgeryScheduler = ({
             expected_reimbursement: parseFloat(reimbursementSum),
             write_off: parseFloat(formData.writeOff || 0),
             is_probono: formData.paymentModel === 'Pro_Bono' || formData.isProbono,
+            ...prepaymentPatch,
             or_room: (() => {
                 const matched = operatingRoomsList.find(r => getOperatingRoomOptionValue(r) === formData.orRoom);
                 if (matched && matched.room_number != null) {
@@ -1306,6 +1354,10 @@ const SurgeryScheduler = ({
             insurance_pending: surgery.insurance_pending != null ? String(surgery.insurance_pending) : String(b.insurancePending || 0),
             patient_paid: surgery.patient_paid != null ? String(surgery.patient_paid) : String(b.patientPaid || 0),
             patient_balance: surgery.patient_balance != null ? String(surgery.patient_balance) : String(b.patientBalance || 0),
+            patient_prepayment: surgery.patient_prepayment != null ? String(surgery.patient_prepayment) : String(b.patientPrepayment || 0),
+            prepayment_date: (surgery.prepayment_date || b.prepaymentDate || '').slice(0, 10),
+            prepayment_method: surgery.prepayment_method || b.prepaymentMethod || 'CARD',
+            prepayment_reference: surgery.prepayment_reference || b.prepaymentReference || '',
             remittance_date: (surgery.remittance_date || b.remittanceDate || '').slice(0, 10),
             statement_date: (surgery.statement_date || b.statementDate || '').slice(0, 10),
             carc_codes: Array.isArray(surgery.carc_codes)
@@ -1323,14 +1375,23 @@ const SurgeryScheduler = ({
         setBillingError('');
         try {
             const toOptNum = (v) => (v === '' || v === null || v === undefined ? undefined : Number(v));
+            const rawPrepay = toOptNum(billingForm.patient_prepayment);
+            const rawPatPaid = toOptNum(billingForm.patient_paid);
+            const effectivePatPaid = rawPrepay != null && rawPrepay > 0
+                ? Math.max(rawPrepay, rawPatPaid ?? 0)
+                : rawPatPaid;
             const billingPatch = {
                 claim_status: billingForm.claim_status,
                 payment_status: billingForm.payment_status,
                 billed_amount: toOptNum(billingForm.billed_amount),
                 insurance_paid: toOptNum(billingForm.insurance_paid),
                 insurance_pending: toOptNum(billingForm.insurance_pending),
-                patient_paid: toOptNum(billingForm.patient_paid),
+                patient_paid: effectivePatPaid,
                 patient_balance: toOptNum(billingForm.patient_balance),
+                patient_prepayment: rawPrepay,
+                prepayment_date: billingForm.prepayment_date || (rawPrepay > 0 ? new Date().toISOString().slice(0, 10) : undefined),
+                prepayment_method: billingForm.prepayment_method || undefined,
+                prepayment_reference: billingForm.prepayment_reference?.trim() || undefined,
                 remittance_date: billingForm.remittance_date || undefined,
                 statement_date: billingForm.statement_date || undefined,
                 carc_codes: billingForm.carc_codes?.trim() || undefined,
@@ -1347,6 +1408,10 @@ const SurgeryScheduler = ({
                 ...(billingPatch.insurance_pending !== undefined ? { insurance_pending: updatedRow?.insurance_pending ?? billingPatch.insurance_pending } : {}),
                 ...(billingPatch.patient_paid !== undefined ? { patient_paid: updatedRow?.patient_paid ?? billingPatch.patient_paid } : {}),
                 ...(billingPatch.patient_balance !== undefined ? { patient_balance: updatedRow?.patient_balance ?? billingPatch.patient_balance } : {}),
+                ...(billingPatch.patient_prepayment !== undefined ? { patient_prepayment: updatedRow?.patient_prepayment ?? billingPatch.patient_prepayment } : {}),
+                ...(billingPatch.prepayment_date ? { prepayment_date: updatedRow?.prepayment_date || billingPatch.prepayment_date } : {}),
+                ...(billingPatch.prepayment_method ? { prepayment_method: updatedRow?.prepayment_method || billingPatch.prepayment_method } : {}),
+                ...(billingPatch.prepayment_reference ? { prepayment_reference: updatedRow?.prepayment_reference || billingPatch.prepayment_reference } : {}),
                 ...(billingPatch.remittance_date ? { remittance_date: updatedRow?.remittance_date || billingPatch.remittance_date } : {}),
                 ...(billingPatch.statement_date ? { statement_date: updatedRow?.statement_date || billingPatch.statement_date } : {}),
                 ...(billingPatch.carc_codes ? { carc_codes: updatedRow?.carc_codes || billingPatch.carc_codes } : {}),
@@ -2603,6 +2668,90 @@ const SurgeryScheduler = ({
                                         </div>
                                     </div>
                                 )}
+
+                                {/* Patient Prepayment / Upfront Deposit */}
+                                <div style={{
+                                    marginTop: '12px',
+                                    padding: '12px 14px',
+                                    borderRadius: '8px',
+                                    background: 'rgba(13, 148, 136, 0.06)',
+                                    border: '1px solid rgba(13, 148, 136, 0.28)'
+                                }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px', gap: '8px', flexWrap: 'wrap' }}>
+                                        <span style={{ fontSize: '0.78rem', fontWeight: '700', color: '#0f766e', textTransform: 'uppercase', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                                            <CreditCard size={14} />
+                                            <TermTooltip term="Patient Prepayment">Patient Prepayment / Upfront Deposit</TermTooltip>
+                                        </span>
+                                        <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
+                                            {Number(formData.patientPrepayment || 0) > 0
+                                                ? `Included in Patient Paid ($${Number(formData.patientPrepayment).toFixed(2)} collected prior to DOS)`
+                                                : 'Optional pre-op copay, deductible, or self-pay deposit'}
+                                        </span>
+                                    </div>
+                                    <div className="form-row" style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '12px' }}>
+                                        <div className="form-group" style={{ marginBottom: 0 }}>
+                                            <label htmlFor="patientPrepayment">Prepayment Amount ($)</label>
+                                            <div style={{ position: 'relative' }}>
+                                                <DollarSign size={13} style={{ position: 'absolute', left: '10px', top: '13px', color: 'var(--text-muted)' }} />
+                                                <input
+                                                    id="patientPrepayment"
+                                                    type="number"
+                                                    step="0.01"
+                                                    min="0"
+                                                    className="form-input"
+                                                    style={{ paddingLeft: '28px' }}
+                                                    placeholder="0.00"
+                                                    value={formData.patientPrepayment || ''}
+                                                    onChange={(e) => {
+                                                        const amt = parseFloat(e.target.value) || 0;
+                                                        setFormData((prev) => ({
+                                                            ...prev,
+                                                            patientPrepayment: amt,
+                                                            prepaymentDate: amt > 0 && !prev.prepaymentDate
+                                                                ? new Date().toISOString().split('T')[0]
+                                                                : prev.prepaymentDate
+                                                        }));
+                                                    }}
+                                                />
+                                            </div>
+                                        </div>
+                                        <div className="form-group" style={{ marginBottom: 0 }}>
+                                            <label htmlFor="prepaymentMethod">Prepayment Method</label>
+                                            <select
+                                                id="prepaymentMethod"
+                                                className="form-input"
+                                                value={formData.prepaymentMethod || 'CARD'}
+                                                onChange={(e) => setFormData({ ...formData, prepaymentMethod: e.target.value })}
+                                            >
+                                                {PREPAYMENT_METHOD_OPTIONS.map((opt) => (
+                                                    <option key={opt.value} value={opt.value}>{opt.label}</option>
+                                                ))}
+                                            </select>
+                                        </div>
+                                        <div className="form-group" style={{ marginBottom: 0 }}>
+                                            <label htmlFor="prepaymentDate">Prepayment Date</label>
+                                            <input
+                                                id="prepaymentDate"
+                                                type="date"
+                                                className="form-input"
+                                                value={formData.prepaymentDate || ''}
+                                                onChange={(e) => setFormData({ ...formData, prepaymentDate: e.target.value })}
+                                            />
+                                        </div>
+                                        <div className="form-group" style={{ marginBottom: 0 }}>
+                                            <label htmlFor="prepaymentReference">Receipt / Auth Ref #</label>
+                                            <input
+                                                id="prepaymentReference"
+                                                type="text"
+                                                maxLength={120}
+                                                className="form-input"
+                                                placeholder="e.g. POS-4812"
+                                                value={formData.prepaymentReference || ''}
+                                                onChange={(e) => setFormData({ ...formData, prepaymentReference: e.target.value })}
+                                            />
+                                        </div>
+                                    </div>
+                                </div>
                             </div>
 
                             {/* CPT Codes Selection */}
@@ -3891,7 +4040,8 @@ const SurgeryScheduler = ({
                                                             'Patient MRN', 'Date', 'Time', 'Surgeon', 'CPT Code(s)',
                                                             'Duration (mins)', 'Turnover (mins)', 'Tray Cost', 'Total Price', 'Status',
                                                             'Claim Status', 'Payment Status', 'Billed Amount', 'Insurance Paid',
-                                                            'Insurance Pending', 'Patient Paid', 'Patient Balance', 'Remittance Date', 'CARC Codes'
+                                                            'Insurance Pending', 'Patient Prepayment', 'Prepayment Date', 'Prepayment Method',
+                                                            'Patient Paid', 'Patient Balance', 'Remittance Date', 'CARC Codes'
                                                         ];
                                                         let totalDur = 0;
                                                         let totalTurn = 0;
@@ -3900,6 +4050,7 @@ const SurgeryScheduler = ({
                                                         let totalBilledSum = 0;
                                                         let totalInsPaidSum = 0;
                                                         let totalInsPendSum = 0;
+                                                        let totalPrepaySum = 0;
                                                         let totalPatPaidSum = 0;
                                                         let totalPatBalSum = 0;
                                                         const rows = filteredMonthSurgeries.map(s => {
@@ -3929,6 +4080,7 @@ const SurgeryScheduler = ({
                                                             totalBilledSum += Number(billing.billedAmount || 0);
                                                             totalInsPaidSum += Number(billing.insurancePaid || 0);
                                                             totalInsPendSum += Number(billing.insurancePending || 0);
+                                                            totalPrepaySum += Number(billing.patientPrepayment || 0);
                                                             totalPatPaidSum += Number(billing.patientPaid || 0);
                                                             totalPatBalSum += Number(billing.patientBalance || 0);
                                                             return [
@@ -3947,6 +4099,9 @@ const SurgeryScheduler = ({
                                                                 Number(billing.billedAmount || 0),
                                                                 Number(billing.insurancePaid || 0),
                                                                 Number(billing.insurancePending || 0),
+                                                                Number(billing.patientPrepayment || 0),
+                                                                billing.prepaymentDate || '',
+                                                                billing.prepaymentMethod || '',
                                                                 Number(billing.patientPaid || 0),
                                                                 Number(billing.patientBalance || 0),
                                                                 billing.remittanceDate || '',
@@ -3966,6 +4121,9 @@ const SurgeryScheduler = ({
                                                             totalBilledSum,
                                                             totalInsPaidSum,
                                                             totalInsPendSum,
+                                                            totalPrepaySum,
+                                                            '',
+                                                            '',
                                                             totalPatPaidSum,
                                                             totalPatBalSum,
                                                             '',
@@ -4155,6 +4313,11 @@ const SurgeryScheduler = ({
                                                                                     {' / '}
                                                                                     <span style={{ color: billing.patientBalance > 0 ? '#b45309' : 'var(--text-secondary)' }}>{formatCurrency(billing.patientBalance)} bal</span>
                                                                                 </div>
+                                                                                {billing.patientPrepayment > 0 && (
+                                                                                    <div style={{ fontSize: '0.64rem', color: '#0f766e', fontWeight: 700 }}>
+                                                                                        Prepaid: {formatCurrency(billing.patientPrepayment)}{billing.prepaymentDate ? ` (${billing.prepaymentDate})` : ''}
+                                                                                    </div>
+                                                                                )}
                                                                             </div>
                                                                             {Array.isArray(billing.carcCodes) && billing.carcCodes.length > 0 && (
                                                                                 <div style={{ fontSize: '0.64rem', color: '#b45309', fontWeight: 700 }}>
@@ -4450,9 +4613,78 @@ const SurgeryScheduler = ({
                                 </div>
                             </div>
 
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '12px', padding: '10px 12px', borderRadius: '8px', background: 'rgba(13, 148, 136, 0.06)', border: '1px solid rgba(13, 148, 136, 0.25)' }}>
+                                <div className="form-group" style={{ marginBottom: 0 }}>
+                                    <label>
+                                        <TermTooltip term="Patient Prepayment">Patient Prepayment ($)</TermTooltip>
+                                    </label>
+                                    <input
+                                        type="number"
+                                        step="0.01"
+                                        min="0"
+                                        className="form-input"
+                                        value={billingForm.patient_prepayment}
+                                        onChange={(e) => {
+                                            const nextStr = e.target.value;
+                                            const prevPrepay = Number(billingForm.patient_prepayment || 0) || 0;
+                                            const nextPrepay = Number(nextStr || 0) || 0;
+                                            const delta = Math.round((nextPrepay - prevPrepay) * 100) / 100;
+                                            setBillingForm((prev) => {
+                                                const curPaid = Number(prev.patient_paid || 0) || 0;
+                                                const curBal = prev.patient_balance !== '' ? (Number(prev.patient_balance || 0) || 0) : null;
+                                                const nextPaid = Math.max(nextPrepay, Math.round((curPaid + delta) * 100) / 100);
+                                                const nextBal = curBal !== null ? Math.max(0, Math.round((curBal - delta) * 100) / 100) : '';
+                                                return {
+                                                    ...prev,
+                                                    patient_prepayment: nextStr,
+                                                    patient_paid: String(nextPaid),
+                                                    ...(curBal !== null ? { patient_balance: String(nextBal) } : {}),
+                                                    prepayment_date: nextPrepay > 0 && !prev.prepayment_date
+                                                        ? new Date().toISOString().slice(0, 10)
+                                                        : prev.prepayment_date
+                                                };
+                                            });
+                                        }}
+                                    />
+                                </div>
+                                <div className="form-group" style={{ marginBottom: 0 }}>
+                                    <label>Prepayment Method</label>
+                                    <select
+                                        className="form-input"
+                                        value={billingForm.prepayment_method || 'CARD'}
+                                        onChange={(e) => setBillingForm((prev) => ({ ...prev, prepayment_method: e.target.value }))}
+                                    >
+                                        {PREPAYMENT_METHOD_OPTIONS.map((opt) => (
+                                            <option key={opt.value} value={opt.value}>{opt.label}</option>
+                                        ))}
+                                    </select>
+                                </div>
+                                <div className="form-group" style={{ marginBottom: 0 }}>
+                                    <label>Prepayment Date / Ref</label>
+                                    <div style={{ display: 'flex', gap: '6px' }}>
+                                        <input
+                                            type="date"
+                                            className="form-input"
+                                            style={{ flex: 1, minWidth: 0 }}
+                                            value={billingForm.prepayment_date || ''}
+                                            onChange={(e) => setBillingForm((prev) => ({ ...prev, prepayment_date: e.target.value }))}
+                                        />
+                                        <input
+                                            type="text"
+                                            maxLength={120}
+                                            className="form-input"
+                                            style={{ width: '92px' }}
+                                            placeholder="Ref #"
+                                            value={billingForm.prepayment_reference || ''}
+                                            onChange={(e) => setBillingForm((prev) => ({ ...prev, prepayment_reference: e.target.value }))}
+                                        />
+                                    </div>
+                                </div>
+                            </div>
+
                             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '12px' }}>
                                 <div className="form-group">
-                                    <label>Patient Paid ($)</label>
+                                    <label>Patient Paid ($ Total incl. Prepay)</label>
                                     <input
                                         type="number"
                                         step="0.01"

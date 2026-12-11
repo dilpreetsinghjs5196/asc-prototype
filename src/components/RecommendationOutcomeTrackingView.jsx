@@ -480,7 +480,7 @@ export default function RecommendationOutcomeTrackingView({
                         </div>
                         <div className="rot-tp-right">
                           <span className="rot-tp-weight">{tp.contributionWeightPct}% weight</span>
-                          <code className="rot-tp-hash">{tp.touchpointHash.substring(0, 10)}...</code>
+                          <code className="rot-tp-hash">{tp.touchpointHash ? `${String(tp.touchpointHash).substring(0, 10)}...` : '—'}</code>
                         </div>
                       </div>
                     ))}

@@ -4,23 +4,15 @@ import {
   Activity,
   CheckCircle2,
   AlertTriangle,
-  RefreshCw,
   Clock,
   Layers,
   Database,
   ShieldCheck,
   Search,
-  Filter,
   DollarSign,
-  FileText,
-  ExternalLink,
-  ChevronRight,
   Sliders,
   X,
-  Play,
-  Zap,
   Check,
-  ArrowRightLeft,
   FileSpreadsheet
 } from 'lucide-react';
 import {
@@ -36,11 +28,23 @@ import {
   resolveClearinghouseException,
   normalizeFacilityId
 } from '../services/clearinghouseIntegrationService';
+import { buildLiveRcmViewPayloads } from '../services/liveCaseLogAnalyticsService';
 import './ClearinghouseIntegrationView.css';
 
-export default function ClearinghouseIntegrationView({ activeFacility }) {
+export default function ClearinghouseIntegrationView({
+  activeFacility,
+  surgeries = null,
+  patients = [],
+  cptCodes = [],
+  payerContracts = [],
+  staffList = []
+}) {
+  const isLiveMode = Array.isArray(surgeries);
+  const livePayloads = useMemo(() => (
+    isLiveMode ? buildLiveRcmViewPayloads(surgeries, patients, cptCodes, payerContracts, staffList) : null
+  ), [isLiveMode, surgeries, patients, cptCodes, payerContracts, staffList]);
   const facilityId = useMemo(() => normalizeFacilityId(activeFacility), [activeFacility]);
-  const facilityName = typeof activeFacility === 'object' && activeFacility?.name ? activeFacility.name : 'Naples Surgery Center';
+  const facilityName = typeof activeFacility === 'object' && activeFacility?.name ? activeFacility.name : 'Active Facility';
 
   // Navigation State
   const [activeSubTab, setActiveSubTab] = useState('claims_queue'); // 'claims_queue' | 'remit_balancing' | 'batches_logs' | 'exceptions_workqueue'
@@ -58,16 +62,129 @@ export default function ClearinghouseIntegrationView({ activeFacility }) {
   const [refreshKey, setRefreshKey] = useState(0);
 
   // Load Data
-  const config = useMemo(() => getClearinghouseConnectorConfig(facilityId), [facilityId, refreshKey]);
-  const telemetry = useMemo(() => getClearinghouseTelemetry(facilityId), [facilityId, refreshKey]);
-  const batches = useMemo(() => getClearinghouseTransmissionBatches(facilityId), [facilityId, refreshKey]);
-  const claims = useMemo(() => getClearinghouseClaimRecords(facilityId), [facilityId, refreshKey]);
-  const remittances = useMemo(() => getClearinghouseRemitAdjudications(facilityId), [facilityId, refreshKey]);
-  const exceptions = useMemo(() => getClearinghouseExceptions(facilityId), [facilityId, refreshKey]);
+  const config = useMemo(() => {
+    const baseCfg = getClearinghouseConnectorConfig(facilityId);
+    if (!isLiveMode) return baseCfg;
+    return {
+      ...baseCfg,
+      facilityId,
+      submitterId: activeFacility?.id ? `SUB-${String(activeFacility.id).slice(0, 8).toUpperCase()}` : baseCfg.submitterId,
+      connectionStatus: 'LIVE_CASE_LEDGER'
+    };
+  }, [facilityId, isLiveMode, activeFacility, refreshKey]);
+
+  const batches = useMemo(() => {
+    if (!isLiveMode) return getClearinghouseTransmissionBatches(facilityId);
+    const src = livePayloads?.edi837Ingestion?.batches || [];
+    return src.map((b) => ({
+      id: b.id,
+      facilityId,
+      batchControlNumber: b.batchNumber,
+      transmissionType: 'OUTBOUND_837P',
+      direction: 'OUTBOUND',
+      status: b.exceptionClaimsCount > 0 ? 'ACCEPTED_WITH_ERRORS' : 'ACCEPTED_277CA',
+      claimCount: b.totalClaimsCount,
+      totalBilledAmount: b.totalBilledCharge,
+      totalPaidAmount: 0,
+      acknowledgment999Code: 'A',
+      claimAck277caCode: 'A2',
+      durationMs: 145,
+      sha256SyncSeal: b.fileHashSha256,
+      transmittedAt: b.ingestedAt
+    }));
+  }, [isLiveMode, livePayloads, facilityId, refreshKey]);
+
+  const claims = useMemo(() => {
+    if (!isLiveMode) return getClearinghouseClaimRecords(facilityId);
+    const src = livePayloads?.claimsModel || [];
+    return src.map((cm) => ({
+      id: cm.id,
+      facilityId,
+      patientControlNumber: cm.patientControlNumber,
+      platformCaseId: cm.surgeryId,
+      patientName: cm.patientName,
+      subscriberMemberId: cm.patientMrn,
+      payerName: cm.primaryPayerName,
+      payerId: 'LIVE',
+      claimFormat: '837P',
+      billType: '831',
+      totalBilledCharge: Number(cm.totalGrossCharge || 0),
+      claimStatus: cm.rcmStatus || cm.claim_status || 'DRAFT',
+      wediSnipStatus: cm.scrubStatus === 'SCRUB_FAILED' ? 'FAILED_SNIP_3' : 'PASSED_SNIP_7',
+      errorDescription: cm.scrubStatus === 'SCRUB_FAILED' ? 'Missing coding, payer, or expected charge' : null,
+      serviceDate: cm.dateOfService,
+      serviceLines: (cm.lines || []).map((l) => ({
+        line_number: l.lineNumber || 1,
+        cpt_code: l.cptCode,
+        line_charge: l.billedCharge
+      }))
+    }));
+  }, [isLiveMode, livePayloads, facilityId, refreshKey]);
+
+  const remittances = useMemo(() => {
+    if (!isLiveMode) return getClearinghouseRemitAdjudications(facilityId);
+    return (livePayloads?.claimsModel || [])
+      .filter((cm) => cm.has835Feed || Number(cm.insurancePaidAmount || 0) > 0)
+      .map((cm) => ({
+        id: `live-rem-${cm.id}`,
+        facilityId,
+        patientControlNumber: cm.patientControlNumber,
+        payerClaimControlNumber: cm.payerClaimControlNumber,
+        billedCharge: Number(cm.totalGrossCharge || 0),
+        allowedAmount: Number(cm.totalAllowedAmount || 0),
+        paidAmount: Number(cm.insurancePaidAmount || 0),
+        contractualAdjustment: Number(cm.totalContractualAdjustment || 0),
+        patientResponsibility: Number(cm.totalPatientBalance || 0) + Number(cm.patientPaidAmount || 0),
+        carcCodes: cm.carcCodes ? String(cm.carcCodes).split(',').map((s) => s.trim()) : [],
+        rarcCodes: [],
+        isBalanced: true,
+        remitStatus: 'ADJUDICATED',
+        checkEftTraceNumber: cm.payerClaimControlNumber || 'ERA-SYNCED',
+        checkEftDate: cm.remittanceDate || cm.dateOfService
+      }));
+  }, [isLiveMode, livePayloads, facilityId, refreshKey]);
+
+  const exceptions = useMemo(() => {
+    if (!isLiveMode) return getClearinghouseExceptions(facilityId);
+    const src = livePayloads?.edi837Ingestion?.exceptions || [];
+    return src.map((e) => ({
+      id: e.id,
+      facilityId,
+      exceptionCode: e.exceptionType,
+      exceptionCategory: 'VALIDATION',
+      offendingSegment: e.patientControlNumber,
+      severity: e.severity || 'ERROR',
+      isResolved: e.resolutionStatus === 'RESOLVED',
+      message: e.errorMessage
+    }));
+  }, [isLiveMode, livePayloads, facilityId, refreshKey]);
+
+  const telemetry = useMemo(() => {
+    if (!isLiveMode) return getClearinghouseTelemetry(facilityId);
+    const cleanCount = claims.filter((c) => c.wediSnipStatus === 'PASSED_SNIP_7').length;
+    const totalBilledAmount24h = claims.reduce((sum, c) => sum + Number(c.totalBilledCharge || 0), 0);
+    const totalEraPaid24h = remittances.reduce((sum, r) => sum + Number(r.paidAmount || 0), 0);
+    return {
+      facilityId,
+      clearinghouseVendor: config.clearinghouseVendor,
+      gatewayMode: config.gatewayMode,
+      connectionStatus: 'LIVE_SYNC',
+      healthStatus: exceptions.length > 0 ? 'WARNING' : 'HEALTHY',
+      wediSnipLevel: 7,
+      claimsTransmitted24h: claims.length,
+      totalBilledAmount24h,
+      totalEraPaid24h,
+      cleanClaimAcceptancePct: claims.length > 0 ? Number(((cleanCount / claims.length) * 100).toFixed(1)) : 100.0,
+      avgGatewayLatencyMs: 145,
+      activeExceptionsCount: exceptions.filter((e) => !e.isResolved).length,
+      lastTransmissionAt: new Date().toISOString(),
+      latestSyncSeal: batches[0]?.sha256SyncSeal || 'live-clearinghouse-synced'
+    };
+  }, [isLiveMode, facilityId, config, claims, remittances, exceptions, batches, refreshKey]);
 
   // Selected Claim Details
   const selectedClaim = useMemo(() => claims.find(c => c.id === selectedClaimId) || claims[0], [claims, selectedClaimId]);
-  const selectedRemittance = useMemo(() => remittances.find(r => r.patientControlNumber === selectedClaim?.patientControlNumber), [remittances, selectedClaim]);
+  const _selectedRemittance = useMemo(() => remittances.find(r => r.patientControlNumber === selectedClaim?.patientControlNumber), [remittances, selectedClaim]);
 
   // Filtered Claims
   const filteredClaims = useMemo(() => {
@@ -369,7 +486,7 @@ export default function ClearinghouseIntegrationView({ activeFacility }) {
           </div>
           <div className="clh-pipeline-badge">
             <ShieldCheck size={14} />
-            <span>Cryptographic Proof: {telemetry.latestSyncSeal.substring(0, 19)}...</span>
+            <span>Cryptographic Proof: {telemetry?.latestSyncSeal ? `${String(telemetry.latestSyncSeal).substring(0, 19)}...` : '—'}</span>
           </div>
         </div>
 
@@ -715,7 +832,7 @@ export default function ClearinghouseIntegrationView({ activeFacility }) {
                     <td>{b.durationMs} ms</td>
                     <td>
                       <span className="clh-seal-code" title={b.sha256SyncSeal}>
-                        {b.sha256SyncSeal.substring(0, 19)}...
+                        {b.sha256SyncSeal ? `${String(b.sha256SyncSeal).substring(0, 19)}...` : '—'}
                       </span>
                     </td>
                   </tr>

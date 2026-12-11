@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   Scale,
   FileText,
@@ -7,22 +7,16 @@ import {
   Clock,
   TrendingUp,
   Search,
-  Filter,
   Download,
   Plus,
   X,
   ChevronRight,
   ArrowRight,
-  ExternalLink,
-  ShieldCheck,
   FileCheck,
-  Send,
-  Calendar,
   Layers,
-  HelpCircle,
   AlertCircle
 } from 'lucide-react';
-import appealsService, {
+import {
   APPEAL_LEVELS,
   APPEAL_STATUSES,
   EVIDENCE_EXHIBIT_TYPES,
@@ -34,20 +28,43 @@ import appealsService, {
   calculateAppealKpis,
   getBaselineAppeals
 } from '../lib/appealsService';
+import { buildLiveRcmViewPayloads } from '../services/liveCaseLogAnalyticsService';
+import { db } from '../lib/supabase';
 import './AppealsWorkflowView.css';
 
-export default function AppealsWorkflowView() {
-  const [activeTab, setActiveTab] = useState('queue'); // 'queue' | 'evidence' | 'turnaround' | 'analytics'
-  const [appealsList, setAppealsList] = useState(() => getBaselineAppeals());
+export default function AppealsWorkflowView({
+  surgeries = null,
+  patients = [],
+  cptCodes = [],
+  payerContracts = [],
+  staffList = [],
+  activeFacility = null,
+  onBillingUpdated = null
+}) {
+  const isLiveMode = Array.isArray(surgeries);
+  const livePayloads = useMemo(() => (
+    isLiveMode ? buildLiveRcmViewPayloads(surgeries, patients, cptCodes, payerContracts, staffList) : null
+  ), [isLiveMode, surgeries, patients, cptCodes, payerContracts, staffList]);
+  const [activeTab, setActiveTab] = useState('queue');
+  const [appealsList, setAppealsList] = useState(() => (
+    isLiveMode ? (livePayloads?.appealsQueue || []) : getBaselineAppeals()
+  ));
   const [searchQuery, setSearchQuery] = useState('');
   const [levelFilter, setLevelFilter] = useState('ALL');
-  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [statusFilter, _setStatusFilter] = useState('ALL');
 
   // Selected Appeal for Evidence Packet Builder tab
   const [selectedAppealId, setSelectedAppealId] = useState(() => {
-    const list = getBaselineAppeals();
+    const list = isLiveMode ? (livePayloads?.appealsQueue || []) : getBaselineAppeals();
     return list.length > 0 ? list[0].id : null;
   });
+
+  useEffect(() => {
+    if (!isLiveMode) return;
+    const nextList = livePayloads?.appealsQueue || [];
+    setAppealsList(nextList);
+    setSelectedAppealId((prev) => (nextList.some((a) => a.id === prev) ? prev : (nextList[0]?.id || null)));
+  }, [isLiveMode, livePayloads]);
 
   // Modal States
   const [outcomeModalItem, setOutcomeModalItem] = useState(null);
@@ -139,7 +156,7 @@ export default function AppealsWorkflowView() {
   };
 
   // Submit Outcome Settlement
-  const handleSaveOutcome = (e) => {
+  const handleSaveOutcome = async (e) => {
     e.preventDefault();
     if (!outcomeModalItem) return;
 
@@ -159,6 +176,23 @@ export default function AppealsWorkflowView() {
         outcomeNotes
       };
     }));
+
+    if (isLiveMode && outcomeModalItem.surgeryId) {
+      try {
+        const isWonFull = outcomeStatus === 'OVERTURNED_FULL';
+        const isPartial = outcomeStatus === 'OVERTURNED_PARTIAL';
+        const patch = {
+          facility_id: activeFacility?.id,
+          insurance_paid: recAmount,
+          claim_status: isWonFull ? 'PAID' : (isPartial ? 'PARTIALLY_PAID' : 'DENIED'),
+          payment_status: isWonFull ? 'PAID' : (isPartial ? 'PARTIAL' : 'DENIED')
+        };
+        const updated = await db.updateSurgeryBillingAndPayment(outcomeModalItem.surgeryId, patch);
+        onBillingUpdated?.(outcomeModalItem.surgeryId, updated || patch);
+      } catch {
+        // Non-blocking fallback
+      }
+    }
 
     setOutcomeModalItem(null);
   };

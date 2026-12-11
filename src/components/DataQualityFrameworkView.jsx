@@ -4,7 +4,6 @@ import {
   Activity,
   CheckCircle2,
   AlertTriangle,
-  RefreshCw,
   Search,
   Sliders,
   X,
@@ -523,7 +522,7 @@ export default function DataQualityFrameworkView({
                     <td>
                       <span className="dqf-seal-badge" title={rn.sha256_sync_seal}>
                         <ShieldCheck size={13} />
-                        {rn.sha256_sync_seal.substring(0, 16)}...
+                        {rn.sha256_sync_seal ? `${String(rn.sha256_sync_seal).substring(0, 16)}...` : '—'}
                       </span>
                     </td>
                   </tr>

@@ -98,6 +98,10 @@ export default function PatientBalancesView({
         dbBalanceId: dbMatch?.id ?? null,
         patientMrn: item.patientMrn || (surg?.patient_id ? `PT-${surg.patient_id}` : '—'),
         statementDate: surg?.statement_date || dbMatch?.statement_date || item.statementDate,
+        patientPrepayment: Number(surg?.patient_prepayment ?? item.patientPrepayment ?? 0),
+        prepaymentDate: surg?.prepayment_date || item.prepaymentDate || null,
+        prepaymentMethod: surg?.prepayment_method || item.prepaymentMethod || null,
+        prepaymentReference: surg?.prepayment_reference || item.prepaymentReference || null,
         statementCount: dbMatch?.statement_count ?? (surg?.statement_date ? 1 : 0),
         isPaymentPlan: Boolean(dbMatch?.is_payment_plan ?? item.isPaymentPlan),
         paymentPlanTermsMonths: Number(dbMatch?.payment_plan_terms_months ?? item.paymentPlanTermsMonths ?? 0),
@@ -797,7 +801,12 @@ export default function PatientBalancesView({
                         {item.adjustmentsAmount > 0 ? `-$${item.adjustmentsAmount.toFixed(2)}` : '$0.00'}
                       </td>
                       <td style={{ width: '110px' }} className="text-right font-mono text-emerald font-semibold">
-                        ${item.paidAmount.toFixed(2)}
+                        <div>${item.paidAmount.toFixed(2)}</div>
+                        {(item.patientPrepayment || 0) > 0 && (
+                          <div style={{ fontSize: '10px', color: '#0f766e', fontWeight: 700 }}>
+                            Prepay: ${Number(item.patientPrepayment).toFixed(2)}
+                          </div>
+                        )}
                       </td>
                       <td style={{ width: '125px' }} className="text-right">
                         <div className={`font-mono font-bold text-sm ${item.currentBalanceAmount === 0 ? 'text-emerald' : 'text-rose'}`}>

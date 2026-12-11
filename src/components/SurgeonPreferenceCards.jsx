@@ -489,7 +489,7 @@ export default function SurgeonPreferenceCards({
                   >
                     {cards.map(c => (
                       <option key={c.id} value={c.id}>
-                        {c.cardCode} — {c.cardName.substring(0, 45)}...
+                        {c.cardCode} — {c.cardName ? `${String(c.cardName).substring(0, 45)}...` : 'Untitled Card'}
                       </option>
                     ))}
                   </select>

@@ -1,27 +1,16 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   ShieldCheck,
-  ShieldAlert,
   Lock,
-  Unlock,
   CheckCircle2,
   AlertTriangle,
-  AlertCircle,
   Search,
   Filter,
   RefreshCw,
   FileCheck,
   X,
   Layers,
-  Zap,
   Clock,
-  ChevronRight,
-  TrendingUp,
-  DollarSign,
-  Activity,
-  Sliders,
-  Scale,
-  Award,
   Hash,
   UserCheck
 } from 'lucide-react';
@@ -33,16 +22,74 @@ import {
   ACTION_BOUNDARIES_REGISTRY,
   SEED_PROPOSED_ACTIONS,
   calculatePermissionsTelemetry,
-  decideActionProposal,
-  hasAiPermission
+  decideActionProposal
 } from '../services/aiPermissionsService';
+import { buildLiveDecisionActions } from '../services/liveCaseLogAnalyticsService';
 import './AIPermissionsView.css';
 
-export default function AIPermissionsView() {
+export default function AIPermissionsView({
+  activeFacility = null,
+  surgeries = null,
+  surgeonsList = [],
+  payers = [],
+  cptCodes = [],
+  staffList = [],
+  authUser = null
+}) {
+  const isLiveMode = Array.isArray(surgeries);
+  const [mountTimestamp] = useState(() => Date.now());
+  const liveActionBundles = useMemo(() => (
+    isLiveMode
+      ? buildLiveDecisionActions(surgeries, surgeonsList, payers, cptCodes, staffList, [], activeFacility)
+      : null
+  ), [isLiveMode, surgeries, surgeonsList, payers, cptCodes, staffList, activeFacility]);
+
+  const liveDerivedProposals = useMemo(() => {
+    if (!isLiveMode) return SEED_PROPOSED_ACTIONS;
+    const actions = liveActionBundles?.nextBestActions || [];
+    const facId = activeFacility?.id || 'live-facility';
+    const facName = activeFacility?.name || 'Active Facility';
+    return actions.slice(0, 12).map((act, idx) => ({
+      id: act.id || `live-prop-${idx + 1}`,
+      facilityId: facId,
+      actionId: act.action_code || 'live_operational_recommendation',
+      actionName: act.title || act.category || 'Live Operational Recommendation',
+      domain: String(act.category || '').includes('OR') || String(act.category || '').includes('BLOCK') ? 'CLINICAL' : 'FINANCIAL',
+      riskTier: Number(act.expected_financial_impact || 0) >= 2500 ? RISK_TIERS.PROPOSED_MUTATION : RISK_TIERS.EXPORT_SYNTHESIS,
+      requesterId: 'ai_realtime_runner',
+      requesterRole: 'analyst',
+      title: `${act.title} (${facName})`,
+      rationale: act.rationale || act.recommended_action || 'Generated from live surgical case & RCM telemetry.',
+      proposedPayload: {
+        category: act.category,
+        priorityTier: act.priority_tier,
+        expectedImpactDollars: Number(act.expected_financial_impact || 0)
+      },
+      projectedImpact: {
+        expectedImpactDollars: Number(act.expected_financial_impact || 0),
+        confidencePct: Math.round(Number(act.confidence_score || 0.85) * 100)
+      },
+      status: PROPOSAL_STATUSES.PENDING_APPROVAL,
+      approverId: null,
+      approverRole: null,
+      decisionNotes: null,
+      decidedAt: null,
+      expiresAt: new Date(mountTimestamp + 24 * 3600000).toISOString(),
+      executionHash: `live_prop_${idx + 1}`,
+      createdAt: new Date(mountTimestamp).toISOString()
+    }));
+  }, [isLiveMode, liveActionBundles, activeFacility, mountTimestamp]);
+
   const [activeTab, setActiveTab] = useState('queue'); // 'queue', 'matrix', 'audit'
-  const [proposals, setProposals] = useState(SEED_PROPOSED_ACTIONS);
+  const [proposals, setProposals] = useState(liveDerivedProposals);
   const [statusFilter, setStatusFilter] = useState('PENDING_APPROVAL');
   const [searchQuery, setSearchQuery] = useState('');
+
+  useEffect(() => {
+    if (isLiveMode) {
+      setProposals(liveDerivedProposals);
+    }
+  }, [isLiveMode, liveDerivedProposals]);
   const [selectedProposal, setSelectedProposal] = useState(null); // Detail / Confirmation Modal
   const [decisionNotes, setDecisionNotes] = useState('');
   const [activeDecisionType, setActiveDecisionType] = useState('APPROVE');
@@ -87,8 +134,8 @@ export default function AIPermissionsView() {
         selectedProposal,
         activeDecisionType,
         {
-          userId: 'usr_clinical_director',
-          role: 'clinical_director',
+          userId: authUser?.email || authUser?.id || 'usr_facility_admin',
+          role: authUser?.role || 'facility_admin',
           facilityId: selectedProposal.facilityId
         },
         decisionNotes

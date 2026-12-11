@@ -198,6 +198,12 @@ export const executeBillingTask = async (taskContext = {}, systemContext = {}) =
             estimatedPayerReimbursement = Number((resolvedExpected - estimatedPatientResponsibility).toFixed(2));
         }
 
+        const recordedPrepayment = Math.max(0, Number(matchedSurgery?.patient_prepayment ?? taskContext.patient_prepayment ?? 0));
+        const remainingEstimatedPatientResponsibility = Math.max(
+            0,
+            Number((estimatedPatientResponsibility - recordedPrepayment).toFixed(2))
+        );
+
         // 6. Check Pre-Op Clearances & Scrub Gate
         const hpCleared = taskContext.hp_cleared ?? taskContext.patient?.hp_cleared ?? matchedSurgery?.hp_cleared ?? null;
         const labsCleared = taskContext.labs_cleared ?? taskContext.patient?.labs_cleared ?? matchedSurgery?.labs_cleared ?? null;
@@ -252,6 +258,8 @@ export const executeBillingTask = async (taskContext = {}, systemContext = {}) =
                 expectedReimbursement: resolvedExpected,
                 estimatedPayerReimbursement,
                 estimatedPatientResponsibility,
+                patientPrepayment: recordedPrepayment,
+                remainingEstimatedPatientResponsibility,
                 calculationStatus: caseReimbursementRes?.success ? 'AUTHORITATIVE_CASE_RPC' : (claim ? 'CLAIM_RECORD' : 'ESTIMATED'),
                 scrubStatus: scrubResult?.status || (isBlocked ? 'SCRUB_BLOCKED' : 'PRE_BILL_READY'),
                 fatalErrorsCount: scrubResult?.fatal_errors_count || 0,

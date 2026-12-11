@@ -8,19 +8,15 @@ import {
   AlertTriangle,
   RefreshCw,
   Search,
-  Filter,
   Sliders,
   X,
   Play,
   Zap,
   Check,
-  Building2,
-  Calendar,
   Layers,
   ArrowRight,
   ShieldCheck,
-  FileSpreadsheet,
-  Briefcase
+  FileSpreadsheet
 } from 'lucide-react';
 import {
   getPayrollConnectorConfig,
@@ -517,7 +513,7 @@ export default function PayrollIntegrationView({ activeFacility, staffList = [],
                     <td>
                       <span className="pay-seal-badge" title={b.sha256_sync_seal}>
                         <ShieldCheck size={13} />
-                        {b.sha256_sync_seal.substring(0, 16)}...
+                        {b.sha256_sync_seal ? `${String(b.sha256_sync_seal).substring(0, 16)}...` : '—'}
                       </span>
                     </td>
                   </tr>

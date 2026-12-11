@@ -7,17 +7,11 @@ import {
   AlertTriangle,
   RefreshCw,
   Search,
-  Filter,
   Sliders,
   X,
-  Play,
   Zap,
   Check,
-  Building2,
-  Calendar,
   ArrowRight,
-  ShieldCheck,
-  FileSpreadsheet,
   DollarSign,
   AlertOctagon,
   Scan,
@@ -66,7 +60,7 @@ export default function InventoryIntegrationView({ activeFacility, surgeries = n
   const [items, setItems] = useState([]);
   const [stockLevels, setStockLevels] = useState([]);
   const [caseUsage, setCaseUsage] = useState([]);
-  const [wasteLogs, setWasteLogs] = useState([]);
+  const [_wasteLogs, setWasteLogs] = useState([]);
   const [exceptions, setExceptions] = useState([]);
 
   useEffect(() => {
@@ -524,7 +518,7 @@ export default function InventoryIntegrationView({ activeFacility, surgeries = n
                     <td>
                       <span className="inv-udi-badge" title={item.fda_udi_barcode}>
                         <Scan size={12} />
-                        {item.fda_udi_barcode.substring(0, 18)}...
+                        {item.fda_udi_barcode ? `${String(item.fda_udi_barcode).substring(0, 18)}...` : '—'}
                       </span>
                     </td>
                   </tr>

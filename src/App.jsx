@@ -2022,6 +2022,10 @@ export default function App() {
             insurance_pending: surg.insurance_pending,
             patient_paid: surg.patient_paid,
             patient_balance: surg.patient_balance,
+            patient_prepayment: surg.patient_prepayment,
+            prepayment_date: surg.prepayment_date,
+            prepayment_method: surg.prepayment_method,
+            prepayment_reference: surg.prepayment_reference,
             remittance_date: surg.remittance_date,
             paid_at: surg.paid_at,
             carc_codes: surg.carc_codes,
@@ -6241,7 +6245,14 @@ export default function App() {
               TAB: EDI 837 INGESTION (PHASE 81 - REVENUE CYCLE)
               ========================================== */}
               {activeTab === 'edi_837_ingestion' && (
-                <Edi837IngestionView />
+                <Edi837IngestionView
+                  surgeries={filteredSurgeries}
+                  patients={patients}
+                  cptCodes={cptCodesList}
+                  payerContracts={payerContractsList}
+                  staffList={staffList}
+                  activeFacility={activeFacility}
+                />
               )}
 
               {/* ==========================================
@@ -6278,21 +6289,45 @@ export default function App() {
               TAB: CARC RARC MODEL (PHASE 84 - REVENUE CYCLE)
               ========================================== */}
               {activeTab === 'carc_rarc_model' && (
-                <CarcRarcModelView />
+                <CarcRarcModelView
+                  surgeries={filteredSurgeries}
+                  patients={patients}
+                  cptCodes={cptCodesList}
+                  payerContracts={payerContractsList}
+                  staffList={staffList}
+                  activeFacility={activeFacility}
+                  onBillingUpdated={handleBillingPatchApplied}
+                />
               )}
 
               {/* ==========================================
               TAB: DENIALS MODEL (PHASE 85 - REVENUE CYCLE)
               ========================================== */}
               {activeTab === 'denials_model' && (
-                <DenialsModelView />
+                <DenialsModelView
+                  surgeries={filteredSurgeries}
+                  patients={patients}
+                  cptCodes={cptCodesList}
+                  payerContracts={payerContractsList}
+                  staffList={staffList}
+                  activeFacility={activeFacility}
+                  onBillingUpdated={handleBillingPatchApplied}
+                />
               )}
 
               {/* ==========================================
               TAB: APPEALS WORKFLOW (PHASE 86 - REVENUE CYCLE)
               ========================================== */}
               {activeTab === 'appeals_workflow' && (
-                <AppealsWorkflowView />
+                <AppealsWorkflowView
+                  surgeries={filteredSurgeries}
+                  patients={patients}
+                  cptCodes={cptCodesList}
+                  payerContracts={payerContractsList}
+                  staffList={staffList}
+                  activeFacility={activeFacility}
+                  onBillingUpdated={handleBillingPatchApplied}
+                />
               )}
 
               {/* ==========================================
@@ -6443,7 +6478,14 @@ export default function App() {
               TAB: MISSING SECONDARY PAYMENT (PHASE 95 - REVENUE CYCLE)
               ========================================== */}
               {activeTab === 'missing_secondary' && (
-                <MissingSecondaryPaymentView />
+                <MissingSecondaryPaymentView
+                  surgeries={filteredSurgeries}
+                  patients={patients}
+                  cptCodes={cptCodesList}
+                  payerContracts={payerContractsList}
+                  staffList={staffList}
+                  activeFacility={activeFacility}
+                />
               )}
 
               {/* ==========================================
@@ -6764,7 +6806,15 @@ export default function App() {
               TAB: AI PERMISSIONS (PHASE C2 - MODULE 12 AI)
               ========================================== */}
               {activeTab === 'ai_permissions' && (
-                <AIPermissionsView />
+                <AIPermissionsView
+                  activeFacility={activeFacility}
+                  surgeries={filteredSurgeries}
+                  surgeonsList={surgeonsList}
+                  payers={payersList}
+                  cptCodes={cptCodesList}
+                  staffList={staffList}
+                  authUser={authUser}
+                />
               )}
 
               {/* ==========================================
@@ -7055,21 +7105,38 @@ export default function App() {
               TAB: HST PATHWAYS EHR/PMS GATEWAY (PHASE F4 - MODULE 15 INTEGRATIONS)
               ========================================== */}
               {activeTab === 'hst_integration' && (
-                <HstIntegrationView activeFacility={activeFacility} />
+                <HstIntegrationView
+                  activeFacility={activeFacility}
+                  surgeries={filteredSurgeries}
+                />
               )}
 
               {/* ==========================================
               TAB: CLEARINGHOUSE EDI GATEWAY (PHASE F5 - MODULE 15 INTEGRATIONS)
               ========================================== */}
               {activeTab === 'clearinghouse_integration' && (
-                <ClearinghouseIntegrationView activeFacility={activeFacility} />
+                <ClearinghouseIntegrationView
+                  activeFacility={activeFacility}
+                  surgeries={filteredSurgeries}
+                  patients={patients}
+                  cptCodes={cptCodesList}
+                  payerContracts={payerContractsList}
+                  staffList={staffList}
+                />
               )}
 
               {/* ==========================================
               TAB: ACCOUNTING & GL GATEWAY (PHASE F6 - MODULE 15 INTEGRATIONS)
               ========================================== */}
               {activeTab === 'accounting_integration' && (
-                <AccountingIntegrationView activeFacility={activeFacility} />
+                <AccountingIntegrationView
+                  activeFacility={activeFacility}
+                  surgeries={filteredSurgeries}
+                  surgeonsList={surgeonsList}
+                  operatingRooms={operatingRoomsList}
+                  payerContracts={payerContractsList}
+                  cptCodes={cptCodesList}
+                />
               )}
 
               {/* ==========================================

@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   FileText,
   Upload,
@@ -10,10 +10,8 @@ import {
   AlertCircle,
   Eye,
   Layers,
-  ArrowRight,
   RefreshCw,
   Link,
-  ShieldCheck,
   FileCode,
   FileCheck2
 } from 'lucide-react';
@@ -22,18 +20,45 @@ import edi837IngestionService, {
   BATCH_STATUS_CONFIG,
   SNIP_VALIDATION_STATUSES,
   MATCH_STATUSES,
-  EXCEPTION_TYPES,
   calculateIngestionKpis
 } from '../lib/edi837IngestionService';
+import { buildLiveRcmViewPayloads } from '../services/liveCaseLogAnalyticsService';
 import './Edi837IngestionView.css';
 
-export default function Edi837IngestionView() {
-  const initialData = useMemo(() => edi837IngestionService.getBaselineSampleData(), []);
+export default function Edi837IngestionView({
+  surgeries: propSurgeries = null,
+  patients = [],
+  cptCodes = [],
+  payerContracts = [],
+  staffList = [],
+  activeFacility = null
+}) {
+  const isLiveMode = Array.isArray(propSurgeries);
+  const livePayloads = useMemo(() => (
+    isLiveMode ? buildLiveRcmViewPayloads(propSurgeries, patients, cptCodes, payerContracts, staffList) : null
+  ), [isLiveMode, propSurgeries, patients, cptCodes, payerContracts, staffList]);
+  const initialData = useMemo(() => (
+    isLiveMode
+      ? {
+          batches: livePayloads?.edi837Ingestion?.batches || [],
+          stagedClaims: livePayloads?.edi837Ingestion?.stagedClaims || [],
+          exceptions: livePayloads?.edi837Ingestion?.exceptions || [],
+          surgeries: propSurgeries
+        }
+      : edi837IngestionService.getBaselineSampleData()
+  ), [isLiveMode, livePayloads, propSurgeries]);
   
   const [batches, setBatches] = useState(initialData.batches);
   const [stagedClaims, setStagedClaims] = useState(initialData.stagedClaims);
   const [exceptions, setExceptions] = useState(initialData.exceptions);
-  const [surgeries] = useState(initialData.surgeries);
+  const surgeries = isLiveMode ? propSurgeries : initialData.surgeries;
+
+  useEffect(() => {
+    if (!isLiveMode) return;
+    setBatches(livePayloads?.edi837Ingestion?.batches || []);
+    setStagedClaims(livePayloads?.edi837Ingestion?.stagedClaims || []);
+    setExceptions(livePayloads?.edi837Ingestion?.exceptions || []);
+  }, [isLiveMode, livePayloads]);
 
   const [activeTab, setActiveTab] = useState('batches'); // 'batches' | 'claims' | 'exceptions' | 'inspector'
   const [searchTerm, setSearchTerm] = useState('');
@@ -106,7 +131,7 @@ export default function Edi837IngestionView() {
         ...c,
         id: `staged-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
         batchId: `batch-837i-sim-${Date.now()}`,
-        facilityId: 'fac-naples-01',
+        facilityId: activeFacility?.id || 'live-facility',
         snipValidationStatus: snipRes.status,
         snipErrors: snipRes.errors,
         lineItemCount: c.lines.length
@@ -117,7 +142,7 @@ export default function Edi837IngestionView() {
 
     const newBatch = {
       id: `batch-837i-sim-${Date.now()}`,
-      facilityId: 'fac-naples-01',
+      facilityId: activeFacility?.id || 'live-facility',
       batchNumber: `BATCH-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-SIM`,
       fileName: `EDI837I_SIM_${Date.now()}.x12`,
       fileHashSha256: '9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b',

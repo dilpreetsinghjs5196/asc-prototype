@@ -1685,6 +1685,12 @@ export const ASC_TERM_GLOSSARY = {
     definition: 'Equipped sterile surgical suite tracked by staffing window, recurring surgeon block allocations, turnover minutes, and overhead rate.',
     formula: 'Staffed Capacity = Active Room Shift Hours per Operating Day',
     benchmark: 'Target ≥ 75% prime-time utilization per active OR'
+  },
+  'Patient Prepayment': {
+    title: 'Patient Prepayment / Upfront Deposit',
+    definition: 'Point-of-service or pre-operative payment collected from the patient prior to surgery toward estimated deductible, coinsurance, copay, or self-pay package fee.',
+    formula: 'Cumulative Patient Paid = Upfront Patient Prepayment + Post-DOS Patient Payments',
+    benchmark: 'Collecting ≥ 85% of estimated responsibility pre-DOS lowers bad debt & AR aging'
   }
 };
 

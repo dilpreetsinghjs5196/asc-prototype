@@ -11,15 +11,11 @@ import {
   RefreshCw,
   Download,
   Search,
-  Filter,
-  ArrowRight,
   Lock,
   Unlock,
-  FileCheck,
   XCircle,
   AlertTriangle,
-  Layers as LayersIcon,
-  HelpCircle
+  Layers as LayersIcon
 } from 'lucide-react';
 import {
   missingSecondaryService,
@@ -28,14 +24,26 @@ import {
   PRIORITY_TIERS,
   QUEUE_STATUSES
 } from '../lib/missingSecondaryService';
+import { buildLiveRcmViewPayloads } from '../services/liveCaseLogAnalyticsService';
 import './MissingSecondaryPaymentView.css';
 
-export default function MissingSecondaryPaymentView() {
+export default function MissingSecondaryPaymentView({
+  surgeries = null,
+  patients = [],
+  cptCodes = [],
+  payerContracts = [],
+  staffList = [],
+  activeFacility = null
+}) {
+  const isLiveMode = Array.isArray(surgeries);
+  const livePayloads = useMemo(() => (
+    isLiveMode ? buildLiveRcmViewPayloads(surgeries, patients, cptCodes, payerContracts, staffList) : null
+  ), [isLiveMode, surgeries, patients, cptCodes, payerContracts, staffList]);
   const [activeTab, setActiveTab] = useState('queue'); // 'queue', 'inspector', 'crossover', 'guardian'
   const [searchTerm, setSearchTerm] = useState('');
   const [tierFilter, setTierFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
-  const [causeFilter, setCauseFilter] = useState('ALL');
+  const [causeFilter, _setCauseFilter] = useState('ALL');
   const [cobFilter, setCobFilter] = useState('ALL');
   const [heldOnlyFilter, setHeldOnlyFilter] = useState(false);
   const [selectedFacility, setSelectedFacility] = useState('fac-surgical-01');
@@ -43,11 +51,11 @@ export default function MissingSecondaryPaymentView() {
 
   // Modals state
   const [submitModalOpen, setSubmitModalOpen] = useState(false);
-  const [transferModalOpen, setTransferModalOpen] = useState(false);
+  const [_transferModalOpen, setTransferModalOpen] = useState(false);
   const [writeOffModalOpen, setWriteOffModalOpen] = useState(false);
   const [packetModalOpen, setPacketModalOpen] = useState(false);
   const [submissionMethod, setSubmissionMethod] = useState('ELECTRONIC_EDI_837P');
-  const [supervisorName, setSupervisorName] = useState('Dr. Marcus Welby, MD (Medical Director)');
+  const [supervisorName, setSupervisorName] = useState('Medical / RCM Director');
   const [transferReason, setTransferReason] = useState('');
   const [writeOffReason, setWriteOffReason] = useState('');
 
@@ -56,6 +64,29 @@ export default function MissingSecondaryPaymentView() {
 
   // Fetch data
   const cases = useMemo(() => {
+    if (isLiveMode) {
+      const liveRows = (livePayloads?.missingSecondaryCases || []).map((c) => {
+        const days = Number(c.days_until_filing_deadline ?? 60);
+        const tier = days <= 14 ? 'TIER_1_URGENT' : (days <= 45 ? 'TIER_2_ELEVATED' : 'TIER_3_STANDARD');
+        return { ...c, priority_tier: tier };
+      });
+      return liveRows.filter((c) => {
+        if (tierFilter !== 'ALL' && c.priority_tier !== tierFilter) return false;
+        if (statusFilter !== 'ALL' && c.queue_status !== statusFilter) return false;
+        if (causeFilter !== 'ALL' && c.leakage_root_cause !== causeFilter) return false;
+        if (cobFilter !== 'ALL' && c.secondary_cob_model !== cobFilter) return false;
+        if (heldOnlyFilter && !c.patient_statement_held) return false;
+        if (searchTerm.trim()) {
+          const q = searchTerm.toLowerCase();
+          return (
+            String(c.claim_number || '').toLowerCase().includes(q) ||
+            String(c.patient_name || '').toLowerCase().includes(q) ||
+            String(c.secondary_payer_name || '').toLowerCase().includes(q)
+          );
+        }
+        return true;
+      });
+    }
     return missingSecondaryService.getAllCases(selectedFacility, {
       tier: tierFilter,
       status: statusFilter,
@@ -64,24 +95,57 @@ export default function MissingSecondaryPaymentView() {
       heldOnly: heldOnlyFilter,
       search: searchTerm
     });
-  }, [selectedFacility, tierFilter, statusFilter, causeFilter, cobFilter, heldOnlyFilter, searchTerm, refreshKey]);
+  }, [isLiveMode, livePayloads, selectedFacility, tierFilter, statusFilter, causeFilter, cobFilter, heldOnlyFilter, searchTerm, refreshKey]);
 
   const metrics = useMemo(() => {
+    if (isLiveMode) {
+      const liveRows = livePayloads?.missingSecondaryCases || [];
+      const active = liveRows.filter((c) => !['RECOVERED', 'TRANSFERRED_TO_PATIENT', 'WRITTEN_OFF'].includes(c.queue_status));
+      const activeCasesCount = active.length;
+      const totalPatientRespAmount = active.reduce((s, c) => s + Number(c.primary_patient_resp_amount || 0), 0);
+      const totalExpectedRecovery = active.reduce((s, c) => s + Number(c.secondary_expected_amount || 0), 0);
+      const criticalHighPipeline = active
+        .filter((c) => ['CRITICAL_URGENT', 'HIGH_PRIORITY'].includes(c.priority_tier))
+        .reduce((s, c) => s + Number(c.secondary_expected_amount || 0), 0);
+      const heldCases = liveRows.filter((c) => c.patient_statement_held);
+      const statementsHeldCount = heldCases.length;
+      const heldAmount = heldCases.reduce((s, c) => s + Number(c.primary_patient_resp_amount || 0), 0);
+      return {
+        activeCasesCount,
+        totalPatientRespAmount: Number(totalPatientRespAmount.toFixed(2)),
+        totalExpectedRecovery: Number(totalExpectedRecovery.toFixed(2)),
+        criticalHighPipeline: Number(criticalHighPipeline.toFixed(2)),
+        statementsHeldCount,
+        heldAmount: Number(heldAmount.toFixed(2))
+      };
+    }
     return missingSecondaryService.getMetrics(selectedFacility);
-  }, [selectedFacility, refreshKey]);
+  }, [isLiveMode, livePayloads, selectedFacility, refreshKey]);
 
   const selectedCase = useMemo(() => {
+    if (isLiveMode) return cases.find((c) => c.id === selectedId) || cases[0] || null;
     return missingSecondaryService.getCaseById(selectedId) || cases[0] || null;
-  }, [selectedId, cases]);
+  }, [isLiveMode, selectedId, cases]);
 
   const cobPacket = useMemo(() => {
     if (!selectedCase) return null;
+    if (isLiveMode) {
+      return {
+        claimNumber: selectedCase.claim_number,
+        primaryPayer: selectedCase.primary_payer_name,
+        secondaryPayer: selectedCase.secondary_payer_name,
+        cobModel: selectedCase.secondary_cob_model,
+        primaryPaidAmount: selectedCase.primary_paid_amount,
+        secondaryExpectedAmount: selectedCase.secondary_expected_amount,
+        source: 'Live Surgical Case Logs'
+      };
+    }
     try {
       return missingSecondaryService.generateCobClaimPacket(selectedCase.id);
     } catch {
       return null;
     }
-  }, [selectedCase]);
+  }, [isLiveMode, selectedCase]);
 
   // Actions
   const handleSubmitClaim = () => {
@@ -95,7 +159,7 @@ export default function MissingSecondaryPaymentView() {
     }
   };
 
-  const handleTransferToPatient = () => {
+  const _handleTransferToPatient = () => {
     if (!selectedCase) return;
     try {
       missingSecondaryService.transferToPatient(
@@ -200,14 +264,20 @@ export default function MissingSecondaryPaymentView() {
         </div>
 
         <div className="msp-header-actions">
-          <select
-            className="msp-filter-select"
-            value={selectedFacility}
-            onChange={e => setSelectedFacility(e.target.value)}
-          >
-            <option value="fac-surgical-01">St. Jude Ambulatory Surgery Center</option>
-            <option value="fac-surgical-02">Pacific Coast Outpatient Pavilion</option>
-          </select>
+          {isLiveMode ? (
+            <span className="msp-filter-select" style={{ display: 'inline-flex', alignItems: 'center', fontWeight: 600 }}>
+              {activeFacility?.name || 'Live Facility'}
+            </span>
+          ) : (
+            <select
+              className="msp-filter-select"
+              value={selectedFacility}
+              onChange={e => setSelectedFacility(e.target.value)}
+            >
+              <option value="fac-surgical-01">St. Jude Ambulatory Surgery Center</option>
+              <option value="fac-surgical-02">Pacific Coast Outpatient Pavilion</option>
+            </select>
+          )}
 
           <button className="msp-btn msp-btn-secondary" onClick={() => setRefreshKey(k => k + 1)}>
             <RefreshCw size={14} /> Sync Remittances
@@ -403,7 +473,7 @@ export default function MissingSecondaryPaymentView() {
                             {PRIORITY_TIERS[item.priority_tier]?.label || item.priority_tier}
                           </div>
                           <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>
-                            Score: <strong>{item.priority_score.toFixed(1)}</strong>/100
+                            Score: <strong>{Number(item.priority_score ?? 0).toFixed(1)}</strong>/100
                           </div>
                         </td>
 
@@ -417,7 +487,7 @@ export default function MissingSecondaryPaymentView() {
                         <td>
                           <div style={{ fontWeight: 600 }}>{item.primary_payer_name}</div>
                           <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-                            Paid: ${item.primary_paid_amount.toFixed(2)} | EOB: {item.primary_eob_date}
+                            Paid: ${Number(item.primary_paid_amount ?? 0).toFixed(2)} | EOB: {item.primary_eob_date || '—'}
                           </div>
                         </td>
 

@@ -21,6 +21,7 @@ const hasMigration174Values = (surgeries = []) =>
       s.payment_status ||
       Number(s.insurance_paid || 0) > 0 ||
       Number(s.patient_paid || 0) > 0 ||
+      Number(s.patient_prepayment || 0) > 0 ||
       Number(s.patient_balance || 0) > 0 ||
       s.remittance_date ||
       s.statement_date ||

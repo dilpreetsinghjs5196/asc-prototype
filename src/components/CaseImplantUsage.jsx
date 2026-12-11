@@ -207,7 +207,7 @@ export default function CaseImplantUsage({ activeFacility, userPermissions = [],
       const newDevice = {
         facility_id: activeFacility?.id,
         surgery_id: selectedCaseId,
-        device_name: parsed.udi_di ? `Implant SKU (${parsed.udi_di})` : `Catalog Item #${code.substring(0, 12)}`,
+        device_name: parsed.udi_di ? `Implant SKU (${parsed.udi_di})` : `Catalog Item #${String(code || '').substring(0, 12)}`,
         manufacturer: 'Authorized Device OEM',
         model_number: parsed.catalog_number || 'MOD-2026',
         catalog_number: parsed.catalog_number || parsed.udi_di || 'CAT-9901',
