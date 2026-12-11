@@ -106,15 +106,52 @@ export const DEFAULT_AUTO_RELEASE_LEAD_HOURS = 120;
 export const DEFAULT_TARGET_UTILIZATION_PCT = 75.00;
 
 /**
- * Calculates duration in minutes between two 'HH:MM:SS' or 'HH:MM' time strings
+ * Normalizes 'HH:MM', 'HH:MM:SS', compact 4-digit 'HHMM' (e.g. '0901'), or 'H:MM AM/PM' to { h, m, hhmm }.
+ */
+export function normalizeShiftTime(rawTimeStr) {
+  if (!rawTimeStr || typeof rawTimeStr !== 'string') return null;
+  const trimmed = rawTimeStr.trim();
+  if (!trimmed) return null;
+
+  const amPmMatch = trimmed.match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)$/i);
+  if (amPmMatch) {
+    let h = parseInt(amPmMatch[1], 10);
+    const m = parseInt(amPmMatch[2], 10);
+    const period = amPmMatch[3].toUpperCase();
+    if (h < 1 || h > 12 || m < 0 || m > 59) return null;
+    if (period === 'AM' && h === 12) h = 0;
+    if (period === 'PM' && h !== 12) h += 12;
+    return { h, m, mins: (h * 60) + m, hhmm: `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}` };
+  }
+
+  const colonMatch = trimmed.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+  if (colonMatch) {
+    const h = parseInt(colonMatch[1], 10);
+    const m = parseInt(colonMatch[2], 10);
+    if (h < 0 || h > 23 || m < 0 || m > 59) return null;
+    return { h, m, mins: (h * 60) + m, hhmm: `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}` };
+  }
+
+  const compactMatch = trimmed.match(/^(\d{2})(\d{2})$/);
+  if (compactMatch) {
+    const h = parseInt(compactMatch[1], 10);
+    const m = parseInt(compactMatch[2], 10);
+    if (h < 0 || h > 23 || m < 0 || m > 59) return null;
+    return { h, m, mins: (h * 60) + m, hhmm: `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}` };
+  }
+
+  return null;
+}
+
+/**
+ * Calculates duration in minutes between two 'HH:MM:SS', 'HH:MM', or compact 'HHMM' time strings.
  */
 export function calculateShiftMinutes(startTimeStr, endTimeStr) {
   if (!startTimeStr || !endTimeStr) return 0;
-  const [sh, sm] = startTimeStr.split(':').map(Number);
-  const [eh, em] = endTimeStr.split(':').map(Number);
-  const startMin = (sh * 60) + (sm || 0);
-  const endMin = (eh * 60) + (em || 0);
-  return Math.max(0, endMin - startMin);
+  const parsedStart = normalizeShiftTime(startTimeStr);
+  const parsedEnd = normalizeShiftTime(endTimeStr);
+  if (!parsedStart || !parsedEnd) return 0;
+  return Math.max(0, parsedEnd.mins - parsedStart.mins);
 }
 
 /**
@@ -642,6 +679,7 @@ export default {
   DEFAULT_AUTO_RELEASE_LEAD_HOURS,
   DEFAULT_TARGET_UTILIZATION_PCT,
   calculateShiftMinutes,
+  normalizeShiftTime,
   formatMinutesToHours,
   recurrencePatternsConflict,
   detectBlockCollisions,

@@ -2,14 +2,15 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { ChevronLeft, ChevronRight, X, Edit2, Trash2, Loader2, Building2, Sparkles } from 'lucide-react';
 import ModuleOverviewAnalysisView from './ModuleOverviewAnalysisView';
 import { db } from '../lib/supabase';
+import { normalizeShiftTime } from '../services/blockScheduleModelService';
 import './ORBlockSchedule.css';
 
 const mapDBToBlock = (dbBlock) => {
-  const formatTime = (t) => t ? (t.length > 5 ? t.substring(0, 5) : t) : '';
-  const start = formatTime(dbBlock.start_time);
-  const end = formatTime(dbBlock.end_time);
+  const start = normalizeShiftTime(dbBlock.start_time)?.hhmm || (dbBlock.start_time ? String(dbBlock.start_time).slice(0, 5) : '');
+  const end = normalizeShiftTime(dbBlock.end_time)?.hhmm || (dbBlock.end_time ? String(dbBlock.end_time).slice(0, 5) : '');
   return {
     id: dbBlock.id,
+    source: 'or_block_schedule',
     dateStr: dbBlock.date,
     or: dbBlock.room_name,
     surgeon: dbBlock.provider_name,
@@ -25,6 +26,7 @@ const ORBlockSchedule = ({ activeFacility, facilities = [], isSuperAdmin: propIs
   });
   
   const [blocks, setBlocks] = useState([]);
+  const [masterDefinitions, setMasterDefinitions] = useState([]);
   const [roomsList, setRoomsList] = useState([]);
   const [surgeonsList, setSurgeonsList] = useState([]);
   const [surgeonsData, setSurgeonsData] = useState([]);
@@ -51,12 +53,14 @@ const ORBlockSchedule = ({ activeFacility, facilities = [], isSuperAdmin: propIs
       try {
         setIsLoading(true);
         const targetFac = activeFacility?.id || db.getActiveFacility()?.id;
-        const [blocksData, surgeonsData, roomsData] = await Promise.all([
+        const [blocksData, surgeonsData, roomsData, defsData] = await Promise.all([
           db.getORBlockSchedule(targetFac),
           db.getSurgeons(targetFac),
-          db.getOperatingRooms(targetFac).catch(() => [])
+          db.getOperatingRooms(targetFac).catch(() => []),
+          db.getORBlockDefinitions ? db.getORBlockDefinitions(targetFac).catch(() => []) : Promise.resolve([])
         ]);
         setBlocks(blocksData.map(mapDBToBlock));
+        setMasterDefinitions(Array.isArray(defsData) ? defsData : []);
         setRoomsList(Array.isArray(roomsData) ? roomsData : []);
         setSurgeonsData(surgeonsData);
         setSurgeonsList(surgeonsData.map(s => `${s.firstname} ${s.lastname}`.trim()));
@@ -70,51 +74,113 @@ const ORBlockSchedule = ({ activeFacility, facilities = [], isSuperAdmin: propIs
   }, [activeFacility?.id]);
 
   const allActiveBlocks = useMemo(() => {
-    const dynamicBlocks = [];
     const year = currentMonthDate.getFullYear();
     const month = currentMonthDate.getMonth();
-    
-    const dayNameToIndex = { 'Sunday': 0, 'Monday': 1, 'Tuesday': 2, 'Wednesday': 3, 'Thursday': 4, 'Friday': 5, 'Saturday': 6 };
-    const weekToMultiplier = { 'First': 0, 'Second': 1, 'Third': 2, 'Fourth': 3, 'Fifth': 4 };
-    
-    surgeonsData.forEach(surgeon => {
-      if (!surgeon.block_templates) return;
-      surgeon.block_templates.forEach((template, tIdx) => {
-        if (template.week === 'Specific Date') {
-          dynamicBlocks.push({
-            id: `template-${surgeon.id}-${tIdx}`,
-            dateStr: template.day,
-            or: template.room,
-            surgeon: `${surgeon.firstname} ${surgeon.lastname}`.trim(),
-            type: (template.startTime && template.endTime) ? `${template.startTime} - ${template.endTime}` : 'Full Day Block (Untimed)',
-            isTemplate: true
-          });
-        } else {
-          const targetDay = dayNameToIndex[template.day];
-          if (targetDay !== undefined) {
-            const firstDayOfMonth = new Date(year, month, 1).getDay();
-            let offset = targetDay - firstDayOfMonth;
-            if (offset < 0) offset += 7;
-            const dayOfMonth = 1 + offset + (weekToMultiplier[template.week] * 7);
-            const daysInMonth = new Date(year, month + 1, 0).getDate();
-            if (dayOfMonth <= daysInMonth) {
-              const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(dayOfMonth).padStart(2, '0')}`;
-              dynamicBlocks.push({
-                id: `template-${surgeon.id}-${tIdx}-${dateStr}`,
-                dateStr: dateStr,
-                or: template.room,
-                surgeon: `${surgeon.firstname} ${surgeon.lastname}`.trim(),
-                type: (template.startTime && template.endTime) ? `${template.startTime} - ${template.endTime}` : 'Full Day Block (Untimed)',
-                isTemplate: true
-              });
-            }
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const dayNameToIndex = { Sunday: 0, Monday: 1, Tuesday: 2, Wednesday: 3, Thursday: 4, Friday: 5, Saturday: 6 };
+    const weekToMultiplier = { First: 0, Second: 1, Third: 2, Fourth: 3, Fifth: 4 };
+    const roomById = new Map((roomsList || []).map((r) => [String(r.id), r.room_name || r.name || `OR ${r.room_number}`]));
+
+    const combined = [...blocks];
+    const seenKeys = new Set(
+      blocks.map((b) => `${b.dateStr}__${String(b.or || '').trim().toLowerCase()}__${String(b.surgeon || '').trim().toLowerCase()}`)
+    );
+
+    const pushIfUnique = (item) => {
+      const key = `${item.dateStr}__${String(item.or || '').trim().toLowerCase()}__${String(item.surgeon || '').trim().toLowerCase()}`;
+      if (seenKeys.has(key)) return;
+      seenKeys.add(key);
+      combined.push(item);
+    };
+
+    const getMatchingDatesInMonth = (targetDow, nthOccurrence = null, biweeklyParity = null) => {
+      const out = [];
+      let occurrenceCount = 0;
+      for (let d = 1; d <= daysInMonth; d += 1) {
+        const dt = new Date(year, month, d);
+        if (dt.getDay() !== targetDow) continue;
+        if (nthOccurrence === null || nthOccurrence === occurrenceCount) {
+          if (biweeklyParity === null || (occurrenceCount % 2) === biweeklyParity) {
+            out.push(`${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`);
           }
         }
+        occurrenceCount += 1;
+      }
+      return out;
+    };
+
+    // 1. Expand standing master block definitions (`or_block_definitions`) onto this month
+    (masterDefinitions || []).forEach((def) => {
+      if (!def || def.is_active === false || typeof def.day_of_week !== 'number') return;
+      const roomName = def.room_name || roomById.get(String(def.operating_room_id)) || 'OR 1';
+      const rec = String(def.recurrence_type || 'WEEKLY').toUpperCase();
+      const nth = rec === 'MONTHLY_1ST' ? 0 : rec === 'MONTHLY_2ND' ? 1 : rec === 'MONTHLY_3RD' ? 2 : rec === 'MONTHLY_4TH' ? 3 : null;
+      const biweekly = rec === 'EVERY_OTHER_WEEK_A' ? 0 : rec === 'EVERY_OTHER_WEEK_B' ? 1 : null;
+      const start = normalizeShiftTime(def.start_time)?.hhmm || String(def.start_time || '').slice(0, 5);
+      const end = normalizeShiftTime(def.end_time)?.hhmm || String(def.end_time || '').slice(0, 5);
+      const dates = rec === 'ONE_TIME' ? [] : getMatchingDatesInMonth(def.day_of_week, nth, biweekly);
+
+      dates.forEach((dateStr) => {
+        pushIfUnique({
+          id: `master-${def.id}-${dateStr}`,
+          source: 'or_block_definitions',
+          dateStr,
+          or: roomName,
+          surgeon: def.owner_name || def.block_name || 'Assigned Block',
+          type: (start && end) ? `${start} - ${end}` : 'Full Day Block (Untimed)',
+          isTemplate: true,
+          ruleLabel: 'Standing Master Rule'
+        });
       });
     });
-    
-    return [...blocks, ...dynamicBlocks];
-  }, [blocks, surgeonsData, currentMonthDate]);
+
+    // 2. Expand surgeon templates (`surgeons[].block_templates`), including Every Week + First..Fifth
+    surgeonsData.forEach((surgeon) => {
+      if (!Array.isArray(surgeon.block_templates)) return;
+      const surgeonName = `${surgeon.firstname || ''} ${surgeon.lastname || ''}`.trim();
+      surgeon.block_templates.forEach((template, tIdx) => {
+        const start = normalizeShiftTime(template.startTime)?.hhmm || (template.startTime ? String(template.startTime).slice(0, 5) : '');
+        const end = normalizeShiftTime(template.endTime)?.hhmm || (template.endTime ? String(template.endTime).slice(0, 5) : '');
+        const typeStr = (start && end) ? `${start} - ${end}` : 'Full Day Block (Untimed)';
+
+        if (template.week === 'Specific Date') {
+          pushIfUnique({
+            id: `template-${surgeon.id}-${tIdx}`,
+            source: 'surgeon_template',
+            dateStr: template.day,
+            or: template.room,
+            surgeon: surgeonName,
+            type: typeStr,
+            isTemplate: true,
+            ruleLabel: 'Surgeon Template'
+          });
+          return;
+        }
+
+        const targetDay = dayNameToIndex[template.day];
+        if (targetDay === undefined) return;
+        const weekKey = String(template.week || 'Every').trim();
+        const isEveryWeek = /^every/i.test(weekKey);
+        const nth = isEveryWeek ? null : (weekToMultiplier[weekKey] ?? null);
+        if (!isEveryWeek && nth === null) return;
+
+        getMatchingDatesInMonth(targetDay, nth, null).forEach((dateStr) => {
+          pushIfUnique({
+            id: `template-${surgeon.id}-${tIdx}-${dateStr}`,
+            source: 'surgeon_template',
+            dateStr,
+            or: template.room,
+            surgeon: surgeonName,
+            type: typeStr,
+            isTemplate: true,
+            ruleLabel: 'Surgeon Template'
+          });
+        });
+      });
+    });
+
+    return combined;
+  }, [blocks, masterDefinitions, surgeonsData, roomsList, currentMonthDate]);
 
   const activeRooms = useMemo(() => {
     const roomSet = new Set();
@@ -417,7 +483,9 @@ const ORBlockSchedule = ({ activeFacility, facilities = [], isSuperAdmin: propIs
                       <div key={b.id} className="modal-block-item">
                         <div className="modal-block-info">
                           <span className="modal-surgeon-name">{b.surgeon}</span>
-                          <span className="modal-block-type">{b.type}</span>
+                          <span className="modal-block-type">
+                            {b.type} {b.isTemplate ? `· ${b.ruleLabel || 'Template'}` : '· Date Override'}
+                          </span>
                         </div>
                         <div className="modal-block-actions">
                           {!b.isTemplate && (

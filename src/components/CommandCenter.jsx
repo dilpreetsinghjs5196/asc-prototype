@@ -4,6 +4,7 @@ import { DollarSign, Clock, TrendingUp, Search, Sparkles, ArrowRight, Calculator
 import TermTooltip from './TermTooltip';
 import MetricCalculationModal from './MetricCalculationModal';
 import { buildCommandCenterMetricPayload } from '../utils/executiveKpiBreakdowns';
+import { buildLiveOrAndBlockUtilization } from '../services/liveCaseLogAnalyticsService';
 
 const COLORS = ['#10b981', '#3b82f6', '#f59e0b', '#ef4444']; // Highly Profitable, Profitable, Break-even, Unprofitable
 
@@ -12,6 +13,9 @@ export default function CommandCenter({
   patients = [],
   operatingRooms = [],
   orBlockSchedule = [],
+  blockDefinitions = [],
+  roomStaffingWindows = [],
+  surgeonsList = [],
   onTabChange,
   activeSubTab: controlledSubTab,
   onSubTabChange,
@@ -146,6 +150,18 @@ export default function CommandCenter({
     return { activeRoomCount: roomCount, avgDailyRoomMins: dailyMins };
   }, [operatingRooms, orBlockSchedule, surgeries]);
 
+  // Canonical capacity & utilization derived from active OR suites, actual operating dates, and variable block/staffing hours
+  const liveCapacity = useMemo(() => {
+    return buildLiveOrAndBlockUtilization({
+      surgeries: filteredSurgeries,
+      operatingRooms,
+      orBlockSchedule,
+      blockDefinitions,
+      roomStaffingWindows,
+      surgeonsList
+    });
+  }, [filteredSurgeries, operatingRooms, orBlockSchedule, blockDefinitions, roomStaffingWindows, surgeonsList]);
+
   // Calculate KPIs
   const kpis = useMemo(() => {
     let totalRevenue = 0;
@@ -154,12 +170,10 @@ export default function CommandCenter({
     let totalTurnoverMins = 0;
     let turnoverCount = 0;
 
-    const dailyAvailableMins = activeRoomCount * avgDailyRoomMins;
-    const totalAvailableMins =
-      timeframe === 'Day' ? dailyAvailableMins :
-      timeframe === 'Week' ? dailyAvailableMins * 5 :
-      timeframe === 'Month' ? dailyAvailableMins * 20 :
-      dailyAvailableMins * 250;
+    const cap = liveCapacity.facilityCapacitySummary;
+    const totalAvailableMins = cap.totalStaffedMinutes > 0
+      ? cap.totalStaffedMinutes
+      : (activeRoomCount * avgDailyRoomMins * (timeframe === 'Day' ? 1 : timeframe === 'Week' ? 5 : timeframe === 'Month' ? 20 : 250));
 
     filteredSurgeries.forEach(s => {
       const revenue = getCaseRevenue(s);
@@ -214,12 +228,17 @@ export default function CommandCenter({
       avgTurnover,
       totalDurationMins,
       totalAvailableMins,
+      activeRoomCount: cap.activeRoomsCount || activeRoomCount,
+      activeRoomNames: cap.activeRoomNames || [],
+      activeRoomDaysCount: cap.activeRoomDaysCount || 0,
+      avgDailyRoomMins: cap.avgDailyStaffedMinsPerActiveRoomDay || avgDailyRoomMins,
+      totalUnusedOrMins: cap.totalUnusedOrMinutes || 0,
       profitableMins,
       profitableCaseCount,
       totalTurnoverMins,
       turnoverCount
     };
-  }, [filteredSurgeries, timeframe, includeAdvancedCosts, activeRoomCount, avgDailyRoomMins]);
+  }, [filteredSurgeries, timeframe, includeAdvancedCosts, liveCapacity, activeRoomCount, avgDailyRoomMins]);
 
   // Surgeon Performance Data
   const surgeonPerf = useMemo(() => {
@@ -266,38 +285,53 @@ export default function CommandCenter({
     ];
   }, [filteredSurgeries, includeAdvancedCosts]);
 
-  // OR Utilization Trend (Monthly)
+  // OR Utilization Trend (Monthly — scoped per month to rooms & operating days actually active in that month)
   const orUtilTrend = useMemo(() => {
     const trendMap = {};
     surgeries.forEach(s => {
       if (!s.date) return;
-      const d = new Date(s.date);
-      const monthYear = d.toLocaleString('default', { month: 'short' }) + ' ' + d.getFullYear();
+      const isoMonth = String(s.date).trim().slice(0, 7);
+      if (!/^\d{4}-\d{2}$/.test(isoMonth)) return;
+      const d = new Date(`${isoMonth}-01T12:00:00`);
+      const monthLabel = d.toLocaleString('default', { month: 'short' });
 
-      if (!trendMap[monthYear]) {
-        trendMap[monthYear] = { name: monthYear, totalMins: 0, profMins: 0, dateObj: d };
+      if (!trendMap[isoMonth]) {
+        trendMap[isoMonth] = { isoMonth, name: monthLabel, cases: [], totalMins: 0, profMins: 0 };
       }
 
+      trendMap[isoMonth].cases.push(s);
       const duration = parseFloat(s.actual_duration_minutes) || parseFloat(s.duration_minutes) || 60;
-      trendMap[monthYear].totalMins += duration;
+      trendMap[isoMonth].totalMins += duration;
 
       const revenue = getCaseRevenue(s);
       const totalSurgCost = getCaseCost(s, includeAdvancedCosts);
 
       if (revenue > totalSurgCost) {
-        trendMap[monthYear].profMins += duration;
+        trendMap[isoMonth].profMins += duration;
       }
     });
 
-    const sortedMonths = Object.values(trendMap).sort((a, b) => a.dateObj - b.dateObj).slice(-6);
+    const sortedMonths = Object.values(trendMap)
+      .sort((a, b) => a.isoMonth.localeCompare(b.isoMonth))
+      .slice(-6);
 
-    const monthlyAvailable = activeRoomCount * avgDailyRoomMins * 20;
-    return sortedMonths.map(m => ({
-      name: m.name.split(' ')[0],
-      util: monthlyAvailable > 0 ? Math.round((m.totalMins / monthlyAvailable) * 100) : 0,
-      profUtil: monthlyAvailable > 0 ? Math.round((m.profMins / monthlyAvailable) * 100) : 0
-    }));
-  }, [surgeries, includeAdvancedCosts, activeRoomCount, avgDailyRoomMins]);
+    return sortedMonths.map(m => {
+      const mCap = buildLiveOrAndBlockUtilization({
+        surgeries: m.cases,
+        operatingRooms,
+        orBlockSchedule,
+        blockDefinitions,
+        roomStaffingWindows,
+        surgeonsList
+      });
+      const monthlyAvailable = mCap.facilityCapacitySummary.totalStaffedMinutes || (activeRoomCount * avgDailyRoomMins * 20);
+      return {
+        name: m.name,
+        util: monthlyAvailable > 0 ? Math.round((m.totalMins / monthlyAvailable) * 100) : 0,
+        profUtil: monthlyAvailable > 0 ? Math.round((m.profMins / monthlyAvailable) * 100) : 0
+      };
+    });
+  }, [surgeries, includeAdvancedCosts, operatingRooms, orBlockSchedule, blockDefinitions, roomStaffingWindows, surgeonsList, activeRoomCount, avgDailyRoomMins]);
 
   // Subtab aggregations for inline OR, Surgeon, Patient, and Cancellation views
   const orSuiteStats = useMemo(() => {

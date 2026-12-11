@@ -30,7 +30,8 @@ import {
   buildLiveRcmAndLeakage,
   buildLiveRcmViewPayloads,
   buildLiveEnterpriseReports,
-  buildLiveReportViewPayloads
+  buildLiveReportViewPayloads,
+  buildLiveOrAndBlockUtilization
 } from '../src/services/liveCaseLogAnalyticsService.js';
 
 import { processAnalystQuery } from '../src/services/aiAnalystService.js';
@@ -586,6 +587,110 @@ describe('Live Case Log Analytics Service', () => {
       });
       assert.match(resp.markdownText, /12,700/);
       assert.equal(resp.markdownText.includes('Marcus Vance'), false);
+    });
+
+    it('buildLiveOrAndBlockUtilization handles OR-1-only months, variable blocks, and open-pool surgeons cleanly', () => {
+      const configuredRooms = [
+        { id: 'r1', room_number: 'OR 1', room_name: 'OR 1', is_active: true },
+        { id: 'r2', room_number: 'OR 2', room_name: 'OR 2', is_active: true },
+        { id: 'r4', room_number: 'OR 4', room_name: 'OR 4', is_active: true }
+      ];
+      // Two surgeons:
+      // 1) Dr. BlockHolder holds ONLY a 4h (240m) block on 2026-08-03 (08:00-12:00), NOT 8h
+      // 2) Dr. OpenPool has ZERO blocks and books 1 case (90m) on 2026-08-04 in OR 1
+      const augSurgeries = [
+        {
+          id: 'aug-1',
+          date: '2026-08-03',
+          or_room: 'OR 1',
+          doctor_name: 'Dr. Block Holder',
+          status: 'Completed',
+          duration_minutes: 150,
+          actual_duration_minutes: 150,
+          turnover_time: 20,
+          expected_reimbursement: 4000,
+          write_off: 500,
+          supplies_cost: 400
+        },
+        {
+          id: 'aug-2',
+          date: '2026-08-04',
+          or_room: 'OR 1',
+          doctor_name: 'Dr. Open Pool',
+          status: 'Completed',
+          duration_minutes: 90,
+          actual_duration_minutes: 90,
+          turnover_time: 15,
+          expected_reimbursement: 2500,
+          write_off: 300,
+          supplies_cost: 250
+        }
+      ];
+      const augBlocks = [
+        { id: 'blk-1', date: '2026-08-03', room_name: 'OR 1', provider_name: 'Dr. Block Holder', start_time: '08:00', end_time: '12:00' },
+        // December block outside August cohort must NOT inflate August denominators
+        { id: 'blk-dec', date: '2026-12-10', room_name: 'OR 2', provider_name: 'Dr. Open Pool', start_time: '07:00', end_time: '15:00' }
+      ];
+
+      const res = buildLiveOrAndBlockUtilization({
+        surgeries: augSurgeries,
+        operatingRooms: configuredRooms,
+        orBlockSchedule: augBlocks
+      });
+
+      // Only OR 1 operated in August; OR 2 & OR 4 have 0 staffed minutes and 0 idle OR wastage
+      assert.equal(res.facilityCapacitySummary.activeRoomsCount, 1);
+      assert.equal(res.facilityCapacitySummary.activeRoomDaysCount, 2);
+      const or1 = res.roomSnapshots.find((r) => r.room_name === 'OR 1');
+      const or2 = res.roomSnapshots.find((r) => r.room_name === 'OR 2');
+      assert.equal(or1.is_active_in_period, true);
+      // Day 1 (scheduled 4h block = 240m) + Day 2 (unconfigured fallback = DEFAULT_STAFFED_MINUTES 570m) => 810m
+      assert.equal(or1.staffed_minutes, 810);
+      assert.equal(or2.is_active_in_period, false);
+      assert.equal(or2.staffed_minutes, 0);
+      assert.equal(or2.prime_time_staffed_minutes, 0);
+      assert.equal(res.dailyRoomBreakdown.length, 2);
+
+      // Verify Room Staffing Window overrides default shift length (e.g. 6h = 360m on Tuesday 2026-08-04)
+      const withWindow = buildLiveOrAndBlockUtilization({
+        surgeries: augSurgeries,
+        operatingRooms: configuredRooms,
+        orBlockSchedule: augBlocks,
+        roomStaffingWindows: [
+          { operating_room_id: 'r1', room_name: 'OR 1', day_of_week: 2, start_time: '08:00', end_time: '14:00', is_active: true }
+        ]
+      });
+      const or1WithWin = withWindow.roomSnapshots.find((r) => r.room_name === 'OR 1');
+      assert.equal(or1WithWin.staffed_minutes, 600); // 240m (Mon) + 360m (Tue)
+
+      // Block Holder gets exact 240m (4h) block & 90m unused (240 - 150)
+      const blkSurg = res.surgeonLedgers.find((l) => l.surgeon_name === 'Dr. Block Holder');
+      assert.equal(blkSurg.allocation_mode, 'BLOCK_HOLDER');
+      assert.equal(blkSurg.allocated_minutes, 240);
+      assert.equal(blkSurg.unused_block_minutes, 90);
+
+      // Open-Pool surgeon gets ZERO phantom 480m block & ZERO unused block wastage
+      const openSurg = res.surgeonLedgers.find((l) => l.surgeon_name === 'Dr. Open Pool');
+      assert.equal(openSurg.allocation_mode, 'OPEN_POOL');
+      assert.equal(openSurg.allocated_minutes, 90);
+      assert.equal(openSurg.unused_block_minutes, 0);
+      assert.equal(openSurg.wastage_opportunity_cost, 0);
+      assert.equal(res.dailySurgeonBreakdown.length, 2);
+
+      // Overlapping block sources (e.g. '0730'-'1300' + '07:00'-'16:00') union cleanly to 540m (9.0h), NOT 18.5h
+      const mergedOverlap = buildLiveOrAndBlockUtilization({
+        surgeries: [{ id: 's-ol', date: '2026-12-21', or_room: 'OR 2', doctor_name: 'Dr. Prysi Mark', status: 'Completed', duration_minutes: 240, actual_duration_minutes: 240 }],
+        operatingRooms: configuredRooms,
+        orBlockSchedule: [
+          { id: 'b-ol-1', date: '2026-12-21', room_name: 'OR 2', provider_name: 'Dr. Prysi Mark', start_time: '0730', end_time: '1300' }
+        ],
+        blockDefinitions: [
+          { id: 'def-ol-1', day_of_week: 1, room_name: 'OR 2', owner_name: 'Dr. Prysi Mark', start_time: '07:00', end_time: '16:00', recurrence_type: 'WEEKLY' }
+        ]
+      });
+      assert.equal(mergedOverlap.surgeonLedgers[0].allocated_minutes, 540);
+      assert.equal(mergedOverlap.dailyRoomBreakdown[0].staffed_minutes, 540);
+      assert.equal(mergedOverlap.dailySurgeonBreakdown[0].block_window, '07:00–16:00 (9.0h)');
     });
 
     it('liveCaseLogAnalyticsService maintains Zero-Purple & Zero-DB-Mutation invariants', () => {

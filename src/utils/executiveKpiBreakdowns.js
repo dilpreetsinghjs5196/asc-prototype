@@ -217,7 +217,13 @@ export function buildCommandCenterMetricPayload({
     }));
 
   switch (key) {
-    case 'or_util':
+    case 'or_util': {
+      const actRooms = kpis.activeRoomCount || 1;
+      const suiteDays = kpis.activeRoomDaysCount || 0;
+      const avgMinsPerDay = kpis.avgDailyRoomMins || 480;
+      const activeNamesLabel = Array.isArray(kpis.activeRoomNames) && kpis.activeRoomNames.length > 0
+        ? kpis.activeRoomNames.join(', ')
+        : `${actRooms} active OR(s)`;
       return {
         id: 'or_util',
         category: `Executive Dashboard KPI (${timeframe})`,
@@ -227,10 +233,16 @@ export function buildCommandCenterMetricPayload({
         status: (kpis.orUtil || 0) >= 75 ? 'good' : (kpis.orUtil || 0) >= 55 ? 'warn' : 'bad',
         statusLabel: (kpis.orUtil || 0) >= 75 ? 'On Target' : 'Below Target',
         definition: ASC_TERM_GLOSSARY['Operating Room Utilization'].definition,
-        formula: '(Total Logged Case Minutes ÷ Total Available OR Prime-Time Minutes) × 100',
+        formula: '(Total Logged Case Minutes ÷ Total Staffed Active OR Minutes) × 100',
         steps: [
           { label: 'Total Case Minutes (Numerator)', value: `${totalMins.toLocaleString()} mins`, detail: `Sum of actual/scheduled duration across ${caseCount} cases (${totalHours} hrs)` },
-          { label: 'Available OR Minutes (Denominator)', value: `${availMins.toLocaleString()} mins`, detail: `Capacity model for ${timeframe} (2 rooms × 8 hrs/day)` },
+          {
+            label: 'Staffed Active OR Minutes (Denominator)',
+            value: `${availMins.toLocaleString()} mins`,
+            detail: suiteDays > 0
+              ? `${suiteDays} active suite-days across ${activeNamesLabel} (~${(avgMinsPerDay / 60).toFixed(1)}h avg daily capacity)`
+              : `Configured capacity across ${actRooms} OR suite(s)`
+          },
           { label: 'Computed OR Utilization', value: `${kpis.orUtil || 0}%`, detail: `${totalMins.toLocaleString()} ÷ ${availMins.toLocaleString()} × 100` }
         ],
         breakdownTitle: 'Highest-Duration Cases Driving Utilization',
@@ -244,13 +256,14 @@ export function buildCommandCenterMetricPayload({
             tabTarget: 'or'
           })),
         assumptions: [
-          `Filtered to "${timeframe}" window across active facility (${caseCount} cases).`,
+          `Filtered to "${timeframe}" window across active suites (${activeNamesLabel}, ${caseCount} cases).`,
           'Uses actual_duration_minutes when recorded, falling back to scheduled duration_minutes (or 60 min default).',
-          `Capacity baseline: 960 mins/day (${timeframe === 'Day' ? '1 day' : timeframe === 'Week' ? '5 operating days' : timeframe === 'Month' ? '20 operating days' : '250 operating days'}).`
+          'Closed/inactive ORs with 0 cases and 0 scheduled blocks in the window contribute 0 staffed minutes to the denominator.'
         ],
-        actionTab: 'or',
-        actionLabel: 'Open OR Utilization View'
+        actionTab: 'or_utilization',
+        actionLabel: 'Open OR & Daily Utilization'
       };
+    }
 
     case 'profitable_util': {
       const profPct = kpis.profitableUtil || 0;

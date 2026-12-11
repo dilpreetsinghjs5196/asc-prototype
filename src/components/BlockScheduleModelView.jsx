@@ -27,6 +27,7 @@ import {
   DEFAULT_AUTO_RELEASE_LEAD_DAYS,
   DEFAULT_TARGET_UTILIZATION_PCT,
   calculateShiftMinutes,
+  normalizeShiftTime,
   formatMinutesToHours,
   detectBlockCollisions,
   validateBlockStaffingContainment,
@@ -102,7 +103,7 @@ const mapSpecialtyCode = (rawSpec) => {
   return 'GENERAL';
 };
 
-export default function BlockScheduleModelView({ activeFacility }) {
+export default function BlockScheduleModelView({ activeFacility, onOpenDateCalendar }) {
   const [operatingRooms, setOperatingRooms] = useState([]);
   const [staffingWindows, setStaffingWindows] = useState([]);
   const [surgeonsList, setSurgeonsList] = useState([]);
@@ -111,6 +112,7 @@ export default function BlockScheduleModelView({ activeFacility }) {
   const [showOverview, setShowOverview] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [viewMode, setViewMode] = useState('grid'); // 'grid' | 'table'
+  const [sourceFilter, setSourceFilter] = useState('ALL'); // 'ALL' | 'STANDING' | 'DATED'
   const [toastMessage, setToastMessage] = useState(null);
 
   // Filter States
@@ -202,9 +204,9 @@ export default function BlockScheduleModelView({ activeFacility }) {
           const matchedRoom = matchRoomByNameOrNumber(normRooms, tpl.room);
           if (!matchedRoom) return;
 
-          const start = tpl.startTime ? String(tpl.startTime).slice(0, 5) : '07:00';
-          const end = tpl.endTime ? String(tpl.endTime).slice(0, 5) : '16:00';
-          const duration = calculateShiftMinutes(start, end) || 480;
+          const start = normalizeShiftTime(tpl.startTime)?.hhmm || (tpl.startTime ? String(tpl.startTime).slice(0, 5) : '');
+          const end = normalizeShiftTime(tpl.endTime)?.hhmm || (tpl.endTime ? String(tpl.endTime).slice(0, 5) : '');
+          const duration = (start && end) ? calculateShiftMinutes(start, end) : 0;
           const recurrence = tpl.week === 'Specific Date'
             ? 'ONE_TIME'
             : (WEEK_TO_RECURRENCE[tpl.week] || 'WEEKLY');
@@ -249,12 +251,14 @@ export default function BlockScheduleModelView({ activeFacility }) {
         const matchedRoom = matchRoomByNameOrNumber(normRooms, s.room_name);
         if (!matchedRoom) return;
 
-        const start = s.start_time ? String(s.start_time).slice(0, 5) : '07:00';
-        const end = s.end_time ? String(s.end_time).slice(0, 5) : '16:00';
+        const start = normalizeShiftTime(s.start_time)?.hhmm || (s.start_time ? String(s.start_time).slice(0, 5) : '');
+        const end = normalizeShiftTime(s.end_time)?.hhmm || (s.end_time ? String(s.end_time).slice(0, 5) : '');
         const owner = s.provider_name || 'Assigned Surgeon';
-        const dedupeKey = `${matchedRoom.id}_${dayIdx}_${owner.toLowerCase()}_${start}`;
+        const dedupeKey = `${matchedRoom.id}_${dayIdx}_${owner.toLowerCase()}_${start || 'untimed'}`;
         if (seenKeys.has(dedupeKey)) return;
         seenKeys.add(dedupeKey);
+
+        const computedMins = (start && end) ? calculateShiftMinutes(start, end) : 0;
 
         scheduleBlocks.push({
           id: `or-sched-${s.id}`,
@@ -273,12 +277,14 @@ export default function BlockScheduleModelView({ activeFacility }) {
           recurrence_type: 'ONE_TIME',
           start_time: start,
           end_time: end,
-          allocated_minutes: calculateShiftMinutes(start, end) || 480,
+          allocated_minutes: computedMins,
           auto_release_lead_days: DEFAULT_AUTO_RELEASE_LEAD_DAYS,
           auto_release_lead_hours: DEFAULT_AUTO_RELEASE_LEAD_DAYS * 24,
           target_utilization_pct: DEFAULT_TARGET_UTILIZATION_PCT,
           is_active: true,
-          notes: `Synced from OR Block Schedule (${s.date})`
+          notes: (!start || !end)
+            ? `Synced from OR Block Schedule (${s.date}) — Untimed`
+            : (computedMins === 0 ? `Synced from OR Block Schedule (${s.date}) — Check End Time` : `Synced from OR Block Schedule (${s.date})`)
         });
       });
 
@@ -294,14 +300,9 @@ export default function BlockScheduleModelView({ activeFacility }) {
     loadData();
   }, [loadData]);
 
-  // KPI Metrics Calculation
-  const kpis = useMemo(() => {
-    return calculateFacilityBlockKpis(blocks, staffingWindows);
-  }, [blocks, staffingWindows]);
-
   // Filtered Blocks
   const filteredBlocks = useMemo(() => {
-    return filterBlockDefinitions(blocks, {
+    const base = filterBlockDefinitions(blocks, {
       search: searchQuery,
       operatingRoomId: roomFilter,
       ownerType: ownerTypeFilter,
@@ -310,7 +311,19 @@ export default function BlockScheduleModelView({ activeFacility }) {
       recurrenceType: recurrenceFilter,
       activeOnly: false
     });
-  }, [blocks, searchQuery, roomFilter, ownerTypeFilter, specialtyFilter, dayFilter, recurrenceFilter]);
+    if (sourceFilter === 'STANDING') {
+      return base.filter((b) => b.source === 'or_block_definitions' || b.source === 'surgeon_template');
+    }
+    if (sourceFilter === 'DATED') {
+      return base.filter((b) => b.source === 'or_block_schedule');
+    }
+    return base;
+  }, [blocks, searchQuery, roomFilter, ownerTypeFilter, specialtyFilter, dayFilter, recurrenceFilter, sourceFilter]);
+
+  // KPI Metrics Calculation (reflects active source filter cleanly)
+  const kpis = useMemo(() => {
+    return calculateFacilityBlockKpis(filteredBlocks, staffingWindows);
+  }, [filteredBlocks, staffingWindows]);
 
   // Handle Form Change with Real-Time Collision and Staffing Verification
   const candidateValidation = useMemo(() => {
@@ -432,6 +445,34 @@ export default function BlockScheduleModelView({ activeFacility }) {
           );
         }
         showToast('Block allocation updated in database.');
+      } else if (editingBlock && editingBlock.source === 'or_block_schedule' && editingBlock.db_schedule_id) {
+        const updatedSched = await db.updateORBlockSchedule(editingBlock.db_schedule_id, {
+          room_name: selectedRoom?.room_name || editingBlock.room_name,
+          provider_name: modalFormData.owner_name.trim(),
+          start_time: `${modalFormData.start_time.slice(0, 5)}:00`,
+          end_time: `${modalFormData.end_time.slice(0, 5)}:00`,
+          facility_id: facId
+        });
+        if (updatedSched) {
+          setBlocks((prev) =>
+            prev.map((b) =>
+              b.id === editingBlock.id
+                ? {
+                    ...b,
+                    operating_room_id: modalFormData.operating_room_id,
+                    room_number: selectedRoom?.room_number || b.room_number,
+                    room_name: selectedRoom?.room_name || b.room_name,
+                    owner_name: modalFormData.owner_name.trim(),
+                    block_name: `${modalFormData.owner_name.trim()} (${updatedSched.date || ''})`,
+                    start_time: modalFormData.start_time.slice(0, 5),
+                    end_time: modalFormData.end_time.slice(0, 5),
+                    allocated_minutes: duration
+                  }
+                : b
+            )
+          );
+        }
+        showToast('Dated OR Block Schedule entry updated without duplicates.');
       } else {
         const saved = await db.addORBlockDefinition(payload);
         if (saved) {
@@ -515,6 +556,12 @@ export default function BlockScheduleModelView({ activeFacility }) {
           </p>
         </div>
         <div className="header-actions">
+          {typeof onOpenDateCalendar === 'function' && (
+            <button type="button" className="btn-secondary" onClick={onOpenDateCalendar}>
+              <Calendar size={14} />
+              <span>Open Date Calendar</span>
+            </button>
+          )}
           <button type="button" className="btn-secondary" onClick={() => setShowOverview(true)}>
             <Sparkles size={14} />
             <span>Overview & AI Analysis</span>
@@ -606,6 +653,12 @@ export default function BlockScheduleModelView({ activeFacility }) {
         </div>
 
         <div className="filters-group">
+          <select value={sourceFilter} onChange={(e) => setSourceFilter(e.target.value)}>
+            <option value="ALL">All Sources ({blocks.length})</option>
+            <option value="STANDING">Standing Weekly Rules Only</option>
+            <option value="DATED">Dated OR Calendar Overrides Only</option>
+          </select>
+
           <select value={roomFilter} onChange={(e) => setRoomFilter(e.target.value)}>
             <option value="ALL">All Operating Rooms</option>
             {operatingRooms.map((r) => (
@@ -747,8 +800,14 @@ export default function BlockScheduleModelView({ activeFacility }) {
                                         <div className="block-card-owner">{blk.owner_name}</div>
                                         <div className="block-card-time">
                                           <Clock size={12} className="inline-icon" />
-                                          <span>{blk.start_time.slice(0, 5)} - {blk.end_time.slice(0, 5)}</span>
-                                          <span className="block-hours-tag">({(blk.allocated_minutes / 60).toFixed(1)}h)</span>
+                                          <span>
+                                            {(blk.start_time && blk.end_time)
+                                              ? `${blk.start_time.slice(0, 5)} - ${blk.end_time.slice(0, 5)}`
+                                              : 'Untimed Block'}
+                                          </span>
+                                          <span className="block-hours-tag">
+                                            ({blk.allocated_minutes > 0 ? `${(blk.allocated_minutes / 60).toFixed(1)}h` : 'Check Hours'})
+                                          </span>
                                         </div>
                                         <div className="block-card-footer">
                                           <span className="block-target-pill">{blk.target_utilization_pct}% Target</span>
@@ -839,7 +898,9 @@ export default function BlockScheduleModelView({ activeFacility }) {
                         </td>
                         <td>
                           <span className="time-badge">
-                            {blk.start_time.slice(0, 5)} - {blk.end_time.slice(0, 5)}
+                            {(blk.start_time && blk.end_time)
+                              ? `${blk.start_time.slice(0, 5)} - ${blk.end_time.slice(0, 5)}`
+                              : 'Untimed'}
                           </span>
                         </td>
                         <td>

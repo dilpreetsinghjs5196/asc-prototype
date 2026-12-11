@@ -73,6 +73,9 @@ describe('Phase A2 — Block Schedule Model & Allocation Architecture Test Suite
     test('calculateShiftMinutes: accurately calculates duration in minutes', () => {
       assert.strictEqual(calculateShiftMinutes('07:00:00', '15:00:00'), 480);
       assert.strictEqual(calculateShiftMinutes('07:30', '14:00'), 390);
+      assert.strictEqual(calculateShiftMinutes('0901', '2104'), 723);
+      assert.strictEqual(calculateShiftMinutes('1550', '1650'), 60);
+      assert.strictEqual(calculateShiftMinutes('1117', '1817'), 420);
       assert.strictEqual(calculateShiftMinutes('08:00', '08:00'), 0);
       assert.strictEqual(calculateShiftMinutes('15:00', '07:00'), 0); // Invalid negative duration
     });

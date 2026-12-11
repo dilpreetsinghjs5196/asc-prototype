@@ -3,55 +3,42 @@ import {
   Activity,
   Clock,
   Building2,
-  TrendingUp,
-  AlertTriangle,
   CheckCircle2,
   ShieldCheck,
   Search,
-  Filter,
   DollarSign,
-  TrendingDown,
   RefreshCw,
   Info,
   Calendar,
   UserCheck,
   Sliders,
-  ChevronRight,
   Layers,
-  ArrowRightLeft,
-  Percent,
-  FileText,
   Sparkles
 } from 'lucide-react';
 import ModuleOverviewAnalysisView from './ModuleOverviewAnalysisView';
 import {
   BENCHMARK_TIERS,
-  DEFAULT_BENCHMARK_TARGET_PCT,
-  calculateRawUtilizationPct,
-  calculateTurnoverInclusivePct,
-  calculatePrimeTimeUtilizationPct,
-  calculateBlockUtilization,
-  determineUtilizationTier,
   calculateFinancialYieldMetrics,
   calculateFacilityUtilizationKpis,
   filterRoomUtilization,
   filterSurgeonBlockUtilization
 } from '../services/orUtilizationMetricsService';
+import { buildLiveOrAndBlockUtilization } from '../services/liveCaseLogAnalyticsService';
 import { db } from '../lib/supabase';
 import './OrUtilizationMetricsView.css';
 
-const computeBlockDurationMinutes = (block) => {
-  if (!block?.start_time || !block?.end_time) return 480;
-  const [sh, sm] = String(block.start_time).split(':').map(Number);
-  const [eh, em] = String(block.end_time).split(':').map(Number);
-  if (Number.isNaN(sh) || Number.isNaN(sm) || Number.isNaN(eh) || Number.isNaN(em)) return 480;
-  const diff = (eh * 60 + em) - (sh * 60 + sm);
-  return diff > 0 ? diff : 480;
-};
-
-export default function OrUtilizationMetricsView({ surgeries: propSurgeries, activeFacility }) {
-  const [activeSubTab, setActiveSubTab] = useState('rooms'); // 'rooms', 'surgeons', 'financial'
+export default function OrUtilizationMetricsView({
+  surgeries: propSurgeries,
+  operatingRooms: propOperatingRooms = null,
+  orBlockSchedule: propOrBlockSchedule = null,
+  blockDefinitions: propBlockDefinitions = null,
+  roomStaffingWindows: propRoomStaffingWindows = null,
+  surgeonsList: propSurgeonsList = null,
+  activeFacility
+}) {
+  const [activeSubTab, setActiveSubTab] = useState('rooms'); // 'rooms', 'daily_or', 'surgeons', 'financial'
   const [roomSnapshots, setRoomSnapshots] = useState([]);
+  const [dailyRoomBreakdown, setDailyRoomBreakdown] = useState([]);
   const [surgeonSnapshots, setSurgeonSnapshots] = useState([]);
   const [toastMessage, setToastMessage] = useState(null);
   const [showOverview, setShowOverview] = useState(false);
@@ -59,160 +46,47 @@ export default function OrUtilizationMetricsView({ surgeries: propSurgeries, act
   const loadData = useCallback(async () => {
     try {
       const facilityId = activeFacility?.id || db.getActiveFacility()?.id || db.getSession()?.facility_id || null;
-      const [roomsRes, fetchedSurgeries, blocksRes] = await Promise.all([
-        db.getOperatingRooms(facilityId).catch(() => []),
+      const [roomsRes, fetchedSurgeries, blocksRes, defsRes, windowsRes, surgeonsRes] = await Promise.all([
+        Array.isArray(propOperatingRooms) && propOperatingRooms.length > 0 ? Promise.resolve(propOperatingRooms) : db.getOperatingRooms(facilityId).catch(() => []),
         Array.isArray(propSurgeries) ? Promise.resolve(propSurgeries) : db.getSurgeries(facilityId).catch(() => []),
-        db.getORBlockSchedule(facilityId).catch(() => [])
+        Array.isArray(propOrBlockSchedule) ? Promise.resolve(propOrBlockSchedule) : db.getORBlockSchedule(facilityId).catch(() => []),
+        Array.isArray(propBlockDefinitions) ? Promise.resolve(propBlockDefinitions) : (db.getORBlockDefinitions ? db.getORBlockDefinitions(facilityId).catch(() => []) : Promise.resolve([])),
+        Array.isArray(propRoomStaffingWindows) ? Promise.resolve(propRoomStaffingWindows) : (db.getRoomStaffingWindows ? db.getRoomStaffingWindows(facilityId).catch(() => []) : Promise.resolve([])),
+        Array.isArray(propSurgeonsList) ? Promise.resolve(propSurgeonsList) : db.getSurgeons(facilityId).catch(() => [])
       ]);
 
-      const activeSurgeries = (fetchedSurgeries || []).filter(s => {
-        const st = String(s.status || '').toLowerCase();
-        return st !== 'cancelled' && st !== 'canceled';
+      const utilBundle = buildLiveOrAndBlockUtilization({
+        surgeries: fetchedSurgeries,
+        operatingRooms: roomsRes,
+        orBlockSchedule: blocksRes,
+        blockDefinitions: defsRes,
+        roomStaffingWindows: windowsRes,
+        surgeonsList: surgeonsRes
       });
 
-      const normLabel = (val) => String(val || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
-
-      const normRooms = (roomsRes || []).map((r, idx) => ({
-        id: r.id || `or-${idx}`,
-        room_number: r.room_number != null ? String(r.room_number) : (r.name || r.room_name || `OR-${idx + 1}`),
-        room_name: r.room_name || r.name || `Operating Room ${idx + 1}`,
-        configured_daily_minutes: Number(r.staffed_minutes || r.daily_capacity_minutes || r.shift_minutes || 0)
+      const mappedRooms = utilBundle.roomSnapshots.map((r) => ({
+        ...r,
+        utilization_tier: r.raw_utilization_pct >= 85
+          ? 'EXCEEDS_BENCHMARK'
+          : (r.raw_utilization_pct >= 75 ? 'MEETS_BENCHMARK' : (r.raw_utilization_pct >= 60 ? 'UNDERUTILIZED_WARNING' : 'CRITICAL_UNDERUTILIZATION'))
       }));
 
-      const matchesRoom = (rawRoomLabel, roomId, room) => {
-        if (roomId && room.id && roomId === room.id) return true;
-        const target = normLabel(rawRoomLabel);
-        if (!target) return false;
-        const rNameNorm = normLabel(room.room_name);
-        const rNumNorm = normLabel(room.room_number);
-        return target === rNameNorm || target === rNumNorm || (rNumNorm && target === `or${rNumNorm}`);
-      };
+      const mappedSurgeons = utilBundle.surgeonSnapshots.map((s) => ({
+        ...s,
+        utilization_tier: typeof s.utilization_tier === 'object' && s.utilization_tier !== null ? s.utilization_tier.code : s.utilization_tier,
+        total_cases_performed: s.case_count,
+        governance_action: s.allocation_mode === 'OPEN_POOL'
+          ? 'Open-Pool / Book-as-Needed (No Fixed Block)'
+          : (s.recommended_action || 'MAINTAIN_BLOCK').replace(/_/g, ' ')
+      }));
 
-      const builtRooms = normRooms.map(room => {
-        const roomCases = activeSurgeries.filter(s =>
-          matchesRoom(s.or_room || s.or || s.room_name, s.operating_room_id, room)
-        );
-        const roomBlocks = (blocksRes || []).filter(b =>
-          matchesRoom(b.room_name || b.room_number, b.operating_room_id, room)
-        );
-
-        const blocksByDate = new Map();
-        const undatedBlockMins = [];
-        roomBlocks.forEach(blk => {
-          const mins = computeBlockDurationMinutes(blk);
-          const dateKey = blk.date ? String(blk.date).trim().slice(0, 10) : null;
-          if (dateKey) {
-            blocksByDate.set(dateKey, (blocksByDate.get(dateKey) || 0) + mins);
-          } else {
-            undatedBlockMins.push(mins);
-          }
-        });
-
-        const datedBlockTotals = Array.from(blocksByDate.values());
-        const allBlockDailyTotals = datedBlockTotals.length > 0 ? datedBlockTotals : undatedBlockMins;
-        const avgBlockDailyMins = allBlockDailyTotals.length > 0
-          ? Math.round(allBlockDailyTotals.reduce((s, m) => s + m, 0) / allBlockDailyTotals.length)
-          : 0;
-        const defaultDailyStaffedMins = avgBlockDailyMins > 0
-          ? avgBlockDailyMins
-          : (room.configured_daily_minutes > 0 ? room.configured_daily_minutes : 480);
-
-        const caseDates = Array.from(new Set(roomCases.map(c => c.date ? String(c.date).trim().slice(0, 10) : null).filter(Boolean)));
-        let staffedMinutes = defaultDailyStaffedMins;
-        if (caseDates.length > 0) {
-          staffedMinutes = caseDates.reduce(
-            (sum, d) => sum + (blocksByDate.has(d) ? blocksByDate.get(d) : defaultDailyStaffedMins),
-            0
-          );
-        } else if (datedBlockTotals.length > 0) {
-          staffedMinutes = datedBlockTotals.reduce((sum, m) => sum + m, 0);
-        }
-
-        const inRoomMinutes = roomCases.reduce((sum, c) => sum + Number(c.actual_duration_minutes || c.duration_minutes || c.duration || 60), 0);
-        const turnoverMinutes = roomCases.reduce((sum, c) => {
-          const val = Number(c.turnover_time ?? c.turnoverMinutes ?? 20);
-          return sum + (Number.isFinite(val) ? val : 20);
-        }, 0);
-        const idleMinutes = Math.max(0, staffedMinutes - inRoomMinutes - turnoverMinutes);
-        const totalMargin = roomCases.reduce((sum, c) => sum + Number(c.margin || (Number(c.total_price || 0) - Number(c.tray_cost || 0))), 0);
-
-        return {
-          id: room.id,
-          operating_room_id: room.id,
-          room_number: room.room_number,
-          room_name: room.room_name,
-          staffed_minutes: staffedMinutes,
-          in_room_case_minutes: inRoomMinutes,
-          turnover_minutes: turnoverMinutes,
-          unutilized_staffed_minutes: idleMinutes,
-          raw_utilization_pct: calculateRawUtilizationPct(inRoomMinutes, staffedMinutes),
-          turnover_inclusive_utilization_pct: calculateTurnoverInclusivePct(inRoomMinutes, turnoverMinutes, staffedMinutes),
-          prime_time_utilization_pct: calculatePrimeTimeUtilizationPct(inRoomMinutes, staffedMinutes),
-          total_margin: totalMargin,
-          margin_per_staffed_hour: staffedMinutes > 0 ? Number((totalMargin / (staffedMinutes / 60)).toFixed(2)) : 0,
-          case_count: roomCases.length
-        };
-      });
-      setRoomSnapshots(builtRooms);
-
-      const surgeonMap = new Map();
-      activeSurgeries.forEach(s => {
-        const name = s.doctor_name || s.surgeon_name || 'Unassigned Surgeon';
-        if (!surgeonMap.has(name)) {
-          surgeonMap.set(name, {
-            surgeon_name: name,
-            specialty_code: s.specialty || 'GENERAL',
-            case_count: 0,
-            actual_case_minutes: 0,
-            total_margin: 0
-          });
-        }
-        const entry = surgeonMap.get(name);
-        entry.case_count += 1;
-        entry.actual_case_minutes += Number(s.actual_duration_minutes || s.duration_minutes || s.duration || 60);
-        const rev = Number(s.total_price || s.revenue || 0);
-        const cost = Number(s.tray_cost || s.supply_cost || 0);
-        const margin = s.margin != null ? Number(s.margin) : (rev - cost);
-        entry.net_revenue = (entry.net_revenue || 0) + rev;
-        entry.total_margin += Number.isFinite(margin) ? margin : 0;
-      });
-
-      const builtSurgeons = Array.from(surgeonMap.values()).map((entry, idx) => {
-        const surgeonBlocks = (blocksRes || []).filter(b => String(b.provider_name || '').toLowerCase() === entry.surgeon_name.toLowerCase());
-        const allocatedMinutes = surgeonBlocks.length > 0
-          ? surgeonBlocks.reduce((sum, blk) => sum + computeBlockDurationMinutes(blk), 0)
-          : Math.max(480, entry.actual_case_minutes);
-        const utilResult = calculateBlockUtilization(entry.actual_case_minutes, allocatedMinutes);
-        const utilPct = typeof utilResult === 'object' && utilResult !== null ? utilResult.utilizationPct : Number(utilResult || 0);
-        const firstBlock = surgeonBlocks[0];
-        return {
-          id: `surg-util-${idx}`,
-          surgeon_name: entry.surgeon_name,
-          specialty_code: entry.specialty_code,
-          block_name: firstBlock ? `${firstBlock.provider_name || entry.surgeon_name} Block` : `${entry.surgeon_name} Block`,
-          room_number: firstBlock?.room_name || 'OR-1',
-          case_count: entry.case_count,
-          allocated_block_minutes: allocatedMinutes,
-          on_time_released_minutes: 0,
-          net_adjusted_denominator_minutes: allocatedMinutes,
-          utilized_in_block_minutes: entry.actual_case_minutes,
-          actual_case_minutes: entry.actual_case_minutes,
-          block_utilization_pct: utilPct,
-          utilization_tier: determineUtilizationTier(utilPct),
-          total_margin: entry.total_margin,
-          net_revenue: entry.net_revenue || 0,
-          contribution_margin: entry.total_margin || 0,
-          net_revenue_generated: entry.net_revenue || 0,
-          contribution_margin_generated: entry.total_margin || 0,
-          margin_per_or_hour: entry.actual_case_minutes > 0 ? Number((entry.total_margin / (entry.actual_case_minutes / 60)).toFixed(2)) : 0,
-          recommended_action: utilPct < 60 ? 'RIGHTSIZE_DOWN' : utilPct > 90 ? 'EXPAND_BLOCK' : 'MAINTAIN_BLOCK'
-        };
-      });
-      setSurgeonSnapshots(builtSurgeons);
+      setRoomSnapshots(mappedRooms);
+      setDailyRoomBreakdown(utilBundle.dailyRoomBreakdown);
+      setSurgeonSnapshots(mappedSurgeons);
     } catch (err) {
       console.error('Failed to load OR utilization metrics:', err);
     }
-  }, [activeFacility?.id, propSurgeries]);
+  }, [activeFacility?.id, propSurgeries, propOperatingRooms, propOrBlockSchedule, propBlockDefinitions, propRoomStaffingWindows, propSurgeonsList]);
 
   useEffect(() => {
     loadData();
@@ -410,6 +284,14 @@ export default function OrUtilizationMetricsView({ surgeries: propSurgeries, act
         </button>
         <button
           type="button"
+          className={`tab-btn ${activeSubTab === 'daily_or' ? 'active' : ''}`}
+          onClick={() => setActiveSubTab('daily_or')}
+        >
+          <Clock size={16} />
+          <span>Daily Unused OR Time ({dailyRoomBreakdown.length} Suite-Days)</span>
+        </button>
+        <button
+          type="button"
           className={`tab-btn ${activeSubTab === 'surgeons' ? 'active' : ''}`}
           onClick={() => setActiveSubTab('surgeons')}
         >
@@ -499,7 +381,12 @@ export default function OrUtilizationMetricsView({ surgeries: propSurgeries, act
                           <td>
                             <div className="room-cell-box">
                               <span className="badge-room">{r.room_number}</span>
-                              <span className="room-subname">{r.room_name}</span>
+                              <span className="room-subname">
+                                {r.room_name}
+                                {r.is_active_in_period === false
+                                  ? ' · Closed / 0 Active Days in Period'
+                                  : (r.active_operating_days > 0 ? ` · ${r.active_operating_days} Active Day${r.active_operating_days === 1 ? '' : 's'}` : '')}
+                              </span>
                             </div>
                           </td>
                           <td>
@@ -560,6 +447,85 @@ export default function OrUtilizationMetricsView({ surgeries: propSurgeries, act
                         </tr>
                       );
                     })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* VIEW 1B: DAILY UNUSED OR TIME (DATE x SUITE) */}
+      {activeSubTab === 'daily_or' && (
+        <div className="util-tab-content">
+          <div className="table-card">
+            <div className="table-header-info">
+              <Clock size={18} className="text-amber" />
+              <h3>Daily Unused OR Time Breakdown (Active Suite-Days Only)</h3>
+              <span className="table-hint">
+                Rooms with zero cases and zero scheduled blocks on a given day or month are excluded (0.0 hrs staffed), so OR-1-only months are never diluted by inactive OR suites.
+              </span>
+            </div>
+
+            <div className="table-responsive">
+              <table className="or-util-table">
+                <thead>
+                  <tr>
+                    <th>Date (DOS)</th>
+                    <th>Operating Suite</th>
+                    <th>Staffed Capacity</th>
+                    <th>Capacity Source</th>
+                    <th>In-Room + Turnover</th>
+                    <th>Daily Unused OR Time</th>
+                    <th>Raw Util %</th>
+                    <th>Cases (Surgeons)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {dailyRoomBreakdown.length === 0 ? (
+                    <tr>
+                      <td colSpan={8} className="empty-table-cell">
+                        No active OR suite-days logged for the selected timeframe.
+                      </td>
+                    </tr>
+                  ) : (
+                    dailyRoomBreakdown.map((d) => (
+                      <tr key={d.id}>
+                        <td><strong>{d.date}</strong></td>
+                        <td>
+                          <div className="room-cell-box">
+                            <span className="badge-room">{d.room_number}</span>
+                            <span className="room-subname">{d.room_name}</span>
+                          </div>
+                        </td>
+                        <td>
+                          <div className="numeric-cell">
+                            <strong>{(d.staffed_minutes / 60).toFixed(1)} hrs</strong>
+                            <span className="cell-subtext">{d.staffed_minutes} mins</span>
+                          </div>
+                        </td>
+                        <td><span className="cell-subtext">{d.capacity_source}</span></td>
+                        <td>
+                          <div className="numeric-cell">
+                            <span>{(d.used_total_minutes / 60).toFixed(1)} hrs</span>
+                            <span className="cell-subtext">{d.in_room_case_minutes}m case + {d.turnover_minutes}m TO</span>
+                          </div>
+                        </td>
+                        <td>
+                          <div className="numeric-cell">
+                            <span className={d.unused_or_minutes >= 120 ? 'text-amber font-bold' : 'text-slate'}>
+                              {(d.unused_or_minutes / 60).toFixed(1)} hrs
+                            </span>
+                            <span className="cell-subtext">{d.unused_or_minutes} mins unused</span>
+                          </div>
+                        </td>
+                        <td><strong>{d.raw_utilization_pct}%</strong></td>
+                        <td>
+                          <span>{d.case_count} cases</span>
+                          <span className="cell-subtext"> · {d.surgeons_count} doc{d.surgeons_count === 1 ? '' : 's'}</span>
+                        </td>
+                      </tr>
+                    ))
                   )}
                 </tbody>
               </table>
@@ -635,10 +601,12 @@ export default function OrUtilizationMetricsView({ surgeries: propSurgeries, act
                   ) : (
                     filteredSurgeons.map(s => {
                       const tierMeta = BENCHMARK_TIERS[s.utilization_tier] || BENCHMARK_TIERS.MEETS_BENCHMARK;
+                      const isOpenPool = s.allocation_mode === 'OPEN_POOL';
                       const allocHrs = (s.allocated_block_minutes / 60).toFixed(1);
                       const onTimeRelHrs = (s.on_time_released_minutes / 60).toFixed(1);
                       const netDenomHrs = (s.net_adjusted_denominator_minutes / 60).toFixed(1);
-                      const utilHrs = (s.utilized_in_block_minutes / 60).toFixed(1);
+                      const displayedUtilMins = isOpenPool ? (s.actual_case_minutes ?? s.utilized_in_block_minutes) : s.utilized_in_block_minutes;
+                      const utilHrs = (displayedUtilMins / 60).toFixed(1);
 
                       return (
                         <tr key={s.id}>
@@ -656,8 +624,10 @@ export default function OrUtilizationMetricsView({ surgeries: propSurgeries, act
                           </td>
                           <td>
                             <div className="numeric-cell">
-                              <span>{allocHrs} hrs allocated</span>
-                              {s.on_time_released_minutes > 0 ? (
+                              <span>{allocHrs} hrs {isOpenPool ? 'booked' : 'allocated'}</span>
+                              {isOpenPool ? (
+                                <span className="text-slate font-small">Open-Pool / Book-as-Needed</span>
+                              ) : s.on_time_released_minutes > 0 ? (
                                 <span className="text-emerald font-small">-{onTimeRelHrs}h on-time surrender</span>
                               ) : (
                                 <span className="text-slate font-small">0h on-time releases</span>
@@ -746,7 +716,7 @@ export default function OrUtilizationMetricsView({ surgeries: propSurgeries, act
                     const yieldData = calculateFinancialYieldMetrics(
                       s.net_revenue_generated,
                       s.contribution_margin_generated,
-                      s.utilized_in_block_minutes,
+                      s.actual_case_minutes || s.utilized_in_block_minutes,
                       s.net_adjusted_denominator_minutes
                     );
 

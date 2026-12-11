@@ -2,56 +2,42 @@ import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   ShieldCheck,
   Clock,
-  Building2,
-  TrendingUp,
-  AlertTriangle,
   CheckCircle2,
   Search,
-  Filter,
   DollarSign,
   TrendingDown,
   RefreshCw,
-  Info,
   Calendar,
-  UserCheck,
   Sliders,
-  ChevronRight,
-  Layers,
-  ArrowRightLeft,
   Award,
-  AlertCircle,
   FileCheck,
   Sparkles
 } from 'lucide-react';
 import ModuleOverviewAnalysisView from './ModuleOverviewAnalysisView';
 import {
   RIGHTSIZING_ACTIONS,
-  DEFAULT_HOURLY_CONTRIBUTION_MARGIN,
-  calculateAdjustedBlockUtilization,
-  calculateRawBlockUtilization,
-  calculateUnusedBlockMinutes,
-  calculateOpportunityCost,
-  calculateReleaseCompliance,
-  calculateSbpiScore,
-  determineRightsizingRecommendation,
   calculateFacilityBlockSummaryKpis,
   filterBlockLedgers
 } from '../services/blockUtilizationMetricsService';
+import { buildLiveOrAndBlockUtilization } from '../services/liveCaseLogAnalyticsService';
 import { db } from '../lib/supabase';
 import './BlockUtilizationMetricsView.css';
 
-const computeBlockDurationMinutes = (block) => {
-  if (!block?.start_time || !block?.end_time) return 480;
-  const [sh, sm] = String(block.start_time).split(':').map(Number);
-  const [eh, em] = String(block.end_time).split(':').map(Number);
-  if (Number.isNaN(sh) || Number.isNaN(sm) || Number.isNaN(eh) || Number.isNaN(em)) return 480;
-  const diff = (eh * 60 + em) - (sh * 60 + sm);
-  return diff > 0 ? diff : 480;
-};
+const computeDefaultEffectiveDate = () => new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
 
-export default function BlockUtilizationMetricsView({ surgeries: propSurgeries, activeFacility }) {
-  const [activeSubTab, setActiveSubTab] = useState('performance'); // 'performance', 'wastage', 'governance'
+export default function BlockUtilizationMetricsView({
+  surgeries: propSurgeries,
+  operatingRooms: propOperatingRooms = null,
+  orBlockSchedule: propOrBlockSchedule = null,
+  blockDefinitions: propBlockDefinitions = null,
+  roomStaffingWindows: propRoomStaffingWindows = null,
+  surgeonsList: propSurgeonsList = null,
+  activeFacility
+}) {
+  const [activeSubTab, setActiveSubTab] = useState('performance'); // 'performance', 'daily', 'wastage', 'governance'
   const [ledgers, setLedgers] = useState([]);
+  const [dailySurgeonBreakdown, setDailySurgeonBreakdown] = useState([]);
+  const [allocationFilter, setAllocationFilter] = useState('ALL');
   const [governanceActions, setGovernanceActions] = useState([]);
   const [toastMessage, setToastMessage] = useState(null);
   const [showOverview, setShowOverview] = useState(false);
@@ -59,125 +45,31 @@ export default function BlockUtilizationMetricsView({ surgeries: propSurgeries, 
   const loadData = useCallback(async () => {
     try {
       const facilityId = activeFacility?.id || db.getActiveFacility()?.id || db.getSession()?.facility_id || null;
-      const [blocksRes, fetchedSurgeries] = await Promise.all([
-        db.getORBlockSchedule(facilityId).catch(() => []),
-        Array.isArray(propSurgeries) ? Promise.resolve(propSurgeries) : db.getSurgeries(facilityId).catch(() => [])
+      const [blocksRes, fetchedSurgeries, defsRes, windowsRes, surgeonsRes, roomsRes] = await Promise.all([
+        Array.isArray(propOrBlockSchedule) ? Promise.resolve(propOrBlockSchedule) : db.getORBlockSchedule(facilityId).catch(() => []),
+        Array.isArray(propSurgeries) ? Promise.resolve(propSurgeries) : db.getSurgeries(facilityId).catch(() => []),
+        Array.isArray(propBlockDefinitions) ? Promise.resolve(propBlockDefinitions) : (db.getORBlockDefinitions ? db.getORBlockDefinitions(facilityId).catch(() => []) : Promise.resolve([])),
+        Array.isArray(propRoomStaffingWindows) ? Promise.resolve(propRoomStaffingWindows) : (db.getRoomStaffingWindows ? db.getRoomStaffingWindows(facilityId).catch(() => []) : Promise.resolve([])),
+        Array.isArray(propSurgeonsList) ? Promise.resolve(propSurgeonsList) : db.getSurgeons(facilityId).catch(() => []),
+        Array.isArray(propOperatingRooms) && propOperatingRooms.length > 0 ? Promise.resolve(propOperatingRooms) : db.getOperatingRooms(facilityId).catch(() => [])
       ]);
 
-      const isCancelledCase = (s) => {
-        const st = String(s?.status || '').toLowerCase();
-        return st === 'cancelled' || st === 'canceled';
-      };
-
-      const activeSurgeries = (fetchedSurgeries || []).filter(s => !isCancelledCase(s));
-      const cancelledSurgeries = (fetchedSurgeries || []).filter(isCancelledCase);
-
-      const surgeonMap = new Map();
-      const ensureSurgeonEntry = (s) => {
-        const name = s.doctor_name || s.surgeon_name || 'Unassigned Surgeon';
-        if (!surgeonMap.has(name)) {
-          surgeonMap.set(name, {
-            surgeon_name: name,
-            specialty_code: s.specialty || 'GENERAL',
-            utilized_minutes: 0,
-            case_count: 0,
-            cancelled_cases: []
-          });
-        }
-        return surgeonMap.get(name);
-      };
-
-      activeSurgeries.forEach(s => {
-        const entry = ensureSurgeonEntry(s);
-        entry.utilized_minutes += Number(s.actual_duration_minutes || s.duration_minutes || s.duration || 60);
-        entry.case_count += 1;
+      const utilBundle = buildLiveOrAndBlockUtilization({
+        surgeries: fetchedSurgeries,
+        operatingRooms: roomsRes,
+        orBlockSchedule: blocksRes,
+        blockDefinitions: defsRes,
+        roomStaffingWindows: windowsRes,
+        surgeonsList: surgeonsRes
       });
 
-      cancelledSurgeries.forEach(s => {
-        const entry = ensureSurgeonEntry(s);
-        entry.cancelled_cases.push(s);
-      });
-
-      const builtLedgers = Array.from(surgeonMap.values()).map((entry, idx) => {
-        const surgeonBlocks = (blocksRes || []).filter(b => String(b.provider_name || '').toLowerCase() === entry.surgeon_name.toLowerCase());
-        const firstBlock = surgeonBlocks[0];
-        const allocatedMinutes = surgeonBlocks.length > 0
-          ? surgeonBlocks.reduce((sum, blk) => sum + computeBlockDurationMinutes(blk), 0)
-          : Math.max(480, entry.utilized_minutes);
-
-        let onTimeRel = 0;
-        let lateRel = 0;
-
-        entry.cancelled_cases.forEach(c => {
-          const caseDate = c.date ? String(c.date).trim().slice(0, 10) : null;
-          const matchingBlock = surgeonBlocks.find(b => {
-            const bDate = b.date ? String(b.date).trim().slice(0, 10) : null;
-            return !bDate || !caseDate || bDate === caseDate;
-          }) || firstBlock;
-
-          const leadDays = Number(matchingBlock?.auto_release_lead_days);
-          const leadThresholdHours = (Number.isFinite(leadDays) && leadDays > 0) ? leadDays * 24 : 48;
-          const caseMins = Math.max(0, Number(c.duration_minutes || c.actual_duration_minutes || c.duration || 60));
-
-          const timeRaw = c.start_time ? String(c.start_time).trim() : '08:00:00';
-          const timeNorm = /^\d{1,2}:\d{2}$/.test(timeRaw) ? `${timeRaw}:00` : timeRaw;
-          const scheduledMs = caseDate ? new Date(`${caseDate}T${timeNorm}`).getTime() : NaN;
-          const cancelledAtRaw = c.cancelled_at || c.canceled_at || null;
-          const cancelledMs = cancelledAtRaw ? new Date(cancelledAtRaw).getTime() : NaN;
-
-          if (Number.isFinite(scheduledMs) && Number.isFinite(cancelledMs)) {
-            const noticeHours = (scheduledMs - cancelledMs) / 3600000;
-            if (noticeHours >= leadThresholdHours) {
-              onTimeRel += caseMins;
-            } else {
-              lateRel += caseMins;
-            }
-          } else {
-            lateRel += caseMins;
-          }
-        });
-
-        const rawPct = calculateRawBlockUtilization(entry.utilized_minutes, allocatedMinutes);
-        const adjResult = calculateAdjustedBlockUtilization(entry.utilized_minutes, allocatedMinutes, onTimeRel);
-        const adjPct = typeof adjResult === 'object' && adjResult !== null ? adjResult.utilizationPct : Number(adjResult || 0);
-        const unusedMins = calculateUnusedBlockMinutes(allocatedMinutes, entry.utilized_minutes, onTimeRel, lateRel);
-        const oppCost = calculateOpportunityCost(unusedMins, DEFAULT_HOURLY_CONTRIBUTION_MARGIN);
-        const compliancePct = calculateReleaseCompliance(onTimeRel, lateRel, adjPct);
-        const sbpi = calculateSbpiScore(adjPct, compliancePct, 0, allocatedMinutes);
-        const recAction = determineRightsizingRecommendation(sbpi, adjPct);
-
-        return {
-          id: `bu-ledger-${idx}`,
-          owner_name: entry.surgeon_name,
-          surgeon_name: entry.surgeon_name,
-          block_title: firstBlock ? `${firstBlock.provider_name || entry.surgeon_name} Block` : `${entry.surgeon_name} Block`,
-          block_name: firstBlock ? `${firstBlock.provider_name || entry.surgeon_name} Block` : `${entry.surgeon_name} Block`,
-          specialty_code: entry.specialty_code,
-          room_number: firstBlock?.room_name || 'OR-1',
-          allocated_minutes: allocatedMinutes,
-          utilized_minutes: entry.utilized_minutes,
-          on_time_released_minutes: onTimeRel,
-          late_released_minutes: lateRel,
-          raw_utilization_pct: rawPct,
-          adjusted_utilization_pct: adjPct,
-          unused_block_minutes: unusedMins,
-          unused_abandoned_minutes: unusedMins,
-          opportunity_cost: oppCost,
-          wastage_opportunity_cost: oppCost,
-          release_compliance_pct: compliancePct,
-          sbpi_score: sbpi,
-          recommended_action: recAction,
-          rightsizing_action: recAction,
-          case_count: entry.case_count
-        };
-      });
-
-      setLedgers(builtLedgers);
+      setLedgers(utilBundle.surgeonLedgers);
+      setDailySurgeonBreakdown(utilBundle.dailySurgeonBreakdown);
       setGovernanceActions([]);
     } catch (err) {
       console.error('Failed to load block utilization metrics:', err);
     }
-  }, [activeFacility?.id, propSurgeries]);
+  }, [activeFacility?.id, propSurgeries, propOperatingRooms, propOrBlockSchedule, propBlockDefinitions, propRoomStaffingWindows, propSurgeonsList]);
 
   useEffect(() => {
     loadData();
@@ -191,12 +83,12 @@ export default function BlockUtilizationMetricsView({ surgeries: propSurgeries, 
   // Modal State: Rightsizing Action
   const [showActionModal, setShowActionModal] = useState(false);
   const [selectedLedger, setSelectedLedger] = useState(null);
-  const [actionFormData, setActionFormData] = useState({
+  const [actionFormData, setActionFormData] = useState(() => ({
     action_type: 'RIGHTSIZE_DOWNGRADE',
     proposed_hours: 4.0,
-    effective_date: new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10),
+    effective_date: computeDefaultEffectiveDate(),
     executive_rationale: ''
-  });
+  }));
 
   const showToast = (text) => {
     setToastMessage(text);
@@ -210,12 +102,14 @@ export default function BlockUtilizationMetricsView({ surgeries: propSurgeries, 
 
   // Filtered Ledgers
   const filteredLedgers = useMemo(() => {
-    return filterBlockLedgers(ledgers, {
+    const base = filterBlockLedgers(ledgers, {
       search: searchTerm,
       specialtyCode: specialtyFilter,
       rightsizingAction: actionFilter
     });
-  }, [ledgers, searchTerm, specialtyFilter, actionFilter]);
+    if (allocationFilter === 'ALL') return base;
+    return base.filter((l) => (l.allocation_mode || 'BLOCK_HOLDER') === allocationFilter);
+  }, [ledgers, searchTerm, specialtyFilter, actionFilter, allocationFilter]);
 
   // Wastage Leaderboard (sorted descending by opportunity cost)
   const wastageLeaderboard = useMemo(() => {
@@ -232,7 +126,7 @@ export default function BlockUtilizationMetricsView({ surgeries: propSurgeries, 
     setActionFormData({
       action_type: recommended,
       proposed_hours: proposed,
-      effective_date: new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10),
+      effective_date: computeDefaultEffectiveDate(),
       executive_rationale: `Quarterly MEC review: ${ledger.surgeon_name} recorded ${ledger.adjusted_utilization_pct}% adjusted block utilization and SBPI score of ${ledger.sbpi_score}.`
     });
     setShowActionModal(true);
@@ -396,6 +290,14 @@ export default function BlockUtilizationMetricsView({ surgeries: propSurgeries, 
         </button>
         <button
           type="button"
+          className={`tab-btn ${activeSubTab === 'daily' ? 'active' : ''}`}
+          onClick={() => setActiveSubTab('daily')}
+        >
+          <Calendar size={16} />
+          <span>Daily Block & Unused Time ({dailySurgeonBreakdown.length} Surgeon-Days)</span>
+        </button>
+        <button
+          type="button"
           className={`tab-btn ${activeSubTab === 'wastage' ? 'active' : ''}`}
           onClick={() => setActiveSubTab('wastage')}
         >
@@ -433,6 +335,12 @@ export default function BlockUtilizationMetricsView({ surgeries: propSurgeries, 
                 <option value="SPINE">Spine Surgery</option>
                 <option value="CARDIOVASCULAR">Cardiovascular & Thoracic</option>
                 <option value="GENERAL_SURGERY">General Surgery & Laparoscopy</option>
+              </select>
+
+              <select value={allocationFilter} onChange={(e) => setAllocationFilter(e.target.value)}>
+                <option value="ALL">All Booking Types (Block + Open Pool)</option>
+                <option value="BLOCK_HOLDER">Block Holders Only</option>
+                <option value="OPEN_POOL">Open-Pool / Book-as-Needed</option>
               </select>
 
               <select value={actionFilter} onChange={(e) => setActionFilter(e.target.value)}>
@@ -497,7 +405,11 @@ export default function BlockUtilizationMetricsView({ surgeries: propSurgeries, 
                           <td>
                             <div className="numeric-cell">
                               <strong>{utilHrs} / {allocHrs} hrs</strong>
-                              <span className="cell-subtext">{l.raw_utilization_pct}% raw util</span>
+                              <span className="cell-subtext">
+                                {l.allocation_mode === 'OPEN_POOL'
+                                  ? 'Booked as needed (no fixed block)'
+                                  : `${l.raw_utilization_pct}% raw util`}
+                              </span>
                             </div>
                           </td>
                           <td>
@@ -531,8 +443,8 @@ export default function BlockUtilizationMetricsView({ surgeries: propSurgeries, 
                             </div>
                           </td>
                           <td>
-                            <span className={`clinical-badge ${actionMeta.badgeClass}`}>
-                              {actionMeta.label.split(' ')[0]}
+                            <span className={`clinical-badge ${l.allocation_mode === 'OPEN_POOL' ? 'badge-blue' : actionMeta.badgeClass}`}>
+                              {l.allocation_mode === 'OPEN_POOL' ? 'Open-Pool' : actionMeta.label.split(' ')[0]}
                             </span>
                           </td>
                           <td className="actions-col">
@@ -548,6 +460,83 @@ export default function BlockUtilizationMetricsView({ surgeries: propSurgeries, 
                         </tr>
                       );
                     })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* VIEW 1B: DAILY SURGEON BLOCK & UNUSED TIME */}
+      {activeSubTab === 'daily' && (
+        <div className="blockutil-tab-content">
+          <div className="table-card">
+            <div className="table-header-info">
+              <Calendar size={18} className="text-teal" />
+              <h3>Daily Surgeon Block Allocation & Unused Time (Date × Surgeon)</h3>
+              <span className="table-hint">
+                Shows variable block windows (e.g., 3h/4h/6h/8h) for Block Holders vs. exact booked hours for Book-as-Needed (Open-Pool) surgeons with zero phantom wastage.
+              </span>
+            </div>
+
+            <div className="table-responsive">
+              <table className="or-blockutil-table">
+                <thead>
+                  <tr>
+                    <th>Date (DOS)</th>
+                    <th>Surgeon</th>
+                    <th>Suite</th>
+                    <th>Block / Booking Mode</th>
+                    <th>Allocated / Booked</th>
+                    <th>Utilized Time</th>
+                    <th>Unused Block Time</th>
+                    <th>Daily Util %</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {dailySurgeonBreakdown.length === 0 ? (
+                    <tr>
+                      <td colSpan={8} className="empty-table-cell">
+                        No surgeon operating or block activity in the selected filter window.
+                      </td>
+                    </tr>
+                  ) : (
+                    dailySurgeonBreakdown.map((row) => (
+                      <tr key={row.id}>
+                        <td><strong>{row.date}</strong></td>
+                        <td>
+                          <div className="surgeon-info-cell">
+                            <strong>{row.surgeon_name}</strong>
+                            <span className="block-subname">{row.case_count} case{row.case_count === 1 ? '' : 's'}</span>
+                          </div>
+                        </td>
+                        <td><span className="badge-room">{row.room_number}</span></td>
+                        <td>
+                          <span className={`clinical-badge ${row.allocation_mode === 'BLOCK_HOLDER' ? 'badge-emerald' : 'badge-blue'}`}>
+                            {row.block_window}
+                          </span>
+                        </td>
+                        <td>
+                          <strong>{(row.allocated_minutes / 60).toFixed(1)} hrs</strong>
+                          <span className="cell-subtext"> ({row.allocated_minutes}m)</span>
+                        </td>
+                        <td>
+                          <strong>{(row.utilized_minutes / 60).toFixed(1)} hrs</strong>
+                          <span className="cell-subtext"> ({row.utilized_minutes}m)</span>
+                        </td>
+                        <td>
+                          {row.allocation_mode === 'OPEN_POOL' ? (
+                            <span className="text-slate">0.0 hrs (Open Pool)</span>
+                          ) : (
+                            <strong className={row.unused_block_minutes >= 90 ? 'text-amber' : 'text-slate'}>
+                              {(row.unused_block_minutes / 60).toFixed(1)} hrs ({row.unused_block_minutes}m)
+                            </strong>
+                          )}
+                        </td>
+                        <td><strong>{row.utilization_pct}%</strong></td>
+                      </tr>
+                    ))
                   )}
                 </tbody>
               </table>

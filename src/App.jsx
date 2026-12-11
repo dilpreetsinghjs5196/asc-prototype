@@ -167,7 +167,10 @@ import TermTooltip from './components/TermTooltip';
 import MetricCalculationModal from './components/MetricCalculationModal';
 import GlobalGlossaryTooltipManager from './components/GlobalGlossaryTooltipManager';
 import { isModuleAnalysisEligible } from './services/moduleAnalysis/index.js';
-import { buildLiveCaseLedgerAndMargins } from './services/liveCaseLogAnalyticsService';
+import {
+  buildLiveCaseLedgerAndMargins,
+  buildLiveOrAndBlockUtilization
+} from './services/liveCaseLogAnalyticsService';
 import {
   buildLiveDashboardInsights,
   buildExecutiveSummaryMetricPayload,
@@ -1013,6 +1016,12 @@ export default function App() {
   const [timeFilter, setTimeFilter] = useState('All');
   const [filterDate, setFilterDate] = useState(() => new Date());
   const [surgeries, setSurgeries] = useState(INITIAL_SURGERIES);
+  const [cptCodesList, setCptCodesList] = useState([]);
+  const [surgeonsList, setSurgeonsList] = useState([]);
+  const [operatingRoomsList, setOperatingRoomsList] = useState([]);
+  const [orBlockScheduleList, setOrBlockScheduleList] = useState([]);
+  const [orBlockDefinitionsList, setOrBlockDefinitionsList] = useState([]);
+  const [roomStaffingWindowsList, setRoomStaffingWindowsList] = useState([]);
   const includeAdvancedCosts = false;
   const [theme, setTheme] = useState(() => localStorage.getItem('asc_theme') || 'light');
 
@@ -1220,26 +1229,51 @@ export default function App() {
       });
     });
 
+    const utilBundle = buildLiveOrAndBlockUtilization({
+      surgeries: filteredSurgeries,
+      operatingRooms: operatingRoomsList,
+      orBlockSchedule: orBlockScheduleList,
+      blockDefinitions: orBlockDefinitionsList,
+      roomStaffingWindows: roomStaffingWindowsList,
+      surgeonsList
+    });
+
+    const activeRoomSnapMap = new Map(
+      utilBundle.activeRoomSnapshots.map(r => [r.room_name.toLowerCase(), r])
+    );
+
     const avgTurnover = turnoverCount ? Math.round(totalTurnover / turnoverCount) : 0;
-    const leakageHrs = (totalLeakageMinutes / 60).toFixed(1);
+    const totalUnusedOrMins = utilBundle.facilityCapacitySummary.totalUnusedOrMinutes;
+    const effectiveLeakageMins = totalLeakageMinutes > 0 ? totalLeakageMinutes : totalUnusedOrMins;
+    const leakageHrs = (effectiveLeakageMins / 60).toFixed(1);
     const ovHrs = (overtimeMinutes / 60).toFixed(1);
 
-    const utlizationArray = Object.keys(roomUtilization).map(or => {
-      const data = roomUtilization[or];
-      const distinctDays = Math.max(1, data.days.size);
-      const totalAvail = distinctDays * 480;
-      let pct = Math.min(100, Math.round((data.used / totalAvail) * 100));
-      return {
-        room: or,
-        val: pct,
-        color: pct > 75 ? 'var(--color-blue)' : (pct > 45 ? 'var(--color-green)' : 'var(--color-orange)')
-      };
-    }).sort((a, b) => a.room.localeCompare(b.room));
+    const utlizationArray = utilBundle.activeRoomSnapshots.length > 0
+      ? utilBundle.activeRoomSnapshots.map(r => {
+          const pct = Math.min(100, Math.round(r.raw_utilization_pct || 0));
+          return {
+            room: r.room_name,
+            val: pct,
+            color: pct > 75 ? 'var(--color-blue)' : (pct > 45 ? 'var(--color-green)' : 'var(--color-orange)')
+          };
+        }).sort((a, b) => a.room.localeCompare(b.room))
+      : Object.keys(roomUtilization).map(or => {
+          const data = roomUtilization[or];
+          const snap = activeRoomSnapMap.get(or.toLowerCase());
+          const distinctDays = Math.max(1, data.days.size);
+          const totalAvail = snap?.staffed_minutes > 0 ? snap.staffed_minutes : (distinctDays * 480);
+          let pct = Math.min(100, Math.round((data.used / totalAvail) * 100));
+          return {
+            room: or,
+            val: pct,
+            color: pct > 75 ? 'var(--color-blue)' : (pct > 45 ? 'var(--color-green)' : 'var(--color-orange)')
+          };
+        }).sort((a, b) => a.room.localeCompare(b.room));
 
-    const totalWastageMins = lateStartsMins + turnoverOverrunMins + totalLeakageMinutes + 120;
+    const totalWastageMins = lateStartsMins + turnoverOverrunMins + effectiveLeakageMins + 120;
     const latePct = Math.round((lateStartsMins / (totalWastageMins || 1)) * 100) || 28;
     const turnPct = Math.round((turnoverOverrunMins / (totalWastageMins || 1)) * 100) || 24;
-    const gapsPct = Math.round((totalLeakageMinutes / (totalWastageMins || 1)) * 100) || 26;
+    const gapsPct = Math.round((effectiveLeakageMins / (totalWastageMins || 1)) * 100) || 26;
     const unfilledPct = Math.max(0, 100 - latePct - turnPct - gapsPct);
 
     const rootCauses = [
@@ -1257,7 +1291,10 @@ export default function App() {
 
     let totalUsedAll = 0;
     Object.values(roomUtilization).forEach(r => totalUsedAll += r.used);
-    const totalAvailAll = Math.max(1, Math.max(datesSet.size, 1) * 480 * Math.max(Object.keys(roomUtilization).length, 1));
+    const totalAvailAll = Math.max(
+      1,
+      utilBundle.facilityCapacitySummary.totalStaffedMinutes || (Math.max(datesSet.size, 1) * 480 * Math.max(Object.keys(roomUtilization).length, 1))
+    );
     const utilizedPct = Math.min(85, Math.round((totalUsedAll / totalAvailAll) * 100)) || 65;
     const releasedPct = Math.min(25, Math.round((cancelledMinutes / totalAvailAll) * 100)) || 18;
     const wastedPct = Math.max(5, 100 - utilizedPct - releasedPct);
@@ -1292,7 +1329,7 @@ export default function App() {
       blockAllocPie,
       turnoverEffPie
     };
-  }, [filteredSurgeries]);
+  }, [filteredSurgeries, operatingRoomsList, orBlockScheduleList, orBlockDefinitionsList, roomStaffingWindowsList, surgeonsList]);
 
   const executiveOverviewMetrics = React.useMemo(() => {
     let netRevenue = 0;
@@ -1531,11 +1568,7 @@ export default function App() {
   const [patients, setPatients] = useState(MOCK_PATIENTS);
   const [cptSearchQuery, setCptSearchQuery] = useState('');
 
-  // Surgeon & CPT List States (live Supabase tables)
-  const [cptCodesList, setCptCodesList] = useState([]);
-  const [surgeonsList, setSurgeonsList] = useState([]);
-  const [operatingRoomsList, setOperatingRoomsList] = useState([]);
-  const [orBlockScheduleList, setOrBlockScheduleList] = useState([]);
+  // Master Data List States (live Supabase tables)
   const [payersList, setPayersList] = useState([]);
   const [payerContractsList, setPayerContractsList] = useState([]);
   const [staffList, setStaffList] = useState([]);
@@ -1708,6 +1741,8 @@ export default function App() {
           loadedCPTList,
           loadedRooms,
           loadedBlocks,
+          loadedBlockDefs,
+          loadedStaffingWindows,
           loadedPayers,
           loadedContracts,
           loadedStaff,
@@ -1719,6 +1754,8 @@ export default function App() {
           db.getCPTCodes(currentFacId),
           db.getOperatingRooms ? db.getOperatingRooms(currentFacId).catch(() => []) : Promise.resolve([]),
           db.getORBlockSchedule ? db.getORBlockSchedule(currentFacId).catch(() => []) : Promise.resolve([]),
+          db.getORBlockDefinitions ? db.getORBlockDefinitions(currentFacId).catch(() => []) : Promise.resolve([]),
+          db.getRoomStaffingWindows ? db.getRoomStaffingWindows(currentFacId).catch(() => []) : Promise.resolve([]),
           db.getPayers ? db.getPayers(currentFacId).catch(() => []) : Promise.resolve([]),
           db.getPayerContracts ? db.getPayerContracts({ facilityId: currentFacId }).catch(() => []) : Promise.resolve([]),
           db.getStaff ? db.getStaff(currentFacId).catch(() => []) : Promise.resolve([]),
@@ -1745,6 +1782,8 @@ export default function App() {
         setCptCodesList(loadedCPTList || []);
         setOperatingRoomsList(loadedRooms || []);
         setOrBlockScheduleList(loadedBlocks || []);
+        setOrBlockDefinitionsList(loadedBlockDefs || []);
+        setRoomStaffingWindowsList(loadedStaffingWindows || []);
         setPayersList(loadedPayers || []);
         setPayerContractsList(loadedContracts || []);
         setStaffList(loadedStaff || []);
@@ -2440,7 +2479,7 @@ export default function App() {
             onClick={() => { setActiveTab('or_block_schedule'); setSelectedSurgeon(null); }}
           >
             <div className="menu-item-icon"><CalendarDays size={16} /></div>
-            Operation Room Scheduling
+            OR Daily Block Calendar
           </div>
           <div
             className={`menu-item ${activeTab === 'cancellations' && !selectedSurgeon ? 'active' : ''}`}
@@ -4313,6 +4352,9 @@ export default function App() {
                     patients={patients}
                     operatingRooms={operatingRoomsList}
                     orBlockSchedule={orBlockScheduleList}
+                    blockDefinitions={orBlockDefinitionsList}
+                    roomStaffingWindows={roomStaffingWindowsList}
+                    surgeonsList={surgeonsList}
                     activeSubTab={dashboardSubTab}
                     onSubTabChange={setDashboardSubTab}
                     onTabChange={setActiveTab}
@@ -6282,7 +6324,10 @@ export default function App() {
               TAB: BLOCK SCHEDULE MODEL (PHASE A2 - MODULE 10 OR SCHEDULING)
               ========================================== */}
               {activeTab === 'block_schedule' && (
-                <BlockScheduleModelView activeFacility={activeFacility} />
+                <BlockScheduleModelView
+                  activeFacility={activeFacility}
+                  onOpenDateCalendar={() => setActiveTab('or_block_schedule')}
+                />
               )}
 
               {/* ==========================================
@@ -6296,14 +6341,30 @@ export default function App() {
               TAB: OR UTILIZATION METRICS (PHASE A4 - MODULE 10 OR SCHEDULING)
               ========================================== */}
               {activeTab === 'or_utilization' && (
-                <OrUtilizationMetricsView surgeries={filteredSurgeries} activeFacility={activeFacility} />
+                <OrUtilizationMetricsView
+                  surgeries={filteredSurgeries}
+                  operatingRooms={operatingRoomsList}
+                  orBlockSchedule={orBlockScheduleList}
+                  blockDefinitions={orBlockDefinitionsList}
+                  roomStaffingWindows={roomStaffingWindowsList}
+                  surgeonsList={surgeonsList}
+                  activeFacility={activeFacility}
+                />
               )}
 
               {/* ==========================================
               TAB: BLOCK UTILIZATION METRICS (PHASE A5 - MODULE 10 OR SCHEDULING)
               ========================================== */}
               {activeTab === 'block_utilization' && (
-                <BlockUtilizationMetricsView surgeries={filteredSurgeries} activeFacility={activeFacility} />
+                <BlockUtilizationMetricsView
+                  surgeries={filteredSurgeries}
+                  operatingRooms={operatingRoomsList}
+                  orBlockSchedule={orBlockScheduleList}
+                  blockDefinitions={orBlockDefinitionsList}
+                  roomStaffingWindows={roomStaffingWindowsList}
+                  surgeonsList={surgeonsList}
+                  activeFacility={activeFacility}
+                />
               )}
 
               {/* ==========================================
