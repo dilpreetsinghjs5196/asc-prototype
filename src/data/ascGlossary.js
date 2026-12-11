@@ -633,6 +633,914 @@ export const ASC_TERM_GLOSSARY = {
     definition: 'Audited multi-stage review queue routing high-value block reallocation, staffing, or RCM recovery proposals to facility leaders.',
     formula: 'Proposed Action → Impact Evidence → Authorized Signature → Decision Ledger',
     benchmark: 'Tracks signed decisions vs realized dollar value'
+  },
+
+  // === Expanded UI Module Terms: OR, Block, RCM, Billing, AR & Live Agents ===
+  'Utilization': {
+    title: 'Utilization Rate (%)',
+    definition: 'Percentage of available or blocked operating room time actively consumed by surgical cases.',
+    formula: '(Utilized Minutes ÷ Available or Blocked Minutes) × 100',
+    benchmark: '75% – 85% target for staffed ASC rooms'
+  },
+  'Util %': {
+    title: 'Utilization Percentage (Util %)',
+    definition: 'Share of allocated OR suite or block time actively occupied by logged procedures.',
+    formula: '(Actual Case Minutes ÷ Allocated Minutes) × 100',
+    benchmark: '≥ 75% retains prime-time block allocation'
+  },
+  'Adjusted Util': {
+    title: 'Adjusted Block Utilization',
+    definition: 'Block utilization crediting timely released hours returned to the open pool before the cut-off window.',
+    formula: '(In-Block Used Mins + Timely Released Mins) ÷ Total Block Mins × 100',
+    benchmark: '≥ 75% adjusted utilization benchmark'
+  },
+  'Utilized Hours': {
+    title: 'Utilized OR / Block Hours',
+    definition: 'Cumulative staffed operating room hours occupied by actual surgical procedures during the selected period.',
+    formula: 'Sum(Actual Case Duration Minutes) ÷ 60',
+    benchmark: 'Compared against staffed & blocked hour capacity'
+  },
+  'Utilized OR Time': {
+    title: 'Utilized OR Time',
+    definition: 'Total elapsed surgical minutes logged from Wheels-In to Wheels-Out across active operating rooms.',
+    formula: 'Sum(Case Room Duration Minutes)',
+    benchmark: 'Drives room overhead absorption'
+  },
+  'Unused Block Time': {
+    title: 'Unused / Unbooked Block Time',
+    definition: 'Reserved surgeon block minutes that remained unscheduled and unbackfilled after surgery date execution.',
+    formula: 'Max(0, Reserved Block Mins − Performed In-Block Mins)',
+    benchmark: 'Target < 15% via auto-release & standby backfill'
+  },
+  'Abandoned Unused Hours': {
+    title: 'Abandoned Unused Block Hours',
+    definition: 'Reserved block hours neither used by the owning surgeon nor released in time for another surgeon to backfill.',
+    formula: '(Block Mins − Used Mins − Timely Released Mins) ÷ 60',
+    benchmark: 'Minimize via 5–7 day auto-release governance'
+  },
+  'Open Pool': {
+    title: 'Open Scheduling Pool',
+    definition: 'Unblocked or released operating room hours available on a first-come or priority-scored basis to any credentialed surgeon.',
+    formula: 'Total Staffed OR Mins − Held Surgeon Block Mins',
+    benchmark: 'Rapid backfill protects daily OR utilization'
+  },
+  'Block Release': {
+    title: 'Block Release Event',
+    definition: 'Voluntary or automated return of reserved surgeon OR block hours back to the open facility scheduling pool.',
+    formula: 'Released Hours Returned ≥ Lead-Time Window Prior to DOS',
+    benchmark: '≥ 5–7 days lead time yields > 65% backfill recovery'
+  },
+  'Allocated Hours': {
+    title: 'Allocated Block / Room Hours',
+    definition: 'Scheduled OR hours reserved for recurring surgeon blocks or staffed operating suites during the period.',
+    formula: 'Sum(Scheduled Suite or Block Shift Minutes) ÷ 60',
+    benchmark: 'Denominator for utilization & rightsizing audits'
+  },
+  'Staffed Capacity': {
+    title: 'Staffed OR Capacity',
+    definition: 'Total operating room hours supported by scheduled RN/scrub tech/anesthesia clinical staffing windows.',
+    formula: 'Sum(Active Room Shift Minutes per Open Operating Day) ÷ 60',
+    benchmark: 'Aligns labor shift hours to surgeon demand'
+  },
+  'Turnover': {
+    title: 'OR Room Turnover Time',
+    definition: 'Non-operative elapsed minutes between previous patient Wheels-Out and next patient Wheels-In in the same OR.',
+    formula: 'Next Case Wheels-In − Prior Case Wheels-Out',
+    benchmark: '≤ 20 min elite; ≤ 25 min standard ASC target'
+  },
+  'Turnover Drag': {
+    title: 'Turnover Delay Drag',
+    definition: 'Excess minutes lost above the facility turnover target across consecutive same-room cases, eroding daily capacity.',
+    formula: 'Sum(Max(0, Actual Turnover − Target Turnover))',
+    benchmark: 'Cutting 5 min/turn adds ~1 extra case/day per 4 ORs'
+  },
+  'Turnover Target': {
+    title: 'Specialty Turnover Target',
+    definition: 'Expected benchmark cleanup and sterile room-setup duration between consecutive cases for a specialty or suite.',
+    formula: 'Configurable Facility / Specialty Standard (Minutes)',
+    benchmark: '15–20 min Ortho/Endo/Ophtho; 25 min Spine/Total Joint'
+  },
+  'Wheels In': {
+    title: 'Wheels In / Room Entry Timestamp',
+    definition: 'Clinical EHR milestone when the patient enters the operating room, starting billable room occupancy.',
+    formula: 'Actual OR Duration = Wheels Out − Wheels In',
+    benchmark: 'Used to measure FCOTS & room turnover'
+  },
+  'Wheels Out': {
+    title: 'Wheels Out / Room Exit Timestamp',
+    definition: 'Clinical EHR milestone when the patient exits the OR to PACU, completing surgical suite occupancy.',
+    formula: 'Turnover Starts at Wheels Out Timestamp',
+    benchmark: 'Anchor for same-room turnover calculation'
+  },
+  'Booking Accuracy': {
+    title: 'Surgical Booking Duration Accuracy',
+    definition: 'Measure of how closely surgeon-requested OR time matches actual executed Wheels-In to Wheels-Out duration.',
+    formula: 'Actual Duration − Booked Duration (Bias & MAPE %)',
+    benchmark: 'Within ± 10% (P80 historical duration prevents overruns)'
+  },
+  'Case Duration': {
+    title: 'Case Duration',
+    definition: 'Total operating room time consumed per surgical procedure, measured in minutes.',
+    formula: 'Wheels Out − Wheels In (or Incision + Prep/Close)',
+    benchmark: 'Benchmarked against historical P50/P80 per Surgeon + CPT'
+  },
+  'Overrun': {
+    title: 'Block / Shift Overrun',
+    definition: 'Minutes a surgical case extends past its booked duration, scheduled block end, or staffed room shift.',
+    formula: 'Max(0, Actual Finish Time − Scheduled Shift / Block End)',
+    benchmark: 'Drives avoidable 1.5x staff overtime expense'
+  },
+  'Overtime': {
+    title: 'Clinical Staff Overtime (1.5x)',
+    definition: 'Hours worked beyond regular staffed room shifts caused by late OR finishes or add-on schedule overruns.',
+    formula: 'Overrun Minutes × 1.5x Burdened Clinical Wage Rate',
+    benchmark: '< 3% of total clinical payroll hours'
+  },
+  'Downstaffing': {
+    title: 'Avoided Downstaffing / Labor Idle Cost',
+    definition: 'Wasted paid clinical crew hours when gaps, unbackfilled cancellations, or early finishes idle staffed OR teams.',
+    formula: 'Unfilled Staffed Gap Hours × Crew Hourly Labor Rate',
+    benchmark: 'Eliminate via flexed room staffing & standby backfill'
+  },
+  'Backfilled Hrs': {
+    title: 'Backfilled Open OR Hours',
+    definition: 'Hours from released surgeon blocks or cancellations successfully re-filled with productive standby/add-on cases.',
+    formula: 'Sum(Recovered Backfill Case Durations) ÷ 60',
+    benchmark: 'Target ≥ 70% recovery on released prime-time blocks'
+  },
+  'Waitlist': {
+    title: 'Surgical Standby Waitlist',
+    definition: 'Prioritized queue of cleared patients willing to move up into newly opened or released OR block slots.',
+    formula: 'Cleared Status + Priority Score / Margin Potential',
+    benchmark: 'Maintains active waitlist for top 5 CPTs'
+  },
+  'H&P Cleared': {
+    title: 'History & Physical (H&P) Clearance',
+    definition: 'CMS-required pre-op medical evaluation within 30 days of DOS confirming patient fitness for outpatient anesthesia.',
+    formula: 'Signed H&P Documented ≤ 30 Days Pre-DOS',
+    benchmark: '100% verified 48h prior to DOS prevents day-of cancels'
+  },
+  'Labs Cleared': {
+    title: 'Pre-Op Labs & Diagnostic Clearance',
+    definition: 'Completion and clinical review of required pre-surgical labs, EKG, or specialist clearances prior to DOS.',
+    formula: 'All Required Pre-Op Orders Resulted & Reviewed',
+    benchmark: 'Mandatory readiness gate 48–72h before DOS'
+  },
+  'Prior Auth': {
+    title: 'Prior Authorization',
+    definition: 'Written insurer approval obtained prior to surgery confirming medical necessity and covered ASC site of service.',
+    formula: 'Verified Auth # Linked to CPTs & DOS Window',
+    benchmark: '100% active pre-DOS prevents CO-15/197 denials'
+  },
+  'Claim Status': {
+    title: 'Claim Lifecycle Status',
+    definition: 'Current billing progression state of a case claim: Pre-Bill / Unbilled, Billed, Scrubbed, Adjudicated, Partial, Denied, or Paid.',
+    formula: 'Derived from Live Case Billing, 837 Submission & 835 Remit Ledger',
+    benchmark: 'Target ≥ 95% claims moving from Billed to Paid within 35d'
+  },
+  'Payment Status': {
+    title: 'Combined Payment & Settlement Status',
+    definition: 'Live settlement status across both insurance carrier and patient responsibility (Paid, Partial, Pending Ins, Pending Pt, Denied, Write-Off).',
+    formula: 'Reconciles Allowed vs Insurance Paid + Patient Paid + Remaining AR',
+    benchmark: 'Zero uncollected balances aging past 60 days'
+  },
+  'Pending Ins': {
+    title: 'Pending Insurance Payment',
+    definition: 'Expected payer reimbursement not yet remitted in full via 835 ERA or manual check posting.',
+    formula: 'Max(0, Expected Allowed − Insurance Paid − Ins Adjustments)',
+    benchmark: 'Follow up at Day 21 post-837 transmission'
+  },
+  'Pending Pt': {
+    title: 'Pending Patient Responsibility',
+    definition: 'Remaining deductible, coinsurance, or copay balance owed directly by the patient after payer adjudication.',
+    formula: 'Max(0, Patient Responsibility − Patient Paid − Adjustments)',
+    benchmark: 'Collect estimated responsibility at pre-op registration'
+  },
+  'Paid': {
+    title: 'Paid in Full',
+    definition: 'Claim or charge line settled with verified insurance and/or patient payments leaving $0.00 open collectible balance.',
+    formula: 'Open Insurance Pending = $0 AND Open Patient Balance = $0',
+    benchmark: 'Final closed-loop RCM state'
+  },
+  'Partial': {
+    title: 'Partially Paid',
+    definition: 'Payment received covers only part of expected allowable or total balance, leaving remaining payer or patient AR.',
+    formula: 'Total Paid > $0 AND Remaining Collectible Balance > $0',
+    benchmark: 'Audit for contractual underpayment or open patient copay'
+  },
+  'Denied': {
+    title: 'Denied Claim / Line',
+    definition: 'Payer adjudicated the claim with $0 payment due to CARC denial reasons (auth, medical necessity, coding, timely filing).',
+    formula: 'CARC Denial Reason Assigned & Appeal Workqueue Triggered',
+    benchmark: '< 4% initial denial rate; appeal within 7 business days'
+  },
+  'Write-Off': {
+    title: 'Contractual / Approved Write-Off',
+    definition: 'Reduction between gross billed charges and contracted payer allowable (CO-45), or approved bad-debt/small-balance write-off.',
+    formula: 'Gross Billed Charge − Contract Allowed = Contractual Write-Off',
+    benchmark: 'Non-contractual write-offs require CFO/RCM approval'
+  },
+  'Pre-Bill': {
+    title: 'Pre-Bill / Coding Queue',
+    definition: 'Completed surgical case awaiting final op-note CPT coding, charge entry, or SNIP scrub before 837 claim release.',
+    formula: 'Case Completed (DOS) − Claim Submitted Date = DNFB Lag',
+    benchmark: 'Target ≤ 3 days Discharged Not Final Billed (DNFB)'
+  },
+  'DOS-Based Estimate': {
+    title: 'DOS-Based Estimate Mode',
+    definition: 'Financial projection mode estimating expected allowable and pending cash from fee schedules when no 835 remittance exists yet.',
+    formula: 'Contract Rate Estimate Applied by CPT & Payer Plan',
+    benchmark: 'Automatically upgrades to Remittance Synced on 835 post'
+  },
+  'Remittance Synced': {
+    title: 'Remittance Synced (835 ERA Verified)',
+    definition: 'Financial values backed by actual posted 835 Electronic Remittance Advice or verified payment ledger entries rather than estimates.',
+    formula: 'Source = Actual Case Remittance / ERA Payment Posting',
+    benchmark: 'Highest audit confidence tier for collections & AR'
+  },
+  'Patient Control #': {
+    title: 'Patient Control Number (PCN / CLP01)',
+    definition: 'Unique ASC claim tracking identifier transmitted in 837 Loop 2300 CLM01 and echoed back on 835 ERA CLP01 for exact matching.',
+    formula: '1:1 Link Between Surgical Case, 837 Claim & 835 ERA',
+    benchmark: '100% deterministic PCN matching prevents suspense cash'
+  },
+  'Patient Balance': {
+    title: 'Open Patient Balance',
+    definition: 'Unpaid patient coinsurance, deductible, copay, or self-pay balance remaining due after insurance processing.',
+    formula: 'Patient Responsibility − Patient Payments − Approved Pt Adjustments',
+    benchmark: 'Collect ≥ 85% up front at DOS to prevent bad debt'
+  },
+  'Pt Balance': {
+    title: 'Open Patient Balance (Pt Balance)',
+    definition: 'Remaining deductible, coinsurance, or self-pay amount owed by the patient.',
+    formula: 'Patient Responsibility − Patient Paid',
+    benchmark: 'Automated SMS/portal statement outreach within 5 days'
+  },
+  'Patient Paid': {
+    title: 'Patient Cash Collected',
+    definition: 'Payments collected directly from the patient via POS card, portal, HSA/FSA, or payment plan.',
+    formula: 'Sum(Verified Patient Receipts Posted to Claim)',
+    benchmark: 'Higher pre-DOS collection cuts statement cost'
+  },
+  'Pt Paid': {
+    title: 'Patient Cash Paid (Pt Paid)',
+    definition: 'Total verified cash collected from the patient toward their procedure balance.',
+    formula: 'POS Coinsurance + Post-ERA Statement Payments',
+    benchmark: 'Posted against patient responsibility ledger'
+  },
+  'Insurance Paid': {
+    title: 'Insurance Paid',
+    definition: 'Actual cash remitted by primary and secondary insurance carriers via 835 EFT or payer check.',
+    formula: 'Sum(Primary Ins Paid + Secondary Ins Paid)',
+    benchmark: 'Compare against Contract Allowed for underpayment check'
+  },
+  'Ins Paid': {
+    title: 'Insurance Paid (Ins Paid)',
+    definition: 'Actual cash reimbursement received from the insurance payer for the case claim.',
+    formula: 'Sum(835 ERA Payer Remittance Paid Lines)',
+    benchmark: 'Target 98%+ of Contractual Expected Allowable'
+  },
+  'Insurance Pending': {
+    title: 'Insurance Pending AR',
+    definition: 'Expected carrier reimbursement remaining unpaid across open billed, in-adjudication, or appealed claims.',
+    formula: 'Max(0, Expected Allowed − Insurance Paid − Ins Write-Off)',
+    benchmark: 'Monitor closely past 30 days from submission'
+  },
+  'Ins Pending': {
+    title: 'Insurance Pending AR (Ins Pending)',
+    definition: 'Unpaid portion of expected insurance reimbursement still awaiting payer adjudication or remittance.',
+    formula: 'Expected Allowable − Insurance Paid',
+    benchmark: 'Escalated in AR Aging follow-up queues'
+  },
+  'Billed Amount': {
+    title: 'Gross Billed Charge Amount',
+    definition: 'Total gross facility chargemaster fee submitted on the HIPAA 837 claim prior to contractual adjustments.',
+    formula: 'Sum(CPT Line Units × Facility Chargemaster Fee)',
+    benchmark: 'Chargemaster set above highest commercial fee schedule'
+  },
+  'Billed Charges': {
+    title: 'Gross Billed Charges',
+    definition: 'Total undiscounted surgical facility charges submitted across claims before payer contract write-offs.',
+    formula: 'Sum(Line-Item Billed Charges on 837 Claim)',
+    benchmark: 'Tracked alongside Net Realization %'
+  },
+  'Gross Charge': {
+    title: 'Gross Line Charge',
+    definition: 'Undiscounted facility chargemaster fee billed for a surgical procedure or implant revenue code.',
+    formula: 'Chargemaster Rate × Units',
+    benchmark: 'Reduced to Allowed Amount per payer contract'
+  },
+  'Billed': {
+    title: 'Billed Charges / Submitted Status',
+    definition: 'Charges transmitted to a payer on an 837 claim, or total gross billed amount prior to contractual adjustments.',
+    formula: 'Claim Transmitted via Clearinghouse to Payer',
+    benchmark: 'Track DNFB and clean submission rate'
+  },
+  'Allowed Amount': {
+    title: 'Contractual Allowed Amount',
+    definition: 'Maximum negotiated reimbursement agreed between the ASC and payer (sum of Ins Paid + Patient Resp before interest).',
+    formula: 'Insurer Payment + Patient Copay / Coinsurance / Deductible',
+    benchmark: 'Verify against contracted fee schedule & MPPR rules'
+  },
+  'Allowed': {
+    title: 'Allowed Reimbursement',
+    definition: 'Contractually approved reimbursement ceiling for a procedure under Medicare ASC or commercial fee schedules.',
+    formula: 'Base Contract Rate × MPPR / Bilateral Modifiers',
+    benchmark: 'Variance below contract triggers underpayment dispute'
+  },
+  'Contractual Adj': {
+    title: 'Contractual Adjustment (CO-45)',
+    definition: 'Mandatory non-collectible difference between gross billed chargemaster fee and the contracted payer allowable.',
+    formula: 'Gross Billed Charge − Contractual Allowed Amount',
+    benchmark: 'Validates net patient revenue realization'
+  },
+  'Contract Total Allowable': {
+    title: 'Contract Total Allowable',
+    definition: 'Total expected collectible reimbursement (payer + patient share) per executed ASC managed-care contract.',
+    formula: 'Sum(Case Expected Allowable across Filtered Claims)',
+    benchmark: 'Benchmark for cash collection completeness'
+  },
+  'Coinsurance': {
+    title: 'Patient Coinsurance / Cost-Share',
+    definition: 'Percentage share of the allowed amount owed by the patient after meeting their annual plan deductible.',
+    formula: '(Allowed Amount − Deductible Applied) × Coinsurance %',
+    benchmark: 'Disclosed in pre-op financial estimate'
+  },
+  'Deductible': {
+    title: 'Plan Deductible',
+    definition: 'Annual out-of-pocket threshold a patient must pay before insurance cost-sharing begins.',
+    formula: 'Verified via Real-Time 270/271 Eligibility Check',
+    benchmark: 'Estimate remaining deductible before DOS'
+  },
+  'Copay': {
+    title: 'Facility Copayment',
+    definition: 'Fixed flat dollar fee owed by the patient at check-in for an outpatient surgical visit.',
+    formula: 'Plan-Specific Fixed Outpatient Surgery Copay',
+    benchmark: 'Collected 100% at pre-op registration'
+  },
+  'Adjudication': {
+    title: 'Payer Claim Adjudication',
+    definition: 'Insurer evaluation process validating eligibility, CPT coding, medical necessity, and contract pricing to determine payment.',
+    formula: '837 Submitted → 277CA Accepted → Payer Adjudicated → 835 ERA',
+    benchmark: 'Average adjudication velocity target ≤ 21 days'
+  },
+  'Adjudication Velocity': {
+    title: 'Adjudication Velocity (Days to Pay)',
+    definition: 'Average calendar days from initial claim submission until payer adjudication and 835 remittance issuance.',
+    formula: 'Mean(835 Remit Date − Claim Submitted Date)',
+    benchmark: '≤ 16d Medicare MAC; ≤ 28d Commercial Payers'
+  },
+  '277CA': {
+    title: 'HIPAA 277CA Claim Acknowledgement',
+    definition: 'Clearinghouse/payer electronic receipt confirming whether an 837 claim passed SNIP front-end edits for adjudication.',
+    formula: 'STC A1/A2 Accepted vs STC A3/A4 Rejected',
+    benchmark: '≥ 98% 277CA acceptance within 24h of submission'
+  },
+  'Rev Code': {
+    title: 'UB-04 Revenue Code (e.g., 0490 / 0278)',
+    definition: '4-digit institutional billing code classifying ASC surgical services (0490 Ambulatory Surgery, 0278 Implants, 0360 OR).',
+    formula: 'Required on ASC Institutional 837I Claims',
+    benchmark: 'Accurate rev-code mapping prevents payer edits'
+  },
+  'Modifiers': {
+    title: 'CPT Surgical Modifiers (e.g., 50, 59, LT/RT, SG)',
+    definition: '2-character codes appended to CPTs signaling bilateral procedures, distinct anatomical sites, laterality, or ASC facility fees.',
+    formula: 'Impacts MPPR & Bilateral Payment Percentages (e.g. 150%)',
+    benchmark: 'Missing LT/RT/50/59 modifiers cause preventable denials'
+  },
+  'Payer ICN': {
+    title: 'Payer Internal Control Number (ICN / DCN)',
+    definition: 'Unique reference number assigned by the insurer upon claim receipt, required on 835 tracking and written appeals.',
+    formula: 'Returned in 277CA & 835 CLP07 Reference Segments',
+    benchmark: 'Mandatory identifier for payer portal / appeal follow-up'
+  },
+  'Clearinghouse': {
+    title: 'EDI Revenue Clearinghouse',
+    definition: 'Intermediary network validating HIPAA 837 claims against SNIP rules, routing to payers, and returning 277CA/835 files.',
+    formula: 'ASC EHR → Clearinghouse Scrubber → Payer → 835 Return',
+    benchmark: 'Maintains Clearinghouse Trace ID audit trail'
+  },
+  'Remit Date': {
+    title: 'Remittance / 835 Payment Date',
+    definition: 'Date the insurance payer issued the 835 Electronic Remittance Advice and associated EFT/check payment.',
+    formula: 'Check / EFT Settlement Anchor Date',
+    benchmark: 'Drives Adjudication Velocity & Cash Reconciliation'
+  },
+  'Timely Filing': {
+    title: 'Payer Timely Filing Window',
+    definition: 'Contractual deadline (typically 90–365 days from DOS) by which an initial claim or appeal must reach the payer or face CO-29 denial.',
+    formula: 'DOS + Payer Filing Limit Days − Current Date = Days Remaining',
+    benchmark: 'Escalate any unbilled/unpaid claim within 30 days of limit'
+  },
+  'First-Pass Denial': {
+    title: 'First-Pass Denial Rate',
+    definition: 'Percentage of submitted claims denied upon initial payer adjudication rather than paid cleanly on first pass.',
+    formula: '(Initial Denied Claims ÷ Total Adjudicated Claims) × 100',
+    benchmark: '< 4% – 6% across commercial & government payers'
+  },
+  'Denial Exposure': {
+    title: 'Total Denial Exposure ($)',
+    definition: 'Aggregate expected reimbursement currently blocked by unresolved payer denials awaiting correction or formal appeal.',
+    formula: 'Sum(Expected Collectible Value of Open Denied Claims)',
+    benchmark: 'Prioritize high-dollar appeals > $1,000 first'
+  },
+  'Appeal Overturn': {
+    title: 'Appeal Overturn Rate',
+    definition: 'Percentage of formally appealed claim denials successfully reversed by payers and converted into cash collections.',
+    formula: '(Won Appeal Dollars ÷ Total Appealed Dollars) × 100',
+    benchmark: '≥ 60% overturn rate on clinical/coding appeals'
+  },
+  'Collection Realization': {
+    title: 'Net Collection Realization Rate',
+    definition: 'Share of contractually expected allowable reimbursement actually collected in cash from payers and patients.',
+    formula: '(Net Cash Collected ÷ Contractual Allowed Amount) × 100',
+    benchmark: '≥ 96% indicates minimal underpayment or uncollected leakage'
+  },
+  'Total Net Collections': {
+    title: 'Total Net Cash Collections',
+    definition: 'Aggregate verified cash collected from insurers and patients minus any payer recoupments or patient refunds.',
+    formula: 'Sum(Insurance Paid + Patient Paid − Refunds)',
+    benchmark: 'Must tie 100% to monthly bank EFT/lockbox deposits'
+  },
+  'Net Cash Collections': {
+    title: 'Net Cash Collections',
+    definition: 'Total deposited insurance and patient payments reconciled cleanly against posted claim ledgers.',
+    formula: 'Insurance Payments + Patient Payments − Refunds',
+    benchmark: 'Core liquidity indicator for monthly ASC close'
+  },
+  'Unapplied Cash': {
+    title: 'Unapplied Cash / Suspense Balance',
+    definition: 'Deposited EFT or lockbox cash sitting in suspense because it has not yet matched a patient control number or claim line.',
+    formula: 'Bank Deposits Received − Claim-Posted Cash',
+    benchmark: 'Target $0 unapplied cash by Business Day 5 close'
+  },
+  'Lockbox': {
+    title: 'Bank Lockbox / Paper Remit Processing',
+    definition: 'Dedicated bank P.O. Box service scanning paper EOBs and depositing checks directly with digitized posting files.',
+    formula: 'Check Batch Total == Posted Patient/Payer Claim Credits',
+    benchmark: 'Reconciles daily alongside 835 EFT deposits'
+  },
+  'Bank Deposits': {
+    title: 'Reconciled Bank EFT / ACH Deposits',
+    definition: 'Verified cash settlements hitting the ASC operating bank account matched to 835 trace numbers.',
+    formula: 'Daily Bank Credit Total vs 835 CLP Remittance Sum',
+    benchmark: '0.00 variance required in Monthly GL Close'
+  },
+  'Deposit-to-Remit Variance': {
+    title: 'Net Deposit-to-Remit Variance',
+    definition: 'Dollar discrepancy between cash deposited into the ASC bank account and total 835 ERA payment advice.',
+    formula: 'Bank Deposits − Total 835 Remittance Advice Amount',
+    benchmark: 'Exact $0.00 reconciliation expected at close'
+  },
+  'Batch Control': {
+    title: 'Posting Batch Control Number',
+    definition: 'Unique identifier grouping a set of 837 claim transmissions or 835 ERA payment postings for audit balancing.',
+    formula: 'Sum(Batch Line Items) == Batch Header Control Total',
+    benchmark: 'Prevents missing or duplicate financial postings'
+  },
+  'APC Group': {
+    title: 'Ambulatory Payment Classification (APC)',
+    definition: 'CMS Medicare prospective outpatient payment grouping assigning relative weights and ASC reimbursement rates to CPT codes.',
+    formula: 'CMS Covered Procedures List APC Weight × ASC Rate Factor',
+    benchmark: 'Determines device-intensive status & base Medicare rate'
+  },
+  'Wage Index': {
+    title: 'Geographic CBSA Wage Index',
+    definition: 'CMS regional labor-cost multiplier applied to 50% of the national Medicare ASC rate to adjust for local market wages.',
+    formula: 'National Rate × (0.50 + 0.50 × Local CBSA Wage Index)',
+    benchmark: 'Protects local rate accuracy in payer contract renewals'
+  },
+  'Facility CBSA': {
+    title: 'Core-Based Statistical Area (CBSA)',
+    definition: 'OMB geographic market code determining a surgery center’s Medicare Wage Index reimbursement adjustment.',
+    formula: 'Mapped from Facility ZIP Code to CMS County CBSA',
+    benchmark: 'Must match NPPES & CMS MAC locality registration'
+  },
+  'ASCQR': {
+    title: 'ASC Quality Reporting Program (CMS ASCQR)',
+    definition: 'Mandatory CMS quality program requiring submission of clinical safety measures to avoid a 2.0% Medicare payment reduction.',
+    formula: '100% Timely Quality Data Reporting → Full Annual APU Payment',
+    benchmark: 'Full compliance avoids 2% Medicare fee penalty'
+  },
+  'Active Outstanding AR': {
+    title: 'Active Outstanding AR',
+    definition: 'Total collectible unpaid balance across open claims currently awaiting payer adjudication or patient settlement.',
+    formula: 'Sum(Insurance Pending + Patient Balance) on Open Claims',
+    benchmark: 'Tracked by aging bucket & priority collector queue'
+  },
+  'Outstanding AR': {
+    title: 'Outstanding Accounts Receivable (AR)',
+    definition: 'Unpaid collectible portion of submitted claims owed by insurance carriers or patients.',
+    formula: 'Net Collectible Value − Total Posted Cash Payments',
+    benchmark: 'Keep >90-day share below 15% of total AR'
+  },
+  'Pending AR Balance': {
+    title: 'Pending AR Balance',
+    definition: 'Expected reimbursement across uncollected claims not yet paid in full or written off.',
+    formula: 'Open Insurance Pending + Open Patient Balance',
+    benchmark: 'Reconciled continuously to 835 ERA remittances'
+  },
+  'At-Risk AR': {
+    title: 'Denied / At-Risk AR',
+    definition: 'Accounts receivable aged over 90 days or flagged with active payer denials facing heightened write-off or timely-filing risk.',
+    formula: 'Sum(Denied AR + Open AR Aged > 90 Days)',
+    benchmark: 'Immediate escalation target for RCM specialists'
+  },
+  'In Payer Adjudication': {
+    title: 'Claims in Payer Adjudication',
+    definition: 'Clean submitted claims currently held within payer processing systems awaiting final pricing and 835 remittance.',
+    formula: 'Count & Dollar Value of Claims Billed Without Final Remit/Denial',
+    benchmark: 'Expected resolution within payer SLAs (14–30 days)'
+  },
+  'Aging Bucket': {
+    title: 'AR Aging Bucket (0–30d / 31–60d / 61–90d / >90d)',
+    definition: 'Standard time stratification measuring how many days unpaid claims have aged since DOS or initial submission.',
+    formula: 'Days Aged = Active Date − Anchor Date (DOS or Claim Submit)',
+    benchmark: 'Concentrate ≥ 70% of AR inside 0–30d / 31–60d buckets'
+  },
+  '0–30d': {
+    title: '0–30 Days AR Bucket (Current)',
+    definition: 'Fresh claims within standard initial payer processing window following surgery or claim transmission.',
+    formula: '0 ≤ Aging Days ≤ 30',
+    benchmark: 'Normal clean adjudication pipeline'
+  },
+  '31–60d': {
+    title: '31–60 Days AR Bucket',
+    definition: 'Claims exceeding typical initial payer turnaround; first collector status check or clearinghouse trace recommended.',
+    formula: '31 ≤ Aging Days ≤ 60',
+    benchmark: 'Follow up prior to Day 45'
+  },
+  '61–90d': {
+    title: '61–90 Days AR Bucket (Elevated Risk)',
+    definition: 'Moderately aged unpaid balances signaling stalled adjudication, missing records, or unpaid patient statements.',
+    formula: '61 ≤ Aging Days ≤ 90',
+    benchmark: 'Requires active payer outreach or appeal'
+  },
+  '>90d': {
+    title: '>90 Days Aged AR (High Risk)',
+    definition: 'Severely aged claims at high risk of payer timely-filing expiration or uncollectible patient bad debt.',
+    formula: 'Aging Days > 90',
+    benchmark: 'Keep strictly < 15% of total ASC AR'
+  },
+  'Days Untouched': {
+    title: 'Days Since Last Collector Touch',
+    definition: 'Calendar days elapsed since a billing specialist or automated follow-up logged activity on an open AR claim.',
+    formula: 'Today − Last Logged Collector Touch Timestamp',
+    benchmark: 'SLA ≤ 14 days for high-dollar or >60d claims'
+  },
+  'Promise to Pay': {
+    title: 'Payer / Patient Promise to Pay',
+    definition: 'Verified commitment date and expected dollar amount confirmed during collector outreach for incoming settlement.',
+    formula: 'Tracked Commitment Date vs Actual Cash Posting',
+    benchmark: 'Auto-requeues if payment misses promised date'
+  },
+  'Financial Class': {
+    title: 'Payer Financial Class',
+    definition: 'High-level payer category grouping contracts into Commercial, Medicare, Medicare Advantage, Medicaid, Workers Comp, or Self-Pay.',
+    formula: 'Mapped from Payer Plan Master Table',
+    benchmark: 'Reveals payer-mix concentration & realization gaps'
+  },
+  'Primary Payer': {
+    title: 'Primary Insurance Payer',
+    definition: 'First-order insurer legally responsible for adjudicating and paying the claim before any secondary COB plan.',
+    formula: 'COB Order #1 Verified via 270/271 Eligibility',
+    benchmark: 'Drives primary allowed amount & days-to-pay velocity'
+  },
+  'Priority Score': {
+    title: 'Collector Workqueue Priority Score',
+    definition: 'Weighted urgency score ranking open AR claims by dollar balance, timely-filing deadline proximity, and age.',
+    formula: 'f(Open AR $, Days to Timely Filing Limit, Payer Friction)',
+    benchmark: 'Ensures staff work highest-ROI recoveries first'
+  },
+  'Margin': {
+    title: 'Contribution / Operating Margin',
+    definition: 'Net earnings retained after subtracting direct surgical costs (implants, supplies, labor, room overhead) from expected revenue.',
+    formula: 'Expected / Collected Revenue − Total Direct Case Costs',
+    benchmark: 'Target positive contribution across ≥ 85% of cases'
+  },
+  'OR Overhead': {
+    title: 'Allocated Operating Room Overhead',
+    definition: 'Per-minute or per-hour fixed facility cost (lease, utilities, sterilization, capital equipment) allocated to case room time.',
+    formula: 'Case Duration Minutes × Facility Overhead Cost / Min',
+    benchmark: 'Faster turnover & higher utilization dilute fixed overhead'
+  },
+  'Direct Case Cost': {
+    title: 'Direct Case Cost',
+    definition: 'Total procedure-attributable expenditure combining surgical supplies, implants, anesthesia/nursing labor, and OR room overhead.',
+    formula: 'Supplies + Implants + Variable Labor + Allocated Room Overhead',
+    benchmark: '< 68% of Net Revenue preserves healthy margin'
+  },
+  'Burdened Cost': {
+    title: 'Fully Burdened Labor Rate',
+    definition: 'Base clinical hourly wage multiplied by payroll taxes, workers comp, benefits, and shift differentials (~1.25x–1.32x).',
+    formula: 'Base Hourly Wage × (1 + Benefit & Tax Burden %)',
+    benchmark: 'True economic labor cost per OR minute'
+  },
+  'Implant Spend': {
+    title: 'Total Implant & Hardware Spend',
+    definition: 'Aggregate vendor cost for implantable orthopedics, spine hardware, intraocular lenses, plates, screws, and anchors.',
+    formula: 'Sum(Consumed Implant Qty × Contract Invoice Unit Price)',
+    benchmark: 'Audit against carve-out reimbursement & peer constructs'
+  },
+  'Excess Spend': {
+    title: 'Excess Construct / Preference Card Spend',
+    definition: 'Additional supply or implant cost incurred by a surgeon above peer specialty median cost for the same CPT.',
+    formula: 'Surgeon Avg Cost per CPT − Specialty Peer Benchmark Cost',
+    benchmark: 'Identifies immediate vendor standardization savings'
+  },
+  'Construct Cost': {
+    title: 'Procedural Construct Cost',
+    definition: 'Combined cost of a surgeon’s preferred implant system plus paired anchors, screws, or disposables used to perform a CPT.',
+    formula: 'Sum(Primary Implant + Accessory Hardware for CPT)',
+    benchmark: 'Used for side-by-side surgeon preference benchmarking'
+  },
+  'Sterile Waste': {
+    title: 'Opened-Unused Sterile Supply Waste',
+    definition: 'Dollar value of sterile implants or supplies opened onto the back table before case confirmation and discarded unused.',
+    formula: 'Sum(Opened Unused Qty × Unit Cost)',
+    benchmark: 'Target ≤ 3.0% via OPEN vs HOLD staging'
+  },
+  '3-Way Match': {
+    title: '3-Way Procurement Match',
+    definition: 'Financial audit control verifying Purchase Order, Receiving Log / Case Consumption, and Vendor Invoice match before AP payment.',
+    formula: 'PO Price == Receiving / Implant Qty == Vendor Invoice Total',
+    benchmark: '100% 3-way match prevents implant overbilling'
+  },
+  'Yield': {
+    title: 'Reimbursement Yield Velocity ($/Hr or %)',
+    definition: 'Net financial cash realized relative to gross charges, expected contract rates, or operating room hours consumed.',
+    formula: 'Net Collections ÷ Gross Billed  OR  Collections ÷ OR Hours',
+    benchmark: 'Higher yield reflects cleaner coding & strong payer mix'
+  },
+  'Payer Yield': {
+    title: 'Payer Realization Yield',
+    definition: 'Percentage of billed charges or contract benchmark actually collected in cash from a specific insurance carrier.',
+    formula: '(Net Payer Cash Collected ÷ Contract Expected or Billed) × 100',
+    benchmark: 'Benchmarked across Medicare & Commercial contracts'
+  },
+  'Revenue Leakage': {
+    title: 'Preventable Revenue Leakage',
+    definition: 'Lost net facility margin due to day-of cancellations, unbilled implants, coding under-capture, denials, or payer underpayments.',
+    formula: 'Cancelled Margin + Unbilled Charges + Unappealed Underpayments',
+    benchmark: 'Recover via weekly automated revenue-leakage audits'
+  },
+  'Variance': {
+    title: 'Actual vs. Benchmark Variance ($ / %)',
+    definition: 'Measured numerical gap between executed operational/financial performance and target contract or historical baselines.',
+    formula: 'Actual Value − Target / Baseline Value',
+    benchmark: 'Triggers automated anomaly alerts when beyond threshold'
+  },
+  'Tool Gateway': {
+    title: 'AI Audited Tool Gateway',
+    definition: 'Governed execution layer routing AI Ops Analyst read/write tool calls through RBAC checks, JSON Schema Draft-07 validation, and audit logs.',
+    formula: 'RBAC Check → Schema Validation → Live Service Execution → Audit Seal',
+    benchmark: '100% deterministic server/service truth with zero direct SQL mutation'
+  },
+  'Multi-Agent': {
+    title: 'Realtime Multi-Agent Orchestration',
+    definition: 'Coordinated suite of 8 specialist ASC agents (Patient Intake, CPT, Cost, Staff, OR Time, Scheduling, Optimization, Billing) running live on facility data.',
+    formula: 'FacilityContext → AgentOrchestrator DAG → Live KPIs & Proposals',
+    benchmark: 'Re-evaluates reactively on Realtime Supabase DB changes'
+  },
+  'Grounding Score': {
+    title: 'AI Grounding & Citation Score',
+    definition: 'Share of AI Analyst assertions backed by live facility snapshot fields or deterministic tool outputs without hallucination.',
+    formula: 'Grounded Quantitative Claims ÷ Total Claims × 100',
+    benchmark: 'Target ≥ 98.0% grounded synthesis'
+  },
+  'Trust Score': {
+    title: 'Recommendation Trust / Confidence Score',
+    definition: 'Composite score reflecting data completeness, historical sample size, and financial variance certainty behind an optimization proposal.',
+    formula: 'Sample N Weight × Telemetry Completeness × Contract Certainty',
+    benchmark: 'Proposals ≥ 85% auto-surface in executive queue'
+  },
+  'P95 Latency': {
+    title: '95th Percentile Execution Latency',
+    definition: 'Response time below which 95% of AI tool calls, realtime recalculations, or API queries complete.',
+    formula: 'P95(End Timestamp − Start Timestamp)',
+    benchmark: 'Keeps interactive command center responsive under load'
+  },
+  'Audit-Ready': {
+    title: 'Audit-Ready Case Completeness (≥ 90%)',
+    definition: 'Cases containing complete operative timestamps, verified CPTs, supply/implant costs, and reconciled billing/remit records.',
+    formula: 'Case Completeness Telemetry Score ≥ 90 / 100',
+    benchmark: 'Required before automated block & profitability modeling'
+  },
+  'Completeness Score': {
+    title: 'Case Telemetry Completeness Score',
+    definition: '0–100 quality score measuring how many required clinical, timestamp, cost, and billing fields are populated on a case.',
+    formula: 'Populated Required Domains ÷ Total Domains × 100',
+    benchmark: '≥ 90% ensures reliable executive KPI math'
+  },
+  'Provenance': {
+    title: 'Data Lineage & Audit Provenance',
+    definition: 'Traceable record showing exact source system (SIS Extractor, HST, 835 ERA, Manual), actor, timestamp, and cryptographic hash.',
+    formula: 'Source System + Timestamp + Actor + SHA-256 Digest',
+    benchmark: 'Mandatory for HIPAA & CFO financial close audits'
+  },
+  'eChart': {
+    title: 'Perioperative Electronic Chart (eChart)',
+    definition: 'Digital operative/anesthesia charting record capturing Wheels-In/Out, incision, nursing notes, and implant scans.',
+    formula: 'Chart Signed & Locked Post-Op → Triggers Coding & 837 Release',
+    benchmark: 'Unsigned eCharts delay claim billing (DNFB)'
+  },
+  'General Ledger': {
+    title: 'General Ledger (GL) & Journal Batches',
+    definition: 'Authoritative double-entry accounting ledger grouping ASC revenues, implant COGS, labor payroll, and cash reconciliations.',
+    formula: 'Sum(Debits) == Sum(Credits) per Balanced Posting Batch',
+    benchmark: 'Zero imbalance allowed before Month-End Close'
+  },
+  'Chart of Accounts': {
+    title: 'Chart of Accounts (COA)',
+    definition: 'Structured numerical directory categorizing ASC financial accounts across Revenue, COGS/Implants, Labor, Operating Expense, and AR/Cash.',
+    formula: 'Platform Sub-Ledger Event → Mapped GL Account Code',
+    benchmark: 'Standardized multi-facility GAAP rollups'
+  },
+  'Sub-Ledger': {
+    title: 'Surgical & RCM Sub-Ledger',
+    definition: 'Granular case-level financial transaction ledger linking every surgery, claim, remittance, and supply invoice up to the GL.',
+    formula: 'Sum(Sub-Ledger Line Entries) == GL Summary Balance',
+    benchmark: 'Reconciles daily with bank EFT deposits'
+  },
+  'Double-Entry': {
+    title: 'Double-Entry Balancing Invariant',
+    definition: 'Fundamental accounting rule requiring every financial journal batch to maintain equal total debits and credits.',
+    formula: 'Total Debits − Total Credits == $0.00',
+    benchmark: '100% Double-Entry Balance Rate required'
+  },
+  'Debit': {
+    title: 'Accounting Debit / Case Cost Posting',
+    definition: 'Financial ledger entry increasing asset/expense accounts (supplies, implants, labor, refunds) or reducing liabilities/revenue.',
+    formula: 'Case Cost Outflows & Expense Allocations',
+    benchmark: 'Reconciled against AP invoices and payroll batches'
+  },
+  'Credit': {
+    title: 'Accounting Credit / Revenue & Cash Posting',
+    definition: 'Financial ledger entry recording earned ASC surgical revenue, net payer remittances, or reductions in open AR assets.',
+    formula: 'Recognized Expected Revenue & Posted Collections',
+    benchmark: 'Balanced against sub-ledger claim postings'
+  },
+  'Rightsizing': {
+    title: 'Block Rightsizing Recommendation',
+    definition: 'Data-driven proposal to expand, trim, split, or release recurring surgeon OR blocks based on trailing utilization & yield.',
+    formula: 'Trailing Block Util % vs 75% Threshold + Margin/OR-Hr',
+    benchmark: 'Recovers chronically idle prime-time OR hours'
+  },
+  'Block Fidelity': {
+    title: 'Surgeon Block Fidelity',
+    definition: 'Consistency with which a surgeon performs scheduled cases inside their own allocated OR block rather than spilling into open suites.',
+    formula: '(In-Block Surgical Minutes ÷ Total Surgeon Minutes) × 100',
+    benchmark: '≥ 80% keeps room staffing predictable'
+  },
+  'Non-Block': {
+    title: 'Non-Block / Open-Pool Operating Hours',
+    definition: 'Surgical hours performed outside a surgeon’s dedicated recurring block (scheduled via open OR capacity or standby add-ons).',
+    formula: 'Total Surgeon Utilized Hours − In-Block Utilized Hours',
+    benchmark: 'High non-block volume signals block expansion demand'
+  },
+  'Notice Lead Time': {
+    title: 'Block Surrender Notice Lead Time',
+    definition: 'Calendar days between a surgeon formally releasing a block and the scheduled surgery date.',
+    formula: 'Surgery Date − Block Release Logged Timestamp',
+    benchmark: '≥ 5–7 days gives schedulers time to backfill cases'
+  },
+  'Days Unbilled': {
+    title: 'Discharged Not Final Billed (DNFB) Days',
+    definition: 'Elapsed calendar days since a completed surgery whose 837 insurance claim has not yet been submitted.',
+    formula: 'Current Date − Completed Surgery DOS (While Unbilled)',
+    benchmark: 'Target ≤ 3 days DNFB for clean cash velocity'
+  },
+  'Hold Reason': {
+    title: 'Claim / Billing Hold Reason',
+    definition: 'Specific clinical, coding, or administrative blocker delaying 837 claim release (missing op-note, uncoded CPT, missing auth, unsigned H&P).',
+    formula: 'Blocking Condition Flag Prior to Clearinghouse Release',
+    benchmark: 'Resolve within 48h to avoid timely-filing aging'
+  },
+  'Filing Deadline': {
+    title: 'Contractual Timely Filing Deadline',
+    definition: 'Hard payer cutoff date after DOS by which initial claims or appeals must be accepted.',
+    formula: 'Date of Service + Payer Filing Window (90–365 Days)',
+    benchmark: 'Never miss a deadline (non-appealable CO-29 loss)'
+  },
+  'CCN': {
+    title: 'Electronic Claim Control Number (CCN)',
+    definition: 'Official claim reference identifier assigned for electronic tracking across clearinghouse, payer, and 835 remittances.',
+    formula: 'Clearinghouse / Payer Unique Claim Tracking ID',
+    benchmark: 'Used for claim status inquiry (276/277)'
+  },
+  'Supplemental': {
+    title: 'Recovered Supplemental Cash / Payer Adjustment',
+    definition: 'Additional reimbursement recovered from an insurer after identifying and disputing a contractual underpayment.',
+    formula: 'Supplemental Remit Received on Disputed Underpayment',
+    benchmark: 'Directly recovers pure bottom-line EBITDA margin'
+  },
+  'WoW Delta': {
+    title: 'Week-over-Week (WoW) Delta',
+    definition: 'Directional percentage or dollar change comparing the current 7-day metric against the immediately preceding week.',
+    formula: 'Current Week Metric − Prior Week Metric',
+    benchmark: 'Surfaces emerging operational or leakage trends early'
+  },
+  'Peer Median': {
+    title: 'Specialty Peer Median Benchmark',
+    definition: 'Median implant, supply, or operative duration cost achieved by peer surgeons performing the identical CPT in the facility.',
+    formula: '50th Percentile Cost / Duration across Facility Peer Surgeons',
+    benchmark: 'Identifies preference-card cost outliers'
+  },
+  'Waste Rate': {
+    title: 'Sterile Supply Waste Rate (%)',
+    definition: 'Percentage of total surgical supply/implant spend wasted on opened-but-unused items during cases.',
+    formula: '(Opened-Unused Wasted Cost ÷ Total Supply Spend) × 100',
+    benchmark: '≤ 3.0% via OPEN vs HOLD card discipline'
+  },
+  'Tray Cost': {
+    title: 'Sterile Instrument Tray Reprocessing Cost',
+    definition: 'Allocated SPD decontamination, sterilization cycle, chemical indicator, and wrap cost per instrument pan used.',
+    formula: '(Decon + Sterilization Cycle Labor + Consumables) per Tray',
+    benchmark: 'Consolidated trays eliminate unnecessary flash cycles'
+  },
+  'Audit Hash': {
+    title: 'Cryptographic Audit Hash',
+    definition: 'Tamper-evident checksum uniquely fingerprinting a ledger transaction, import batch, or AI tool execution.',
+    formula: 'SHA-256 Digest over Normalized Event Payload',
+    benchmark: 'Ensures verifiable financial & clinical audit trails'
+  },
+  'Data Source': {
+    title: 'Authoritative Data Source Provenance',
+    definition: 'Origin tier confirming whether displayed values come from live database ledgers, 835 remittances, SIS EHR sync, or DOS estimates.',
+    formula: 'Remittance Synced | Live Facility DB | DOS Estimate | Simulation',
+    benchmark: 'Distinguishes settled cash from forecasted estimates'
+  },
+  'Readiness Status': {
+    title: 'Pre-Op / Case Clinical Readiness Status',
+    definition: 'Composite readiness gate combining H&P, Labs, Consent, Prior Auth, Implant availability, and Pre-Op clearances.',
+    formula: 'Ready vs Pending Clearances vs Blocked Incomplete',
+    benchmark: 'Target ≥ 95% Ready 48h before surgery date'
+  },
+  'Tool Accuracy': {
+    title: 'AI Tool Selection & Execution Accuracy',
+    definition: 'Percentage of evaluated AI prompts that invoke the exact authorized schema contract with valid typed parameters.',
+    formula: '(Exact Contract Matches ÷ Evaluated Queries) × 100',
+    benchmark: '≥ 98% across Golden Evaluation Suites'
+  },
+  'Evidence Citation': {
+    title: 'Deterministic Evidence Citation Rate',
+    definition: 'Percentage of AI statements linked directly to verified tool output records, case IDs, or benchmark provenance.',
+    formula: 'Verified Cited Metrics ÷ Total Analytical Claims × 100',
+    benchmark: '100% traceability required for CFO decisions'
+  },
+  'Latency': {
+    title: 'Execution Latency (ms)',
+    definition: 'Elapsed milliseconds from request dispatch to deterministic response completion.',
+    formula: 'Response Timestamp − Request Timestamp',
+    benchmark: 'Target < 250ms for interactive UI queries'
+  },
+  'Schema Parameters': {
+    title: 'Validated Tool Schema Parameters',
+    definition: 'Strict Draft-07 typed inputs accepted by an AI Tool Gateway contract before dispatching backend execution.',
+    formula: 'JSON Schema Validation(Args) against Allowed Properties',
+    benchmark: 'Rejects malformed or out-of-scope AI arguments'
+  },
+  'Role Gate': {
+    title: 'RBAC Authorization Role Gate',
+    definition: 'Minimum verified user permission role required to execute a sensitive financial, scheduling, or PHI action.',
+    formula: 'Session Role ∈ Allowed Contract Scopes',
+    benchmark: 'Enforces least privilege across Admin/CFO/Scheduler/Biller'
+  },
+  'Composite Score': {
+    title: 'Composite Performance / Completeness Score',
+    definition: 'Weighted 0–100 summary score aggregating utilization, financial margin, efficiency, and documentation completeness pillars.',
+    formula: 'Σ(Pillar Score × Configured Pillar Weight)',
+    benchmark: '≥ 85 Tier A performance / ≥ 90 Audit-Ready'
+  },
+  'Portfolio Share': {
+    title: 'Portfolio Revenue / AR Share (%)',
+    definition: 'Percentage of total ASC billed volume or open AR attributable to a single payer financial class or specialty.',
+    formula: '(Segment Total ÷ Total Portfolio) × 100',
+    benchmark: 'Monitors payer concentration & cash-flow risk'
+  },
+  'Recovery %': {
+    title: 'Appeal / Leakage Recovery Rate (%)',
+    definition: 'Share of disputed denial or underpayment exposure historically converted into realized cash collections.',
+    formula: '(Recovered Cash ÷ Disputed Dollar Exposure) × 100',
+    benchmark: 'Prioritizes highest-recovery CARC workflows'
+  },
+  'Flexible Budget': {
+    title: 'Volume-Adjusted Flexible Budget',
+    definition: 'Operational budget dynamically scaled to actual performed case volume to isolate price/efficiency variance from volume swings.',
+    formula: 'Fixed Overhead + (Actual Case Volume × Standard Variable Rate)',
+    benchmark: 'Separates true cost overruns from busy-month growth'
+  },
+  'Case Classification': {
+    title: 'Surgical Case Classification / Acuity',
+    definition: 'Operational scheduling classification (Elective, Urgent Add-On, Complex Implant, Revision) determining staffing & duration buffer.',
+    formula: 'Determines Scheduling Buffer & Anesthesia / Tray Staging',
+    benchmark: 'Prevents add-on or revision overruns'
+  },
+  'Lifecycle Status (FSM)': {
+    title: 'Case Finite State Machine (FSM) Status',
+    definition: 'Enforced operational workflow state (Scheduled → Pre-Op Cleared → In-OR → PACU → Completed → Billed → Closed).',
+    formula: 'Validated State Transitions Preventing Skipped Clinical Gates',
+    benchmark: 'Guarantees clean audit progression from booking to payment'
   }
 };
 

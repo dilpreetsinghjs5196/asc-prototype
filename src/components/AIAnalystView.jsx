@@ -7,21 +7,13 @@ import {
   ShieldAlert,
   Terminal,
   Activity,
-  Layers,
-  FileText,
   Clock,
   CheckCircle2,
-  AlertTriangle,
   RotateCcw,
   Download,
-  Copy,
-  ChevronRight,
   Database,
-  Lock,
-  Search,
   Code,
-  Zap,
-  Tag
+  Zap
 } from 'lucide-react';
 import {
   TOOL_REGISTRY,
@@ -32,6 +24,8 @@ import {
   generateExecutionHash,
   EXECUTION_STATUSES
 } from '../services/aiAnalystService';
+import { db } from '../lib/supabase.js';
+import { rbacService } from '../lib/rbacService.js';
 import './AIAnalystView.css';
 
 export default function AIAnalystView({
@@ -43,8 +37,20 @@ export default function AIAnalystView({
   payerContracts = [],
   operatingRooms = [],
   orBlockSchedule = [],
-  activeFacility = null
+  orBlockDefinitions = [],
+  roomStaffingWindows = [],
+  staffList = [],
+  caseImplantUsage = [],
+  facilityImplantPricing = [],
+  claims = [],
+  activeFacility = null,
+  authUser = null
 }) {
+  const activeSession = authUser || db.getSession();
+  const activeUserId = activeSession?.id || activeSession?.email || 'facility_user';
+  const activeUserRole = rbacService.normalizeRole(activeSession?.role) || 'facility_admin';
+  const activeFacilityId = activeFacility?.id || 'facility_default';
+
   const isLiveMode = Array.isArray(surgeries);
   const liveContext = useMemo(() => (
     isLiveMode
@@ -57,10 +63,33 @@ export default function AIAnalystView({
           payerContracts,
           operatingRooms,
           orBlockSchedule,
+          orBlockDefinitions,
+          roomStaffingWindows,
+          staffList,
+          caseImplantUsage,
+          facilityImplantPricing,
+          claims,
           activeFacility
         }
       : null
-  ), [isLiveMode, surgeries, surgeonsList, patients, cptCodes, payers, payerContracts, operatingRooms, orBlockSchedule, activeFacility]);
+  ), [
+    isLiveMode,
+    surgeries,
+    surgeonsList,
+    patients,
+    cptCodes,
+    payers,
+    payerContracts,
+    operatingRooms,
+    orBlockSchedule,
+    orBlockDefinitions,
+    roomStaffingWindows,
+    staffList,
+    caseImplantUsage,
+    facilityImplantPricing,
+    claims,
+    activeFacility
+  ]);
 
   const [activeTab, setActiveTab] = useState('workspace'); // 'workspace', 'tool_registry', 'audit_ledger'
   const [messages, setMessages] = useState([
@@ -108,10 +137,10 @@ export default function AIAnalystView({
         ]
   ));
   const [toastMessage, setToastMessage] = useState(null);
-  const [selectedToolForInspect, setSelectedToolForInspect] = useState(null);
   const [toolTestResult, setToolTestResult] = useState(null);
 
   const messagesEndRef = useRef(null);
+  const messageSeqRef = useRef(0);
 
   const showToast = (msg) => {
     setToastMessage(msg);
@@ -135,7 +164,8 @@ export default function AIAnalystView({
     const query = queryToSend.trim();
     if (!query || isProcessing) return;
 
-    const userMessageId = `msg-${Date.now()}`;
+    messageSeqRef.current += 1;
+    const userMessageId = `msg-${messageSeqRef.current}`;
     const userMsg = {
       id: userMessageId,
       senderRole: 'USER',
@@ -149,9 +179,9 @@ export default function AIAnalystView({
 
     setTimeout(() => {
       const sessionContext = {
-        facilityId: activeFacility?.id || 'fac_naples_01',
-        userId: 'usr_director',
-        role: 'facility_admin',
+        facilityId: activeFacilityId,
+        userId: activeUserId,
+        role: activeUserRole,
         ...(liveContext ? { liveContext } : {})
       };
 
@@ -178,7 +208,7 @@ export default function AIAnalystView({
           userId: sessionContext.userId,
           status: log.status || EXECUTION_STATUSES.SUCCESS,
           durationMs: log.durationMs || 15,
-          executionHash: log.executionHash || generateExecutionHash('fac_1', 'usr', 'tool', {}, Date.now()),
+          executionHash: log.executionHash || generateExecutionHash(activeFacilityId, activeUserId, log.toolName || 'tool_invocation', {}, Date.now()),
           timestamp: new Date().toLocaleTimeString()
         }));
         setAuditLogs(prev => [...newLogs, ...prev]);
@@ -217,9 +247,9 @@ export default function AIAnalystView({
 
   const handleTestTool = (toolName) => {
     const sessionContext = {
-      facilityId: activeFacility?.id || 'fac_naples_01',
-      userId: 'usr_tester',
-      role: 'facility_admin',
+      facilityId: activeFacilityId,
+      userId: activeUserId,
+      role: activeUserRole,
       ...(liveContext ? { liveContext } : {})
     };
     const exec = executeToolCall(toolName, {}, sessionContext);

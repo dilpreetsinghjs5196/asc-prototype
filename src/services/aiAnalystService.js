@@ -23,6 +23,9 @@ import {
   buildLiveCptEconomics,
   buildLiveCptDenialPayment,
   buildLiveVendorCostComparison,
+  buildLiveCaseLedgerAndMargins,
+  buildLiveRcmAndLeakage,
+  buildLiveOrAndBlockUtilization,
   getCaseNetRevenue,
   getCaseVariableCost,
   getCaseDurationMins,
@@ -209,6 +212,8 @@ export function hasToolPermission(userRole = 'viewer', target = '') {
       'getVendorCostComparison',
       'getPayerIntelligenceSummary',
       'getPayerContractPerformance',
+      'getOrBlockUtilizationSummary',
+      'getBillingAndRemittanceSummary',
       'getFacilityExecutiveKpis'
     ],
     clinical_manager: [
@@ -216,6 +221,7 @@ export function hasToolPermission(userRole = 'viewer', target = '') {
       'getSurgeonImplantVariance',
       'getCptEconomicsProfile',
       'getVendorCostComparison',
+      'getOrBlockUtilizationSummary',
       'getFacilityExecutiveKpis'
     ],
     biller: [
@@ -223,18 +229,21 @@ export function hasToolPermission(userRole = 'viewer', target = '') {
       'getPayerContractPerformance',
       'getCptDenialAndPaymentMetrics',
       'getSurgeonFinancialScorecard',
+      'getBillingAndRemittanceSummary',
       'getFacilityExecutiveKpis'
     ],
     coder: [
       'getCptEconomicsProfile',
       'getCptDenialAndPaymentMetrics',
+      'getBillingAndRemittanceSummary',
       'getFacilityExecutiveKpis'
     ],
     surgeon: [
       'getSurgeonIntelligenceProfile',
       'getSurgeonFinancialScorecard',
       'getSurgeonImplantVariance',
-      'getCptEconomicsProfile'
+      'getCptEconomicsProfile',
+      'getOrBlockUtilizationSummary'
     ],
     viewer: [
       'getFacilityExecutiveKpis'
@@ -243,6 +252,30 @@ export function hasToolPermission(userRole = 'viewer', target = '') {
 
   const allowedTools = roleToolPermissions[normalizedRole] || ['getFacilityExecutiveKpis'];
   return allowedTools.includes(target);
+}
+
+/**
+ * Extract normalized EDI 835 / claims context from liveContext without fabricating missing feeds.
+ */
+function extractLiveRemittanceAndClaimsContext(liveContext = {}) {
+  const batches = Array.isArray(liveContext?.edi_835_remittance_batches)
+    ? liveContext.edi_835_remittance_batches
+    : (Array.isArray(liveContext?.edi_835_remittances)
+        ? liveContext.edi_835_remittances
+        : (Array.isArray(liveContext?.edi_835_batches) ? liveContext.edi_835_batches : []));
+  const claimPayments = Array.isArray(liveContext?.edi_835_claim_payments)
+    ? liveContext.edi_835_claim_payments
+    : (Array.isArray(liveContext?.edi_835_lines)
+        ? liveContext.edi_835_lines
+        : (Array.isArray(liveContext?.edi_835_payments) ? liveContext.edi_835_payments : []));
+  const externalClaims = Array.isArray(liveContext?.claims) ? liveContext.claims : [];
+
+  return {
+    batches,
+    claimPayments,
+    externalClaims,
+    hasEdi835Records: batches.length > 0 || claimPayments.length > 0
+  };
 }
 
 /**
@@ -262,9 +295,10 @@ export const TOOL_REGISTRY = {
     },
     handler: (params = {}, liveContext = null) => {
       if (Array.isArray(liveContext?.surgeries)) {
+        const surgeonsList = liveContext.surgeons || liveContext.surgeonsList || [];
         const docsMap = new Map();
         liveContext.surgeries.filter(s => String(s?.status || '').toLowerCase() !== 'cancelled').forEach((s, idx) => {
-          const name = resolveSurgeonName(s);
+          const name = resolveSurgeonName(s, surgeonsList);
           if (!docsMap.has(name)) {
             docsMap.set(name, { id: s.surgeon_id ?? idx + 1, surgeonName: name, cases: 0, totalDuration: 0, totalMargin: 0 });
           }
@@ -300,9 +334,10 @@ export const TOOL_REGISTRY = {
     },
     handler: (params = {}, liveContext = null) => {
       if (Array.isArray(liveContext?.surgeries)) {
+        const surgeonsList = liveContext.surgeons || liveContext.surgeonsList || [];
         const docsMap = new Map();
         liveContext.surgeries.filter(s => String(s?.status || '').toLowerCase() !== 'cancelled').forEach((s, idx) => {
-          const name = resolveSurgeonName(s);
+          const name = resolveSurgeonName(s, surgeonsList);
           if (!docsMap.has(name)) {
             docsMap.set(name, { surgeonId: s.surgeon_id ?? idx + 1, surgeonName: name, totalNetCollections: 0, totalContributionMargin: 0, cases: 0 });
           }
@@ -336,7 +371,13 @@ export const TOOL_REGISTRY = {
     },
     handler: (params = {}, liveContext = null) => {
       if (Array.isArray(liveContext?.surgeries)) {
-        const live = buildLiveVendorCostComparison(liveContext.surgeries, liveContext.caseImplantUsage, liveContext.facilityImplantPricing, liveContext.surgeons, liveContext.cptCodes);
+        const live = buildLiveVendorCostComparison(
+          liveContext.surgeries,
+          liveContext.caseImplantUsage || liveContext.case_implant_usage || [],
+          liveContext.facilityImplantPricing || liveContext.facility_implant_pricing || [],
+          liveContext.surgeons || liveContext.surgeonsList || [],
+          liveContext.cptCodes || []
+        );
         const prefs = live.surgeonPreferences || [];
         return (params.specialty && params.specialty !== 'ALL')
           ? prefs.filter(p => String(p.specialty || '').toUpperCase() === String(params.specialty).toUpperCase())
@@ -361,7 +402,7 @@ export const TOOL_REGISTRY = {
     },
     handler: (params = {}, liveContext = null) => {
       if (Array.isArray(liveContext?.surgeries)) {
-        const list = buildLivePayerMetrics(liveContext.surgeries, liveContext.payers, liveContext.payerContracts);
+        const list = buildLivePayerMetrics(liveContext.surgeries, liveContext.payers || [], liveContext.payerContracts || []);
         if (params.payerCode) return list.filter(p => p.payerCode === params.payerCode);
         return list;
       }
@@ -385,7 +426,12 @@ export const TOOL_REGISTRY = {
     },
     handler: (params = {}, liveContext = null) => {
       if (Array.isArray(liveContext?.surgeries)) {
-        const list = buildLivePayerContractPerformance(liveContext.surgeries, liveContext.payers, liveContext.payerContracts, liveContext.cptCodes);
+        const list = buildLivePayerContractPerformance(
+          liveContext.surgeries,
+          liveContext.payers || [],
+          liveContext.payerContracts || [],
+          liveContext.cptCodes || []
+        );
         if (params.payerCode) return list.filter(c => c.payerCode === params.payerCode);
         return list;
       }
@@ -409,7 +455,7 @@ export const TOOL_REGISTRY = {
     },
     handler: (params = {}, liveContext = null) => {
       if (Array.isArray(liveContext?.surgeries)) {
-        const list = buildLiveCptEconomics(liveContext.surgeries, liveContext.cptCodes);
+        const list = buildLiveCptEconomics(liveContext.surgeries, liveContext.cptCodes || []);
         if (params.cptCode) return list.filter(c => c.cptCode === params.cptCode);
         return list;
       }
@@ -433,7 +479,7 @@ export const TOOL_REGISTRY = {
     },
     handler: (params = {}, liveContext = null) => {
       if (Array.isArray(liveContext?.surgeries)) {
-        const list = buildLiveCptDenialPayment(liveContext.surgeries, liveContext.cptCodes, liveContext.payers);
+        const list = buildLiveCptDenialPayment(liveContext.surgeries, liveContext.cptCodes || [], liveContext.payers || []);
         if (params.cptCode) return list.filter(c => c.cptCode === params.cptCode);
         return list;
       }
@@ -457,7 +503,13 @@ export const TOOL_REGISTRY = {
     },
     handler: (params = {}, liveContext = null) => {
       if (Array.isArray(liveContext?.surgeries)) {
-        const live = buildLiveVendorCostComparison(liveContext.surgeries, liveContext.caseImplantUsage, liveContext.facilityImplantPricing, liveContext.surgeons, liveContext.cptCodes);
+        const live = buildLiveVendorCostComparison(
+          liveContext.surgeries,
+          liveContext.caseImplantUsage || liveContext.case_implant_usage || [],
+          liveContext.facilityImplantPricing || liveContext.facility_implant_pricing || [],
+          liveContext.surgeons || liveContext.surgeonsList || [],
+          liveContext.cptCodes || []
+        );
         const list = live.comparisons || [];
         if (params.constructCategory) return list.filter(v => v.constructCategory === params.constructCategory);
         return list;
@@ -466,6 +518,171 @@ export const TOOL_REGISTRY = {
         return SEED_VENDOR_COST_COMPARISONS.filter(v => v.constructCategory === params.constructCategory);
       }
       return SEED_VENDOR_COST_COMPARISONS;
+    }
+  },
+  getOrBlockUtilizationSummary: {
+    name: 'getOrBlockUtilizationSummary',
+    category: TOOL_CATEGORIES.CLINICAL,
+    description: 'Retrieves operating room utilization, staffed vs in-room minutes, turnover time, and surgeon block allocation performance.',
+    requiredRole: 'clinical_manager',
+    parameters: {
+      type: 'object',
+      properties: {
+        roomName: { type: 'string', description: 'Optional operating room filter' }
+      }
+    },
+    handler: (params = {}, liveContext = null) => {
+      if (Array.isArray(liveContext?.surgeries)) {
+        const orUtil = buildLiveOrAndBlockUtilization({
+          surgeries: liveContext.surgeries,
+          operatingRooms: liveContext.operatingRooms || [],
+          orBlockSchedule: liveContext.orBlockSchedule || [],
+          blockDefinitions: liveContext.blockDefinitions || [],
+          roomStaffingWindows: liveContext.roomStaffingWindows || [],
+          surgeonsList: liveContext.surgeons || liveContext.surgeonsList || []
+        });
+        const rooms = params.roomName
+          ? orUtil.activeRoomSnapshots.filter(r => String(r.room_name || '').toLowerCase().includes(String(params.roomName).toLowerCase()))
+          : orUtil.activeRoomSnapshots;
+        const ledgers = params.roomName
+          ? orUtil.surgeonLedgers.filter(l => String(l.room_number || '').toLowerCase().includes(String(params.roomName).toLowerCase()))
+          : orUtil.surgeonLedgers;
+        return {
+          isLiveSource: true,
+          facilityCapacitySummary: orUtil.facilityCapacitySummary,
+          activeRoomSnapshots: rooms,
+          surgeonLedgers: ledgers
+        };
+      }
+      return {
+        isLiveSource: false,
+        facilityCapacitySummary: {
+          activeRoomsCount: 3,
+          totalStaffedMinutes: 1110,
+          totalInRoomMinutes: 940,
+          totalTurnoverMinutes: 110,
+          totalUnusedOrMinutes: 60,
+          blockedSurgeonsCount: 3,
+          openPoolSurgeonsCount: 0,
+          totalUnusedBlockMinutes: 60,
+          totalWastedBlockOpportunityCost: 1950
+        },
+        activeRoomSnapshots: [],
+        surgeonLedgers: []
+      };
+    }
+  },
+  getBillingAndRemittanceSummary: {
+    name: 'getBillingAndRemittanceSummary',
+    category: TOOL_CATEGORIES.RCM,
+    description: 'Retrieves case-level billing status, insurance/patient collections, AR aging buckets, and real EDI 835 remittance context when connected.',
+    requiredRole: 'biller',
+    parameters: {
+      type: 'object',
+      properties: {}
+    },
+    handler: (_params = {}, liveContext = null) => {
+      if (Array.isArray(liveContext?.surgeries)) {
+        const rcm = buildLiveRcmAndLeakage(
+          liveContext.surgeries,
+          liveContext.patients || [],
+          liveContext.cptCodes || [],
+          liveContext.payerContracts || [],
+          liveContext.staffList || []
+        );
+        const ledger = buildLiveCaseLedgerAndMargins(
+          liveContext.surgeries,
+          liveContext.facilitySettings || {},
+          liveContext.activeFacility || null,
+          liveContext.cptCodes || []
+        );
+        const edi = extractLiveRemittanceAndClaimsContext(liveContext);
+
+        const paymentStatusCounts = {};
+        const claimStatusCounts = {};
+        rcm.claims.forEach(c => {
+          const ps = c.payment_status || 'UNPAID';
+          const cs = c.claim_status || 'SCHEDULED';
+          paymentStatusCounts[ps] = (paymentStatusCounts[ps] || 0) + 1;
+          claimStatusCounts[cs] = (claimStatusCounts[cs] || 0) + 1;
+        });
+
+        const recentClaimsSource = edi.externalClaims.length > 0 ? edi.externalClaims : rcm.claims;
+        const recentClaims = recentClaimsSource.slice(0, 5).map(c => ({
+          claimNumber: c.claim_number || c.claimNumber || c.id,
+          cptCode: c.primary_cpt || c.cpt_code || 'GENERAL',
+          payerName: c.payer_name || c.payerName || 'Unassigned',
+          claimStatus: c.claim_status || c.status || 'UNKNOWN',
+          paymentStatus: c.payment_status || 'UNKNOWN',
+          expectedReimbursement: Number(c.expected_reimbursement ?? c.total_charges ?? 0),
+          totalPaid: Number(c.total_paid ?? c.insurance_paid ?? 0),
+          outstandingBalance: Number(c.outstanding_balance ?? 0),
+          dos: c.dos || c.service_date || ''
+        }));
+
+        const has835Feed = Boolean(
+          rcm.has835Feed ||
+          edi.hasEdi835Records ||
+          edi.externalClaims.some(c => Boolean(c.remittance_date || c.has835Feed || Number(c.insurance_paid) > 0))
+        );
+
+        const edi835Summary = edi.hasEdi835Records
+          ? {
+              batchesCount: edi.batches.length,
+              claimPaymentsCount: edi.claimPayments.length,
+              totalRemittedAmount: Number(
+                (edi.batches.length > 0
+                  ? edi.batches.reduce((sum, b) => sum + (Number(b.total_payment_amount) || 0), 0)
+                  : edi.claimPayments.reduce((sum, p) => sum + (Number(p.total_claim_paid_amount) || 0), 0)
+                ).toFixed(2)
+              ),
+              matchedClaimsCount: edi.batches.reduce((sum, b) => sum + (Number(b.matched_claims_count) || 0), 0),
+              exceptionClaimsCount: edi.batches.reduce((sum, b) => sum + (Number(b.exception_claims_count) || 0), 0)
+            }
+          : null;
+
+        return {
+          isLiveSource: true,
+          totalCases: ledger.summary.totalCases,
+          totalGrossCharges: ledger.summary.totalGrossCharges,
+          totalNetRevenue: ledger.summary.totalNetRevenue,
+          totalActualCollected: ledger.summary.totalActualCollected,
+          totalPendingAr: ledger.summary.totalPendingAr,
+          totalInsurancePaid: ledger.summary.totalInsurancePaid,
+          totalInsurancePending: ledger.summary.totalInsurancePending,
+          totalPatientPaid: ledger.summary.totalPatientPaid,
+          totalPatientBalance: ledger.summary.totalPatientBalance,
+          unbilledCasesCount: rcm.unbilledCases.length,
+          underpaymentsCount: rcm.underpayments.length,
+          arBuckets: rcm.arBuckets,
+          paymentStatusCounts,
+          claimStatusCounts,
+          has835Feed,
+          recentClaims,
+          edi835Summary
+        };
+      }
+
+      return {
+        isLiveSource: false,
+        totalCases: 0,
+        totalGrossCharges: 0,
+        totalNetRevenue: 0,
+        totalActualCollected: 0,
+        totalPendingAr: 0,
+        totalInsurancePaid: 0,
+        totalInsurancePending: 0,
+        totalPatientPaid: 0,
+        totalPatientBalance: 0,
+        unbilledCasesCount: 0,
+        underpaymentsCount: 0,
+        arBuckets: { arCurrent30: 0, ar31To60: 0, ar61To90: 0, ar91To120: 0, arOver120: 0, totalArBalance: 0 },
+        paymentStatusCounts: {},
+        claimStatusCounts: {},
+        has835Feed: false,
+        recentClaims: [],
+        edi835Summary: null
+      };
     }
   },
   getFacilityExecutiveKpis: {
@@ -479,14 +696,62 @@ export const TOOL_REGISTRY = {
     },
     handler: (_params = {}, liveContext = null) => {
       const isLive = Array.isArray(liveContext?.surgeries);
-      const cptEconData = isLive ? buildLiveCptEconomics(liveContext.surgeries, liveContext.cptCodes) : SEED_CPT_ECONOMICS;
-      const denialData = isLive ? buildLiveCptDenialPayment(liveContext.surgeries, liveContext.cptCodes, liveContext.payers) : SEED_CPT_DENIAL_PAYMENT;
+      const cptEconData = isLive ? buildLiveCptEconomics(liveContext.surgeries, liveContext.cptCodes || []) : SEED_CPT_ECONOMICS;
+      const denialData = isLive ? buildLiveCptDenialPayment(liveContext.surgeries, liveContext.cptCodes || [], liveContext.payers || []) : SEED_CPT_DENIAL_PAYMENT;
       const vendorData = isLive
-        ? (buildLiveVendorCostComparison(liveContext.surgeries, liveContext.caseImplantUsage, liveContext.facilityImplantPricing, liveContext.surgeons, liveContext.cptCodes).comparisons || [])
+        ? (buildLiveVendorCostComparison(
+            liveContext.surgeries,
+            liveContext.caseImplantUsage || liveContext.case_implant_usage || [],
+            liveContext.facilityImplantPricing || liveContext.facility_implant_pricing || [],
+            liveContext.surgeons || liveContext.surgeonsList || [],
+            liveContext.cptCodes || []
+          ).comparisons || [])
         : SEED_VENDOR_COST_COMPARISONS;
       const econ = calculateFacilityEconomicsKpis(cptEconData);
       const denial = calculateFacilityDenialPaymentKpis(denialData);
       const vendor = calculateFacilityVendorKpis(vendorData);
+
+      let billingStatusSummary = null;
+      let orUtilizationSummary = null;
+      if (isLive) {
+        const ledger = buildLiveCaseLedgerAndMargins(
+          liveContext.surgeries,
+          liveContext.facilitySettings || {},
+          liveContext.activeFacility || null,
+          liveContext.cptCodes || []
+        );
+        const rcm = buildLiveRcmAndLeakage(
+          liveContext.surgeries,
+          liveContext.patients || [],
+          liveContext.cptCodes || [],
+          liveContext.payerContracts || [],
+          liveContext.staffList || []
+        );
+        const orUtil = buildLiveOrAndBlockUtilization({
+          surgeries: liveContext.surgeries,
+          operatingRooms: liveContext.operatingRooms || [],
+          orBlockSchedule: liveContext.orBlockSchedule || [],
+          blockDefinitions: liveContext.blockDefinitions || [],
+          roomStaffingWindows: liveContext.roomStaffingWindows || [],
+          surgeonsList: liveContext.surgeons || liveContext.surgeonsList || []
+        });
+        const edi = extractLiveRemittanceAndClaimsContext(liveContext);
+        const has835Feed = Boolean(rcm.has835Feed || edi.hasEdi835Records);
+
+        billingStatusSummary = {
+          totalActualCollected: ledger.summary.totalActualCollected,
+          totalPendingAr: ledger.summary.totalPendingAr,
+          unbilledCasesCount: rcm.unbilledCases.length,
+          has835Feed
+        };
+        const staffedMins = orUtil.facilityCapacitySummary.totalStaffedMinutes || 0;
+        const inRoomMins = orUtil.facilityCapacitySummary.totalInRoomMinutes || 0;
+        orUtilizationSummary = {
+          activeRoomsCount: orUtil.facilityCapacitySummary.activeRoomsCount,
+          rawUtilizationPct: staffedMins > 0 ? Number(((inRoomMins / staffedMins) * 100).toFixed(1)) : 0,
+          totalUnusedBlockMinutes: orUtil.facilityCapacitySummary.totalUnusedBlockMinutes
+        };
+      }
 
       return {
         isLiveSource: isLive,
@@ -497,7 +762,9 @@ export const TOOL_REGISTRY = {
         cleanClaimRatePct: denial.cleanClaimRate || 0,
         firstPassDenialRatePct: denial.firstPassDenialRate || 0,
         totalImplantSpend: vendor.totalImplantSpend || 0,
-        potentialStandardizationSavings: vendor.totalPotentialSavings || 0
+        potentialStandardizationSavings: vendor.totalPotentialSavings || 0,
+        billingStatusSummary,
+        orUtilizationSummary
       };
     }
   }
@@ -623,7 +890,57 @@ export function processAnalystQuery(query = '', _conversationHistory = [], sessi
     }
   }
 
-  // Intent 2: Denial & CARC / Claims inquiries
+  // Intent 2: Billing, Payment Status, Remittance (EDI 835) & AR Aging
+  else if (
+    cleanQuery.includes('billing') ||
+    cleanQuery.includes('payment') ||
+    cleanQuery.includes('remittance') ||
+    cleanQuery.includes('835') ||
+    cleanQuery.includes('837') ||
+    cleanQuery.includes('era ') ||
+    cleanQuery.includes('edi') ||
+    cleanQuery.includes('claim') && !cleanQuery.includes('clean claim') ||
+    cleanQuery.includes('unbilled') ||
+    cleanQuery.includes('patient balance') ||
+    cleanQuery.includes('receivable') ||
+    /\bar\b/.test(cleanQuery)
+  ) {
+    const toolExec = executeToolCall('getBillingAndRemittanceSummary', {}, sessionContext);
+    toolCallsInvoked.push({ toolName: 'getBillingAndRemittanceSummary', params: {} });
+    auditLogs.push(toolExec);
+
+    if (toolExec.status === EXECUTION_STATUSES.SUCCESS) {
+      const b = toolExec.data;
+      if (isLive) {
+        citations.push({ source: 'Live Case Logs (Billing & Payment Ledger)', metric: 'Net Collected / Pending AR', value: `$${Math.round(b.totalActualCollected || 0).toLocaleString()} / $${Math.round(b.totalPendingAr || 0).toLocaleString()}` });
+        if (b.edi835Summary) {
+          citations.push({ source: 'EDI 835 Remittance Feed', metric: '835 Remitted Total', value: `$${Math.round(b.edi835Summary.totalRemittedAmount || 0).toLocaleString()}` });
+        }
+
+        const statusBreakdown = Object.entries(b.paymentStatusCounts || {})
+          .map(([status, count]) => `${status}: ${count}`)
+          .join(', ') || 'No cases';
+        const claimBreakdown = Object.entries(b.claimStatusCounts || {})
+          .map(([status, count]) => `${status}: ${count}`)
+          .join(', ') || 'No claims';
+        const recentClaimLines = (b.recentClaims || [])
+          .map(c => `- **${c.claimNumber}** (CPT ${c.cptCode}, ${c.payerName}): ${c.claimStatus} / ${c.paymentStatus} — Paid $${Math.round(c.totalPaid).toLocaleString()}, Open $${Math.round(c.outstandingBalance).toLocaleString()}`)
+          .join('\n');
+        const ediLine = b.edi835Summary
+          ? `- **EDI 835 Remittance Feed:** ${b.edi835Summary.batchesCount} batch(es), ${b.edi835Summary.claimPaymentsCount} claim payment line(s), **$${Math.round(b.edi835Summary.totalRemittedAmount).toLocaleString()}** remitted (${b.edi835Summary.matchedClaimsCount} matched, ${b.edi835Summary.exceptionClaimsCount} exceptions)`
+          : `- **EDI 835 Remittance Feed:** ${b.has835Feed ? 'Case-level remittance dates detected' : 'Not Connected (No 835 EDI batches or remittance lines present — figures reflect case-log billing & DOS AR)'}`;
+
+        responseMarkdown = `### Live Billing, Payment Status & Remittance Summary (${b.totalCases} Active Cases)\n\n- **Expected Net Revenue:** **$${Math.round(b.totalNetRevenue || 0).toLocaleString()}** (Gross Charges: $${Math.round(b.totalGrossCharges || 0).toLocaleString()})\n- **Actual Collected:** **$${Math.round(b.totalActualCollected || 0).toLocaleString()}** (Insurance: $${Math.round(b.totalInsurancePaid || 0).toLocaleString()} | Patient: $${Math.round(b.totalPatientPaid || 0).toLocaleString()})\n- **Pending AR:** **$${Math.round(b.totalPendingAr || 0).toLocaleString()}** (Insurance Pending: $${Math.round(b.totalInsurancePending || 0).toLocaleString()} | Patient Balance: $${Math.round(b.totalPatientBalance || 0).toLocaleString()})\n- **Payment Status Mix:** ${statusBreakdown}\n- **Claim Status Mix:** ${claimBreakdown}\n- **Unbilled Completed Cases:** ${b.unbilledCasesCount} | **Underpayment Variances:** ${b.underpaymentsCount}\n${ediLine}${recentClaimLines ? `\n\n**Recent Claims:**\n${recentClaimLines}` : ''}`;
+      } else {
+        citations.push({ source: 'RCM Billing Engine', metric: '835 Feed Status', value: 'Offline Baseline' });
+        responseMarkdown = '### Billing, Payment & Remittance Status (Offline Mode)\n\nConnect live facility surgical logs and EDI 835 remittance batches to inspect real-time collections, pending AR buckets, and claim payment status.';
+      }
+    } else {
+      responseMarkdown = `Unable to retrieve billing and remittance metrics: ${toolExec.error}`;
+    }
+  }
+
+  // Intent 3: Denial & CARC / Claims inquiries
   else if (cleanQuery.includes('denial') || cleanQuery.includes('carc') || cleanQuery.includes('clean claim') || cleanQuery.includes('days to pay')) {
     const toolExec = executeToolCall('getCptDenialAndPaymentMetrics', {}, sessionContext);
     toolCallsInvoked.push({ toolName: 'getCptDenialAndPaymentMetrics', params: {} });
@@ -636,7 +953,13 @@ export function processAnalystQuery(query = '', _conversationHistory = [], sessi
       citations.push({ source: isLive ? 'Live Case Logs' : 'CPT Denial & Payment Metrics (Phase B7)', metric: 'First-Pass Denial Rate', value: `${kpis.firstPassDenialRate}%` });
 
       if (isLive) {
-        responseMarkdown = `### Live Case Cleanliness & Contractual Variance\n\nDerived from ${kpis.totalBilledClaims} active surgeries (Clearinghouse 835 CARC feed not connected):\n\n- **Clean Case Data Rate:** **${kpis.cleanClaimRate}%**\n- **First-Pass Denial Rate:** **${kpis.firstPassDenialRate}%** (${kpis.firstPassDeniedClaims} 835 rejections recorded)\n- **Adjudication Velocity:** **N/A (No 835 Feed)**\n- **Contractual Variance Below CPT Rate:** **$${(kpis.totalUnderpaymentVariance || 0).toLocaleString()}**`;
+        const edi = extractLiveRemittanceAndClaimsContext(sessionContext.liveContext);
+        const hasReal835 = (Array.isArray(data) && data.some(d => d.has835Feed)) || edi.hasEdi835Records;
+        const dtpDisplay = kpis.avgDaysToPay > 0 ? `${kpis.avgDaysToPay} days` : 'N/A (No 835 Feed)';
+        const feedNote = hasReal835
+          ? `Derived from ${kpis.totalBilledClaims} active surgeries with live remittance records`
+          : `Derived from ${kpis.totalBilledClaims} active surgeries (Clearinghouse 835 CARC feed not connected)`;
+        responseMarkdown = `### Live Case Cleanliness & Contractual Variance\n\n${feedNote}:\n\n- **Clean Case Data Rate:** **${kpis.cleanClaimRate}%**\n- **First-Pass Denial Rate:** **${kpis.firstPassDenialRate}%** (${kpis.firstPassDeniedClaims} 835 rejections recorded)\n- **Adjudication Velocity:** **${dtpDisplay}**\n- **Contractual Variance Below CPT Rate:** **$${(kpis.totalUnderpaymentVariance || 0).toLocaleString()}**`;
       } else {
         responseMarkdown = `### Procedural Denial & Adjudication Velocity Analysis\n\nBased on authoritative 835 remittance data across our active procedure portfolio:\n\n- **Clean Claim Rate:** **${kpis.cleanClaimRate}%** (Facility target: ≥ 95.0%)\n- **First-Pass Denial Rate:** **${kpis.firstPassDenialRate}%** (${kpis.firstPassDeniedClaims} total denied claims)\n- **Adjudication Velocity:** **${kpis.avgDaysToPay} days** from 837 transmission to ERA receipt\n- **Underpayment Leakage:** **$${kpis.totalUnderpaymentVariance.toLocaleString()}** in contractual fee schedule deltas\n\n**Primary Denial Drivers:**\n- \`CO-197\` (Prior Authorization Mismatch): High friction in Total Knee (27447) and Rotator Cuff (29827).\n- \`CO-50\` (Medical Necessity): Disproportionate impact in Pain Management (64483) and Sinus Endoscopy (31255).`;
       }
@@ -645,7 +968,50 @@ export function processAnalystQuery(query = '', _conversationHistory = [], sessi
     }
   }
 
-  // Intent 3: Surgeon Implant Variance & Preference Cards
+  // Intent 4: Operating Room & Block Schedule Utilization
+  else if (
+    cleanQuery.includes('block') ||
+    cleanQuery.includes('utilization') ||
+    cleanQuery.includes('operating room') ||
+    cleanQuery.includes('staffed') ||
+    cleanQuery.includes('turnover') ||
+    cleanQuery.includes('open pool') ||
+    /\bor\s*[0-9]?\b/.test(cleanQuery) && !cleanQuery.includes('or-hour')
+  ) {
+    const toolExec = executeToolCall('getOrBlockUtilizationSummary', {}, sessionContext);
+    toolCallsInvoked.push({ toolName: 'getOrBlockUtilizationSummary', params: {} });
+    auditLogs.push(toolExec);
+
+    if (toolExec.status === EXECUTION_STATUSES.SUCCESS) {
+      const u = toolExec.data;
+      const cap = u.facilityCapacitySummary || {};
+      const staffedMins = cap.totalStaffedMinutes || 0;
+      const inRoomMins = cap.totalInRoomMinutes || 0;
+      const turnoverMins = cap.totalTurnoverMinutes || 0;
+      const rawUtilPct = staffedMins > 0 ? Number(((inRoomMins / staffedMins) * 100).toFixed(1)) : 0;
+      const turnoverUtilPct = staffedMins > 0 ? Number((((inRoomMins + turnoverMins) / staffedMins) * 100).toFixed(1)) : 0;
+
+      citations.push({ source: isLive ? 'Live OR & Block Utilization Engine' : 'OR Utilization Baseline', metric: 'Raw OR Utilization', value: `${rawUtilPct}%` });
+      citations.push({ source: isLive ? 'Live OR & Block Utilization Engine' : 'OR Utilization Baseline', metric: 'Active Rooms', value: `${cap.activeRoomsCount || 0} ORs` });
+
+      if (isLive) {
+        const roomLines = (u.activeRoomSnapshots || []).slice(0, 5).map(r =>
+          `- **${r.room_name}:** ${r.case_count} cases, ${r.raw_utilization_pct}% raw util (${r.turnover_inclusive_utilization_pct}% incl. turnover) across ${r.active_operating_days} active day(s)`
+        ).join('\n');
+        const ledgerLines = (u.surgeonLedgers || []).slice(0, 5).map(l =>
+          `- **${l.surgeon_name}** (${l.allocation_label}): ${l.case_count} cases, ${l.adjusted_utilization_pct}% util, ${l.unused_block_minutes}m unused block`
+        ).join('\n');
+
+        responseMarkdown = `### Live Operating Room & Block Utilization (${cap.activeRoomsCount || 0} Active ORs)\n\n- **Raw OR Utilization:** **${rawUtilPct}%** (${inRoomMins} in-room min / ${staffedMins} staffed min)\n- **Turnover-Inclusive Utilization:** **${turnoverUtilPct}%** (${turnoverMins} turnover min | ${cap.totalUnusedOrMinutes || 0} unutilized staffed min)\n- **Block Structure:** ${cap.blockedSurgeonsCount || 0} Block-Holder surgeon(s) | ${cap.openPoolSurgeonsCount || 0} Open-Pool surgeon(s)\n- **Unused Block Time:** ${cap.totalUnusedBlockMinutes || 0} min (**$${Math.round(cap.totalWastedBlockOpportunityCost || 0).toLocaleString()}** opportunity cost)${roomLines ? `\n\n**Room Breakdown:**\n${roomLines}` : ''}${ledgerLines ? `\n\n**Surgeon Block & Pool Ledger:**\n${ledgerLines}` : ''}`;
+      } else {
+        responseMarkdown = `### Operating Room & Block Utilization (Offline Baseline)\n\n- **Raw OR Utilization:** **${rawUtilPct}%** across ${cap.activeRoomsCount || 0} OR suites\n- **Unused Block Opportunity Cost:** **$${Math.round(cap.totalWastedBlockOpportunityCost || 0).toLocaleString()}**`;
+      }
+    } else {
+      responseMarkdown = `Unable to access OR utilization metrics: ${toolExec.error}`;
+    }
+  }
+
+  // Intent 5: Surgeon Implant Variance & Preference Cards
   else if (cleanQuery.includes('implant') || cleanQuery.includes('variance') || cleanQuery.includes('preference card') || cleanQuery.includes('waste')) {
     const toolExec = executeToolCall('getSurgeonImplantVariance', {}, sessionContext);
     toolCallsInvoked.push({ toolName: 'getSurgeonImplantVariance', params: {} });
@@ -667,7 +1033,7 @@ export function processAnalystQuery(query = '', _conversationHistory = [], sessi
     }
   }
 
-  // Intent 4: CPT Economics, Contribution Margins & OR-Hour Yield
+  // Intent 6: CPT Economics, Contribution Margins & OR-Hour Yield
   else if (cleanQuery.includes('cpt') || cleanQuery.includes('margin') || cleanQuery.includes('economics') || cleanQuery.includes('or-hour') || cleanQuery.includes('breakeven')) {
     const toolExec = executeToolCall('getCptEconomicsProfile', {}, sessionContext);
     toolCallsInvoked.push({ toolName: 'getCptEconomicsProfile', params: {} });
@@ -690,7 +1056,7 @@ export function processAnalystQuery(query = '', _conversationHistory = [], sessi
     }
   }
 
-  // Intent 5: Vendor Cost Comparison & Price Spreads
+  // Intent 7: Vendor Cost Comparison & Price Spreads
   else if (cleanQuery.includes('vendor') || cleanQuery.includes('zimmer') || cleanQuery.includes('stryker') || cleanQuery.includes('arthrex') || cleanQuery.includes('price spread')) {
     const toolExec = executeToolCall('getVendorCostComparison', {}, sessionContext);
     toolCallsInvoked.push({ toolName: 'getVendorCostComparison', params: {} });
@@ -719,7 +1085,17 @@ export function processAnalystQuery(query = '', _conversationHistory = [], sessi
       const data = toolExec.data;
       citations.push({ source: isLive ? 'Live Case Logs (Executive Summary)' : 'Facility Executive Intelligence (Module 11/12)', metric: 'Net Revenue', value: `$${data.totalProceduralRevenue.toLocaleString()}` });
 
-      responseMarkdown = `### ${isLive ? 'Live Surgery Center Executive Briefing' : 'Surgery Center Executive Intelligence Briefing'}\n\nSynthesized from ${isLive ? 'filtered Supabase surgical case logs' : 'module intelligence'}:\n\n- **Net Procedural Collections:** **$${data.totalProceduralRevenue.toLocaleString()}**\n- **Facility Contribution Margin:** **$${data.totalContributionMargin.toLocaleString()}** ($${data.avgMarginPerOrHour}/OR-hour)\n- **Total Evaluated Cases:** **${data.totalBilledClaims.toLocaleString()}** (${data.cleanClaimRatePct}% complete)\n- **First-Pass Denial Friction:** **${isLive ? 'N/A (No 835 Feed)' : `${data.firstPassDenialRatePct}%`}**\n- **Logged Implant Spend:** **$${data.totalImplantSpend.toLocaleString()}**`;
+      const billingLine = isLive && data.billingStatusSummary
+        ? `\n- **Collected vs Pending AR:** **$${Math.round(data.billingStatusSummary.totalActualCollected || 0).toLocaleString()}** collected | **$${Math.round(data.billingStatusSummary.totalPendingAr || 0).toLocaleString()}** pending (${data.billingStatusSummary.unbilledCasesCount} unbilled cases)`
+        : '';
+      const orLine = isLive && data.orUtilizationSummary
+        ? `\n- **OR & Block Utilization:** **${data.orUtilizationSummary.rawUtilizationPct}%** raw utilization across ${data.orUtilizationSummary.activeRoomsCount} active ORs (${data.orUtilizationSummary.totalUnusedBlockMinutes}m unused block)`
+        : '';
+      const denialLabel = isLive
+        ? (data.billingStatusSummary?.has835Feed ? `${data.firstPassDenialRatePct}%` : 'N/A (No 835 Feed)')
+        : `${data.firstPassDenialRatePct}%`;
+
+      responseMarkdown = `### ${isLive ? 'Live Surgery Center Executive Briefing' : 'Surgery Center Executive Intelligence Briefing'}\n\nSynthesized from ${isLive ? 'filtered Supabase surgical case logs' : 'module intelligence'}:\n\n- **Net Procedural Collections:** **$${data.totalProceduralRevenue.toLocaleString()}**\n- **Facility Contribution Margin:** **$${data.totalContributionMargin.toLocaleString()}** ($${data.avgMarginPerOrHour}/OR-hour)\n- **Total Evaluated Cases:** **${data.totalBilledClaims.toLocaleString()}** (${data.cleanClaimRatePct}% complete)\n- **First-Pass Denial Friction:** **${denialLabel}**\n- **Logged Implant Spend:** **$${data.totalImplantSpend.toLocaleString()}**${billingLine}${orLine}`;
     } else {
       responseMarkdown = `Unable to generate executive briefing: ${toolExec.error}`;
     }

@@ -10,15 +10,36 @@
  * ==============================================================================
  */
 
-import { SEED_SURGEON_INTELLIGENCE_PROFILES } from './surgeonIntelligenceService.js';
-import { SEED_SURGEON_FINANCIAL_SCORECARDS } from './surgeonFinancialScorecardService.js';
+import {
+  SEED_SURGEON_INTELLIGENCE_PROFILES,
+  buildSurgeonIntelligenceProfiles
+} from './surgeonIntelligenceService.js';
+import {
+  SEED_SURGEON_FINANCIAL_SCORECARDS,
+  buildSurgeonFinancialScorecards
+} from './surgeonFinancialScorecardService.js';
 import { SEED_SURGEON_IMPLANT_VARIANCES } from './surgeonImplantVarianceService.js';
-import { SEED_PAYER_INTELLIGENCE_METRICS, calculateFacilityPayerKpis } from './payerIntelligenceService.js';
-import { SEED_PAYER_CONTRACT_PERFORMANCE, calculateFacilityContractKpis } from './payerContractPerformanceService.js';
-import { SEED_CPT_INTELLIGENCE as SEED_CPT_INTELLIGENCE_DATA, calculateFacilityCptKpis } from './cptIntelligenceService.js';
+import { SEED_PAYER_INTELLIGENCE_METRICS } from './payerIntelligenceService.js';
+import { SEED_PAYER_CONTRACT_PERFORMANCE } from './payerContractPerformanceService.js';
+import { SEED_CPT_INTELLIGENCE as SEED_CPT_INTELLIGENCE_DATA } from './cptIntelligenceService.js';
 import { SEED_CPT_ECONOMICS, calculateFacilityEconomicsKpis } from './cptEconomicsService.js';
 import { SEED_CPT_DENIAL_PAYMENT, calculateFacilityDenialPaymentKpis } from './cptDenialPaymentService.js';
 import { SEED_VENDOR_COST_COMPARISONS, calculateFacilityVendorKpis } from './vendorCostComparisonService.js';
+import {
+  buildLivePayerMetrics,
+  buildLivePayerContractPerformance,
+  buildLiveCptIntelligence,
+  buildLiveCptEconomics,
+  buildLiveCptDenialPayment,
+  buildLiveVendorCostComparison,
+  buildLiveCaseLedgerAndMargins,
+  buildLiveRcmAndLeakage,
+  buildLiveOrAndBlockUtilization,
+  getCaseNetRevenue,
+  getCaseVariableCost,
+  getCaseDurationMins,
+  resolveSurgeonName
+} from './liveCaseLogAnalyticsService.js';
 
 let nodeCrypto = null;
 if (typeof process !== 'undefined' && process.versions && process.versions.node) {
@@ -75,6 +96,36 @@ export function generateGatewayProvenanceHash(facilityId = '', userId = '', tool
   return (p1 + p2 + p3 + p4 + p2 + p1 + p4 + p3).slice(0, 64);
 }
 
+// Helper: resolve live context arrays consistently
+function extractLiveContext(sessionContext = {}) {
+  const lc = sessionContext?.liveContext;
+  if (!lc || !Array.isArray(lc.surgeries)) return null;
+  return {
+    surgeries: lc.surgeries,
+    surgeons: lc.surgeons || lc.surgeonsList || [],
+    patients: lc.patients || [],
+    cptCodes: lc.cptCodes || [],
+    payers: lc.payers || [],
+    payerContracts: lc.payerContracts || [],
+    operatingRooms: lc.operatingRooms || [],
+    orBlockSchedule: lc.orBlockSchedule || [],
+    blockDefinitions: lc.blockDefinitions || [],
+    roomStaffingWindows: lc.roomStaffingWindows || [],
+    caseImplantUsage: lc.caseImplantUsage || lc.case_implant_usage || [],
+    facilityImplantPricing: lc.facilityImplantPricing || lc.facility_implant_pricing || [],
+    staffList: lc.staffList || [],
+    facilitySettings: lc.facilitySettings || {},
+    activeFacility: lc.activeFacility || null
+  };
+}
+
+function classifyFinancialTier(marginPerOrHour = 0) {
+  if (marginPerOrHour >= 2000) return 'TIER_1';
+  if (marginPerOrHour >= 1400) return 'TIER_2';
+  if (marginPerOrHour >= 800) return 'TIER_3';
+  return 'TIER_4';
+}
+
 // 3. Central Tool Definitions & Registry (12 Typed Contracts)
 export const REGISTERED_TOOL_DEFINITIONS = {
   surgeon_intelligence_get_profile: {
@@ -94,8 +145,60 @@ export const REGISTERED_TOOL_DEFINITIONS = {
       },
       additionalProperties: false
     },
-    handler: (params = {}) => {
-      let data = [...SEED_SURGEON_INTELLIGENCE_PROFILES];
+    handler: (params = {}, sessionContext = {}) => {
+      const live = extractLiveContext(sessionContext);
+      let data;
+      if (live) {
+        if (live.surgeons.length > 0) {
+          data = buildSurgeonIntelligenceProfiles({
+            surgeons: live.surgeons,
+            surgeries: live.surgeries,
+            orBlocks: live.orBlockSchedule,
+            timeHorizon: 'ALL'
+          }).map(p => ({
+            surgeonId: p.id,
+            surgeonName: p.name,
+            specialty: p.specialty,
+            proceduralVolume: p.totalCases,
+            compositeScore: p.compositeScore,
+            quadrantClass: p.tier?.key || 'CORE_PERFORMER'
+          }));
+        } else {
+          const docsMap = new Map();
+          live.surgeries
+            .filter(s => String(s?.status || '').toLowerCase() !== 'cancelled')
+            .forEach((s, idx) => {
+              const name = resolveSurgeonName(s, live.surgeons);
+              if (!docsMap.has(name)) {
+                docsMap.set(name, {
+                  surgeonId: s.surgeon_id ?? idx + 1,
+                  surgeonName: name,
+                  specialty: s.specialty || s.surgeons?.specialty || 'General Surgery',
+                  proceduralVolume: 0,
+                  totalMargin: 0
+                });
+              }
+              const row = docsMap.get(name);
+              row.proceduralVolume += 1;
+              row.totalMargin += (getCaseNetRevenue(s) - getCaseVariableCost(s));
+            });
+          data = Array.from(docsMap.values()).map(d => {
+            const score = d.proceduralVolume > 0
+              ? Math.max(0, Math.min(100, Math.round(70 + (d.totalMargin / d.proceduralVolume) / 100)))
+              : 0;
+            return {
+              surgeonId: d.surgeonId,
+              surgeonName: d.surgeonName,
+              specialty: d.specialty,
+              proceduralVolume: d.proceduralVolume,
+              compositeScore: score,
+              quadrantClass: score >= 90 ? 'PINNACLE' : score >= 75 ? 'CORE_PERFORMER' : score >= 60 ? 'OPPORTUNITY' : 'AT_RISK'
+            };
+          });
+        }
+      } else {
+        data = [...SEED_SURGEON_INTELLIGENCE_PROFILES];
+      }
       if (params.specialty) {
         data = data.filter(s => s.specialty?.toLowerCase().includes(params.specialty.toLowerCase()));
       }
@@ -122,8 +225,57 @@ export const REGISTERED_TOOL_DEFINITIONS = {
       },
       additionalProperties: false
     },
-    handler: (params = {}) => {
-      let data = [...SEED_SURGEON_FINANCIAL_SCORECARDS];
+    handler: (params = {}, sessionContext = {}) => {
+      const live = extractLiveContext(sessionContext);
+      let data;
+      if (live) {
+        if (live.surgeons.length > 0) {
+          data = buildSurgeonFinancialScorecards({
+            surgeons: live.surgeons,
+            surgeries: live.surgeries,
+            cptCodes: live.cptCodes,
+            timeHorizon: 'ALL'
+          }).map(c => ({
+            surgeonId: c.surgeonId,
+            surgeonName: c.surgeonName,
+            netRevenue: c.netCollections,
+            directCosts: c.totalDirectCost,
+            contributionMargin: c.netContributionMargin,
+            marginPerOrMinute: c.totalOrMinutes > 0 ? Number((c.netContributionMargin / c.totalOrMinutes).toFixed(2)) : 0,
+            financialTier: classifyFinancialTier(c.marginPerOrHour)
+          }));
+        } else {
+          const docsMap = new Map();
+          live.surgeries
+            .filter(s => String(s?.status || '').toLowerCase() !== 'cancelled')
+            .forEach((s, idx) => {
+              const name = resolveSurgeonName(s, live.surgeons);
+              if (!docsMap.has(name)) {
+                docsMap.set(name, { surgeonId: s.surgeon_id ?? idx + 1, surgeonName: name, netRevenue: 0, directCosts: 0, mins: 0 });
+              }
+              const row = docsMap.get(name);
+              row.netRevenue += getCaseNetRevenue(s);
+              row.directCosts += getCaseVariableCost(s);
+              row.mins += getCaseDurationMins(s);
+            });
+          data = Array.from(docsMap.values()).map(d => {
+            const cm = Number((d.netRevenue - d.directCosts).toFixed(2));
+            const perMin = d.mins > 0 ? Number((cm / d.mins).toFixed(2)) : 0;
+            const perHr = d.mins > 0 ? (cm / (d.mins / 60)) : 0;
+            return {
+              surgeonId: d.surgeonId,
+              surgeonName: d.surgeonName,
+              netRevenue: Number(d.netRevenue.toFixed(2)),
+              directCosts: Number(d.directCosts.toFixed(2)),
+              contributionMargin: cm,
+              marginPerOrMinute: perMin,
+              financialTier: classifyFinancialTier(perHr)
+            };
+          });
+        }
+      } else {
+        data = [...SEED_SURGEON_FINANCIAL_SCORECARDS];
+      }
       if (params.financialTier) {
         data = data.filter(s => s.financialTier === params.financialTier);
       }
@@ -148,8 +300,29 @@ export const REGISTERED_TOOL_DEFINITIONS = {
       },
       additionalProperties: false
     },
-    handler: (params = {}) => {
-      let data = [...SEED_SURGEON_IMPLANT_VARIANCES];
+    handler: (params = {}, sessionContext = {}) => {
+      const live = extractLiveContext(sessionContext);
+      let data;
+      if (live) {
+        const vendorResult = buildLiveVendorCostComparison(
+          live.surgeries,
+          live.caseImplantUsage,
+          live.facilityImplantPricing,
+          live.surgeons,
+          live.cptCodes
+        );
+        data = (vendorResult.surgeonPreferences || []).map((p, idx) => ({
+          id: `surg-imp-${p.surgeonId ?? idx + 1}-${p.cptCode}`,
+          surgeonName: p.surgeonName,
+          cptCode: p.cptCode,
+          constructCategory: `CPT_${p.cptCode}`,
+          avgActualSpend: p.avgSurgeonConstructCost,
+          excessSpend: p.excessSpendPerCase,
+          savingsOpportunity: p.potentialAnnualSavings
+        }));
+      } else {
+        data = [...SEED_SURGEON_IMPLANT_VARIANCES];
+      }
       if (params.cptCode) {
         data = data.filter(v => v.cptCode === params.cptCode);
       }
@@ -176,10 +349,24 @@ export const REGISTERED_TOOL_DEFINITIONS = {
       },
       additionalProperties: false
     },
-    handler: (params = {}) => {
-      let data = [...SEED_PAYER_INTELLIGENCE_METRICS];
+    handler: (params = {}, sessionContext = {}) => {
+      const live = extractLiveContext(sessionContext);
+      let data;
+      if (live) {
+        data = buildLivePayerMetrics(live.surgeries, live.payers, live.payerContracts).map(p => ({
+          payerCode: p.payerCode,
+          payerName: p.payerName,
+          payerCategory: String(p.payerCategory || 'COMMERCIAL').toUpperCase(),
+          totalBilledCharges: p.totalBilledAmount,
+          netCollections: p.totalNetCollections,
+          yieldRealizationPct: p.realizationRatePct,
+          avgDaysToPay: p.avgDaysToPay
+        }));
+      } else {
+        data = [...SEED_PAYER_INTELLIGENCE_METRICS];
+      }
       if (params.category) {
-        data = data.filter(p => p.payerCategory === params.category);
+        data = data.filter(p => String(p.payerCategory || '').toUpperCase() === params.category.toUpperCase());
       }
       return data;
     }
@@ -201,10 +388,28 @@ export const REGISTERED_TOOL_DEFINITIONS = {
       },
       additionalProperties: false
     },
-    handler: (params = {}) => {
-      let data = [...SEED_PAYER_CONTRACT_PERFORMANCE];
+    handler: (params = {}, sessionContext = {}) => {
+      const live = extractLiveContext(sessionContext);
+      let data;
+      if (live) {
+        data = buildLivePayerContractPerformance(
+          live.surgeries,
+          live.payers,
+          live.payerContracts,
+          live.cptCodes
+        ).map(c => ({
+          contractId: c.id,
+          payerName: c.payerName,
+          effectiveRatePct: c.contractComplianceYieldPct,
+          totalUnderpaymentLeakage: c.contractLeakageVariance,
+          daysUntilRenewal: c.daysUntilNoticeCutoff,
+          renegotiationStatus: c.renegotiationStatus
+        }));
+      } else {
+        data = [...SEED_PAYER_CONTRACT_PERFORMANCE];
+      }
       if (typeof params.minLeakage === 'number') {
-        data = data.filter(c => (c.totalUnderpaymentLeakage || 0) >= params.minLeakage);
+        data = data.filter(c => (c.totalUnderpaymentLeakage ?? c.contractLeakageVariance ?? 0) >= params.minLeakage);
       }
       return data;
     }
@@ -226,8 +431,26 @@ export const REGISTERED_TOOL_DEFINITIONS = {
       },
       additionalProperties: false
     },
-    handler: (params = {}) => {
-      let data = [...SEED_CPT_INTELLIGENCE_DATA];
+    handler: (params = {}, sessionContext = {}) => {
+      const live = extractLiveContext(sessionContext);
+      let data;
+      if (live) {
+        data = buildLiveCptIntelligence(
+          live.surgeries,
+          live.cptCodes,
+          live.surgeons,
+          live.payers
+        ).map(c => ({
+          cptCode: c.cptCode,
+          description: c.procedureName,
+          specialty: c.specialty,
+          annualCaseVolume: c.annualCaseVolume,
+          avgOrDurationMin: c.avgActualOrMinutes,
+          medicareParityPct: c.medicareParityPct
+        }));
+      } else {
+        data = [...SEED_CPT_INTELLIGENCE_DATA];
+      }
       if (params.specialty) {
         data = data.filter(c => c.specialty?.toLowerCase().includes(params.specialty.toLowerCase()));
       }
@@ -251,8 +474,22 @@ export const REGISTERED_TOOL_DEFINITIONS = {
       },
       additionalProperties: false
     },
-    handler: (params = {}) => {
-      let data = [...SEED_CPT_ECONOMICS];
+    handler: (params = {}, sessionContext = {}) => {
+      const live = extractLiveContext(sessionContext);
+      let data;
+      if (live) {
+        data = buildLiveCptEconomics(live.surgeries, live.cptCodes).map(e => ({
+          cptCode: e.cptCode,
+          procedureName: e.procedureName,
+          netReimbursement: e.avgNetCollections,
+          directVariableCost: e.totalDirectCostPerCase,
+          contributionMargin: e.contributionMarginPerCase,
+          marginPerOrHour: e.marginPerOrHour,
+          economicQuadrant: e.economicQuadrant
+        }));
+      } else {
+        data = [...SEED_CPT_ECONOMICS];
+      }
       if (params.economicQuadrant) {
         data = data.filter(e => e.economicQuadrant === params.economicQuadrant);
       }
@@ -276,8 +513,21 @@ export const REGISTERED_TOOL_DEFINITIONS = {
       },
       additionalProperties: false
     },
-    handler: (params = {}) => {
-      let data = [...SEED_CPT_DENIAL_PAYMENT];
+    handler: (params = {}, sessionContext = {}) => {
+      const live = extractLiveContext(sessionContext);
+      let data;
+      if (live) {
+        data = buildLiveCptDenialPayment(live.surgeries, live.cptCodes, live.payers).map(d => ({
+          cptCode: d.cptCode,
+          procedureName: d.procedureName,
+          cleanClaimRate: d.cleanClaimRate,
+          firstPassDenialRate: d.firstPassDenialRate,
+          topDenialCarc: d.primaryCarcDescription || d.primaryCarcCode || 'N/A (No 835 Feed)',
+          avgDaysToPay: d.avgDaysToPay
+        }));
+      } else {
+        data = [...SEED_CPT_DENIAL_PAYMENT];
+      }
       if (typeof params.maxCleanRate === 'number') {
         data = data.filter(d => (d.cleanClaimRate || 0) <= params.maxCleanRate);
       }
@@ -301,8 +551,30 @@ export const REGISTERED_TOOL_DEFINITIONS = {
       },
       additionalProperties: false
     },
-    handler: (params = {}) => {
-      let data = [...SEED_VENDOR_COST_COMPARISONS];
+    handler: (params = {}, sessionContext = {}) => {
+      const live = extractLiveContext(sessionContext);
+      let data;
+      if (live) {
+        const vendorResult = buildLiveVendorCostComparison(
+          live.surgeries,
+          live.caseImplantUsage,
+          live.facilityImplantPricing,
+          live.surgeons,
+          live.cptCodes
+        );
+        data = (vendorResult.comparisons || []).map(v => ({
+          id: `vnd-${v.cptCode}-${v.vendorCode}`,
+          constructCategory: v.constructCategory,
+          cptCode: v.cptCode,
+          vendorName: v.vendorName,
+          modelName: v.procedureName,
+          unitPrice: v.avgConstructCost,
+          priceSpreadPct: v.costVariancePct,
+          valueGrade: v.valueGrade
+        }));
+      } else {
+        data = [...SEED_VENDOR_COST_COMPARISONS];
+      }
       if (params.constructCategory) {
         data = data.filter(v => v.constructCategory === params.constructCategory);
       }
@@ -324,15 +596,49 @@ export const REGISTERED_TOOL_DEFINITIONS = {
       properties: {},
       additionalProperties: false
     },
-    handler: () => {
-      const econ = calculateFacilityEconomicsKpis(SEED_CPT_ECONOMICS);
-      const denial = calculateFacilityDenialPaymentKpis(SEED_CPT_DENIAL_PAYMENT);
-      const vendor = calculateFacilityVendorKpis(SEED_VENDOR_COST_COMPARISONS);
+    handler: (_params = {}, sessionContext = {}) => {
+      const live = extractLiveContext(sessionContext);
+      const cptEconData = live
+        ? buildLiveCptEconomics(live.surgeries, live.cptCodes)
+        : SEED_CPT_ECONOMICS;
+      const denialData = live
+        ? buildLiveCptDenialPayment(live.surgeries, live.cptCodes, live.payers)
+        : SEED_CPT_DENIAL_PAYMENT;
+      const vendorData = live
+        ? (buildLiveVendorCostComparison(
+            live.surgeries,
+            live.caseImplantUsage,
+            live.facilityImplantPricing,
+            live.surgeons,
+            live.cptCodes
+          ).comparisons || [])
+        : SEED_VENDOR_COST_COMPARISONS;
+
+      const econ = calculateFacilityEconomicsKpis(cptEconData);
+      const denial = calculateFacilityDenialPaymentKpis(denialData);
+      const vendor = calculateFacilityVendorKpis(vendorData);
+
+      let totalNetRevenue = econ.totalNetCollections || 0;
+      let totalContributionMargin = econ.totalContributionMargin || 0;
+      let avgMarginPerOrHour = econ.avgMarginPerOrHour || 0;
+      if (live) {
+        const ledger = buildLiveCaseLedgerAndMargins(
+          live.surgeries,
+          live.facilitySettings,
+          live.activeFacility,
+          live.cptCodes
+        );
+        if (ledger.summary.totalCases > 0) {
+          totalNetRevenue = ledger.summary.totalNetRevenue;
+          totalContributionMargin = ledger.summary.totalContributionMargin;
+          avgMarginPerOrHour = ledger.summary.avgCmPerOrHour;
+        }
+      }
 
       return [{
-        totalNetRevenue: econ.totalNetCollections || 0,
-        totalContributionMargin: econ.totalContributionMargin || 0,
-        avgMarginPerOrHour: econ.avgMarginPerOrHour || 0,
+        totalNetRevenue,
+        totalContributionMargin,
+        avgMarginPerOrHour,
         cleanClaimRate: denial.cleanClaimRate || 0,
         firstPassDenialRate: denial.firstPassDenialRate || 0,
         totalImplantSpend: vendor.totalImplantSpend || 0,
@@ -357,16 +663,50 @@ export const REGISTERED_TOOL_DEFINITIONS = {
       },
       additionalProperties: false
     },
-    handler: (params = {}) => {
-      const mockBlocks = [
-        { blockId: 'blk-01', roomName: 'OR 1 - Orthopedic Suite', dayOfWeek: 'Monday', allocatedHours: 6.0, blockOwner: 'Dr. Marcus Vance', targetUtilizationPct: 85.0 },
-        { blockId: 'blk-02', roomName: 'OR 2 - Spine & Neuro', dayOfWeek: 'Tuesday', allocatedHours: 7.5, blockOwner: 'Dr. Aaron Jacobs', targetUtilizationPct: 80.0 },
-        { blockId: 'blk-03', roomName: 'OR 3 - Sports Med', dayOfWeek: 'Wednesday', allocatedHours: 5.0, blockOwner: 'Dr. Elena Rostova', targetUtilizationPct: 90.0 }
-      ];
-      if (params.roomName) {
-        return mockBlocks.filter(b => b.roomName.toLowerCase().includes(params.roomName.toLowerCase()));
+    handler: (params = {}, sessionContext = {}) => {
+      const live = extractLiveContext(sessionContext);
+      let rows;
+      if (live) {
+        const orUtil = buildLiveOrAndBlockUtilization({
+          surgeries: live.surgeries,
+          operatingRooms: live.operatingRooms,
+          orBlockSchedule: live.orBlockSchedule,
+          blockDefinitions: live.blockDefinitions,
+          roomStaffingWindows: live.roomStaffingWindows,
+          surgeonsList: live.surgeons
+        });
+        if (orUtil.surgeonLedgers.length > 0) {
+          rows = orUtil.surgeonLedgers.map(l => ({
+            blockId: l.id,
+            roomName: l.room_number || 'All ORs',
+            dayOfWeek: l.allocation_mode === 'BLOCK_HOLDER'
+              ? `${l.period_start || 'Active'} (${l.adjusted_utilization_pct}% util)`
+              : 'Open Pool',
+            allocatedHours: Number(((l.allocated_minutes || 0) / 60).toFixed(1)),
+            blockOwner: l.surgeon_name || l.owner_name,
+            targetUtilizationPct: l.adjusted_utilization_pct
+          }));
+        } else {
+          rows = (orUtil.activeRoomSnapshots.length > 0 ? orUtil.activeRoomSnapshots : orUtil.roomSnapshots).map(r => ({
+            blockId: r.id,
+            roomName: r.room_name || r.room_number,
+            dayOfWeek: `${r.active_operating_days || 0} active days`,
+            allocatedHours: Number(((r.staffed_minutes || 0) / 60).toFixed(1)),
+            blockOwner: 'Facility Staffed Pool',
+            targetUtilizationPct: r.raw_utilization_pct
+          }));
+        }
+      } else {
+        rows = [
+          { blockId: 'blk-01', roomName: 'OR 1 - Orthopedic Suite', dayOfWeek: 'Monday', allocatedHours: 6.0, blockOwner: 'Dr. Marcus Vance', targetUtilizationPct: 85.0 },
+          { blockId: 'blk-02', roomName: 'OR 2 - Spine & Neuro', dayOfWeek: 'Tuesday', allocatedHours: 7.5, blockOwner: 'Dr. Aaron Jacobs', targetUtilizationPct: 80.0 },
+          { blockId: 'blk-03', roomName: 'OR 3 - Sports Med', dayOfWeek: 'Wednesday', allocatedHours: 5.0, blockOwner: 'Dr. Elena Rostova', targetUtilizationPct: 90.0 }
+        ];
       }
-      return mockBlocks;
+      if (params.roomName) {
+        return rows.filter(b => b.roomName?.toLowerCase().includes(params.roomName.toLowerCase()));
+      }
+      return rows;
     }
   },
 
@@ -386,15 +726,61 @@ export const REGISTERED_TOOL_DEFINITIONS = {
       },
       additionalProperties: false
     },
-    handler: (params = {}) => {
-      const mockEdits = [
-        { claimId: 'CLM-9081', cptCode: '27447', primaryPayer: 'Blue Cross Blue Shield', editSeverity: 'FATAL_REJECTION', editDescription: 'Prior Authorization Number missing in Loop 2300 REF*G1', suggestedRemediation: 'Attach pre-auth document from payer portal before transmission' },
-        { claimId: 'CLM-9082', cptCode: '29827', primaryPayer: 'UnitedHealthcare', editSeverity: 'WARNING', editDescription: 'Modifier 59 required for unbundled debridement code', suggestedRemediation: 'Verify operative report supports distinct procedural service' }
-      ];
-      if (params.editSeverity) {
-        return mockEdits.filter(e => e.editSeverity === params.editSeverity);
+    handler: (params = {}, sessionContext = {}) => {
+      const live = extractLiveContext(sessionContext);
+      let edits;
+      if (live) {
+        const rcm = buildLiveRcmAndLeakage(
+          live.surgeries,
+          live.patients,
+          live.cptCodes,
+          live.payerContracts,
+          live.staffList
+        );
+        edits = [];
+        rcm.claims.forEach(c => {
+          const hasIssues = Array.isArray(c.scrubIssues) && c.scrubIssues.length > 0;
+          const isDeniedOrHold = c.claim_status === 'DENIED' || c.claim_status === 'ON_HOLD';
+          if (!hasIssues && !isDeniedOrHold) return;
+          const isFatal = c.claim_status === 'DENIED' ||
+            (c.scrubIssues || []).some(i => i.includes('Missing CPT') || i.includes('Zero Reimbursement'));
+          const editDescription = hasIssues
+            ? c.scrubIssues.join('; ')
+            : (c.carc_codes?.length > 0 ? `Denied CARC: ${c.carc_codes.join(', ')}` : `Claim status: ${c.claim_status}`);
+          const suggestedRemediation = (c.scrubIssues || []).includes('Missing CPT Code')
+            ? 'Assign verified CPT code from operative report before 837 generation'
+            : (c.scrubIssues || []).includes('Missing Primary Payer')
+              ? 'Link primary payer coverage plan to patient case record'
+              : 'Verify expected reimbursement and authorization before claim transmission';
+          edits.push({
+            claimId: c.claim_number,
+            cptCode: c.primary_cpt,
+            primaryPayer: c.payer_name,
+            editSeverity: isFatal ? 'FATAL_REJECTION' : 'WARNING',
+            editDescription,
+            suggestedRemediation
+          });
+        });
+        rcm.missingCharges.forEach(mc => {
+          edits.push({
+            claimId: mc.case_number,
+            cptCode: mc.primary_cpt,
+            primaryPayer: 'Facility Charge Capture',
+            editSeverity: 'WARNING',
+            editDescription: mc.missing_component,
+            suggestedRemediation: 'Reconcile preference card and supply/implant charges prior to billing'
+          });
+        });
+      } else {
+        edits = [
+          { claimId: 'CLM-9081', cptCode: '27447', primaryPayer: 'Blue Cross Blue Shield', editSeverity: 'FATAL_REJECTION', editDescription: 'Prior Authorization Number missing in Loop 2300 REF*G1', suggestedRemediation: 'Attach pre-auth document from payer portal before transmission' },
+          { claimId: 'CLM-9082', cptCode: '29827', primaryPayer: 'UnitedHealthcare', editSeverity: 'WARNING', editDescription: 'Modifier 59 required for unbundled debridement code', suggestedRemediation: 'Verify operative report supports distinct procedural service' }
+        ];
       }
-      return mockEdits;
+      if (params.editSeverity) {
+        return edits.filter(e => e.editSeverity === params.editSeverity);
+      }
+      return edits;
     }
   }
 };
@@ -704,6 +1090,21 @@ export function shapeToolResult(toolId = '', rawResult = []) {
   };
 }
 
+// In-session gateway execution telemetry log
+const GATEWAY_EXECUTION_HISTORY = [];
+const MAX_EXECUTION_HISTORY = 500;
+
+function recordGatewayExecution(entry) {
+  GATEWAY_EXECUTION_HISTORY.unshift(entry);
+  if (GATEWAY_EXECUTION_HISTORY.length > MAX_EXECUTION_HISTORY) {
+    GATEWAY_EXECUTION_HISTORY.length = MAX_EXECUTION_HISTORY;
+  }
+}
+
+export function getGatewayExecutionHistory() {
+  return [...GATEWAY_EXECUTION_HISTORY];
+}
+
 // 9. Master Gateway Dispatcher
 export function dispatchToolCall(toolId = '', params = {}, sessionContext = {}) {
   const startTime = Date.now();
@@ -711,10 +1112,27 @@ export function dispatchToolCall(toolId = '', params = {}, sessionContext = {}) 
   const userId = sessionContext.userId || 'usr_facility_admin';
   const role = sessionContext.role || 'facility_admin';
 
+  const finalize = (response) => {
+    recordGatewayExecution({
+      id: `exec-${startTime}-${GATEWAY_EXECUTION_HISTORY.length + 1}`,
+      facilityId,
+      userId,
+      userRole: role,
+      toolId,
+      parametersPayload: params && typeof params === 'object' ? params : {},
+      recordsReturned: response.recordsReturned || 0,
+      executionStatus: response.status,
+      latencyMs: response.latencyMs,
+      provenanceHash: response.provenanceHash,
+      createdAt: new Date(startTime).toISOString()
+    });
+    return response;
+  };
+
   const tool = REGISTERED_TOOL_DEFINITIONS[toolId];
   if (!tool) {
     const latencyMs = Date.now() - startTime;
-    return {
+    return finalize({
       toolId,
       status: EXECUTION_STATUSES.VALIDATION_ERROR,
       data: null,
@@ -723,14 +1141,14 @@ export function dispatchToolCall(toolId = '', params = {}, sessionContext = {}) 
       provenanceHash: generateGatewayProvenanceHash(facilityId, userId, toolId, 'UNKNOWN', EXECUTION_STATUSES.VALIDATION_ERROR, startTime),
       circuitState: CIRCUIT_STATES.CLOSED,
       errorMessage: `Tool contract "${toolId}" is not registered in AI Tool Gateway`
-    };
+    });
   }
 
   // 1. Parameter Validation
   const validation = validateToolParameters(toolId, params);
   if (!validation.isValid) {
     const latencyMs = Date.now() - startTime;
-    return {
+    return finalize({
       toolId,
       status: EXECUTION_STATUSES.VALIDATION_ERROR,
       data: null,
@@ -739,14 +1157,14 @@ export function dispatchToolCall(toolId = '', params = {}, sessionContext = {}) 
       provenanceHash: generateGatewayProvenanceHash(facilityId, userId, toolId, 'INVALID_PARAMS', EXECUTION_STATUSES.VALIDATION_ERROR, startTime),
       circuitState: CIRCUIT_STATES.CLOSED,
       errorMessage: `Validation Error: ${validation.errors.join('; ')}`
-    };
+    });
   }
 
   // 2. Authorization Check
   const auth = checkToolAuthorization(toolId, sessionContext);
   if (!auth.authorized) {
     const latencyMs = Date.now() - startTime;
-    return {
+    return finalize({
       toolId,
       status: EXECUTION_STATUSES.PERMISSION_DENIED,
       data: null,
@@ -755,14 +1173,14 @@ export function dispatchToolCall(toolId = '', params = {}, sessionContext = {}) 
       provenanceHash: generateGatewayProvenanceHash(facilityId, userId, toolId, 'DENIED', EXECUTION_STATUSES.PERMISSION_DENIED, startTime),
       circuitState: CIRCUIT_STATES.CLOSED,
       errorMessage: auth.reason
-    };
+    });
   }
 
   // 3. Rate Limit Check
   const rateLimit = checkRateLimit(facilityId, toolId, tool.rateLimitRpm);
   if (!rateLimit.isAllowed) {
     const latencyMs = Date.now() - startTime;
-    return {
+    return finalize({
       toolId,
       status: EXECUTION_STATUSES.RATE_LIMITED,
       data: null,
@@ -771,14 +1189,14 @@ export function dispatchToolCall(toolId = '', params = {}, sessionContext = {}) 
       provenanceHash: generateGatewayProvenanceHash(facilityId, userId, toolId, 'RATE_LIMITED', EXECUTION_STATUSES.RATE_LIMITED, startTime),
       circuitState: CIRCUIT_STATES.CLOSED,
       errorMessage: `Rate limit of ${tool.rateLimitRpm} RPM exceeded for facility. Retry in ${rateLimit.resetInSeconds}s.`
-    };
+    });
   }
 
   // 4. Circuit Breaker Check
   const breaker = getCircuitBreakerState(toolId, facilityId);
   if (breaker.state === CIRCUIT_STATES.OPEN) {
     const latencyMs = Date.now() - startTime;
-    return {
+    return finalize({
       toolId,
       status: EXECUTION_STATUSES.CIRCUIT_OPEN,
       data: null,
@@ -787,12 +1205,12 @@ export function dispatchToolCall(toolId = '', params = {}, sessionContext = {}) 
       provenanceHash: generateGatewayProvenanceHash(facilityId, userId, toolId, 'CIRCUIT_OPEN', EXECUTION_STATUSES.CIRCUIT_OPEN, startTime),
       circuitState: CIRCUIT_STATES.OPEN,
       errorMessage: `Circuit breaker is OPEN for tool "${toolId}" due to consecutive backend failures. Cool-down active.`
-    };
+    });
   }
 
   // 5. Execution & Result Shaping
   try {
-    const rawResult = tool.handler(validation.sanitizedParams);
+    const rawResult = tool.handler(validation.sanitizedParams, sessionContext);
     recordToolSuccess(toolId, facilityId);
 
     const shaped = shapeToolResult(toolId, rawResult);
@@ -800,7 +1218,7 @@ export function dispatchToolCall(toolId = '', params = {}, sessionContext = {}) 
     const parametersHash = JSON.stringify(validation.sanitizedParams);
     const provenanceHash = generateGatewayProvenanceHash(facilityId, userId, toolId, parametersHash, EXECUTION_STATUSES.SUCCESS, startTime);
 
-    return {
+    return finalize({
       toolId,
       status: EXECUTION_STATUSES.SUCCESS,
       data: shaped.records,
@@ -810,14 +1228,14 @@ export function dispatchToolCall(toolId = '', params = {}, sessionContext = {}) 
       provenanceHash,
       circuitState: breaker.state,
       errorMessage: null
-    };
+    });
   } catch (err) {
     recordToolFailure(toolId, facilityId);
     const latencyMs = Date.now() - startTime;
     const parametersHash = JSON.stringify(validation.sanitizedParams);
     const provenanceHash = generateGatewayProvenanceHash(facilityId, userId, toolId, parametersHash, EXECUTION_STATUSES.FAILED, startTime);
 
-    return {
+    return finalize({
       toolId,
       status: EXECUTION_STATUSES.FAILED,
       data: null,
@@ -826,7 +1244,7 @@ export function dispatchToolCall(toolId = '', params = {}, sessionContext = {}) 
       provenanceHash,
       circuitState: getCircuitBreakerState(toolId, facilityId).state,
       errorMessage: err.message || 'Tool execution encountered internal error'
-    };
+    });
   }
 }
 
@@ -899,14 +1317,28 @@ export const SEED_TOOL_EXECUTIONS = [
   }
 ];
 
-export function calculateGatewayTelemetry(executions = SEED_TOOL_EXECUTIONS) {
+export function calculateGatewayTelemetry(auditLogsOverride = null) {
   const registeredCount = Object.keys(REGISTERED_TOOL_DEFINITIONS).length;
-  const totalCalls = executions.length || 3412;
-  const successfulCalls = executions.filter(e => e.executionStatus === 'SUCCESS').length;
-  const successRatePct = totalCalls > 0 ? Number(((successfulCalls / totalCalls) * 100).toFixed(1)) : 99.4;
+  const logs = Array.isArray(auditLogsOverride)
+    ? auditLogsOverride
+    : GATEWAY_EXECUTION_HISTORY;
 
-  const totalLatency = executions.reduce((sum, e) => sum + (e.latencyMs || 0), 0);
-  const avgLatencyMs = executions.length > 0 ? Number((totalLatency / executions.length).toFixed(1)) : 11.8;
+  const totalCalls = logs.length;
+  const getStatus = (e) => String(e?.executionStatus || e?.status || '').toUpperCase();
+  const successfulCalls = logs.filter(e => getStatus(e) === EXECUTION_STATUSES.SUCCESS).length;
+  const blockedCalls = logs.filter(e =>
+    [EXECUTION_STATUSES.PERMISSION_DENIED, EXECUTION_STATUSES.RATE_LIMITED, EXECUTION_STATUSES.CIRCUIT_OPEN].includes(getStatus(e))
+  ).length;
+  const errorCalls = logs.filter(e =>
+    [EXECUTION_STATUSES.VALIDATION_ERROR, EXECUTION_STATUSES.FAILED].includes(getStatus(e))
+  ).length;
+
+  const successRatePct = totalCalls > 0 ? Number(((successfulCalls / totalCalls) * 100).toFixed(1)) : 0;
+  const blockRatePct = totalCalls > 0 ? Number(((blockedCalls / totalCalls) * 100).toFixed(1)) : 0;
+  const errorRatePct = totalCalls > 0 ? Number(((errorCalls / totalCalls) * 100).toFixed(1)) : 0;
+
+  const totalLatency = logs.reduce((sum, e) => sum + (Number(e?.latencyMs) || 0), 0);
+  const avgLatencyMs = totalCalls > 0 ? Number((totalLatency / totalCalls).toFixed(1)) : 0;
 
   let openBreakersCount = 0;
   for (const breaker of CIRCUIT_BREAKER_STORE.values()) {
@@ -915,9 +1347,14 @@ export function calculateGatewayTelemetry(executions = SEED_TOOL_EXECUTIONS) {
 
   return {
     totalRegisteredTools: registeredCount,
-    totalInvocations24h: 3412,
-    gatewaySuccessRatePct: 99.4,
-    avgGatewayLatencyMs: avgLatencyMs || 11.8,
+    totalInvocations24h: totalCalls,
+    gatewaySuccessRatePct: successRatePct,
+    gatewayBlockRatePct: blockRatePct,
+    gatewayErrorRatePct: errorRatePct,
+    successfulInvocationsCount: successfulCalls,
+    blockedInvocationsCount: blockedCalls,
+    errorInvocationsCount: errorCalls,
+    avgGatewayLatencyMs: avgLatencyMs,
     openCircuitBreakersCount: openBreakersCount,
     circuitBreakerHealthStatus: openBreakersCount === 0 ? 'OPERATIONAL' : 'DEGRADED',
     activeRateLimitRpmFloor: 60

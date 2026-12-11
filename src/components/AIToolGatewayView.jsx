@@ -2,11 +2,9 @@ import React, { useState, useMemo } from 'react';
 import {
   Cpu,
   ShieldCheck,
-  ShieldAlert,
   Activity,
   CheckCircle2,
   AlertTriangle,
-  AlertCircle,
   Search,
   Filter,
   RefreshCw,
@@ -16,14 +14,9 @@ import {
   Unlock,
   Hash,
   Clock,
-  Sliders,
-  ChevronRight,
   X,
   Layers,
-  Zap,
-  DollarSign,
-  Scale,
-  Award
+  Zap
 } from 'lucide-react';
 import {
   TOOL_DOMAINS,
@@ -37,10 +30,72 @@ import {
   resetCircuitBreaker,
   recordToolFailure
 } from '../services/aiToolGatewayService';
+import { db } from '../lib/supabase.js';
+import { rbacService } from '../lib/rbacService.js';
 import './AIToolGatewayView.css';
 
-export default function AIToolGatewayView({ auditLogs = null, activeFacility = null }) {
+export default function AIToolGatewayView({
+  auditLogs = null,
+  surgeries = null,
+  surgeonsList = [],
+  patients = [],
+  cptCodes = [],
+  payers = [],
+  payerContracts = [],
+  operatingRooms = [],
+  orBlockSchedule = [],
+  orBlockDefinitions = [],
+  roomStaffingWindows = [],
+  staffList = [],
+  caseImplantUsage = [],
+  facilityImplantPricing = [],
+  activeFacility = null,
+  authUser = null
+}) {
   const isLiveMode = Array.isArray(auditLogs);
+  const hasLiveSurgeries = Array.isArray(surgeries);
+  const activeSession = authUser || db.getSession();
+  const activeFacilityId = activeFacility?.id || 'facility_default';
+  const activeUserId = activeSession?.id || activeSession?.email || 'facility_user';
+  const activeUserRole = rbacService.normalizeRole(activeSession?.role) || 'facility_admin';
+
+  const liveContext = useMemo(() => (
+    hasLiveSurgeries
+      ? {
+          surgeries,
+          surgeons: surgeonsList,
+          patients,
+          cptCodes,
+          payers,
+          payerContracts,
+          operatingRooms,
+          orBlockSchedule,
+          orBlockDefinitions,
+          roomStaffingWindows,
+          staffList,
+          caseImplantUsage,
+          facilityImplantPricing,
+          activeFacility
+        }
+      : null
+  ), [
+    hasLiveSurgeries,
+    surgeries,
+    surgeonsList,
+    patients,
+    cptCodes,
+    payers,
+    payerContracts,
+    operatingRooms,
+    orBlockSchedule,
+    orBlockDefinitions,
+    roomStaffingWindows,
+    staffList,
+    caseImplantUsage,
+    facilityImplantPricing,
+    activeFacility
+  ]);
+
   const [activeTab, setActiveTab] = useState('registry'); // 'registry', 'executions', 'resilience'
   const [searchQuery, setSearchQuery] = useState('');
   const [domainFilter, setDomainFilter] = useState('ALL');
@@ -50,23 +105,26 @@ export default function AIToolGatewayView({ auditLogs = null, activeFacility = n
   const [testParamsJson, setTestParamsJson] = useState('{\n  "economicQuadrant": "PRIME_YIELD_ANCHOR"\n}');
   const [testResult, setTestResult] = useState(null);
   const [isDispatching, setIsDispatching] = useState(false);
-  const [executions, setExecutions] = useState(() => (
-    isLiveMode
-      ? auditLogs.map((l, idx) => ({
-          id: l.id || `audit-${idx}`,
-          facilityId: activeFacility?.id || l.facility_id || 'live-facility',
-          userId: l.actor || l.user_id || 'facility_user',
-          userRole: l.role || 'facility_admin',
-          toolId: l.action || l.event_type || 'audit_event',
-          parametersPayload: l.details || {},
-          recordsReturned: 1,
-          executionStatus: EXECUTION_STATUSES.SUCCESS,
-          latencyMs: 12,
-          provenanceHash: l.hash || `sha256-live-${l.id || idx}`,
-          createdAt: l.created_at || new Date().toISOString()
-        }))
-      : SEED_TOOL_EXECUTIONS
-  ));
+  const [localExecutions, setLocalExecutions] = useState([]);
+  const executions = useMemo(() => {
+    if (isLiveMode) {
+      const mappedLogs = auditLogs.map((l, idx) => ({
+        id: l.id || `audit-${idx}`,
+        facilityId: activeFacilityId,
+        userId: l.actor || l.user_id || activeUserId,
+        userRole: l.role || activeUserRole,
+        toolId: l.action || l.event_type || 'audit_event',
+        parametersPayload: l.details || {},
+        recordsReturned: 1,
+        executionStatus: EXECUTION_STATUSES.SUCCESS,
+        latencyMs: 12,
+        provenanceHash: l.hash || `sha256-live-${l.id || idx}`,
+        createdAt: l.created_at || new Date().toISOString()
+      }));
+      return [...localExecutions, ...mappedLogs];
+    }
+    return [...localExecutions, ...SEED_TOOL_EXECUTIONS];
+  }, [isLiveMode, auditLogs, localExecutions, activeFacilityId, activeUserId, activeUserRole]);
   const [breakerTick, setBreakerTick] = useState(0); // Trigger re-render of breaker states
   const [toastMessage, setToastMessage] = useState(null);
 
@@ -135,9 +193,10 @@ export default function AIToolGatewayView({ auditLogs = null, activeFacility = n
 
     setTimeout(() => {
       const response = dispatchToolCall(testToolId, parsedParams, {
-        facilityId: '00000000-0000-0000-0000-000000000001',
-        userId: 'usr_gateway_tester',
-        role: 'facility_admin'
+        facilityId: activeFacilityId,
+        userId: activeUserId,
+        role: activeUserRole,
+        ...(liveContext ? { liveContext } : {})
       });
       setTestResult(response);
       setIsDispatching(false);
@@ -145,9 +204,9 @@ export default function AIToolGatewayView({ auditLogs = null, activeFacility = n
       // Append to local live ledger
       const newExec = {
         id: `exec-${Date.now().toString().slice(-4)}`,
-        facilityId: '00000000-0000-0000-0000-000000000001',
-        userId: 'usr_gateway_tester',
-        userRole: 'facility_admin',
+        facilityId: activeFacilityId,
+        userId: activeUserId,
+        userRole: activeUserRole,
         toolId: response.toolId,
         parametersPayload: parsedParams,
         recordsReturned: response.recordsReturned || 0,
@@ -156,20 +215,20 @@ export default function AIToolGatewayView({ auditLogs = null, activeFacility = n
         provenanceHash: response.provenanceHash,
         createdAt: new Date().toISOString()
       };
-      setExecutions(prev => [newExec, ...prev]);
+      setLocalExecutions(prev => [newExec, ...prev]);
       showToast(`Executed ${response.toolId} (${response.status}) in ${response.latencyMs}ms`);
     }, 180);
   };
 
   const handleSimulateFailure = (toolId) => {
-    recordToolFailure(toolId, '00000000-0000-0000-0000-000000000001');
+    recordToolFailure(toolId, activeFacilityId);
     setBreakerTick(t => t + 1);
-    const breaker = getCircuitBreakerState(toolId, '00000000-0000-0000-0000-000000000001');
+    const breaker = getCircuitBreakerState(toolId, activeFacilityId);
     showToast(`Recorded fault on ${toolId}. Breaker status: ${breaker.state} (Failures: ${breaker.consecutiveFailures})`);
   };
 
   const handleResetBreaker = (toolId) => {
-    resetCircuitBreaker(toolId, '00000000-0000-0000-0000-000000000001');
+    resetCircuitBreaker(toolId, activeFacilityId);
     setBreakerTick(t => t + 1);
     showToast(`Circuit breaker reset to CLOSED for ${toolId}`);
   };
@@ -572,7 +631,7 @@ export default function AIToolGatewayView({ auditLogs = null, activeFacility = n
       {activeTab === 'resilience' && (
         <div className="aitg-breakers-grid">
           {toolsList.map(tool => {
-            const breaker = getCircuitBreakerState(tool.id, '00000000-0000-0000-0000-000000000001');
+            const breaker = getCircuitBreakerState(tool.id, activeFacilityId);
             const isClosed = breaker.state === CIRCUIT_STATES.CLOSED;
             return (
               <div key={tool.id} className={`breaker-card ${isClosed ? 'normal' : 'tripped'}`}>

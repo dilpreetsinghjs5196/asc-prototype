@@ -2,6 +2,16 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Sparkles, X, Send, Mic, MicOff, Lock, Volume2, VolumeX, MessageSquare, Radio, Play, Square } from 'lucide-react';
 import { db } from '../lib/supabase';
 import { sendMessageToGemini } from '../lib/gemini';
+import { deidentifyTextForAI } from '../utils/phiMasking.js';
+import {
+  buildLiveManagementPnlAndCash,
+  buildLivePayerMetrics,
+  buildLiveCptIntelligence,
+  buildLiveOrAndBlockUtilization,
+  getCaseCptCodes,
+  resolveSurgeonName,
+  resolveCasePayerName
+} from '../services/liveCaseLogAnalyticsService.js';
 import './Chatbot.css';
 
 const SUPPORTED_LANGUAGES = [
@@ -27,8 +37,7 @@ const Chatbot = () => {
   ]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [settings, setSettings] = useState(null);
-  
+
   // Database context state
   const [surgeons, setSurgeons] = useState([]);
   const [patients, setPatients] = useState([]);
@@ -36,6 +45,10 @@ const Chatbot = () => {
   const [surgeries, setSurgeries] = useState([]);
   const [orBlockSchedule, setOrBlockSchedule] = useState([]);
   const [otExtraCosts, setOtExtraCosts] = useState([]);
+  const [payers, setPayers] = useState([]);
+  const [operatingRooms, setOperatingRooms] = useState([]);
+  const [staff, setStaff] = useState([]);
+  const [claims, setClaims] = useState([]);
 
   // Live Voice Mode state (Reliable HTTP-based Continuous Voice Loop)
   const [liveStatus, setLiveStatus] = useState('Disconnected');
@@ -51,31 +64,87 @@ const Chatbot = () => {
   const [isSoundOn, setIsSoundOn] = useState(true);
 
   const refreshDatabaseContext = useCallback(async () => {
+    const activeFacility = db.getActiveFacility?.() || null;
+    const facId = activeFacility?.id || null;
+
+    const safeGetClaims = () => {
+      if (typeof db.getClaims !== 'function') return Promise.resolve([]);
+      return Promise.resolve(db.getClaims(facId)).catch((err) => {
+        if (err?.code === '42P01' || String(err?.message || '').includes('42P01')) {
+          return [];
+        }
+        return [];
+      });
+    };
+
     try {
-      const [data, surgs, pats, cpts, surgies, orBlocks, extraCosts] = await Promise.all([
-        db.getSettings().catch(() => null),
-        db.getSurgeons().catch(() => []),
-        db.getPatients().catch(() => []),
-        db.getCPTCodes().catch(() => []),
-        db.getSurgeries().catch(() => []),
-        db.getORBlockSchedule().catch(() => []),
-        db.getOTExtraCosts().catch(() => [])
+      const [
+        data,
+        surgs,
+        pats,
+        cpts,
+        surgies,
+        orBlocks,
+        extraCosts,
+        payersList,
+        roomsList,
+        staffList,
+        claimsList
+      ] = await Promise.all([
+        db.getSettings(facId).catch(() => null),
+        db.getSurgeons(facId).catch(() => []),
+        db.getPatients(facId).catch(() => []),
+        db.getCPTCodes(facId).catch(() => []),
+        db.getSurgeries(facId).catch(() => []),
+        db.getORBlockSchedule(facId).catch(() => []),
+        db.getOTExtraCosts(facId).catch(() => []),
+        db.getPayers(facId).catch(() => []),
+        db.getOperatingRooms(facId).catch(() => []),
+        db.getStaff(facId).catch(() => []),
+        safeGetClaims()
       ]);
-      
-      const localAllowedEmail = localStorage.getItem('ai_allowed_email') || '';
-      setSettings({ ...data, ai_allowed_email: data?.ai_allowed_email || localAllowedEmail });
-      
+
       setSurgeons(surgs);
       setPatients(pats);
       setCptCodes(cpts);
       setSurgeries(surgies);
       setOrBlockSchedule(orBlocks);
       setOtExtraCosts(extraCosts);
-      
-      return { surgs, pats, cpts, surgies, orBlocks, extraCosts, settingsData: data };
+      setPayers(payersList);
+      setOperatingRooms(roomsList);
+      setStaff(staffList);
+      setClaims(claimsList);
+
+      return {
+        surgs,
+        pats,
+        cpts,
+        surgies,
+        orBlocks,
+        extraCosts,
+        payersList,
+        roomsList,
+        staffList,
+        claimsList,
+        activeFacility,
+        settingsData: data
+      };
     } catch (err) {
       console.error('Failed to load real-time data for Chatbot:', err);
-      return { surgs: [], pats: [], cpts: [], surgies: [], orBlocks: [], extraCosts: [], settingsData: null };
+      return {
+        surgs: [],
+        pats: [],
+        cpts: [],
+        surgies: [],
+        orBlocks: [],
+        extraCosts: [],
+        payersList: [],
+        roomsList: [],
+        staffList: [],
+        claimsList: [],
+        activeFacility,
+        settingsData: null
+      };
     }
   }, []);
 
@@ -253,6 +322,16 @@ const Chatbot = () => {
     const surgList = customData?.surgies || surgeries;
     const blockList = customData?.orBlocks || orBlockSchedule;
     const extraList = customData?.extraCosts || otExtraCosts;
+    const payersList = customData?.payersList || payers;
+    const roomsList = customData?.roomsList || operatingRooms;
+    const staffList = customData?.staffList || staff;
+    const claimsList = customData?.claimsList || claims;
+    const activeFacility = customData?.activeFacility || db.getActiveFacility?.() || null;
+    const settingsData = customData?.settingsData || null;
+
+    const MAX_CONTEXT_CHARS = 48000;
+    const MAX_SURGERY_ROWS = 80;
+    const fmtUsd = (val) => `$${Number(val || 0).toFixed(2)}`;
 
     const getSurgeonName = (s) => {
       if (!s) return 'Unknown';
@@ -262,17 +341,182 @@ const Chatbot = () => {
       return s.doctor_name || s.surgeon_name || `Surgeon #${s.id || 'N/A'}`;
     };
 
+    const getSurgeryCost = (s) => {
+      const componentSum =
+        Number(s.supplies_cost || 0) +
+        Number(s.implants_cost || 0) +
+        Number(s.medications_cost || 0) +
+        Number(s.tray_cost || 0) +
+        Number(s.actual_labor_cost || 0) +
+        Number(s.actual_room_cost || 0);
+      return componentSum > 0 ? componentSum : Number(s.cost || 0);
+    };
 
+    const getSurgeryReimbursement = (s) =>
+      Number(s.expected_reimbursement ?? s.reimbursement ?? s.billed_amount ?? s.revenue ?? 0);
+
+    const promptLower = String(userPrompt || '').toLowerCase();
+    const stopWords = new Set([
+      'the', 'and', 'for', 'are', 'with', 'from', 'this', 'that', 'what', 'when',
+      'where', 'which', 'who', 'how', 'can', 'you', 'show', 'tell', 'give', 'list',
+      'all', 'any', 'have', 'has', 'was', 'were', 'did', 'does', 'our', 'about'
+    ]);
+    const queryTokens = promptLower
+      .split(/[^a-z0-9-]+/)
+      .map((tok) => tok.trim())
+      .filter((tok) => tok.length >= 2 && !stopWords.has(tok));
 
     const selectedLangObj = SUPPORTED_LANGUAGES.find(l => l.code === selectedLang) || SUPPORTED_LANGUAGES[0];
     const contextParts = [];
-    
+
+    const facilityLabel = activeFacility?.name || settingsData?.hospital_name || settingsData?.facility_name || 'Active Surgery Center';
+    const facilityIdLabel = activeFacility?.id || 'Unassigned';
+
     // System Header with Strict Multilingual Guidance & Pronounceable Script Rules
-    contextParts.push(`=== ASC MANAGER REAL-TIME DATABASE CONTEXT ===\nCurrent Date & Time: ${new Date().toLocaleString()}\nYou have complete, unrestricted access to the entire ASC (Ambulatory Surgery Center) database below.\n\nCRITICAL MULTILINGUAL INSTRUCTION FOR SPEECH & TEXT:\n1. The user's interface is set to: "${selectedLangObj.name}" (${selectedLang}).\n2. Detect the exact language/dialect of the user's input (Punjabi, Hindi, Hinglish, English, etc.) and answer directly in THAT EXACT SAME LANGUAGE!\n3. SPEECH PRONUNCIATION REQUIREMENT: When replying in Punjabi or Hindi, ALWAYS provide clear conversational Romanized script (e.g. Romanized Punjabi / Pinglish like 'Hanjii, ajh diyan 5 surgeries scheduled ne...' or Hinglish / simple style) so standard voice audio synthesizers can speak your answer aloud naturally without failing on unreadable characters!\n4. Provide exact answers using only the verified ASC operational database below. Keep answers conversational, natural, and highly professional.`);
-    
+    contextParts.push(
+      `=== ASC MANAGER REAL-TIME DATABASE CONTEXT ===\n` +
+      `Active Facility: ${facilityLabel} (ID: ${facilityIdLabel})\n` +
+      `Current Date & Time: ${new Date().toLocaleString()}\n` +
+      `You have real-time access to structured facility rollups and de-identified case records below.\n\n` +
+      `CRITICAL MULTILINGUAL INSTRUCTION FOR SPEECH & TEXT:\n` +
+      `1. The user's interface is set to: "${selectedLangObj.name}" (${selectedLang}).\n` +
+      `2. Detect the exact language/dialect of the user's input (Punjabi, Hindi, Hinglish, English, etc.) and answer directly in THAT EXACT SAME LANGUAGE!\n` +
+      `3. SPEECH PRONUNCIATION REQUIREMENT: When replying in Punjabi or Hindi, ALWAYS provide clear conversational Romanized script (e.g. Romanized Punjabi / Pinglish like 'Hanjii, ajh diyan 5 surgeries scheduled ne...' or Hinglish / simple style) so standard voice audio synthesizers can speak your answer aloud naturally without failing on unreadable characters!\n` +
+      `4. Provide exact answers using only the verified ASC operational database below. Keep answers conversational, natural, and highly professional.`
+    );
+
+    // Facility Resources: Operating Rooms, Staff Role Summary, Payer Directory
+    if (roomsList && roomsList.length > 0) {
+      const roomsText = roomsList.slice(0, 30).map((room, idx) => {
+        const roomLabel = room.room_name || room.name || `OR ${room.room_number || idx + 1}`;
+        const spec = room.specialty || room.room_type || 'Multi-Specialty';
+        const status = room.is_active === false ? 'Inactive' : 'Active';
+        return `- ${roomLabel} | Specialty: ${spec} | Status: ${status}`;
+      }).join('\n');
+      contextParts.push(`--- OPERATING ROOMS (${roomsList.length} Configured) ---\n${roomsText}`);
+    }
+
+    if (staffList && staffList.length > 0) {
+      const roleCounts = new Map();
+      let activeCount = 0;
+      staffList.forEach((member) => {
+        if (member.is_active !== false && String(member.status || 'Active').toLowerCase() !== 'inactive') {
+          activeCount += 1;
+        }
+        const roleKey = member.role || member.credentials || 'Clinical Staff';
+        roleCounts.set(roleKey, (roleCounts.get(roleKey) || 0) + 1);
+      });
+      const roleBreakdown = Array.from(roleCounts.entries())
+        .map(([roleName, count]) => `${roleName}: ${count}`)
+        .join(' | ');
+      contextParts.push(
+        `--- CLINICAL STAFF SUMMARY (Total: ${staffList.length} | Active: ${activeCount}) ---\n` +
+        `Role/Credential Mix: ${roleBreakdown}`
+      );
+    }
+
+    if (payersList && payersList.length > 0) {
+      const payerDir = payersList.slice(0, 30).map((payer) => {
+        const payerName = payer.trade_name || payer.name || payer.legal_name || 'Unknown Payer';
+        const code = payer.payer_code ? ` (${payer.payer_code})` : '';
+        const cat = payer.payer_category || payer.payer_type || 'Commercial';
+        return `- ${payerName}${code} [${cat}]`;
+      }).join('\n');
+      contextParts.push(`--- PAYER MASTER DIRECTORY (${payersList.length} Active Payers) ---\n${payerDir}`);
+    }
+
+    // Structured Facility-Level Rollups (via liveCaseLogAnalyticsService)
+    if (surgList && surgList.length > 0) {
+      try {
+        let totalCostAll = 0;
+        let totalExpectedReimbAll = 0;
+        let totalInsPaidAll = 0;
+        let totalInsPendingAll = 0;
+        let totalPatBalanceAll = 0;
+        const statusCounts = new Map();
+
+        surgList.forEach((s) => {
+          const st = String(s.status || 'Scheduled').trim();
+          statusCounts.set(st, (statusCounts.get(st) || 0) + 1);
+          totalCostAll += getSurgeryCost(s);
+          totalExpectedReimbAll += getSurgeryReimbursement(s);
+          totalInsPaidAll += Number(s.insurance_paid || 0);
+          totalInsPendingAll += Number(s.insurance_pending || 0);
+          totalPatBalanceAll += Number(s.patient_balance || 0);
+        });
+
+        const statusSummary = Array.from(statusCounts.entries())
+          .map(([st, cnt]) => `${st}: ${cnt}`)
+          .join(' | ');
+
+        const pnlBundle = buildLiveManagementPnlAndCash(surgList, sList, roomsList, {}, activeFacility);
+        const orUtil = buildLiveOrAndBlockUtilization({
+          surgeries: surgList,
+          operatingRooms: roomsList,
+          orBlockSchedule: blockList,
+          surgeonsList: sList
+        });
+        const payerMetrics = buildLivePayerMetrics(surgList, payersList);
+        const cptIntel = buildLiveCptIntelligence(surgList, cList, sList, payersList);
+
+        const cap = orUtil?.facilityCapacitySummary || {};
+        const monthlyText = (pnlBundle?.pnlPeriods || []).slice(0, 12).map((period) =>
+          `${period.monthKey}: Cases=${period.casesCount} (Clean=${period.cleanCount}) | OR_Mins=${period.orMinutes} | Gross=${fmtUsd(period.grossPatientRevenue)} | NetRev=${fmtUsd(period.netPatientRevenue)} | DirectCost=${fmtUsd(period.totalDirectCosts)} | Margin=${fmtUsd(period.directClinicalMargin)} (${period.clinicalMarginPct}%)`
+        ).join('\n');
+
+        const payerRollupText = (payerMetrics || []).slice(0, 15).map((pm) =>
+          `${pm.payerName} [${pm.payerCategory}]: Cases=${pm.claimsCount} | Billed=${fmtUsd(pm.totalBilledAmount)} | NetColl=${fmtUsd(pm.totalNetCollections)} | Realization=${pm.realizationRatePct}% | Denials=${pm.firstPassDenialCount} (${pm.firstPassDenialRatePct}%) | AR_Bal=${fmtUsd(pm.totalArBalance)} | Grade=${pm.performanceGrade}`
+        ).join('\n');
+
+        const cptRollupText = (cptIntel || []).slice(0, 25).map((ci) =>
+          `CPT ${ci.cptCode} (${ci.procedureName}): Vol=${ci.annualCaseVolume} | AvgOR=${ci.avgActualOrMinutes}m | NetColl=${fmtUsd(ci.netCollections)} | DirectCost=${fmtUsd(ci.totalDirectCost)} | Margin=${fmtUsd(ci.contributionMargin)} | Margin/OR_Hr=${fmtUsd(ci.marginPerOrHour)}`
+        ).join('\n');
+
+        contextParts.push(
+          `--- FACILITY LIVE ROLLUPS (${surgList.length} Total Cases) ---\n` +
+          `Case Status Breakdown: ${statusSummary}\n` +
+          `Aggregate Financials: Total Cost=${fmtUsd(totalCostAll)} | Expected Reimbursement=${fmtUsd(totalExpectedReimbAll)} | Insurance Paid=${fmtUsd(totalInsPaidAll)} | Insurance Pending=${fmtUsd(totalInsPendingAll)} | Patient Balance=${fmtUsd(totalPatBalanceAll)}\n` +
+          `OR Capacity Summary: Active Rooms=${cap.activeRoomsCount || 0}/${cap.configuredRoomsCount || 0} | In-Room Mins=${cap.totalInRoomMinutes || 0} | Turnover Mins=${cap.totalTurnoverMinutes || 0} | Unused Staffed Mins=${cap.totalUnusedOrMinutes || 0} | Block Surgeons=${cap.blockedSurgeonsCount || 0} | Open-Pool Surgeons=${cap.openPoolSurgeonsCount || 0} | Unused Block Mins=${cap.totalUnusedBlockMinutes || 0}` +
+          (monthlyText ? `\n\nMonthly P&L & Volume Rollups (Recent ${Math.min(12, pnlBundle.pnlPeriods.length)} Months):\n${monthlyText}` : '') +
+          (payerRollupText ? `\n\nPayer Performance Rollups (Top ${Math.min(15, payerMetrics.length)}):\n${payerRollupText}` : '') +
+          (cptRollupText ? `\n\nTop CPT Economics Rollups (Top ${Math.min(25, cptIntel.length)}):\n${cptRollupText}` : '')
+        );
+      } catch (rollupErr) {
+        console.warn('Chatbot rollup generation fallback:', rollupErr);
+      }
+    }
+
+    // Claims Summary (De-Identified: strictly excludes claim.patients PHI)
+    if (claimsList && claimsList.length > 0) {
+      const claimStatusCounts = new Map();
+      let claimsBilledTotal = 0;
+      let claimsPaidTotal = 0;
+      claimsList.forEach((cl) => {
+        const st = cl.claim_status || cl.scrub_status || cl.status || 'UNKNOWN';
+        claimStatusCounts.set(st, (claimStatusCounts.get(st) || 0) + 1);
+        claimsBilledTotal += Number(cl.total_billed_amount ?? cl.billed_amount ?? 0);
+        claimsPaidTotal += Number(cl.total_paid_amount ?? cl.paid_amount ?? 0);
+      });
+      const claimBreakdown = Array.from(claimStatusCounts.entries())
+        .map(([st, cnt]) => `${st}: ${cnt}`)
+        .join(' | ');
+      const recentClaimsText = claimsList.slice(0, 15).map((cl, idx) => {
+        const payerName = cl.payers?.name || cl.payer_name || 'Payer N/A';
+        const dos = cl.surgeries?.date || cl.service_date || 'N/A';
+        const proc = cl.surgeries?.procedure_name || 'Surgical Claim';
+        const billed = fmtUsd(cl.total_billed_amount ?? cl.billed_amount ?? 0);
+        const paid = fmtUsd(cl.total_paid_amount ?? cl.paid_amount ?? 0);
+        return `[Claim #${cl.claim_number || cl.id || idx + 1}] DOS: ${dos} | Payer: ${payerName} | Proc: ${proc} | Status: ${cl.claim_status || cl.status || 'N/A'} | Scrub: ${cl.scrub_status || 'N/A'} | Billed: ${billed} | Paid: ${paid}`;
+      }).join('\n');
+      contextParts.push(
+        `--- CLAIMS & SCRUBBER SUMMARY (Total: ${claimsList.length} Claims | Billed: ${fmtUsd(claimsBilledTotal)} | Paid: ${fmtUsd(claimsPaidTotal)}) ---\n` +
+        `Status Mix: ${claimBreakdown}\n${recentClaimsText}`
+      );
+    }
+
     // Surgeons Database (Sanitized for AI Context)
     if (sList && sList.length > 0) {
-      const surgeonText = sList.map((s, idx) => {
+      const surgeonText = sList.slice(0, 60).map((s, idx) => {
         const name = getSurgeonName(s);
         const spec = s.specialty || 'General Surgery';
         const status = s.status || 'Active';
@@ -292,67 +536,120 @@ Privacy Safeguard (HIPAA § 164.514): Individual patient Protected Health Inform
       contextParts.push(`--- PATIENT REGISTRY ---\nNo patient records registered in database.`);
     }
 
-    // Surgeries / Case Log (De-Identified for AI Context)
+    // Surgeries / Case Log (De-Identified, Query-Matched & Bounded at MAX_SURGERY_ROWS)
     if (surgList && surgList.length > 0) {
-      const surgeryText = surgList.map((s, idx) => {
-        const surgeonName = getSurgeonName(s.surgeons || s);
-        const date = s.date || 'Unscheduled';
-        const time = s.time || s.start_time || 'TBD';
-        const room = s.operating_room || s.room || s.or_room || 'Assigned OR';
+      const enrichedSurgeries = surgList.map((s, idx) => {
+        const resolvedSurgeon = resolveSurgeonName(s, sList);
+        const surgeonName = resolvedSurgeon && resolvedSurgeon !== 'Unknown Surgeon'
+          ? resolvedSurgeon
+          : getSurgeonName(s.surgeons || s);
+        const payerName = resolveCasePayerName(s, payersList);
+        const date = s.date ? String(s.date).slice(0, 10) : 'Unscheduled';
+        const time = s.start_time || s.time || 'TBD';
+        const room = s.or_room || s.operating_rooms?.room_name || s.operating_room || s.room || 'Assigned OR';
+        const cpts = getCaseCptCodes(s);
+        const cptStr = cpts.length > 0
+          ? cpts.join(', ')
+          : (Array.isArray(s.cpt_codes) ? s.cpt_codes.join(', ') : (s.cpt_codes || s.cpt_code || s.cpt || 'N/A'));
         const proc = s.procedure_name || s.procedure || s.cpt_description || 'Surgical Procedure';
-        const cpt = s.cpt_code || s.cpt || 'N/A';
         const status = s.status || 'Scheduled';
-        const cost = s.cost !== undefined ? `$${s.cost}` : '$0';
-        const reimb = s.reimbursement !== undefined ? `$${s.reimbursement}` : '$0';
         const cancelReason = s.cancellation_reason ? ` (Reason: ${s.cancellation_reason})` : '';
-        return `[Case ID: ${s.id || idx + 1}] Date: ${date} at ${time} | OR: ${room} | Surgeon: ${surgeonName} | Patient: [De-Identified] | Procedure: ${proc} (CPT: ${cpt}) | Status: ${status}${cancelReason} | Est. Cost: ${cost} | Expected Reimbursement: ${reimb}`;
-      }).join('\n');
-      contextParts.push(`--- SURGICAL CASE LOG & FINANCIALS (Total: ${surgList.length} Surgeries) ---\n${surgeryText}`);
+        const totalCost = getSurgeryCost(s);
+        const expectedReimb = getSurgeryReimbursement(s);
+        const claimStatus = s.claim_status || 'N/A';
+        const paymentStatus = s.payment_status || 'N/A';
+        const insPaid = Number(s.insurance_paid || 0);
+        const insPending = s.insurance_pending !== undefined && s.insurance_pending !== null
+          ? fmtUsd(s.insurance_pending)
+          : 'N/A';
+        const patBalance = Number(s.patient_balance || 0);
+
+        const searchable = `${date} ${time} ${room} ${surgeonName} ${payerName} ${proc} ${cptStr} ${status} ${claimStatus} ${paymentStatus} ${s.cancellation_reason || ''}`.toLowerCase();
+        const matchScore = queryTokens.reduce((acc, tok) => (searchable.includes(tok) ? acc + 1 : acc), 0);
+
+        const line =
+          `[Case ID: ${s.id || idx + 1}] Date: ${date} at ${time} | OR: ${room} | Surgeon: ${surgeonName} | Payer: ${payerName} | ` +
+          `Patient: [De-Identified] | Procedure: ${proc} (CPT: ${cptStr}) | Status: ${status}${cancelReason} | ` +
+          `Total Cost: ${fmtUsd(totalCost)} | Expected Reimbursement: ${fmtUsd(expectedReimb)} | ` +
+          `Claim: ${claimStatus} | Pay: ${paymentStatus} | InsPaid: ${fmtUsd(insPaid)} | InsPending: ${insPending} | PatBal: ${fmtUsd(patBalance)}`;
+
+        return { date, matchScore, line };
+      });
+
+      enrichedSurgeries.sort((a, b) => {
+        if (b.matchScore !== a.matchScore) return b.matchScore - a.matchScore;
+        return String(b.date).localeCompare(String(a.date));
+      });
+
+      const selectedSurgeries = enrichedSurgeries.slice(0, MAX_SURGERY_ROWS);
+      const matchedCount = enrichedSurgeries.filter((item) => item.matchScore > 0).length;
+
+      contextParts.push(
+        `--- SURGICAL CASE LOG & BILLING DETAILS (Showing ${selectedSurgeries.length} of ${surgList.length} Total Surgeries; Query Matches: ${matchedCount}) ---\n` +
+        selectedSurgeries.map((item) => item.line).join('\n')
+      );
     } else {
       contextParts.push(`--- SURGICAL CASE LOG ---\nNo surgical cases logged yet.`);
     }
 
-    // OR Block Schedule
+    // OR Block Schedule (Bounded)
     if (blockList && blockList.length > 0) {
-      const blockText = blockList.map((b, idx) => {
+      const displayBlocks = blockList.slice(0, 40);
+      const blockText = displayBlocks.map((b, idx) => {
         const room = b.room_name || b.room || b.or || 'OR';
         const provider = b.provider_name || b.surgeon || getSurgeonName(b);
         const day = b.day_of_week || b.date || 'Weekly';
         const time = (b.start_time && b.end_time) ? `${b.start_time} - ${b.end_time}` : 'Full Day Block';
         return `[Block ID: ${b.id || idx + 1}] Room: ${room} | Provider: ${provider} | Schedule: ${day} (${time})`;
       }).join('\n');
-      contextParts.push(`--- OR BLOCK SCHEDULES (Total: ${blockList.length} Blocks) ---\n${blockText}`);
+      contextParts.push(`--- OR BLOCK SCHEDULES (Showing ${displayBlocks.length} of ${blockList.length} Blocks) ---\n${blockText}`);
     }
 
-    // Token-Optimized CPT Codes & Supply Context
-    const promptLower = userPrompt.toLowerCase();
-    const isBillingOrProcedureQuery = 
+    // Token-Optimized CPT Codes & Supply Context (Query-Matched & Bounded)
+    const isBillingOrProcedureQuery =
       promptLower.includes('cpt') || promptLower.includes('code') || promptLower.includes('cost') ||
       promptLower.includes('price') || promptLower.includes('reimbursement') || promptLower.includes('margin') ||
       promptLower.includes('procedure') || promptLower.includes('supply') || promptLower.includes('duration') ||
-      promptLower.includes('turnover') || promptLower.includes('charge') || promptLower.includes('fee');
+      promptLower.includes('turnover') || promptLower.includes('charge') || promptLower.includes('fee') ||
+      promptLower.includes('claim') || promptLower.includes('payer') || promptLower.includes('balance');
 
     if (cList && cList.length > 0) {
-      const formatCPT = (c) => `CPT ${c.code || 'Unknown'}: ${c.description || 'No description'} [Category: ${c.category || 'General'} | Avg Cost: $${c.cost || 0} | Expected Reimbursement: $${c.reimbursement || 0} | Avg Duration: ${c.average_duration || 0} mins]`;
-      
-      if (cList.length <= 50 || isBillingOrProcedureQuery) {
-        const displayList = isBillingOrProcedureQuery && cList.length > 200 ? cList.slice(0, 200) : cList;
-        contextParts.push(`--- COMPASS CPT CODES DATABASE (Showing ${displayList.length} of Total: ${cList.length} CPT Codes) ---\n${displayList.map(formatCPT).join('\n')}`);
-      } else {
-        contextParts.push(`--- COMPASS CPT CODES DATABASE (Total Catalog Size: ${cList.length} CPT Codes) ---\nNote: Complete CPT procedure database of ${cList.length} billing codes is actively linked in the background and will be fully expanded when asked about specific CPT codes, procedures, costs, or turnover times. Sample procedures:\n${cList.slice(0, 20).map(formatCPT).join('\n')}`);
-      }
+      const formatCPT = (c) =>
+        `CPT ${c.code || 'Unknown'}: ${c.description || 'No description'} [Category: ${c.category || 'General'} | Avg Cost: $${c.cost || 0} | Expected Reimbursement: $${c.reimbursement || 0} | Avg Duration: ${c.average_duration || 0} mins]`;
+
+      const scoredCpts = cList.map((c) => {
+        const hay = `${c.code || ''} ${c.description || ''} ${c.category || ''}`.toLowerCase();
+        const score = queryTokens.reduce((acc, tok) => (hay.includes(tok) ? acc + 1 : acc), 0);
+        return { c, score };
+      });
+      scoredCpts.sort((a, b) => b.score - a.score);
+
+      const cptCap = (cList.length <= 50 || isBillingOrProcedureQuery) ? 50 : 20;
+      const displayList = scoredCpts.slice(0, cptCap).map((entry) => entry.c);
+      contextParts.push(
+        `--- COMPASS CPT CODES DATABASE (Showing ${displayList.length} of Total: ${cList.length} CPT Codes) ---\n` +
+        displayList.map(formatCPT).join('\n')
+      );
     }
 
     if (extraList && extraList.length > 0) {
       if (extraList.length <= 30 || isBillingOrProcedureQuery) {
-        const extraText = extraList.map((e, idx) => `[Cost ID: ${e.id || idx + 1}] Related CPT: ${e.cpt_codes || e.code || 'All'} | Item: ${e.item_name || e.name || e.description || 'Extra Supply'} | Additional Cost: $${e.cost || e.amount || 0}`).join('\n');
-        contextParts.push(`--- OPERATING THEATER (OT) EXTRA COSTS & SUPPLIES (Total: ${extraList.length} Items) ---\n${extraText}`);
+        const displayExtras = extraList.slice(0, 30);
+        const extraText = displayExtras.map((e, idx) =>
+          `[Cost ID: ${e.id || idx + 1}] Related CPT: ${e.cpt_codes || e.code || 'All'} | Item: ${e.item_name || e.name || e.description || 'Extra Supply'} | Additional Cost: $${e.cost || e.amount || 0}`
+        ).join('\n');
+        contextParts.push(`--- OPERATING THEATER (OT) EXTRA COSTS & SUPPLIES (Showing ${displayExtras.length} of ${extraList.length} Items) ---\n${extraText}`);
       } else {
         contextParts.push(`--- OPERATING THEATER (OT) EXTRA COSTS (Total Items: ${extraList.length}) ---\nNote: Expanded when pricing or supply costs are requested.`);
       }
     }
 
-    return contextParts.join('\n\n');
+    let assembled = deidentifyTextForAI(contextParts.join('\n\n'));
+    if (assembled.length > MAX_CONTEXT_CHARS) {
+      const truncationNote = '\n...[Context truncated to enforce 48,000-character budget]';
+      assembled = assembled.slice(0, MAX_CONTEXT_CHARS - truncationNote.length) + truncationNote;
+    }
+    return assembled;
   };
 
   // ==========================================
@@ -554,19 +851,6 @@ Privacy Safeguard (HIPAA § 164.514): Individual patient Protected Health Inform
     setIsLoading(true);
 
     const latestData = await refreshDatabaseContext();
-
-    if (!latestData?.settingsData && !settings?.gemini_api_key && !import.meta.env.VITE_GEMINI_API_KEY) {
-      setTimeout(() => {
-        setMessages((prev) => [...prev, {
-          id: Date.now() + 1,
-          type: 'bot',
-          text: 'Error: Gemini API Key is not configured. Please add it in Settings under AI Configuration.',
-          time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-        }]);
-        setIsLoading(false);
-      }, 1000);
-      return;
-    }
 
     try {
       const history = messages

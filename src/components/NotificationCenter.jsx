@@ -49,6 +49,8 @@ export default function NotificationCenter({
   surgeries = [],
   activeFacility = null,
   lastSyncReceipt = null,
+  realtimeAgentAlerts = [],
+  realtimeStatus = null,
   onNavigateTab
 }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -74,10 +76,19 @@ export default function NotificationCenter({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isOpen]);
 
-  const allNotifications = useMemo(
-    () => buildLiveSystemNotifications({ surgeries, facility: activeFacility, lastSyncReceipt }),
-    [surgeries, activeFacility, lastSyncReceipt]
-  );
+  const allNotifications = useMemo(() => {
+    const safeAgentAlerts = Array.isArray(realtimeAgentAlerts) ? realtimeAgentAlerts : [];
+    const base = buildLiveSystemNotifications({
+      surgeries,
+      facility: activeFacility,
+      lastSyncReceipt,
+      realtimeAgentAlerts: safeAgentAlerts
+    });
+    if (safeAgentAlerts.length === 0) return base;
+    const existingIds = new Set(base.map((n) => n.id));
+    const extras = safeAgentAlerts.filter((a) => a && a.id && !existingIds.has(a.id));
+    return extras.length > 0 ? [...extras, ...base] : base;
+  }, [surgeries, activeFacility, lastSyncReceipt, realtimeAgentAlerts]);
 
   const visibleNotifications = useMemo(
     () => filterNotifications(allNotifications, activeCategory, dismissedIds),
@@ -158,6 +169,17 @@ export default function NotificationCenter({
                   <span className="asc-notif-unread-pill">
                     {unreadCount} unread
                   </span>
+                  {realtimeStatus && (
+                    <span
+                      className={`asc-notif-realtime-pill ${
+                        realtimeStatus === 'SUBSCRIBED' ? 'is-live' : 'is-local'
+                      }`}
+                      title={`Live monitor status: ${realtimeStatus}`}
+                    >
+                      <span className="asc-notif-realtime-dot" />
+                      {realtimeStatus === 'SUBSCRIBED' ? 'Realtime Live' : 'Local Live Monitor'}
+                    </span>
+                  )}
                 </div>
                 <p className="asc-notif-subtitle">
                   Live billing, 835 remittance, patient AR, data quality &amp; SIS sync alerts

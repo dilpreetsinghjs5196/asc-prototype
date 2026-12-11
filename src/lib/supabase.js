@@ -5127,8 +5127,132 @@ export const db = {
     }
 
     return updatedSurgery;
+  },
+
+  subscribeFacilityRealtime(facilityId, onEvent, options = {}) {
+    return subscribeFacilityRealtime(facilityId, onEvent, options);
   }
 };
+
+const FACILITY_SCOPED_REALTIME_TABLES = [
+  'surgeries',
+  'claims',
+  'edi_835_claim_payments',
+  'sis_sync_batches',
+  'staff_shifts'
+];
+
+export function subscribeFacilityRealtime(facilityId, onEvent, options = {}) {
+  const unavailable = () => ({
+    status: 'UNAVAILABLE',
+    channelName: null,
+    unsubscribe: () => {}
+  });
+
+  if (!facilityId || !supabase) {
+    return unavailable();
+  }
+
+  let createChannelFn;
+  try {
+    createChannelFn = supabase.channel;
+  } catch {
+    return unavailable();
+  }
+
+  if (typeof createChannelFn !== 'function') {
+    return unavailable();
+  }
+
+  const channelName = `asc-facility-${facilityId}`;
+  let channel = null;
+  let unsubscribed = false;
+
+  const handlePayload = (tableName) => (payload = {}) => {
+    try {
+      if (typeof onEvent === 'function') {
+        onEvent({
+          table: payload.table || tableName,
+          schema: payload.schema || 'public',
+          eventType: payload.eventType || payload.type || 'UPDATE',
+          new: payload.new ?? null,
+          old: payload.old ?? null,
+          commitTimestamp: payload.commit_timestamp || new Date().toISOString(),
+          raw: payload
+        });
+      }
+    } catch (err) {
+      console.warn('subscribeFacilityRealtime onEvent handler warning:', err?.message || err);
+    }
+  };
+
+  try {
+    channel = supabase.channel(channelName);
+
+    for (const table of FACILITY_SCOPED_REALTIME_TABLES) {
+      channel = channel.on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table,
+          filter: `facility_id=eq.${facilityId}`
+        },
+        handlePayload(table)
+      );
+    }
+
+    const timeOffFilter = options?.staffTimeOffFilter
+      ? { event: '*', schema: 'public', table: 'staff_time_off', filter: options.staffTimeOffFilter }
+      : { event: '*', schema: 'public', table: 'staff_time_off' };
+
+    channel = channel.on('postgres_changes', timeOffFilter, handlePayload('staff_time_off'));
+
+    channel.subscribe((status, err) => {
+      try {
+        if (!unsubscribed && (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED')) {
+          options?.onStatus?.('POLL_FALLBACK', err || null);
+          return;
+        }
+        options?.onStatus?.(status, err || null);
+      } catch {
+        // Ignore status callback errors
+      }
+    });
+  } catch (err) {
+    console.warn('subscribeFacilityRealtime falling back to polling:', err?.message || err);
+    try {
+      options?.onStatus?.('POLL_FALLBACK', err);
+    } catch {
+      // Ignore status callback errors
+    }
+    return {
+      status: 'POLL_FALLBACK',
+      channelName,
+      unsubscribe: () => {
+        unsubscribed = true;
+        try {
+          if (channel) supabase.removeChannel?.(channel);
+        } catch {
+          // Ignore channel cleanup errors
+        }
+      }
+    };
+  }
+
+  return {
+    status: 'SUBSCRIBED',
+    channelName,
+    unsubscribe: () => {
+      unsubscribed = true;
+      try {
+        if (channel) supabase.removeChannel?.(channel);
+      } catch {
+        // Ignore channel cleanup errors
+      }
+    }
+  };
+}
 
 export const DEFAULT_FACILITIES = [
   {

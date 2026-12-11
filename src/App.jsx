@@ -168,6 +168,10 @@ import MetricCalculationModal from './components/MetricCalculationModal';
 import GlobalGlossaryTooltipManager from './components/GlobalGlossaryTooltipManager';
 import SidebarMenuSearch from './components/SidebarMenuSearch';
 import NotificationCenter from './components/NotificationCenter';
+import {
+  createRealtimeAgentController,
+  runFacilityReadinessScan
+} from './services/realtimeAgentRunner';
 import { isModuleAnalysisEligible } from './services/moduleAnalysis/index.js';
 import {
   buildLiveCaseLedgerAndMargins,
@@ -1577,6 +1581,124 @@ export default function App() {
   const [payerContractsList, setPayerContractsList] = useState([]);
   const [staffList, setStaffList] = useState([]);
   const [auditLogsList, setAuditLogsList] = useState([]);
+  const [realtimeAgentAlerts, setRealtimeAgentAlerts] = useState([]);
+  const [realtimeStatus, setRealtimeStatus] = useState(null);
+
+  const liveSystemContext = React.useMemo(() => ({
+    facilityId: activeFacility?.id || null,
+    activeFacility,
+    surgeries: filteredSurgeries,
+    allSurgeries: surgeries,
+    patients,
+    cptCodes: cptCodesList,
+    surgeons: surgeonsList,
+    staffList,
+    operatingRooms: operatingRoomsList,
+    orBlockSchedule: orBlockScheduleList,
+    orBlockDefinitions: orBlockDefinitionsList,
+    roomStaffingWindows: roomStaffingWindowsList,
+    payers: payersList,
+    payerContracts: payerContractsList,
+    auditLogs: auditLogsList
+  }), [
+    activeFacility,
+    filteredSurgeries,
+    surgeries,
+    patients,
+    cptCodesList,
+    surgeonsList,
+    staffList,
+    operatingRoomsList,
+    orBlockScheduleList,
+    orBlockDefinitionsList,
+    roomStaffingWindowsList,
+    payersList,
+    payerContractsList,
+    auditLogsList
+  ]);
+
+  const liveSystemContextRef = React.useRef(liveSystemContext);
+  useEffect(() => {
+    liveSystemContextRef.current = liveSystemContext;
+  }, [liveSystemContext]);
+
+  useEffect(() => {
+    if (!authUser || !activeFacility?.id) {
+      setRealtimeAgentAlerts([]);
+      setRealtimeStatus(null);
+      return undefined;
+    }
+
+    let cancelled = false;
+    const controller = typeof createRealtimeAgentController === 'function'
+      ? createRealtimeAgentController({
+          getSystemContext: () => liveSystemContextRef.current,
+          onAlerts: (res) => {
+            const nextAlerts = Array.isArray(res) ? res : (Array.isArray(res?.alerts) ? res.alerts : null);
+            if (!cancelled && nextAlerts) {
+              setRealtimeAgentAlerts(nextAlerts);
+            }
+          },
+          debounceMs: 750
+        })
+      : null;
+
+    const dispatchRealtimeEvent = (evt) => {
+      if (cancelled || !controller) return;
+      if (typeof controller.enqueueEvent === 'function') controller.enqueueEvent(evt);
+      else if (typeof controller.handleEvent === 'function') controller.handleEvent(evt);
+    };
+
+    const subscription = typeof db.subscribeFacilityRealtime === 'function'
+      ? db.subscribeFacilityRealtime(
+          activeFacility.id,
+          dispatchRealtimeEvent,
+          {
+            onStatus: (status) => {
+              if (!cancelled) setRealtimeStatus(status || 'LOCAL_LIVE');
+            }
+          }
+        )
+      : null;
+
+    if (!subscription || subscription.status === 'UNAVAILABLE') {
+      setRealtimeStatus('LOCAL_LIVE');
+    }
+
+    return () => {
+      cancelled = true;
+      controller?.dispose?.();
+      subscription?.unsubscribe?.();
+    };
+  }, [authUser, activeFacility?.id]);
+
+  useEffect(() => {
+    if (!authUser || !activeFacility?.id || loading) return undefined;
+    if (!Array.isArray(filteredSurgeries) || filteredSurgeries.length === 0) {
+      setRealtimeAgentAlerts([]);
+      return undefined;
+    }
+
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      if (typeof runFacilityReadinessScan !== 'function') return;
+      Promise.resolve(runFacilityReadinessScan(liveSystemContextRef.current))
+        .then((res) => {
+          const nextAlerts = Array.isArray(res) ? res : (Array.isArray(res?.alerts) ? res.alerts : null);
+          if (!cancelled && nextAlerts) {
+            setRealtimeAgentAlerts(nextAlerts);
+          }
+        })
+        .catch(() => {
+          // Non-blocking facility readiness scan fallback
+        });
+    }, 150);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [authUser, activeFacility?.id, loading, filteredSurgeries]);
 
   const [surgeonTableData, setSurgeonTableData] = useState([]);
   const [cptTableData, setCptTableData] = useState([]);
@@ -4278,6 +4400,8 @@ export default function App() {
               surgeries={filteredSurgeries}
               activeFacility={activeFacility}
               lastSyncReceipt={lastSisSyncReceipt}
+              realtimeAgentAlerts={realtimeAgentAlerts}
+              realtimeStatus={realtimeStatus}
               onNavigateTab={(tab) => {
                 setActiveTab(tab);
                 setSelectedSurgeon(null);
@@ -6606,7 +6730,11 @@ export default function App() {
                   payerContracts={payerContractsList}
                   operatingRooms={operatingRoomsList}
                   orBlockSchedule={orBlockScheduleList}
+                  orBlockDefinitions={orBlockDefinitionsList}
+                  roomStaffingWindows={roomStaffingWindowsList}
+                  staffList={staffList}
                   activeFacility={activeFacility}
+                  authUser={authUser}
                 />
               )}
 
@@ -6616,7 +6744,19 @@ export default function App() {
               {activeTab === 'ai_tool_gateway' && (
                 <AIToolGatewayView
                   auditLogs={auditLogsList}
+                  surgeries={filteredSurgeries}
+                  surgeonsList={surgeonsList}
+                  patients={patients}
+                  cptCodes={cptCodesList}
+                  payers={payersList}
+                  payerContracts={payerContractsList}
+                  operatingRooms={operatingRoomsList}
+                  orBlockSchedule={orBlockScheduleList}
+                  orBlockDefinitions={orBlockDefinitionsList}
+                  roomStaffingWindows={roomStaffingWindowsList}
+                  staffList={staffList}
                   activeFacility={activeFacility}
+                  authUser={authUser}
                 />
               )}
 
@@ -7453,6 +7593,17 @@ export default function App() {
                   surgeries={filteredSurgeries}
                   cptCodes={cptCodesList}
                   patients={patients}
+                  surgeons={surgeonsList}
+                  staffList={staffList}
+                  operatingRooms={operatingRoomsList}
+                  orBlockSchedule={orBlockScheduleList}
+                  orBlockDefinitions={orBlockDefinitionsList}
+                  roomStaffingWindows={roomStaffingWindowsList}
+                  payers={payersList}
+                  payerContracts={payerContractsList}
+                  activeFacility={activeFacility}
+                  authUser={authUser}
+                  realtimeStatus={realtimeStatus}
                   settings={{}}
                   onSchedule={async (surgData) => {
                     const newSurg = await db.addSurgery(surgData);
@@ -7699,6 +7850,17 @@ export default function App() {
                   surgeries={filteredSurgeries}
                   cptCodes={cptCodesList}
                   patients={patients}
+                  surgeons={surgeonsList}
+                  staffList={staffList}
+                  operatingRooms={operatingRoomsList}
+                  orBlockSchedule={orBlockScheduleList}
+                  orBlockDefinitions={orBlockDefinitionsList}
+                  roomStaffingWindows={roomStaffingWindowsList}
+                  payers={payersList}
+                  payerContracts={payerContractsList}
+                  activeFacility={activeFacility}
+                  authUser={authUser}
+                  realtimeStatus={realtimeStatus}
                   onSchedule={async (surgData) => {
                     const newSurg = await db.addSurgery(surgData);
                     if (newSurg) {

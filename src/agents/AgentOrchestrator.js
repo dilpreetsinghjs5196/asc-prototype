@@ -91,11 +91,19 @@ export class AgentOrchestrator {
                 this.agentContext.recordHistory(agentName, 'running', null);
                 
                 try {
-                    // Populate task input with context updates if not explicitly provided
+                    // Populate task input with all upstream context updates + facilityId if not explicitly provided
+                    const ctx = this.agentContext.context;
                     const taskContext = {
-                        patient: this.agentContext.context.patient,
-                        procedure: this.agentContext.context.procedure,
-                        cpt: this.agentContext.context.cpt,
+                        patient: ctx.patient,
+                        procedure: ctx.procedure,
+                        cpt: ctx.cpt,
+                        costs: ctx.costs,
+                        orTime: ctx.orTime,
+                        staff: ctx.staff,
+                        schedule: ctx.schedule,
+                        optimization: ctx.optimization,
+                        billing: ctx.billing,
+                        facilityId: systemContext?.facilityId || systemContext?.activeFacility?.id || null,
                         ...task
                     };
 

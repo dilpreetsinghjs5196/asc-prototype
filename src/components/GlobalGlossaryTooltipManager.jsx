@@ -5,25 +5,42 @@ import './GlobalGlossaryTooltipManager.css';
 
 const CANDIDATE_SELECTOR = [
   'th',
+  'td',
   'dt',
   'label',
+  'summary',
   'h1',
   'h2',
   'h3',
   'h4',
   'h5',
   '.kpi-label',
+  '.kpi-title',
+  '.kpi-name',
   '.metric-title',
   '.metric-card[title]',
   '.card-title',
   '.stat-label',
   '.moa-kpi-label',
   '.moa-driver-name',
-  '[class*="badge"]',
-  '[class*="tag"]',
+  '[class*="kpi-label"]',
+  '[class*="kpi-title"]',
+  '[class*="kpi-name"]',
   '[class*="metric-label"]',
+  '[class*="metric-title"]',
   '[class*="tcard-label"]',
   '[class*="stat-title"]',
+  '[class*="stat-label"]',
+  '[class*="summary-label"]',
+  '[class*="fstat-label"]',
+  '[class*="card-title"]',
+  '[class*="cell-title"]',
+  '[class*="header-title"]',
+  '[class*="badge"]',
+  '[class*="tag"]',
+  '[class*="pill"]',
+  '[class*="status"]',
+  '[title]',
   'span',
   'strong'
 ].join(', ');
@@ -31,9 +48,14 @@ const CANDIDATE_SELECTOR = [
 const SKIP_CLOSEST_SELECTOR = [
   '.asc-term-wrap',
   '.asc-term-trigger',
+  '.asc-global-popover',
+  '.asc-term-popover',
   '.sidebar',
-  'button',
-  'a',
+  '.btn',
+  '.btn-header',
+  '.btn-primary',
+  '.btn-secondary',
+  '.action-btn',
   'input',
   'textarea',
   'select',
@@ -60,10 +82,13 @@ export default function GlobalGlossaryTooltipManager({ activeTab }) {
     elements.forEach((el) => {
       if (el.closest(SKIP_CLOSEST_SELECTOR)) return;
 
-      // Skip multi-child container wrappers unless they hold an explicit native title tooltip
+      // Skip multi-child container wrappers (ignoring inline SVG/term icons) unless they hold an explicit native title tooltip
       const tag = el.tagName;
-      if (el.children.length > 1 && !el.hasAttribute('title')) return;
-      if ((tag === 'DIV' || tag === 'SPAN') && el.children.length > 0 && !el.hasAttribute('title') && el.querySelector('[class*="badge"], [class*="tag"], span')) return;
+      const nonIconChildren = Array.from(el.children).filter(
+        (child) => child.tagName?.toLowerCase() !== 'svg' && !child.classList?.contains('asc-term-icon')
+      );
+      if (nonIconChildren.length > 1 && !el.hasAttribute('title')) return;
+      if ((tag === 'DIV' || tag === 'SPAN' || tag === 'TD' || tag === 'TH' || tag === 'LABEL') && nonIconChildren.length > 0 && !el.hasAttribute('title') && el.querySelector('[class*="badge"], [class*="tag"], [class*="pill"], span, strong')) return;
 
       const text = (el.textContent || '').replace(/\s+/g, ' ').trim();
       if (!text || text.length < 2 || text.length > 120) return;
@@ -113,12 +138,14 @@ export default function GlobalGlossaryTooltipManager({ activeTab }) {
     let observer = null;
     if (container && typeof MutationObserver !== 'undefined') {
       observer = new MutationObserver((mutations) => {
-        const hasStructuralChange = mutations.some(
-          (m) => m.type === 'childList' && (m.addedNodes.length > 0 || m.removedNodes.length > 0)
+        const hasRelevantChange = mutations.some(
+          (m) =>
+            m.type === 'characterData' ||
+            (m.type === 'childList' && (m.addedNodes.length > 0 || m.removedNodes.length > 0))
         );
-        if (hasStructuralChange) scheduleScan();
+        if (hasRelevantChange) scheduleScan();
       });
-      observer.observe(container, { childList: true, subtree: true });
+      observer.observe(container, { childList: true, subtree: true, characterData: true });
     }
 
     return () => {

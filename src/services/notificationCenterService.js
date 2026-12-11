@@ -36,6 +36,15 @@ const formatCasePreview = (list = []) => {
   return list.length > 3 ? `${tokens.join(', ')} +${list.length - 3} more` : tokens.join(', ');
 };
 
+const SEVERITY_PRIORITY = {
+  critical: 0,
+  warning: 1,
+  info: 2,
+  success: 3
+};
+
+const VALID_CATEGORIES = new Set(Object.values(NOTIFICATION_CATEGORIES));
+
 /**
  * Deterministically builds live, non-fabricated operational and billing notifications
  * from the active facility's surgery/case logs and Migration 174 / SIS sync status.
@@ -43,7 +52,8 @@ const formatCasePreview = (list = []) => {
 export function buildLiveSystemNotifications({
   surgeries = [],
   facility = null,
-  lastSyncReceipt = null
+  lastSyncReceipt = null,
+  realtimeAgentAlerts = []
 } = {}) {
   const cases = Array.isArray(surgeries) ? surgeries : [];
   const activeCases = cases.filter((s) => {
@@ -223,6 +233,28 @@ export function buildLiveSystemNotifications({
       targetTab: 'cancellations',
       actionLabel: 'Open Cancellations'
     });
+  }
+
+  if (Array.isArray(realtimeAgentAlerts) && realtimeAgentAlerts.length > 0) {
+    const mergedById = new Map();
+    for (const item of notifications) {
+      if (item && item.id) {
+        mergedById.set(item.id, item);
+      }
+    }
+    for (const rawAlert of realtimeAgentAlerts) {
+      if (!rawAlert || !rawAlert.id) continue;
+      const severity = SEVERITY_PRIORITY[rawAlert.severity] !== undefined ? rawAlert.severity : 'info';
+      const category = VALID_CATEGORIES.has(rawAlert.category) ? rawAlert.category : NOTIFICATION_CATEGORIES.SYSTEM_SYNC;
+      mergedById.set(rawAlert.id, {
+        ...rawAlert,
+        category,
+        severity
+      });
+    }
+    return Array.from(mergedById.values()).sort(
+      (a, b) => (SEVERITY_PRIORITY[a.severity] ?? 9) - (SEVERITY_PRIORITY[b.severity] ?? 9)
+    );
   }
 
   return notifications;

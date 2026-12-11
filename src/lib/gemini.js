@@ -94,9 +94,21 @@ const checkRateLimit = () => {
     return false;
 };
 
+const MAX_SAFE_PROXY_CONTEXT_CHARS = 58000;
+const MAX_SAFE_PROXY_MESSAGE_CHARS = 30000;
+
 export const sendMessageToGemini = async (message, history = [], contextData = null) => {
     if (checkRateLimit()) {
         return "Rate limit exceeded. To ensure fair usage, please wait a moment before sending another message (Limit: 30 req/min across fallback models).";
+    }
+
+    const activeFacilityId =
+        db.getActiveFacility()?.id ||
+        (typeof localStorage !== 'undefined' ? localStorage.getItem('asc_active_facility_id') : null) ||
+        null;
+
+    if (!activeFacilityId) {
+        return "No active facility is selected. Please select an active surgery center facility before querying the AI Assistant.";
     }
 
     const { settings, apiKey } = await getSettingsAndKey();
@@ -115,19 +127,35 @@ export const sendMessageToGemini = async (message, history = [], contextData = n
         }
     }
 
-    const sanitizedMessage = deidentifyTextForAI(message);
-    const sanitizedContext = contextData ? deidentifyTextForAI(contextData) : null;
+    const rawSanitizedMessage = deidentifyTextForAI(message);
+    const sanitizedMessage = rawSanitizedMessage.length > MAX_SAFE_PROXY_MESSAGE_CHARS
+        ? rawSanitizedMessage.slice(0, MAX_SAFE_PROXY_MESSAGE_CHARS)
+        : rawSanitizedMessage;
+
+    const serializedContext = contextData == null
+        ? null
+        : (typeof contextData === 'string' ? contextData : JSON.stringify(contextData));
+    let sanitizedContext = serializedContext ? deidentifyTextForAI(serializedContext) : null;
+    if (sanitizedContext && sanitizedContext.length > MAX_SAFE_PROXY_CONTEXT_CHARS) {
+        const truncationNotice = '\n...[Context truncated to enforce 58,000-character AI proxy limit]';
+        sanitizedContext =
+            sanitizedContext.slice(0, MAX_SAFE_PROXY_CONTEXT_CHARS - truncationNotice.length) +
+            truncationNotice;
+    }
+
+    const sanitizedHistory = (Array.isArray(history) ? history : [])
+        .filter((msg) => msg && typeof msg.text === 'string' && msg.text.trim().length > 0)
+        .map((msg) => ({
+            role: msg.role === 'user' ? 'user' : 'model',
+            text: deidentifyTextForAI(msg.text)
+        }));
 
     // 1. Primary Architecture: Server-Side Edge Function Proxy (zero client secret exposure)
     try {
-        const activeFacilityId = localStorage.getItem('asc_active_facility_id') || '00000000-0000-0000-0000-000000000002';
         const { data: proxyData, error: proxyError } = await supabase.functions.invoke('gemini-proxy', {
             body: {
                 message: sanitizedMessage,
-                history: history.map(msg => ({
-                    role: msg.role === 'user' ? 'user' : 'model',
-                    text: deidentifyTextForAI(msg.text)
-                })),
+                history: sanitizedHistory,
                 contextData: sanitizedContext,
                 facilityId: activeFacilityId
             }
@@ -166,9 +194,9 @@ export const sendMessageToGemini = async (message, history = [], contextData = n
             const activeModel = createModelInstance(apiKey, modelName);
 
             const chat = activeModel.startChat({
-                history: history.map(msg => ({
-                    role: msg.role === 'user' ? 'user' : 'model',
-                    parts: [{ text: deidentifyTextForAI(msg.text) }],
+                history: sanitizedHistory.map(msg => ({
+                    role: msg.role,
+                    parts: [{ text: msg.text }],
                 })),
             });
 

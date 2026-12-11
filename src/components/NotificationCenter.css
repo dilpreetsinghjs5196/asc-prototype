@@ -105,6 +105,36 @@
   border: 1px solid rgba(2, 132, 199, 0.28);
 }
 
+.asc-notif-realtime-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.asc-notif-realtime-pill.is-live {
+  background: rgba(5, 150, 105, 0.12);
+  color: #059669;
+  border: 1px solid rgba(5, 150, 105, 0.28);
+}
+
+.asc-notif-realtime-pill.is-local {
+  background: rgba(2, 132, 199, 0.12);
+  color: #0284c7;
+  border: 1px solid rgba(2, 132, 199, 0.28);
+}
+
+.asc-notif-realtime-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
 .asc-notif-subtitle {
   margin: 4px 0 0;
   font-size: 0.75rem;

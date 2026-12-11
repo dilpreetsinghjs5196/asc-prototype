@@ -28,13 +28,54 @@ class ErrorBoundary extends React.Component {
     }
 }
 
-const AIOperationsAnalystInner = ({ surgeries, cptCodes, _settings, patients, onSchedule }) => {
+const AIOperationsAnalystInner = ({
+    surgeries,
+    cptCodes,
+    _settings,
+    patients,
+    surgeons,
+    staffList,
+    operatingRooms,
+    orBlockSchedule,
+    orBlockDefinitions,
+    roomStaffingWindows,
+    payers,
+    payerContracts,
+    activeFacility,
+    authUser,
+    realtimeStatus,
+    onSchedule
+}) => {
     const safeSurgeries = Array.isArray(surgeries) ? surgeries : [];
     const safeCptCodes = Array.isArray(cptCodes) ? cptCodes : [];
     const safePatients = Array.isArray(patients) ? patients : [];
+    const safeSurgeons = Array.isArray(surgeons) ? surgeons : [];
+    const safeStaffList = Array.isArray(staffList) ? staffList : [];
+    const safeOperatingRooms = Array.isArray(operatingRooms) ? operatingRooms : [];
+    const safeOrBlockSchedule = Array.isArray(orBlockSchedule) ? orBlockSchedule : [];
+    const safeOrBlockDefinitions = Array.isArray(orBlockDefinitions) ? orBlockDefinitions : [];
+    const safeRoomStaffingWindows = Array.isArray(roomStaffingWindows) ? roomStaffingWindows : [];
+    const safePayers = Array.isArray(payers) ? payers : [];
+    const safePayerContracts = Array.isArray(payerContracts) ? payerContracts : [];
 
     return (
-        <MultiAgentConsole surgeries={safeSurgeries} cptCodes={safeCptCodes} patients={safePatients} onSchedule={onSchedule} />
+        <MultiAgentConsole
+            surgeries={safeSurgeries}
+            cptCodes={safeCptCodes}
+            patients={safePatients}
+            surgeons={safeSurgeons}
+            staffList={safeStaffList}
+            operatingRooms={safeOperatingRooms}
+            orBlockSchedule={safeOrBlockSchedule}
+            orBlockDefinitions={safeOrBlockDefinitions}
+            roomStaffingWindows={safeRoomStaffingWindows}
+            payers={safePayers}
+            payerContracts={safePayerContracts}
+            activeFacility={activeFacility || null}
+            authUser={authUser || null}
+            realtimeStatus={realtimeStatus || null}
+            onSchedule={onSchedule}
+        />
     );
 };
 

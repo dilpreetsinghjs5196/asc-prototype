@@ -4,7 +4,7 @@
  * for every CPT and Surgeon.
  */
 
-import { calculateNetProfit } from './FinancialEngine';
+import { calculateNetProfit } from './FinancialEngine.js';
 
 // Helper to extract CPT codes from a surgery record
 const extractCodes = (surgery) => {
