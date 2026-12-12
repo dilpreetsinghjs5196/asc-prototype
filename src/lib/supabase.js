@@ -585,6 +585,7 @@ export const db = {
 
   // Add a new patient (stripping client-generated id timestamps)
   async addPatient(patient) {
+    await this.ensureAuthSession();
     const payload = {
       ...patient,
       facility_id: patient.facility_id || this.getActiveFacility()?.id || '00000000-0000-0000-0000-000000000002'
