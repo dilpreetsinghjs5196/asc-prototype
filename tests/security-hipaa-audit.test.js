@@ -236,7 +236,7 @@ describe('Phase 25 — Security, Privacy & HIPAA Compliance Verification', () =>
       const supabaseCode = fs.readFileSync(path.join(rootDir, 'src', 'lib', 'supabase.js'), 'utf8');
       assert.match(supabaseCode, /async getPatients\(facilityId = null\)/);
       assert.match(supabaseCode, /query\.eq\('facility_id', targetFac\)/);
-      assert.match(supabaseCode, /async getSurgeries\(facilityId = null\)/);
+      assert.match(supabaseCode, /async getSurgeries\(facilityId = null(, options = \{\})?\)/);
       assert.match(supabaseCode, /async getORBlockSchedule\(facilityId = null\)/);
     });
   });

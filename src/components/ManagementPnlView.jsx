@@ -61,6 +61,15 @@ import { buildLiveManagementPnlAndCash } from '../services/liveCaseLogAnalyticsS
 import { loadFacilityOpexConfig, FacilityBaselineInputsBar } from '../utils/facilityOpexConfig.js';
 
 import './ManagementPnlView.css';
+// Expense / deduction lines are favorable when actual is BELOW budget (negative variance).
+const COST_LINE_PATTERN = /^(COST_|DED_|OPEX_|TOTAL_DEDUCTIONS|TOTAL_DIRECT|TOTAL_OPEX|TOTAL_COST|TOTAL_OPERATING)/;
+function isFavorableVariance(line) {
+  const v = Number(line?.varianceAmount) || 0;
+  const section = String(line?.section || '').toUpperCase();
+  const isCost = COST_LINE_PATTERN.test(String(line?.lineCode || '')) || /COST|DEDUCTION|EXPENSE|OPEX/.test(section);
+  return isCost ? v <= 0 : v >= 0;
+}
+
 
 export default function ManagementPnlView({
   surgeries,
@@ -563,7 +572,7 @@ export default function ManagementPnlView({
                         <td className="text-right font-mono text-slate">
                           {formatExactCurrency(line.budgetAmount)}
                         </td>
-                        <td className={`text-right font-mono ${line.varianceAmount >= 0 ? 'text-emerald' : 'text-crimson'}`}>
+                        <td className={`text-right font-mono ${isFavorableVariance(line) ? 'text-emerald' : 'text-crimson'}`}>
                           {formatExactCurrency(line.varianceAmount)}
                         </td>
                         <td className="text-right font-mono text-slate">

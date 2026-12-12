@@ -79,6 +79,19 @@ export const EXPORT_TABLES = ALL_EXPORT_TABLES;
 /**
  * Escapes a JS value safely for PostgreSQL insertion
  */
+// Tables containing PHI, credentials or audit trails. Never emitted in browser SQL dumps.
+export const PHI_RESTRICTED_TABLES = new Set([
+  'patients', 'patient_external_identifiers', 'patient_insurance_coverages', 'surgeries',
+  'surgery_procedures', 'case_events', 'case_milestones', 'anesthesia_records', 'users',
+  'facility_memberships', 'audit_logs', 'staff', 'claims', 'claim_lines', 'rcm_patient_balances',
+  'edi_835_claim_payments', 'chatbot_questions', 'agent_context', 'agent_events'
+]);
+
+export function isPhiRestrictedTable(tableName) {
+  const t = String(tableName || '').toLowerCase();
+  return PHI_RESTRICTED_TABLES.has(t) || t.startsWith('patient') || t.includes('ssn') || t.endsWith('_phi');
+}
+
 export function formatSqlLiteral(val) {
   if (val === null || val === undefined) {
     return 'NULL';
@@ -156,7 +169,10 @@ export async function exportDatabaseSql(options = {}) {
   // Ensure table order respects relational foreign keys for known tables, plus any dynamic tables appended
   const knownTables = ALL_EXPORT_TABLES.filter(t => targetTables.includes(t));
   const dynamicTables = targetTables.filter(t => !ALL_EXPORT_TABLES.includes(t));
-  const orderedTables = [...knownTables, ...dynamicTables];
+  // HIPAA: browser-side plaintext SQL dumps must never contain PHI / credential tables.
+  // Full backups of these tables belong to encrypted server-side Supabase backups (PITR).
+  const phiExcludedTables = [...knownTables, ...dynamicTables].filter(isPhiRestrictedTable);
+  const orderedTables = [...knownTables, ...dynamicTables].filter(t => !isPhiRestrictedTable(t));
 
   const timestamp = new Date().toISOString();
   let scopeDescription = 'Custom Table Export';
@@ -182,7 +198,7 @@ export async function exportDatabaseSql(options = {}) {
 
   let totalRecords = 0;
   const tableStats = {};
-  const skippedTables = [];
+  const skippedTables = phiExcludedTables.map(table => ({ table, error: 'EXCLUDED_PHI_RESTRICTED' }));
 
   for (let i = 0; i < orderedTables.length; i++) {
     const tableName = orderedTables[i];
@@ -275,12 +291,17 @@ export async function exportDatabaseSql(options = {}) {
   // Log export audit event
   try {
     if (db && db.logExportAuditEvent) {
-      await db.logExportAuditEvent('database_sql_dump', totalRecords, {
-        scope,
-        facility_id: facilityId,
-        tables_exported: orderedTables,
-        table_stats: tableStats,
-        export_format: 'sql'
+      await db.logExportAuditEvent({
+        exportType: 'sql',
+        tableName: 'database_sql_dump',
+        recordCount: totalRecords,
+        facilityId,
+        filterMetadata: {
+          scope,
+          tables_exported: orderedTables,
+          phi_tables_excluded: phiExcludedTables,
+          table_stats: tableStats
+        }
       });
     }
   } catch (auditErr) {

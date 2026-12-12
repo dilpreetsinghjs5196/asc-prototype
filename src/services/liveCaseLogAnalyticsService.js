@@ -4,6 +4,7 @@
  * datasets directly from live surgical case logs (`surgeries`) and facility master tables.
  */
 
+import { todayIso as todayIsoInZone, computeCaseFinancials, computeCashFlow, daysSalesOutstanding } from '../utils/financialMetricEngine.js';
 import {
   calculateRealizationRate,
   calculateDaysToPay,
@@ -132,7 +133,11 @@ import {
 import { calculateRoiMetrics } from './roiValueReportService.js';
 
 const NO_835_LABEL = 'N/A (No 835 Feed)';
-const DEFAULT_REFERENCE_DATE = '2026-12-10';
+// Reference "today" for aging. Previously hardcoded to '2026-12-10'. Defaults to the current date in
+// the facility timezone (America/New_York for the Florida facilities) and can be pinned for tests.
+let DEFAULT_REFERENCE_DATE = todayIsoInZone('America/New_York');
+export function setLiveReferenceDate(isoDate) { DEFAULT_REFERENCE_DATE = String(isoDate || todayIsoInZone('America/New_York')).slice(0, 10); }
+export function setLiveReferenceTimeZone(timeZone) { DEFAULT_REFERENCE_DATE = todayIsoInZone(timeZone || 'America/New_York'); }
 
 const toNum = (val) => {
   const n = Number(val);
@@ -166,6 +171,13 @@ const parseCarcCodesList = (raw) => {
   if (Array.isArray(raw)) {
     return raw.map((c) => String(c || '').trim()).filter(Boolean);
   }
+  // Canonical engine: expected allowable is already net of contractual adjustments, so the
+  // write-off is never deducted twice. Lifecycle filtering stays with the callers.
+  const canonical = computeCaseFinancials(
+    { ...surgery, status: 'Completed', cancelled_at: null, deleted_at: null, is_active: true, date: surgery.date || '1900-01-01' },
+    { asOfDate: '9999-12-31' }
+  ).recognizedRevenue.value;
+  if (canonical !== null) return round2(Math.max(0, canonical));
   if (typeof raw === 'string') {
     return raw.split(/[,;|]+/).map((c) => c.trim()).filter(Boolean);
   }
@@ -460,12 +472,10 @@ const computePercentile = (values, percentile = 0.8) => {
  */
 export function getCaseGrossCharge(surgery) {
   if (!surgery || isProbonoCase(surgery)) return 0;
-  const gross = toNum(
-    surgery.expected_reimbursement ??
-    surgery.gross_charge ??
-    surgery.billed_charges ??
-    surgery.billed_amount
-  );
+  // Gross billed charge takes precedence; expected reimbursement (net allowable) is a fallback only.
+  const firstPositive = [surgery.billed_amount, surgery.gross_charge, surgery.billed_charges, surgery.expected_reimbursement]
+    .map(toNum).find((v) => v > 0);
+  const gross = firstPositive ?? 0;
   // Gross can never be smaller than collected revenue + contractual write-off;
   // some feeds store the net expected reimbursement in expected_reimbursement.
   const derived = Math.max(0, toNum(surgery.revenue) + toNum(surgery.write_off ?? surgery.writeOff));
@@ -3822,7 +3832,7 @@ export function buildLiveRcmAndLeakage(
     const outstandingBalance = round2(billing.insurancePending + billing.patientBalance);
     if (isCompleted && !isPaidCase(s) && !isProbonoCase(s) && outstandingBalance > 0.01) {
       addCaseToArBuckets(arBuckets, s, outstandingBalance);
-      const bucket = daysSinceDos <= 30 ? '0-30' : (daysSinceDos <= 60 ? '31-60' : (daysSinceDos <= 90 ? '61-90' : '90+'));
+      const bucket = daysSinceDos <= 30 ? '0-30' : (daysSinceDos <= 60 ? '31-60' : (daysSinceDos <= 90 ? '61-90' : (daysSinceDos <= 120 ? '91-120' : '120+')));
       arAgingClaims.push({
         id: `ar-${s.id ?? idx + 1}`,
         claimNumber: s.case_number ? `CLM-${s.case_number}` : `CLM-${s.id ?? idx + 1}`,
@@ -5690,13 +5700,28 @@ export function buildLiveReportViewPayloads(
   const mcFixed = round2(mc?.totalFixedOverhead ?? 0);
   const mcOutflows = round2(mcDirect + mcVar + mcFixed);
   const mcEbitda = round2(mc?.ebitda ?? (mcNet - mcOutflows));
-  const mcClosingCash = round2(mcNet - mcOutflows);
+  // Cash is cash-basis: actual collections on the period's performed cases, never accrual NPR/EBITDA.
+  const mcPeriodPrefix = /^\d{4}-\d{2}$/.test(String(mc?.periodCode || '')) ? String(mc.periodCode) : null;
+  const mcCashCases = (surgeries || []).filter((s) => String(s?.status || '').toLowerCase() !== 'cancelled'
+    && (!mcPeriodPrefix || String(s?.date || '').startsWith(mcPeriodPrefix)));
+  const mcCashInflows = round2(mcCashCases.reduce((a, s) => a + (getCaseBillingPaymentBreakdown(s).totalCollected || 0), 0));
+  const mcOpeningCashRaw = Number(facilityOpexConfig?.openingCashBalance);
+  const mcOpeningCash = Number.isFinite(mcOpeningCashRaw) && mcOpeningCashRaw > 0 ? round2(mcOpeningCashRaw) : null;
+  const mcCash = computeCashFlow({ openingCash: mcOpeningCash, netCollections: mcCashInflows, cashOperatingOutflows: mcOutflows });
+  const mcClosingCash = mcCash.endingCash.value; // null when opening cash is not configured
+  // DSO = outstanding AR / average daily net revenue (trailing 90 days). null when not computable.
+  const dsoAsOf = DEFAULT_REFERENCE_DATE;
+  const dsoCases = (surgeries || []).filter((s) => String(s?.status || '').toLowerCase() !== 'cancelled' && s?.date && String(s.date).slice(0, 10) <= dsoAsOf);
+  const dsoArBalance = dsoCases.reduce((a, s) => a + (getCaseBillingPaymentBreakdown(s).totalPending || 0), 0);
+  const dsoWindowStart = new Date(Date.parse(`${dsoAsOf}T00:00:00Z`) - 89 * 86400000).toISOString().slice(0, 10);
+  const dsoNet90 = dsoCases.filter((s) => String(s.date).slice(0, 10) >= dsoWindowStart).reduce((a, s) => a + getCaseNetRevenue(s), 0);
+  const mcDso = daysSalesOutstanding({ arBalance: dsoArBalance, netRevenueInPeriod: dsoNet90, daysInPeriod: 90 });
   const mcfEdition = {
     id: 'mcr-live-1',
     report_code: `CFO-${mcPeriodCode}`,
     fiscal_period: mc?.periodName || mcPeriodCode || 'Live Cohort',
     completed_cases: mc?.casesCount ?? 0,
-    ar_days_dso: 0,
+    ar_days_dso: mcDso ?? 'N/A',
     net_patient_revenue_usd: mcNet,
     gross_charges_usd: mcGross,
     budget_variance_usd: 0,
@@ -5753,7 +5778,7 @@ export function buildLiveReportViewPayloads(
       contract_yield_pct: p.realizationRatePct || 0,
       underpayment_leakage_usd: p.underpaymentVariance || 0,
       days_to_pay: p.avgDaysToPay == null ? 'N/A' : p.avgDaysToPay,
-      denial_rate_pct: 0,
+      denial_rate_pct: p.firstPassDenialRatePct ?? 0,
       composite_score: score,
       grade: score >= 85 ? 'A_PREFERRED' : (score >= 70 ? 'B_STANDARD' : 'C_FRICTIONAL')
     };
@@ -5878,8 +5903,8 @@ export function buildLiveReportViewPayloads(
       edition: mcfEdition,
       pnlLines: mcfPnlLines,
       cashBridge: {
-        opening_cash_usd: 0,
-        operating_cash_inflows_usd: mcNet,
+        opening_cash_usd: mcOpeningCash ?? 'NOT CONFIGURED',
+        operating_cash_inflows_usd: mcCashInflows,
         payroll_ap_outflows_usd: mcOutflows,
         capex_debt_outflows_usd: 0,
         closing_cash_usd: mcClosingCash,
@@ -5950,7 +5975,7 @@ export function buildLiveReportViewPayloads(
         { bucket_label: '0-30 Days (DOS)', claims_count: (ent.denialArReport.arClaims || []).filter((c) => c.agingBucket === '0-30').length, ar_amount_usd: ent.denialArReport.arBuckets.arCurrent30 || 0 },
         { bucket_label: '31-60 Days (DOS)', claims_count: (ent.denialArReport.arClaims || []).filter((c) => c.agingBucket === '31-60').length, ar_amount_usd: ent.denialArReport.arBuckets.ar31To60 || 0 },
         { bucket_label: '61-90 Days (DOS)', claims_count: (ent.denialArReport.arClaims || []).filter((c) => c.agingBucket === '61-90').length, ar_amount_usd: ent.denialArReport.arBuckets.ar61To90 || 0 },
-        { bucket_label: '90+ Days (DOS)', claims_count: (ent.denialArReport.arClaims || []).filter((c) => c.agingBucket === '90+').length, ar_amount_usd: (ent.denialArReport.arBuckets.ar91To120 || 0) + (ent.denialArReport.arBuckets.arOver120 || 0) }
+        { bucket_label: '90+ Days (DOS)', claims_count: (ent.denialArReport.arClaims || []).filter((c) => c.agingBucket === '90+' || c.agingBucket === '91-120' || c.agingBucket === '120+').length, ar_amount_usd: (ent.denialArReport.arBuckets.ar91To120 || 0) + (ent.denialArReport.arBuckets.arOver120 || 0) }
       ],
       workqueue: [],
       carcClusters: [],

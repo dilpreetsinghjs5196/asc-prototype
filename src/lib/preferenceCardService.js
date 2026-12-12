@@ -473,7 +473,7 @@ export const preferenceCardService = {
           .from('surgeon_preference_cards')
           .select(`
             *,
-            surgeon:surgeons(id, first_name, last_name, specialty),
+            surgeon:surgeons(id, firstname, lastname, specialty),
             facility:facilities(id, name),
             revisions:surgeon_preference_card_revisions(
               id, revision_number, status, effective_from, effective_to, change_summary, approved_at
@@ -507,7 +507,7 @@ export const preferenceCardService = {
               facilityId: c.facility_id,
               facilityName: c.facility?.name || 'Enterprise Master',
               surgeonId: c.surgeon_id,
-              surgeonName: c.surgeon ? `Dr. ${c.surgeon.first_name} ${c.surgeon.last_name}` : 'House Card',
+              surgeonName: c.surgeon ? `Dr. ${c.surgeon.firstname ?? c.surgeon.first_name ?? ''} ${c.surgeon.lastname ?? c.surgeon.last_name ?? ''}`.trim() : 'House Card',
               surgeonSpecialty: c.surgeon?.specialty || c.specialty,
               cardCode: c.card_code,
               cardName: c.card_name,

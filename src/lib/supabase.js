@@ -317,6 +317,25 @@ function normalizeSurgeryBillingPatch(billingPatch = {}) {
   return patch;
 }
 
+export const SURGERY_PAGE_SIZE = 1000;
+
+/**
+ * Fetch every page of a PostgREST query. fetchPage(from, to) must return { data, error } and apply a
+ * deterministic ORDER BY. Stops on a short page. Returns { data, error, pages }.
+ */
+export async function fetchAllPages(fetchPage, pageSize = SURGERY_PAGE_SIZE, maxPages = 500) {
+  const rows = [];
+  for (let page = 0; page < maxPages; page += 1) {
+    const from = page * pageSize;
+    const { data, error } = await fetchPage(from, from + pageSize - 1);
+    if (error) return { data: page === 0 ? null : rows, error, pages: page };
+    const batch = data || [];
+    rows.push(...batch);
+    if (batch.length < pageSize) return { data: rows, error: null, pages: page + 1 };
+  }
+  return { data: rows, error: null, pages: maxPages };
+}
+
 const supabaseUrl = ENV.supabaseUrl || '';
 const supabaseAnonKey = ENV.supabaseAnonKey || '';
 
@@ -489,36 +508,38 @@ export const db = {
   },
 
   // Fetch surgeries, joining surgeon and patient details (Scoped to active tenant facility)
-  async getSurgeries(facilityId = null) {
+  // Options: { startDate, endDate, pageSize }. Server-side facility/date filters with deterministic
+  // ordering (date desc, id desc) and .range() pagination, so facilities with >1,000 cases are not
+  // silently truncated by the PostgREST max-rows ceiling.
+  async getSurgeries(facilityId = null, options = {}) {
     await this.ensureAuthSession();
     const targetFac = facilityId || this.getActiveFacility()?.id;
+    const { startDate = null, endDate = null, pageSize = SURGERY_PAGE_SIZE } = options || {};
+    const applyFilters = (q) => {
+      let out = q.order('date', { ascending: false }).order('id', { ascending: false });
+      if (targetFac) out = out.eq('facility_id', targetFac);
+      if (startDate) out = out.gte('date', startDate);
+      if (endDate) out = out.lte('date', endDate);
+      return out;
+    };
     try {
-      let query = supabase
-        .from('surgeries')
-        .select('*, patients(*), surgeons(*), operating_rooms(*), surgery_procedures(*), surgery_financial_snapshots(*)')
-        .order('date', { ascending: false });
-
-      if (targetFac) {
-        query = query.eq('facility_id', targetFac);
-      }
-
-      const { data, error } = await query;
+      const { data, error } = await fetchAllPages(
+        (from, to) => applyFilters(supabase
+          .from('surgeries')
+          .select('*, patients(*), surgeons(*), operating_rooms(*), surgery_procedures(*), surgery_financial_snapshots(*)'))
+          .range(from, to),
+        pageSize
+      );
       if (!error && data) return data.filter(s => this.isActiveSurgeryRow(s));
     } catch {
       // Ignore join error and proceed to fallback
     }
 
     // Fallback: direct select without requiring foreign keys in schema cache
-    let fallbackQuery = supabase
-      .from('surgeries')
-      .select('*')
-      .order('date', { ascending: false });
-
-    if (targetFac) {
-      fallbackQuery = fallbackQuery.eq('facility_id', targetFac);
-    }
-
-    const { data, error } = await fallbackQuery;
+    const { data, error } = await fetchAllPages(
+      (from, to) => applyFilters(supabase.from('surgeries').select('*')).range(from, to),
+      pageSize
+    );
     if (error) throw error;
     const activeRows = (data || []).filter(s => this.isActiveSurgeryRow(s));
 

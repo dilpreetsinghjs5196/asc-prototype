@@ -176,6 +176,8 @@ export default function CommandCenter({
       : (activeRoomCount * avgDailyRoomMins * (timeframe === 'Day' ? 1 : timeframe === 'Week' ? 5 : timeframe === 'Month' ? 20 : 250));
 
     filteredSurgeries.forEach(s => {
+      // Cancelled cases are excluded from financial KPIs (still counted in cancellation views).
+      if (String(s.status || '').toLowerCase() === 'cancelled') return;
       const revenue = getCaseRevenue(s);
       const totalSurgCost = getCaseCost(s, includeAdvancedCosts);
 
@@ -200,6 +202,8 @@ export default function CommandCenter({
     let profitableMins = 0;
     let profitableCaseCount = 0;
     filteredSurgeries.forEach(s => {
+      // Cancelled cases are excluded from financial KPIs (still counted in cancellation views).
+      if (String(s.status || '').toLowerCase() === 'cancelled') return;
       const revenue = getCaseRevenue(s);
       const totalSurgCost = getCaseCost(s, includeAdvancedCosts);
       if (revenue > totalSurgCost) {
@@ -266,6 +270,8 @@ export default function CommandCenter({
     let unprofitable = 0;
 
     filteredSurgeries.forEach(s => {
+      // Cancelled cases are excluded from financial KPIs (still counted in cancellation views).
+      if (String(s.status || '').toLowerCase() === 'cancelled') return;
       const revenue = getCaseRevenue(s);
       const totalSurgCost = getCaseCost(s, includeAdvancedCosts);
 

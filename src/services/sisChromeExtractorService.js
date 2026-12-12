@@ -1,3 +1,8 @@
+import { todayIso as todayIsoInZone } from '../utils/financialMetricEngine.js';
+// Facility timezone for SIS date interpretation. Naples Surgery Center: America/New_York (verified
+// facilities.timezone). Callers with a different facility should call setSisFacilityTimeZone().
+let SIS_FACILITY_TIMEZONE = 'America/New_York';
+export function setSisFacilityTimeZone(tz) { if (tz) SIS_FACILITY_TIMEZONE = String(tz); }
 import { computeSisProvenanceSeal } from './sisIntegrationService.js';
 import { normalizePrepaymentMethod } from '../utils/patientPrepaymentUtils.js';
 
@@ -79,7 +84,8 @@ const normalizeDateISO = (raw) => {
   }
   const d = new Date(s);
   if (!Number.isNaN(d.getTime())) {
-    return d.toISOString().slice(0, 10);
+    // Interpret in the facility timezone (not UTC, not the browser) to avoid evening day-shift.
+    return todayIsoInZone(SIS_FACILITY_TIMEZONE, d);
   }
   return null;
 };
@@ -2000,7 +2006,7 @@ function buildCaseInsertPayload(item, facilityId) {
   const c = item.raw || {};
   const payload = {
     facility_id: facilityId,
-    date: c.date || new Date().toISOString().slice(0, 10),
+    date: c.date || todayIsoInZone(SIS_FACILITY_TIMEZONE),
     or_room: item.resolvedRoom?.room_name || normalizeOrLabel(c.orRoom) || 'OR 1',
     operating_room_id: item.resolvedRoom?.id ?? null,
     doctor_name: c.surgeonName || 'Attending Surgeon',
@@ -2209,7 +2215,7 @@ export async function commitApprovedSisSync({
       const b = item.raw;
       if (item.existingTargetTable === 'or_block_schedule' || b.date) {
         const schedPayload = {
-          date: b.date || new Date().toISOString().slice(0, 10),
+          date: b.date || todayIsoInZone(SIS_FACILITY_TIMEZONE),
           room_name: item.resolvedRoom?.room_name || b.roomName || 'OR 1',
           provider_name: b.ownerName,
           start_time: b.startTime,

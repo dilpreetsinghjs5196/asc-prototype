@@ -401,6 +401,7 @@ export const rbacService = {
 
   async _fetchPermissionsForUser(facilityId) {
     const activeFac = facilityId || db.getActiveFacility()?.id;
+    let liveRpcFailed = false;
     try {
       // 1. Try server-side RPC if Migration 002 is applied
       const { data, error } = await supabase.rpc('get_auth_user_permissions', {
@@ -410,12 +411,19 @@ export const rbacService = {
       if (!error && Array.isArray(data) && data.length > 0) {
         return data;
       }
+      if (error) liveRpcFailed = true;
     } catch {
-      // Proceed to fallback
+      liveRpcFailed = true;
     }
 
-    // 2. Client-side fallback based on resolved role
+    // 2. Client-side fallback. UI-only: the database (RLS + SECURITY DEFINER guards, migration 176)
+    //    is the security boundary. When a live backend is configured but the permission RPC fails,
+    //    degrade to read-only rather than trusting a locally cached (localStorage) role.
     const session = db.getSession();
+    const liveBackend = typeof db.isLiveMode === 'function' ? db.isLiveMode() : Boolean(import.meta.env?.VITE_SUPABASE_URL);
+    if (liveRpcFailed && liveBackend) {
+      return this.getPermissionsForRole('viewer');
+    }
     return this.getPermissionsForRole(session?.role);
   },
 

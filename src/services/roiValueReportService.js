@@ -88,7 +88,8 @@ export function calculateRoiMetrics(inputs = {}) {
 
   const netValidatedValue = Number((grossValidatedValue - staffLaborCost).toFixed(2));
 
-  const platformInvestment = Number(inputs.totalPlatformInvestment) || 42000.00;
+  // `??` not `||`: a real 0 input must not be replaced by the seed default (+-100% ROI bug).
+  const platformInvestment = Number(inputs.totalPlatformInvestment ?? 42000.00);
 
   // Net ROI % = ((Net Value - Investment) / Investment) * 100
   let netRoiPercent = 0;
@@ -110,7 +111,7 @@ export function calculateRoiMetrics(inputs = {}) {
     paybackPeriodMonths = Number((platformInvestment / monthlyNetRate).toFixed(2));
   }
 
-  const costOfInaction = Number(inputs.costOfInaction) || 164500.00;
+  const costOfInaction = Number(inputs.costOfInaction ?? 164500.00);
 
   return {
     recoveredRevenue,

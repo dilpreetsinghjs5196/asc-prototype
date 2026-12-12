@@ -326,7 +326,7 @@ export function buildCommandCenterMetricPayload({
         category: `Executive Dashboard KPI (${timeframe})`,
         title: 'Net Margin per OR Hour',
         value: formatSignedCurrency(kpis.marginPerHour || 0),
-        subtitle: `${formatSignedCurrency(kpis.ebitda || 0)} net EBITDA (${kpis.ebitdaPercent || '0.0'}% margin)`,
+        subtitle: `${formatSignedCurrency(kpis.ebitda || 0)} case contribution margin (${kpis.ebitdaPercent || '0.0'}% of net revenue; excludes facility OpEx, not EBITDA)`,
         status: (kpis.marginPerHour || 0) >= 750 ? 'good' : (kpis.marginPerHour || 0) >= 0 ? 'warn' : 'bad',
         statusLabel: (kpis.marginPerHour || 0) >= 750 ? 'High Margin Yield' : (kpis.marginPerHour || 0) >= 0 ? 'Tight Spread' : 'Negative Spread',
         definition: ASC_TERM_GLOSSARY['Net Margin per OR Hour'].definition,
@@ -334,7 +334,7 @@ export function buildCommandCenterMetricPayload({
         steps: [
           { label: 'Total Net Revenue', value: formatCurrency(kpis.totalRevenue || 0), detail: `${caseCount} filtered cases` },
           { label: 'Total Case Costs', value: formatCurrency(kpis.totalCosts || 0), detail: costScope },
-          { label: 'Operating Profit (EBITDA Proxy)', value: formatSignedCurrency(kpis.ebitda || 0), detail: `${kpis.ebitdaPercent || '0.0'}% of net revenue over ${totalHours} OR hrs` }
+          { label: 'Case Contribution Margin (not EBITDA)', value: formatSignedCurrency(kpis.ebitda || 0), detail: `${kpis.ebitdaPercent || '0.0'}% of net revenue over ${totalHours} OR hrs` }
         ],
         breakdownTitle: 'Top Net-Margin Surgeons / Cases',
         breakdownRows: topCasesByMargin,
@@ -534,7 +534,7 @@ export function buildExecutiveSummaryMetricPayload({
       return {
         id: 'operating_margin',
         category: `Executive Summary Financial KPI (${timeframe})`,
-        title: 'Operating Margin (EBITDA / NOI Proxy)',
+        title: 'Case Contribution Margin (excludes facility OpEx — not EBITDA)',
         value: formatCurrency(m.operatingMargin || 0),
         subtitle: `Operating Margin Ratio: ${m.ebitdaPct || 0}%`,
         status: Number(m.ebitdaPct || 0) >= 22 ? 'good' : Number(m.ebitdaPct || 0) >= 10 ? 'warn' : 'bad',
@@ -544,7 +544,7 @@ export function buildExecutiveSummaryMetricPayload({
         steps: [
           { label: 'Net Revenue', value: formatCurrency(m.netRevenue || 0), detail: 'Facility reimbursement across filtered cases' },
           { label: 'Total Case Costs', value: formatCurrency(m.totalDirectCost || 0), detail: `${m.costRatioPct || 0}% cost-to-revenue ratio` },
-          { label: 'Operating Margin ($)', value: formatSignedCurrency(m.operatingMargin || 0), detail: `${m.ebitdaPct || 0}% EBITDA margin ratio` }
+          { label: 'Operating Margin ($)', value: formatSignedCurrency(m.operatingMargin || 0), detail: `${m.ebitdaPct || 0}% contribution margin ratio` }
         ],
         breakdownTitle: 'Cost Categories Deducted',
         breakdownRows: (m.dynamicSupplyBreakdown || []).map((c) => ({

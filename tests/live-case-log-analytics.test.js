@@ -567,7 +567,10 @@ describe('Live Case Log Analytics Service', () => {
       assert.ok(lineByCode['5000'] > 0, 'Direct variable clinical costs must be non-zero when live cases exist');
       const recomputedEbitda = lineByCode['4100'] - lineByCode['5000'] - lineByCode['5100'] - lineByCode['5200'];
       assert.ok(Math.abs(recomputedEbitda - lineByCode['6000']) <= 0.05, 'Monthly CFO P&L must tie Net - Costs - OpEx === EBITDA');
-      assert.ok(Math.abs(rpt.monthly.cashBridge.closing_cash_usd - lineByCode['6000']) <= 0.05);
+      // Remediation (Phase 1C): closing cash is cash-basis and must NOT equal accrual EBITDA.
+      // Fixture configures no opening cash, so ending cash is explicitly unavailable (null).
+      assert.equal(rpt.monthly.cashBridge.closing_cash_usd, null);
+      assert.equal(rpt.monthly.cashBridge.opening_cash_usd, 'NOT CONFIGURED');
       assert.equal(rpt.payer.scorecards.length, 2);
       assert.equal(rpt.cpt.scorecards.length, 3);
       assert.deepEqual(rpt.denialAr.workqueue, []);

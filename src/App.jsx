@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { legacyCaseRevenue } from './utils/financialMetricEngine.js';
 import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
 import { db, DEFAULT_FACILITIES } from './lib/supabase';
@@ -1366,13 +1367,12 @@ export default function App() {
     }
 
     filteredSurgeries.forEach((surg, idx) => {
-      // Basic aggregations
-      const rawRev = Number(surg.revenue !== undefined ? surg.revenue : (surg.expected_reimbursement || 0));
-      const writeOff = Number(surg.write_off || 0);
-      const rev = surg.revenue !== undefined ? surg.revenue : (surg.is_probono ? 0 : Math.max(0, rawRev - writeOff));
+      // Basic aggregations. Cancelled cases contribute no revenue/cost to financial KPIs.
+      const isCancelledCase = String(surg.status || '').toLowerCase() === 'cancelled';
+      const rev = isCancelledCase ? 0 : (surg.revenue !== undefined ? Number(surg.revenue) || 0 : legacyCaseRevenue(surg));
       const directCost = Number(surg.supplies || surg.supplies_cost || 0) + Number(surg.implants || surg.implants_cost || 0) + Number(surg.medications_cost || 0) + Number(surg.tray_cost || 0);
       const overheadCost = Number(surg.labor || surg.actual_labor_cost || 0) + Number(surg.roomCost || surg.actual_room_cost || 0);
-      const cost = directCost + (includeAdvancedCosts ? overheadCost : 0);
+      const cost = isCancelledCase ? 0 : directCost + (includeAdvancedCosts ? overheadCost : 0);
       const marg = rev - cost;
       const isCancelled = surg.status?.toLowerCase() === 'cancelled';
 
@@ -1876,7 +1876,8 @@ export default function App() {
         ] = await Promise.all([
           db.getSurgeons(currentFacId),
           db.getSurgeries(currentFacId),
-          db.getPatients(currentFacId),
+          // Minimum-necessary: roles without PHI access hydrate from the server-masked view.
+          db.getPatients(currentFacId, { useMaskedView: !canViewPHI }),
           db.getCPTCodes(currentFacId),
           db.getOperatingRooms ? db.getOperatingRooms(currentFacId).catch(() => []) : Promise.resolve([]),
           db.getORBlockSchedule ? db.getORBlockSchedule(currentFacId).catch(() => []) : Promise.resolve([]),
@@ -1930,9 +1931,9 @@ export default function App() {
         // 1. Process surgeries list
         const mappedSurgeries = loadedSurgeries.map(surg => {
           const doctorName = formatDoctorName(surg.surgeons) || surg.doctor_name || 'Unknown Surgeon';
-          const rawReimb = Number(surg.expected_reimbursement || 0);
           const writeOff = Number(surg.write_off || 0);
-          const revenue = surg.is_probono ? 0 : Math.max(0, rawReimb - writeOff);
+          // Canonical engine: no double deduction of contractual write-offs; cancelled/pro bono = 0.
+          const revenue = legacyCaseRevenue(surg);
           const supplies = Number(surg.supplies_cost || 0);
           const implants = Number(surg.implants_cost || 0);
           const labor = Number(surg.actual_labor_cost || 0);
@@ -2345,9 +2346,8 @@ export default function App() {
     setSurgeries(prev => prev.map(s => {
       if (String(s.id) !== String(surgeryId)) return s;
       const merged = { ...s, ...updatedFields };
-      const rawReimb = Number(merged.expected_reimbursement || 0);
       const writeOff = Number(merged.write_off || 0);
-      const revenue = merged.is_probono ? 0 : Math.max(0, rawReimb - writeOff);
+      const revenue = legacyCaseRevenue(merged);
       const supplies = Number(merged.supplies_cost || 0);
       const implants = Number(merged.implants_cost || 0);
       const labor = Number(merged.actual_labor_cost || 0);
@@ -4886,7 +4886,7 @@ export default function App() {
                             <YAxis domain={[0, (dataMax) => Math.ceil((Number(dataMax) || 10000) * 1.15 / 50000) * 50000]} allowDataOverflow={true} stroke="#5e6c84" fontSize={10} tickLine={false} />
                             <Tooltip contentStyle={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)', boxShadow: '0 2px 8px rgba(0,0,0,0.08)', fontSize: '11px', color: 'var(--text-primary)' }} />
                             <Legend />
-                            <Bar dataKey="revenue" fill="var(--color-blue)" name="Gross Revenue" radius={[4, 4, 0, 0]} />
+                            <Bar dataKey="revenue" fill="var(--color-blue)" name="Net Revenue (Expected)" radius={[4, 4, 0, 0]} />
                             <Bar dataKey="cost" fill="var(--color-grey)" name="Operating Costs" radius={[4, 4, 0, 0]} />
                           </BarChart>
                         </ResponsiveContainer>
@@ -4981,7 +4981,7 @@ export default function App() {
                           <span className="kpi-click-hint" style={{ marginTop: 0 }}><Calculator size={11} /> Click to inspect math</span>
                         </h4>
                         <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', margin: '4px 0 0 0', lineHeight: '1.4' }}>
-                          1. <strong>Top Specialty Performance:</strong> {executiveOverviewMetrics.topSpecialty ? `${executiveOverviewMetrics.topSpecialty.name} leads volume with ${executiveOverviewMetrics.topSpecialty.value} completed cases generating ${executiveOverviewMetrics.topSpecialty.revenue.toLocaleString('en-US', { style: 'currency', currency: 'USD' })} in gross billing.` : 'No specialty data available.'}<br />
+                          1. <strong>Top Specialty Performance:</strong> {executiveOverviewMetrics.topSpecialty ? `${executiveOverviewMetrics.topSpecialty.name} leads volume with ${executiveOverviewMetrics.topSpecialty.value} completed cases generating ${executiveOverviewMetrics.topSpecialty.revenue.toLocaleString('en-US', { style: 'currency', currency: 'USD' })} in expected net revenue.` : 'No specialty data available.'}<br />
                           2. <strong>Facility Scorecard Highlight:</strong> {executiveOverviewMetrics.topFacility ? `${executiveOverviewMetrics.topFacility.name} is operating at ${executiveOverviewMetrics.topFacility.util}% capacity with a net financial margin contribution of ${executiveOverviewMetrics.topFacility.netMargin.toLocaleString('en-US', { style: 'currency', currency: 'USD' })}.` : 'No facility data available.'}<br />
                           3. <strong>Operational Cost Efficiency:</strong> Total recorded case expenditure across all logs stands at {executiveOverviewMetrics.totalDirectCost.toLocaleString('en-US', { style: 'currency', currency: 'USD' })} ({executiveOverviewMetrics.costRatioPct}% of gross revenue), with an average per-case net contribution of {executiveOverviewMetrics.avgContribution.toLocaleString('en-US', { style: 'currency', currency: 'USD' })}.
                         </p>
@@ -5002,7 +5002,7 @@ export default function App() {
                   {/* Facility Comparative Scoreboard table */}
                   <div className="dashboard-card">
                     <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-                      <h3 className="card-title">ASC Facility Scorecard</h3>
+                      <h3 className="card-title">Operating Room Scorecard</h3>
                       <span className="card-subtitle-note">Click any row to inspect calculation • Updated {new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
                     </div>
 
@@ -5014,7 +5014,7 @@ export default function App() {
                             <th>Completed Cases</th>
                             <th><TermTooltip term="OR Utilization">OR Utilization %</TermTooltip></th>
                             <th><TermTooltip term="Profitable Utilization">Profitable Util %</TermTooltip></th>
-                            <th>Gross Revenue</th>
+                            <th>Net Revenue (Expected)</th>
                             <th>Direct Cost</th>
                             <th>Net Margin</th>
                             <th>Cancellations</th>
@@ -5535,7 +5535,7 @@ export default function App() {
                         </div>
                         <div style={{ padding: '12px', border: '1px solid var(--border-light)', borderRadius: '8px' }}>
                           <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Direct Clinical Cost</div>
-                          <div style={{ fontSize: '1.2rem', fontWeight: 700 }}>${Math.round(fin.totalDirectCost || 0).toLocaleString()}</div>
+                          <div style={{ fontSize: '1.2rem', fontWeight: 700 }}>${Math.round(fin.totalDirectCosts ?? fin.totalDirectCost ?? 0).toLocaleString()}</div>
                         </div>
                         <div style={{ padding: '12px', border: '1px solid var(--border-light)', borderRadius: '8px' }}>
                           <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Contribution Margin</div>
@@ -5585,7 +5585,7 @@ export default function App() {
                             <th>Labor Cost</th>
                             <th>Implants / Supplies</th>
                             <th><TermTooltip term="Contribution Margin">Contrib. Margin</TermTooltip></th>
-                            <th><TermTooltip term="EBITDA">EBITDA %</TermTooltip></th>
+                            <th><TermTooltip term="Contribution Margin">Contrib. Margin %</TermTooltip></th>
                           </tr>
                         </thead>
                         <tbody>
