@@ -465,6 +465,28 @@ export const db = {
             hasMore = false;
         }
     }
+    if (targetFac) {
+      let facQuery = supabase
+        .from('cpt_codes')
+        .select('*')
+        .eq('facility_id', targetFac)
+        .eq('is_active', true);
+      if (dos) {
+        facQuery = facQuery.lte('effective_date', dos).or(`termination_date.is.null,termination_date.gte.${dos}`);
+      } else if (!includeTerminated) {
+        const today = new Date().toISOString().split('T')[0];
+        facQuery = facQuery.or(`termination_date.is.null,termination_date.gte.${today}`);
+      }
+      const { data: facRows } = await facQuery;
+      if (facRows && facRows.length > 0) {
+        const seenCodes = new Set(allCodes.map(r => `${r.code}|${r.facility_id || ''}`));
+        for (const r of facRows) {
+          if (!seenCodes.has(`${r.code}|${r.facility_id || ''}`)) {
+            allCodes.push(r);
+          }
+        }
+      }
+    }
     if (targetFac && allCodes.length > 0) {
       const preferred = new Map();
       for (const row of allCodes) {
@@ -1972,7 +1994,79 @@ export const db = {
       .insert([payload])
       .select();
     if (error) throw error;
-    return data?.[0] || null;
+    const savedRow = data?.[0] || null;
+    if (savedRow) {
+      await this._syncCptMasterAndVersion(savedRow);
+    }
+    return savedRow;
+  },
+
+  async _syncCptMasterAndVersion(savedRow) {
+    if (!savedRow?.code) return;
+    try {
+      let { data: master } = await supabase
+        .from('cpt_master')
+        .select('id')
+        .eq('code', savedRow.code)
+        .maybeSingle();
+
+      if (!master?.id) {
+        const { data: insertedMaster } = await supabase
+          .from('cpt_master')
+          .insert([{
+            code: savedRow.code,
+            description: savedRow.description || savedRow.code,
+            specialty: savedRow.category || 'General',
+            procedure_group: savedRow.procedure_group || null,
+            body_part: savedRow.body_part || null,
+            average_duration_minutes: savedRow.average_duration ?? 60,
+            typical_turnover_minutes: savedRow.turnover_time ?? 15
+          }])
+          .select('id')
+          .maybeSingle();
+        master = insertedMaster;
+      }
+      if (!master?.id) return;
+
+      const effDate = savedRow.effective_date || new Date().toISOString().split('T')[0];
+      const codeYear = parseInt(String(effDate).slice(0, 4), 10) || new Date().getFullYear();
+      const versionPatch = {
+        reimbursement: savedRow.reimbursement ?? 0,
+        gross_charge: savedRow.gross_charge ?? 0,
+        effective_date: effDate,
+        termination_date: savedRow.termination_date || null,
+        code_year: codeYear,
+        is_active: savedRow.is_active !== false,
+        payment_indicator: savedRow.payment_indicator || 'A2',
+        procedure_indicator: savedRow.procedure_indicator || 'A2',
+        is_device_intensive: Boolean(savedRow.is_device_intensive),
+        device_offset_percentage: savedRow.device_offset_percentage ?? 0,
+        coverage_status: savedRow.coverage_status || 'Covered_Surgical',
+        legacy_cpt_id: savedRow.id
+      };
+
+      const targetFac = savedRow.facility_id || this.getActiveFacility()?.id || null;
+      let existingQuery = supabase
+        .from('cpt_code_versions')
+        .select('id')
+        .eq('cpt_master_id', master.id);
+      existingQuery = targetFac
+        ? existingQuery.eq('facility_id', targetFac)
+        : existingQuery.is('facility_id', null);
+
+      const { data: existingVer } = await existingQuery.limit(1);
+      if (existingVer && existingVer.length > 0) {
+        await supabase.from('cpt_code_versions').update(versionPatch).eq('id', existingVer[0].id);
+      } else {
+        await supabase.from('cpt_code_versions').insert([{
+          cpt_master_id: master.id,
+          facility_id: targetFac,
+          ...versionPatch
+        }]);
+      }
+    } catch (syncErr) {
+      console.warn('Best-effort cpt_master/cpt_code_versions sync skipped:', syncErr);
+    }
   },
 
   // Update an existing CPT code with 350% gross charge synchronization & shared CMS facility-override handling
@@ -2004,6 +2098,35 @@ export const db = {
         p_updates: payload
       });
       if (!rpcErr && rpcData && (rpcData.id || rpcData.code)) {
+        if (payload.effective_date !== undefined || payload.termination_date !== undefined) {
+          const datePatch = {};
+          if (payload.effective_date !== undefined) datePatch.effective_date = payload.effective_date;
+          if (payload.termination_date !== undefined) datePatch.termination_date = payload.termination_date;
+          const { data: datedRow } = await supabase
+            .from('cpt_codes')
+            .update(datePatch)
+            .eq('id', rpcData.id)
+            .select()
+            .maybeSingle();
+          if (datedRow) {
+            Object.assign(rpcData, datedRow);
+          }
+          if (rpcData.code && targetFac) {
+            const { data: master } = await supabase
+              .from('cpt_master')
+              .select('id')
+              .eq('code', rpcData.code)
+              .maybeSingle();
+            if (master?.id) {
+              await supabase
+                .from('cpt_code_versions')
+                .update(datePatch)
+                .eq('cpt_master_id', master.id)
+                .eq('facility_id', targetFac);
+            }
+          }
+        }
+        await this._syncCptMasterAndVersion(rpcData);
         return rpcData;
       }
     } catch {

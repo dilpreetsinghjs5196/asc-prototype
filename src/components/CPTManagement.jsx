@@ -198,6 +198,8 @@ export default function CPTManagement({
     gross_charge: '',
     active_published: true,
     active_code: true,
+    effective_date: '',
+    termination_date: '',
     facility_id: activeFacility?.id || ''
   });
 
@@ -235,6 +237,8 @@ export default function CPTManagement({
       gross_charge: '',
       active_published: true,
       active_code: true,
+      effective_date: new Date().toISOString().split('T')[0],
+      termination_date: '',
       facility_id: activeFacility?.id || (facilitiesList[0]?.id || '')
     });
     setModalOpen(true);
@@ -260,6 +264,8 @@ export default function CPTManagement({
       gross_charge: cpt.gross_charge !== null && cpt.gross_charge !== undefined ? String(cpt.gross_charge) : '',
       active_published: cpt.is_active !== false,
       active_code: cpt.is_active !== false,
+      effective_date: cpt.effective_date || '',
+      termination_date: cpt.termination_date || '',
       facility_id: cpt.facility_id || activeFacility?.id || ''
     });
     setModalOpen(true);
@@ -314,6 +320,8 @@ export default function CPTManagement({
         ? parseFloat(form.gross_charge)
         : Math.round(parseFloat(form.reimbursement || 0) * 3.5),
       is_active: form.active_published && form.active_code,
+      effective_date: form.effective_date || null,
+      termination_date: form.termination_date || null,
       facility_id: form.facility_id || activeFacility?.id || null
     };
 
@@ -1012,6 +1020,31 @@ export default function CPTManagement({
                 </div>
 
                 <div></div> {/* Spacer */}
+              </div>
+
+              {/* Row 5: Effective & Termination Dates */}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '16px' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                  <label style={{ fontSize: '0.8rem', fontWeight: '600', color: 'var(--text-secondary)' }}>Effective Date</label>
+                  <input
+                    type="date"
+                    className="date-range-selector"
+                    style={{ width: '100%', height: '38px' }}
+                    value={form.effective_date}
+                    onChange={(e) => setForm({ ...form, effective_date: e.target.value })}
+                  />
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                  <label style={{ fontSize: '0.8rem', fontWeight: '600', color: 'var(--text-secondary)' }}>Termination Date</label>
+                  <input
+                    type="date"
+                    className="date-range-selector"
+                    style={{ width: '100%', height: '38px' }}
+                    value={form.termination_date}
+                    onChange={(e) => setForm({ ...form, termination_date: e.target.value })}
+                  />
+                </div>
               </div>
 
               {/* Row 5 / Footer Actions */}
