@@ -25,6 +25,7 @@ import {
 import { buildLiveRcmViewPayloads } from '../services/liveCaseLogAnalyticsService';
 import { db } from '../lib/supabase';
 import './CarcRarcModelView.css';
+import { secureLegacyCsvExport } from '../utils/secureExport';
 
 export default function CarcRarcModelView({
   surgeries = null,
@@ -171,14 +172,8 @@ export default function CarcRarcModelView({
       `"${i.actionDetails.label}"`,
       i.status
     ]);
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `CARC_RARC_Denial_Analysis_${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    // Server-authorized, audited, PHI-minimised export (src/utils/secureExport.js).
+    secureLegacyCsvExport({ fileName: `CARC_RARC_Denial_Analysis_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows, tableName: 'CarcRarcModelView' });
   };
 
   return (

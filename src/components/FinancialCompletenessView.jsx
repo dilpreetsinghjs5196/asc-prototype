@@ -29,6 +29,7 @@ import {
 } from '../lib/financialCompletenessService.js';
 import { buildLiveCaseLedgerAndMargins } from '../services/liveCaseLogAnalyticsService.js';
 import './FinancialCompletenessView.css';
+import { secureLegacyCsvExport } from '../utils/secureExport';
 
 export default function FinancialCompletenessView({ surgeries, cptCodes = [], activeFacility = null }) {
   const [activeTab, setActiveTab] = useState('case_matrix'); // case_matrix, payer_summary, surgeon_rankings, remediation_hub
@@ -156,15 +157,8 @@ export default function FinancialCompletenessView({ surgeries, cptCodes = [], ac
       ];
     });
 
-    const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.setAttribute('download', `financial_completeness_audit_${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    // Server-authorized, audited, PHI-minimised export (src/utils/secureExport.js).
+    secureLegacyCsvExport({ fileName: `financial_completeness_audit_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows, tableName: 'FinancialCompletenessView' });
   };
 
   return (

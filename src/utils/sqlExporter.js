@@ -84,8 +84,42 @@ export const PHI_RESTRICTED_TABLES = new Set([
   'patients', 'patient_external_identifiers', 'patient_insurance_coverages', 'surgeries',
   'surgery_procedures', 'case_events', 'case_milestones', 'anesthesia_records', 'users',
   'facility_memberships', 'audit_logs', 'staff', 'claims', 'claim_lines', 'rcm_patient_balances',
-  'edi_835_claim_payments', 'chatbot_questions', 'agent_context', 'agent_events'
+  'edi_835_claim_payments', 'chatbot_questions', 'agent_context', 'agent_events',
+  // Phase 1B: indirect identifiers / free text linked to cases or people
+  'surgery_financial_snapshots', 'case_surgeons', 'case_staff_assignments', 'agent_tasks', 'agent_runs',
+  'agent_approvals', 'staff_credentials', 'staff_time_off', 'staff_shifts', 'surgeon_time_off'
 ]);
+
+// Roles allowed to produce a SQL backup (server-confirmed through fn_authorize_export).
+export const SQL_EXPORT_ROLES = new Set(['super_admin', 'org_admin', 'facility_admin']);
+
+export class SqlExportDisabledError extends Error {
+  constructor(reason) {
+    super(reason === 'DISABLED'
+      ? 'Browser SQL export is disabled for this deployment (VITE_ENABLE_SQL_EXPORT).'
+      : `SQL export not authorized (${reason}).`);
+    this.name = 'SqlExportDisabledError';
+    this.reason = reason;
+  }
+}
+
+/** Gate: feature flag (default off) + server-confirmed admin role for the facility. */
+export async function assertSqlExportAllowed(facilityId, deps = {}) {
+  const enabled = deps.enabled ?? (typeof import.meta !== 'undefined' && import.meta.env
+    ? import.meta.env.VITE_ENABLE_SQL_EXPORT === 'true' : false);
+  if (!enabled) throw new SqlExportDisabledError('DISABLED');
+  const authorize = deps.authorize || (async () => {
+    const { supabase } = await import('../lib/supabase.js');
+    const { data, error } = await supabase.rpc('fn_authorize_export', {
+      p_facility_id: facilityId, p_export_type: 'sql', p_contains_phi: false
+    });
+    return error ? { allowed: false, reason: 'AUTHORIZATION_ERROR' } : (data || { allowed: false, reason: 'NO_DECISION' });
+  });
+  const decision = await authorize();
+  if (!decision?.allowed) throw new SqlExportDisabledError(decision?.reason || 'NOT_AUTHORIZED');
+  if (!SQL_EXPORT_ROLES.has(decision.role)) throw new SqlExportDisabledError('ADMIN_ROLE_REQUIRED');
+  return decision;
+}
 
 export function isPhiRestrictedTable(tableName) {
   const t = String(tableName || '').toLowerCase();
@@ -146,6 +180,9 @@ export async function exportDatabaseSql(options = {}) {
     facilityId = options.facilityId || null;
     facilityName = options.facilityName || null;
   }
+
+  // Disabled by default; requires the deployment flag and a server-confirmed admin role.
+  await assertSqlExportAllowed(facilityId, (options && options.gate) || {});
 
   // In full emergency backup mode, dynamically discover all live tables from PostgreSQL
   if (scope === 'full') {

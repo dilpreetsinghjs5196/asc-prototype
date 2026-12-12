@@ -28,6 +28,7 @@ import revenueLeakageService, {
 } from '../lib/revenueLeakageService';
 import './RevenueLeakageView.css';
 import { buildLiveRcmViewPayloads } from '../services/liveCaseLogAnalyticsService';
+import { secureLegacyCsvExport } from '../utils/secureExport';
 
 export default function RevenueLeakageView({
   surgeries = null,
@@ -164,14 +165,8 @@ export default function RevenueLeakageView({
       o.realized_recovered_amount,
       o.filing_deadline || 'N/A'
     ]);
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `revenue_leakage_audit_${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    // Server-authorized, audited, PHI-minimised export (src/utils/secureExport.js).
+    secureLegacyCsvExport({ fileName: `revenue_leakage_audit_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows, tableName: 'RevenueLeakageView' });
   };
 
   return (

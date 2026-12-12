@@ -94,9 +94,10 @@ export default function BlockReleaseEventsView({ surgeries: propSurgeries, activ
       const dbReleases = cancelledSurgeries.map((s, idx) => {
         const durationHours = Math.max(1, Number(s.actual_duration_minutes || s.duration_minutes || s.duration || 120) / 60);
         const start = s.start_time ? String(s.start_time).slice(0, 5) : '08:00';
+        // Lead time is unknown (not 0 / late) when the cancellation timestamp was not recorded.
         const leadHours = s.cancelled_at && s.date
           ? Math.max(0, (new Date(`${s.date}T${start}:00`).getTime() - new Date(s.cancelled_at).getTime()) / 3600000)
-          : 0;
+          : null;
         const requiredLeadHours = 120;
         const primaryCpt = Array.isArray(s.cpt_codes) && s.cpt_codes.length > 0 ? String(s.cpt_codes[0]) : (s.cpt_code || 'Cancelled Case');
         const roomLabel = s.or_room || s.or || normRooms[0]?.room_name || 'Operating Room';
@@ -112,14 +113,23 @@ export default function BlockReleaseEventsView({ surgeries: propSurgeries, activ
           specialty_code: s.specialty || 'GENERAL',
           surgery_date: s.date || new Date().toISOString().slice(0, 10),
           block_start_time: start,
-          block_end_time: '15:00',
+          block_end_time: s.end_time ? String(s.end_time).slice(0, 5) : null,
           released_hours: Number(durationHours.toFixed(1)),
-          release_trigger: 'VOLUNTARY_SURGEON',
-          release_reason_code: 'INSUFFICIENT_VOLUME',
-          release_timestamp: s.cancelled_at || new Date().toISOString(),
+          release_trigger: 'CASE_CANCELLATION',
+          release_reason_code: s.cancellation_reason_code || s.cancellation_reason || 'NOT_RECORDED',
+          release_timestamp: s.cancelled_at || null,
           required_lead_time_hours: requiredLeadHours,
-          actual_lead_time_hours: Number(leadHours.toFixed(1)),
-          timeliness_status: determineTimelinessStatus(leadHours, requiredLeadHours),
+          actual_lead_time_hours: leadHours === null ? null : Number(leadHours.toFixed(1)),
+          timeliness_status: leadHours === null ? 'LEAD_TIME_UNKNOWN' : determineTimelinessStatus(leadHours, requiredLeadHours),
+          // keys the table and KPI cards read (previously undefined in live mode)
+          released_minutes: Math.round(durationHours * 60),
+          reallocated_minutes: 0,
+          lead_time_hours: leadHours === null ? null : Number(leadHours.toFixed(1)),
+          required_lead_hours: requiredLeadHours,
+          original_owner_name: s.doctor_name || s.surgeon_name || 'Attending Surgeon',
+          original_specialty: s.specialty || 'GENERAL',
+          start_time: start,
+          end_time: s.end_time ? String(s.end_time).slice(0, 5) : null,
           reallocation_status: 'OPEN_POOL',
           reallocated_hours: 0,
           downstaffed_savings_amount: 0,
@@ -584,7 +594,7 @@ export default function BlockReleaseEventsView({ surgeries: propSurgeries, activ
                       </td>
                       <td>
                         <div className="lead-time-cell">
-                          <strong>{rel.lead_time_hours} hrs</strong>
+                          <strong>{rel.lead_time_hours === null || rel.lead_time_hours === undefined ? "Not recorded" : `${rel.lead_time_hours} hrs`}</strong>
                           <span className="lead-subtext">Req: {rel.required_lead_hours}h</span>
                         </div>
                       </td>

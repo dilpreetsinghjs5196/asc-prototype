@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { resolveSpecPath } from './helpers/specPaths.js';
 import missingChargeService, {
   CHARGE_CATEGORIES,
   MISSING_CHARGE_STATUSES,
@@ -258,7 +259,7 @@ describe('Phase 92 — Missing Charge Detection Engine Test Suite', () => {
 
   describe('7. Application Wiring & Master Documentation Completeness', () => {
     const appPath = path.join(rootDir, 'src', 'App.jsx');
-    const specPhase09Path = path.join(rootDir, '..', 'ASCANALYST_All_Modules', 'ASCANALYST_MD_SPECS', 'Phase_09_Revenue_Leakage', '92_MISSING_CHARGE_DETECTION.md');
+    const specPhase09Path = resolveSpecPath('Phase_09_Revenue_Leakage', '92_MISSING_CHARGE_DETECTION.md');
     const specDocsPhasesPath = path.join(rootDir, 'docs', 'phases', '92_MISSING_CHARGE_DETECTION.md');
 
     test('should verify MissingChargeDetectionView is registered in App.jsx', () => {

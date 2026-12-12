@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { resolveSpecPath } from './helpers/specPaths.js';
 import denialsService, {
   DENIAL_CATEGORIES,
   DENIAL_STATUSES,
@@ -207,7 +208,7 @@ describe('Phase 85 — Denials Model & Management Engine Suite', () => {
 
   describe('8. Master Specifications Directory Integrity', () => {
     test('should maintain populated 85_DENIALS_MODEL.md specification', () => {
-      const specPath = 'E:\\medicalAI\\ASCANALYST_All_Modules\\ASCANALYST_MD_SPECS\\Phase_08_RCM\\85_DENIALS_MODEL.md';
+      const specPath = resolveSpecPath('Phase_08_RCM', '85_DENIALS_MODEL.md');
       assert.ok(fs.existsSync(specPath), 'Specification file must exist');
 
       const content = fs.readFileSync(specPath, 'utf8');

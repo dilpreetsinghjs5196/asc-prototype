@@ -29,6 +29,7 @@ import {
 
 import { SEED_STAFFING_WINDOWS } from '../src/services/roomStaffingWindowService.js';
 
+import { resolveSpecPath } from './helpers/specPaths.js';
 describe('Phase A2 — Block Schedule Model & Allocation Architecture Test Suite', () => {
 
   // 1. Taxonomy & Definitions
@@ -304,7 +305,7 @@ describe('Phase A2 — Block Schedule Model & Allocation Architecture Test Suite
 
     test('Phase A2 master specification documents exist and are complete', () => {
       const localSpecPath = path.join(ROOT_DIR, 'docs', 'phases', 'A2_BLOCK_SCHEDULE_MODEL.md');
-      const externalSpecPath = 'e:\\medicalAI\\ASCANALYST_All_Modules\\ASCANALYST_MD_SPECS\\Phase_10_OR_Scheduling\\A2_BLOCK_SCHEDULE_MODEL.md';
+      const externalSpecPath = resolveSpecPath('Phase_10_OR_Scheduling', 'A2_BLOCK_SCHEDULE_MODEL.md');
 
       assert.ok(fs.existsSync(localSpecPath), 'docs/phases/A2_BLOCK_SCHEDULE_MODEL.md must exist');
       assert.ok(fs.existsSync(externalSpecPath), 'External spec must exist');

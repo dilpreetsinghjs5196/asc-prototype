@@ -17,6 +17,7 @@ import PrebillCompletenessModal from './PrebillCompletenessModal';
 import SearchableSelect from './SearchableSelect';
 import TermTooltip from './TermTooltip';
 import { getCaseBillingPaymentBreakdown } from '../services/liveCaseLogAnalyticsService';
+import { secureCsvExport, describeExportDenial } from '../utils/secureExport';
 import {
     PREPAYMENT_METHOD_OPTIONS,
     reconcilePrepaymentWithBilling
@@ -117,6 +118,7 @@ const SurgeryScheduler = ({
     const [showSchedule, setShowSchedule] = useState(false);
     const [showOverview, setShowOverview] = useState(false);
     const [editingSurgery, setEditingSurgery] = useState(null);
+    const [exportMessage, setExportMessage] = useState(null);
     const [expandedMonths, setExpandedMonths] = useState(new Set());
     const [monthPages, setMonthPages] = useState({});
     const [cptSearchQuery, setCptSearchQuery] = useState('');
@@ -980,26 +982,41 @@ const SurgeryScheduler = ({
             (formData.paymentModel === 'Self_Pay' && parseFloat(formData.cosmeticFacilityFee || 0) > 0)
         );
 
-        // Expected Reimbursement logic
+        // Expected Reimbursement logic.
+        // Gross charge (billed) and expected reimbursement (allowable) are tracked separately:
+        // gross charge must never be saved as expected reimbursement (see FINANCIAL_METRIC_DICTIONARY).
         let reimbursementSum = 0;
+        let grossChargeSum = 0;
+        let linesMissingAllowable = 0;
+        const hasAllowableRate = (cpt) => [cpt.wage_adjusted_rate, cpt.contracted_reimbursement, cpt.reimbursement]
+            .some((v) => v !== null && v !== undefined && v !== '');
         if (useCosmeticOverride) {
             reimbursementSum = parseFloat(formData.cosmeticFacilityFee || 0);
+            grossChargeSum = reimbursementSum;
             noteText += (noteText ? '; ' : '') + `Fixed Facility Fee Case - Facility: $${reimbursementSum.toLocaleString()}, Anesthesia: $${parseFloat(formData.cosmeticAnesthesiaFee || 0).toLocaleString()}`;
         } else if (formData.procedureLines && formData.procedureLines.length > 0) {
             formData.procedureLines.forEach(line => {
                 const cpt = cptCodes.find(c => String(c.code) === String(line.cpt_code || line.code));
                 if (cpt) {
-                    const units = parseFloat(line.units || 1);
-                    reimbursementSum += parseFloat(cpt.gross_charge || 0) * (Number.isFinite(units) && units > 0 ? units : 1);
+                    const rawUnits = parseFloat(line.units || 1);
+                    const units = Number.isFinite(rawUnits) && rawUnits > 0 ? rawUnits : 1;
+                    grossChargeSum += parseFloat(cpt.gross_charge || 0) * units;
+                    if (!hasAllowableRate(cpt)) linesMissingAllowable += 1;
+                    reimbursementSum += parseFloat(cpt.wage_adjusted_rate ?? cpt.contracted_reimbursement ?? cpt.reimbursement ?? 0) * units;
                 }
             });
         } else {
             formData.selectedCptCodes.forEach(code => {
                 const cpt = cptCodes.find(c => String(c.code) === String(code));
                 if (cpt) {
-                    reimbursementSum += parseFloat(cpt.gross_charge || 0);
+                    grossChargeSum += parseFloat(cpt.gross_charge || 0);
+                    if (!hasAllowableRate(cpt)) linesMissingAllowable += 1;
+                    reimbursementSum += parseFloat(cpt.wage_adjusted_rate ?? cpt.contracted_reimbursement ?? cpt.reimbursement ?? 0);
                 }
             });
+        }
+        if (linesMissingAllowable > 0) {
+            noteText += (noteText ? '; ' : '') + `Expected reimbursement unavailable for ${linesMissingAllowable} CPT line(s): no contracted/allowable rate`;
         }
 
         // Room Cost & Labor Cost are now directly mapped from the user-entered CPT expense values
@@ -1124,6 +1141,11 @@ const SurgeryScheduler = ({
             actual_room_cost: parseFloat(roomCost),
             actual_labor_cost: parseFloat(laborCost),
             expected_reimbursement: parseFloat(reimbursementSum),
+            // Only seed billed_amount from CPT gross charges when no billed amount was recorded yet;
+            // never overwrite a value entered through billing/claim workflows.
+            ...((editingSurgery?.billed_amount == null || editingSurgery?.billed_amount === '') && grossChargeSum > 0
+                ? { billed_amount: parseFloat(grossChargeSum) }
+                : {}),
             write_off: parseFloat(formData.writeOff || 0),
             is_probono: formData.paymentModel === 'Pro_Bono' || formData.isProbono,
             ...prepaymentPatch,
@@ -4034,7 +4056,7 @@ const SurgeryScheduler = ({
                                             <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
                                                 <button
                                                     type="button"
-                                                    onClick={(e) => {
+                                                    onClick={async (e) => {
                                                         e.stopPropagation();
                                                         const headers = [
                                                             'Patient MRN', 'Date', 'Time', 'Surgeon', 'CPT Code(s)',
@@ -4106,7 +4128,7 @@ const SurgeryScheduler = ({
                                                                 Number(billing.patientBalance || 0),
                                                                 billing.remittanceDate || '',
                                                                 Array.isArray(billing.carcCodes) ? billing.carcCodes.join('; ') : ''
-                                                            ].map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',');
+                                                            ];
                                                         });
                                                         const totalRow = [
                                                             `TOTAL (${filteredMonthSurgeries.length} cases)`,
@@ -4128,15 +4150,23 @@ const SurgeryScheduler = ({
                                                             totalPatBalSum,
                                                             '',
                                                             ''
-                                                        ].map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',');
-                                                        const csvContent = [headers.join(','), ...rows, totalRow].join('\n');
-                                                        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-                                                        const url = URL.createObjectURL(blob);
-                                                        const link = document.createElement('a');
-                                                        link.href = url;
-                                                        link.download = `surgical_cases_${monthKey}.csv`;
-                                                        link.click();
-                                                        URL.revokeObjectURL(url);
+                                                        ];
+                                                        // Server-authorized, audited, PHI-minimised export (src/utils/secureExport.js).
+                                                        const exportResult = await secureCsvExport({
+                                                            fileName: `surgical_cases_${monthKey}.csv`,
+                                                            headers,
+                                                            rows: [...rows, totalRow],
+                                                            exportType: 'csv',
+                                                            tableName: 'surgeries',
+                                                            facilityId: activeFacility?.id || db.getActiveFacility()?.id || null,
+                                                            phiHeaders: ['Patient MRN'],
+                                                            filters: { month: monthKey }
+                                                        });
+                                                        setExportMessage(exportResult.ok
+                                                            ? (exportResult.removedColumns.length > 0
+                                                                ? `Exported ${exportResult.recordCount - 1} cases; removed: ${exportResult.removedColumns.join(', ')}`
+                                                                : `Exported ${exportResult.recordCount - 1} cases`)
+                                                            : describeExportDenial(exportResult.reason));
                                                     }}
                                                     style={{
                                                         display: 'inline-flex',
@@ -4155,6 +4185,7 @@ const SurgeryScheduler = ({
                                                 >
                                                     Download CSV
                                                 </button>
+                                                {exportMessage && (<span role="status" data-testid="case-export-status" style={{ fontSize: '0.75rem', color: 'var(--text-secondary, #475569)' }}>{exportMessage}</span>)}
                                                 {/* Month Search Bar */}
                                                 <div
                                                     onClick={(e) => e.stopPropagation()}

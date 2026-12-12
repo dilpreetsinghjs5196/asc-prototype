@@ -358,3 +358,94 @@ export function computeCashFlow({ openingCash, netCollections, cashOperatingOutf
     endingCash: has(openingCash) ? metric(num(openingCash) + net, BASIS.ACTUAL) : metric(null, BASIS.UNAVAILABLE, 'Opening cash not configured'),
   };
 }
+
+// ---------------------------------------------------------------------------------------------
+// Break-even (cost-volume-profit) model
+// ---------------------------------------------------------------------------------------------
+/**
+ * Canonical break-even model.
+ * revenuePerCase / variableCostPerCase: per-case averages (recognized revenue, direct variable cost)
+ * fixedOpex: fixed operating expenses for the same period; actualCases: cases in that period.
+ * Break-even is UNAVAILABLE (null) when fixed OpEx is not configured or contribution per case <= 0,
+ * because a break-even volume does not exist / cannot be derived honestly.
+ */
+export function computeBreakEvenModel({ revenuePerCase, variableCostPerCase, fixedOpex, actualCases = 0 } = {}) {
+  const rev = Number(revenuePerCase);
+  const varCost = Number(variableCostPerCase);
+  const fixed = Number(fixedOpex);
+  const cases = Math.max(0, Number(actualCases) || 0);
+  const haveUnit = Number.isFinite(rev) && Number.isFinite(varCost) && rev > 0;
+  const contributionPerCase = haveUnit ? round2(rev - varCost) : null;
+  const cmRatio = haveUnit && rev > 0 ? round2(((rev - varCost) / rev) * 100) : null;
+  const fixedKnown = Number.isFinite(fixed) && fixed > 0;
+
+  let reason = null;
+  if (!haveUnit) reason = 'NO_CASE_REVENUE';
+  else if (!fixedKnown) reason = 'FIXED_OPEX_NOT_CONFIGURED';
+  else if (contributionPerCase <= 0) reason = 'NON_POSITIVE_CONTRIBUTION';
+
+  const breakEvenCases = reason ? null : Math.ceil(fixed / contributionPerCase);
+  const breakEvenRevenue = breakEvenCases === null ? null : round2(breakEvenCases * rev);
+  const marginOfSafetyCases = breakEvenCases === null ? null : cases - breakEvenCases;
+  const marginOfSafetyPct = breakEvenCases === null || cases <= 0 ? null : round2((marginOfSafetyCases / cases) * 100);
+
+  return {
+    revenuePerCase: haveUnit ? round2(rev) : null,
+    variableCostPerCase: haveUnit ? round2(varCost) : null,
+    contributionPerCase,
+    contributionMarginRatioPct: cmRatio,
+    fixedOpex: fixedKnown ? round2(fixed) : null,
+    actualCases: cases,
+    actualRevenue: haveUnit ? round2(rev * cases) : null,
+    breakEvenCases,
+    breakEvenRevenue,
+    marginOfSafetyCases,
+    marginOfSafetyPct,
+    basis: reason ? BASIS.UNAVAILABLE : BASIS.EXPECTED,
+    unavailableReason: reason,
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// First Case On-Time Start (FCOTS)
+// ---------------------------------------------------------------------------------------------
+/**
+ * FCOTS = first cases (earliest scheduled start per room per day) whose recorded patient-in-room /
+ * actual start is within `graceMinutes` of the scheduled start, divided by first cases with BOTH
+ * timestamps. Required source fields: surgeries.date, room (or_room/operating_room_id),
+ * scheduled start (scheduled_start_time or start_time) and actual start (patient_in_room_time,
+ * wheels_in_time or actual_start_time). Returns pct null ("Insufficient data") when no first case
+ * has an actual timestamp; never assumes 100%.
+ */
+export function computeFcots(surgeries = [], { graceMinutes = 5 } = {}) {
+  const toMin = (t) => {
+    const m = /^(\d{1,2}):(\d{2})/.exec(String(t || ''));
+    return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+  };
+  const firstByRoomDay = new Map();
+  (Array.isArray(surgeries) ? surgeries : []).forEach((s) => {
+    if (!s || ['cancelled', 'canceled'].includes(String(s.status || '').toLowerCase())) return;
+    const sched = toMin(s.scheduled_start_time ?? s.start_time);
+    const room = s.operating_room_id ?? s.or_room ?? s.or ?? null;
+    if (!s.date || sched === null || room === null) return;
+    const key = `${s.date}|${room}`;
+    const prev = firstByRoomDay.get(key);
+    if (!prev || sched < prev.sched) firstByRoomDay.set(key, { sched, s });
+  });
+  let eligible = 0;
+  let onTime = 0;
+  firstByRoomDay.forEach(({ sched, s }) => {
+    const actual = toMin(s.patient_in_room_time ?? s.wheels_in_time ?? s.actual_start_time);
+    if (actual === null) return;
+    eligible += 1;
+    if (actual - sched <= graceMinutes) onTime += 1;
+  });
+  return {
+    pct: eligible > 0 ? round2((onTime / eligible) * 100) : null,
+    firstCases: firstByRoomDay.size,
+    eligibleFirstCases: eligible,
+    onTimeFirstCases: onTime,
+    basis: eligible > 0 ? BASIS.ACTUAL : BASIS.UNAVAILABLE,
+    unavailableReason: eligible > 0 ? null : 'NO_ACTUAL_START_TIMESTAMPS',
+  };
+}

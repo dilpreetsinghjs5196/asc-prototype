@@ -15,8 +15,11 @@ import {
   calculatePercentileRank,
   flagNegativeMarginCpts,
   calculateFacilityFinancialKpis,
-  SEED_SURGEON_FINANCIAL_SCORECARDS
+  SEED_SURGEON_FINANCIAL_SCORECARDS as PRODUCTION_SEED_SURGEON_FINANCIAL_SCORECARDS
 } from '../src/services/surgeonFinancialScorecardService.js';
+
+// Synthetic fixture (former fictional seed). Production seed is intentionally empty: see TEST_FAILURE_RESOLUTION.md.
+import { SEED_SURGEON_FINANCIAL_SCORECARDS } from './fixtures/surgeonFinancialScorecards.fixture.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -197,4 +200,9 @@ describe('Phase B1 — Surgeon Financial Scorecard Test Suite', () => {
       assert.ok(app.includes('<SurgeonFinancialScorecardView'));
     });
   });
+});
+
+import { test as nodeTest } from 'node:test';
+nodeTest('production SEED_SURGEON_FINANCIAL_SCORECARDS stays empty (live mode must not show demo data)', () => {
+  assert.deepEqual(PRODUCTION_SEED_SURGEON_FINANCIAL_SCORECARDS, []);
 });

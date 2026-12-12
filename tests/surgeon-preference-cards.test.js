@@ -401,3 +401,18 @@ test('Phase 58 — UI Component & Maestro Guideline Compliance', async (t) => {
     assert.match(appContent, /Preference Cards/);
   });
 });
+
+// Phase 1B regression: drafts created in the same millisecond must not share ids
+// (root cause of the order/timing-dependent approval failures).
+test('saveCardDraft generates unique card and revision ids even within one millisecond', async () => {
+  const realNow = Date.now;
+  Date.now = () => 1767225600000;
+  try {
+    const a = await preferenceCardService.saveCardDraft({ cardCode: 'PREF-UNIQ-A', cardName: 'A', primaryCpt: '27447', specialty: 'Orthopedics', surgeonId: 1 });
+    const b = await preferenceCardService.saveCardDraft({ cardCode: 'PREF-UNIQ-B', cardName: 'B', primaryCpt: '27447', specialty: 'Orthopedics', surgeonId: 1 });
+    assert.notEqual(a.card.id, b.card.id);
+    assert.notEqual(a.card.revisions[0].id, b.card.revisions[0].id);
+  } finally {
+    Date.now = realNow;
+  }
+});

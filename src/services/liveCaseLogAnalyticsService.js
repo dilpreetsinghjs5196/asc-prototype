@@ -4,7 +4,7 @@
  * datasets directly from live surgical case logs (`surgeries`) and facility master tables.
  */
 
-import { todayIso as todayIsoInZone, computeCaseFinancials, computeCashFlow, daysSalesOutstanding } from '../utils/financialMetricEngine.js';
+import { todayIso as todayIsoInZone, computeCaseFinancials, computeCashFlow, daysSalesOutstanding, computeFcots } from '../utils/financialMetricEngine.js';
 import {
   calculateRealizationRate,
   calculateDaysToPay,
@@ -171,13 +171,6 @@ const parseCarcCodesList = (raw) => {
   if (Array.isArray(raw)) {
     return raw.map((c) => String(c || '').trim()).filter(Boolean);
   }
-  // Canonical engine: expected allowable is already net of contractual adjustments, so the
-  // write-off is never deducted twice. Lifecycle filtering stays with the callers.
-  const canonical = computeCaseFinancials(
-    { ...surgery, status: 'Completed', cancelled_at: null, deleted_at: null, is_active: true, date: surgery.date || '1900-01-01' },
-    { asOfDate: '9999-12-31' }
-  ).recognizedRevenue.value;
-  if (canonical !== null) return round2(Math.max(0, canonical));
   if (typeof raw === 'string') {
     return raw.split(/[,;|]+/).map((c) => c.trim()).filter(Boolean);
   }
@@ -498,6 +491,13 @@ export function getCaseNetRevenue(surgery) {
   if (surgery.revenue !== undefined && surgery.revenue !== null && surgery.revenue !== '' && Number.isFinite(Number(surgery.revenue))) {
     return round2(Math.max(0, Number(surgery.revenue)));
   }
+  // Canonical engine: expected allowable is already net of contractual adjustments, so the
+  // write-off is never deducted twice. Lifecycle filtering stays with the callers.
+  const canonical = computeCaseFinancials(
+    { ...surgery, status: 'Completed', cancelled_at: null, deleted_at: null, is_active: true, date: surgery.date || '1900-01-01' },
+    { asOfDate: '9999-12-31' }
+  ).recognizedRevenue.value;
+  if (canonical !== null) return round2(Math.max(0, canonical));
   return round2(Math.max(0, getCaseGrossCharge(surgery) - getCaseWriteOff(surgery)));
 }
 
@@ -5600,6 +5600,9 @@ export function buildLiveReportViewPayloads(
     surgeries, surgeonsList, operatingRooms, orBlockSchedule, payers, cptCodes, staffList, facilityOpexConfig, activeFacility
   );
   const rcm = buildLiveRcmViewPayloads(surgeries, [], cptCodes, [], staffList);
+  // FCOTS from recorded first-case timestamps; null = insufficient data (was hardcoded 100%).
+  const fcots = computeFcots(surgeries);
+  const fcotsForRoom = (roomKeys) => computeFcots((surgeries || []).filter((s) => roomKeys.includes(s.operating_room_id ?? s.or_room ?? s.or))).pct;
   const totalNet = ent.summary?.totalNetRevenue || 0;
   const totalGross = ent.summary?.totalGrossCharges || 0;
   const totalMargin = ent.summary?.totalContributionMargin || 0;
@@ -5649,7 +5652,7 @@ export function buildLiveReportViewPayloads(
     brief_date: ent.latestDos,
     executive_headline: `${ent.dailyAdminBrief.totalActiveCases} active filtered surgeries`,
     or_prime_time_util_pct: avgUtilPct,
-    fcots_on_time_rate_pct: 100,
+    fcots_on_time_rate_pct: fcots.pct,
     avg_turnover_minutes: dailySurgeons.length > 0
       ? Math.round(dailySurgeons.reduce((s, d) => s + (d.avgTurnover || 0), 0) / dailySurgeons.length)
       : 0,
@@ -5822,7 +5825,7 @@ export function buildLiveReportViewPayloads(
         abandoned_idle_minutes: idleMins,
         raw_utilization_pct: util,
         adjusted_utilization_pct: r.turnover_inclusive_utilization_pct || util,
-        fcots_on_time_pct: 100,
+        fcots_on_time_pct: fcotsForRoom([r.room_name, r.room_number, r.id].filter(Boolean)),
         margin_per_utilized_hour_usd: mHr,
         opportunity_cost_usd: round2((idleMins / 60) * mHr),
         block_tier: util >= 75 ? 'EXCEEDS_BENCHMARK' : (util >= 55 ? 'MEETS_BENCHMARK' : 'UNDERUTILIZED_WARNING'),
@@ -5846,7 +5849,7 @@ export function buildLiveReportViewPayloads(
         abandoned_idle_minutes: idleMins,
         raw_utilization_pct: util,
         adjusted_utilization_pct: util,
-        fcots_on_time_pct: 100,
+        fcots_on_time_pct: fcotsForRoom([r.roomName, r.roomNumber, r.roomId, r.id].filter(Boolean)),
         margin_per_utilized_hour_usd: mHr,
         opportunity_cost_usd: round2((idleMins / 60) * mHr),
         block_tier: util >= 75 ? 'EXCEEDS_BENCHMARK' : (util >= 55 ? 'MEETS_BENCHMARK' : 'UNDERUTILIZED_WARNING'),

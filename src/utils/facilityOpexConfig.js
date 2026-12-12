@@ -13,6 +13,15 @@ export const DEFAULT_FACILITY_OPEX_CONFIG = {
   monthlyDebtService: 0,
   monthlyRent: 0,
   platformInvestment: 0,
+  // 13-week cash forecast assumptions (0 / null = not set; never defaulted to a fictional value)
+  biweeklyPayroll: 0,
+  nextPayrollDate: null,
+  monthlyVendorPayments: 0,
+  plannedCapex13w: 0,
+  plannedCapexDate: null,
+  insuranceCollectionRatePct: 0,
+  patientCollectionRatePct: 0,
+  patientCollectionLagDays: 0,
   operatingDaysPerMonth: 21
 };
 

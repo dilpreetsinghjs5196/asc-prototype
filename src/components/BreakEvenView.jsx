@@ -31,6 +31,8 @@ import {
 } from '../services/breakEvenService';
 import { buildLiveManagementPnlAndCash } from '../services/liveCaseLogAnalyticsService.js';
 import { loadFacilityOpexConfig, FacilityBaselineInputsBar } from '../utils/facilityOpexConfig.js';
+import { computeBreakEvenModel } from '../utils/financialMetricEngine.js';
+import { buildBreakEvenChart, compactCurrency } from '../utils/breakEvenChart.js';
 import './BreakEvenView.css';
 
 export default function BreakEvenView({
@@ -103,6 +105,24 @@ export default function BreakEvenView({
       fixedCostShift
     });
   }, [analysis, targetEbitda, supplyInflationPercent, reimbursementChangePercent, fixedCostShift]);
+
+  // Canonical break-even model (financialMetricEngine) drives the CVP chart; no hardcoded figures.
+  const beModel = useMemo(() => {
+    const m = analysis?.model || {};
+    return computeBreakEvenModel({
+      revenuePerCase: m.averageRevenuePerCase,
+      variableCostPerCase: m.averageVariableCostPerCase,
+      fixedOpex: m.fixedOverheadCosts,
+      actualCases: m.actualCases
+    });
+  }, [analysis]);
+  const beChart = useMemo(() => buildBreakEvenChart(beModel), [beModel]);
+  const beUnavailableText = {
+    NO_CASE_REVENUE: 'Insufficient data: no recognized case revenue in the selected period.',
+    FIXED_OPEX_NOT_CONFIGURED: 'Insufficient data: fixed operating expenses are not configured (Facility Baseline Inputs).',
+    NON_POSITIVE_CONTRIBUTION: 'Break-even not reachable: variable cost per case is at or above revenue per case.',
+    NO_MODEL: 'Insufficient data to build a break-even model.'
+  };
 
   const handleApproveAndFreeze = () => {
     try {
@@ -302,63 +322,53 @@ export default function BreakEvenView({
                 </linearGradient>
               </defs>
 
-              {/* Grid Lines */}
-              <line x1="80" y1="40" x2="660" y2="40" stroke="#334155" strokeDasharray="3,3" opacity="0.3" />
-              <line x1="80" y1="100" x2="660" y2="100" stroke="#334155" strokeDasharray="3,3" opacity="0.3" />
-              <line x1="80" y1="160" x2="660" y2="160" stroke="#334155" strokeDasharray="3,3" opacity="0.3" />
-              <line x1="80" y1="220" x2="660" y2="220" stroke="#334155" strokeDasharray="3,3" opacity="0.3" />
-              <line x1="80" y1="280" x2="660" y2="280" stroke="#64748b" strokeWidth="1.5" />
-              <line x1="80" y1="30" x2="80" y2="280" stroke="#64748b" strokeWidth="1.5" />
+              {!beChart.available ? (
+                <text x="370" y="160" className="be-svg-point-label" textAnchor="middle" data-testid="be-chart-unavailable">
+                  {beUnavailableText[beChart.reason] || beUnavailableText.NO_MODEL}
+                </text>
+              ) : (
+                <g data-testid="be-chart">
+                  {beChart.yTicks.map((t) => (
+                    <g key={`y-${t.y}`}>
+                      <line x1="80" y1={t.y} x2="660" y2={t.y} stroke="#334155" strokeDasharray="3,3" opacity="0.3" />
+                      <text x="70" y={t.y + 4} className="be-svg-axis-label" textAnchor="end">{t.label}</text>
+                    </g>
+                  ))}
+                  <line x1="80" y1="280" x2="660" y2="280" stroke="#64748b" strokeWidth="1.5" />
+                  <line x1="80" y1="30" x2="80" y2="280" stroke="#64748b" strokeWidth="1.5" />
+                  {beChart.xTicks.map((t) => (
+                    <text key={`x-${t.x}`} x={t.x} y="300" className="be-svg-axis-label" textAnchor="middle">{t.label}</text>
+                  ))}
 
-              {/* Y Axis Labels */}
-              <text x="70" y="45" className="be-svg-axis-label" textAnchor="end">$1.2M</text>
-              <text x="70" y="105" className="be-svg-axis-label" textAnchor="end">$900k</text>
-              <text x="70" y="165" className="be-svg-axis-label" textAnchor="end">$600k</text>
-              <text x="70" y="225" className="be-svg-axis-label" textAnchor="end">$300k</text>
-              <text x="70" y="284" className="be-svg-axis-label" textAnchor="end">$0</text>
+                  <polygon points={beChart.lossZone.map((p) => `${p.x},${p.y}`).join(' ')} fill="url(#lossZoneGradient)" />
+                  {beChart.profitZone && (
+                    <polygon points={beChart.profitZone.map((p) => `${p.x},${p.y}`).join(' ')} fill="url(#profitZoneGradient)" />
+                  )}
 
-              {/* X Axis Labels */}
-              <text x="80" y="300" className="be-svg-axis-label" textAnchor="middle">0</text>
-              <text x="225" y="300" className="be-svg-axis-label" textAnchor="middle">60 cases</text>
-              <text x="370" y="300" className="be-svg-axis-label" textAnchor="middle">120 (Break-Even)</text>
-              <text x="515" y="300" className="be-svg-axis-label" textAnchor="middle">180 cases</text>
-              <text x="660" y="300" className="be-svg-axis-label" textAnchor="middle">240 (Actual)</text>
+                  <line x1={beChart.fixedLine[0].x} y1={beChart.fixedLine[0].y} x2={beChart.fixedLine[1].x} y2={beChart.fixedLine[1].y} stroke="#f59e0b" strokeWidth="2" strokeDasharray="4,4" />
+                  <text x="662" y={beChart.fixedLine[1].y - 4} className="be-svg-line-label text-amber" textAnchor="end">Fixed OpEx: {compactCurrency(beModel.fixedOpex)}</text>
+                  <line x1={beChart.totalCostLine[0].x} y1={beChart.totalCostLine[0].y} x2={beChart.totalCostLine[1].x} y2={beChart.totalCostLine[1].y} stroke="#ef4444" strokeWidth="2.5" />
+                  <line x1={beChart.revenueLine[0].x} y1={beChart.revenueLine[0].y} x2={beChart.revenueLine[1].x} y2={beChart.revenueLine[1].y} stroke="#0284c7" strokeWidth="2.5" />
 
-              {/* Loss Area Polygon (0 to 120 cases): from Total Cost line to Revenue line */}
-              {/* x=80: TotalCost=232, Rev=280; x=370: BE point y=165 */}
-              <polygon points="80,232 370,165 80,280" fill="url(#lossZoneGradient)" />
-              <text x="180" y="240" className="be-svg-zone-loss">OPERATING LOSS ZONE</text>
+                  <line x1={beChart.breakEvenPoint.x} y1={beChart.breakEvenPoint.y} x2={beChart.breakEvenPoint.x} y2="280" stroke="#0f766e" strokeWidth="1.5" strokeDasharray="3,3" />
+                  <circle cx={beChart.breakEvenPoint.x} cy={beChart.breakEvenPoint.y} r="6" fill="#0d9488" stroke="#ffffff" strokeWidth="2" />
+                  <text x={beChart.breakEvenPoint.x} y={beChart.breakEvenPoint.y - 15} className="be-svg-point-label" textAnchor="middle">
+                    Break-Even: {beModel.breakEvenCases} Cases ({compactCurrency(beModel.breakEvenRevenue)})
+                  </text>
 
-              {/* Profit Area Polygon (120 to 240 cases): from Revenue line to Total Cost line */}
-              {/* x=370: BE point y=165; x=660: Rev=50, TotalCost=98 */}
-              <polygon points="370,165 660,50 660,98" fill="url(#profitZoneGradient)" />
-              <text x="520" y="80" className="be-svg-zone-profit">OPERATING PROFIT ZONE</text>
-
-              {/* Fixed Cost Line ($240k = y: 232) */}
-              <line x1="80" y1="232" x2="660" y2="232" stroke="#f59e0b" strokeWidth="2" strokeDasharray="4,4" />
-              <text x="662" y="228" className="be-svg-line-label text-amber" textAnchor="end">Fixed Overhead: $240k</text>
-
-              {/* Total Cost Line: (0, $240k) -> (240, $910k) -> (80, 232) -> (660, 98) */}
-              <line x1="80" y1="232" x2="660" y2="98" stroke="#ef4444" strokeWidth="2.5" />
-
-              {/* Revenue Line: (0, $0) -> (240, $1.15M) -> (80, 280) -> (660, 50) */}
-              <line x1="80" y1="280" x2="660" y2="50" stroke="#0284c7" strokeWidth="2.5" />
-
-              {/* Break-Even Intersection Point (x: 370, y: 165) */}
-              <line x1="370" y1="165" x2="370" y2="280" stroke="#0f766e" strokeWidth="1.5" strokeDasharray="3,3" />
-              <circle cx="370" cy="165" r="6" fill="#0d9488" stroke="#ffffff" strokeWidth="2" />
-              <text x="370" y="150" className="be-svg-point-label" textAnchor="middle">Break-Even: 120 Cases ($575k)</text>
-
-              {/* Operating Point: Actual MTD (x: 660, y: 50 for Rev, 98 for Cost) */}
-              <line x1="660" y1="50" x2="660" y2="280" stroke="#10b981" strokeWidth="1.5" strokeDasharray="3,3" />
-              <circle cx="660" cy="50" r="5" fill="#0284c7" stroke="#ffffff" strokeWidth="2" />
-              <circle cx="660" cy="98" r="5" fill="#ef4444" stroke="#ffffff" strokeWidth="2" />
-
-              {/* Margin of Safety Bracket (370 to 660 on bottom) */}
-              <line x1="370" y1="265" x2="660" y2="265" stroke="#10b981" strokeWidth="2" />
-              <line x1="370" y1="260" x2="370" y2="270" stroke="#10b981" strokeWidth="2" />
-              <line x1="660" y1="260" x2="660" y2="270" stroke="#10b981" strokeWidth="2" />
-              <text x="515" y="258" className="be-svg-mos-label" textAnchor="middle">Margin of Safety: 120 Cases (50%)</text>
+                  {beModel.actualCases > 0 && (
+                    <g>
+                      <line x1={beChart.actualRevenuePoint.x} y1={Math.min(beChart.actualRevenuePoint.y, beChart.actualCostPoint.y)} x2={beChart.actualRevenuePoint.x} y2="280" stroke="#10b981" strokeWidth="1.5" strokeDasharray="3,3" />
+                      <circle cx={beChart.actualRevenuePoint.x} cy={beChart.actualRevenuePoint.y} r="5" fill="#0284c7" stroke="#ffffff" strokeWidth="2" />
+                      <circle cx={beChart.actualCostPoint.x} cy={beChart.actualCostPoint.y} r="5" fill="#ef4444" stroke="#ffffff" strokeWidth="2" />
+                      <line x1={beChart.marginOfSafety.x1} y1="265" x2={beChart.marginOfSafety.x2} y2="265" stroke={beModel.marginOfSafetyCases >= 0 ? '#10b981' : '#ef4444'} strokeWidth="2" />
+                      <text x={(beChart.marginOfSafety.x1 + beChart.marginOfSafety.x2) / 2} y="258" className="be-svg-mos-label" textAnchor="middle">
+                        Margin of Safety: {beModel.marginOfSafetyCases} Cases{beModel.marginOfSafetyPct !== null ? ` (${beModel.marginOfSafetyPct}%)` : ''}
+                      </text>
+                    </g>
+                  )}
+                </g>
+              )}
             </svg>
           </div>
 
@@ -417,7 +427,7 @@ export default function BreakEvenView({
               />
               <div className="be-slider-ticks">
                 <span>$0</span>
-                <span>$240k (Actual)</span>
+                <span>{compactCurrency(telemetry.actualEbitda)} (Actual)</span>
                 <span>$500k</span>
               </div>
             </div>
@@ -623,7 +633,7 @@ export default function BreakEvenView({
             <div className="be-drawer-content">
               {/* Fixed Cost Decomposition */}
               <div className="be-drawer-section">
-                <h4 className="be-dsection-title">Monthly Fixed Overhead Breakdown ($240,000)</h4>
+                <h4 className="be-dsection-title">Monthly Fixed Overhead Breakdown ({formatCurrency(telemetry.fixedOverheadCosts)})</h4>
                 <p className="be-dsection-desc">
                   Committed facility expenses segregated from surgical procedure volume:
                 </p>
@@ -647,7 +657,7 @@ export default function BreakEvenView({
                   </div>
                   <div className="be-breakdown-row total font-bold">
                     <span className="be-brow-label">Total Monthly Fixed Costs:</span>
-                    <span className="be-brow-val font-mono text-amber">$240,000.00 (100.0%)</span>
+                    <span className="be-brow-val font-mono text-amber">{formatCurrency(telemetry.fixedOverheadCosts)} (100.0%)</span>
                   </div>
                 </div>
               </div>

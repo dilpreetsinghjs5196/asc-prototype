@@ -1959,7 +1959,7 @@ const csvEscape = (val) => {
 /**
  * Exports a clean audit CSV of bidirectional case alignment without raw PHI beyond case metadata.
  */
-export function buildAlignmentAuditCsv(diff = {}) {
+export function buildAlignmentAuditTable(diff = {}) {
   const headers = [
     'Alignment Status',
     'Sync Action',
@@ -1994,12 +1994,15 @@ export function buildAlignmentAuditCsv(diff = {}) {
       row.matchedExistingId ?? '',
       diffSummary,
       gapsSummary
-    ]
-      .map(csvEscape)
-      .join(',');
+    ];
   });
 
-  return [headers.map(csvEscape).join(','), ...rows].join('\n');
+  return { headers, rows };
+}
+
+export function buildAlignmentAuditCsv(diff = {}) {
+  const { headers, rows } = buildAlignmentAuditTable(diff);
+  return [headers.map(csvEscape).join(','), ...rows.map((r) => r.map(csvEscape).join(','))].join('\n');
 }
 
 function buildCaseInsertPayload(item, facilityId) {

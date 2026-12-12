@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = path.resolve(__dirname, '..', '..');
-export const MIGRATIONS_DIR = path.join(REPO_ROOT, 'supabase', 'migrations');
+export const MIGRATIONS_DIR = process.env.ASC_MIGRATIONS_DIR || path.join(REPO_ROOT, 'supabase', 'migrations');
 
 // Default privileges mirror hosted Supabase (public objects granted to anon/authenticated/service_role)
 // so tests reproduce real production exposure rather than an artificially locked-down DB.

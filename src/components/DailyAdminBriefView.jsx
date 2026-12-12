@@ -289,7 +289,7 @@ export default function DailyAdminBriefView({
             </div>
             <div className="dab-kpi-value">{Number(activeSnapshot.or_prime_time_util_pct).toFixed(1)}%</div>
             <div className="dab-kpi-meta">
-              FCOTS: {Number(activeSnapshot.fcots_on_time_rate_pct).toFixed(0)}% · Avg Turnover: {activeSnapshot.avg_turnover_minutes}m
+              FCOTS: {activeSnapshot.fcots_on_time_rate_pct === null || activeSnapshot.fcots_on_time_rate_pct === undefined ? 'Insufficient data' : `${Number(activeSnapshot.fcots_on_time_rate_pct).toFixed(0)}%`} · Avg Turnover: {activeSnapshot.avg_turnover_minutes}m
             </div>
           </div>
 

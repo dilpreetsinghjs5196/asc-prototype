@@ -423,7 +423,7 @@ export default function OrBlockReportView({
                       <td>{fmtHours(c.allocated_minutes)} / {fmtHours(c.utilized_in_block_minutes)}</td>
                       <td>{Number(c.raw_utilization_pct).toFixed(1)}%</td>
                       <td className="obr-code">{Number(c.adjusted_utilization_pct).toFixed(1)}%</td>
-                      <td>{Number(c.fcots_on_time_pct).toFixed(1)}%</td>
+                      <td>{c.fcots_on_time_pct === null || c.fcots_on_time_pct === undefined ? 'Insufficient data' : `${Number(c.fcots_on_time_pct).toFixed(1)}%`}</td>
                       <td className="obr-code">{fmtCurrency(c.margin_per_utilized_hour_usd)}/hr</td>
                       <td className="obr-code">{fmtCurrency(c.opportunity_cost_usd)}</td>
                       <td>

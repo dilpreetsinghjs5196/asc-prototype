@@ -22,6 +22,7 @@ import {
 } from '../lib/arAgingService';
 import { buildLiveRcmViewPayloads } from '../services/liveCaseLogAnalyticsService';
 import './ArAgingView.css';
+import { secureLegacyCsvExport } from '../utils/secureExport';
 
 export default function ArAgingView({
   surgeries = null,
@@ -181,15 +182,8 @@ export default function ArAgingView({
         `"${srcLabel}"`
       ];
     });
-    const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.setAttribute('download', `ar_aging_ledger_${agingBasis.toLowerCase()}_${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    // Server-authorized, audited, PHI-minimised export (src/utils/secureExport.js).
+    secureLegacyCsvExport({ fileName: `ar_aging_ledger_${agingBasis.toLowerCase()}_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows, tableName: 'ArAgingView' });
   };
 
   // Filtered Claims for Aging Matrix

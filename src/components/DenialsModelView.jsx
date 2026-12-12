@@ -28,6 +28,7 @@ import {
 import { buildLiveRcmViewPayloads } from '../services/liveCaseLogAnalyticsService';
 import { db } from '../lib/supabase';
 import './DenialsModelView.css';
+import { secureLegacyCsvExport } from '../utils/secureExport';
 
 export default function DenialsModelView({
   surgeries = null,
@@ -224,14 +225,8 @@ export default function DenialsModelView({
       `"${ASSIGNED_TEAMS[d.assignedTeam]?.name || d.assignedTeam}"`,
       d.status
     ]);
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `ASC_Denials_Scorecard_${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    // Server-authorized, audited, PHI-minimised export (src/utils/secureExport.js).
+    secureLegacyCsvExport({ fileName: `ASC_Denials_Scorecard_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows, tableName: 'DenialsModelView' });
   };
 
   return (

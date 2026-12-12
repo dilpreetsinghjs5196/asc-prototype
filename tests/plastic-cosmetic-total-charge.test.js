@@ -26,7 +26,13 @@ describe('Plastic / Cosmetic Total Charge & Fee Override Regression', () => {
     const saveBlock = jsx.slice(jsx.indexOf('const surgeryData = {'), jsx.indexOf('or_room:'));
 
     assert.ok(submitBlock.includes("formData.paymentModel === 'Cosmetic_Fixed'"));
-    assert.ok(submitBlock.includes("isCosmeticSurgeon && formData.selectedCptCodes.length === 0 && parseFloat(formData.cosmeticFacilityFee || 0) > 0"));
+    // Phase 1B: commit 1962989 replaced the implicit heuristic (cosmetic surgeon + no CPT + fee > 0)
+    // with an explicit "Apply fixed cosmetic fee" checkbox. Requirement now: the override applies
+    // only on explicit intent (checkbox, Cosmetic_Fixed model, or Self_Pay with a fee) and the old
+    // implicit surgeon-based trigger must not silently return.
+    assert.ok(submitBlock.includes('formData.applyFixedCosmeticFee ||'));
+    assert.ok(submitBlock.includes("(formData.paymentModel === 'Self_Pay' && parseFloat(formData.cosmeticFacilityFee || 0) > 0)"));
+    assert.ok(!submitBlock.includes('isCosmeticSurgeon && formData.selectedCptCodes.length === 0'));
     assert.ok(submitBlock.includes('if (useCosmeticOverride)'));
     assert.ok(saveBlock.includes('cosmetic_facility_fee: useCosmeticOverride ? parseFloat(formData.cosmeticFacilityFee || 0) : 0'));
   });

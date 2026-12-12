@@ -65,9 +65,12 @@ export default function BookingAccuracyView({ surgeries: propSurgeries, activeFa
 
       const logs = activeSurgeries.map((s, idx) => {
         const scheduledMins = Number(s.duration_minutes ?? s.scheduled_duration ?? s.duration ?? 60);
-        const actualMins = Number(s.actual_duration_minutes ?? s.actual_duration ?? scheduledMins);
-        const variance = calculateDurationVariance(scheduledMins, actualMins);
-        const status = classifyAccuracyStatus(variance, DEFAULT_TOLERANCE_MINUTES);
+        const rawActual = s.actual_duration_minutes ?? s.actual_duration;
+        const hasActual = rawActual !== null && rawActual !== undefined && rawActual !== '' && Number.isFinite(Number(rawActual));
+        // Missing actual in-room time is not evidence of an accurate booking (was defaulted to scheduled).
+        const actualMins = hasActual ? Number(rawActual) : null;
+        const variance = hasActual ? calculateDurationVariance(scheduledMins, actualMins) : 0;
+        const status = hasActual ? classifyAccuracyStatus(variance, DEFAULT_TOLERANCE_MINUTES) : 'NO_ACTUAL_DURATION';
         const overrunCost = variance > 0 ? calculateOverrunLaborCost(variance, DEFAULT_OVERTIME_HOURLY_RATE) : 0;
         const primaryCpt = Array.isArray(s.cpt_codes) && s.cpt_codes.length > 0
           ? String(s.cpt_codes[0])
@@ -88,9 +91,25 @@ export default function BookingAccuracyView({ surgeries: propSurgeries, activeFa
           variance_minutes: variance,
           accuracy_status: status,
           downstream_delay_minutes: variance > 15 ? variance : 0,
-          overtime_labor_cost: overrunCost
+          overtime_labor_cost: overrunCost,
+          has_actual_duration: hasActual,
+          // camelCase fields read by the table and calculateFacilityAccuracyKpis
+          caseId: s.case_number || `CASE-${idx + 1}`,
+          surgeryDate: s.date || null,
+          surgeonName: s.doctor_name || s.surgeon_name || 'Unassigned Surgeon',
+          primaryCptCode: primaryCpt,
+          procedureName: s.label || s.procedure_name || 'Surgical Procedure',
+          roomName: s.or_room || s.or || null,
+          scheduledDurationMinutes: scheduledMins,
+          actualInRoomMinutes: actualMins,
+          durationVarianceMinutes: variance,
+          variancePct: hasActual && scheduledMins > 0 ? Math.round((variance / scheduledMins) * 1000) / 10 : null,
+          accuracyStatus: status,
+          downstreamDelayMinutes: variance > 15 ? variance : 0,
+          overtimeMinutes: variance > 0 ? variance : 0,
+          financialLaborImpact: overrunCost
         };
-      });
+      }).filter((l) => l.has_actual_duration);
       setCaseLogs(logs);
 
       const surgeonMap = new Map();
@@ -124,7 +143,16 @@ export default function BookingAccuracyView({ surgeries: propSurgeries, activeFa
           mean_duration_bias_minutes: mdb,
           scheduling_tendency: tendency,
           netFinancialDelayImpact: logs.filter(l => l.surgeon_name === entry.surgeon_name).reduce((sum, l) => sum + (l.overtime_labor_cost || 0), 0),
-          recommended_action: Math.abs(mdb) > 15 ? 'MANDATORY_CPT_MEDIAN' : 'NO_ACTION_REQUIRED'
+          recommended_action: Math.abs(mdb) > 15 ? 'MANDATORY_CPT_MEDIAN' : 'NO_ACTION_REQUIRED',
+          surgeonName: entry.surgeon_name,
+          evaluatedCasesCount: entry.case_count,
+          overallAccuracyRatePct: accuracyPct,
+          meanDurationBiasMinutes: mdb,
+          schedulingTendency: tendency,
+          totalOverrunMinutes: entry.variances.filter((v) => v > 0).reduce((a, v) => a + v, 0),
+          totalIdleGapMinutes: Math.abs(entry.variances.filter((v) => v < 0).reduce((a, v) => a + v, 0)),
+          calibrationAction: Math.abs(mdb) > 15 ? 'MANDATORY_CPT_MEDIAN' : 'NO_ACTION_REQUIRED',
+          lastReviewedAt: null
         };
       });
       setSurgeonProfiles(profiles);
@@ -136,10 +164,12 @@ export default function BookingAccuracyView({ surgeries: propSurgeries, activeFa
             cpt_code: l.cpt_code,
             procedure_name: l.procedure_name,
             specialty_code: l.specialty_code,
-            durations: []
+            durations: [],
+            scheduled: []
           });
         }
         cptMap.get(l.cpt_code).durations.push(l.actual_duration_minutes);
+        cptMap.get(l.cpt_code).scheduled.push(l.scheduled_duration_minutes);
       });
 
       const benchmarks = Array.from(cptMap.values()).map((entry, idx) => {
@@ -155,7 +185,17 @@ export default function BookingAccuracyView({ surgeries: propSurgeries, activeFa
           sample_size: sorted.length,
           historical_median_minutes: median,
           historical_mean_minutes: avg,
-          p80_duration_minutes: sorted[Math.floor(sorted.length * 0.8)] || median
+          p80_duration_minutes: sorted[Math.floor(sorted.length * 0.8)] || median,
+          cptCode: entry.cpt_code,
+          procedureName: entry.procedure_name,
+          standardBookedMinutes: entry.scheduled.length ? Math.round(entry.scheduled.reduce((a, b) => a + b, 0) / entry.scheduled.length) : null,
+          historical20CaseMedianMinutes: median,
+          discrepancyMinutes: entry.scheduled.length ? Math.round(entry.scheduled.reduce((a, b) => a + b, 0) / entry.scheduled.length) - median : null,
+          warningStatus: entry.scheduled.length && Math.abs(Math.round(entry.scheduled.reduce((a, b) => a + b, 0) / entry.scheduled.length) - median) > DEFAULT_TOLERANCE_MINUTES
+            ? 'DURATION_DISCREPANCY_WARNING' : 'ALIGNED',
+          recommendation: sorted.length < 20
+            ? `Sample of ${sorted.length} case(s); 20 recorded actuals are needed before recalibrating the booked duration.`
+            : `Book ${median} minutes (20-case median of recorded actual in-room time).`
         };
       });
       setCptBenchmarks(benchmarks);

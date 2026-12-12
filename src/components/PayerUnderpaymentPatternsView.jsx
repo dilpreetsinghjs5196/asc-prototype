@@ -38,6 +38,7 @@ import payerPatternService, {
 } from '../lib/payerPatternService';
 import { buildLiveRcmViewPayloads } from '../services/liveCaseLogAnalyticsService';
 import './PayerUnderpaymentPatternsView.css';
+import { secureLegacyCsvExport } from '../utils/secureExport';
 
 export default function PayerUnderpaymentPatternsView({
   surgeries = null,
@@ -234,14 +235,8 @@ export default function PayerUnderpaymentPatternsView({
       p.confidence_level,
       p.status
     ]);
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `payer_patterns_${new Date().toISOString().split('T')[0]}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    // Server-authorized, audited, PHI-minimised export (src/utils/secureExport.js).
+    secureLegacyCsvExport({ fileName: `payer_patterns_${new Date().toISOString().split('T')[0]}.csv`, headers, rows, tableName: 'PayerUnderpaymentPatternsView' });
   };
 
   return (

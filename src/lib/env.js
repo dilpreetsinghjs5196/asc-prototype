@@ -71,6 +71,8 @@ export function validateEnvironment(envSource) {
 
   // In production, demo auth is unconditionally disabled
   const enableDemoAuth = isProduction ? false : env.VITE_ENABLE_DEMO_AUTH === 'true';
+  // Patient-identifying exports stay disabled unless explicitly enabled after verification.
+  const enablePhiExports = env.VITE_ENABLE_PHI_EXPORTS === 'true';
 
   return {
     supabaseUrl: env.VITE_SUPABASE_URL?.trim(),
@@ -79,7 +81,8 @@ export function validateEnvironment(envSource) {
     appVersion: env.VITE_APP_VERSION || '0.0.0',
     isProduction,
     isDevelopment: !isProduction,
-    enableDemoAuth
+    enableDemoAuth,
+    enablePhiExports
   };
 }
 

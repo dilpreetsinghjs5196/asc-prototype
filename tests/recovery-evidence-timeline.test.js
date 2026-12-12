@@ -442,8 +442,13 @@ describe('Phase 93B — Recovery Evidence and Timeline Engine Test Suite', () =>
       purpleTokens.forEach(token => {
         assert.ok(!css.includes(token), `CSS must not contain prohibited token: ${token}`);
       });
-      assert.ok(css.includes('#0b1120 !important'), 'CSS must enforce #0b1120 background');
-      assert.ok(css.includes('#0f172a !important'), 'CSS must enforce #0f172a card background');
+      // Phase 1B: commit d948cf0 moved this module to light/dark theming; the hardcoded dark
+      // background (#0b1120) was replaced by theme variables. Requirement: background comes from
+      // the theme tokens and is not pinned to a single hardcoded colour.
+      assert.ok(css.includes('background-color: var(--bg-main) !important'), 'CSS must use the theme background token');
+      assert.ok(!css.includes('#0b1120 !important'), 'CSS must not pin a hardcoded dark background');
+      assert.ok(css.includes('background-color: var(--bg-card) !important'), 'CSS must use the theme card token');
+      assert.ok(!css.includes('#0f172a !important'), 'CSS must not pin a hardcoded dark card background');
     });
 
     test('should strictly forbid purple/violet/indigo/magenta/fuchsia tokens in RecoveryEvidenceTimelineView.jsx', () => {

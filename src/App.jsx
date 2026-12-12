@@ -167,6 +167,7 @@ import ModuleOverviewAnalysisView from './components/ModuleOverviewAnalysisView'
 import TermTooltip from './components/TermTooltip';
 import MetricCalculationModal from './components/MetricCalculationModal';
 import GlobalGlossaryTooltipManager from './components/GlobalGlossaryTooltipManager';
+import ExportStatusToast from './components/ExportStatusToast';
 import SidebarMenuSearch from './components/SidebarMenuSearch';
 import NotificationCenter from './components/NotificationCenter';
 import {
@@ -8023,6 +8024,7 @@ export default function App() {
       />
 
       <GlobalGlossaryTooltipManager activeTab={activeTab} />
+      <ExportStatusToast />
 
       <Chatbot />
 

@@ -26,6 +26,7 @@ import {
 } from '../lib/missingSecondaryService';
 import { buildLiveRcmViewPayloads } from '../services/liveCaseLogAnalyticsService';
 import './MissingSecondaryPaymentView.css';
+import { secureLegacyCsvExport } from '../utils/secureExport';
 
 export default function MissingSecondaryPaymentView({
   surgeries = null,
@@ -239,14 +240,8 @@ export default function MissingSecondaryPaymentView({
       c.queue_status,
       c.patient_statement_held
     ]);
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `missing_secondary_payments_${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    // Server-authorized, audited, PHI-minimised export (src/utils/secureExport.js).
+    secureLegacyCsvExport({ fileName: `missing_secondary_payments_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows, tableName: 'MissingSecondaryPaymentView' });
   };
 
   return (

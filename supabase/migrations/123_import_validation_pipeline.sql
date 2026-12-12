@@ -1,3 +1,8 @@
+-- RECONCILIATION NOTE (2026-12-12, reporting remediation phase 1B):
+-- import_pipeline_batches.status widened VARCHAR(24) -> VARCHAR(32). The file's own seed and CHECK use
+-- 'COMPLETED_WITH_EXCEPTIONS' (25 chars), so the original always failed and rolled back.
+-- Production returns 404 for import_pipeline_batches (never applied), so no deployed history changes.
+-- 177_import_pipeline_status_width.sql widens the column on any database where it exists at 24.
 -- ==============================================================================
 -- Migration: 123_import_validation_pipeline.sql
 -- Description: Phase F1 Import Validation Pipeline
@@ -19,7 +24,7 @@ CREATE TABLE IF NOT EXISTS public.import_pipeline_batches (
     current_stage VARCHAR(24) NOT NULL DEFAULT 'IMPORT' CHECK (
         current_stage IN ('IMPORT', 'VALIDATE', 'NORMALIZE', 'MATCH', 'EXCEPTION', 'COMMIT', 'COMPLETED', 'FAILED')
     ),
-    status VARCHAR(24) NOT NULL DEFAULT 'PROCESSING' CHECK (
+    status VARCHAR(32) NOT NULL DEFAULT 'PROCESSING' CHECK (
         status IN ('QUEUED', 'PROCESSING', 'COMPLETED', 'COMPLETED_WITH_EXCEPTIONS', 'FAILED', 'CANCELLED')
     ),
     records_staged INT NOT NULL DEFAULT 0,

@@ -285,11 +285,15 @@ describe('Phase 31 — Case Master Specification & Lifecycle Verification Suite'
     const appPath = path.join(rootDir, 'src', 'App.jsx');
     const appCode = fs.readFileSync(appPath, 'utf8');
 
-    it('App.jsx displays canonical FSM statuses (In-OR, Pre-Op, PACU, Billed, Cancelled)', () => {
-      assert.ok(appCode.includes('In-OR (Procedure In Progress)'), 'Must handle In-OR status');
-      assert.ok(appCode.includes('Pre-Op (Patient Arrived)'), 'Must handle Pre-Op status');
-      assert.ok(appCode.includes('PACU (Post-Anesthesia Recovery)'), 'Must handle PACU status');
-      assert.ok(appCode.includes('Billed (Claim Submitted)'), 'Must handle Billed status');
+    // Phase 1B: commit d8e0f86 replaced App.jsx's mixed status table with a cancelled-only log, so
+    // the long-form status labels were removed from App.jsx by design. The canonical lifecycle is now
+    // owned by the SurgeryScheduler status selector; App.jsx must still surface structured
+    // cancellation reasons.
+    it('canonical FSM statuses are selectable in SurgeryScheduler and App.jsx shows structured cancellation reasons', () => {
+      const schedCode = fs.readFileSync(path.join(rootDir, 'src', 'components', 'SurgeryScheduler.jsx'), 'utf8');
+      for (const status of ['Scheduled', 'Pre-Op', 'In-OR', 'PACU', 'Completed', 'Cancelled', 'Billed']) {
+        assert.ok(schedCode.includes(`<option value="${status}">`), `SurgeryScheduler must offer canonical status ${status}`);
+      }
       assert.ok(appCode.includes('c.cancellation_reason_text'), 'Must support structured cancellation_reason_text');
     });
   });

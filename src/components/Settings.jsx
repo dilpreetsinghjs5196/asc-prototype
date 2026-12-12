@@ -306,6 +306,7 @@ const Settings = ({ onUpdate, activeFacility, currentRole, session, onFacilityUp
             const { totalRecords, tableStats, tables, totalCatalogTables, filename, skippedTables } = await exportDatabaseSql({
                 scope: 'full',
                 tables: ALL_EXPORT_TABLES,
+                facilityId: db.getActiveFacility()?.id || null,
                 onProgress: (tbl, current, total) => {
                     const el = document.getElementById('swal2-html-progress');
                     if (el) {

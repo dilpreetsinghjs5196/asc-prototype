@@ -26,6 +26,7 @@ import {
 } from '../lib/contributionPerOrHourService.js';
 import { buildLiveCaseLedgerAndMargins } from '../services/liveCaseLogAnalyticsService.js';
 import './ContributionPerOrHourView.css';
+import { secureLegacyCsvExport } from '../utils/secureExport';
 
 export default function ContributionPerOrHourView({ surgeries, cptCodes = [], activeFacility = null }) {
   const [targetHurdle, setTargetHurdle] = useState(DEFAULT_TARGET_HOURLY_HURDLE);
@@ -141,15 +142,8 @@ export default function ContributionPerOrHourView({ surgeries, cptCodes = [], ac
       ];
     });
 
-    const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.setAttribute('download', `or_contribution_yield_${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    // Server-authorized, audited, PHI-minimised export (src/utils/secureExport.js).
+    secureLegacyCsvExport({ fileName: `or_contribution_yield_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows, tableName: 'ContributionPerOrHourView' });
   };
 
   return (

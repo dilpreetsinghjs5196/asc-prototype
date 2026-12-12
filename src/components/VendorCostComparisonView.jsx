@@ -1,4 +1,5 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { supabase } from '../lib/supabase';
 import {
   DollarSign,
   TrendingDown,
@@ -44,12 +45,35 @@ import './VendorCostComparisonView.css';
 
 export default function VendorCostComparisonView({
   surgeries,
-  caseImplantUsage = [],
-  facilityImplantPricing = [],
+  caseImplantUsage: caseImplantUsageProp,
+  facilityImplantPricing: facilityImplantPricingProp,
   surgeons = [],
   cptCodes = [],
-  activeFacility: _activeFacility
+  activeFacility
 }) {
+  // App.jsx never passed implant usage/pricing, so live mode always showed empty construct costs.
+  // When not supplied, load them for the active facility (tenant RLS from migration 176 applies).
+  const [loadedImplantData, setLoadedImplantData] = useState({ usage: [], pricing: [], status: 'idle' });
+  const facilityIdForImplants = typeof activeFacility === 'object' ? activeFacility?.id : activeFacility;
+  useEffect(() => {
+    if (caseImplantUsageProp || facilityImplantPricingProp || !Array.isArray(surgeries) || !facilityIdForImplants || !supabase) return undefined;
+    let cancelled = false;
+    setLoadedImplantData((d) => ({ ...d, status: 'loading' }));
+    Promise.all([
+      supabase.from('case_devices').select('surgery_id, device_name, hcpcs_code, manufacturer, model_number, quantity, unit_cost').eq('facility_id', facilityIdForImplants),
+      supabase.from('facility_implant_sku_prices').select('sku_id, vendor_id, contract_unit_price, effective_from, effective_to, is_active').eq('facility_id', facilityIdForImplants).eq('is_active', true)
+    ]).then(([usageRes, pricingRes]) => {
+      if (cancelled) return;
+      setLoadedImplantData({
+        usage: usageRes?.error ? [] : (usageRes?.data || []),
+        pricing: pricingRes?.error ? [] : (pricingRes?.data || []),
+        status: usageRes?.error || pricingRes?.error ? 'error' : 'loaded'
+      });
+    }).catch(() => { if (!cancelled) setLoadedImplantData({ usage: [], pricing: [], status: 'error' }); });
+    return () => { cancelled = true; };
+  }, [caseImplantUsageProp, facilityImplantPricingProp, surgeries, facilityIdForImplants]);
+  const caseImplantUsage = caseImplantUsageProp || loadedImplantData.usage;
+  const facilityImplantPricing = facilityImplantPricingProp || loadedImplantData.pricing;
   const [activeTab, setActiveTab] = useState('construct_matrix'); // 'construct_matrix', 'surgeon_sourcing', 'sku_audit'
   const [selectedSpecialty, setSelectedSpecialty] = useState('ALL');
   const [selectedGrade, setSelectedGrade] = useState('ALL');

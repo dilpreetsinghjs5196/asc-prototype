@@ -24,6 +24,7 @@ import edi837IngestionService, {
 } from '../lib/edi837IngestionService';
 import { buildLiveRcmViewPayloads } from '../services/liveCaseLogAnalyticsService';
 import './Edi837IngestionView.css';
+import { secureLegacyCsvExport } from '../utils/secureExport';
 
 export default function Edi837IngestionView({
   surgeries: propSurgeries = null,
@@ -197,14 +198,8 @@ export default function Edi837IngestionView({
       b.ingestedAt
     ]);
 
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `edi_837_ingestion_summary_${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    // Server-authorized, audited, PHI-minimised export (src/utils/secureExport.js).
+    secureLegacyCsvExport({ fileName: `edi_837_ingestion_summary_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows, tableName: 'Edi837IngestionView' });
   };
 
   return (

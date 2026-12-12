@@ -25,6 +25,7 @@ import {
 import { buildLiveRcmViewPayloads } from '../services/liveCaseLogAnalyticsService';
 import { db } from '../lib/supabase';
 import './ClaimsModelView.css';
+import { secureLegacyCsvExport } from '../utils/secureExport';
 
 const PAYMENT_STATUS_BADGE = {
   PAID: { label: 'Paid', cls: 'badge-emerald' },
@@ -291,15 +292,8 @@ export default function ClaimsModelView({
       ];
     });
 
-    const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.setAttribute('download', `claims_rcm_ledger_${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    // Server-authorized, audited, PHI-minimised export (src/utils/secureExport.js).
+    secureLegacyCsvExport({ fileName: `claims_rcm_ledger_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows, tableName: 'ClaimsModelView' });
   };
 
   return (

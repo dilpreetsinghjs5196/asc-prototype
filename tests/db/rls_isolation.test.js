@@ -16,11 +16,8 @@ const U = {
   adminB: '22222222-0000-0000-0000-000000000001',
   outsider: '33333333-0000-0000-0000-000000000001',
 };
-// Pre-existing migration defects reproduced on a clean PostgreSQL (VERIFIED_AUDIT_FINDINGS VF-DB-02/03).
-const KNOWN_MIGRATION_FAILURES = new Set([
-  '033_consolidated_implant_phases_54_to_57.sql',
-  '123_import_validation_pipeline.sql',
-]);
+// VF-DB-02/03 (033 duplicate policy, 123 column width) were reconciled in phase 1B: no known failures remain.
+const KNOWN_MIGRATION_FAILURES = new Set([]);
 
 let db;
 let migrationResult;
@@ -54,7 +51,7 @@ before(async () => {
       ($1, 'SYN-A-1', 'seal-a'), ($2, 'SYN-B-1', 'seal-b')`, [FAC_A, FAC_B]);
 });
 
-test('migration chain executes on real PostgreSQL; only known pre-existing defects fail', () => {
+test('migration chain executes on real PostgreSQL with zero failures', () => {
   const unexpected = migrationResult.failed.filter((f) => !KNOWN_MIGRATION_FAILURES.has(f.file));
   assert.deepEqual(unexpected, [], JSON.stringify(unexpected, null, 2));
   assert.ok(migrationResult.applied.includes('176_reporting_security_tenant_hardening.sql'));
@@ -193,4 +190,39 @@ test('176 down migration restores prior policies and up re-applies cleanly', asy
   assert.ok(restored > 300, `restored ${restored}`);
   await db.exec(fs.readFileSync(path.join(MIGRATIONS_DIR, '176_reporting_security_tenant_hardening.sql'), 'utf8'));
   assert.equal(await count(`SELECT count(*)::int n FROM pg_policies WHERE policyname LIKE 'rls176%'`), before176);
+});
+
+// ---------------------------------------------------------------------------------------------
+// Phase 1B: server-side export authorization (migration 178)
+// ---------------------------------------------------------------------------------------------
+const authorizeAs = (user, facility, containsPhi) => asUser(db, { userId: U[user], email: `${user}@example.test` },
+  async (tx) => (await tx.query(`SELECT public.fn_authorize_export($1, 'csv', $2) d`, [facility, containsPhi])).rows[0].d);
+
+test('export authorization: members may export de-identified data; PHI needs a minimum-necessary role', async () => {
+  const viewerPhi = await authorizeAs('viewerA', FAC_A, true);
+  assert.equal(viewerPhi.ok, true, viewerPhi.error);
+  assert.equal(viewerPhi.value.allowed, true);
+  assert.equal(viewerPhi.value.phi_allowed, false);
+  assert.equal(viewerPhi.value.reason, 'PHI_ROLE_REQUIRED');
+
+  const billerPhi = await authorizeAs('billerA', FAC_A, true);
+  assert.equal(billerPhi.value.allowed, true);
+  assert.equal(billerPhi.value.phi_allowed, true);
+
+  const adminNoPhi = await authorizeAs('adminA', FAC_A, false);
+  assert.equal(adminNoPhi.value.allowed, true);
+  assert.equal(adminNoPhi.value.phi_allowed, false, 'PHI flag is never granted when not requested');
+});
+
+test('export authorization: cross-tenant and non-member requests are denied; anon cannot call it', async () => {
+  const cross = await authorizeAs('adminA', FAC_B, true);
+  assert.equal(cross.value.allowed, false);
+  assert.equal(cross.value.reason, 'NOT_A_FACILITY_MEMBER');
+
+  const outsider = await authorizeAs('outsider', FAC_A, false);
+  assert.equal(outsider.value.allowed, false);
+
+  const anon = await asUser(db, { role: 'anon' }, (tx) => tx.query(`SELECT public.fn_authorize_export($1, 'csv', true)`, [FAC_A]));
+  assert.equal(anon.ok, false);
+  assert.match(anon.error, /permission denied/i);
 });

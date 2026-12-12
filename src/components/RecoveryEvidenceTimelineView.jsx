@@ -39,6 +39,7 @@ import recoveryEvidenceService, {
 } from '../lib/recoveryEvidenceService';
 import { buildLiveRcmViewPayloads } from '../services/liveCaseLogAnalyticsService';
 import './RecoveryEvidenceTimelineView.css';
+import { secureLegacyCsvExport } from '../utils/secureExport';
 
 export default function RecoveryEvidenceTimelineView({
   surgeries = null,
@@ -278,14 +279,8 @@ export default function RecoveryEvidenceTimelineView({
       c.filing_deadline || 'N/A',
       c.approved_by || 'UNAPPROVED'
     ]);
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `recovery_cases_${new Date().toISOString().split('T')[0]}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    // Server-authorized, audited, PHI-minimised export (src/utils/secureExport.js).
+    secureLegacyCsvExport({ fileName: `recovery_cases_${new Date().toISOString().split('T')[0]}.csv`, headers, rows, tableName: 'RecoveryEvidenceTimelineView' });
   };
 
   return (

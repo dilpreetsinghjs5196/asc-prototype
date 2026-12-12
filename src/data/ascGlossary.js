@@ -1743,10 +1743,9 @@ export function matchGlossaryTermFromText(rawText) {
     return exact;
   }
 
-  for (const matcher of TERM_MATCHERS) {
-    if (matcher.regex.test(trimmed)) {
-      return { key: matcher.key, ...ASC_TERM_GLOSSARY[matcher.key] };
-    }
-  }
-  return null;
+  // Specific uppercase acronyms present in the text (e.g. SBPI, DSO, CARC) take precedence over
+  // generic words (e.g. "Surgeon"); otherwise the longest matching phrase wins.
+  const hit = TERM_MATCHERS.find((m) => m.isShortAcronym && m.regex.test(trimmed))
+    || TERM_MATCHERS.find((m) => !m.isShortAcronym && m.regex.test(trimmed));
+  return hit ? { key: hit.key, ...ASC_TERM_GLOSSARY[hit.key] } : null;
 }

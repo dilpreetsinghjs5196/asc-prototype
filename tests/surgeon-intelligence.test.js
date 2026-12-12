@@ -17,8 +17,11 @@ import {
   classifyPerformanceTier,
   detectSurgeonAlerts,
   calculateFacilitySurgeonKpis,
-  SEED_SURGEON_INTELLIGENCE_PROFILES
+  SEED_SURGEON_INTELLIGENCE_PROFILES as PRODUCTION_SEED_SURGEON_INTELLIGENCE_PROFILES
 } from '../src/services/surgeonIntelligenceService.js';
+
+// Synthetic fixture (former fictional seed). Production seed is intentionally empty: see TEST_FAILURE_RESOLUTION.md.
+import { SEED_SURGEON_INTELLIGENCE_PROFILES } from './fixtures/surgeonIntelligenceProfiles.fixture.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -298,4 +301,9 @@ describe('Phase B0 — Surgeon Intelligence Framework Test Suite', () => {
       assert.ok(app.includes('<SurgeonIntelligenceView'));
     });
   });
+});
+
+import { test as nodeTest } from 'node:test';
+nodeTest('production SEED_SURGEON_INTELLIGENCE_PROFILES stays empty (live mode must not show demo data)', () => {
+  assert.deepEqual(PRODUCTION_SEED_SURGEON_INTELLIGENCE_PROFILES, []);
 });

@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { resolveSpecPath } from './helpers/specPaths.js';
 import appealsService, {
   APPEAL_LEVELS,
   APPEAL_STATUSES,
@@ -284,7 +285,7 @@ describe('Phase 86 — Appeals Workflow & Dispute Management Engine Suite', () =
 
   describe('8. Master Specifications Directory Integrity', () => {
     test('should maintain populated 86_APPEALS_WORKFLOW.md specification', () => {
-      const specPath = path.resolve(rootDir, '..', 'ASCANALYST_All_Modules', 'ASCANALYST_MD_SPECS', 'Phase_08_RCM', '86_APPEALS_WORKFLOW.md');
+      const specPath = resolveSpecPath('Phase_08_RCM', '86_APPEALS_WORKFLOW.md');
       assert.ok(fs.existsSync(specPath), 'Master specification 86_APPEALS_WORKFLOW.md must exist');
       const spec = fs.readFileSync(specPath, 'utf8');
 

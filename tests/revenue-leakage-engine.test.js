@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { resolveSpecPath } from './helpers/specPaths.js';
 import revenueLeakageService, {
   LEAKAGE_CATEGORIES,
   OPPORTUNITY_STATUSES,
@@ -118,11 +119,19 @@ describe('Phase 90 — Revenue Leakage Engine Test Suite', () => {
       const scorecards = getSurgeonScorecards(BASELINE_OPPORTUNITIES);
       assert.ok(scorecards.length > 0, 'Must produce surgeon scorecards');
 
-      const drGardner = scorecards.find(s => s.surgeon_name === 'Dr. Gardner Paul');
-      assert.ok(drGardner, 'Dr. Gardner Paul must be present in scorecards');
-      assert.strictEqual(drGardner.specialty, 'Orthopedics');
-      assert.ok(drGardner.total_opportunities >= 2);
-      assert.ok(drGardner.unbilled_implant_cases >= 1);
+      // Phase 1B: the seed roster was renamed (commit 8283cc1), so the original hardcoded
+      // 'Dr. Gardner Paul' no longer exists. Select an Orthopedics surgeon with >= 2 opportunities
+      // and recompute every scorecard field independently from the raw opportunities.
+      const ortho = scorecards.find(s => s.specialty === 'Orthopedics' && s.total_opportunities >= 2);
+      assert.ok(ortho, 'An Orthopedics surgeon with at least 2 opportunities must be scored');
+      const own = BASELINE_OPPORTUNITIES.filter(o => (o.surgeon_name || 'Unassigned') === ortho.surgeon_name);
+      assert.strictEqual(ortho.total_opportunities, own.length);
+      assert.strictEqual(ortho.unbilled_implant_cases, own.filter(o => o.category === 'UNBILLED_IMPLANT').length);
+      const pot = own.reduce((a, o) => a + (Number(o.potential_recovery_amount) || 0), 0);
+      assert.ok(Math.abs(ortho.total_potential_leakage - pot) < 0.01);
+      assert.ok(scorecards.some(s => s.unbilled_implant_cases >= 1), 'At least one surgeon must carry an unbilled implant case');
+      const totalScored = scorecards.reduce((a, s) => a + s.total_opportunities, 0);
+      assert.strictEqual(totalScored, BASELINE_OPPORTUNITIES.length, 'Every opportunity is attributed exactly once');
     });
   });
 
@@ -262,7 +271,7 @@ describe('Phase 90 — Revenue Leakage Engine Test Suite', () => {
     });
 
     test('should verify 90_REVENUE_LEAKAGE_ENGINE.md specification exists and has all required sections', () => {
-      const specPath = path.join(rootDir, '..', 'ASCANALYST_All_Modules', 'ASCANALYST_MD_SPECS', 'Phase_09_Revenue_Leakage', '90_REVENUE_LEAKAGE_ENGINE.md');
+      const specPath = resolveSpecPath('Phase_09_Revenue_Leakage', '90_REVENUE_LEAKAGE_ENGINE.md');
       assert.ok(fs.existsSync(specPath), 'Specification file must exist');
       const specContent = fs.readFileSync(specPath, 'utf8');
 
