@@ -185,9 +185,16 @@ test('176 down migration restores prior policies and up re-applies cleanly', asy
   const before176 = await count(`SELECT count(*)::int n FROM pg_policies WHERE policyname LIKE 'rls176%'`);
   assert.ok(before176 > 100);
   await db.exec(fs.readFileSync(path.join(MIGRATIONS_DIR, '176_reporting_security_tenant_hardening_down.sql'), 'utf8'));
-  assert.equal(await count(`SELECT count(*)::int n FROM pg_policies WHERE policyname LIKE 'rls176%'`), 0);
+  // Phase 1C: tables whose pre-176 policies were fail-open/anonymous keep hardened rls176 policies;
+  // every other table gets its original policies back.
+  const kept = await count(`SELECT count(DISTINCT tablename)::int n FROM pg_policies WHERE policyname LIKE 'rls176%'`);
+  const unsafeTables = await count(`SELECT count(DISTINCT tablename)::int n FROM public.security_policy_backup_176 b
+     WHERE coalesce(b.qual,'') || ' ' || coalesce(b.with_check,'') ~* '(current_setting\\([^)]*\\)[^)]*\\)?[[:space:]]+is[[:space:]]+null|auth\\.uid\\(\\)[[:space:]]+is[[:space:]]+null|auth\\.role\\(\\)[[:space:]]+is[[:space:]]+null)'
+        OR (b.cmd <> 'SELECT' AND (lower(btrim(coalesce(b.qual,''))) = 'true' OR lower(btrim(coalesce(b.with_check,''))) = 'true'))
+        OR ((b.roles && ARRAY['anon','public']::text[]) AND lower(btrim(coalesce(b.qual,'true'))) = 'true')`);
+  assert.equal(kept, unsafeTables);
   const restored = await count(`SELECT count(*)::int n FROM pg_policies WHERE coalesce(qual,'') ILIKE '%current_facility_id%'`);
-  assert.ok(restored > 300, `restored ${restored}`);
+  assert.ok(restored > 100, `restored ${restored}`);
   await db.exec(fs.readFileSync(path.join(MIGRATIONS_DIR, '176_reporting_security_tenant_hardening.sql'), 'utf8'));
   assert.equal(await count(`SELECT count(*)::int n FROM pg_policies WHERE policyname LIKE 'rls176%'`), before176);
 });

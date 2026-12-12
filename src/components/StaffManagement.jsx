@@ -1,3 +1,4 @@
+import { describeDataError } from '../utils/describeDataError';
 import React, { useState, useEffect, useMemo } from 'react';
 import { db } from '../lib/supabase';
 import {
@@ -168,7 +169,7 @@ const StaffManagement = ({ activeFacility, facilities = [], isSuperAdmin: propIs
       const timeOffData = await db.getStaffTimeOff(targetFac);
       setTimeOffList(timeOffData || []);
     } catch (err) {
-      console.error('Error fetching staff workforce data:', err);
+      console.error('Error fetching staff workforce data:', describeDataError(err));
       Swal.fire('Error', `Failed to load staff workforce data: ${err.message}`, 'error');
     } finally {
       setLoading(false);

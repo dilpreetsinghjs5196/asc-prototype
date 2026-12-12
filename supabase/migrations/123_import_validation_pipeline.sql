@@ -234,6 +234,18 @@ ON CONFLICT (rule_code) DO UPDATE SET
     failure_message = EXCLUDED.failure_message;
 
 -- Seed Pipeline Batch
+-- RECONCILIATION GUARD (phase 1C): when a previous non-transactional run of the original file
+-- created the table at VARCHAR(24) and then failed on this seed, CREATE TABLE IF NOT EXISTS above
+-- skips the corrected definition. Widen in place so a retry of this file succeeds. No-op otherwise.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM information_schema.columns
+             WHERE table_schema = 'public' AND table_name = 'import_pipeline_batches'
+               AND column_name = 'status' AND character_maximum_length < 32) THEN
+    ALTER TABLE public.import_pipeline_batches ALTER COLUMN status TYPE VARCHAR(32);
+  END IF;
+END $$;
+
 INSERT INTO public.import_pipeline_batches (
     id, facility_id, batch_code, source_connector_code, source_connector_name,
     current_stage, status, records_staged, records_validated, records_normalized,

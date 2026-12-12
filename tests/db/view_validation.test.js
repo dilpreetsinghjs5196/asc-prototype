@@ -23,10 +23,11 @@ test('every reporting view in the migration chain executes', () => {
   assert.ok(out.results.length >= 183);
 });
 
-test('surgeon performance view diverges from the engine (future cases counted) — must not feed live dashboards', () => {
+// Phase 1B recorded FAIL_RECONCILIATION (future Scheduled cases counted). Phase 1C migration 179
+// realigns the view with financialMetricEngine.js, so the requirement is now an exact match.
+test('surgeon performance view (179) matches the engine for the synthetic fixture', () => {
   const r = out.results.find((x) => x.view === 'v_surgeon_performance_summary');
-  assert.equal(r.status, 'FAIL_RECONCILIATION');
-  assert.match(r.notes, /future Scheduled cases/);
+  assert.equal(r.status, 'PASS', r.notes);
 });
 
 test('AR aging view matches engine balances after bucket mapping', () => {

@@ -190,9 +190,11 @@ BEGIN
     IF to_regclass('public.preference_card_items') IS NOT NULL
        AND to_regclass('public.surgeon_preference_card_revisions') IS NOT NULL THEN
         DROP POLICY IF EXISTS pci_select ON public.preference_card_items;
+        DROP POLICY IF EXISTS rls176_pci_select ON public.preference_card_items;  -- idempotent re-apply after rollback (Phase 1C)
         CREATE POLICY rls176_pci_select ON public.preference_card_items FOR SELECT TO authenticated
             USING (EXISTS (SELECT 1 FROM public.surgeon_preference_card_revisions r
                            WHERE r.id = preference_card_items.revision_id AND public.fn_rls_can_read_facility(r.facility_id)));
+        DROP POLICY IF EXISTS rls176_pci_write ON public.preference_card_items;  -- idempotent re-apply after rollback (Phase 1C)
         CREATE POLICY rls176_pci_write ON public.preference_card_items FOR ALL TO authenticated
             USING (EXISTS (SELECT 1 FROM public.surgeon_preference_card_revisions r
                            WHERE r.id = preference_card_items.revision_id AND public.fn_rls_can_write_facility(r.facility_id)))
@@ -202,9 +204,11 @@ BEGIN
     IF to_regclass('public.preference_card_procedures') IS NOT NULL
        AND to_regclass('public.surgeon_preference_card_revisions') IS NOT NULL THEN
         DROP POLICY IF EXISTS pcp_select ON public.preference_card_procedures;
+        DROP POLICY IF EXISTS rls176_pcp_select ON public.preference_card_procedures;  -- idempotent re-apply after rollback (Phase 1C)
         CREATE POLICY rls176_pcp_select ON public.preference_card_procedures FOR SELECT TO authenticated
             USING (EXISTS (SELECT 1 FROM public.surgeon_preference_card_revisions r
                            WHERE r.id = preference_card_procedures.revision_id AND public.fn_rls_can_read_facility(r.facility_id)));
+        DROP POLICY IF EXISTS rls176_pcp_write ON public.preference_card_procedures;  -- idempotent re-apply after rollback (Phase 1C)
         CREATE POLICY rls176_pcp_write ON public.preference_card_procedures FOR ALL TO authenticated
             USING (EXISTS (SELECT 1 FROM public.surgeon_preference_card_revisions r
                            WHERE r.id = preference_card_procedures.revision_id AND public.fn_rls_can_write_facility(r.facility_id)))
@@ -214,11 +218,13 @@ BEGIN
     IF to_regclass('public.preference_card_substitutions') IS NOT NULL
        AND to_regclass('public.surgeon_preference_card_revisions') IS NOT NULL THEN
         DROP POLICY IF EXISTS pcs_select ON public.preference_card_substitutions;
+        DROP POLICY IF EXISTS rls176_pcs_select ON public.preference_card_substitutions;  -- idempotent re-apply after rollback (Phase 1C)
         CREATE POLICY rls176_pcs_select ON public.preference_card_substitutions FOR SELECT TO authenticated
             USING (EXISTS (SELECT 1 FROM public.preference_card_items i
                            JOIN public.surgeon_preference_card_revisions r ON r.id = i.revision_id
                            WHERE i.id = preference_card_substitutions.preference_card_item_id
                              AND public.fn_rls_can_read_facility(r.facility_id)));
+        DROP POLICY IF EXISTS rls176_pcs_write ON public.preference_card_substitutions;  -- idempotent re-apply after rollback (Phase 1C)
         CREATE POLICY rls176_pcs_write ON public.preference_card_substitutions FOR ALL TO authenticated
             USING (EXISTS (SELECT 1 FROM public.preference_card_items i
                            JOIN public.surgeon_preference_card_revisions r ON r.id = i.revision_id

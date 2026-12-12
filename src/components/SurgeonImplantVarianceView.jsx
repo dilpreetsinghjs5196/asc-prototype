@@ -1,3 +1,4 @@
+import { describeDataError } from '../utils/describeDataError';
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   Package,
@@ -63,7 +64,7 @@ export default function SurgeonImplantVarianceView({
         setTimeout(() => setToastMessage(null), 4000);
       }
     } catch (err) {
-      console.error('SurgeonImplantVarianceView sync error:', err);
+      console.error('SurgeonImplantVarianceView sync error:', describeDataError(err));
     }
   }, [activeFacility?.id]);
 

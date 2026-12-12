@@ -73,3 +73,23 @@ test('177 widens a column left at VARCHAR(24) and its down migration is a safe n
   assert.equal(await tryExec(db, current('177_import_pipeline_status_width_down.sql')), null);
   assert.equal(await statusWidth(db), 32);
 });
+
+// Phase 1C: original 123 has no BEGIN/COMMIT. Run statement-by-statement (psql -f / SQL editor),
+// everything before the seed commits at VARCHAR(24) and only the seed fails. A retry of the
+// reconciled 123 must then succeed, and 177 must leave the column at 32.
+test('partial non-transactional 123 state: reconciled 123 retry succeeds, then 177 is a no-op', async () => {
+  const db = await createDb();
+  await applyAllMigrations(db, { only: (f) => f < '123' });
+  const orig = original(F123);
+  const cut = orig.indexOf('INSERT INTO public.import_pipeline_batches (');
+  assert.ok(cut > 0);
+  assert.equal(await tryExec(db, orig.slice(0, cut)), null, 'objects before the seed apply');
+  assert.equal(await statusWidth(db), 24, 'partial state left at VARCHAR(24)');
+  assert.match(await tryExec(db, orig.slice(cut)), /too long/, 'original seed still fails');
+  assert.equal(await tryExec(db, current(F123)), null, 'reconciled 123 retry succeeds on the partial state');
+  assert.equal(await statusWidth(db), 32);
+  assert.equal(await tryExec(db, current(F177)), null);
+  assert.equal(await statusWidth(db), 32);
+  const seeded = await db.query(`SELECT status FROM public.import_pipeline_batches WHERE batch_code='PIPE_20261125_001'`);
+  assert.equal(seeded.rows[0]?.status, 'COMPLETED_WITH_EXCEPTIONS');
+});

@@ -1,3 +1,4 @@
+import { describeDataError } from '../utils/describeDataError';
 import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import {
   DollarSign,
@@ -84,7 +85,7 @@ export default function SurgeonFinancialScorecardView({
         setTimeout(() => setToastMessage(null), 4000);
       }
     } catch (err) {
-      console.error('SurgeonFinancialScorecardView sync error:', err);
+      console.error('SurgeonFinancialScorecardView sync error:', describeDataError(err));
     }
   }, [activeFacility?.id]);
 

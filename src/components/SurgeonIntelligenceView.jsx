@@ -1,3 +1,4 @@
+import { describeDataError } from '../utils/describeDataError';
 import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import {
   Users,
@@ -75,7 +76,7 @@ export default function SurgeonIntelligenceView({
         if (!propOrBlocks?.length && Array.isArray(blks)) setLiveOrBlocks(blks);
       }
     } catch (err) {
-      console.error('SurgeonIntelligenceView sync error:', err);
+      console.error('SurgeonIntelligenceView sync error:', describeDataError(err));
     }
   }, [activeFacility?.id, propSurgeons?.length, propSurgeries?.length, propOrBlocks?.length]);
 

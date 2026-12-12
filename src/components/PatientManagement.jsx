@@ -1,3 +1,4 @@
+import { describeDataError } from '../utils/describeDataError';
 import React, { useState, useEffect, useMemo } from 'react';
 import Swal from 'sweetalert2';
 import {
@@ -84,7 +85,7 @@ export default function PatientManagement({
       setPatients(fetchedPatients || []);
       setPayers(fetchedPayers || []);
     } catch (err) {
-      console.error('Failed to load patient directory:', err);
+      console.error('Failed to load patient directory:', describeDataError(err));
       Swal.fire({
         title: 'Error Loading Patients',
         text: err.message || 'Could not fetch patient records.',

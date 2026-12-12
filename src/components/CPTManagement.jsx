@@ -1,3 +1,4 @@
+import { describeDataError } from '../utils/describeDataError';
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   Search,
@@ -119,7 +120,7 @@ export default function CPTManagement({
            setBatchExpanded({ [firstKey]: true });
         }
       } catch (err) {
-        console.error('Error fetching batches:', err);
+        console.error('Error fetching batches:', describeDataError(err));
       } finally {
         setBatchesLoading(false);
       }
@@ -148,7 +149,7 @@ export default function CPTManagement({
       setBatchData(prev => ({ ...prev, [key]: cptCodes }));
       setBatchTotalCount(prev => ({ ...prev, [key]: totalCount }));
     } catch (err) {
-      console.error('Error fetching batch CPT codes:', err);
+      console.error('Error fetching batch CPT codes:', describeDataError(err));
     } finally {
       setBatchLoading(prev => ({ ...prev, [key]: false }));
     }

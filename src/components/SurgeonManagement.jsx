@@ -1,3 +1,4 @@
+import { describeDataError } from '../utils/describeDataError';
 import React, { useState, useEffect, useMemo } from 'react';
 import { db } from '../lib/supabase';
 import {
@@ -79,7 +80,7 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
       const data = await db.getSurgeonsWithAffiliations(targetFac);
       setSurgeonsList(data || []);
     } catch (err) {
-      console.error('Failed to load surgeons:', err);
+      console.error('Failed to load surgeons:', describeDataError(err));
       Swal.fire({
         title: 'Error Loading Directory',
         text: err.message || 'Could not fetch surgeon records from database.',

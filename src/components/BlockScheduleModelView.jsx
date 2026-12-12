@@ -1,3 +1,4 @@
+import { describeDataError } from '../utils/describeDataError';
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   CalendarDays,
@@ -290,7 +291,7 @@ export default function BlockScheduleModelView({ activeFacility, onOpenDateCalen
 
       setBlocks([...dbBlocks, ...templateBlocks, ...scheduleBlocks]);
     } catch (err) {
-      console.error('Failed to load Block Schedule Master data:', err);
+      console.error('Failed to load Block Schedule Master data:', describeDataError(err));
     } finally {
       setIsLoading(false);
     }

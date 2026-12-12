@@ -1,3 +1,4 @@
+import { describeDataError } from '../utils/describeDataError';
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   Clock,
@@ -96,7 +97,7 @@ export default function RoomStaffingWindowsView({ activeFacility }) {
       setExceptions(exceptionsRes || []);
       setStaffList((staffRes || []).filter(s => !s.status || String(s.status).toLowerCase() === 'active'));
     } catch (err) {
-      console.error('Failed to load Room Staffing Windows data:', err);
+      console.error('Failed to load Room Staffing Windows data:', describeDataError(err));
     } finally {
       setIsLoading(false);
     }

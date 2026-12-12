@@ -1075,6 +1075,14 @@ export const db = {
       if (isRlsPermissionError(error)) throw wrapSurgeryRlsError(error);
       throw error;
     }
+    // Phase 1C: PostgREST returns 200 with no rows when RLS filters an UPDATE (e.g. a non-admin
+    // role editing a Completed/Billed case under migration 009's policy). Surface it instead of
+    // reporting a save that did not happen.
+    if (Array.isArray(data) && data.length === 0) {
+      const err = new Error('Update not applied: this case is not editable for your role (Completed, Billed or Void cases require a facility administrator) or is outside your facility.');
+      err.code = 'RLS_UPDATE_FILTERED';
+      throw err;
+    }
 
     // Phase 31: Auto-freeze financial snapshot when case completes or is billed
     if (updates.status && ['completed', 'billed'].includes(String(updates.status).toLowerCase())) {
@@ -2945,7 +2953,7 @@ export const db = {
             .range(page * pageSize, (page + 1) * pageSize - 1);
             
         if (error) {
-           console.error("Error fetching OT extra costs:", error);
+           console.error("Error fetching OT extra costs:", error?.message || error?.code || error);
            throw error;
         }
 
