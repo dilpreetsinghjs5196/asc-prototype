@@ -73,7 +73,7 @@ export function annualValueSchedule({ years, ratePct, terminal, debt, cash }) {
     const y = t === 0 ? (years[0]?.year || 'Valuation date') : proj[t - 1].year;
     out.push({
       year: t === 0 ? `${String(y).split(' ')[0]} (valuation date)` : y, fcf: t === 0 ? null : proj[t - 1].fcf,
-      discount_factor: t === 0 ? 1 : r2(1 / (1 + r) ** t * 10000) / 10000, pv_fcf: t === 0 ? null : r2(proj[t - 1].fcf / (1 + r) ** t),
+      discount_factor: t === 0 ? 1 : Math.round((1 / (1 + r) ** t) * 10000) / 10000, pv_fcf: t === 0 ? null : r2(proj[t - 1].fcf / (1 + r) ** t),
       enterprise_value: r2(v), equity_value: t === 0 && isNum(debt) && isNum(cash) ? r2(v - Number(debt) + Number(cash)) : null,
     });
   }

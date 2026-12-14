@@ -3,6 +3,7 @@ export const UNAVAILABLE_TEXT = 'Unavailable';
 
 const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const int = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
+const dec4 = new Intl.NumberFormat('en-US', { minimumFractionDigits: 4, maximumFractionDigits: 4 });
 const dec = new Intl.NumberFormat('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 export function formatValue(value, format) {
@@ -16,6 +17,7 @@ export function formatValue(value, format) {
     case 'percent': return `${dec.format(n)}%`;
     case 'integer': return int.format(Math.round(n));
     case 'minutes': return `${int.format(Math.round(n))} min`;
+    case 'factor': return dec4.format(n);
     case 'days': return `${dec.format(n)} days`;
     default: return Number.isInteger(n) ? int.format(n) : dec.format(n);
   }

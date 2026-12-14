@@ -19,7 +19,7 @@ import { SYNTHETIC_BANNER } from '../../src/reporting/version.js';
 import { parseCsv, pdfPages } from '../../tests/reporting/_helpers.mjs';
 import { FACILITY, AS_OF, CONFIG, FORECAST_CONFIG, reportCases, syntheticBlocks } from '../../tests/reporting/_fixtures.mjs';
 
-const OUT = path.resolve('docs/reporting-phase2');
+const OUT = path.resolve(process.env.REPORT_SAMPLES_OUT || 'docs/reporting-phase2');
 const SAMPLES = path.join(OUT, 'samples');
 fs.mkdirSync(SAMPLES, { recursive: true });
 const CASES = reportCases();
@@ -27,7 +27,11 @@ const M = { type: 'MONTHLY', anchorDate: '2026-11-15' };
 const Q = { type: 'QUARTERLY', anchorDate: '2026-09-15' };
 const Y = { type: 'YTD', anchorDate: AS_OF };
 const A = { type: 'ANNUAL', anchorDate: AS_OF };
-const FULL = { ...CONFIG, ...FORECAST_CONFIG, blockSchedule: syntheticBlocks(CASES, '2026-11-01', '2026-11-30') };
+// Synthetic facility room schedule (fn_ops_schedule shape): every room with cases, 600 staffed minutes per day.
+const ROOMS = [...new Set(CASES.map((c) => c.or_room ?? c.operating_room_id).filter((x) => x !== null && x !== undefined).map(String))];
+const DAYS = Array.from({ length: 30 }, (_, i) => `2026-11-${String(i + 1).padStart(2, '0')}`);
+const roomAvailability = Object.fromEntries(ROOMS.map((r) => [r, Object.fromEntries(DAYS.map((d) => [d, 600]))]));
+const FULL = { ...CONFIG, ...FORECAST_CONFIG, roomAvailability, blockSchedule: syntheticBlocks(CASES, '2026-11-01', '2026-11-30') };
 const RUNS = {
   'PR-01': { type: 'DAILY', anchorDate: '2026-11-16' }, 'PR-02': M, 'PR-03': M, 'PR-04': Q, 'PR-05': Y, 'PR-06': M, 'PR-07': M, 'PR-08': M, 'PR-09': Q,
   'PR-10': Q, 'PR-11': Y, 'PR-12': M, 'PR-13': M, 'PR-14': Y, 'PR-15': M, 'PR-16': Q, 'PR-17': M, 'PR-18': M, 'PR-19': M, 'PR-20': Q, 'PR-21': M,

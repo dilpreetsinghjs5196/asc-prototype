@@ -22,6 +22,7 @@ const NUMFMT = {
   number: '#,##0.00',
   days: '0.0',
   minutes: '#,##0',
+  factor: '0.0000',
 };
 const HEADER_FILL = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F172A' } }; // ASCANALYST ink #0f172a
 const TOTAL_FILL = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE4E9F0' } };

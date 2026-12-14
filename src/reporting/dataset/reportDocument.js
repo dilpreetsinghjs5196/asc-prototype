@@ -4,7 +4,7 @@
 import { CALCULATION_VERSION, REPORT_ENGINE_VERSION } from '../version.js';
 
 export const DOCUMENT_SCHEMA = 'ascanalyst.report-document/1';
-export const FORMATS = ['currency', 'percent', 'integer', 'number', 'days', 'minutes', 'date', 'text'];
+export const FORMATS = ['currency', 'percent', 'integer', 'number', 'days', 'minutes', 'factor', 'date', 'text'];
 export const COMPLETENESS = ['COMPLETE', 'PARTIAL', 'INCOMPLETE', 'ASSUMPTION_BASED', 'UNAVAILABLE'];
 
 const cents = (v) => Math.round(Number(v) * 100);

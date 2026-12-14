@@ -15,7 +15,7 @@ export function csvTableFor(doc, tableId = null) {
 function cell(value, format) {
   if (value === null || value === undefined || value === '') return null; // empty cell = unavailable
   if (format === 'currency') return Number(Number(value).toFixed(2));
-  if (['percent', 'integer', 'number', 'days', 'minutes'].includes(format)) return Number(value);
+  if (['percent', 'integer', 'number', 'days', 'minutes', 'factor'].includes(format)) return Number(value);
   return String(value);
 }
 

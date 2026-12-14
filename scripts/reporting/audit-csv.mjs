@@ -17,7 +17,7 @@ for (const r of manifest.reports) {
   const rows = parseCsv(text);
   const header = rows[0] || [];
   const body = rows.slice(1).filter((x) => x.length > 1 || x[0]);
-  const dataRows = body.filter((x) => !/^SYNTHETIC/.test(x[0] || ''));
+  const dataRows = body.filter((x) => !(/^SYNTHETIC/.test(x[0] || '') && x.slice(1).every((c) => !c))); // standalone banner rows only
   const widthOk = body.every((x) => x.length === header.length);
   const unsafe = body.flat().filter((c) => /^[=+@\t\r]/.test(c) || (/^-/.test(c) && Number.isNaN(Number(c)))).length;
   out.push({ report: r.reportId, file: f.file, utf8, bom, columns: header.length, rows: dataRows.length, manifestRows: f.rows, rowsMatch: dataRows.length === f.rows || body.length === f.rows, widthOk, unsafeCells: unsafe });
