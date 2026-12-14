@@ -1,0 +1,45 @@
+// Display formatting shared by preview, PDF and print. Values are never altered, only rendered.
+export const UNAVAILABLE_TEXT = 'Unavailable';
+
+const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const int = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
+const dec = new Intl.NumberFormat('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+export function formatValue(value, format) {
+  if (value === null || value === undefined || value === '') return format === 'text' ? '' : UNAVAILABLE_TEXT;
+  if (format === 'text' || format === 'date') return String(value);
+  const n = Number(value);
+  if (!Number.isFinite(n)) return String(value);
+  switch (format) {
+    case 'currency': return usd.format(n);
+    case 'percent': return `${dec.format(n)}%`;
+    case 'integer': return int.format(Math.round(n));
+    case 'minutes': return `${int.format(Math.round(n))} min`;
+    case 'days': return `${dec.format(n)} days`;
+    default: return Number.isInteger(n) ? int.format(n) : dec.format(n);
+  }
+}
+
+/** jsPDF's built-in fonts are WinAnsi: map the Unicode punctuation we use to safe equivalents. */
+export function pdfSafe(textValue) {
+  return String(textValue ?? '')
+    .replace(/[—–−]/g, '-')
+    .replace(/≥/g, '>=').replace(/≤/g, '<=').replace(/×/g, 'x')
+    .replace(/…/g, '...').replace(/[‘’]/g, "'").replace(/[“”]/g, '"')
+    .replace(/→/g, '->')
+    .replace(/[\r\n\t]+/g, ' ')
+    .replace(/[^\x20-\x7e\xa0-\xff]/g, '?');
+}
+
+export const tablesOf = (doc) => doc.sections.filter((s) => s.type === 'table');
+export const chartsOf = (doc) => doc.sections.filter((s) => s.type === 'chart');
+
+export function filterSummary(doc) {
+  const entries = Object.entries(doc.filters || {}).filter(([, v]) => v !== null && v !== undefined && v !== '' && !(Array.isArray(v) && !v.length));
+  return entries.length ? entries.map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(', ') : v}`).join('; ') : 'None';
+}
+
+export function fileBaseName(doc) {
+  const slug = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  return `${doc.synthetic ? 'SYNTHETIC_' : ''}${doc.report.reportId}_${slug(doc.report.name)}_${doc.period.start}_${doc.period.end}`;
+}
