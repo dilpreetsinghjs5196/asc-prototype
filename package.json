@@ -10,7 +10,8 @@
     "test": "node --test tests/**/*.test.js",
     "test:env": "node --test tests/env.test.js",
     "test:db": "node --test tests/db/*.test.js",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "preview:reports": "vite --config vite.preview.config.js"
   },
   "dependencies": {
     "@google/generative-ai": "^0.24.1",
