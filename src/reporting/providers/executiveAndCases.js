@@ -5,7 +5,7 @@ import { kpi, table, chart, dq } from '../dataset/reportDocument.js';
 import { previousPeriod, inPeriod, addDays } from '../dataset/period.js';
 import * as F from '../dataset/caseFields.js';
 import { sumMetric, basisOf, groupBy, missingFor, PAYMENT_STATE_LABEL, val } from './context.js';
-import { money, opexForPeriod, trailingMonths, monthlySeries, configIssue, yesNo, sumBy, usdText } from './common.js';
+import { money, opexForPeriod, budgetByMonthForPeriod, trailingMonths, monthlySeries, configIssue, yesNo, sumBy, usdText } from './common.js';
 
 const isCancelled = (r) => r.f.lifecycle.reason === 'CANCELLED';
 const isCompleted = (r) => /^(completed|billed|closed)$/i.test(F.caseStatus(r.s) || '');
@@ -105,14 +105,16 @@ export function monthlyCfo(ctx) {
   const months = trailingMonths(ctx.period.end, 6);
   const trend = monthlySeries(ctx, months, ['grossCharges', 'expectedReimbursement', 'netCollections', 'directClinicalCost', 'contributionMargin']);
 
-  const budget = ctx.config?.monthlyBudget || null;
+  const byMonth = Boolean(ctx.config?.budgetByMonth);
+  const budget = ctx.config?.monthlyBudget || (byMonth ? {} : null);
   const monthsInPeriod = ctx.period.days / 30.4375;
   const budgetRows = budget ? [
-    ['Recognized revenue', budget.recognizedRevenue, sums.recognizedRevenue.value, 'higher'],
-    ['Direct clinical cost', budget.directClinicalCost, sums.directClinicalCost.value, 'lower'],
-    ['Operating expenses', budget.operatingExpenses, opex, 'lower'],
-  ].map(([line, b, actual, better]) => {
-    const budgetForPeriod = b === null || b === undefined ? null : Math.round(Number(b) * monthsInPeriod * 100) / 100;
+    ['Recognized revenue', budget.recognizedRevenue, sums.recognizedRevenue.value, 'higher', 'recognizedRevenue'],
+    ['Direct clinical cost', budget.directClinicalCost, sums.directClinicalCost.value, 'lower', 'directClinicalCost'],
+    ['Operating expenses', budget.operatingExpenses, opex, 'lower', 'operatingExpenses'],
+  ].map(([line, b, actual, better, key]) => {
+    const budgetForPeriod = byMonth ? budgetByMonthForPeriod(ctx.config, key, ctx.period)
+      : (b === null || b === undefined ? null : Math.round(Number(b) * monthsInPeriod * 100) / 100);
     const variance = budgetForPeriod === null || actual === null ? null : Math.round((actual - budgetForPeriod) * 100) / 100;
     return {
       line, budget: budgetForPeriod, actual, variance,

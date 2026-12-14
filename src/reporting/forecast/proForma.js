@@ -29,6 +29,8 @@ export function computeProForma(base, a = {}) {
   const wc = isNum(a.workingCapitalPctOfRevenue) ? Number(a.workingCapitalPctOfRevenue) : null;
   const tax = isNum(a.taxRatePct) ? Number(a.taxRatePct) : null;
   const histRatio = isNum(base.revenue) && isNum(base.directCost) && base.revenue > 0 ? base.directCost / base.revenue : null;
+  // Scalar, or a per-year series (approved FORECAST_DIRECT_COST_PCT inputs); else the historical ratio.
+  const dcrS = Array.isArray(a.directCostPctOfRevenue) ? series(a.directCostPctOfRevenue) : null;
   const dcr = isNum(a.directCostPctOfRevenue) ? Number(a.directCostPctOfRevenue) / 100 : histRatio;
   if (!isNum(base.revenue)) missing.push('Base-year recognized revenue (no performed cases in the trailing 12 months)');
   if (!isNum(base.opex)) missing.push('Facility operating expenses (base year)');
@@ -49,7 +51,8 @@ export function computeProForma(base, a = {}) {
   for (let i = 0; i < 5; i += 1) {
     rev = rev !== null && g ? rev * (1 + g[i] / 100) : null;
     opex = opex !== null && og ? opex * (1 + og[i] / 100) : null;
-    const dc = rev !== null && dcr !== null ? rev * dcr : null;
+    const dcrI = dcrS ? dcrS[i] / 100 : dcr;
+    const dc = rev !== null && dcrI !== null ? rev * dcrI : null;
     const contribution = rev !== null && dc !== null ? rev - dc : null;
     const ebitda = contribution !== null && opex !== null ? contribution - opex : null;
     const taxes = ebitda !== null && tax !== null ? Math.max(0, ebitda) * (tax / 100) : null;

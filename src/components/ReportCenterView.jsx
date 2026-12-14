@@ -10,9 +10,14 @@ import { exportReport, listReportRuns, describeReportDenial } from '../reporting
 import { formatValue } from '../reporting/export/format.js';
 import { canRoleAccess } from '../reporting/reportAccess.js';
 import { todayIso } from '../utils/financialMetricEngine.js';
+import { loadReportConfig, describeInputError } from '../reporting/inputs/financialInputService.js';
+import FinancialInputsCenter from './FinancialInputsCenter.jsx';
 
 const FAV_KEY = 'ascanalyst.reportCenter.favorites';
-const CFG_KEY = (facilityId) => `ascanalyst.reportCenter.inputs.${facilityId || 'none'}`;
+// Operational (non-financial) inputs only. Financial inputs come from the approved database store
+// (migration 183); the legacy financial keys under this browser key are offered for review/import only.
+const OPS_KEY = (facilityId) => `ascanalyst.reportCenter.operationalInputs.${facilityId || 'none'}`;
+const OPERATIONAL_KEYS = ['roomHoursPerDay', 'blockSchedule'];
 const PAYMENT_STATES = ['FULLY_PAID', 'PARTIALLY_PAID', 'UNPAID', 'PAYMENT_INFO_UNAVAILABLE', 'NO_CHARGE'];
 const STATUS_TONE = {
   AVAILABLE: '#0f7b3d', PARTIALLY_AVAILABLE: '#9a6700', REQUIRES_ADDITIONAL_DATA: '#b54708', UNDER_DEVELOPMENT: '#667085',
@@ -122,10 +127,19 @@ export default function ReportCenterView({ activeFacility, surgeries = [], userR
   const [busy, setBusy] = useState(false);
   const [favorites, setFavorites] = useState(() => readJson(FAV_KEY, []));
   const [history, setHistory] = useState({ loading: false, runs: [], error: null });
-  const [inputsText, setInputsText] = useState(() => JSON.stringify(readJson(CFG_KEY(activeFacility?.id), {}), null, 2));
+  const [inputsText, setInputsText] = useState(() => JSON.stringify(readJson(OPS_KEY(activeFacility?.id), {}), null, 2));
+  const [finInputs, setFinInputs] = useState({ loading: false, ok: false, config: {}, lineage: [], reason: null });
+  const [showInputs, setShowInputs] = useState(false);
 
   useEffect(() => { localStorage.setItem(FAV_KEY, JSON.stringify(favorites)); }, [favorites]);
-  useEffect(() => { setInputsText(JSON.stringify(readJson(CFG_KEY(activeFacility?.id), {}), null, 2)); }, [activeFacility?.id]);
+  useEffect(() => { setInputsText(JSON.stringify(readJson(OPS_KEY(activeFacility?.id), {}), null, 2)); }, [activeFacility?.id]);
+  const refreshFinInputs = async () => {
+    if (!activeFacility?.id) return;
+    setFinInputs((f) => ({ ...f, loading: true }));
+    const r = await loadReportConfig(activeFacility.id, { asOf: todayIso() }).catch(() => ({ ok: false, reason: 'BACKEND_UNAVAILABLE', config: {}, lineage: [] }));
+    setFinInputs({ loading: false, ok: r.ok, config: r.config || {}, lineage: r.lineage || [], reason: r.ok ? null : r.reason });
+  };
+  useEffect(() => { refreshFinInputs(); }, [activeFacility?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const refreshHistory = async () => {
     if (!activeFacility?.id) return;
@@ -169,9 +183,12 @@ export default function ReportCenterView({ activeFacility, surgeries = [], userR
 
   const generate = (def = selected, overrides = {}) => {
     setMessage(null);
-    let config;
-    try { config = JSON.parse(inputsText || '{}'); } catch { setMessage('Report inputs are not valid JSON.'); return null; }
-    localStorage.setItem(CFG_KEY(activeFacility?.id), JSON.stringify(config));
+    let ops;
+    try { ops = JSON.parse(inputsText || '{}'); } catch { setMessage('Operational inputs are not valid JSON.'); return null; }
+    const operational = Object.fromEntries(OPERATIONAL_KEYS.filter((k) => ops?.[k] !== undefined).map((k) => [k, ops[k]]));
+    localStorage.setItem(OPS_KEY(activeFacility?.id), JSON.stringify(operational));
+    // Financial figures: approved database inputs only. Missing ones stay UNAVAILABLE in the report.
+    const config = { ...operational, ...finInputs.config };
     const p = overrides.period || period;
     const periodInput = p.type === 'CUSTOM' ? { type: 'CUSTOM', start: p.start, end: p.end } : { type: p.type, anchorDate: p.anchorDate };
     try {
@@ -204,6 +221,13 @@ export default function ReportCenterView({ activeFacility, surgeries = [], userR
       refreshHistory();
     }
   };
+
+  if (showInputs) {
+    return (
+      <FinancialInputsCenter activeFacility={activeFacility} userRole={userRole}
+        onClose={() => { setShowInputs(false); refreshFinInputs(); }} />
+    );
+  }
 
   const regenerate = (run) => {
     const def = registry.find((r) => r.reportId === run.report_id);
@@ -298,9 +322,15 @@ export default function ReportCenterView({ activeFacility, surgeries = [], userR
                     )}
                   </div>
                   <details style={{ marginTop: 8 }}>
-                    <summary style={{ fontSize: 12 }}>Report inputs (OpEx, budget, room hours, forecast and valuation assumptions)</summary>
+                    <summary style={{ fontSize: 12 }}>Report inputs</summary>
+                    <div style={{ fontSize: 12, margin: '4px 0' }}>
+                      Financial inputs: {finInputs.loading ? 'loading…' : (finInputs.ok
+                        ? `${finInputs.lineage.length} approved input(s) in force (${finInputs.lineage.filter((l) => l.classification === 'ASSUMPTION').length} assumptions).`
+                        : describeInputError(finInputs.reason))}{' '}
+                      <button type="button" className="btn-header" onClick={() => setShowInputs(true)}>Financial Inputs Center</button>
+                    </div>
                     <div style={{ fontSize: 11, color: '#667085' }}>
-                      Stored only in this browser for this facility and labeled MANUAL in reports. Keys: monthlyOperatingExpenses, monthlyBudget, roomHoursPerDay, blockSchedule, cashFlow13, proForma, valuation. See FORECAST_AND_VALUATION_SPECIFICATION.md.
+                      Operational inputs for this browser only (not financial): roomHoursPerDay, blockSchedule. Other keys are ignored.
                     </div>
                     <textarea value={inputsText} onChange={(e) => setInputsText(e.target.value)} rows={8} style={{ width: '100%', fontFamily: 'monospace', fontSize: 12 }} />
                   </details>

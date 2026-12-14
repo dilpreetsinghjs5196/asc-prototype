@@ -18,8 +18,34 @@ export function sumBy(rows, fn) {
   return any ? total / 100 : null;
 }
 
-/** Facility operating expenses for a period, prorated by calendar days from a monthly figure. */
+/**
+ * Sum of month-specific amounts over a period, prorated by calendar days ({'YYYY-MM': amount}).
+ * Any month of the period without an amount makes the result null: nothing is extrapolated.
+ */
+export function byMonthForPeriod(byMonth, period) {
+  let total = 0;
+  for (let d = period.start; d <= period.end; d = addDays(d, 1)) {
+    const v = byMonth?.[monthKey(d)];
+    if (v === null || v === undefined || !Number.isFinite(Number(v))) return null;
+    const [y, m] = d.split('-').map(Number);
+    total += Number(v) / new Date(Date.UTC(y, m, 0)).getUTCDate();
+  }
+  return Math.round(total * 100) / 100;
+}
+
+/** Budget line for a period: approved month-specific budgets when present, else null (caller falls back). */
+export function budgetByMonthForPeriod(config, line, period) {
+  const bm = config?.budgetByMonth;
+  if (!bm) return null;
+  return byMonthForPeriod(Object.fromEntries(Object.entries(bm).map(([mk, b]) => [mk, b?.[line]])), period);
+}
+
+/**
+ * Facility operating expenses for a period. Approved month-specific inputs (config.opexByMonth, from
+ * the financial input store) take precedence; otherwise a flat monthly figure prorated by calendar days.
+ */
 export function opexForPeriod(config, period) {
+  if (config?.opexByMonth) return byMonthForPeriod(config.opexByMonth, period);
   const monthly = config?.monthlyOperatingExpenses;
   if (monthly === null || monthly === undefined || !Number.isFinite(Number(monthly))) return null;
   let total = 0;

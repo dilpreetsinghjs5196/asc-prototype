@@ -5,7 +5,7 @@ import { kpi, table, chart } from '../dataset/reportDocument.js';
 import { previousPeriod, inPeriod, addDays, monthKey } from '../dataset/period.js';
 import { formatValue } from '../export/format.js';
 import { sumMetric, val } from './context.js';
-import { cols, opexForPeriod, configIssue, centsOf, subMoney, r2, trailingMonths, monthlySeries } from './common.js';
+import { cols, opexForPeriod, budgetByMonthForPeriod, configIssue, centsOf, subMoney, r2, trailingMonths, monthlySeries } from './common.js';
 import { monthlyCfo } from './executiveAndCases.js';
 import { arAging } from './arAndClaims.js';
 import { orUtilization } from './performance.js';
@@ -63,7 +63,7 @@ export function managementPnl(ctx) {
 
 // ---------------------------------------------------------------------------- PR-20
 export function budgetVsActual(ctx) {
-  const budget = ctx.config?.monthlyBudget;
+  const budget = ctx.config?.monthlyBudget || (ctx.config?.budgetByMonth ? {} : null);
   if (!budget) {
     return {
       kpis: [['revenueVariance', 'Revenue variance'], ['costVariance', 'Direct cost variance'], ['opexVariance', 'Operating expense variance']]
@@ -85,8 +85,8 @@ export function budgetVsActual(ctx) {
     const end = monthEnd > ctx.period.end ? ctx.period.end : monthEnd;
     const frac = (Number(end.slice(8)) - Number(start.slice(8)) + 1) / dim;
     const act = pnlFor(ctx, { start, end });
-    const add = (lineName, b, actual, better) => {
-      const bud = given(b) ? r2(Number(b) * frac) : null;
+    const add = (lineName, b, actual, better, key) => {
+      const bud = ctx.config?.budgetByMonth ? budgetByMonthForPeriod(ctx.config, key, { start, end }) : (given(b) ? r2(Number(b) * frac) : null);
       const variance = bud === null || actual === null ? null : r2(actual - bud);
       rows.push({
         month: mk, line: lineName, budget: bud, actual, variance,
@@ -94,9 +94,9 @@ export function budgetVsActual(ctx) {
         assessment: variance === null ? 'Unavailable' : ((better === 'higher') === (variance >= 0) ? 'Favorable' : 'Unfavorable'),
       });
     };
-    add('Recognized revenue', budget.recognizedRevenue, act.recognized, 'higher');
-    add('Direct clinical cost', budget.directClinicalCost, act.direct, 'lower');
-    add('Operating expenses', budget.operatingExpenses, act.opex, 'lower');
+    add('Recognized revenue', budget.recognizedRevenue, act.recognized, 'higher', 'recognizedRevenue');
+    add('Direct clinical cost', budget.directClinicalCost, act.direct, 'lower', 'directClinicalCost');
+    add('Operating expenses', budget.operatingExpenses, act.opex, 'lower', 'operatingExpenses');
   });
   const sumV = (l) => rows.filter((r) => r.line === l && r.variance !== null).reduce((a, r) => a + centsOf(r.variance), 0) / 100;
   const revRow = (mk, k) => rows.find((r) => r.month === mk && r.line === 'Recognized revenue')[k];
