@@ -50,8 +50,8 @@ test('database catalogue matches the application catalogue exactly', async () =>
   const js = [...INPUT_CATALOG].sort((a, b) => (a.key < b.key ? -1 : 1));
   assert.equal(rows.length, js.length);
   rows.forEach((r, i) => assert.deepEqual(
-    [r.input_key, r.input_group, r.unit, r.period_kind, r.value_kind, r.assumption_only, r.label],
-    [js[i].key, js[i].group, js[i].unit, js[i].period, js[i].value, js[i].assumptionOnly, js[i].label]));
+    [r.input_key, r.input_group, r.unit, r.period_kind, r.value_kind, r.assumption_only, r.label, r.domain],
+    [js[i].key, js[i].group, js[i].unit, js[i].period, js[i].value, js[i].assumptionOnly, js[i].label, js[i].domain]));
 });
 
 test('finance creates; viewer, biller, outsider, anon and other-facility admin cannot', async () => {

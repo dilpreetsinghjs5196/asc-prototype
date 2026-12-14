@@ -63,11 +63,36 @@ test('PR-14 / PR-15: payer and CPT tables tie to engine totals (no double counti
   assert.ok(c.totals.line_volume >= c.totals.cases);
 });
 
-test('PR-17: default room hours are disclosed as an assumption', () => {
-  const d = gen('PR-17');
-  assert.equal(d.completeness, 'ASSUMPTION_BASED');
-  assert.ok(d.assumptions.some((a) => a.source.startsWith('DEFAULT')));
-  assert.equal(gen('PR-17', { config: { roomHoursPerDay: 9 } }).completeness, 'COMPLETE');
+// Phase 3 (operational settings): the former 10-hour default denominator is removed by requirement.
+test('PR-17: no room schedule and no planned hours -> utilization UNAVAILABLE, never defaulted', () => {
+  const d = gen('PR-17', { config: {} });
+  const k = Object.fromEntries(d.kpis.map((x) => [x.id, x]));
+  assert.equal(k.utilizationPct.value, null);
+  assert.equal(k.utilizationPct.basis, 'UNAVAILABLE');
+  assert.equal(k.availableMinutes.value, null);
+  assert.ok(d.missingData.some((m) => /Available OR minutes/.test(m.metric)));
+  assert.ok(!d.assumptions?.some((a) => /DEFAULT/.test(a.source)));
+});
+
+test('PR-17: approved planned room hours are an ASSUMPTION; facility schedule is ACTUAL', () => {
+  const a = gen('PR-17', { config: { opsAssumptions: { plannedRoomHoursPerDay: 9 } } });
+  assert.equal(a.completeness, 'ASSUMPTION_BASED');
+  assert.equal(a.kpis.find((x) => x.id === 'utilizationPct').basis, 'ASSUMPTION');
+  const base = gen('PR-17', { config: {} });
+  const rooms = base.sections.find((s) => s.id === 'byRoom').rows.map((r) => r.room.replace('OR ', ''));
+  const days = [];
+  for (let d = base.period.start; d <= base.period.end; d = new Date(Date.parse(`${d}T00:00:00Z`) + 864e5).toISOString().slice(0, 10)) days.push(d);
+  const full = Object.fromEntries(rooms.map((r) => [r, Object.fromEntries(days.map((d) => [d, 600]))]));
+  const s = gen('PR-17', { config: { roomAvailability: full } });
+  assert.equal(s.completeness, 'COMPLETE');
+  const avail = s.kpis.find((x) => x.id === 'availableMinutes');
+  assert.deepEqual([avail.basis, avail.value], ['ACTUAL', rooms.length * days.length * 600]);
+  // A room whose case days have no staffing window makes the total unavailable (no partial denominator).
+  const gap = JSON.parse(JSON.stringify(full));
+  Object.keys(gap[rooms[0]]).forEach((d) => { gap[rooms[0]][d] = null; });
+  const g = gen('PR-17', { config: { roomAvailability: gap } });
+  assert.equal(g.kpis.find((x) => x.id === 'utilizationPct').value, null);
+  assert.ok(g.missingData.some((m) => m.metric.includes(`OR ${rooms[0]}`)));
 });
 
 test('config-dependent reports are UNAVAILABLE, never zero, without inputs', () => {

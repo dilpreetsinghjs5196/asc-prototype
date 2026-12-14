@@ -199,6 +199,8 @@ test('176 down migration restores prior policies and up re-applies cleanly', asy
   // Phase 3: 182 narrows the rls176 policies on the report history/audit tables; it is re-applied
   // after any re-run of 176 (documented ordering), which must restore the exact prior state.
   await db.exec(fs.readFileSync(path.join(MIGRATIONS_DIR, '182_reporting_table_lockdown.sql'), 'utf8'));
+  // 184 likewise replaces the rls176 write policies on the OR schedule tables (operational roles only).
+  await db.exec(fs.readFileSync(path.join(MIGRATIONS_DIR, '184_operational_settings_authority.sql'), 'utf8'));
   assert.equal(await count(`SELECT count(*)::int n FROM pg_policies WHERE policyname LIKE 'rls176%'`), before176);
 });
 

@@ -16,9 +16,13 @@ export const INPUT_GROUPS = [
   ['COLLECTIONS', 'Collection timing'],
   ['FORECAST', 'Five-year forecast assumptions'],
   ['VALUATION', 'Valuation parameters'],
+  ['OPERATIONS', 'Operational planning assumptions'],
 ];
 
-const I = (key, group, unit, period, label, extra = {}) => ({ key, group, unit, period, value: 'NUMBER', assumptionOnly: false, ...extra, label });
+const I = (key, group, unit, period, label, extra = {}) => ({ key, group, unit, period, value: 'NUMBER', assumptionOnly: false, domain: 'FINANCIAL', ...extra, label });
+// Operational planning assumptions (migration 184). Actual schedules are NOT stored here: they live in
+// operating_rooms, room_staffing_windows, room_closure_events and or_block_definitions.
+const O = (key, unit, label) => I(key, 'OPERATIONS', unit, 'NONE', label, { assumptionOnly: true, domain: 'OPERATIONAL' });
 
 export const INPUT_CATALOG = [
   I('OPEX_PAYROLL', 'OPERATING_EXPENSE', 'USD', 'MONTH', 'Payroll (non-case staff)'),
@@ -59,6 +63,13 @@ export const INPUT_CATALOG = [
   I('VALUATION_TERMINAL_GROWTH_PCT', 'VALUATION', 'PERCENT', 'NONE', 'Terminal (perpetual) growth %', { assumptionOnly: true }),
   I('VALUATION_EXIT_MULTIPLE', 'VALUATION', 'MULTIPLE', 'NONE', 'Exit EV/EBITDA multiple (one row per multiple)', { assumptionOnly: true }),
   I('VALUATION_SCENARIO_ADJUSTMENT_PCT', 'VALUATION', 'PERCENT', 'NONE', 'Scenario revenue-growth adjustment, points (label = CONSERVATIVE or OPTIMISTIC)', { assumptionOnly: true }),
+  O('OPS_PLANNED_ROOM_HOURS_PER_DAY', 'HOURS', 'Planned staffed hours per room per operating day (planning only)'),
+  O('OPS_PLANNED_OPERATING_DAYS_PER_WEEK', 'DAYS', 'Planned operating days per week (planning only)'),
+  O('OPS_PRIME_TIME_START_HOUR', 'HOURS', 'Prime-time window start (hour of day, 0-24)'),
+  O('OPS_PRIME_TIME_END_HOUR', 'HOURS', 'Prime-time window end (hour of day, 0-24)'),
+  O('OPS_TURNOVER_MINUTES', 'MINUTES', 'Planned turnover minutes between cases (label = room or blank)'),
+  O('OPS_MAX_CASES_PER_ROOM_DAY', 'CASES', 'Maximum surgical cases per room per day'),
+  O('OPS_STAFFED_FTE', 'FTE', 'Available clinical staff FTE (label = role)'),
 ];
 
 export const INPUT_BY_KEY = Object.fromEntries(INPUT_CATALOG.map((i) => [i.key, i]));
@@ -67,6 +78,10 @@ export const INPUT_SOURCES = ['MANUAL_ENTRY', 'GENERAL_LEDGER', 'BANK_STATEMENT'
 export const INPUT_STATUSES = ['DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'REJECTED', 'SUPERSEDED'];
 export const EDITOR_ROLES = ['super_admin', 'org_admin', 'facility_admin', 'cfo', 'finance'];
 export const APPROVER_ROLES = ['super_admin', 'org_admin', 'facility_admin', 'cfo'];
+export const OPS_EDITOR_ROLES = ['super_admin', 'org_admin', 'facility_admin', 'clinical_director', 'clinical_manager', 'scheduler'];
+export const OPS_APPROVER_ROLES = ['super_admin', 'org_admin', 'facility_admin', 'clinical_director'];
+export const canEditDomain = (role, domain) => (domain === 'OPERATIONAL' ? OPS_EDITOR_ROLES : EDITOR_ROLES).includes(role);
+export const canApproveDomain = (role, domain) => (domain === 'OPERATIONAL' ? OPS_APPROVER_ROLES : APPROVER_ROLES).includes(role);
 
 /**
  * Operating-expense keys counted as facility OpEx in reports. Clinical supplies and implants

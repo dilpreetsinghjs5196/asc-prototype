@@ -11,13 +11,12 @@ import { formatValue } from '../reporting/export/format.js';
 import { canRoleAccess } from '../reporting/reportAccess.js';
 import { todayIso } from '../utils/financialMetricEngine.js';
 import { loadReportConfig, describeInputError } from '../reporting/inputs/financialInputService.js';
+import { loadOperationalConfig } from '../reporting/inputs/operationalService.js';
 import FinancialInputsCenter from './FinancialInputsCenter.jsx';
 
 const FAV_KEY = 'ascanalyst.reportCenter.favorites';
 // Operational (non-financial) inputs only. Financial inputs come from the approved database store
 // (migration 183); the legacy financial keys under this browser key are offered for review/import only.
-const OPS_KEY = (facilityId) => `ascanalyst.reportCenter.operationalInputs.${facilityId || 'none'}`;
-const OPERATIONAL_KEYS = ['roomHoursPerDay', 'blockSchedule'];
 const PAYMENT_STATES = ['FULLY_PAID', 'PARTIALLY_PAID', 'UNPAID', 'PAYMENT_INFO_UNAVAILABLE', 'NO_CHARGE'];
 const STATUS_TONE = {
   AVAILABLE: '#0f7b3d', PARTIALLY_AVAILABLE: '#9a6700', REQUIRES_ADDITIONAL_DATA: '#b54708', UNDER_DEVELOPMENT: '#667085',
@@ -127,12 +126,23 @@ export default function ReportCenterView({ activeFacility, surgeries = [], userR
   const [busy, setBusy] = useState(false);
   const [favorites, setFavorites] = useState(() => readJson(FAV_KEY, []));
   const [history, setHistory] = useState({ loading: false, runs: [], error: null });
-  const [inputsText, setInputsText] = useState(() => JSON.stringify(readJson(OPS_KEY(activeFacility?.id), {}), null, 2));
+  const [opsSched, setOpsSched] = useState({ loading: false, ok: false, config: {}, reason: null });
   const [finInputs, setFinInputs] = useState({ loading: false, ok: false, config: {}, lineage: [], reason: null });
   const [showInputs, setShowInputs] = useState(false);
 
   useEffect(() => { localStorage.setItem(FAV_KEY, JSON.stringify(favorites)); }, [favorites]);
-  useEffect(() => { setInputsText(JSON.stringify(readJson(OPS_KEY(activeFacility?.id), {}), null, 2)); }, [activeFacility?.id]);
+  // Operational schedule (rooms, staffing windows, closures, blocks) from the facility database only.
+  // Window: 2 years back to 90 days ahead (fn_ops_schedule caps a request at 1100 days).
+  const refreshOps = async () => {
+    if (!activeFacility?.id) return;
+    setOpsSched((o) => ({ ...o, loading: true }));
+    const t = Date.parse(`${todayIso()}T00:00:00Z`);
+    const iso = (ms) => new Date(ms).toISOString().slice(0, 10);
+    const r = await loadOperationalConfig(activeFacility.id, { start: iso(t - 730 * 864e5), end: iso(t + 90 * 864e5) })
+      .catch(() => ({ ok: false, reason: 'BACKEND_UNAVAILABLE', config: {} }));
+    setOpsSched({ loading: false, ok: r.ok, config: r.config || {}, reason: r.ok ? null : r.reason });
+  };
+  useEffect(() => { refreshOps(); }, [activeFacility?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const refreshFinInputs = async () => {
     if (!activeFacility?.id) return;
     setFinInputs((f) => ({ ...f, loading: true }));
@@ -183,12 +193,9 @@ export default function ReportCenterView({ activeFacility, surgeries = [], userR
 
   const generate = (def = selected, overrides = {}) => {
     setMessage(null);
-    let ops;
-    try { ops = JSON.parse(inputsText || '{}'); } catch { setMessage('Operational inputs are not valid JSON.'); return null; }
-    const operational = Object.fromEntries(OPERATIONAL_KEYS.filter((k) => ops?.[k] !== undefined).map((k) => [k, ops[k]]));
-    localStorage.setItem(OPS_KEY(activeFacility?.id), JSON.stringify(operational));
-    // Financial figures: approved database inputs only. Missing ones stay UNAVAILABLE in the report.
-    const config = { ...operational, ...finInputs.config };
+    // Operational schedule and approved financial / operational inputs come from the database only.
+    // Anything missing stays UNAVAILABLE in the report; nothing is read from browser storage.
+    const config = { ...opsSched.config, ...finInputs.config };
     const p = overrides.period || period;
     const periodInput = p.type === 'CUSTOM' ? { type: 'CUSTOM', start: p.start, end: p.end } : { type: p.type, anchorDate: p.anchorDate };
     try {
@@ -329,10 +336,11 @@ export default function ReportCenterView({ activeFacility, surgeries = [], userR
                         : describeInputError(finInputs.reason))}{' '}
                       <button type="button" className="btn-header" onClick={() => setShowInputs(true)}>Financial Inputs Center</button>
                     </div>
-                    <div style={{ fontSize: 11, color: '#667085' }}>
-                      Operational inputs for this browser only (not financial): roomHoursPerDay, blockSchedule. Other keys are ignored.
+                    <div style={{ fontSize: 12, margin: '4px 0' }}>
+                      Operating room schedule: {opsSched.loading ? 'loading…' : (opsSched.ok
+                        ? `${opsSched.config.operationalSource?.rooms ?? 0} room(s); ${(opsSched.config.blockSchedule || []).length} scheduled block(s) in the window. Days without a staffing window have no available time (utilization unavailable).`
+                        : 'unavailable (secure backend not connected or migration 184 not applied). Utilization uses approved planned room hours if any, otherwise it is shown as unavailable.')}
                     </div>
-                    <textarea value={inputsText} onChange={(e) => setInputsText(e.target.value)} rows={8} style={{ width: '100%', fontFamily: 'monospace', fontSize: 12 }} />
                   </details>
                   <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', margin: '10px 0' }}>
                     <button type="button" className="btn-header" disabled={busy} onClick={() => generate()}>Preview</button>

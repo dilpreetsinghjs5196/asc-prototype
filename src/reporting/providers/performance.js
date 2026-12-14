@@ -174,30 +174,55 @@ export function implantProfitability(ctx) {
 
 // ---------------------------------------------------------------------------- PR-17
 export function orUtilization(ctx) {
+  // Denominator, in order of authority (never defaulted):
+  //   1. ACTUAL  facility schedule (fn_ops_schedule): staffed minutes per room and date, net of closures
+  //   2. ASSUMPTION approved planning input OPS_PLANNED_ROOM_HOURS_PER_DAY x operating days with cases
+  //   3. otherwise available minutes are UNAVAILABLE and so is utilization.
   const P = performed(ctx);
-  const configured = Number(ctx.config?.roomHoursPerDay);
-  const hours = Number.isFinite(configured) && configured > 0 ? configured : 10;
-  const assumptions = Number.isFinite(configured) && configured > 0 ? [] : [{ name: 'Room hours per operating day', value: 10, display: '10 hours', source: 'DEFAULT (facility value not configured)' }];
-  const rows = groupBy(P, (r) => (F.operatingRoom(r.s) ? `OR ${F.operatingRoom(r.s)}` : null)).map(([room, rr]) => {
-    const days = new Set(rr.map((r) => r.dos)).size;
+  const avail = ctx.config?.roomAvailability || null;
+  const plannedRaw = ctx.config?.opsAssumptions?.plannedRoomHoursPerDay ?? ctx.config?.roomHoursPerDay;
+  const planned = Number.isFinite(Number(plannedRaw)) && Number(plannedRaw) > 0 ? Number(plannedRaw) : null;
+  const basis = avail ? 'ACTUAL' : (planned ? 'ASSUMPTION' : 'UNAVAILABLE');
+  const datesIn = (m) => Object.entries(m || {}).filter(([d]) => d >= ctx.period.start && d <= ctx.period.end);
+  const missing = [];
+  const byRoom = new Map(groupBy(P, (r) => (F.operatingRoom(r.s) ? String(F.operatingRoom(r.s)) : null)));
+  if (avail) Object.keys(avail).forEach((room) => { if (!byRoom.has(room)) byRoom.set(room, []); });
+  const rows = [...byRoom.entries()].sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true })).map(([room, rr]) => {
+    const caseDays = new Set(rr.map((r) => r.dos));
     const occupied = (sumBy(rr, caseMinutes) ?? 0) + (sumBy(rr, (r) => F.turnoverMinutes(r.s)) ?? 0);
-    const available = days * hours * 60;
-    return { room, cases: rr.length, operating_days: days, case_minutes: sumBy(rr, caseMinutes) ?? 0, turnover_minutes: sumBy(rr, (r) => F.turnoverMinutes(r.s)) ?? 0, occupied_minutes: occupied, available_minutes: available, utilization_pct: pct(occupied, available) };
+    let available = null;
+    if (avail) {
+      const m = avail[room];
+      const uncovered = [...caseDays].filter((d) => !m || m[d] === null || m[d] === undefined);
+      if (!m) missing.push({ metric: `Available minutes, OR ${room}`, reason: 'Room is not in the facility operating room list.' });
+      else if (uncovered.length) missing.push({ metric: `Available minutes, OR ${room}`, reason: `${uncovered.length} day(s) with cases have no staffing window (e.g. ${uncovered[0]}).` });
+      else available = datesIn(m).reduce((a, [, v]) => a + (v || 0), 0);
+    } else if (planned) available = caseDays.size * planned * 60;
+    return { room: `OR ${room}`, cases: rr.length, operating_days: avail ? datesIn(avail[room]).filter(([, v]) => v > 0).length : caseDays.size,
+      case_minutes: sumBy(rr, caseMinutes) ?? 0, turnover_minutes: sumBy(rr, (r) => F.turnoverMinutes(r.s)) ?? 0, occupied_minutes: occupied,
+      available_minutes: available, utilization_pct: available === null ? null : pct(occupied, available) };
   });
   const t = table('byRoom', 'Utilization by room', cols('room|Room', 'cases|Cases|integer|sum', 'operating_days|Operating days|integer', 'case_minutes|Case minutes|minutes|sum',
     'turnover_minutes|Turnover minutes|minutes|sum', 'occupied_minutes|Occupied minutes|minutes|sum', 'available_minutes|Available minutes|minutes|sum', 'utilization_pct|Utilization %|percent'), rows);
+  const complete = rows.every((r) => r.available_minutes !== null);
+  const totalAvail = complete && rows.length ? rows.reduce((a, r) => a + r.available_minutes, 0) : null;
+  const util = totalAvail === null ? null : pct(t.totals.occupied_minutes, totalAvail);
+  if (basis === 'UNAVAILABLE') missing.push({ metric: 'Available OR minutes', reason: 'No staffing windows in the facility schedule and no approved planned room hours; utilization is not estimated.' });
+  const assumptions = basis === 'ASSUMPTION' ? [{ name: 'Planned room hours per operating day', value: planned, display: `${planned} hours`, source: ctx.config?.opsAssumptions ? 'APPROVED_INPUT (planning assumption)' : 'MANUAL' }] : [];
   return {
     kpis: [
       kpi('rooms', 'Rooms', rows.length, 'integer', 'ACTUAL'),
       kpi('occupiedMinutes', 'Occupied minutes', t.totals.occupied_minutes ?? 0, 'minutes', 'ACTUAL'),
-      kpi('availableMinutes', 'Available minutes', t.totals.available_minutes ?? 0, 'minutes', assumptions.length ? 'ESTIMATED' : 'ACTUAL'),
-      kpi('utilizationPct', 'Utilization %', pct(t.totals.occupied_minutes, t.totals.available_minutes), 'percent', assumptions.length ? 'ESTIMATED' : 'ACTUAL'),
+      kpi('availableMinutes', 'Available minutes', totalAvail, 'minutes', totalAvail === null ? 'UNAVAILABLE' : basis, totalAvail === null ? 'Room schedule incomplete' : undefined),
+      kpi('utilizationPct', 'Utilization %', util, 'percent', util === null ? 'UNAVAILABLE' : basis),
     ],
     sections: [chart('byRoomChart', 'Utilization % by room', 'bar', rows.map((x) => x.room), [{ name: 'Utilization %', values: rows.map((x) => x.utilization_pct) }], { format: 'percent' }), t],
     assumptions,
-    executiveSummary: [`Utilization ${pct(t.totals.occupied_minutes, t.totals.available_minutes) ?? 'unavailable'}% across ${rows.length} rooms${assumptions.length ? ' (room hours defaulted to 10; configure facility room hours)' : ''}.`],
-    missingData: [],
-    completeness: assumptions.length ? 'ASSUMPTION_BASED' : 'COMPLETE',
+    executiveSummary: [util === null
+      ? `Utilization unavailable for ${rows.length} rooms: ${basis === 'UNAVAILABLE' ? 'no room schedule or planned hours are configured' : 'the room schedule does not cover every day with cases'}.`
+      : `Utilization ${util}% across ${rows.length} rooms (${basis === 'ACTUAL' ? 'staffed minutes from the facility room schedule' : `planning assumption of ${planned} hours per operating day`}).`],
+    missingData: missing,
+    completeness: util === null ? 'PARTIAL' : (basis === 'ACTUAL' ? 'COMPLETE' : 'ASSUMPTION_BASED'),
   };
 }
 

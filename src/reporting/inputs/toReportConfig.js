@@ -80,6 +80,14 @@ export function toReportConfig(rows, { asOf }) {
   if (Object.keys(adj).length) v.scenarioAdjustmentsPct = adj;
   if (Object.keys(v).length) config.valuation = { ...v, source: 'APPROVED_INPUT' };
 
+  const ops = {};
+  [['OPS_PLANNED_ROOM_HOURS_PER_DAY', 'plannedRoomHoursPerDay'], ['OPS_PLANNED_OPERATING_DAYS_PER_WEEK', 'plannedOperatingDaysPerWeek'],
+    ['OPS_PRIME_TIME_START_HOUR', 'primeTimeStartHour'], ['OPS_PRIME_TIME_END_HOUR', 'primeTimeEndHour'], ['OPS_MAX_CASES_PER_ROOM_DAY', 'maxCasesPerRoomDay']]
+    .forEach(([key, f]) => { const r = of(key).find((x) => !x.label) || one(key); if (r) ops[f] = num(r); });
+  if (of('OPS_TURNOVER_MINUTES').length) ops.turnoverMinutesByRoom = Object.fromEntries(of('OPS_TURNOVER_MINUTES').map((r) => [r.label || '*', num(r)]));
+  if (of('OPS_STAFFED_FTE').length) ops.staffedFteByRole = Object.fromEntries(of('OPS_STAFFED_FTE').map((r) => [r.label || '*', num(r)]));
+  if (Object.keys(ops).length) config.opsAssumptions = ops;
+
   const lineage = approved.map((r) => ({
     key: r.input_key, label: r.label || '',
     period: r.period_start ? `${r.period_start}..${r.period_end}` : (r.forecast_year ? `Year ${r.forecast_year}` : String(r.effective_date)),

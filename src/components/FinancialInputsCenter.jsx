@@ -3,7 +3,7 @@
 // The database (migration 183) enforces every permission; the role checks here only decide which
 // buttons to show. No figure is ever filled in automatically.
 import { useEffect, useMemo, useState } from 'react';
-import { INPUT_CATALOG, INPUT_GROUPS, INPUT_BY_KEY, INPUT_SOURCES, EDITOR_ROLES, APPROVER_ROLES } from '../reporting/inputs/catalog.js';
+import { INPUT_CATALOG, INPUT_GROUPS, INPUT_BY_KEY, INPUT_SOURCES, canEditDomain, canApproveDomain } from '../reporting/inputs/catalog.js';
 import { listInputs, inputHistory, saveInput, submitInput, reviewInput, importInputs, describeInputError } from '../reporting/inputs/financialInputService.js';
 import { parseCsv, parseXlsx, suggestMapping, validateImport, sha256Hex, IMPORT_FIELDS } from '../reporting/inputs/importParser.js';
 import { reviewLocalSettings } from '../reporting/inputs/localSettingsReview.js';
@@ -22,8 +22,12 @@ const EMPTY = { input_key: '', label: '', gl_account: '', value_numeric: '', val
 
 export default function FinancialInputsCenter({ activeFacility, userRole = 'viewer', onClose }) {
   const fac = activeFacility?.id;
-  const canEdit = EDITOR_ROLES.includes(userRole);
-  const canApprove = APPROVER_ROLES.includes(userRole);
+  // FINANCIAL inputs: finance / CFO / admins. OPERATIONAL planning assumptions: operations roles.
+  // The database enforces the same split (migration 184); this only hides controls.
+  const editKey = (key) => canEditDomain(userRole, INPUT_BY_KEY[key]?.domain || 'FINANCIAL');
+  const approveKey = (key) => canApproveDomain(userRole, INPUT_BY_KEY[key]?.domain || 'FINANCIAL');
+  const canEdit = canEditDomain(userRole, 'FINANCIAL') || canEditDomain(userRole, 'OPERATIONAL');
+  const canApprove = canApproveDomain(userRole, 'FINANCIAL') || canApproveDomain(userRole, 'OPERATIONAL');
   const [tab, setTab] = useState('inputs');
   const [rows, setRows] = useState([]);
   const [state, setState] = useState({ loading: true, error: null });
@@ -116,7 +120,7 @@ export default function FinancialInputsCenter({ activeFacility, userRole = 'view
             <form onSubmit={save} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 6, fontSize: 12, marginBottom: 12 }}>
               <label>Input<select required value={form.input_key} onChange={(e) => { const c = INPUT_BY_KEY[e.target.value]; setForm({ ...form, input_key: e.target.value, classification: c?.assumptionOnly ? 'ASSUMPTION' : form.classification }); }}>
                 <option value="">Choose…</option>
-                {INPUT_GROUPS.map(([g, gl]) => <optgroup key={g} label={gl}>{INPUT_CATALOG.filter((i) => i.group === g).map((i) => <option key={i.key} value={i.key}>{i.label}</option>)}</optgroup>)}
+                {INPUT_GROUPS.map(([g, gl]) => <optgroup key={g} label={gl}>{INPUT_CATALOG.filter((i) => i.group === g && editKey(i.key)).map((i) => <option key={i.key} value={i.key}>{i.label}</option>)}</optgroup>)}
               </select></label>
               <label>Label<input value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} /></label>
               {form.input_key === 'OPEX_OTHER' && <label>GL account<input required value={form.gl_account} onChange={(e) => setForm({ ...form, gl_account: e.target.value })} /></label>}
@@ -150,12 +154,12 @@ export default function FinancialInputsCenter({ activeFacility, userRole = 'view
                       <td style={{ textAlign: 'right' }}>{fmt(r)}</td><td>{r.classification}</td><td title={r.source_reference || ''}>{r.source}</td><td>v{r.version}</td>
                       <td style={{ color: STATUS_COLOR[r.status] }} title={r.review_reason || ''}>{r.status.replace(/_/g, ' ')}</td>
                       <td style={{ whiteSpace: 'nowrap' }}>
-                        {canEdit && r.status === 'DRAFT' && <button type="button" onClick={() => act(submitInput(r.id), 'Submitted for approval.')}>Submit</button>}
-                        {canApprove && r.status === 'PENDING_APPROVAL' && <>
+                        {editKey(r.input_key) && r.status === 'DRAFT' && <button type="button" onClick={() => act(submitInput(r.id), 'Submitted for approval.')}>Submit</button>}
+                        {approveKey(r.input_key) && r.status === 'PENDING_APPROVAL' && <>
                           <button type="button" onClick={() => act(reviewInput(r.id, 'APPROVE'), 'Approved; reports now use this value.')}>Approve</button>
                           <button type="button" onClick={() => { const why = window.prompt('Reason for rejection'); if (why) act(reviewInput(r.id, 'REJECT', why), 'Rejected.'); }}>Reject</button>
                         </>}
-                        {canEdit && ['APPROVED', 'REJECTED'].includes(r.status) && !rows.some((x) => x.lineage_id === r.lineage_id && x.version > r.version) && (
+                        {editKey(r.input_key) && ['APPROVED', 'REJECTED'].includes(r.status) && !rows.some((x) => x.lineage_id === r.lineage_id && x.version > r.version) && (
                           <button type="button" onClick={() => { setForm({ ...EMPTY, ...Object.fromEntries(Object.keys(EMPTY).map((k) => [k, r[k] ?? ''])), value_json: r.value_json ? JSON.stringify(r.value_json) : '', lineage_id: r.lineage_id }); window.scrollTo?.(0, 0); }}>Revise</button>
                         )}
                       </td>

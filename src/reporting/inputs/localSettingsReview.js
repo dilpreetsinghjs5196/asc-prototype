@@ -4,6 +4,7 @@
 // so the user must choose one. Every imported row is a DRAFT that still needs approval.
 const LEGACY_OPEX_PREFIX = 'asc_facility_opex_config_';
 const REPORT_CENTER_PREFIX = 'ascanalyst.reportCenter.inputs.';
+const LEGACY_OPS_PREFIX = 'ascanalyst.reportCenter.operationalInputs.';
 
 const given = (x) => x !== null && x !== undefined && x !== '' && Number.isFinite(Number(x)) && Number(x) !== 0;
 
@@ -46,6 +47,13 @@ export function reviewLocalSettings(storage, facilityId, { today }) {
   (v.ebitdaMultiples || []).forEach((x) => add('Report Center inputs', 'valuation.ebitdaMultiples', x, { input_key: 'VALUATION_EXIT_MULTIPLE', label: `${x}x`, effective_date: today, value_numeric: Number(x), classification: 'ASSUMPTION' }));
   if (v.terminal?.method === 'GORDON' && given(v.terminal.growthPct)) add('Report Center inputs', 'valuation.terminal.growthPct', v.terminal.growthPct, { input_key: 'VALUATION_TERMINAL_GROWTH_PCT', effective_date: today, value_numeric: Number(v.terminal.growthPct), classification: 'ASSUMPTION' });
   if (given(v.debt)) add('Report Center inputs', 'valuation.debt', v.debt, { input_key: 'DEBT_OUTSTANDING', effective_date: today, value_numeric: Number(v.debt) }, 'Confirm against the loan statement and its date.');
+
+  // Retired browser-only operational store (pre-184). Planned room hours become a planning ASSUMPTION
+  // candidate; a browser block schedule is not imported: actual blocks belong in the facility's
+  // OR block schedule (or_block_definitions), entered by an operations user.
+  const ops = read(`${LEGACY_OPS_PREFIX}${facilityId || 'none'}`) || {};
+  if (given(ops.roomHoursPerDay)) add('Report Center operational inputs (retired)', 'roomHoursPerDay', ops.roomHoursPerDay, { input_key: 'OPS_PLANNED_ROOM_HOURS_PER_DAY', effective_date: today, value_numeric: Number(ops.roomHoursPerDay), classification: 'ASSUMPTION' }, 'Planning assumption only; actual staffed hours come from the room staffing schedule.');
+  if (Array.isArray(ops.blockSchedule) && ops.blockSchedule.length) add('Report Center operational inputs (retired)', 'blockSchedule', `${ops.blockSchedule.length} block row(s)`, { input_key: null, effective_date: today }, 'Not importable here: enter blocks in the facility OR block schedule.');
 
   return c.map((x, i) => ({ ...x, id: i + 1, input: { ...x.input, source: 'BROWSER_LOCAL_REVIEWED', source_reference: `Browser setting ${x.field}` } }));
 }
