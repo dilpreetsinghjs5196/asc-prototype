@@ -174,6 +174,7 @@ export async function documentToXlsx(doc, { includePhi = false, paper = 'letter'
   const wb = new ExcelJS.Workbook();
   wb.creator = 'ASCANALYST report engine';
   wb.created = new Date(doc.generatedAt);
+  wb.modified = new Date(doc.generatedAt); // deterministic bytes: same document, same file
   wb.title = doc.report.name;
   wb.subject = `${doc.report.reportId} ${doc.report.calculationVersion}`;
   const tableLayout = {};

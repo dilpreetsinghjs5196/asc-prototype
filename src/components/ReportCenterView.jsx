@@ -12,6 +12,7 @@ import { canRoleAccess } from '../reporting/reportAccess.js';
 import { todayIso } from '../utils/financialMetricEngine.js';
 import { loadReportConfig, describeInputError } from '../reporting/inputs/financialInputService.js';
 import { loadOperationalConfig } from '../reporting/inputs/operationalService.js';
+import { filterReports } from '../reporting/center/reportCatalog.js';
 import FinancialInputsCenter from './FinancialInputsCenter.jsx';
 
 const FAV_KEY = 'ascanalyst.reportCenter.favorites';
@@ -169,10 +170,7 @@ export default function ReportCenterView({ activeFacility, surgeries = [], userR
   }
 
   const priority = registry.filter((r) => r.reportId.startsWith('PR-'));
-  const visible = (showAll ? registry : priority)
-    .filter((r) => category === 'ALL' || r.category === category)
-    .filter((r) => !search || `${r.name} ${r.reportId} ${r.inventoryId}`.toLowerCase().includes(search.toLowerCase()))
-    .sort((a, b) => Number(favorites.includes(b.reportId)) - Number(favorites.includes(a.reportId)) || a.reportId.localeCompare(b.reportId));
+  const visible = filterReports(registry, { showAll, category, search, favorites });
   const selected = registry.find((r) => r.reportId === selectedId) || null;
   const allowed = selected ? canRoleAccess(userRole, selected) : false;
   const generatable = Boolean(selected && selected.reportId.startsWith('PR-'));
