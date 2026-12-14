@@ -1,6 +1,7 @@
--- Rollback for 184. Restores the pre-184 policies and grants on the schedule tables (including the
--- insecure 077 legacy policy and anon grants, because that WAS the prior state) and removes the
+-- Rollback for 184. Restores the 176 facility-scoped write policies on the schedule tables and removes the
 -- operational-domain extension of the 183 store.
+-- SECURITY: it deliberately does NOT restore the insecure pre-184 state: no anon privileges, no client
+-- TRUNCATE/TRIGGER/REFERENCES, and no 077 "Tenant Scoped Operating Rooms Access" (any member, FOR ALL) policy.
 -- REQUIRED FOLLOW-UP: re-run 183_facility_financial_inputs.sql (idempotent) to restore the 183
 -- function bodies and the fin_inputs_read policy. Existing OPERATIONAL inputs block this rollback.
 DO $$
@@ -26,13 +27,14 @@ BEGIN
       EXECUTE format('CREATE POLICY rls176_update ON public.%I FOR UPDATE TO authenticated USING (public.fn_rls_can_write_facility(facility_id)) WITH CHECK (public.fn_rls_can_write_facility(facility_id))', t);
       EXECUTE format('CREATE POLICY rls176_delete ON public.%I FOR DELETE TO authenticated USING (public.fn_rls_can_admin_facility(facility_id))', t);
     END IF;
-    EXECUTE format('GRANT ALL ON public.%I TO anon, authenticated', t);
+    EXECUTE format('REVOKE ALL ON public.%I FROM anon', t);
+    EXECUTE format('REVOKE TRUNCATE, TRIGGER, REFERENCES ON public.%I FROM authenticated', t);
+    EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO authenticated', t);
   END LOOP;
 END $$;
-CREATE POLICY "Tenant Scoped Operating Rooms Access" ON public.operating_rooms FOR ALL TO authenticated
-  USING (facility_id IN (SELECT get_auth_user_facilities.facility_id FROM public.get_auth_user_facilities() get_auth_user_facilities(facility_id)));
 
 DROP POLICY IF EXISTS fin_inputs_read ON public.facility_financial_inputs;
+DROP TABLE IF EXISTS public.ops_schedule_audit; -- its policies reference fn_ops_role
 DROP FUNCTION IF EXISTS public.fn_ops_schedule(UUID, DATE, DATE);
 DROP FUNCTION IF EXISTS public.fn_ops_block_occurs(TEXT, INT, DATE, DATE);
 DROP FUNCTION IF EXISTS public.fn_ops_schedule_audit();
@@ -43,7 +45,6 @@ DROP FUNCTION IF EXISTS public.fn_fin_input__ops_check(JSONB);
 DROP FUNCTION IF EXISTS public.fn_fin_input_can_read_key(UUID, TEXT);
 DROP FUNCTION IF EXISTS public.fn_fin_input_permits(UUID, TEXT, TEXT);
 DROP FUNCTION IF EXISTS public.fn_fin_input_key_domain(TEXT);
-DROP TABLE IF EXISTS public.ops_schedule_audit;
 DELETE FROM public.fin_input_catalog WHERE domain = 'OPERATIONAL';
 ALTER TABLE public.fin_input_catalog DROP CONSTRAINT IF EXISTS fin_input_catalog_domain_check;
 ALTER TABLE public.fin_input_catalog DROP COLUMN IF EXISTS domain;

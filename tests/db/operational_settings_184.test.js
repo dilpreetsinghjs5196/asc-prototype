@@ -138,3 +138,26 @@ test('184 rollback refuses to discard existing operational inputs', async () => 
   await assert.rejects(db.exec(sql), /184 rollback blocked/);
   assert.equal((await db.query("SELECT count(*)::int n FROM pg_proc WHERE proname = 'fn_ops_schedule'")).rows[0].n, 1, 'nothing rolled back');
 });
+
+test('184 rollback never reopens anon access or the legacy any-member policy (regression)', async () => {
+  const fresh = await createDb();
+  const r = await applyAllMigrations(fresh);
+  assert.equal(r.failed.length, 0, JSON.stringify(r.failed));
+  const fs = await import('node:fs');
+  const down = fs.readFileSync(new URL('../../supabase/migrations/184_operational_settings_authority_down.sql', import.meta.url), 'utf8');
+  await fresh.exec(down);
+  const tables = ['operating_rooms', 'room_staffing_windows', 'room_staffing_exceptions', 'room_closure_events', 'or_block_definitions', 'or_block_release_events'];
+  const anon = (await fresh.query(`SELECT count(*)::int n FROM information_schema.role_table_grants
+    WHERE grantee = 'anon' AND table_schema = 'public' AND table_name = ANY($1)`, [tables])).rows[0].n;
+  assert.equal(anon, 0, 'anon must hold no privileges after rollback');
+  const risky = (await fresh.query(`SELECT count(*)::int n FROM information_schema.role_table_grants
+    WHERE grantee = 'authenticated' AND table_schema = 'public' AND table_name = ANY($1)
+      AND privilege_type IN ('TRUNCATE', 'TRIGGER', 'REFERENCES')`, [tables])).rows[0].n;
+  assert.equal(risky, 0, 'authenticated must not regain TRUNCATE/TRIGGER/REFERENCES');
+  const legacy = (await fresh.query(`SELECT count(*)::int n FROM pg_policies WHERE tablename = 'operating_rooms'
+    AND policyname = 'Tenant Scoped Operating Rooms Access'`)).rows[0].n;
+  assert.equal(legacy, 0, 'legacy FOR ALL policy must not be recreated');
+  const writes = (await fresh.query(`SELECT count(*)::int n FROM pg_policies WHERE tablename = 'operating_rooms'
+    AND policyname IN ('rls176_insert', 'rls176_update', 'rls176_delete')`)).rows[0].n;
+  assert.equal(writes, 3, 'facility-scoped 176 write policies restored');
+});
