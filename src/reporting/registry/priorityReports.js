@@ -39,7 +39,7 @@ const ASSUMPTIONS = R('Management forecast assumptions', 'forecast assumption se
 // Reports whose provider and PDF/XLSX/CSV/print outputs have passed the local reconciliation suite
 // (tests/reporting/*.test.js). Add an ID only after its reconciliation tests pass; staging and
 // production validation are recorded separately and never set from code.
-export const LOCALLY_VALIDATED_REPORTS = new Set([]);
+export const LOCALLY_VALIDATED_REPORTS = new Set(['PR-01', 'PR-02', 'PR-03', 'PR-04', 'PR-05']);
 
 const base = (o) => ({
   periods: FIN_PERIODS,

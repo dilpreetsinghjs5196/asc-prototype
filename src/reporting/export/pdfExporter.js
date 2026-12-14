@@ -122,6 +122,16 @@ export function documentToPdf(doc, {
     });
     if (!shown.length) body.push([{ content: 'No records for the selected period and filters.', colSpan: cols.length }]);
     const foot = t.totals ? [cols.map((c, ci) => (ci === 0 ? pdfSafe(t.totalLabel) : (c.total === 'sum' ? pdfSafe(formatValue(t.totals[c.key], c.format)) : '')))] : undefined;
+    // Numbers must never wrap mid-value: give numeric columns a minimum width that fits their
+    // longest formatted value (body or total, bold); shrink the font if the table cannot fit.
+    const available = pdf.internal.pageSize.getWidth() - 2 * MARGIN;
+    const textOf = (cell) => String(cell && typeof cell === 'object' ? cell.content : (cell ?? ''));
+    const numericIdx = cols.map((c, i) => (c.format === 'text' || c.format === 'date' ? -1 : i)).filter((i) => i >= 0);
+    const longest = (i) => [...body, ...(foot || [])].reduce((m, row) => Math.max(m, pdf.getStringUnitWidth(textOf(row[i]))), 0);
+    let fontSize = cols.length > 12 ? 6 : 7.5;
+    const need = (fs) => numericIdx.reduce((a, i) => a + longest(i) * fs * 1.08 + 5, 0) + (cols.length - numericIdx.length) * 28;
+    while (fontSize > 4.5 && need(fontSize) > available) fontSize -= 0.5;
+    const minW = Object.fromEntries(numericIdx.map((i) => [i, longest(i) * fontSize * 1.08 + 5]));
     autoTable(pdf, {
       startY: y,
       head: [cols.map((c) => pdfSafe(c.label))],
@@ -130,10 +140,10 @@ export function documentToPdf(doc, {
       showHead: 'everyPage',
       showFoot: 'lastPage',
       margin: { left: MARGIN, right: MARGIN, top, bottom: 50 },
-      styles: { fontSize: cols.length > 12 ? 6 : 7.5, cellPadding: 2.5, overflow: 'linebreak', valign: 'top' },
+      styles: { fontSize, cellPadding: 2.5, overflow: 'linebreak', valign: 'top' },
       headStyles: { fillColor: NAVY, textColor: 255, fontStyle: 'bold' },
       footStyles: { fillColor: [228, 233, 240], textColor: 0, fontStyle: 'bold' },
-      columnStyles: Object.fromEntries(cols.map((c, i) => [i, { halign: c.format === 'text' || c.format === 'date' ? 'left' : 'right' }])),
+      columnStyles: Object.fromEntries(cols.map((c, i) => [i, { halign: c.format === 'text' || c.format === 'date' ? 'left' : 'right', ...(minW[i] ? { minCellWidth: minW[i] } : {}) }])),
       rowPageBreak: 'avoid',
     });
     y = pdf.lastAutoTable.finalY + 16;

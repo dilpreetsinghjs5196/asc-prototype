@@ -835,7 +835,7 @@
     ],
     "dataAvailability": [],
     "implementationStatus": "AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
+    "validationStatus": "LOCALLY_VALIDATED",
     "reportVersion": "1.0.0",
     "relatedInventoryIds": [
       "A12",
@@ -2968,7 +2968,7 @@
     ],
     "dataAvailability": [],
     "implementationStatus": "AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
+    "validationStatus": "LOCALLY_VALIDATED",
     "reportVersion": "1.0.0",
     "relatedInventoryIds": [
       "C1",
@@ -3682,7 +3682,7 @@
     ],
     "dataAvailability": [],
     "implementationStatus": "AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
+    "validationStatus": "LOCALLY_VALIDATED",
     "reportVersion": "1.0.0",
     "relatedInventoryIds": [
       "B5",
@@ -6719,7 +6719,7 @@
     ],
     "dataAvailability": [],
     "implementationStatus": "AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
+    "validationStatus": "LOCALLY_VALIDATED",
     "reportVersion": "1.0.0",
     "relatedInventoryIds": [
       "A1",
@@ -6832,7 +6832,7 @@
       "Payer allowed amount (835): NOT_CAPTURED"
     ],
     "implementationStatus": "PARTIALLY_AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
+    "validationStatus": "LOCALLY_VALIDATED",
     "reportVersion": "1.0.0",
     "relatedInventoryIds": [
       "A3",
