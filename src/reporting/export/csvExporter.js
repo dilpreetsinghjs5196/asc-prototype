@@ -25,7 +25,7 @@ function cell(value, format) {
  */
 export function documentToCsv(doc, { tableId = null, includePhi = false } = {}) {
   const t = csvTableFor(doc, tableId);
-  if (!t) return { csv: '', headers: [], rowCount: 0, removedColumns: [], tableId: null };
+  if (!t) return { csv: '', headers: [], rows: [], rowCount: 0, removedColumns: [], tableId: null };
   let headers = t.columns.map((c) => c.key);
   let rows = t.rows.map((r) => t.columns.map((c) => cell(r[c.key], c.format)));
   let removed = [];
@@ -37,5 +37,5 @@ export function documentToCsv(doc, { tableId = null, includePhi = false } = {}) 
     headers = ['data_classification', ...headers];
     rows = rows.map((r) => [SYNTHETIC_BANNER, ...r]);
   }
-  return { csv: buildCsv(headers, rows), headers, rowCount: rows.length, removedColumns: removed, tableId: t.id };
+  return { csv: buildCsv(headers, rows), headers, rows, rowCount: rows.length, removedColumns: removed, tableId: t.id };
 }
