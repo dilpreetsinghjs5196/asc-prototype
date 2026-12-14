@@ -27,4 +27,7 @@ $anon = ($status | Select-String '^ANON_KEY="?([^"]*)"?$').Matches.Groups[1].Val
   'VITE_SUPABASE_URL=http://127.0.0.1:54321', "VITE_SUPABASE_ANON_KEY=$anon", 'VITE_ENABLE_DEMO_AUTH=false',
   'VITE_ENABLE_PHI_EXPORTS=false', 'VITE_ENABLE_SQL_EXPORT=false', 'ASC_TEST_BACKEND_DATA=synthetic'
 ) | Set-Content -Encoding utf8 .env.test.local
+node scripts/test-backend/verify-isolation.mjs .env.test.local; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+node scripts/test-backend/smoke-rest.mjs .env.test.local
+Write-Host 'Edge Functions: run in a second terminal:  npx supabase functions serve --workdir .supabase-test --env-file .env.test.local'
 Write-Host 'Ready. Run: npx vite --mode test'

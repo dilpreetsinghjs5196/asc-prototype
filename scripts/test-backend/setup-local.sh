@@ -36,4 +36,7 @@ ANON=$($SUPA status --workdir .supabase-test -o env | sed -n 's/^ANON_KEY="\{0,1
   echo "VITE_ENABLE_SQL_EXPORT=false"
   echo "ASC_TEST_BACKEND_DATA=synthetic"
 } > .env.test.local
-echo "Ready. Run: npx vite --mode test   (users: *@synthetic.test, local password in STAGING_ENVIRONMENT_SETUP.md)"
+node scripts/test-backend/verify-isolation.mjs .env.test.local
+node scripts/test-backend/smoke-rest.mjs .env.test.local
+$SUPA functions serve --workdir .supabase-test --env-file .env.test.local >/dev/null 2>&1 &
+echo "Ready. Run: npx vite --mode test   (users: *@synthetic.test; see docs/reporting-remediation-phase1d/STAGING_SETUP_INSTRUCTIONS.md)"

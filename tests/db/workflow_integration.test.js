@@ -32,7 +32,8 @@ before(async () => {
   db = await createDb();
   const r = await applyAllMigrations(db);
   assert.equal(r.failed.length, 0);
-  await db.exec(renderSeedSql(2600));
+  // Volume is covered by synthetic_seed.test.js; a smaller seed keeps parallel runs within memory.
+  await db.exec(renderSeedSql(600));
   caseId = (await db.query(`SELECT id FROM public.surgeries WHERE facility_id=$1 AND status='Completed' AND cancelled_at IS NULL
      AND payment_status='UNPAID' AND expected_reimbursement > 0 AND billed_amount > 0 ORDER BY id LIMIT 1`, [SEED.FAC_A])).rows[0].id;
 });

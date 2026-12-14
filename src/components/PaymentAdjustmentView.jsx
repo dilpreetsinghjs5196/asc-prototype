@@ -441,6 +441,48 @@ export default function PaymentAdjustmentView({
         ? (surgeries || []).find(s => String(s.id) === String(targetSurgeryId))
         : null;
 
+      // Phase 1D (WF-1C-01): case-linked cash posts through the server RPC first. Success is
+      // shown only after the server confirms; corrections become approval requests.
+      let caseOutcome = null;
+      if (targetSurg) {
+        const idem = `ui-${targetSurg.id}-${refNumber}-${postForm.transactionType}-${amt}`;
+        if (postForm.transactionType === 'PAYER_PAYMENT' || postForm.transactionType === 'PATIENT_PAYMENT') {
+          const posted = await db.postCasePayment({
+            surgeryId: targetSurg.id,
+            kind: postForm.transactionType === 'PAYER_PAYMENT' ? 'INSURANCE_PRIMARY' : 'PATIENT',
+            amount: amt,
+            paymentDate: today,
+            reference: refNumber,
+            idempotencyKey: idem,
+            claimId: matchedLiveClaim?.claimId || null,
+            payerName: postForm.payerName || matchedLiveClaim?.primaryPayerName || null,
+            paymentMethod: postForm.paymentMethod,
+          });
+          caseOutcome = posted.duplicate ? 'DUPLICATE' : 'POSTED';
+          onBillingUpdated?.(targetSurg.id, {
+            insurance_paid: posted.insurance_paid,
+            patient_paid: posted.patient_paid,
+            patient_prepayment: posted.patient_prepayment,
+            insurance_pending: posted.insurance_pending,
+            patient_balance: posted.patient_balance,
+            payment_status: posted.payment_status,
+            claim_status: posted.claim_status,
+          });
+        } else {
+          const isAdj = postForm.transactionType === 'CONTRACTUAL_ADJUSTMENT' || postForm.transactionType === 'ADMIN_WRITE_OFF';
+          await db.requestPaymentCorrection({
+            surgeryId: targetSurg.id,
+            requestType: isAdj ? 'ADJUSTMENT' : 'REFUND',
+            amount: amt,
+            reason: postForm.carcCode?.trim() ? `${postForm.transactionType} CARC ${postForm.carcCode.trim()}` : `${postForm.transactionType} ref ${refNumber}`,
+            idempotencyKey: idem,
+            adjustmentType: isAdj ? postForm.transactionType : null,
+            refundTarget: isAdj ? null : (postForm.transactionType === 'RECOUPMENT' ? 'INSURANCE' : 'PATIENT'),
+          });
+          caseOutcome = 'PENDING_APPROVAL';
+        }
+      }
+
       let persistedTx = null;
       let batchTableMissing = false;
       try {
@@ -470,90 +512,6 @@ export default function PaymentAdjustmentView({
         }
       }
 
-      if (targetSurg) {
-        const curInsPaid = Number(targetSurg.insurance_paid ?? matchedLiveClaim?.insurancePaidAmount ?? 0);
-        const curInsPend = Number(targetSurg.insurance_pending ?? matchedLiveClaim?.insurancePendingBalance ?? 0);
-        const curPtPaid = Math.max(
-          Number(targetSurg.patient_paid ?? matchedLiveClaim?.patientPaidAmount ?? 0),
-          Number(targetSurg.patient_prepayment ?? matchedLiveClaim?.patientPrepaymentAmount ?? 0)
-        );
-        const curPtBal = Number(targetSurg.patient_balance ?? matchedLiveClaim?.totalPatientBalance ?? 0);
-        const curWriteOff = Number(targetSurg.write_off ?? 0);
-        const existingCarcs = String(targetSurg.carc_codes || '')
-          .split(/[,;\s/|]+/)
-          .map(c => c.trim().toUpperCase())
-          .filter(Boolean);
-        if (postForm.carcCode?.trim()) {
-          const nextCode = postForm.carcCode.trim().toUpperCase();
-          if (!existingCarcs.includes(nextCode)) existingCarcs.push(nextCode);
-        }
-
-        const billingPatch = {
-          facility_id: activeFacility?.id,
-          ...(existingCarcs.length > 0 ? { carc_codes: existingCarcs.join(', ') } : {})
-        };
-
-        let nextInsPaid = curInsPaid;
-        let nextInsPend = curInsPend;
-        let nextPtPaid = curPtPaid;
-        let nextPtBal = curPtBal;
-        let nextWriteOff = curWriteOff;
-
-        switch (postForm.transactionType) {
-          case 'PAYER_PAYMENT':
-            nextInsPaid = round2(curInsPaid + amt);
-            nextInsPend = Math.max(0, round2(curInsPend - amt));
-            billingPatch.insurance_paid = nextInsPaid;
-            billingPatch.insurance_pending = nextInsPend;
-            billingPatch.remittance_date = targetSurg.remittance_date || today;
-            billingPatch.paid_at = today;
-            break;
-          case 'PATIENT_PAYMENT':
-            nextPtPaid = round2(curPtPaid + amt);
-            nextPtBal = Math.max(0, round2(curPtBal - amt));
-            billingPatch.patient_paid = nextPtPaid;
-            billingPatch.patient_balance = nextPtBal;
-            billingPatch.paid_at = today;
-            break;
-          case 'CONTRACTUAL_ADJUSTMENT':
-          case 'ADMIN_WRITE_OFF':
-            nextWriteOff = round2(curWriteOff + amt);
-            nextInsPend = Math.max(0, round2(curInsPend - amt));
-            billingPatch.write_off = nextWriteOff;
-            billingPatch.insurance_pending = nextInsPend;
-            break;
-          case 'RECOUPMENT':
-            nextInsPaid = Math.max(0, round2(curInsPaid - amt));
-            nextInsPend = round2(curInsPend + amt);
-            billingPatch.insurance_paid = nextInsPaid;
-            billingPatch.insurance_pending = nextInsPend;
-            break;
-          case 'REFUND':
-            nextPtPaid = Math.max(0, round2(curPtPaid - amt));
-            billingPatch.patient_paid = nextPtPaid;
-            break;
-          default:
-            break;
-        }
-
-        const totalCollected = nextInsPaid + nextPtPaid;
-        const totalRemaining = nextInsPend + nextPtBal;
-        if (totalRemaining <= 0.01 && totalCollected > 0) {
-          billingPatch.payment_status = 'PAID';
-          billingPatch.claim_status = 'PAID';
-        } else if (postForm.transactionType === 'ADMIN_WRITE_OFF' && totalRemaining <= 0.01) {
-          billingPatch.payment_status = 'WRITEOFF';
-          billingPatch.claim_status = 'CLOSED';
-        } else if (totalCollected > 0) {
-          billingPatch.payment_status = 'PARTIAL';
-          billingPatch.claim_status = 'PARTIALLY_PAID';
-        } else {
-          billingPatch.payment_status = nextInsPend > 0 ? 'PENDING_INSURANCE' : 'PENDING_PATIENT';
-        }
-
-        const updatedSurg = await db.updateSurgeryBillingAndPayment(targetSurg.id, billingPatch);
-        onBillingUpdated?.(targetSurg.id, updatedSurg || billingPatch);
-      }
 
       const newSessionTx = {
         id: persistedTx?.id || `tx-rcm-${Date.now().toString().slice(-4)}`,
@@ -578,9 +536,13 @@ export default function PaymentAdjustmentView({
       }
 
       setSyncNotice(
-        batchTableMissing
-          ? `Posted $${amt.toFixed(2)} directly to surgical case ${newSessionTx.claimControlNumber} (Migration 057 batch table not yet created).`
-          : `Posted $${amt.toFixed(2)} (${postForm.transactionType}) and synced ${newSessionTx.claimControlNumber} to Supabase.`
+        caseOutcome === 'PENDING_APPROVAL'
+          ? `${postForm.transactionType} of $${amt.toFixed(2)} submitted for approval on ${newSessionTx.claimControlNumber}. Balances change only after an authorized approver approves it.`
+          : caseOutcome === 'DUPLICATE'
+            ? `This payment was already posted on ${newSessionTx.claimControlNumber}; the duplicate submission was ignored.`
+            : batchTableMissing
+              ? `Server confirmed $${amt.toFixed(2)} posted to surgical case ${newSessionTx.claimControlNumber} (Migration 057 batch table not yet created).`
+              : `Server confirmed $${amt.toFixed(2)} (${postForm.transactionType}) posted and synced ${newSessionTx.claimControlNumber}.`
       );
       setShowPostModal(false);
     } catch (err) {

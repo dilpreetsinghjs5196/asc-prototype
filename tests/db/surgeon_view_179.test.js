@@ -107,3 +107,21 @@ test('facility authorization: member sees own rows, other tenant sees none, anon
   assert.equal(anon.ok, false);
   assert.match(anon.error, /permission denied/);
 });
+
+test('rounding rule: allocation at full precision, rounded half-up to cents per surgeon row only', async () => {
+  // 1,000.00 split three ways equally. Each surgeon's share is 333.333...; the view rounds each
+  // surgeon total once (2 dp). Sum of rounded surgeon rows can differ from the case total by at most
+  // 0.005 x number of surgeon rows. This is an allocation-presentation residual, not a calculation
+  // defect: facility totals must be taken from case-level sums, never by adding surgeon rows.
+  const S3 = (await db.query(`INSERT INTO public.surgeons (facility_id, firstname, lastname, specialty) VALUES ($1,'Synthetic','Three','Ortho') RETURNING id`, [FAC])).rows[0].id;
+  const before = await viewRows();
+  const c = await addCase({ surgeon_id: S1, date: past, status: 'Completed', expected_reimbursement: 1000 });
+  await db.query(`INSERT INTO public.case_surgeons (facility_id, surgery_id, surgeon_id, role, attribution_percentage, is_primary) VALUES
+    ($1,$2,$3,'Primary',1,true), ($1,$2,$4,'Co-Surgeon',1,false), ($1,$2,$5,'Assistant',1,false)`, [FAC, c, S1, S2, S3]);
+  const after = await viewRows();
+  const total = (rows) => rows.reduce((a, r) => a + Math.round(r.rev * 100), 0);
+  const residualCents = Math.abs(total(after) - total(before) - 100000);
+  assert.ok(residualCents <= Math.ceil(0.5 * after.length), `residual ${residualCents}c exceeds derived bound`);
+  const s3 = after.find((r) => r.surgeon_id === S3);
+  assert.equal(s3.rev, 333.33);
+});

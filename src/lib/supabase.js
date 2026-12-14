@@ -3,6 +3,7 @@ import { ENV } from './env.js';
 import { CANONICAL_ASC_MODIFIERS, INCOMPATIBLE_MODIFIER_PAIRS, validateProcedureLineClient } from '../utils/hospitalUtils.js';
 import { deidentifyTextForAI } from '../utils/phiMasking.js';
 import { normalizePrepaymentMethod } from '../utils/patientPrepaymentUtils.js';
+import { assertPaymentConfirmed, newIdempotencyKey } from '../utils/paymentPostingResult.js';
 
 function sanitizePostgrestSearch(value) {
   if (typeof value !== 'string') return '';
@@ -5105,6 +5106,39 @@ export const db = {
       console.warn('getEdi835ClaimPayments fallback:', err.message);
       return [];
     }
+  },
+
+  // Phase 1D (WF-1C-01): server-side payment posting. Billers post through these RPCs instead
+  // of updating surgeries directly. Each throws unless the server confirms (ok === true).
+  async postCasePayment({ surgeryId, kind, amount, paymentDate, reference, idempotencyKey, claimId = null,
+    payerName = null, paymentMethod = null, remittanceDate = null, notes = null } = {}) {
+    await this.ensureAuthSession();
+    const { data, error } = await supabase.rpc('fn_post_case_payment', {
+      p_surgery_id: surgeryId, p_kind: kind, p_amount: amount, p_payment_date: paymentDate,
+      p_reference: reference, p_idempotency_key: idempotencyKey || newIdempotencyKey('pay'),
+      p_claim_id: claimId, p_payer_name: payerName, p_payment_method: paymentMethod,
+      p_remittance_date: remittanceDate, p_notes: notes,
+    });
+    return assertPaymentConfirmed(data, error);
+  },
+
+  async requestPaymentCorrection({ surgeryId, requestType, amount, reason, idempotencyKey, targetEntryId = null,
+    adjustmentType = null, refundTarget = null } = {}) {
+    await this.ensureAuthSession();
+    const { data, error } = await supabase.rpc('fn_request_payment_correction', {
+      p_surgery_id: surgeryId, p_request_type: requestType, p_amount: amount, p_reason: reason,
+      p_idempotency_key: idempotencyKey || newIdempotencyKey('corr'), p_target_entry_id: targetEntryId,
+      p_adjustment_type: adjustmentType, p_refund_target: refundTarget,
+    });
+    return assertPaymentConfirmed(data, error);
+  },
+
+  async decidePaymentCorrection(requestId, approve, note = null) {
+    await this.ensureAuthSession();
+    const { data, error } = await supabase.rpc('fn_decide_payment_correction', {
+      p_request_id: requestId, p_approve: Boolean(approve), p_note: note,
+    });
+    return assertPaymentConfirmed(data, error);
   },
 
   async updateSurgeryBillingAndPayment(surgeryId, billingPatch = {}) {
