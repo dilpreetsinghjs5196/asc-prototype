@@ -75,3 +75,20 @@ export function computeProForma(base, a = {}) {
   const complete = years.slice(1).every((y) => y.fcf !== null);
   return { years, missing, assumptionRows, completeness: complete ? 'ASSUMPTION_BASED' : (years.slice(1).some((y) => y.revenue !== null) ? 'PARTIAL' : 'UNAVAILABLE') };
 }
+
+/** Scenario labels. BASE uses the approved assumptions as entered. */
+export const SCENARIOS = ['CONSERVATIVE', 'BASE', 'OPTIMISTIC'];
+
+/**
+ * Assumptions for one scenario: BASE unchanged; CONSERVATIVE / OPTIMISTIC add their approved
+ * revenue-growth adjustment (percentage points, each its own versioned input) to every year.
+ * Returns null when that scenario's adjustment was not provided (scenario not shown, never guessed).
+ */
+export function scenarioAssumptions(a, scenario, adjustmentsPct = {}) {
+  if (scenario === 'BASE') return a;
+  const adj = adjustmentsPct?.[scenario];
+  if (!isNum(adj)) return null;
+  const g = series(a?.revenueGrowthPct);
+  if (!g) return { ...a };
+  return { ...a, revenueGrowthPct: g.map((x) => r2(x + Number(adj))) };
+}

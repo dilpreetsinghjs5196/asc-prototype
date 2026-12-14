@@ -48,5 +48,5 @@ export const FORECAST_CONFIG = {
   cashFlow13: { openingCash: 750000, weeklyOutflows: 95000, insuranceCollectionCurve: [0.12, 0.1, 0.09, 0.08, 0.07, 0.06, 0.05, 0.04, 0.04, 0.03, 0.03, 0.02, 0.02],
     patientCollectionCurve: Array(13).fill(0.02), scheduledCaseLagWeeks: 5, source: 'MANUAL' },
   proForma: { revenueGrowthPct: [6, 5, 5, 4, 4], opexGrowthPct: 3, capex: [250000, 150000, 150000, 400000, 150000], workingCapitalPctOfRevenue: 12, taxRatePct: 25, source: 'MANUAL' },
-  valuation: { terminal: { method: 'GORDON', growthPct: 2.5 }, debt: 1800000, cash: 750000, ebitdaMultiples: [6, 8], source: 'MANUAL' },
+  valuation: { terminal: { method: 'GORDON', growthPct: 2.5 }, debt: 1800000, cash: 750000, ebitdaMultiples: [6, 8], scenarioAdjustmentsPct: { CONSERVATIVE: -2, OPTIMISTIC: 1.5 }, source: 'MANUAL' },
 };

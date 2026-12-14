@@ -62,6 +62,15 @@ export function toReportConfig(rows, { asOf }) {
     workingCapitalPctOfRevenue: one('FORECAST_WORKING_CAPITAL_PCT') ? num(one('FORECAST_WORKING_CAPITAL_PCT')) : undefined,
     taxRatePct: one('TAX_RATE_PCT') ? num(one('TAX_RATE_PCT')) : undefined,
   };
+  if (of('VOLUME_PAYER_MIX_PCT').length) pf.payerMixPct = Object.fromEntries(of('VOLUME_PAYER_MIX_PCT').map((r) => [r.label, num(r)]));
+  if (of('VOLUME_SURGEON_CASES').length) {
+    // Latest approved month per surgeon (label) = planned monthly cases.
+    const bySurgeon = {};
+    of('VOLUME_SURGEON_CASES').forEach((r) => { const cur = bySurgeon[r.label]; if (!cur || String(r.period_start) > String(cur.period_start)) bySurgeon[r.label] = r; });
+    pf.surgeonMonthlyCases = Object.fromEntries(Object.entries(bySurgeon).map(([k, r]) => [k, num(r)]));
+  }
+  const interestMonths = of('DEBT_INTEREST_EXPENSE').filter((r) => r.period_start).sort((a, b) => String(b.period_start).localeCompare(String(a.period_start)));
+  if (interestMonths.length) pf.annualInterestExpense = Math.round(num(interestMonths[0]) * 12 * 100) / 100;
   Object.keys(pf).forEach((k) => pf[k] === undefined && delete pf[k]);
   if (Object.keys(pf).length) config.proForma = { ...pf, source: 'APPROVED_INPUT' };
 

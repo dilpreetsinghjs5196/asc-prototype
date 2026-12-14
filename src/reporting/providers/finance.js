@@ -9,8 +9,10 @@ import { cols, opexForPeriod, budgetByMonthForPeriod, configIssue, centsOf, subM
 import { monthlyCfo } from './executiveAndCases.js';
 import { arAging } from './arAndClaims.js';
 import { orUtilization } from './performance.js';
-import { computeProForma } from '../forecast/proForma.js';
-import { computeValuation, sensitivityGrid } from '../forecast/valuation.js';
+import { computeProForma, scenarioAssumptions, SCENARIOS } from '../forecast/proForma.js';
+import { computeValuation, sensitivityGrid, annualValueSchedule } from '../forecast/valuation.js';
+import { allocateCaseToSurgeons } from '../../utils/financialMetricEngine.js';
+import * as F from '../dataset/caseFields.js';
 
 const performedIn = (ctx, period) => ctx.all.filter((r) => r.f.lifecycle.include && r.dos && inPeriod(r.dos, period));
 const given = (x) => x !== null && x !== undefined && x !== '';
@@ -245,27 +247,106 @@ export function cashFlow13Week(ctx) {
 }
 
 // ---------------------------------------------------------------------------- PR-24 / PR-25
-export function proFormaRun(ctx) {
+// Valuation basis: unlevered free cash flow to the firm (FCFF = EBITDA − cash taxes − capex − ΔNWC,
+// before interest and debt service), discounted at rates the user approves as WACC-type rates.
+// Net debt is subtracted ONCE, at the valuation date, to reach equity. Interest is therefore NOT
+// deducted from FCFF (that would double-count debt). An FCFE model (after interest and debt flows,
+// discounted at the cost of equity) is not produced.
+const SURGERY_CENTER_NOTE = 'Values the surgery center (the facility operating business) only. It is not a valuation of ASCANALYST or any software business, and it is not an appraisal or fairness opinion.';
+
+export function proFormaRun(ctx, scenario = 'BASE') {
   const ttm = { start: addDays(ctx.asOf, -364), end: ctx.asOf };
   const rows = performedIn(ctx, ttm);
   const monthly = ctx.config?.monthlyOperatingExpenses;
   const base = {
     revenue: rows.length ? sumMetric(rows, 'recognizedRevenue').value : null,
     directCost: rows.length ? sumMetric(rows, 'directClinicalCost').value : null,
-    opex: given(monthly) ? r2(Number(monthly) * 12) : null,
+    opex: ctx.config?.opexByMonth ? opexForPeriod(ctx.config, ttm) : (given(monthly) ? r2(Number(monthly) * 12) : null),
     startYear: Number(ctx.asOf.slice(0, 4)) + 1,
   };
-  return { base, ttm, pf: computeProForma(base, ctx.config?.proForma || {}) };
+  const a = scenarioAssumptions(ctx.config?.proForma || {}, scenario, ctx.config?.valuation?.scenarioAdjustmentsPct);
+  return { base, ttm, rows, pf: a ? computeProForma(base, a) : null };
 }
 
 const PF_COLS = cols('year|Year', 'basis|Basis', 'revenue|Revenue|currency', 'directCost|Direct cost|currency', 'contribution|Contribution|currency', 'opex|OpEx|currency',
   'ebitda|EBITDA|currency', 'taxes|Cash taxes|currency', 'capex|CapEx|currency', 'deltaWc|Change in NWC|currency', 'fcf|Free cash flow|currency');
 const projBasis = (v) => (v === null ? 'UNAVAILABLE' : 'PROJECTED');
+const growthFactors = (pf) => {
+  const b = pf.years[0].revenue;
+  return pf.years.slice(1).map((y) => (b && y.revenue !== null ? y.revenue / b : null));
+};
+
+/** Three trailing 12-month windows of ACTUAL performance ending at the as-of date. */
+function historical(ctx) {
+  return [2, 1, 0].map((k) => {
+    const end = addDays(ctx.asOf, -365 * k);
+    const p = { start: addDays(end, -364), end };
+    const rows = performedIn(ctx, p);
+    const rev = rows.length ? sumMetric(rows, 'recognizedRevenue').value : null;
+    const dc = rows.length ? sumMetric(rows, 'directClinicalCost').value : null;
+    return { window: `${p.start} to ${p.end}`, basis: 'ACTUAL', cases: rows.length, revenue: rev, direct_cost: dc, contribution: rev !== null && dc !== null ? r2(rev - dc) : null };
+  });
+}
+
+/** Base-year revenue by surgeon (multi-surgeon cases split by the engine allocation) and payer. */
+function baseMix(rows) {
+  const bySurgeon = new Map();
+  const byPayer = new Map();
+  rows.forEach((r) => {
+    const v = val(r.f.recognizedRevenue);
+    if (v === null) return;
+    const list = F.attributedSurgeons(r.s);
+    if (list.length) {
+      allocateCaseToSurgeons(v, list).forEach((part, i) => {
+        const a = bySurgeon.get(list[i].name) || { cents: 0, cases: new Set() };
+        a.cents += centsOf(part.amount); a.cases.add(r); bySurgeon.set(list[i].name, a);
+      });
+    } else {
+      const a = bySurgeon.get('Unattributed') || { cents: 0, cases: new Set() };
+      a.cents += centsOf(v); a.cases.add(r); bySurgeon.set('Unattributed', a);
+    }
+    const payer = F.payerName(r.s) || 'Unknown payer';
+    const b = byPayer.get(payer) || { cents: 0, cases: 0 };
+    b.cents += centsOf(v); b.cases += 1; byPayer.set(payer, b);
+  });
+  return { bySurgeon, byPayer };
+}
 
 export function proForma(ctx) {
-  const { base, ttm, pf } = proFormaRun(ctx);
+  const { base, ttm, rows, pf } = proFormaRun(ctx);
   const proj = pf.years.slice(1);
   const cumFcf = proj.every((y) => y.fcf !== null) ? r2(proj.reduce((a, y) => a + y.fcf, 0)) : null;
+  const yrs = proj.map((y) => y.year);
+  const gf = growthFactors(pf);
+
+  // Scenarios: BASE always; others only when their adjustment input is approved.
+  const scenarioRows = SCENARIOS.map((sc) => {
+    const run = sc === 'BASE' ? { pf } : proFormaRun(ctx, sc);
+    if (!run.pf) return { scenario: sc, growth_adjustment_pts: null, year5_revenue: null, year5_ebitda: null, cumulative_fcf: null, status: 'NOT PROVIDED' };
+    const p = run.pf.years.slice(1);
+    const c = p.every((y) => y.fcf !== null) ? r2(p.reduce((a, y) => a + y.fcf, 0)) : null;
+    return { scenario: sc, growth_adjustment_pts: sc === 'BASE' ? 0 : Number(ctx.config.valuation.scenarioAdjustmentsPct[sc]), year5_revenue: p[4].revenue, year5_ebitda: p[4].ebitda, cumulative_fcf: c, status: run.pf.completeness };
+  });
+
+  const { bySurgeon, byPayer } = baseMix(rows);
+  const totalCents = [...byPayer.values()].reduce((a, b) => a + b.cents, 0);
+  const surgeonRows = [...bySurgeon.entries()].sort((a, b) => b[1].cents - a[1].cents).map(([name, a]) => {
+    const o = { surgeon: name, base_cases: a.cases.size, base_revenue: a.cents / 100 };
+    yrs.forEach((y, i) => { o[`y${i + 1}`] = gf[i] === null ? null : r2((a.cents / 100) * gf[i]); });
+    return o;
+  });
+  const payerTarget = ctx.config?.proForma?.payerMixPct || null;
+  const payerRows = [...byPayer.entries()].sort((a, b) => b[1].cents - a[1].cents).map(([payer, b]) => ({
+    payer, base_cases: b.cases, base_revenue: b.cents / 100, base_share_pct: totalCents ? r2((b.cents / totalCents) * 100) : null,
+    planned_share_pct: payerTarget && given(payerTarget[payer]) ? Number(payerTarget[payer]) : null,
+  }));
+  const hist = historical(ctx);
+  const volumePlan = ctx.config?.proForma?.surgeonMonthlyCases || null;
+  const plannedCases = volumePlan ? r2(Object.values(volumePlan).reduce((a, x) => a + Number(x), 0) * 12) : null;
+  const interest = given(ctx.config?.proForma?.annualInterestExpense) ? Number(ctx.config.proForma.annualInterestExpense) : null;
+
+  const missing = pf.missing.map((m) => ({ metric: m, reason: 'Not provided; dependent lines are UNAVAILABLE. No value has been assumed.' }));
+  scenarioRows.filter((r) => r.status === 'NOT PROVIDED').forEach((r) => missing.push({ metric: `${r.scenario} scenario revenue-growth adjustment`, reason: 'Not approved; that scenario is not projected.' }));
   return {
     kpis: [
       kpi('baseRevenue', `Base-year recognized revenue (${ttm.start} to ${ttm.end})`, base.revenue, 'currency', base.revenue === null ? 'UNAVAILABLE' : 'ACTUAL'),
@@ -276,13 +357,29 @@ export function proForma(ctx) {
     sections: [
       chart('annualChart', 'Projected revenue and EBITDA', 'bar', pf.years.map((y) => y.year.split(' ')[0]), [
         { name: 'Revenue', values: pf.years.map((y) => y.revenue) }, { name: 'EBITDA', values: pf.years.map((y) => y.ebitda) }]),
-      Object.assign(table('annual', 'Five-year pro forma', PF_COLS, pf.years,
-        { note: 'Base year is ACTUAL (trailing 12 months). Years 1-5 are PROJECTED from the assumptions listed; they are not statements of fact.' }), { sheet: 'Financial Breakdown' }),
+      Object.assign(table('annual', 'Five-year pro forma (BASE scenario)', PF_COLS, pf.years,
+        { note: 'Base year is ACTUAL (trailing 12 months). Years 1-5 are PROJECTED from the assumptions listed; they are not statements of fact. Free cash flow is unlevered (before interest).' }), { sheet: 'Financial Breakdown' }),
+      table('historical', 'Historical performance (actual, trailing 12-month windows)', cols('window|Window', 'basis|Basis', 'cases|Cases|integer', 'revenue|Recognized revenue|currency', 'direct_cost|Direct cost|currency', 'contribution|Contribution|currency'), hist,
+        { note: 'Operating expenses by historical window are shown only where approved monthly inputs exist (see PR-19).' }),
+      table('scenarios', 'Scenarios', cols('scenario|Scenario', 'growth_adjustment_pts|Growth adjustment (points)|number', 'year5_revenue|Year 5 revenue|currency', 'year5_ebitda|Year 5 EBITDA|currency', 'cumulative_fcf|Cumulative FCF|currency', 'status|Status'), scenarioRows,
+        { note: 'CONSERVATIVE and OPTIMISTIC shift every year\'s revenue growth by their own approved, separately versioned adjustment. A scenario without an approved adjustment is not projected.' }),
+      table('surgeonForecast', 'Surgeon revenue forecast (BASE)', cols('surgeon|Surgeon', 'base_cases|Base cases|integer', 'base_revenue|Base revenue|currency', ...yrs.map((y, i) => `y${i + 1}|${y}|currency`)), surgeonRows,
+        { note: 'Base year ACTUAL (multi-surgeon cases split by the engine allocation). Projected years apply the facility revenue growth to each surgeon pro rata: an assumption, not a surgeon-level plan.' }),
+      table('payerMix', 'Payer mix', cols('payer|Payer', 'base_cases|Base cases|integer', 'base_revenue|Base revenue|currency', 'base_share_pct|Base share %|percent', 'planned_share_pct|Planned share %|percent'), payerRows,
+        { note: 'Base share is ACTUAL. Planned share comes only from approved payer-mix inputs; blank means none approved (the projection holds the base mix implicitly).' }),
+      table('volume', 'Annual case volume', cols('item|Item', 'cases|Cases|integer', 'basis|Basis'), [
+        ...hist.map((h) => ({ item: h.window, cases: h.cases, basis: 'ACTUAL' })),
+        { item: 'Planned (approved surgeon monthly volume x 12)', cases: plannedCases, basis: plannedCases === null ? 'UNAVAILABLE' : 'ASSUMPTION' },
+      ]),
+      table('financing', 'Financing (below free cash flow)', cols('item|Item', 'value|Amount|currency', 'basis|Basis'), [
+        { item: 'Debt outstanding at valuation date', value: given(ctx.config?.valuation?.debt) ? Number(ctx.config.valuation.debt) : null, basis: given(ctx.config?.valuation?.debt) ? 'APPROVED_INPUT' : 'UNAVAILABLE' },
+        { item: 'Annual interest expense (approved monthly interest x 12)', value: interest, basis: interest === null ? 'UNAVAILABLE' : 'ASSUMPTION' },
+      ], { note: 'Interest and debt are financing flows. They are excluded from unlevered free cash flow; debt is deducted once, at the valuation date, in the valuation (PR-25).' }),
       table('assumptions', 'Assumptions and sources', cols('assumption|Assumption', 'value|Value', 'source|Source', 'needed_for|Needed for'), pf.assumptionRows),
     ],
-    assumptions: pf.assumptionRows.filter((a) => a.source !== '—').map((a) => ({ name: a.assumption, value: a.value, display: a.value, source: a.source })),
+    assumptions: pf.assumptionRows.filter((x) => x.source !== '—').map((x) => ({ name: x.assumption, value: x.value, display: x.value, source: x.source })),
     executiveSummary: [pf.missing.length ? `Pro forma incomplete. Missing: ${pf.missing.join('; ')}.` : `Assumption-based five-year projection; year 5 EBITDA ${formatValue(proj[4].ebitda, 'currency')}.`],
-    missingData: pf.missing.map((m) => ({ metric: m, reason: 'Not provided; dependent lines are UNAVAILABLE. No value has been assumed.' })),
+    missingData: missing,
     completeness: pf.completeness,
   };
 }
@@ -302,14 +399,30 @@ export function valuation(ctx) {
   if (ok) steps = [-1, 0, 1].map((d) => Number(v.terminal.method === 'GORDON' ? v.terminal.growthPct : v.terminal.multiple) + d);
   const grid = ok ? sensitivityGrid({ years: pf.years, terminal: v.terminal, ratesPct: rates, steps }) : [];
   const baseEbitda = pf.years[0].ebitda;
-  const snapshots = Array.isArray(v.ebitdaMultiples) && baseEbitda !== null
+  // Multiples of a non-positive or missing EBITDA are not meaningful: no snapshot is produced.
+  const ebitdaUsable = baseEbitda !== null && baseEbitda > 0;
+  const snapshots = Array.isArray(v.ebitdaMultiples) && ebitdaUsable
     ? v.ebitdaMultiples.map((m) => ({
       method: `Base-year EBITDA × ${m}`, enterprise_value: r2(baseEbitda * Number(m)),
       equity_value: given(v.debt) && given(v.cash) ? r2(baseEbitda * Number(m) - Number(v.debt) + Number(v.cash)) : null, source: src,
     }))
     : [];
+
+  // Scenario x rate enterprise / equity values (each scenario from its own approved adjustment).
+  const scenarioDcf = [];
+  SCENARIOS.forEach((sc) => {
+    const run = sc === 'BASE' ? { pf } : proFormaRun(ctx, sc);
+    if (!run.pf) return;
+    computeValuation({ years: run.pf.years, discountRatesPct: rates, terminal: v.terminal, debt: v.debt, cash: v.cash }).scenarios
+      .forEach((s) => scenarioDcf.push({ scenario: sc, discount_rate_pct: s.ratePct, enterprise_value: s.enterpriseValue, equity_value: s.equityValue }));
+  });
+  const annual = ok ? annualValueSchedule({ years: pf.years, ratePct: rates[0], terminal: v.terminal, debt: v.debt, cash: v.cash }) : [];
+
   const first = res.scenarios[0];
   const pb = projBasis;
+  const dq = [];
+  if (ok && res.scenarios.some((s) => s.enterpriseValue !== null && s.enterpriseValue <= 0)) dq.push({ severity: 'WARNING', code: 'NON_POSITIVE_VALUE', message: 'Projected free cash flow is negative, so the DCF value is zero or negative; a DCF is not meaningful until projected cash flow turns positive.' });
+  if (Array.isArray(v.ebitdaMultiples) && v.ebitdaMultiples.length && !ebitdaUsable) dq.push({ severity: 'WARNING', code: 'EV_EBITDA_NOT_MEANINGFUL', message: 'Base-year EBITDA is negative, zero or unavailable, so EV / EBITDA multiple values are not shown.' });
   return {
     kpis: [
       ...res.scenarios.map((s) => kpi(`enterpriseValue_${s.ratePct}`, `Enterprise value @ ${s.ratePct}%`, s.enterpriseValue, 'currency', pb(s.enterpriseValue))),
@@ -321,24 +434,27 @@ export function valuation(ctx) {
       chart('sensitivityChart', 'Enterprise value by discount rate', 'bar', dcf.map((d) => `${d.discount_rate_pct}%`), [{ name: 'Enterprise value', values: dcf.map((d) => d.enterprise_value) }]),
       table('dcf', 'Discounted cash flow', cols('discount_rate_pct|Discount rate %|percent', 'pv_fcf|PV of FCF|currency', 'terminal_value|Terminal value|currency', 'pv_terminal|PV of terminal|currency',
         'enterprise_value|Enterprise value|currency', 'equity_value|Equity value|currency', 'implied_ev_ebitda|Implied EV / EBITDA|number'), dcf,
-      { note: 'End-of-year discounting. Equity value = enterprise value − debt + cash. 10% and 15% are comparison scenarios, not a cost-of-capital opinion.' }),
+      { note: 'Unlevered free cash flow (FCFF, before interest), end-of-year discounting from the valuation date (as-of date). Rates are WACC-type comparison rates, not a cost-of-capital opinion. Equity value = enterprise value − debt + cash, net debt deducted once. Implied EV / EBITDA is blank when base EBITDA is not positive.' }),
+      table('annualValue', `Annual enterprise and equity value (BASE, ${rates[0]}%)`, cols('year|Year-end', 'fcf|Free cash flow|currency', 'discount_factor|Discount factor|number', 'pv_fcf|PV of FCF|currency', 'enterprise_value|Enterprise value at year-end|currency', 'equity_value|Equity value|currency'), annual,
+        { note: 'Value at each year-end of the remaining cash flows and terminal value. Equity is shown at the valuation date only: year-end debt and cash balances are not inputs.' }),
+      table('scenarioValues', 'Enterprise and equity value by scenario', cols('scenario|Scenario', 'discount_rate_pct|Discount rate %|percent', 'enterprise_value|Enterprise value|currency', 'equity_value|Equity value|currency'), scenarioDcf),
       table('sensitivity', `Enterprise value sensitivity (${v.terminal?.method === 'EXIT_MULTIPLE' ? 'exit multiple' : 'terminal growth %'})`,
         cols('ratePct|Discount rate %|percent', ...steps.map((s) => `s_${s}|${v.terminal?.method === 'EXIT_MULTIPLE' ? `${s}x EBITDA` : `g = ${s}%`}|currency`)), grid),
       table('snapshots', 'EV / EBITDA multiple snapshots', cols('method|Method', 'enterprise_value|Enterprise value|currency', 'equity_value|Equity value|currency', 'source|Source'), snapshots),
     ],
     assumptions: [
+      { name: 'Valuation basis', value: 'FCFF', display: 'Unlevered FCF to the firm, discounted at WACC-type rates; net debt deducted once at the valuation date', source: 'Method' },
+      { name: 'Scope', value: 'SURGERY_CENTER', display: SURGERY_CENTER_NOTE, source: 'Method' },
       { name: 'Discount rates', value: rates, display: rates.map((r) => `${r}%`).join(', '), source: Array.isArray(v.discountRatesPct) ? src : 'Initial comparison scenarios (Phase 2 brief)' },
       { name: 'Terminal method', value: v.terminal?.method ?? null, display: v.terminal ? `${v.terminal.method} ${v.terminal.growthPct ?? v.terminal.multiple ?? ''}`.trim() : 'NOT PROVIDED', source: v.terminal ? src : '—' },
       { name: 'Debt', value: v.debt ?? null, display: given(v.debt) ? formatValue(Number(v.debt), 'currency') : 'NOT PROVIDED', source: given(v.debt) ? src : '—' },
       { name: 'Cash', value: v.cash ?? null, display: given(v.cash) ? formatValue(Number(v.cash), 'currency') : 'NOT PROVIDED', source: given(v.cash) ? src : '—' },
     ],
     executiveSummary: [ok
-      ? `Assumption-based enterprise value: ${res.scenarios.map((s) => `${formatValue(s.enterpriseValue, 'currency')} @ ${s.ratePct}%`).join(', ')}. This is not an appraisal or fairness opinion.`
+      ? `Assumption-based enterprise value of the surgery center: ${res.scenarios.map((s) => `${formatValue(s.enterpriseValue, 'currency')} @ ${s.ratePct}%`).join(', ')}. ${SURGERY_CENTER_NOTE}`
       : `Valuation unavailable. Missing: ${res.missing.join('; ')}.`],
     missingData: res.missing.map((m) => ({ metric: m, reason: 'Required input not provided; valuation is not computed. No value has been assumed.' })),
-    dataQuality: ok && res.scenarios.some((s) => s.enterpriseValue !== null && s.enterpriseValue <= 0)
-      ? [{ severity: 'WARNING', code: 'NON_POSITIVE_VALUE', message: 'Projected free cash flow is negative, so the DCF value is zero or negative; a DCF is not meaningful until projected cash flow turns positive.' }]
-      : [],
+    dataQuality: dq,
     completeness: ok ? 'ASSUMPTION_BASED' : 'UNAVAILABLE',
   };
 }

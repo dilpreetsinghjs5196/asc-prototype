@@ -52,3 +52,30 @@ export function sensitivityGrid({ years, terminal, ratesPct, steps }) {
     return row;
   });
 }
+
+/**
+ * Year-end value roll-forward at one discount rate (same end-of-year convention as computeValuation):
+ * value_t = Σ_{k>t} FCF_k/(1+r)^(k−t) + TV/(1+r)^(N−t). Year 0 equals the DCF enterprise value.
+ * Equity is shown only at the valuation date (year 0): debt and cash balances for later year-ends
+ * are not inputs, so later equity values are UNAVAILABLE rather than assumed.
+ */
+export function annualValueSchedule({ years, ratePct, terminal, debt, cash }) {
+  const proj = (years || []).filter((y) => y.basis === 'PROJECTED');
+  if (proj.length !== 5 || proj.some((y) => y.fcf === null)) return [];
+  const r = ratePct / 100;
+  const last = proj[proj.length - 1];
+  const tv = terminalValue(terminal || {}, { lastFcf: last.fcf, lastEbitda: last.ebitda, ratePct });
+  if (tv === null) return [];
+  const out = [];
+  for (let t = 0; t <= proj.length; t += 1) {
+    let v = tv / (1 + r) ** (proj.length - t);
+    for (let k = t + 1; k <= proj.length; k += 1) v += proj[k - 1].fcf / (1 + r) ** (k - t);
+    const y = t === 0 ? (years[0]?.year || 'Valuation date') : proj[t - 1].year;
+    out.push({
+      year: t === 0 ? `${String(y).split(' ')[0]} (valuation date)` : y, fcf: t === 0 ? null : proj[t - 1].fcf,
+      discount_factor: t === 0 ? 1 : r2(1 / (1 + r) ** t * 10000) / 10000, pv_fcf: t === 0 ? null : r2(proj[t - 1].fcf / (1 + r) ** t),
+      enterprise_value: r2(v), equity_value: t === 0 && isNum(debt) && isNum(cash) ? r2(v - Number(debt) + Number(cash)) : null,
+    });
+  }
+  return out;
+}
