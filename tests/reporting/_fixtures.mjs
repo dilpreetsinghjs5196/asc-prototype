@@ -31,3 +31,22 @@ export const CONFIG = {
   monthlyOperatingExpenses: 410000,
   monthlyBudget: { recognizedRevenue: 1200000, directClinicalCost: 300000, operatingExpenses: 400000 },
 };
+
+/** Block schedule derived from the synthetic cases themselves (one 240-minute block per surgeon/day/room). */
+export function syntheticBlocks(cases, start, end) {
+  const seen = new Map();
+  cases.filter((c) => c.facility_id === FACILITY.id && c.date >= start && c.date <= end).forEach((c) => {
+    const k = `${c.date}|${c.or_room}|${c.doctor_name}`;
+    if (!seen.has(k)) seen.set(k, { date: c.date, room: c.or_room, surgeon: c.doctor_name, minutes: 240 });
+  });
+  return [...seen.values()];
+}
+
+// Synthetic forecasting / valuation inputs: TEST-ONLY values, labeled MANUAL, never shipped as defaults.
+export const FORECAST_CONFIG = {
+  roomHoursPerDay: 10,
+  cashFlow13: { openingCash: 750000, weeklyOutflows: 95000, insuranceCollectionCurve: [0.12, 0.1, 0.09, 0.08, 0.07, 0.06, 0.05, 0.04, 0.04, 0.03, 0.03, 0.02, 0.02],
+    patientCollectionCurve: Array(13).fill(0.02), scheduledCaseLagWeeks: 5, source: 'MANUAL' },
+  proForma: { revenueGrowthPct: [6, 5, 5, 4, 4], opexGrowthPct: 3, capex: [250000, 150000, 150000, 400000, 150000], workingCapitalPctOfRevenue: 12, taxRatePct: 25, source: 'MANUAL' },
+  valuation: { terminal: { method: 'GORDON', growthPct: 2.5 }, debt: 1800000, cash: 750000, ebitdaMultiples: [6, 8], source: 'MANUAL' },
+};

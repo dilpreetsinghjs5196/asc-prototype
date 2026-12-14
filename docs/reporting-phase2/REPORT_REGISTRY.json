@@ -403,7 +403,7 @@
     ],
     "dataAvailability": [],
     "implementationStatus": "AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
+    "validationStatus": "LOCALLY_VALIDATED",
     "reportVersion": "1.0.0",
     "relatedInventoryIds": [
       "B21",
@@ -643,7 +643,7 @@
     ],
     "dataAvailability": [],
     "implementationStatus": "AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
+    "validationStatus": "LOCALLY_VALIDATED",
     "reportVersion": "1.0.0",
     "relatedInventoryIds": [
       "B12",
@@ -718,7 +718,7 @@
     ],
     "dataAvailability": [],
     "implementationStatus": "AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
+    "validationStatus": "LOCALLY_VALIDATED",
     "reportVersion": "1.0.0",
     "relatedInventoryIds": [
       "B4"
@@ -913,7 +913,7 @@
     ],
     "dataAvailability": [],
     "implementationStatus": "AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
+    "validationStatus": "LOCALLY_VALIDATED",
     "reportVersion": "1.0.0",
     "relatedInventoryIds": [
       "F11"
@@ -1032,7 +1032,7 @@
     ],
     "dataAvailability": [],
     "implementationStatus": "AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
+    "validationStatus": "LOCALLY_VALIDATED",
     "reportVersion": "1.0.0",
     "relatedInventoryIds": [
       "C19",
@@ -1116,7 +1116,7 @@
       "General ledger (D&A, interest, taxes): NOT_CAPTURED"
     ],
     "implementationStatus": "PARTIALLY_AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
+    "validationStatus": "LOCALLY_VALIDATED",
     "reportVersion": "1.0.0",
     "relatedInventoryIds": [
       "A22",
@@ -1251,7 +1251,7 @@
       "Management forecast assumptions: CONFIG_REQUIRED"
     ],
     "implementationStatus": "REQUIRES_ADDITIONAL_DATA",
-    "validationStatus": "NOT_VALIDATED",
+    "validationStatus": "LOCALLY_VALIDATED",
     "reportVersion": "1.0.0",
     "relatedInventoryIds": [
       "H19"
@@ -1325,7 +1325,7 @@
       "Facility operating expenses: CONFIG_REQUIRED"
     ],
     "implementationStatus": "REQUIRES_ADDITIONAL_DATA",
-    "validationStatus": "NOT_VALIDATED",
+    "validationStatus": "LOCALLY_VALIDATED",
     "reportVersion": "1.0.0",
     "relatedInventoryIds": []
   },
@@ -1488,7 +1488,7 @@
       "Implant carve-out reimbursement: NOT_CAPTURED"
     ],
     "implementationStatus": "PARTIALLY_AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
+    "validationStatus": "LOCALLY_VALIDATED",
     "reportVersion": "1.0.0",
     "relatedInventoryIds": [
       "G2",
@@ -1605,7 +1605,7 @@
       "Budget: CONFIG_REQUIRED"
     ],
     "implementationStatus": "REQUIRES_ADDITIONAL_DATA",
-    "validationStatus": "NOT_VALIDATED",
+    "validationStatus": "LOCALLY_VALIDATED",
     "reportVersion": "1.0.0",
     "relatedInventoryIds": [
       "A28"
@@ -1698,7 +1698,7 @@
       "General ledger (D&A, interest, taxes): NOT_CAPTURED"
     ],
     "implementationStatus": "REQUIRES_ADDITIONAL_DATA",
-    "validationStatus": "NOT_VALIDATED",
+    "validationStatus": "LOCALLY_VALIDATED",
     "reportVersion": "1.0.0",
     "relatedInventoryIds": [
       "H14",
@@ -2000,7 +2000,7 @@
       "Denial / rejection reason codes: NOT_CAPTURED"
     ],
     "implementationStatus": "PARTIALLY_AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
+    "validationStatus": "LOCALLY_VALIDATED",
     "reportVersion": "1.0.0",
     "relatedInventoryIds": [
       "B7",
@@ -2586,7 +2586,7 @@
     ],
     "dataAvailability": [],
     "implementationStatus": "AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
+    "validationStatus": "LOCALLY_VALIDATED",
     "reportVersion": "1.0.0",
     "relatedInventoryIds": [
       "B18"
@@ -3940,7 +3940,7 @@
       "Room operating hours: CONFIG_REQUIRED"
     ],
     "implementationStatus": "AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
+    "validationStatus": "LOCALLY_VALIDATED",
     "reportVersion": "1.0.0",
     "relatedInventoryIds": [
       "D2",
@@ -4110,7 +4110,7 @@
       "OR block schedule: CONFIG_REQUIRED"
     ],
     "implementationStatus": "REQUIRES_ADDITIONAL_DATA",
-    "validationStatus": "NOT_VALIDATED",
+    "validationStatus": "LOCALLY_VALIDATED",
     "reportVersion": "1.0.0",
     "relatedInventoryIds": [
       "D5",
@@ -4819,7 +4819,7 @@
     ],
     "dataAvailability": [],
     "implementationStatus": "AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
+    "validationStatus": "LOCALLY_VALIDATED",
     "reportVersion": "1.0.0",
     "relatedInventoryIds": [
       "E4",
@@ -4896,7 +4896,7 @@
     ],
     "dataAvailability": [],
     "implementationStatus": "AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
+    "validationStatus": "LOCALLY_VALIDATED",
     "reportVersion": "1.0.0",
     "relatedInventoryIds": [
       "E3",
@@ -5521,7 +5521,7 @@
     ],
     "dataAvailability": [],
     "implementationStatus": "AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
+    "validationStatus": "LOCALLY_VALIDATED",
     "reportVersion": "1.0.0",
     "relatedInventoryIds": [
       "F2",
@@ -6921,7 +6921,7 @@
       "Facility operating expenses: CONFIG_REQUIRED"
     ],
     "implementationStatus": "PARTIALLY_AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
+    "validationStatus": "LOCALLY_VALIDATED",
     "reportVersion": "1.0.0",
     "relatedInventoryIds": [
       "H6",
@@ -7409,7 +7409,7 @@
       "General ledger (D&A, interest, taxes): NOT_CAPTURED"
     ],
     "implementationStatus": "REQUIRES_ADDITIONAL_DATA",
-    "validationStatus": "NOT_VALIDATED",
+    "validationStatus": "LOCALLY_VALIDATED",
     "reportVersion": "1.0.0",
     "relatedInventoryIds": [
       "H16",

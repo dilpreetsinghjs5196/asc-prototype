@@ -56,3 +56,13 @@ export function configIssue(name, impact) {
 }
 
 export const yesNo = (b) => (b ? 'Yes' : 'No');
+
+/** Column spec shorthand: 'key|Label|format' or 'key|Label|format|sum'. */
+export const cols = (...specs) => specs.map((s) => {
+  const [key, label, format = 'text', total] = s.split('|');
+  return { key, label, format, ...(total === 'sum' ? { total: 'sum' } : {}) };
+});
+
+export const centsOf = (x) => Math.round(Number(x) * 100);
+export const subMoney = (a, b) => (a === null || a === undefined || b === null || b === undefined ? null : (centsOf(a) - centsOf(b)) / 100);
+export const r2 = (x) => (x === null || x === undefined || !Number.isFinite(Number(x)) ? null : Math.round(Number(x) * 100) / 100);

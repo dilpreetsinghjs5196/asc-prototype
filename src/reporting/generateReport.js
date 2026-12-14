@@ -9,8 +9,16 @@ import * as F from './dataset/caseFields.js';
 import { buildContext } from './providers/context.js';
 import { dailyAdminBrief, monthlyCfo, monthlyCaseLog } from './providers/executiveAndCases.js';
 import { paidVsUnpaid, expectedVsActual } from './providers/revenueCycle.js';
+import { outstandingInsurance, outstandingPatient, arAging, deniedClaims, revenueLeakage, underpayments } from './providers/arAndClaims.js';
+import { surgeonProductivity, surgeonScorecard, payerScorecard, cptEconomics, implantProfitability, orUtilization, blockUtilization } from './providers/performance.js';
+import { managementPnl, budgetVsActual, breakEven, boardPackage, cashFlow13Week, proForma, valuation } from './providers/finance.js';
 
-export const PROVIDERS = { dailyAdminBrief, monthlyCfo, monthlyCaseLog, paidVsUnpaid, expectedVsActual };
+export const PROVIDERS = {
+  dailyAdminBrief, monthlyCfo, monthlyCaseLog, paidVsUnpaid, expectedVsActual,
+  outstandingInsurance, outstandingPatient, arAging, deniedClaims, revenueLeakage, underpayments,
+  surgeonProductivity, surgeonScorecard, payerScorecard, cptEconomics, implantProfitability, orUtilization, blockUtilization,
+  managementPnl, budgetVsActual, breakEven, boardPackage, cashFlow13Week, proForma, valuation,
+};
 
 export const hasProvider = (reportId) => Boolean(PROVIDERS[getReportById(reportId)?.datasetProvider]);
 

@@ -12,7 +12,7 @@ import { documentToPdf } from '../../src/reporting/export/pdfExporter.js';
 import { documentToHtml } from '../../src/reporting/export/printRenderer.js';
 import { formatValue } from '../../src/reporting/export/format.js';
 import { parseCsv, toCents, readXlsx, sumRange, pdfPages, colLetter } from './_helpers.mjs';
-import { FACILITY, AS_OF, CONFIG, reportCases } from './_fixtures.mjs';
+import { FACILITY, AS_OF, CONFIG, FORECAST_CONFIG, reportCases, syntheticBlocks } from './_fixtures.mjs';
 
 const CASES = reportCases();
 const MONTH = { type: 'MONTHLY', anchorDate: '2026-11-15' };
@@ -22,6 +22,26 @@ const RUNS = {
   'PR-03': { period: MONTH },
   'PR-04': { period: { type: 'QUARTERLY', anchorDate: '2026-09-15' } },
   'PR-05': { period: { type: 'YTD', anchorDate: AS_OF } },
+  'PR-06': { period: MONTH },
+  'PR-07': { period: MONTH },
+  'PR-08': { period: MONTH },
+  'PR-09': { period: { type: 'QUARTERLY', anchorDate: '2026-09-15' } },
+  'PR-10': { period: { type: 'QUARTERLY', anchorDate: '2026-09-15' } },
+  'PR-11': { period: { type: 'YTD', anchorDate: AS_OF } },
+  'PR-12': { period: MONTH },
+  'PR-13': { period: MONTH },
+  'PR-14': { period: { type: 'YTD', anchorDate: AS_OF } },
+  'PR-15': { period: MONTH },
+  'PR-16': { period: { type: 'QUARTERLY', anchorDate: '2026-09-15' } },
+  'PR-17': { period: MONTH, config: FORECAST_CONFIG },
+  'PR-18': { period: MONTH, config: { blockSchedule: syntheticBlocks(CASES, '2026-11-01', '2026-11-30') } },
+  'PR-19': { period: MONTH, config: CONFIG },
+  'PR-20': { period: { type: 'QUARTERLY', anchorDate: '2026-09-15' }, config: CONFIG },
+  'PR-21': { period: MONTH, config: CONFIG },
+  'PR-22': { period: MONTH, config: { ...CONFIG, ...FORECAST_CONFIG } },
+  'PR-23': { period: MONTH, config: FORECAST_CONFIG },
+  'PR-24': { period: { type: 'ANNUAL', anchorDate: AS_OF }, config: { ...CONFIG, ...FORECAST_CONFIG } },
+  'PR-25': { period: { type: 'ANNUAL', anchorDate: AS_OF }, config: { ...CONFIG, ...FORECAST_CONFIG } },
 };
 const gen = (id, extra = {}) => generateReport(id, { cases: CASES, facility: FACILITY, asOf: AS_OF, synthetic: true, generatedAt: '2026-12-14T12:00:00.000Z', ...RUNS[id], ...extra });
 
@@ -37,7 +57,7 @@ function engineSum(id, key) {
   return c;
 }
 
-test('implemented providers cover PR-01..PR-05', () => {
+test('implemented providers cover all 25 priority reports', () => {
   const implemented = getPriorityReports().filter((r) => PROVIDERS[r.datasetProvider]).map((r) => r.reportId);
   for (const id of Object.keys(RUNS)) assert.ok(implemented.includes(id), id);
 });
