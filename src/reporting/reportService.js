@@ -103,6 +103,8 @@ export async function exportReport({ doc, format, facilityId, requestPhi = false
       deps: { authorize: deps.authorizeExport, audit: deps.audit, phiExportsEnabled: includePhi, download: (name, csv) => { captured = { name, csv }; } },
     });
     if (!res.ok) return res;
+    // UTF-8 BOM so Excel on Windows decodes non-ASCII correctly; the hash covers the exact bytes saved.
+    captured.csv = `\uFEFF${captured.csv}`;
     const sha = await sha256Hex(captured.csv);
     const rec = await deps.recordRun({ ...runBase, format: 'CSV', phiIncluded: res.phiIncluded, succeeded: true, sha256: sha, fileName: captured.name,
       byteSize: new TextEncoder().encode(captured.csv).length, durationMs: Date.now() - started }).catch(() => null);

@@ -43,11 +43,12 @@ const recon = [['report_id', 'table', 'column', 'document_total', 'print_html', 
 for (const [id, period] of Object.entries(RUNS)) {
   const doc = generateReport(id, { cases: CASES, facility: FACILITY, asOf: AS_OF, period, config: FULL, synthetic: true, generatedAt: manifest.generatedAt });
   const base = `${id}_${doc.report.name.replace(/[^A-Za-z0-9]+/g, '_')}`;
-  const pdf = documentToPdf(doc, { orientation: 'landscape' });
+  const pdf = documentToPdf(doc);
   const pdfBytes = Buffer.from(pdf.bytes);
   const xlsx = await documentToXlsx(doc);
   const xBytes = Buffer.from(xlsx.buffer);
   const csv = documentToCsv(doc);
+  csv.csv = `\uFEFF${csv.csv}`; // same bytes the Report Center saves (BOM for Excel)
   fs.writeFileSync(path.join(SAMPLES, `${base}.pdf`), pdfBytes);
   fs.writeFileSync(path.join(SAMPLES, `${base}.xlsx`), xBytes);
   fs.writeFileSync(path.join(SAMPLES, `${base}.csv`), csv.csv);

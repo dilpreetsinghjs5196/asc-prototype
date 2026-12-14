@@ -7,7 +7,8 @@ const dec = new Intl.NumberFormat('en-US', { minimumFractionDigits: 1, maximumFr
 
 export function formatValue(value, format) {
   if (value === null || value === undefined || value === '') return format === 'text' ? '' : UNAVAILABLE_TEXT;
-  if (format === 'text' || format === 'date') return String(value);
+  if (format === 'date') return String(value);
+  if (format === 'text') return humanizeCode(value);
   const n = Number(value);
   if (!Number.isFinite(n)) return String(value);
   switch (format) {
@@ -18,6 +19,14 @@ export function formatValue(value, format) {
     case 'days': return `${dec.format(n)} days`;
     default: return Number.isInteger(n) ? int.format(n) : dec.format(n);
   }
+}
+
+/** Display-only: system codes such as PARTIALLY_PAID or DENIED read as "Partially paid", "Denied". */
+export function humanizeCode(value) {
+  const t = String(value);
+  if (!/^[A-Z][A-Z0-9]*(_[A-Z0-9]+)+$/.test(t) && !/^[A-Z]{4,}$/.test(t)) return t;
+  const words = t.toLowerCase().split('_');
+  return [words[0][0].toUpperCase() + words[0].slice(1), ...words.slice(1)].join(' ');
 }
 
 /** jsPDF's built-in fonts are WinAnsi: map the Unicode punctuation we use to safe equivalents. */

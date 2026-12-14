@@ -11,7 +11,8 @@
 //  * Chart objects: exceljs cannot write native charts. Chart datasets are written as data ranges
 //    and the PDF carries the rendered charts. Documented limitation.
 import ExcelJS from 'exceljs';
-import { tablesOf, chartsOf, filterSummary } from './format.js';
+import { tablesOf, chartsOf, filterSummary, humanizeCode } from './format.js';
+import { definitionsFor } from './definitions.js';
 import { SYNTHETIC_BANNER } from '../version.js';
 
 const NUMFMT = {
@@ -22,7 +23,7 @@ const NUMFMT = {
   days: '0.0',
   minutes: '#,##0',
 };
-const HEADER_FILL = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF182D4D' } };
+const HEADER_FILL = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F172A' } }; // ASCANALYST ink #0f172a
 const TOTAL_FILL = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE4E9F0' } };
 const SUB_FILL = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF2F2F2' } };
 const RED_FILL = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFEBEE' } };
@@ -48,7 +49,8 @@ function writeValue(cell, value, format) {
     return;
   }
   if (format === 'text' || format === 'date') {
-    cell.value = String(value); // string type: never interpreted as a formula
+    // String type: never interpreted as a formula. System codes are shown in words (CSV keeps raw codes).
+    cell.value = format === 'text' ? humanizeCode(value) : String(value);
     return;
   }
   cell.value = Number(value);
@@ -72,12 +74,16 @@ function addBanner(ws, doc, width) {
   return ws.rowCount;
 }
 
+const sheetWidth = (ws) => ws.columns.reduce((a, c) => a + (c.width || 9), 0);
+
 function pageSetup(ws, paper, orientation, headerRow) {
   ws.pageSetup = {
     paperSize: paper === 'a4' ? 9 : 1,
     orientation,
     fitToPage: true,
-    fitToWidth: 1,
+    // Landscape Letter holds ~150 character-widths legibly; wider sheets print across pages
+    // (header row repeats) instead of shrinking to an unreadable scale.
+    fitToWidth: Math.max(1, Math.ceil(sheetWidth(ws) / 150)),
     fitToHeight: 0,
     margins: { left: 0.4, right: 0.4, top: 0.6, bottom: 0.6, header: 0.3, footer: 0.3 },
     ...(headerRow ? { printTitlesRow: `${headerRow}:${headerRow}` } : {}),
@@ -145,8 +151,17 @@ function writeTable(ws, t, { includePhi }) {
   }
   cols.forEach((c, ci) => {
     const longest = Math.max(String(c.label).length, ...t.rows.slice(0, 500).map((r) => String(r[c.key] ?? '').length));
-    ws.getColumn(ci + 1).width = Math.min(48, Math.max(c.format === 'currency' ? 14 : 10, longest + 2));
+    ws.getColumn(ci + 1).width = Math.min(t.columns.length > 12 ? 26 : 48, Math.max(c.format === 'currency' ? 14 : 10, longest + 2));
+    // Wrap only data cells of capped text columns (not the banner rows above the table).
+    if (c.format === 'text' && longest + 2 > 26 && t.columns.length > 12) {
+      for (let r = firstData; r <= lastData; r += 1) ws.getRow(r).getCell(ci + 1).alignment = { wrapText: true, vertical: 'top' };
+    }
   });
+  if (cols.length > 12) {
+    for (let r = firstData; r <= lastData; r += 1) {
+      ws.getRow(r).eachCell((cell) => { cell.alignment = { ...(cell.alignment || {}), vertical: 'top' }; });
+    }
+  }
   if (t.note) ws.addRow([t.note]).getCell(1).font = { italic: true, size: 9, color: { argb: 'FF555555' } };
   return { headerRow: hr, firstData, lastData, totalRow, subtotalRows, columns: cols.map((c) => c.key) };
 }
@@ -247,6 +262,7 @@ export async function documentToXlsx(doc, { includePhi = false, paper = 'letter'
     ['Patient-identifying columns included', includePhi ? 'Yes (authorized)' : 'No (minimized)'],
     ['Methodology', doc.report.methodology || ''], ['Confidentiality', doc.confidentiality],
     ...doc.assumptions.map((a) => [`Assumption: ${a.name}`, `${a.display ?? a.value} (${a.source})`]),
+    ...definitionsFor(doc).map((d) => [`Definition: ${d.term}`, d.meaning]),
   ];
   kv.forEach(([k, v]) => { const r = info.addRow([k, typeof v === 'number' ? v : String(v ?? '')]); r.getCell(1).font = { bold: true }; r.getCell(2).alignment = { wrapText: true, vertical: 'top' }; });
   info.getColumn(1).width = 34; info.getColumn(2).width = 100;

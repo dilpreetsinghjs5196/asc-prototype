@@ -2,6 +2,8 @@
 // totals come from the document; table headers repeat on every printed page (thead).
 import { formatValue, tablesOf, filterSummary } from './format.js';
 import { SYNTHETIC_BANNER } from '../version.js';
+import { definitionsFor } from './definitions.js';
+import { layoutFor, BRAND } from './layouts.js';
 
 const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 const numClass = (c) => (c.format === 'text' || c.format === 'date' ? '' : 'num');
@@ -23,7 +25,8 @@ function tableHtml(t, includePhi) {
   return `<section class="tbl"><h2>${esc(t.title)}</h2>${t.note ? `<p class="note">${esc(t.note)}</p>` : ''}<table>${head}<tbody>${body.join('')}${empty}</tbody>${foot}</table></section>`;
 }
 
-export function documentToHtml(doc, { paper = 'letter', orientation = 'portrait', includePhi = false } = {}) {
+export function documentToHtml(doc, { paper = 'letter', orientation: requested = null, includePhi = false } = {}) {
+  const orientation = requested || layoutFor(doc).orientation;
   const banner = doc.synthetic ? `<div class="synthetic">${esc(SYNTHETIC_BANNER)}</div>` : '';
   const kpis = doc.kpis.map((k) => `<div class="kpi"><div class="kl">${esc(k.label)}</div><div class="kv">${esc(formatValue(k.value, k.format))}</div><div class="kb">${esc(k.basis)}${k.note ? ` · ${esc(k.note)}` : ''}</div></div>`).join('');
   const dqRows = doc.dataQuality.map((d) => `<li class="${esc(d.severity.toLowerCase())}">[${esc(d.severity)}] ${esc(d.message)}${d.count !== undefined ? ` (${esc(d.count)})` : ''}</li>`).join('');
@@ -42,13 +45,14 @@ th, td { border: 1px solid #ccc; padding: 3px 4px; vertical-align: top; overflow
 .subtotal td { background: #f6f6f6; font-weight: bold; } .total td { background: #e4e9f0; font-weight: bold; }
 .warning { color: #8a5a00; } .blocker { color: #b00020; } .note { font-size: 8pt; color: #555; } footer { margin-top: 16px; font-size: 7.5pt; color: #555; }
 </style></head><body>${banner}
-<header><h1>${esc(doc.report.name)}</h1><div class="meta">${esc(doc.facility.name)} · ${esc(doc.period.label)} (${esc(doc.period.start)} to ${esc(doc.period.end)}, ${esc(doc.facility.timezone)})<br>
+<header><div class="meta" style="color:#2563eb;font-weight:600">${BRAND.name} · ${esc(layoutFor(doc).label)}</div><h1>${esc(doc.report.name)}</h1><div class="meta">${esc(doc.facility.name)} · ${esc(doc.period.label)} (${esc(doc.period.start)} to ${esc(doc.period.end)}, ${esc(doc.facility.timezone)})<br>
 As of ${esc(doc.asOf)} · Generated ${esc(doc.generatedAt)} · Filters: ${esc(filterSummary(doc))}<br>
 Completeness: <strong>${esc(doc.completeness)}</strong> · Report ${esc(doc.report.reportId)} v${esc(doc.report.reportVersion)} · Calculation ${esc(doc.report.calculationVersion)}</div></header>
 ${doc.executiveSummary.length ? `<h2>Executive summary</h2><ul>${doc.executiveSummary.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}
 ${kpis ? `<h2>Key metrics</h2><div class="kpis">${kpis}</div>` : ''}
 ${tablesOf(doc).map((t) => tableHtml(t, includePhi)).join('')}
 ${dqRows ? `<h2>Data quality</h2><ul>${dqRows}</ul>` : ''}${missing ? `<h2>Missing data</h2><ul>${missing}</ul>` : ''}${assumptions ? `<h2>Assumptions</h2><ul>${assumptions}</ul>` : ''}
+${definitionsFor(doc).length ? `<h2>Financial definitions</h2>${definitionsFor(doc).map((d) => `<p class="note"><b>${esc(d.term)}:</b> ${esc(d.meaning)}</p>`).join('')}` : ''}
 <h2>Methodology</h2><p class="note">${esc(doc.report.methodology)}</p>
 <footer>${esc(doc.confidentiality)} · Case set ${esc(doc.provenance.sourceCaseCount)} records (hash ${esc(doc.provenance.sourceCaseSetHash)})</footer>${banner}
 </body></html>`;

@@ -5,12 +5,12 @@ import { kpi, table, chart, dq } from '../dataset/reportDocument.js';
 import { previousPeriod, inPeriod, addDays } from '../dataset/period.js';
 import * as F from '../dataset/caseFields.js';
 import { sumMetric, basisOf, groupBy, missingFor, PAYMENT_STATE_LABEL, val } from './context.js';
-import { money, opexForPeriod, trailingMonths, monthlySeries, configIssue, yesNo, sumBy } from './common.js';
+import { money, opexForPeriod, trailingMonths, monthlySeries, configIssue, yesNo, sumBy, usdText } from './common.js';
 
 const isCancelled = (r) => r.f.lifecycle.reason === 'CANCELLED';
 const isCompleted = (r) => /^(completed|billed|closed)$/i.test(F.caseStatus(r.s) || '');
 const isDenied = (r) => r.f.flags.denied;
-const fmt$ = (x) => (x === null || x === undefined ? 'unavailable' : `$${Number(x).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
+const fmt$ = usdText;
 
 export const LABELS = {
   grossCharges: 'Gross charges', expectedReimbursement: 'Expected reimbursement', insurancePayments: 'Insurance collections', patientPayments: 'Patient collections',

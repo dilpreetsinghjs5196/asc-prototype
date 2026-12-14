@@ -1,4 +1,4 @@
-"data_classification","surgeon","blocks","allocated_minutes","used_minutes","released_or_idle_minutes","utilization_pct"
+﻿"data_classification","surgeon","blocks","allocated_minutes","used_minutes","released_or_idle_minutes","utilization_pct"
 "SYNTHETIC DEMONSTRATION DATA — NOT FOR CLINICAL OR FINANCIAL DECISION-MAKING","SyntheticA1","12","2880","779","2101","27"
 "SYNTHETIC DEMONSTRATION DATA — NOT FOR CLINICAL OR FINANCIAL DECISION-MAKING","SyntheticA2","16","3840","1200","2640","31.3"
 "SYNTHETIC DEMONSTRATION DATA — NOT FOR CLINICAL OR FINANCIAL DECISION-MAKING","SyntheticA3","16","3840","987","2853","25.7"

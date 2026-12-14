@@ -1,4 +1,4 @@
-"data_classification","payer","cases","expected","collected","realization_pct","denial_rate_pct","avg_days_to_payment","outstanding"
+﻿"data_classification","payer","cases","expected","collected","realization_pct","denial_rate_pct","avg_days_to_payment","outstanding"
 "SYNTHETIC DEMONSTRATION DATA — NOT FOR CLINICAL OR FINANCIAL DECISION-MAKING","Synthetic Self-Pay","246","2414770.41","1086608.47","45","9.8","39.5","0"
 "SYNTHETIC DEMONSTRATION DATA — NOT FOR CLINICAL OR FINANCIAL DECISION-MAKING","Synthetic Commercial","222","1352237.02","776464.48","57.4","12.3","40.4","478761.45"
 "SYNTHETIC DEMONSTRATION DATA — NOT FOR CLINICAL OR FINANCIAL DECISION-MAKING","Synthetic Medicare","268","1035517.26","611540.27","59.1","9.8","41.7","353921.59"

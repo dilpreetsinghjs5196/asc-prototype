@@ -1,4 +1,4 @@
-"data_classification","state","cases","expected_reimbursement","net_collections","remaining_balance"
+﻿"data_classification","state","cases","expected_reimbursement","net_collections","remaining_balance"
 "SYNTHETIC DEMONSTRATION DATA — NOT FOR CLINICAL OR FINANCIAL DECISION-MAKING","Fully paid","102","582933.18","582933.18","0"
 "SYNTHETIC DEMONSTRATION DATA — NOT FOR CLINICAL OR FINANCIAL DECISION-MAKING","Partially paid","59","285429.49","127984.31","157445.18"
 "SYNTHETIC DEMONSTRATION DATA — NOT FOR CLINICAL OR FINANCIAL DECISION-MAKING","Unpaid","44","333132.52","0","333132.52"

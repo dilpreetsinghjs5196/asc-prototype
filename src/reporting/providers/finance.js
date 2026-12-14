@@ -323,7 +323,7 @@ export function valuation(ctx) {
         'enterprise_value|Enterprise value|currency', 'equity_value|Equity value|currency', 'implied_ev_ebitda|Implied EV / EBITDA|number'), dcf,
       { note: 'End-of-year discounting. Equity value = enterprise value − debt + cash. 10% and 15% are comparison scenarios, not a cost-of-capital opinion.' }),
       table('sensitivity', `Enterprise value sensitivity (${v.terminal?.method === 'EXIT_MULTIPLE' ? 'exit multiple' : 'terminal growth %'})`,
-        cols('ratePct|Discount rate %|percent', ...steps.map((s) => `s_${s}|${s}|currency`)), grid),
+        cols('ratePct|Discount rate %|percent', ...steps.map((s) => `s_${s}|${v.terminal?.method === 'EXIT_MULTIPLE' ? `${s}x EBITDA` : `g = ${s}%`}|currency`)), grid),
       table('snapshots', 'EV / EBITDA multiple snapshots', cols('method|Method', 'enterprise_value|Enterprise value|currency', 'equity_value|Equity value|currency', 'source|Source'), snapshots),
     ],
     assumptions: [

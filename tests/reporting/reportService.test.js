@@ -58,6 +58,8 @@ test('PHI requires request + server permission + deployment flag', async () => {
     const h = harness(o);
     const r = await exportReport({ doc: doc(), format: 'CSV', facilityId: FACILITY.id, requestPhi: true, deps: h.deps });
     assert.equal(r.ok, true);
+    assert.equal(h.log.downloads[0].bytes.charCodeAt(0), 0xfeff, 'CSV starts with a UTF-8 BOM for Excel');
+    assert.equal(r.sha256, createHash('sha256').update(h.log.downloads[0].bytes).digest('hex'), 'hash covers the bytes saved');
     const header = parseCsv(h.log.downloads[0].bytes)[0];
     assert.equal(header.includes('case_id'), expected, JSON.stringify(o));
     assert.ok(h.log.calls.some(([k]) => k === '178'), 'CSV also authorized by migration 178');

@@ -192,7 +192,7 @@ export default function ReportCenterView({ activeFacility, surgeries = [], userR
     const d = doc || generate();
     if (!d) return;
     setBusy(true);
-    const r = await exportReport({ doc: d, format, facilityId: activeFacility?.id, requestPhi, options: { paper, variant, orientation: variant === 'detailed' ? 'landscape' : 'portrait' } });
+    const r = await exportReport({ doc: d, format, facilityId: activeFacility?.id, requestPhi, options: { paper, variant } }); // orientation comes from the report's shared layout
     setBusy(false);
     if (!r.ok) { setMessage(describeReportDenial(r.reason)); return; }
     if (format === 'PRINT') {

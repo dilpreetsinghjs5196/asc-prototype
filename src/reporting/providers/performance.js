@@ -4,7 +4,7 @@ import { allocateCaseToSurgeons } from '../../utils/financialMetricEngine.js';
 import { kpi, table, chart, dq } from '../dataset/reportDocument.js';
 import { daysBetween } from '../dataset/period.js';
 import * as F from '../dataset/caseFields.js';
-import { sumMetric, groupBy, pct, val, missingFor } from './context.js';
+import { sumMetric, groupBy, pct, val, missingFor, basisOf } from './context.js';
 import { cols, centsOf, sumBy, r2 } from './common.js';
 
 const performed = (ctx) => ctx.inScope.filter((r) => r.f.lifecycle.include);
@@ -76,7 +76,7 @@ export function surgeonScorecard(ctx) {
   { note: 'Multi-surgeon case amounts are allocated cent-exactly; surgeon rows sum to the facility total.' });
   t.detail = true;
   return {
-    kpis: SC_KEYS.filter((k) => k !== 'directClinicalCost').map((k) => kpi(k, { recognizedRevenue: 'Recognized revenue', netCollections: 'Net collections', contributionMargin: 'Contribution margin' }[k], sumMetric(P, k).value, 'currency', 'ACTUAL')),
+    kpis: SC_KEYS.filter((k) => k !== 'directClinicalCost').map((k) => kpi(k, { recognizedRevenue: 'Recognized revenue', netCollections: 'Net collections', contributionMargin: 'Contribution margin' }[k], sumMetric(P, k).value, 'currency', basisOf(P, k))),
     sections: [chart('bySurgeonChart', 'Contribution margin by surgeon', 'bar', rows.map((x) => x.surgeon), [{ name: 'Contribution margin', values: rows.map((x) => x.contributionMargin) }]), t],
     executiveSummary: [`${rows.length} surgeons; allocated totals reconcile to the facility totals for ${ctx.period.label}.`],
     missingData: missingFor(P, ['directClinicalCost']),

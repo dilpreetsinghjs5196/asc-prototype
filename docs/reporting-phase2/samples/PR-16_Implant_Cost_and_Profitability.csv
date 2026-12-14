@@ -1,4 +1,4 @@
-"data_classification","surgeon","implant_cases","implant_cost","avg_implant_cost","recognized_revenue","implant_pct_of_revenue","contribution_margin"
+﻿"data_classification","surgeon","implant_cases","implant_cost","avg_implant_cost","recognized_revenue","implant_pct_of_revenue","contribution_margin"
 "SYNTHETIC DEMONSTRATION DATA — NOT FOR CLINICAL OR FINANCIAL DECISION-MAKING","SyntheticA1","11","31454.74","2859.52","56139.25","56","15760.36"
 "SYNTHETIC DEMONSTRATION DATA — NOT FOR CLINICAL OR FINANCIAL DECISION-MAKING","SyntheticA2","14","41727.38","2980.53","51163.85","81.6","-2024.56"
 "SYNTHETIC DEMONSTRATION DATA — NOT FOR CLINICAL OR FINANCIAL DECISION-MAKING","SyntheticA3","18","43181.86","2398.99","111084.12","38.9","43692.93"

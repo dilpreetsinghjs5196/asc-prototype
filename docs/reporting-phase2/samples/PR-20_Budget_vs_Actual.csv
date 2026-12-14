@@ -1,4 +1,4 @@
-"data_classification","month","line","budget","actual","variance","variance_pct","assessment"
+﻿"data_classification","month","line","budget","actual","variance","variance_pct","assessment"
 "SYNTHETIC DEMONSTRATION DATA — NOT FOR CLINICAL OR FINANCIAL DECISION-MAKING","2026-07","Recognized revenue","1200000","411918.87","-788081.13","-65.7","Unfavorable"
 "SYNTHETIC DEMONSTRATION DATA — NOT FOR CLINICAL OR FINANCIAL DECISION-MAKING","2026-07","Direct clinical cost","300000","214963.94","-85036.06","-28.3","Favorable"
 "SYNTHETIC DEMONSTRATION DATA — NOT FOR CLINICAL OR FINANCIAL DECISION-MAKING","2026-07","Operating expenses","400000","410000","10000","2.5","Unfavorable"

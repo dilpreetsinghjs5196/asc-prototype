@@ -1,4 +1,4 @@
-"data_classification","year","basis","revenue","directCost","contribution","opex","ebitda","taxes","capex","deltaWc","fcf"
+﻿"data_classification","year","basis","revenue","directCost","contribution","opex","ebitda","taxes","capex","deltaWc","fcf"
 "SYNTHETIC DEMONSTRATION DATA — NOT FOR CLINICAL OR FINANCIAL DECISION-MAKING","2026 (base, actual)","ACTUAL","5625294.2","2118202.82","3507091.38","4920000","-1412908.62","","","",""
 "SYNTHETIC DEMONSTRATION DATA — NOT FOR CLINICAL OR FINANCIAL DECISION-MAKING","2027","PROJECTED","5962811.85","2245294.99","3717516.86","5067600","-1350083.14","0","250000","40502.12","-1640585.26"
 "SYNTHETIC DEMONSTRATION DATA — NOT FOR CLINICAL OR FINANCIAL DECISION-MAKING","2028","PROJECTED","6260952.44","2357559.74","3903392.71","5219628","-1316235.29","0","150000","35776.87","-1502012.17"

@@ -5,7 +5,7 @@ import { kpi, table, chart, dq } from '../dataset/reportDocument.js';
 import { addDays } from '../dataset/period.js';
 import * as F from '../dataset/caseFields.js';
 import { sumMetric, groupBy, missingFor, pct, val, basisOf } from './context.js';
-import { cols, centsOf, subMoney, r2 } from './common.js';
+import { cols, centsOf, subMoney, r2, usdText } from './common.js';
 
 /** Open AR population: performed cases with a date of service on or before the as-of date. */
 const arPopulation = (ctx) => ctx.all.filter((r) => r.f.lifecycle.include && r.dos && r.dos <= ctx.asOf);
@@ -72,7 +72,7 @@ export function outstandingPatient(ctx) {
       kpi('patientPrepayments', 'Patient prepayments received (open-balance cases)', sumMetric(o.rows, 'patientPrepayments').value, 'currency', 'ACTUAL', 'Already included in patient payments; not double counted'),
     ],
     sections: o.sections,
-    executiveSummary: [`${o.rows.length} cases carry a patient balance totalling $${o.total.toFixed(2)} as of ${ctx.asOf}.`],
+    executiveSummary: [`${o.rows.length} cases carry a patient balance totalling ${usdText(o.total)} as of ${ctx.asOf}.`],
     missingData: [],
   };
 }
@@ -109,7 +109,7 @@ export function arAging(ctx) {
       table('buckets', 'AR aging buckets', cols('bucket|Bucket', 'cases|Cases|integer|sum', 'insurance|Insurance|currency|sum', 'patient|Patient|currency|sum', 'total|Total|currency|sum'), b),
       Object.assign(table('byPayer', 'AR by payer', cols('payer|Payer', 'cases|Cases|integer|sum', 'insurance|Insurance|currency|sum', 'patient|Patient|currency|sum', 'total|Total|currency|sum'), byPayer), { sheet: 'Payer Breakdown', detail: true }),
     ],
-    executiveSummary: [`Total AR $${total.toFixed(2)}; DSO ${dso ?? 'unavailable'} days; ${pct(over90, total) ?? 0}% older than 90 days.`],
+    executiveSummary: [`Total AR ${usdText(total)}; DSO ${dso ?? 'unavailable'} days; ${pct(over90, total) ?? 0}% older than 90 days.`],
     missingData: [],
   };
 }
@@ -170,7 +170,7 @@ export function revenueLeakage(ctx) {
       chart('byClassChart', 'Leakage by class', 'bar', byClass.map((x) => x.leakage_class), [{ name: 'Amount', values: byClass.map((x) => x.amount) }]),
       table('byClass', 'Leakage by class (each case counted once)', cols('leakage_class|Class', 'cases|Cases|integer|sum', 'amount|Amount|currency|sum'), byClass),
     ],
-    executiveSummary: [`${assigned.size} of ${P.length} performed cases show leakage; $${total.toFixed(2)} is quantifiable.`],
+    executiveSummary: [`${assigned.size} of ${P.length} performed cases show leakage; ${usdText(total)} is quantifiable.`],
     missingData: [],
   };
 }
@@ -195,7 +195,7 @@ export function underpayments(ctx) {
       chart('byPayerChart', 'Underpayment by payer', 'bar', byPayer.map((x) => x.payer), [{ name: 'Underpayment', values: byPayer.map((x) => x.underpayment) }]),
       Object.assign(table('byPayer', 'Underpayments by payer', cols('payer|Payer', 'claims|Claims|integer|sum', 'expected|Expected|currency|sum', 'collected|Collected|currency|sum', 'underpayment|Underpayment|currency|sum'), byPayer), { sheet: 'Payer Breakdown' }),
     ],
-    executiveSummary: [`${under.length} of ${P.length} paid claims were collected more than $1.00 below expected reimbursement ($${amount.toFixed(2)}).`],
+    executiveSummary: [`${under.length} of ${P.length} paid claims were collected more than $1.00 below expected reimbursement (${usdText(amount)}).`],
     missingData: [{ metric: 'Payer allowed amount', reason: 'Not captured (835). Underpayment is measured against the contract estimate.' }, ...missingFor(P, ['netCollections'])],
     dataQuality: P.length ? [] : [dq('INFO', 'NO_PAID_CLAIMS', 'No paid claims with expected reimbursement in the period')],
     completeness: 'PARTIAL',

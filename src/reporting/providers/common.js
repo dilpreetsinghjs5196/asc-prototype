@@ -2,6 +2,10 @@
 import { dq } from '../dataset/reportDocument.js';
 import { addDays, monthKey } from '../dataset/period.js';
 import { sumMetric, val } from './context.js';
+import { formatValue } from '../export/format.js';
+
+/** Money in narrative text: same format as tables ($1,234.56, -$1,234.56); null reads 'unavailable'. */
+export const usdText = (x) => (x === null || x === undefined ? 'unavailable' : formatValue(x, 'currency'));
 
 export const money = (m) => val(m);
 const cents = (x) => Math.round(Number(x) * 100);

@@ -1,4 +1,4 @@
-"data_classification","payer","cases","expected","collected","variance","realization_pct"
+﻿"data_classification","payer","cases","expected","collected","variance","realization_pct"
 "SYNTHETIC DEMONSTRATION DATA — NOT FOR CLINICAL OR FINANCIAL DECISION-MAKING","Synthetic Commercial","172","1085570.44","692088.08","-393482.36","63.8"
 "SYNTHETIC DEMONSTRATION DATA — NOT FOR CLINICAL OR FINANCIAL DECISION-MAKING","Synthetic Medicaid","177","590749.22","384572","-206177.22","65.1"
 "SYNTHETIC DEMONSTRATION DATA — NOT FOR CLINICAL OR FINANCIAL DECISION-MAKING","Synthetic Medicare","183","733405.88","505981.51","-227424.37","69"
