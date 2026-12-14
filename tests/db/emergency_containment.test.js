@@ -10,6 +10,12 @@ const FAC = 'eeeeeeee-0000-0000-0000-0000000000a1';
 let db;
 let authBefore;
 
+// Query 1 of the read-only verification script (supabase/emergency/verify_anon_exposure.sql).
+const exposureQuery = () => {
+  const sql = fs.readFileSync(path.join(REPO_ROOT, 'supabase', 'emergency', 'verify_anon_exposure.sql'), 'utf8');
+  return sql.slice(sql.indexOf('SELECT c.relname AS table_name'), sql.indexOf('-- 2.')).trim().replace(/;\s*$/, '');
+};
+
 const grantSnapshot = async (role) => (await db.query(`
   SELECT c.relname, has_table_privilege($1, c.oid, 'SELECT') s, has_table_privilege($1, c.oid, 'INSERT') i,
          has_table_privilege($1, c.oid, 'UPDATE') u, has_table_privilege($1, c.oid, 'DELETE') d
@@ -30,6 +36,8 @@ before(async () => {
 test('pre-containment baseline reproduces the exposure (anon reads facility data)', async () => {
   const b = await asUser(db, { role: 'anon' }, (tx) => tx.query('SELECT count(*)::int n FROM public.sis_sync_batches'));
   assert.ok(b.ok && b.value.rows[0].n > 0, 'expected the pre-176 fail-open exposure to be reproducible');
+  const exposed = (await db.query(exposureQuery())).rows.map((r) => r.table_name);
+  assert.ok(exposed.includes('sis_sync_batches'), 'read-only verification query detects the exposure');
   authBefore = await grantSnapshot('authenticated');
 });
 
@@ -43,7 +51,7 @@ test('after containment: anon has no table, view or function privilege in public
   assert.deepEqual(fns, []);
   const b = await asUser(db, { role: 'anon' }, (tx) => tx.query('SELECT count(*)::int n FROM public.sis_sync_batches'));
   assert.equal(b.ok, false);
-  assert.match(b.error, /permission denied/);
+  assert.match(b.error, /permission denied/);  assert.deepEqual((await db.query(exposureQuery())).rows, []); // verification query clean after containment
 });
 
 test('containment does not change authenticated table privileges', async () => {
