@@ -51,7 +51,9 @@ test('after containment: anon has no table, view or function privilege in public
   assert.deepEqual(fns, []);
   const b = await asUser(db, { role: 'anon' }, (tx) => tx.query('SELECT count(*)::int n FROM public.sis_sync_batches'));
   assert.equal(b.ok, false);
-  assert.match(b.error, /permission denied/);  assert.deepEqual((await db.query(exposureQuery())).rows, []); // verification query clean after containment
+  assert.match(b.error, /permission denied/);
+  // Read-only verification query must be clean after containment.
+  assert.deepEqual((await db.query(exposureQuery())).rows, []);
 });
 
 test('containment does not change authenticated table privileges', async () => {
