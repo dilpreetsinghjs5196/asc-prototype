@@ -8,16 +8,24 @@ import { getReportById } from './registry/reportRegistry.js';
 import * as F from './dataset/caseFields.js';
 import { buildContext } from './providers/context.js';
 import { dailyAdminBrief, monthlyCfo, monthlyCaseLog } from './providers/executiveAndCases.js';
-import { paidVsUnpaid, expectedVsActual } from './providers/revenueCycle.js';
-import { outstandingInsurance, outstandingPatient, arAging, deniedClaims, revenueLeakage, underpayments } from './providers/arAndClaims.js';
-import { surgeonProductivity, surgeonScorecard, payerScorecard, cptEconomics, implantProfitability, orUtilization, blockUtilization } from './providers/performance.js';
-import { managementPnl, budgetVsActual, breakEven, boardPackage, cashFlow13Week, proForma, valuation } from './providers/finance.js';
+import { paidVsUnpaid, expectedVsActual, reimbursementVariance } from './providers/revenueCycle.js';
+import { outstandingInsurance, outstandingPatient, arAging, deniedClaims, revenueLeakage, underpayments, appealsTracking } from './providers/arAndClaims.js';
+import {
+  surgeonProductivity, surgeonScorecard, payerScorecard, cptEconomics, implantProfitability, orUtilization, blockUtilization,
+  blockUtilizationBySpecialty, monthlySurgeonProduction, payerTurnaround, payerProfitability, implantCostPerCase, implantProfitMargin,
+} from './providers/performance.js';
+import {
+  managementPnl, budgetVsActual, breakEven, boardPackage, cashFlow13Week, proForma, valuation,
+  facilityFinancialHealth, financialRisk, cashRunway,
+} from './providers/finance.js';
 
 export const PROVIDERS = {
-  dailyAdminBrief, monthlyCfo, monthlyCaseLog, paidVsUnpaid, expectedVsActual,
-  outstandingInsurance, outstandingPatient, arAging, deniedClaims, revenueLeakage, underpayments,
+  dailyAdminBrief, monthlyCfo, monthlyCaseLog, paidVsUnpaid, expectedVsActual, reimbursementVariance,
+  outstandingInsurance, outstandingPatient, arAging, deniedClaims, revenueLeakage, underpayments, appealsTracking,
   surgeonProductivity, surgeonScorecard, payerScorecard, cptEconomics, implantProfitability, orUtilization, blockUtilization,
+  blockUtilizationBySpecialty, monthlySurgeonProduction, payerTurnaround, payerProfitability, implantCostPerCase, implantProfitMargin,
   managementPnl, budgetVsActual, breakEven, boardPackage, cashFlow13Week, proForma, valuation,
+  facilityFinancialHealth, financialRisk, cashRunway,
 };
 
 export const hasProvider = (reportId) => Boolean(PROVIDERS[getReportById(reportId)?.datasetProvider]);

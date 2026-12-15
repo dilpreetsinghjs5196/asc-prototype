@@ -201,3 +201,60 @@ export function underpayments(ctx) {
     completeness: 'PARTIAL',
   };
 }
+
+// ---------------------------------------------------------------------------- PR-26 (B22)
+const APPEAL_STAGES = ['APPEALED', 'RESUBMITTED', 'DENIED', 'REJECTED'];
+export function appealsTracking(ctx) {
+  const P = ctx.inScope.filter((r) => r.f.lifecycle.include);
+  const stageOf = (r) => APPEAL_STAGES.find((c) => (F.claimStatus(r.s) || '').includes(c)) || null;
+  const tracked = P.filter(stageOf);
+  const atRisk = (rows) => rows.reduce((a, r) => a + centsOf(Math.max(0, subMoney(val(r.f.expectedReimbursement), val(r.f.netCollections)) ?? 0)), 0) / 100;
+  const byStage = APPEAL_STAGES.map((stage) => {
+    const rr = tracked.filter((r) => stageOf(r) === stage);
+    return {
+      stage,
+      claims: rr.length,
+      expected: sumMetric(rr, 'expectedReimbursement').value ?? 0,
+      collected: sumMetric(rr, 'netCollections').value ?? 0,
+      at_risk: atRisk(rr),
+    };
+  });
+  const byPayer = groupBy(tracked, (r) => F.payerName(r.s)).map(([payer, rr]) => {
+    const app = rr.filter((r) => stageOf(r) === 'APPEALED');
+    const res = rr.filter((r) => stageOf(r) === 'RESUBMITTED');
+    const rec = sumMetric([...app, ...res], 'netCollections').value ?? 0;
+    return {
+      payer,
+      total_flagged: rr.length,
+      appealed: app.length,
+      resubmitted: res.length,
+      awaiting_action: rr.length - app.length - res.length,
+      recovered: rec,
+      at_risk: atRisk(rr),
+    };
+  }).sort((a, b) => b.at_risk - a.at_risk);
+  const count = (s) => byStage.find((x) => x.stage === s).claims;
+  const recovered = (sumMetric(tracked.filter((r) => ['APPEALED', 'RESUBMITTED'].includes(stageOf(r))), 'netCollections').value ?? 0);
+  return {
+    kpis: [
+      kpi('appealedClaims', 'Appealed claims', count('APPEALED'), 'integer', 'ACTUAL'),
+      kpi('resubmittedClaims', 'Resubmitted claims', count('RESUBMITTED'), 'integer', 'ACTUAL'),
+      kpi('awaitingAppeal', 'Denied / rejected awaiting action', count('DENIED') + count('REJECTED'), 'integer', 'ACTUAL'),
+      kpi('recoveredAmount', 'Collected on appealed / resubmitted', recovered, 'currency', 'ACTUAL'),
+      kpi('amountAtRisk', 'Remaining amount at risk', atRisk(tracked), 'currency', 'EXPECTED'),
+    ],
+    sections: [
+      chart('byStageChart', 'Appeals and resubmission pipeline', 'bar', byStage.map((x) => x.stage), [
+        { name: 'Collected', values: byStage.map((x) => x.collected) },
+        { name: 'At risk', values: byStage.map((x) => x.at_risk) },
+      ]),
+      table('byStage', 'Claims by appeal / resubmission stage', cols('stage|Stage', 'claims|Claims|integer|sum', 'expected|Expected|currency|sum', 'collected|Collected|currency|sum', 'at_risk|At risk|currency|sum'), byStage),
+      Object.assign(table('byPayer', 'Appeals & resubmissions by payer', cols('payer|Payer', 'total_flagged|Flagged|integer|sum', 'appealed|Appealed|integer|sum', 'resubmitted|Resubmitted|integer|sum', 'awaiting_action|Awaiting action|integer|sum', 'recovered|Collected|currency|sum', 'at_risk|At risk|currency|sum'), byPayer), { sheet: 'Payer Breakdown', detail: true }),
+    ],
+    executiveSummary: [`${count('APPEALED') + count('RESUBMITTED')} claims in appeal/resubmission and ${count('DENIED') + count('REJECTED')} denied/rejected awaiting action in ${ctx.period.label}; ${usdText(atRisk(tracked))} at risk.`],
+    missingData: [
+      { metric: 'Appeal level (L1/L2/L3) & CARC/RARC codes', reason: 'Dedicated appeal exhibits and 835 reason codes are not yet persisted in Supabase; tracking reflects claim_status on surgeries.' },
+    ],
+    completeness: 'PARTIAL',
+  };
+}

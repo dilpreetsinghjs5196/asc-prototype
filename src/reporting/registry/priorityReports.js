@@ -39,7 +39,7 @@ const ASSUMPTIONS = R('Management forecast assumptions', 'forecast assumption se
 // Reports whose provider and PDF/XLSX/CSV/print outputs have passed the local reconciliation suite
 // (tests/reporting/*.test.js). Add an ID only after its reconciliation tests pass; staging and
 // production validation are recorded separately and never set from code.
-export const LOCALLY_VALIDATED_REPORTS = new Set(Array.from({ length: 25 }, (_, i) => `PR-${String(i + 1).padStart(2, '0')}`));
+export const LOCALLY_VALIDATED_REPORTS = new Set(Array.from({ length: 36 }, (_, i) => `PR-${String(i + 1).padStart(2, '0')}`));
 
 const base = (o) => ({
   periods: FIN_PERIODS,
@@ -92,7 +92,7 @@ export const PRIORITY_REPORTS = [
     dataRequirements: [CASE, EXPECTED, PAYMENTS, BALANCES],
   }),
   base({
-    id: 'PR-05', inventoryId: 'A17', relatedInventoryIds: ['A12', 'A16', 'F13'], name: 'Expected vs. Actual Reimbursement', category: 'financial_performance', provider: 'expectedVsActual',
+    id: 'PR-05', inventoryId: 'A17', relatedInventoryIds: ['A12', 'A16'], name: 'Expected vs. Actual Reimbursement', category: 'financial_performance', provider: 'expectedVsActual',
     description: 'Expected reimbursement against cash collected, by payer and month, for cases old enough to be adjudicated.',
     filters: ['facility', 'payer', 'surgeon'],
     methodology: 'Variance = net collections − expected reimbursement, only on cases with both values and at least 45 days old (mature). Realization % = net collections / expected. Younger cases are counted separately as not yet mature.',
@@ -121,7 +121,7 @@ export const PRIORITY_REPORTS = [
     dataRequirements: [BALANCES, CASE],
   }),
   base({
-    id: 'PR-09', inventoryId: 'B6', relatedInventoryIds: ['B7', 'B9', 'B22'], name: 'Denied and Rejected Claims', category: 'revenue_cycle', provider: 'deniedClaims',
+    id: 'PR-09', inventoryId: 'B6', relatedInventoryIds: ['B7', 'B9'], name: 'Denied and Rejected Claims', category: 'revenue_cycle', provider: 'deniedClaims',
     description: 'Denied, rejected, appealed and resubmitted claims with amounts at risk.', filters: ['facility', 'payer', 'surgeon', 'claimStatus'],
     methodology: 'Claim status classes: DENIED (payer adjudicated, no payment), REJECTED (front-end edit failure), APPEALED, RESUBMITTED. Payment status is reported separately. Reason-code analysis is UNAVAILABLE until 835 CARC/RARC codes are captured.',
     summaryMetrics: ['denied', 'rejected', 'appealed', 'resubmitted', 'amountAtRisk'], tables: ['byStatus', 'byPayer'], charts: ['byPayer'],
@@ -143,7 +143,7 @@ export const PRIORITY_REPORTS = [
     dataRequirements: [EXPECTED, PAYMENTS, CLAIM, PAYER],
   }),
   base({
-    id: 'PR-12', inventoryId: 'E2', relatedInventoryIds: ['E3', 'C10', 'E11'], name: 'Surgeon Productivity', category: 'surgeon_performance', provider: 'surgeonProductivity',
+    id: 'PR-12', inventoryId: 'E2', relatedInventoryIds: ['C10', 'E11'], name: 'Surgeon Productivity', category: 'surgeon_performance', provider: 'surgeonProductivity',
     description: 'Cases, OR minutes and average case duration per surgeon.', filters: ['facility', 'surgeon', 'specialty'], periods: ALL_PERIODS,
     methodology: 'Multi-surgeon cases give each participant a case credit equal to their attribution share (credits sum to 1 per case). Minutes use actual duration when recorded, otherwise scheduled duration (counted separately as scheduled-basis minutes).',
     summaryMetrics: ['surgeons', 'caseCredits', 'orMinutes'], tables: ['bySurgeon'], charts: ['bySurgeon'],
@@ -157,7 +157,7 @@ export const PRIORITY_REPORTS = [
     dataRequirements: [SURGEON, EXPECTED, PAYMENTS, COSTS],
   }),
   base({
-    id: 'PR-14', inventoryId: 'F1', relatedInventoryIds: ['F2', 'F4', 'F7', 'F9', 'F12'], name: 'Payer Performance Scorecard', category: 'insurance_payers', provider: 'payerScorecard',
+    id: 'PR-14', inventoryId: 'F1', relatedInventoryIds: ['F2', 'F4', 'F7'], name: 'Payer Performance Scorecard', category: 'insurance_payers', provider: 'payerScorecard',
     description: 'Volume, expected reimbursement, collections, realization, denial rate and days to payment per payer.', filters: ['facility', 'payer'],
     methodology: 'Days to payment = remittance_date − date of service, averaged over claims with a remittance date. Denial rate = denied or rejected claims / claims with a claim status.',
     summaryMetrics: ['payers', 'netCollections', 'realizationPct', 'denialRatePct'], tables: ['byPayer'], charts: ['byPayer'],
@@ -171,7 +171,7 @@ export const PRIORITY_REPORTS = [
     dataRequirements: [CPT, EXPECTED, COSTS],
   }),
   base({
-    id: 'PR-16', inventoryId: 'A27', relatedInventoryIds: ['G2', 'G8', 'G3'], name: 'Implant Cost and Profitability', category: 'inventory_implants', provider: 'implantProfitability',
+    id: 'PR-16', inventoryId: 'A27', relatedInventoryIds: ['G3'], name: 'Implant Cost and Profitability', category: 'inventory_implants', provider: 'implantProfitability',
     description: 'Implant cost share and margin for implant cases, by surgeon.', filters: ['facility', 'surgeon', 'specialty'],
     methodology: 'Implant cases: implants_cost > 0. Implant carve-out reimbursement is NOT captured; margin uses whole-case recognized revenue.',
     summaryMetrics: ['implantCases', 'implantCost', 'implantCostPctOfRevenue', 'contributionMargin'], tables: ['bySurgeon'], charts: ['bySurgeon'],
@@ -186,7 +186,7 @@ export const PRIORITY_REPORTS = [
     dataRequirements: [ROOM, TIMES, R('Room operating hours', 'facility room-hour configuration', 'CONFIG_REQUIRED')],
   }),
   base({
-    id: 'PR-18', inventoryId: 'D4', relatedInventoryIds: ['D5', 'E9'], name: 'OR Block Utilization', category: 'operating_rooms', provider: 'blockUtilization', periods: ALL_PERIODS,
+    id: 'PR-18', inventoryId: 'D4', relatedInventoryIds: ['E9'], name: 'OR Block Utilization', category: 'operating_rooms', provider: 'blockUtilization', periods: ALL_PERIODS,
     description: 'Block minutes allocated vs. used per surgeon.', filters: ['facility', 'surgeon', 'operatingRoom'],
     methodology: 'Used minutes = case minutes of the block owner in the block room on the block date, capped at the block length. Without a block schedule the report is REQUIRES_ADDITIONAL_DATA.',
     summaryMetrics: ['blocks', 'allocatedMinutes', 'usedMinutes', 'utilizationPct'], tables: ['bySurgeon'], charts: ['bySurgeon'],
@@ -215,7 +215,7 @@ export const PRIORITY_REPORTS = [
     dataRequirements: [EXPECTED, COSTS, OPEX], implementationStatus: 'REQUIRES_ADDITIONAL_DATA',
   }),
   base({
-    id: 'PR-22', inventoryId: 'H4', relatedInventoryIds: ['H6', 'H8', 'H9'], name: 'Board of Directors Package', category: 'executive_board', provider: 'boardPackage',
+    id: 'PR-22', inventoryId: 'H4', relatedInventoryIds: ['H9'], name: 'Board of Directors Package', category: 'executive_board', provider: 'boardPackage',
     description: 'Concise board summary assembled from PR-02, PR-08, PR-14, PR-17 and PR-19 for the same period and calculation version.',
     filters: ['facility', 'comparisonPeriod'],
     methodology: 'Composite: every figure is taken from the component report documents generated in the same run; nothing is recalculated.',
@@ -223,7 +223,7 @@ export const PRIORITY_REPORTS = [
     dataRequirements: [CHARGES, EXPECTED, PAYMENTS, COSTS, OPEX], implementationStatus: 'PARTIALLY_AVAILABLE',
   }),
   base({
-    id: 'PR-23', inventoryId: 'A23', relatedInventoryIds: ['H19'], name: '13-Week Cash Flow Forecast', category: 'forecasting', provider: 'cashFlow13Week',
+    id: 'PR-23', inventoryId: 'A23', relatedInventoryIds: [], name: '13-Week Cash Flow Forecast', category: 'forecasting', provider: 'cashFlow13Week',
     description: 'Weekly projected receipts from open AR and scheduled cases against configured cash outflows.',
     filters: ['facility', 'scenario'],
     methodology: 'Receipts: open insurance and patient AR collected on configured collection curves; scheduled cases collected after the configured lag. Outflows and opening cash from configuration. All values PROJECTED. Without opening cash the ending balance is UNAVAILABLE; without collection assumptions the report does not project.',
@@ -245,5 +245,93 @@ export const PRIORITY_REPORTS = [
     methodology: 'Enterprise value = PV of projected unlevered free cash flow + PV of terminal value (Gordon growth or exit multiple). Equity value = EV − debt + cash. Discount rates 10% and 15% are initial comparison scenarios. UNAVAILABLE when the pro forma, terminal, debt or cash inputs are missing.',
     summaryMetrics: ['enterpriseValue', 'equityValue'], tables: ['dcf', 'sensitivity', 'snapshots'], charts: ['sensitivity'],
     dataRequirements: [ASSUMPTIONS, DEBT, CASH_BAL, ACCOUNTING], implementationStatus: 'REQUIRES_ADDITIONAL_DATA',
+  }),
+  base({
+    id: 'PR-26', inventoryId: 'B22', relatedInventoryIds: [], name: 'Appeals and Resubmission Tracking', category: 'revenue_cycle', provider: 'appealsTracking',
+    description: 'Appealed, resubmitted, denied and rejected claims with collections and remaining amounts at risk by payer.',
+    filters: ['facility', 'payer', 'surgeon', 'claimStatus'],
+    methodology: 'Tracks claim_status stages APPEALED, RESUBMITTED, DENIED, REJECTED across performed cases. 835 CARC/RARC denial reason codes and appeal level exhibits (L1/L2/L3) are NOT_CAPTURED.',
+    summaryMetrics: ['appealedClaims', 'resubmittedClaims', 'awaitingAppeal', 'recoveredAmount', 'amountAtRisk'], tables: ['byStage', 'byPayer'], charts: ['byStage'],
+    dataRequirements: [CLAIM, PAYER, EXPECTED, PAYMENTS, DENIAL_REASON], implementationStatus: 'PARTIALLY_AVAILABLE',
+  }),
+  base({
+    id: 'PR-27', inventoryId: 'D5', relatedInventoryIds: [], name: 'Block Utilization by Specialty', category: 'operating_rooms', provider: 'blockUtilizationBySpecialty', periods: ALL_PERIODS,
+    description: 'Allocated vs. used block minutes aggregated by surgical specialty.',
+    filters: ['facility', 'specialty', 'operatingRoom'],
+    methodology: 'Reuses PR-18 block schedule matching; attributes blocks to specialty via block specialty or owner surgeon specialty.',
+    summaryMetrics: ['specialties', 'allocatedMinutes', 'usedMinutes', 'utilizationPct'], tables: ['bySpecialty'], charts: ['bySpecialty'],
+    dataRequirements: [BLOCKS, ROOM, TIMES, SURGEON], implementationStatus: 'REQUIRES_ADDITIONAL_DATA',
+  }),
+  base({
+    id: 'PR-28', inventoryId: 'E3', relatedInventoryIds: [], name: 'Monthly Surgeon Production', category: 'surgeon_performance', provider: 'monthlySurgeonProduction',
+    description: 'Trailing 12-month Surgeon × Month production matrix for case credits, OR minutes, recognized revenue and net collections.',
+    filters: ['facility', 'surgeon', 'specialty'],
+    methodology: 'Multi-surgeon case credits and financial amounts allocated cent-exactly per case across trailing 12 months.',
+    summaryMetrics: ['activeMonths', 'caseCredits', 'orMinutes', 'recognizedRevenue'], tables: ['byMonth', 'surgeonMonthMatrix'], charts: ['byMonth'],
+    dataRequirements: [CASE, SURGEON, TIMES, EXPECTED, PAYMENTS],
+  }),
+  base({
+    id: 'PR-29', inventoryId: 'F9', relatedInventoryIds: [], name: 'Payer Payment Turnaround Time', category: 'insurance_payers', provider: 'payerTurnaround',
+    description: 'Average, median, min/max days from date of service to remittance date and turnaround buckets by payer.',
+    filters: ['facility', 'payer'],
+    methodology: 'Days to payment = remittance_date − date of service for performed cases with a valid remittance_date >= DOS.',
+    summaryMetrics: ['avgDaysToPayment', 'medianDaysToPayment', 'pctWithin30Days', 'remittedCases'], tables: ['byBucket', 'byPayer'], charts: ['byPayer'],
+    dataRequirements: [PAYER, PAYMENTS],
+  }),
+  base({
+    id: 'PR-30', inventoryId: 'F12', relatedInventoryIds: [], name: 'Payer Profitability', category: 'insurance_payers', provider: 'payerProfitability',
+    description: 'Recognized revenue, net collections, direct clinical cost and contribution margin by insurance payer.',
+    filters: ['facility', 'payer'],
+    methodology: 'Aggregates financialMetricEngine case financials by payer over performed cases.',
+    summaryMetrics: ['payers', 'recognizedRevenue', 'directClinicalCost', 'contributionMargin'], tables: ['byPayer'], charts: ['byPayer'],
+    dataRequirements: [PAYER, EXPECTED, PAYMENTS, COSTS],
+  }),
+  base({
+    id: 'PR-31', inventoryId: 'F13', relatedInventoryIds: [], name: 'Reimbursement Variance Analysis', category: 'insurance_payers', provider: 'reimbursementVariance',
+    description: 'Expected reimbursement vs. net collections variance across mature cases (45+ days) by payer and primary CPT.',
+    filters: ['facility', 'payer', 'cptCode'],
+    methodology: 'Variance = net collections − expected reimbursement on mature cases (>= 45 days old). 835 allowed amounts are NOT_CAPTURED.',
+    summaryMetrics: ['expectedReimbursement', 'netCollections', 'variance', 'variancePct', 'unfavorableCases'], tables: ['byPayer', 'byCpt'], charts: ['byPayer'],
+    dataRequirements: [EXPECTED, PAYMENTS, PAYER, CPT, ALLOWED], implementationStatus: 'PARTIALLY_AVAILABLE',
+  }),
+  base({
+    id: 'PR-32', inventoryId: 'G2', relatedInventoryIds: [], name: 'Implant Cost per Case', category: 'inventory_implants', provider: 'implantCostPerCase',
+    description: 'Total, average, min and max implant costs per case by CPT/procedure and surgeon.',
+    filters: ['facility', 'surgeon', 'cptCode'],
+    methodology: 'Evaluates implants_cost across performed cases; separates implant-bearing cases from all performed cases.',
+    summaryMetrics: ['implantCases', 'totalImplantCost', 'avgImplantCost', 'avgAllCases'], tables: ['byProcedure', 'bySurgeon'], charts: ['byProcedure'],
+    dataRequirements: [COSTS, CPT, SURGEON],
+  }),
+  base({
+    id: 'PR-33', inventoryId: 'G8', relatedInventoryIds: [], name: 'Implant Profit Margin', category: 'inventory_implants', provider: 'implantProfitMargin',
+    description: 'Implant spend vs. whole-case recognized revenue and contribution margin by surgeon.',
+    filters: ['facility', 'surgeon', 'specialty'],
+    methodology: 'Implant cases (implants_cost > 0). Implant carve-out revenue is NOT_CAPTURED; margin uses whole-case recognized revenue.',
+    summaryMetrics: ['implantCases', 'recognizedRevenue', 'implantCost', 'contributionMargin', 'marginPct'], tables: ['bySurgeon'], charts: ['bySurgeon'],
+    dataRequirements: [COSTS, EXPECTED, SURGEON, R('Implant carve-out reimbursement', 'payer implant carve-outs', 'NOT_CAPTURED')], implementationStatus: 'PARTIALLY_AVAILABLE',
+  }),
+  base({
+    id: 'PR-34', inventoryId: 'H6', relatedInventoryIds: [], name: 'Facility Financial Health Report', category: 'executive_board', provider: 'facilityFinancialHealth',
+    description: 'Executive composite scorecard covering realization, contribution margin, EBITDA, DSO, AR > 90 days and OR utilization.',
+    filters: ['facility', 'comparisonPeriod'],
+    methodology: 'Composite assembled directly from PR-02, PR-08, PR-17, and PR-19 in the same run; each pillar retains its authority basis.',
+    summaryMetrics: ['realizationPct', 'contributionMarginPct', 'ebitda', 'dso', 'utilizationPct'], tables: ['healthPillars'], charts: [],
+    dataRequirements: [EXPECTED, PAYMENTS, COSTS, BALANCES, OPEX, ROOM], implementationStatus: 'PARTIALLY_AVAILABLE',
+  }),
+  base({
+    id: 'PR-35', inventoryId: 'H8', relatedInventoryIds: [], name: 'Financial Risk Report', category: 'executive_board', provider: 'financialRisk',
+    description: 'Denied/appealed claims at risk, revenue leakage, aged AR > 90 days, top-payer concentration and 13-week cash trough.',
+    filters: ['facility'],
+    methodology: 'Composite risk register combining PR-08, PR-09, PR-10, PR-14, and PR-23. Cash risk evaluates the 13-week trough rather than Week 13 alone.',
+    summaryMetrics: ['deniedAtRisk', 'leakageAmount', 'agedArOver90', 'topPayerSharePct', 'cashTrough'], tables: ['riskRegister'], charts: ['risks'],
+    dataRequirements: [CLAIM, EXPECTED, PAYMENTS, BALANCES, CASH_BAL, OPEX], implementationStatus: 'PARTIALLY_AVAILABLE',
+  }),
+  base({
+    id: 'PR-36', inventoryId: 'H19', relatedInventoryIds: [], name: 'Cash Runway Analysis', category: 'forecasting', provider: 'cashRunway',
+    description: 'Projected monthly net cash burn, 13-week cash trough and estimated cash runway from opening cash and outflows.',
+    filters: ['facility', 'scenario'],
+    methodology: 'Extends PR-23 13-week cash flow; computes runway = opening cash / avg monthly net burn when net cash flow is negative.',
+    summaryMetrics: ['openingCash', 'monthlyNetBurn', 'runwayMonths', 'troughCash', 'endingCash'], tables: ['weeks', 'runwaySummary'], charts: ['weeks'],
+    dataRequirements: [BALANCES, CASE, EXPECTED, CASH_BAL, OPEX, ASSUMPTIONS], implementationStatus: 'REQUIRES_ADDITIONAL_DATA',
   }),
 ];

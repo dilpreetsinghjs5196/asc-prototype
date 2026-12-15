@@ -4,11 +4,11 @@ import { computeFacilityPnl, computeBreakEvenModel, computeCashFlow } from '../.
 import { kpi, table, chart } from '../dataset/reportDocument.js';
 import { previousPeriod, inPeriod, addDays, monthKey } from '../dataset/period.js';
 import { formatValue } from '../export/format.js';
-import { sumMetric, val } from './context.js';
-import { cols, opexForPeriod, budgetByMonthForPeriod, configIssue, centsOf, subMoney, r2, trailingMonths, monthlySeries } from './common.js';
+import { sumMetric, val, pct } from './context.js';
+import { cols, opexForPeriod, budgetByMonthForPeriod, configIssue, centsOf, subMoney, r2, trailingMonths, monthlySeries, usdText } from './common.js';
 import { monthlyCfo } from './executiveAndCases.js';
-import { arAging } from './arAndClaims.js';
-import { orUtilization } from './performance.js';
+import { arAging, deniedClaims, revenueLeakage } from './arAndClaims.js';
+import { orUtilization, payerScorecard } from './performance.js';
 import { computeProForma, scenarioAssumptions, SCENARIOS } from '../forecast/proForma.js';
 import { computeValuation, sensitivityGrid, annualValueSchedule } from '../forecast/valuation.js';
 import { allocateCaseToSurgeons } from '../../utils/financialMetricEngine.js';
@@ -456,5 +456,149 @@ export function valuation(ctx) {
     missingData: res.missing.map((m) => ({ metric: m, reason: 'Required input not provided; valuation is not computed. No value has been assumed.' })),
     dataQuality: dq,
     completeness: ok ? 'ASSUMPTION_BASED' : 'UNAVAILABLE',
+  };
+}
+
+// ---------------------------------------------------------------------------- PR-34 (H6)
+export function facilityFinancialHealth(ctx) {
+  const cfo = monthlyCfo(ctx);
+  const pnl = managementPnl(ctx);
+  const ar = arAging(ctx);
+  const or = orUtilization(ctx);
+  const k = (doc, id) => doc.kpis.find((x) => x.id === id);
+  const recRev = k(pnl, 'recognizedRevenue')?.value ?? null;
+  const cm = k(pnl, 'contributionMargin')?.value ?? null;
+  const ebitda = k(pnl, 'ebitda')?.value ?? null;
+  const netCol = k(cfo, 'netCollections')?.value ?? null;
+  const expRev = k(cfo, 'expectedReimbursement')?.value ?? null;
+  const realPct = pct(netCol, expRev);
+  const cmPct = pct(cm, recRev);
+  const ebitdaPct = ebitda !== null ? pct(ebitda, recRev) : null;
+  const dso = k(ar, 'dso')?.value ?? null;
+  const over90 = k(ar, 'over90Pct')?.value ?? null;
+  const orUtil = k(or, 'utilizationPct')?.value ?? null;
+  const pillars = [
+    { pillar: 'Collections & Realization', indicator: 'Realization % (Collected / Expected)', value: formatValue(realPct, 'percent'), basis: realPct === null ? 'UNAVAILABLE' : 'ACTUAL', status: realPct === null ? 'Unavailable' : (realPct >= 85 ? 'Healthy' : 'Watch') },
+    { pillar: 'Clinical Profitability', indicator: 'Contribution Margin %', value: formatValue(cmPct, 'percent'), basis: cmPct === null ? 'UNAVAILABLE' : 'EXPECTED', status: cmPct === null ? 'Unavailable' : (cmPct >= 45 ? 'Healthy' : 'Watch') },
+    { pillar: 'Operating Profitability', indicator: 'EBITDA Margin % (Mgmt Basis)', value: formatValue(ebitdaPct, 'percent'), basis: ebitdaPct === null ? 'UNAVAILABLE' : 'EXPECTED', status: ebitdaPct === null ? 'Config Required' : (ebitdaPct >= 15 ? 'Healthy' : 'Watch') },
+    { pillar: 'Working Capital / AR', indicator: 'Days Sales Outstanding (DSO)', value: formatValue(dso, 'days'), basis: dso === null ? 'UNAVAILABLE' : 'ESTIMATED', status: dso === null ? 'Unavailable' : (dso <= 45 ? 'Healthy' : 'Elevated') },
+    { pillar: 'AR Aging Risk', indicator: 'AR > 90 Days %', value: formatValue(over90, 'percent'), basis: over90 === null ? 'UNAVAILABLE' : 'ESTIMATED', status: over90 === null ? 'Unavailable' : (over90 <= 15 ? 'Healthy' : 'Elevated') },
+    { pillar: 'Asset / OR Efficiency', indicator: 'OR Utilization %', value: formatValue(orUtil, 'percent'), basis: k(or, 'utilizationPct')?.basis || 'UNAVAILABLE', status: orUtil === null ? 'Config Required' : (orUtil >= 70 ? 'Healthy' : 'Underutilized') },
+  ];
+  return {
+    kpis: [
+      kpi('realizationPct', 'Realization %', realPct, 'percent', realPct === null ? 'UNAVAILABLE' : 'ACTUAL'),
+      kpi('contributionMarginPct', 'Contribution margin %', cmPct, 'percent', cmPct === null ? 'UNAVAILABLE' : 'EXPECTED'),
+      kpi('ebitda', 'EBITDA (management basis)', ebitda, 'currency', ebitda === null ? 'UNAVAILABLE' : 'EXPECTED'),
+      kpi('dso', 'Days sales outstanding', dso, 'days', dso === null ? 'UNAVAILABLE' : 'ESTIMATED'),
+      kpi('utilizationPct', 'OR utilization %', orUtil, 'percent', k(or, 'utilizationPct')?.basis || 'UNAVAILABLE'),
+    ],
+    sections: [
+      table('healthPillars', 'Facility financial health scorecard', cols('pillar|Pillar', 'indicator|Indicator', 'value|Value', 'basis|Basis', 'status|Assessment'), pillars,
+        { note: 'Composite scorecard assembled from PR-02, PR-08, PR-17, and PR-19 without recalculating figures.' }),
+    ],
+    assumptions: or.assumptions || [],
+    executiveSummary: [`Facility financial health for ${ctx.period.label}: realization ${formatValue(realPct, 'percent')}, contribution margin ${formatValue(cmPct, 'percent')}, DSO ${formatValue(dso, 'days')}.`],
+    missingData: [...(pnl.missingData || []), ...(or.missingData || [])],
+    dataQuality: [...(pnl.dataQuality || []), ...(or.dataQuality || [])],
+    completeness: ebitda === null || orUtil === null ? 'PARTIAL' : 'COMPLETE',
+  };
+}
+
+// ---------------------------------------------------------------------------- PR-35 (H8)
+export function financialRisk(ctx) {
+  const denied = deniedClaims(ctx);
+  const leak = revenueLeakage(ctx);
+  const ar = arAging(ctx);
+  const payers = payerScorecard(ctx);
+  const cf = cashFlow13Week(ctx);
+  const k = (doc, id) => doc.kpis.find((x) => x.id === id);
+  const deniedAtRisk = k(denied, 'amountAtRisk')?.value ?? 0;
+  const leakageAmt = k(leak, 'leakageAmount')?.value ?? 0;
+  const totalAr = k(ar, 'totalAr')?.value ?? 0;
+  const over90Pct = k(ar, 'over90Pct')?.value ?? 0;
+  const over90Amt = r2((totalAr * over90Pct) / 100);
+  const payerRows = payers.sections.find((s) => s.id === 'byPayer')?.rows || [];
+  const totalCol = payerRows.reduce((a, r) => a + centsOf(r.collected ?? 0), 0) / 100;
+  const topPayer = payerRows[0];
+  const topPayerShare = topPayer && totalCol > 0 ? pct(topPayer.collected, totalCol) : null;
+  const weeks = cf.sections.find((s) => s.id === 'weeks')?.rows || [];
+  const cashValues = weeks.map((w) => w.ending_cash).filter((x) => x !== null && x !== undefined);
+  const troughCash = cashValues.length ? Math.min(...cashValues) : null;
+  const minCov = given(ctx.config?.cashFlow13?.minimumCashCovenant) ? Number(ctx.config.cashFlow13.minimumCashCovenant) : null;
+  const covenantHeadroom = troughCash !== null && minCov !== null ? r2(troughCash - minCov) : null;
+  const risks = [
+    { risk: 'Denied / rejected / appealed claims at risk', exposure: deniedAtRisk, indicator: `${(k(denied, 'denied')?.value ?? 0) + (k(denied, 'rejected')?.value ?? 0)} denied/rejected`, basis: 'EXPECTED', severity: deniedAtRisk > 0 ? 'HIGH' : 'LOW' },
+    { risk: 'Quantifiable revenue leakage', exposure: leakageAmt, indicator: `${k(leak, 'leakageCases')?.value ?? 0} cases`, basis: 'EXPECTED', severity: leakageAmt > 0 ? 'HIGH' : 'LOW' },
+    { risk: 'Aged AR > 90 days', exposure: over90Amt, indicator: `${formatValue(over90Pct, 'percent')} of total AR`, basis: 'ESTIMATED', severity: over90Pct > 20 ? 'HIGH' : (over90Pct > 10 ? 'MEDIUM' : 'LOW') },
+    { risk: 'Top payer revenue concentration', exposure: topPayer?.collected ?? null, indicator: topPayer ? `${topPayer.payer} (${formatValue(topPayerShare, 'percent')})` : 'None', basis: 'ACTUAL', severity: (topPayerShare ?? 0) >= 45 ? 'MEDIUM' : 'LOW' },
+    { risk: '13-week projected cash trough', exposure: troughCash, indicator: covenantHeadroom !== null ? `Headroom vs covenant: ${usdText(covenantHeadroom)}` : 'No cash covenant configured', basis: troughCash === null ? 'UNAVAILABLE' : 'PROJECTED', severity: troughCash === null ? 'UNAVAILABLE' : (troughCash < (minCov ?? 0) ? 'HIGH' : 'LOW') },
+  ];
+  return {
+    kpis: [
+      kpi('deniedAtRisk', 'Denied / appealed at risk', deniedAtRisk, 'currency', 'EXPECTED'),
+      kpi('leakageAmount', 'Quantified leakage', leakageAmt, 'currency', 'EXPECTED'),
+      kpi('agedArOver90', 'AR > 90 days exposure', over90Amt, 'currency', 'ESTIMATED'),
+      kpi('topPayerSharePct', 'Top payer concentration', topPayerShare, 'percent', topPayerShare === null ? 'UNAVAILABLE' : 'ACTUAL'),
+      kpi('cashTrough', '13-week cash trough', troughCash, 'currency', troughCash === null ? 'UNAVAILABLE' : 'PROJECTED'),
+    ],
+    sections: [
+      chart('risksChart', 'Quantified financial risk exposures', 'bar', risks.slice(0, 3).map((r) => r.risk), [{ name: 'Exposure', values: risks.slice(0, 3).map((r) => r.exposure) }]),
+      table('riskRegister', 'Facility financial risk register', cols('risk|Risk category', 'exposure|Exposure|currency', 'indicator|Indicator / Detail', 'basis|Basis', 'severity|Severity'), risks,
+        { note: 'Cash trough evaluates the minimum ending cash across all 13 projected weeks rather than Week 13 alone.' }),
+    ],
+    executiveSummary: [`Financial risk summary for ${ctx.period.label}: ${usdText(deniedAtRisk)} denied/appealed at risk, ${usdText(leakageAmt)} leakage, ${usdText(over90Amt)} AR > 90 days.`],
+    missingData: troughCash === null ? [{ metric: '13-week cash inputs', reason: 'Opening cash, collection curves, and weekly outflows are required to compute cash trough risk.' }] : [],
+    completeness: troughCash === null ? 'PARTIAL' : 'COMPLETE',
+  };
+}
+
+// ---------------------------------------------------------------------------- PR-36 (H19)
+export function cashRunway(ctx) {
+  const cf = cashFlow13Week(ctx);
+  const weeks = cf.sections.find((s) => s.id === 'weeks')?.rows || [];
+  const opening = given(ctx.config?.cashFlow13?.openingCash) ? Number(ctx.config.cashFlow13.openingCash) : null;
+  const totalReceipts = cf.kpis.find((k) => k.id === 'projectedReceipts')?.value ?? null;
+  const totalOutflows = cf.kpis.find((k) => k.id === 'projectedOutflows')?.value ?? null;
+  const endingCash = cf.kpis.find((k) => k.id === 'endingCash')?.value ?? null;
+  const cashValues = weeks.map((w) => w.ending_cash).filter((x) => x !== null && x !== undefined);
+  const troughCash = cashValues.length ? Math.min(...cashValues) : null;
+  const net13 = totalReceipts !== null && totalOutflows !== null ? r2(totalReceipts - totalOutflows) : null;
+  const avgWeeklyNetBurn = net13 !== null && net13 < 0 ? r2(-net13 / 13) : (net13 !== null ? 0 : null);
+  const avgMonthlyNetBurn = avgWeeklyNetBurn !== null ? r2((avgWeeklyNetBurn * 52) / 12) : null;
+  const runwayWeeks = opening !== null && avgWeeklyNetBurn !== null && avgWeeklyNetBurn > 0 ? r2(opening / avgWeeklyNetBurn) : null;
+  const runwayMonths = opening !== null && avgMonthlyNetBurn !== null && avgMonthlyNetBurn > 0 ? r2(opening / avgMonthlyNetBurn) : null;
+  const rows = [
+    { item: 'Opening cash balance', value: formatValue(opening, 'currency'), basis: opening === null ? 'UNAVAILABLE' : 'ACTUAL' },
+    { item: 'Projected 13-week receipts', value: formatValue(totalReceipts, 'currency'), basis: totalReceipts === null ? 'UNAVAILABLE' : 'PROJECTED' },
+    { item: 'Projected 13-week outflows', value: formatValue(totalOutflows, 'currency'), basis: totalOutflows === null ? 'UNAVAILABLE' : 'PROJECTED' },
+    { item: 'Net 13-week cash flow', value: formatValue(net13, 'currency'), basis: net13 === null ? 'UNAVAILABLE' : 'PROJECTED' },
+    { item: 'Projected 13-week cash trough', value: formatValue(troughCash, 'currency'), basis: troughCash === null ? 'UNAVAILABLE' : 'PROJECTED' },
+    { item: 'Average monthly net burn', value: avgMonthlyNetBurn === null ? 'Unavailable' : (avgMonthlyNetBurn === 0 ? '$0.00 (Net cash positive)' : formatValue(avgMonthlyNetBurn, 'currency')), basis: avgMonthlyNetBurn === null ? 'UNAVAILABLE' : 'PROJECTED' },
+    { item: 'Estimated cash runway (months)', value: net13 !== null && net13 >= 0 ? 'Self-funding (net cash positive)' : formatValue(runwayMonths, 'number'), basis: runwayMonths === null && !(net13 !== null && net13 >= 0) ? 'UNAVAILABLE' : 'PROJECTED' },
+  ];
+  return {
+    kpis: [
+      kpi('openingCash', 'Opening cash', opening, 'currency', opening === null ? 'UNAVAILABLE' : 'ACTUAL'),
+      kpi('monthlyNetBurn', 'Avg monthly net burn', avgMonthlyNetBurn, 'currency', avgMonthlyNetBurn === null ? 'UNAVAILABLE' : 'PROJECTED'),
+      kpi('runwayMonths', 'Cash runway (months)', runwayMonths, 'number', runwayMonths === null ? 'UNAVAILABLE' : 'PROJECTED', net13 !== null && net13 >= 0 ? 'Net cash positive over 13 weeks' : undefined),
+      kpi('troughCash', '13-week cash trough', troughCash, 'currency', troughCash === null ? 'UNAVAILABLE' : 'PROJECTED'),
+      kpi('endingCash', 'Projected ending cash (week 13)', endingCash, 'currency', endingCash === null ? 'UNAVAILABLE' : 'PROJECTED'),
+    ],
+    sections: [
+      ...cf.sections,
+      table('runwaySummary', 'Cash burn & runway summary', cols('item|Metric', 'value|Value', 'basis|Basis'), rows,
+        { note: 'Runway is only computed when opening cash, collection curves, and weekly outflows are configured and net 13-week cash flow is negative.' }),
+    ],
+    assumptions: cf.assumptions || [],
+    executiveSummary: [
+      cf.missingData.length
+        ? `Cash runway unavailable: ${cf.missingData.map((m) => m.metric).join(', ')} not configured.`
+        : (net13 >= 0
+          ? `Net cash flow over 13 weeks is positive (${usdText(net13)}); facility is self-funding over the projection window (trough ${usdText(troughCash)}).`
+          : `Average monthly net burn ${usdText(avgMonthlyNetBurn)}; estimated runway ${runwayMonths} months (${runwayWeeks} weeks) from ${usdText(opening)} opening cash.`),
+    ],
+    missingData: cf.missingData || [],
+    completeness: cf.completeness,
   };
 }

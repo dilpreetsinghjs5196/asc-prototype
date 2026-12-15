@@ -124,3 +124,68 @@ export function expectedVsActual(ctx) {
     completeness: 'PARTIAL',
   };
 }
+
+// ---------------------------------------------------------------------------- PR-31 (F13)
+export function reimbursementVariance(ctx) {
+  const P = ctx.inScope.filter((r) => r.f.lifecycle.include && !r.f.flags.probono);
+  const cutoff = addDays(ctx.asOf, -MATURITY_DAYS);
+  const both = (r) => val(r.f.expectedReimbursement) !== null && val(r.f.netCollections) !== null;
+  const mature = P.filter((r) => r.dos <= cutoff && both(r));
+  const immature = P.filter((r) => r.dos > cutoff);
+  const summarize = (rows) => {
+    const exp = sumMetric(rows, 'expectedReimbursement').value;
+    const col = sumMetric(rows, 'netCollections').value;
+    const variance = sub(col, exp);
+    const fav = rows.filter((r) => (sub(val(r.f.netCollections), val(r.f.expectedReimbursement)) ?? 0) >= 0).length;
+    const unfav = rows.length - fav;
+    return {
+      cases: rows.length,
+      favorable_cases: fav,
+      unfavorable_cases: unfav,
+      expected: exp,
+      collected: col,
+      variance,
+      variance_pct: exp ? Math.round((variance / exp) * 1000) / 10 : null,
+      realization_pct: pct(col, exp),
+    };
+  };
+  const byPayer = groupBy(mature, (r) => F.payerName(r.s)).map(([payer, rows]) => ({ payer, ...summarize(rows) }))
+    .sort((a, b) => (a.variance ?? 0) - (b.variance ?? 0));
+  const byCpt = groupBy(mature, (r) => F.cptCodes(r.s)[0] ?? 'No CPT recorded').map(([cpt, rows]) => ({ cpt, ...summarize(rows) }))
+    .sort((a, b) => (a.variance ?? 0) - (b.variance ?? 0));
+  const tot = summarize(mature);
+  const cols = (first) => [
+    first,
+    { key: 'cases', label: 'Cases', format: 'integer', total: 'sum' },
+    { key: 'favorable_cases', label: 'Favorable', format: 'integer', total: 'sum' },
+    { key: 'unfavorable_cases', label: 'Unfavorable', format: 'integer', total: 'sum' },
+    { key: 'expected', label: 'Expected', format: 'currency', total: 'sum' },
+    { key: 'collected', label: 'Collected', format: 'currency', total: 'sum' },
+    { key: 'variance', label: 'Variance', format: 'currency', total: 'sum' },
+    { key: 'variance_pct', label: 'Variance %', format: 'percent' },
+    { key: 'realization_pct', label: 'Realization %', format: 'percent' },
+  ];
+  return {
+    kpis: [
+      kpi('expectedReimbursement', 'Expected reimbursement (mature)', tot.expected, 'currency', 'EXPECTED'),
+      kpi('netCollections', 'Net collections (mature)', tot.collected, 'currency', 'ACTUAL'),
+      kpi('variance', 'Reimbursement variance', tot.variance, 'currency', 'EXPECTED'),
+      kpi('variancePct', 'Variance %', tot.variance_pct, 'percent', 'EXPECTED'),
+      kpi('unfavorableCases', 'Unfavorable variance cases', tot.unfavorable_cases, 'integer', 'ACTUAL'),
+    ],
+    sections: [
+      chart('byPayerChart', 'Reimbursement variance by payer (mature cases)', 'bar', byPayer.map((r) => r.payer), [{ name: 'Variance', values: byPayer.map((r) => r.variance) }]),
+      Object.assign(table('byPayer', 'Variance by payer (mature cases)', cols({ key: 'payer', label: 'Payer', format: 'text' }), byPayer,
+        { note: `Includes cases >= ${MATURITY_DAYS} days old with expected reimbursement and collections. Variance = collected - expected.` }), { sheet: 'Payer Variance' }),
+      Object.assign(table('byCpt', 'Variance by primary CPT (mature cases)', cols({ key: 'cpt', label: 'Primary CPT', format: 'text' }), byCpt), { sheet: 'CPT Variance', detail: true }),
+    ],
+    executiveSummary: [
+      `Reimbursement variance across ${mature.length} mature cases: ${tot.variance === null ? 'unavailable' : `${tot.variance >= 0 ? '+' : ''}$${tot.variance.toFixed(2)}`} (${tot.variance_pct ?? 'unavailable'}%); ${immature.length} immature cases excluded.`,
+    ],
+    missingData: [
+      ...missingFor(P, ['expectedReimbursement'], LABELS),
+      { metric: 'Payer allowed amount (835)', reason: 'Not captured; variance is measured against expected reimbursement rather than contractual allowed amounts.' },
+    ],
+    completeness: 'PARTIAL',
+  };
+}

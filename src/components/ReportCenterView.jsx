@@ -16,6 +16,7 @@ import { filterReports } from '../reporting/center/reportCatalog.js';
 import FinancialInputsCenter from './FinancialInputsCenter.jsx';
 
 const FAV_KEY = 'ascanalyst.reportCenter.favorites';
+const RECENT_KEY = 'ascanalyst.reportCenter.recent';
 // Operational (non-financial) inputs only. Financial inputs come from the approved database store
 // (migration 183); the legacy financial keys under this browser key are offered for review/import only.
 const PAYMENT_STATES = ['FULLY_PAID', 'PARTIALLY_PAID', 'UNPAID', 'PAYMENT_INFO_UNAVAILABLE', 'NO_CHARGE'];
@@ -126,12 +127,15 @@ export default function ReportCenterView({ activeFacility, surgeries = [], userR
   const [message, setMessage] = useState(null);
   const [busy, setBusy] = useState(false);
   const [favorites, setFavorites] = useState(() => readJson(FAV_KEY, []));
+  const [recentIds, setRecentIds] = useState(() => readJson(RECENT_KEY, []));
   const [history, setHistory] = useState({ loading: false, runs: [], error: null });
   const [opsSched, setOpsSched] = useState({ loading: false, ok: false, config: {}, reason: null });
   const [finInputs, setFinInputs] = useState({ loading: false, ok: false, config: {}, lineage: [], reason: null });
   const [showInputs, setShowInputs] = useState(false);
 
   useEffect(() => { localStorage.setItem(FAV_KEY, JSON.stringify(favorites)); }, [favorites]);
+  useEffect(() => { localStorage.setItem(RECENT_KEY, JSON.stringify(recentIds)); }, [recentIds]);
+  const recordRecent = (reportId) => setRecentIds((prev) => [reportId, ...prev.filter((x) => x !== reportId)].slice(0, 6));
   // Operational schedule (rooms, staffing windows, closures, blocks) from the facility database only.
   // Window: 2 years back to 90 days ahead (fn_ops_schedule caps a request at 1100 days).
   const refreshOps = async () => {
@@ -187,6 +191,7 @@ export default function ReportCenterView({ activeFacility, surgeries = [], userR
     claimStatus: distinct(surgeries, (s) => (s.claim_status ? String(s.claim_status).toUpperCase() : null)),
     cptCode: distinct(cptList, (c) => c),
     paymentStatus: PAYMENT_STATES,
+    scenario: ['BASE', 'CONSERVATIVE', 'OPTIMISTIC'],
   };
 
   const generate = (def = selected, overrides = {}) => {
@@ -267,10 +272,23 @@ export default function ReportCenterView({ activeFacility, surgeries = [], userR
             {REPORT_CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
           </select>
           <label style={{ fontSize: 12 }}><input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} /> Show all 188 inventory reports</label>
+          {recentIds.length > 0 && (
+            <div style={{ marginTop: 8, marginBottom: 4 }}>
+              <div style={{ fontSize: 11, color: '#667085', marginBottom: 4 }}>Recently viewed</div>
+              <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                {recentIds.map((rid) => (
+                  <button key={rid} type="button" className="btn-header" style={{ fontSize: 11, padding: '2px 6px' }}
+                    onClick={() => { setSelectedId(rid); setDoc(null); setFilters({}); setMessage(null); }}>
+                    {rid}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           <ul style={{ listStyle: 'none', padding: 0, margin: '8px 0 0' }}>
             {visible.map((r) => (
               <li key={r.reportId}>
-                <button type="button" onClick={() => { setSelectedId(r.reportId); setDoc(null); setFilters({}); setMessage(null); }}
+                <button type="button" onClick={() => { setSelectedId(r.reportId); setDoc(null); setFilters({}); setMessage(null); recordRecent(r.reportId); }}
                   style={{ width: '100%', textAlign: 'left', padding: 6, background: r.reportId === selectedId ? '#eef4ff' : 'transparent', border: 'none', cursor: 'pointer', opacity: canRoleAccess(userRole, r) ? 1 : 0.5 }}>
                   <span style={{ marginRight: 4 }}>{favorites.includes(r.reportId) ? '★' : ''}</span>
                   <strong style={{ fontSize: 12 }}>{r.reportId}</strong> <span style={{ fontSize: 12 }}>{r.name}</span>
@@ -297,6 +315,27 @@ export default function ReportCenterView({ activeFacility, surgeries = [], userR
                 <button type="button" className="btn-header" onClick={toggleFavorite}>{favorites.includes(selected.reportId) ? '★ Favorite' : '☆ Add to favorites'}</button>
               </div>
               <p style={{ fontSize: 13 }}>{selected.description}</p>
+              {(selected.implementationStatus !== 'AVAILABLE' || (selected.dataAvailability && selected.dataAvailability.length > 0)) && (
+                <div style={{ fontSize: 12, padding: '6px 10px', marginBottom: 8, borderLeft: '3px solid #b54708', background: 'rgba(245, 158, 11, 0.08)' }}>
+                  <strong>Data completeness notice:</strong>{' '}
+                  {selected.dataAvailability?.length
+                    ? selected.dataAvailability.join('; ')
+                    : `Status is ${selected.implementationStatus.replace(/_/g, ' ')}.`}
+                </div>
+              )}
+              {(selected.methodology || selected.sourceData?.length > 0) && (
+                <details style={{ marginBottom: 8 }}>
+                  <summary style={{ fontSize: 12, cursor: 'pointer' }}>Source data &amp; calculation methodology</summary>
+                  {selected.methodology && <p style={{ fontSize: 12, margin: '4px 0', color: '#475467' }}>{selected.methodology}</p>}
+                  {selected.sourceData?.length > 0 && (
+                    <ul style={{ margin: '4px 0', paddingLeft: 18, fontSize: 12 }}>
+                      {selected.sourceData.map((sd, idx) => (
+                        <li key={idx}><strong>{sd.name}</strong>{sd.field ? ` (${sd.field})` : ''} — {sd.status}</li>
+                      ))}
+                    </ul>
+                  )}
+                </details>
+              )}
               {!allowed && <p style={{ color: '#b42318' }}>Your role ({userRole}) does not have {selected.accessLevel} report access.</p>}
               {!generatable && <p style={{ fontSize: 13 }}>This inventory report has no generation template yet{selected.coveredByPriorityReport ? `; it is covered by ${selected.coveredByPriorityReport}` : ''}.</p>}
               {generatable && allowed && (

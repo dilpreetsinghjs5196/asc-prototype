@@ -36,6 +36,7 @@ const RUNS = {
   'PR-01': { type: 'DAILY', anchorDate: '2026-11-16' }, 'PR-02': M, 'PR-03': M, 'PR-04': Q, 'PR-05': Y, 'PR-06': M, 'PR-07': M, 'PR-08': M, 'PR-09': Q,
   'PR-10': Q, 'PR-11': Y, 'PR-12': M, 'PR-13': M, 'PR-14': Y, 'PR-15': M, 'PR-16': Q, 'PR-17': M, 'PR-18': M, 'PR-19': M, 'PR-20': Q, 'PR-21': M,
   'PR-22': M, 'PR-23': M, 'PR-24': A, 'PR-25': A,
+  'PR-26': Q, 'PR-27': M, 'PR-28': M, 'PR-29': Y, 'PR-30': M, 'PR-31': Y, 'PR-32': Q, 'PR-33': Q, 'PR-34': M, 'PR-35': M, 'PR-36': M,
 };
 const sha = (b) => createHash('sha256').update(b).digest('hex');
 const cents = (v) => Math.round(Number(v) * 100);

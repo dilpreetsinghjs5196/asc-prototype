@@ -41,7 +41,7 @@ function deps(log = { runs: [], downloads: [], audits: [] }, { allowed = true, f
 }
 
 test('search, category filter, priority/all and favorites-first ordering', () => {
-  assert.equal(filterReports(REG).length, 25);
+  assert.equal(filterReports(REG).length, 36);
   assert.equal(filterReports(REG, { showAll: true }).length, 188);
   const s = filterReports(REG, { search: 'valuation' });
   assert.ok(s.length >= 1 && s.every((r) => /valuation/i.test(`${r.name} ${r.reportId} ${r.inventoryId}`)));

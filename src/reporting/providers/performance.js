@@ -2,10 +2,10 @@
 // PR-16 Implant Profitability, PR-17 OR Utilization, PR-18 OR Block Utilization.
 import { allocateCaseToSurgeons } from '../../utils/financialMetricEngine.js';
 import { kpi, table, chart, dq } from '../dataset/reportDocument.js';
-import { daysBetween } from '../dataset/period.js';
+import { daysBetween, monthKey } from '../dataset/period.js';
 import * as F from '../dataset/caseFields.js';
 import { sumMetric, groupBy, pct, val, missingFor, basisOf } from './context.js';
-import { cols, centsOf, sumBy, r2 } from './common.js';
+import { cols, centsOf, sumBy, r2, trailingMonths, subMoney, usdText } from './common.js';
 
 const performed = (ctx) => ctx.inScope.filter((r) => r.f.lifecycle.include);
 const caseMinutes = (r) => F.actualMinutes(r.s) ?? F.scheduledMinutes(r.s);
@@ -259,6 +259,306 @@ export function blockUtilization(ctx) {
     sections: [chart('bySurgeonChart', 'Block utilization by surgeon', 'bar', rows.map((x) => x.surgeon), [{ name: 'Utilization %', values: rows.map((x) => x.utilization_pct) }], { format: 'percent' }), t],
     executiveSummary: [`${blocks.length} blocks; utilization ${pct(t.totals.used_minutes, t.totals.allocated_minutes) ?? 'unavailable'}%.`],
     missingData: [],
+  };
+}
+
+// ---------------------------------------------------------------------------- PR-27 (D5)
+export function blockUtilizationBySpecialty(ctx) {
+  const blocks = Array.isArray(ctx.config?.blockSchedule) ? ctx.config.blockSchedule.filter((b) => b.date >= ctx.period.start && b.date <= ctx.period.end) : null;
+  if (!blocks) {
+    return {
+      kpis: ['blocks', 'allocatedMinutes', 'usedMinutes', 'utilizationPct'].map((k) => kpi(k, { blocks: 'Blocks', allocatedMinutes: 'Allocated minutes', usedMinutes: 'Used minutes', utilizationPct: 'Block utilization %' }[k], null, k === 'utilizationPct' ? 'percent' : 'integer', 'UNAVAILABLE', 'OR block schedule not configured')),
+      sections: [table('bySpecialty', 'Block utilization by specialty', cols('specialty|Specialty'), [])],
+      executiveSummary: ['Block utilization by specialty cannot be calculated: no OR block schedule is configured for this facility.'],
+      missingData: [{ metric: 'OR block schedule', reason: 'Required input; configure block allocations (date, room, surgeon, minutes).' }],
+      completeness: 'UNAVAILABLE',
+    };
+  }
+  const P = performed(ctx);
+  const surgeonSpecialty = new Map();
+  ctx.all.forEach((r) => {
+    const sp = F.specialty(r.s);
+    const sg = F.surgeonName(r.s);
+    if (sg && sp && !surgeonSpecialty.has(sg)) surgeonSpecialty.set(sg, sp);
+  });
+  const specialtyOfBlock = (b) => (b.specialty && String(b.specialty).trim()) || surgeonSpecialty.get(b.surgeon) || F.UNKNOWN;
+  const rows = groupBy(blocks.map((b) => ({ b, sp: specialtyOfBlock(b) })), (x) => x.sp).map(([specialty, list]) => {
+    let alloc = 0; let used = 0; let cases = 0;
+    list.forEach(({ b }) => {
+      alloc += Number(b.minutes) || 0;
+      const matched = P.filter((r) => r.dos === b.date && String(F.operatingRoom(r.s)) === String(b.room) && F.surgeonName(r.s) === b.surgeon);
+      cases += matched.length;
+      const m = matched.reduce((a, r) => a + (caseMinutes(r) ?? 0), 0);
+      used += Math.min(m, Number(b.minutes) || 0);
+    });
+    return { specialty, blocks: list.length, cases, allocated_minutes: alloc, used_minutes: used, unused_minutes: alloc - used, utilization_pct: pct(used, alloc) };
+  }).sort((a, b) => b.allocated_minutes - a.allocated_minutes);
+  const t = table('bySpecialty', 'Block utilization by specialty', cols('specialty|Specialty', 'blocks|Blocks|integer|sum', 'cases|Cases|integer|sum', 'allocated_minutes|Allocated|minutes|sum', 'used_minutes|Used|minutes|sum', 'unused_minutes|Unused|minutes|sum', 'utilization_pct|Utilization %|percent'), rows);
+  return {
+    kpis: [
+      kpi('specialties', 'Specialties with blocks', rows.length, 'integer', 'ACTUAL'),
+      kpi('allocatedMinutes', 'Allocated minutes', t.totals.allocated_minutes ?? 0, 'minutes', 'ACTUAL'),
+      kpi('usedMinutes', 'Used minutes', t.totals.used_minutes ?? 0, 'minutes', 'ACTUAL'),
+      kpi('utilizationPct', 'Block utilization %', pct(t.totals.used_minutes, t.totals.allocated_minutes), 'percent', 'ACTUAL'),
+    ],
+    sections: [chart('bySpecialtyChart', 'Block utilization % by specialty', 'bar', rows.map((x) => x.specialty), [{ name: 'Utilization %', values: rows.map((x) => x.utilization_pct) }], { format: 'percent' }), t],
+    executiveSummary: [`${blocks.length} blocks across ${rows.length} specialties; overall utilization ${pct(t.totals.used_minutes, t.totals.allocated_minutes) ?? 'unavailable'}%.`],
+    missingData: [],
+  };
+}
+
+// ---------------------------------------------------------------------------- PR-28 (E3)
+export function monthlySurgeonProduction(ctx) {
+  const months = trailingMonths(ctx.period.end, 12);
+  const monthSet = new Set(months);
+  const rowsAll = ctx.all.filter((r) => r.f.lifecycle.include && r.dos && monthSet.has(monthKey(r.dos)));
+  const matrix = [];
+  const byMonthAcc = new Map(months.map((mk) => [mk, { month: mk, surgeons: new Set(), credits: 0, or_minutes: 0, recognized_revenue: 0, net_collections: 0 }]));
+  const bySurgeonMonth = new Map();
+  rowsAll.forEach((r) => {
+    const mk = monthKey(r.dos);
+    const list = F.attributedSurgeons(r.s);
+    const revList = val(r.f.recognizedRevenue) !== null ? allocateCaseToSurgeons(val(r.f.recognizedRevenue), list) : [];
+    const colList = val(r.f.netCollections) !== null ? allocateCaseToSurgeons(val(r.f.netCollections), list) : [];
+    shares(r.s).forEach((sg, idx) => {
+      const key = `${mk}||${sg.name}`;
+      const cur = bySurgeonMonth.get(key) || { month: mk, surgeon: sg.name, specialty: F.specialty(r.s) ?? F.UNKNOWN, case_credits: 0, or_minutes: 0, recognized_revenue: 0, net_collections: 0 };
+      const mins = (caseMinutes(r) ?? 0) * sg.share;
+      cur.case_credits += sg.share;
+      cur.or_minutes += mins;
+      cur.recognized_revenue += centsOf(revList[idx]?.amount ?? 0);
+      cur.net_collections += centsOf(colList[idx]?.amount ?? 0);
+      bySurgeonMonth.set(key, cur);
+
+      const m = byMonthAcc.get(mk);
+      m.surgeons.add(sg.name);
+      m.credits += sg.share;
+      m.or_minutes += mins;
+      m.recognized_revenue += centsOf(revList[idx]?.amount ?? 0);
+      m.net_collections += centsOf(colList[idx]?.amount ?? 0);
+    });
+  });
+  for (const x of bySurgeonMonth.values()) {
+    matrix.push({
+      month: x.month,
+      surgeon: x.surgeon,
+      specialty: x.specialty,
+      case_credits: r2(x.case_credits),
+      or_minutes: Math.round(x.or_minutes),
+      recognized_revenue: x.recognized_revenue / 100,
+      net_collections: x.net_collections / 100,
+    });
+  }
+  matrix.sort((a, b) => b.month.localeCompare(a.month) || b.recognized_revenue - a.recognized_revenue);
+  const byMonth = [...byMonthAcc.values()].map((m) => ({
+    month: m.month,
+    active_surgeons: m.surgeons.size,
+    case_credits: r2(m.credits),
+    or_minutes: Math.round(m.or_minutes),
+    recognized_revenue: m.recognized_revenue / 100,
+    net_collections: m.net_collections / 100,
+  }));
+  const tMonth = table('byMonth', 'Monthly facility production summary (trailing 12 months)', cols('month|Month', 'active_surgeons|Active surgeons|integer', 'case_credits|Case credits|number|sum', 'or_minutes|OR minutes|minutes|sum', 'recognized_revenue|Recognized revenue|currency|sum', 'net_collections|Net collections|currency|sum'), byMonth);
+  const tMatrix = Object.assign(table('surgeonMonthMatrix', 'Surgeon × month production detail', cols('month|Month', 'surgeon|Surgeon', 'specialty|Specialty', 'case_credits|Case credits|number|sum', 'or_minutes|OR minutes|minutes|sum', 'recognized_revenue|Recognized revenue|currency|sum', 'net_collections|Net collections|currency|sum'), matrix), { sheet: 'Surgeon x Month', detail: true });
+  return {
+    kpis: [
+      kpi('activeMonths', 'Months with production', byMonth.filter((m) => m.case_credits > 0).length, 'integer', 'ACTUAL'),
+      kpi('caseCredits', 'Total case credits (12m)', r2(tMonth.totals.case_credits ?? 0), 'number', 'ACTUAL'),
+      kpi('orMinutes', 'Total OR minutes (12m)', tMonth.totals.or_minutes ?? 0, 'minutes', 'ACTUAL'),
+      kpi('recognizedRevenue', 'Recognized revenue (12m)', tMonth.totals.recognized_revenue ?? 0, 'currency', 'EXPECTED'),
+    ],
+    sections: [
+      chart('byMonthChart', 'Monthly case credits (trailing 12 months)', 'bar', byMonth.map((m) => m.month), [{ name: 'Case credits', values: byMonth.map((m) => m.case_credits) }], { format: 'number' }),
+      tMonth,
+      tMatrix,
+    ],
+    executiveSummary: [`${r2(tMonth.totals.case_credits ?? 0)} case credits across trailing 12 months ending ${ctx.period.end.slice(0, 7)}.`],
+    missingData: [],
+  };
+}
+
+// ---------------------------------------------------------------------------- PR-29 (F9)
+export function payerTurnaround(ctx) {
+  const P = performed(ctx);
+  const daysFor = (r) => {
+    const rem = F.remittanceDate(r.s);
+    if (!rem || !r.dos) return null;
+    const d = daysBetween(r.dos, rem);
+    return d >= 0 ? d : null;
+  };
+  const median = (arr) => {
+    if (!arr.length) return null;
+    const s = [...arr].sort((a, b) => a - b);
+    const mid = Math.floor(s.length / 2);
+    return s.length % 2 ? s[mid] : r2((s[mid - 1] + s[mid]) / 2);
+  };
+  const allDays = P.map(daysFor).filter((d) => d !== null);
+  const byPayer = groupBy(P, (r) => F.payerName(r.s)).map(([payer, rr]) => {
+    const ds = rr.map(daysFor).filter((d) => d !== null);
+    const within30 = ds.filter((d) => d <= 30).length;
+    return {
+      payer,
+      cases: rr.length,
+      cases_with_remittance: ds.length,
+      avg_days: ds.length ? r2(ds.reduce((a, b) => a + b, 0) / ds.length) : null,
+      median_days: median(ds),
+      min_days: ds.length ? Math.min(...ds) : null,
+      max_days: ds.length ? Math.max(...ds) : null,
+      pct_within_30d: ds.length ? pct(within30, ds.length) : null,
+      net_collections: sumMetric(rr, 'netCollections').value ?? 0,
+    };
+  }).sort((a, b) => (b.avg_days ?? -1) - (a.avg_days ?? -1));
+  const buckets = [
+    ['0–15 days', (d) => d <= 15],
+    ['16–30 days', (d) => d >= 16 && d <= 30],
+    ['31–60 days', (d) => d >= 31 && d <= 60],
+    ['61–90 days', (d) => d >= 61 && d <= 90],
+    ['91+ days', (d) => d >= 91],
+  ].map(([bucket, fn]) => {
+    const rr = P.filter((r) => { const d = daysFor(r); return d !== null && fn(d); });
+    return { bucket, cases: rr.length, pct_of_remitted: pct(rr.length, allDays.length), collected: sumMetric(rr, 'netCollections').value ?? 0 };
+  });
+  return {
+    kpis: [
+      kpi('avgDaysToPayment', 'Average days to payment', allDays.length ? r2(allDays.reduce((a, b) => a + b, 0) / allDays.length) : null, 'days', allDays.length ? 'ACTUAL' : 'UNAVAILABLE'),
+      kpi('medianDaysToPayment', 'Median days to payment', median(allDays), 'days', allDays.length ? 'ACTUAL' : 'UNAVAILABLE'),
+      kpi('pctWithin30Days', 'Paid within 30 days', allDays.length ? pct(allDays.filter((d) => d <= 30).length, allDays.length) : null, 'percent', allDays.length ? 'ACTUAL' : 'UNAVAILABLE'),
+      kpi('remittedCases', 'Cases with remittance date', allDays.length, 'integer', 'ACTUAL'),
+    ],
+    sections: [
+      chart('byPayerChart', 'Average days to payment by payer', 'bar', byPayer.map((x) => x.payer), [{ name: 'Avg days', values: byPayer.map((x) => x.avg_days) }], { format: 'days' }),
+      table('byBucket', 'Turnaround time distribution', cols('bucket|Turnaround bucket', 'cases|Cases|integer|sum', 'pct_of_remitted|% of remitted|percent', 'collected|Collected|currency|sum'), buckets),
+      Object.assign(table('byPayer', 'Payment turnaround by payer', cols('payer|Payer', 'cases|Cases|integer|sum', 'cases_with_remittance|With remittance|integer|sum', 'avg_days|Avg days|days', 'median_days|Median days|days', 'min_days|Min|days', 'max_days|Max|days', 'pct_within_30d|<=30d %|percent', 'net_collections|Net collected|currency|sum'), byPayer), { sheet: 'Payer Turnaround', detail: true }),
+    ],
+    executiveSummary: [`${allDays.length} of ${P.length} performed cases in ${ctx.period.label} have a remittance date; overall average turnaround is ${allDays.length ? r2(allDays.reduce((a, b) => a + b, 0) / allDays.length) : 'unavailable'} days.`],
+    missingData: allDays.length < P.length ? [{ metric: 'Remittance date', reason: `${P.length - allDays.length} cases have no remittance_date recorded and are excluded from turnaround averages.` }] : [],
+    completeness: allDays.length ? 'COMPLETE' : 'PARTIAL',
+  };
+}
+
+// ---------------------------------------------------------------------------- PR-30 (F12)
+export function payerProfitability(ctx) {
+  const P = performed(ctx);
+  const rows = groupBy(P, (r) => F.payerName(r.s)).map(([payer, rr]) => {
+    const rev = sumMetric(rr, 'recognizedRevenue').value;
+    const col = sumMetric(rr, 'netCollections').value;
+    const cost = sumMetric(rr, 'directClinicalCost').value;
+    const cm = sumMetric(rr, 'contributionMargin').value;
+    return {
+      payer,
+      cases: rr.length,
+      gross_charges: sumMetric(rr, 'grossCharges').value,
+      recognized_revenue: rev,
+      net_collections: col,
+      direct_cost: cost,
+      contribution_margin: cm,
+      margin_per_case: cm === null ? null : r2(cm / rr.length),
+      margin_pct: pct(cm, rev),
+    };
+  }).sort((a, b) => (b.contribution_margin ?? 0) - (a.contribution_margin ?? 0));
+  const t = table('byPayer', 'Profitability by payer', cols('payer|Payer', 'cases|Cases|integer|sum', 'gross_charges|Gross charges|currency|sum', 'recognized_revenue|Recognized revenue|currency|sum', 'net_collections|Net collections|currency|sum', 'direct_cost|Direct cost|currency|sum', 'contribution_margin|Contribution margin|currency|sum', 'margin_per_case|Margin / case|currency', 'margin_pct|Margin %|percent'), rows);
+  t.detail = true;
+  return {
+    kpis: [
+      kpi('payers', 'Payers', rows.length, 'integer', 'ACTUAL'),
+      kpi('recognizedRevenue', 'Recognized revenue', t.totals.recognized_revenue, 'currency', basisOf(P, 'recognizedRevenue')),
+      kpi('directClinicalCost', 'Direct clinical cost', t.totals.direct_cost, 'currency', basisOf(P, 'directClinicalCost')),
+      kpi('contributionMargin', 'Contribution margin', t.totals.contribution_margin, 'currency', basisOf(P, 'contributionMargin')),
+    ],
+    sections: [
+      chart('byPayerChart', 'Contribution margin by payer', 'bar', rows.map((x) => x.payer), [{ name: 'Contribution margin', values: rows.map((x) => x.contribution_margin) }]),
+      t,
+    ],
+    executiveSummary: [`${rows.length} payers; total contribution margin ${usdText(t.totals.contribution_margin)} across ${P.length} performed cases.`],
+    missingData: missingFor(P, ['directClinicalCost', 'recognizedRevenue']),
+  };
+}
+
+// ---------------------------------------------------------------------------- PR-32 (G2)
+export function implantCostPerCase(ctx) {
+  const P = performed(ctx);
+  const implantCases = P.filter((r) => (F.implantCost(r.s) ?? 0) > 0);
+  const totalCost = sumBy(implantCases, (r) => F.implantCost(r.s)) ?? 0;
+  const byProcedure = groupBy(implantCases, (r) => F.cptCodes(r.s)[0] ?? F.procedureName(r.s) ?? 'No CPT recorded').map(([procedure, rr]) => {
+    const cost = sumBy(rr, (r) => F.implantCost(r.s)) ?? 0;
+    const vals = rr.map((r) => F.implantCost(r.s));
+    return {
+      procedure,
+      implant_cases: rr.length,
+      total_implant_cost: cost,
+      avg_implant_cost: r2(cost / rr.length),
+      min_implant_cost: Math.min(...vals),
+      max_implant_cost: Math.max(...vals),
+    };
+  }).sort((a, b) => b.total_implant_cost - a.total_implant_cost);
+  const bySurgeon = groupBy(implantCases, (r) => F.surgeonName(r.s)).map(([surgeon, rr]) => {
+    const cost = sumBy(rr, (r) => F.implantCost(r.s)) ?? 0;
+    return {
+      surgeon,
+      implant_cases: rr.length,
+      total_implant_cost: cost,
+      avg_implant_cost: r2(cost / rr.length),
+      share_pct: pct(cost, totalCost),
+    };
+  }).sort((a, b) => b.total_implant_cost - a.total_implant_cost);
+  const missingImplant = P.filter((r) => F.implantCost(r.s) === null).length;
+  return {
+    kpis: [
+      kpi('implantCases', 'Cases with implant cost', implantCases.length, 'integer', 'ACTUAL'),
+      kpi('totalImplantCost', 'Total implant cost', totalCost, 'currency', 'ACTUAL'),
+      kpi('avgImplantCost', 'Avg implant cost / implant case', implantCases.length ? r2(totalCost / implantCases.length) : null, 'currency', implantCases.length ? 'ACTUAL' : 'UNAVAILABLE'),
+      kpi('avgAllCases', 'Avg implant cost / all performed cases', P.length ? r2(totalCost / P.length) : null, 'currency', P.length ? 'ACTUAL' : 'UNAVAILABLE'),
+    ],
+    sections: [
+      chart('byProcedureChart', 'Implant cost by procedure / CPT', 'bar', byProcedure.slice(0, 12).map((x) => x.procedure), [{ name: 'Implant cost', values: byProcedure.slice(0, 12).map((x) => x.total_implant_cost) }]),
+      table('byProcedure', 'Implant cost per case by procedure / CPT', cols('procedure|CPT / Procedure', 'implant_cases|Implant cases|integer|sum', 'total_implant_cost|Total implant cost|currency|sum', 'avg_implant_cost|Avg / case|currency', 'min_implant_cost|Min|currency', 'max_implant_cost|Max|currency'), byProcedure),
+      Object.assign(table('bySurgeon', 'Implant cost per case by surgeon', cols('surgeon|Surgeon', 'implant_cases|Implant cases|integer|sum', 'total_implant_cost|Total implant cost|currency|sum', 'avg_implant_cost|Avg / case|currency', 'share_pct|Share %|percent'), bySurgeon), { sheet: 'Surgeon Breakdown', detail: true }),
+    ],
+    executiveSummary: [`${implantCases.length} of ${P.length} performed cases recorded implant costs totaling ${usdText(totalCost)} (${implantCases.length ? usdText(r2(totalCost / implantCases.length)) : 'unavailable'} average per implant case).`],
+    missingData: missingImplant ? [{ metric: 'Implant cost detail', reason: `${missingImplant} performed cases have null implants_cost; item-level vendor invoices are not captured.` }] : [],
+  };
+}
+
+// ---------------------------------------------------------------------------- PR-33 (G8)
+export function implantProfitMargin(ctx) {
+  const P = performed(ctx).filter((r) => (F.implantCost(r.s) ?? 0) > 0);
+  const rows = groupBy(P, (r) => F.surgeonName(r.s)).map(([surgeon, rr]) => {
+    const imp = sumBy(rr, (r) => F.implantCost(r.s)) ?? 0;
+    const rev = sumMetric(rr, 'recognizedRevenue').value;
+    const dc = sumMetric(rr, 'directClinicalCost').value;
+    const cm = sumMetric(rr, 'contributionMargin').value;
+    const otherDirect = dc !== null ? subMoney(dc, imp) : null;
+    return {
+      surgeon,
+      implant_cases: rr.length,
+      recognized_revenue: rev,
+      implant_cost: imp,
+      other_direct_cost: otherDirect,
+      contribution_margin: cm,
+      implant_pct_of_revenue: pct(imp, rev),
+      margin_pct: pct(cm, rev),
+    };
+  }).sort((a, b) => (b.contribution_margin ?? 0) - (a.contribution_margin ?? 0));
+  const t = table('bySurgeon', 'Implant profit margin by surgeon', cols('surgeon|Surgeon', 'implant_cases|Implant cases|integer|sum', 'recognized_revenue|Recognized revenue|currency|sum', 'implant_cost|Implant cost|currency|sum', 'other_direct_cost|Other direct cost|currency|sum', 'contribution_margin|Contribution margin|currency|sum', 'implant_pct_of_revenue|Implant % of rev|percent', 'margin_pct|Margin %|percent'), rows);
+  t.detail = true;
+  return {
+    kpis: [
+      kpi('implantCases', 'Implant cases', P.length, 'integer', 'ACTUAL'),
+      kpi('recognizedRevenue', 'Recognized revenue', t.totals.recognized_revenue, 'currency', basisOf(P, 'recognizedRevenue')),
+      kpi('implantCost', 'Implant cost', t.totals.implant_cost, 'currency', 'ACTUAL'),
+      kpi('contributionMargin', 'Contribution margin', t.totals.contribution_margin, 'currency', basisOf(P, 'contributionMargin')),
+      kpi('marginPct', 'Implant case margin %', pct(t.totals.contribution_margin, t.totals.recognized_revenue), 'percent', basisOf(P, 'contributionMargin')),
+    ],
+    sections: [
+      chart('bySurgeonChart', 'Implant cost vs contribution margin by surgeon', 'bar', rows.map((x) => x.surgeon), [
+        { name: 'Implant cost', values: rows.map((x) => x.implant_cost) },
+        { name: 'Contribution margin', values: rows.map((x) => x.contribution_margin) },
+      ]),
+      t,
+    ],
+    executiveSummary: [`${P.length} implant cases generated ${usdText(t.totals.contribution_margin)} contribution margin (${pct(t.totals.contribution_margin, t.totals.recognized_revenue) ?? 'unavailable'}% margin) on ${usdText(t.totals.implant_cost)} implant spend.`],
+    missingData: [{ metric: 'Implant carve-out reimbursement', reason: 'Payer implant carve-out revenue is not captured; margin uses whole-case recognized revenue.' }],
+    completeness: 'PARTIAL',
   };
 }
 
