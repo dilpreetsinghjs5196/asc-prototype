@@ -3506,7 +3506,7 @@
     "implementationStatus": "PARTIALLY_AVAILABLE",
     "validationStatus": "NOT_VALIDATED",
     "reportVersion": null,
-    "coveredByPriorityReport": null
+    "coveredByPriorityReport": "PR-89"
   },
   {
     "inventoryId": "B21",
@@ -5691,38 +5691,68 @@
     "category": "operating_rooms",
     "accessLevel": "OPERATIONAL",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-D10",
-    "name": "Surgical schedule delays",
-    "description": "Audit gap: BookingAccuracyView snake/camel mismatch hides downstream delay minutes in live mode; delay reason codes not persisted in SurgeryScheduler",
+    "reportId": "PR-133",
+    "name": "Surgical Schedule Delays",
+    "description": "Start-time variance (>5m, >15m, avg delay) comparing scheduled vs actual_start_time.",
     "requiredPermissions": {
       "access": "OPERATIONAL",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "surgeries (`turnover_time`, `actual_start_time`, `actual_duration_minutes`)",
-        "field": null,
+        "name": "Surgical cases",
+        "field": "surgeries.date, status, cancelled_at",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Operating room",
+        "field": "surgeries.or_room / operating_room_id",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Scheduled and actual duration",
+        "field": "surgeries.duration_minutes, actual_duration_minutes, start_time",
         "status": "CAPTURED"
       }
     ],
-    "periods": [],
+    "periods": [
+      "DAILY",
+      "WEEKLY",
+      "MONTHLY",
+      "QUARTERLY",
+      "ANNUAL",
+      "YTD",
+      "CUSTOM"
+    ],
     "filters": [
       "facility",
       "operatingRoom",
       "surgeon"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
+    "methodology": "actual_start_time - start_time on performed cases; UNAVAILABLE when actual_start_time is null.",
+    "datasetProvider": "surgicalScheduleDelays",
+    "summaryMetrics": [
+      "evaluatedCases",
+      "delayedOver5m",
+      "delayedOver15m",
+      "avgDelayMin"
+    ],
+    "tables": [
+      "byRoom"
+    ],
     "charts": [],
-    "exportFormats": [],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
     "dataAvailability": [],
     "implementationStatus": "PARTIALLY_AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "D11",
@@ -5993,38 +6023,61 @@
     "category": "operating_rooms",
     "accessLevel": "OPERATIONAL",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-D15",
-    "name": "Staffing utilization",
-    "description": "Audit gap: No Staff-Hours Worked vs Staffed Shift Hours or RN/Anesthesia/Tech staffing utilization % report",
+    "reportId": "PR-134",
+    "name": "Staffing Utilization",
+    "description": "Staffed room window hours vs occupied OR hours by operating room.",
     "requiredPermissions": {
       "access": "OPERATIONAL",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "staff, room_staffing_windows, staff_time_off, surgeries",
-        "field": null,
+        "name": "Operating room",
+        "field": "surgeries.or_room / operating_room_id",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Scheduled and actual duration",
+        "field": "surgeries.duration_minutes, actual_duration_minutes, start_time",
         "status": "CAPTURED"
       }
     ],
-    "periods": [],
+    "periods": [
+      "DAILY",
+      "WEEKLY",
+      "MONTHLY",
+      "QUARTERLY",
+      "ANNUAL",
+      "YTD",
+      "CUSTOM"
+    ],
     "filters": [
       "facility",
-      "operatingRoom",
-      "surgeon"
+      "operatingRoom"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
+    "methodology": "Compares room_staffing_windows against occupied OR hours; RN/tech shift hours external.",
+    "datasetProvider": "staffingUtilization",
+    "summaryMetrics": [
+      "staffedHours",
+      "occupiedHours",
+      "staffedUtilPct"
+    ],
+    "tables": [
+      "byRoom"
+    ],
     "charts": [],
-    "exportFormats": [],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
     "dataAvailability": [],
     "implementationStatus": "PARTIALLY_AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "D16",
@@ -6035,38 +6088,74 @@
     "category": "operating_rooms",
     "accessLevel": "OPERATIONAL",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-D16",
-    "name": "Facility productivity",
-    "description": "Audit gap: Fragmented across views without a unified Cases/FTE & Hours Worked productivity metric",
+    "reportId": "PR-131",
+    "name": "Facility Productivity",
+    "description": "Cases per operating day, occupied OR hours, revenue and contribution margin per OR hour by room.",
     "requiredPermissions": {
       "access": "OPERATIONAL",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "surgeries, operating_rooms, room_staffing_windows",
-        "field": null,
+        "name": "Surgical cases",
+        "field": "surgeries.date, status, cancelled_at",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Operating room",
+        "field": "surgeries.or_room / operating_room_id",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Scheduled and actual duration",
+        "field": "surgeries.duration_minutes, actual_duration_minutes, start_time",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Expected reimbursement",
+        "field": "surgeries.expected_reimbursement",
         "status": "CAPTURED"
       }
     ],
-    "periods": [],
+    "periods": [
+      "DAILY",
+      "WEEKLY",
+      "MONTHLY",
+      "QUARTERLY",
+      "ANNUAL",
+      "YTD",
+      "CUSTOM"
+    ],
     "filters": [
       "facility",
-      "operatingRoom",
-      "surgeon"
+      "operatingRoom"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
-    "charts": [],
-    "exportFormats": [],
+    "methodology": "Aggregates performed cases and occupied OR hours from vw_or_utilization_base / surgeries.",
+    "datasetProvider": "facilityProductivity",
+    "summaryMetrics": [
+      "performedCases",
+      "casesPerDay",
+      "occupiedHours",
+      "revPerOrHour"
+    ],
+    "tables": [
+      "byRoom"
+    ],
+    "charts": [
+      "byRoom"
+    ],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
     "dataAvailability": [],
-    "implementationStatus": "PARTIALLY_AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "implementationStatus": "AVAILABLE",
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "D17",
@@ -6077,37 +6166,66 @@
     "category": "forecasting",
     "accessLevel": "EXECUTIVE",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-D17",
-    "name": "Capacity forecasting",
-    "description": "Audit gap: NextBestCaseView uses synthetic 240m slots & mismatched field names (windowStart vs startTime); no multi-week OR capacity demand-vs-supply forecast",
+    "reportId": "PR-135",
+    "name": "Capacity Forecasting",
+    "description": "Historical performed OR workload vs future scheduled surgical capacity.",
     "requiredPermissions": {
       "access": "EXECUTIVE",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "surgeries, operating_rooms, cpt_codes",
-        "field": null,
+        "name": "Surgical cases",
+        "field": "surgeries.date, status, cancelled_at",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Operating room",
+        "field": "surgeries.or_room / operating_room_id",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Scheduled and actual duration",
+        "field": "surgeries.duration_minutes, actual_duration_minutes, start_time",
         "status": "CAPTURED"
       }
     ],
-    "periods": [],
+    "periods": [
+      "DAILY",
+      "WEEKLY",
+      "MONTHLY",
+      "QUARTERLY",
+      "ANNUAL",
+      "YTD",
+      "CUSTOM"
+    ],
     "filters": [
       "facility",
-      "scenario"
+      "operatingRoom"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
+    "methodology": "Separates performed ACTUAL cases from future Scheduled PROJECTED cases.",
+    "datasetProvider": "capacityForecasting",
+    "summaryMetrics": [
+      "performedCases",
+      "futureScheduledCases",
+      "futureScheduledHours"
+    ],
+    "tables": [
+      "capacity"
+    ],
     "charts": [],
-    "exportFormats": [],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
     "dataAvailability": [],
     "implementationStatus": "PARTIALLY_AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "D18",
@@ -6193,38 +6311,66 @@
     "category": "operating_rooms",
     "accessLevel": "OPERATIONAL",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-D19",
-    "name": "Operating room bottleneck analysis",
-    "description": "Audit gap: No DB-backed persistent bottleneck alerts or export",
+    "reportId": "PR-132",
+    "name": "Operating Room Bottleneck Analysis",
+    "description": "Room × day-of-week workload and turnover distribution highlighting peak bottlenecks.",
     "requiredPermissions": {
       "access": "OPERATIONAL",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "surgeries, operating_rooms",
-        "field": null,
+        "name": "Surgical cases",
+        "field": "surgeries.date, status, cancelled_at",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Operating room",
+        "field": "surgeries.or_room / operating_room_id",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Scheduled and actual duration",
+        "field": "surgeries.duration_minutes, actual_duration_minutes, start_time",
         "status": "CAPTURED"
       }
     ],
-    "periods": [],
+    "periods": [
+      "DAILY",
+      "WEEKLY",
+      "MONTHLY",
+      "QUARTERLY",
+      "ANNUAL",
+      "YTD",
+      "CUSTOM"
+    ],
     "filters": [
       "facility",
-      "operatingRoom",
-      "surgeon"
+      "operatingRoom"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
+    "methodology": "Groups performed cases by OR room and weekday.",
+    "datasetProvider": "orBottleneckAnalysis",
+    "summaryMetrics": [
+      "slotsAnalyzed",
+      "peakHours",
+      "totalCases"
+    ],
+    "tables": [
+      "bottlenecks"
+    ],
     "charts": [],
-    "exportFormats": [],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
     "dataAvailability": [],
-    "implementationStatus": "PARTIALLY_AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "implementationStatus": "AVAILABLE",
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "E1",
@@ -8102,7 +8248,9 @@
     "implementationStatus": "PARTIALLY_AVAILABLE",
     "validationStatus": "LOCALLY_VALIDATED",
     "reportVersion": "1.0.0",
-    "relatedInventoryIds": []
+    "relatedInventoryIds": [
+      "B20"
+    ]
   },
   {
     "inventoryId": "G1",
@@ -10252,37 +10400,71 @@
     "category": "forecasting",
     "accessLevel": "EXECUTIVE",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-H20",
-    "name": "Strategic expansion scenario analysis",
-    "description": "Audit gap: calculateScenarioProjections hardcodes avgDurationMinutes=76 regardless of live center speed; freeze/approve mutates in-memory seed store",
+    "reportId": "PR-136",
+    "name": "Strategic Expansion Scenario Analysis",
+    "description": "Models +10% and +20% case volume expansion scenarios on Year 1 Pro Forma baseline.",
     "requiredPermissions": {
       "access": "EXECUTIVE",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "surgeries, operating_rooms, facilityOpexConfig",
-        "field": null,
+        "name": "Management forecast assumptions",
+        "field": "forecast assumption set",
+        "status": "CONFIG_REQUIRED"
+      },
+      {
+        "name": "Expected reimbursement",
+        "field": "surgeries.expected_reimbursement",
         "status": "CAPTURED"
+      },
+      {
+        "name": "Direct clinical costs",
+        "field": "surgeries.supplies_cost, implants_cost, actual_labor_cost, actual_room_cost",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Facility operating expenses",
+        "field": "facility OpEx configuration",
+        "status": "CONFIG_REQUIRED"
       }
     ],
-    "periods": [],
+    "periods": [
+      "MONTHLY",
+      "QUARTERLY",
+      "ANNUAL",
+      "YTD",
+      "CUSTOM"
+    ],
     "filters": [
       "facility",
       "scenario"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
+    "methodology": "Extends PR-24 proForma baseline; UNAVAILABLE without approved proForma assumptions.",
+    "datasetProvider": "strategicExpansionScenario",
+    "summaryMetrics": [
+      "baseRevenue",
+      "plus20Revenue"
+    ],
+    "tables": [
+      "scenarios"
+    ],
     "charts": [],
-    "exportFormats": [],
-    "dataAvailability": [],
-    "implementationStatus": "PARTIALLY_AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
+    "dataAvailability": [
+      "Management forecast assumptions: CONFIG_REQUIRED",
+      "Facility operating expenses: CONFIG_REQUIRED"
+    ],
+    "implementationStatus": "REQUIRES_ADDITIONAL_DATA",
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "I1",
@@ -10651,37 +10833,53 @@
     "category": "clinical_quality",
     "accessLevel": "OPERATIONAL",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-I9",
-    "name": "Compliance-related reporting",
-    "description": "Audit gap: No clinical credentialing/infection/QAPI compliance report; fn_log_export_audit_event fails at runtime due to missing event_id column on audit_logs; sqlExporter plaintext dump",
+    "reportId": "PR-137",
+    "name": "Compliance-Related Reporting",
+    "description": "Internal H&P, pre-op labs and cancellation-reason compliance controls.",
     "requiredPermissions": {
       "access": "OPERATIONAL",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "audit_logs, rpt_access_audit, roles/facility_memberships",
-        "field": null,
+        "name": "Surgical cases",
+        "field": "surgeries.date, status, cancelled_at",
         "status": "CAPTURED"
       }
     ],
-    "periods": [],
-    "filters": [
-      "facility",
-      "surgeon"
+    "periods": [
+      "MONTHLY",
+      "QUARTERLY",
+      "ANNUAL",
+      "YTD",
+      "CUSTOM"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
+    "filters": [
+      "facility"
+    ],
+    "methodology": "Evaluates hp_cleared, labs_cleared and cancellation_reason completeness.",
+    "datasetProvider": "complianceReporting",
+    "summaryMetrics": [
+      "performedCases",
+      "hpCompliancePct",
+      "labsCompliancePct"
+    ],
+    "tables": [
+      "controls"
+    ],
     "charts": [],
-    "exportFormats": [],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
     "dataAvailability": [],
     "implementationStatus": "PARTIALLY_AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "I10",
@@ -10749,36 +10947,59 @@
     "category": "data_integrity",
     "accessLevel": "OPERATIONAL",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-J1",
-    "name": "Extraction history",
-    "description": "Audit gap: Zero Supabase `extraction_history` table; Chrome extension run state lost on browser restart; `commitApprovedSisSync` logs no batch row",
+    "reportId": "PR-141",
+    "name": "SIS Extraction & Sync Audit",
+    "description": "Monthly facility case ingestion summary and SIS sync batch audit status.",
     "requiredPermissions": {
       "access": "OPERATIONAL",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "v6.5 chrome.storage.session/local (`sisJob`, `batchState`, `monthState`); indirect `audit_logs` trigger on surgeries",
-        "field": null,
+        "name": "Surgical cases",
+        "field": "surgeries.date, status, cancelled_at",
         "status": "CAPTURED"
       }
     ],
-    "periods": [],
+    "periods": [
+      "MONTHLY",
+      "QUARTERLY",
+      "ANNUAL",
+      "YTD",
+      "CUSTOM"
+    ],
     "filters": [
       "facility"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
+    "methodology": "Summarizes synchronized facility cases by month; flags batch telemetry when sis_sync_batches is not loaded.",
+    "datasetProvider": "sisExtractionAudit",
+    "summaryMetrics": [
+      "importedCases",
+      "monthsCovered"
+    ],
+    "tables": [
+      "byMonth"
+    ],
     "charts": [],
-    "exportFormats": [],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
     "dataAvailability": [],
     "implementationStatus": "PARTIALLY_AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": [
+      "J2",
+      "J3",
+      "J14",
+      "J15",
+      "J17",
+      "J22"
+    ]
   },
   {
     "inventoryId": "J2",
@@ -10818,7 +11039,7 @@
     "implementationStatus": "PARTIALLY_AVAILABLE",
     "validationStatus": "NOT_VALIDATED",
     "reportVersion": null,
-    "coveredByPriorityReport": null
+    "coveredByPriorityReport": "PR-141"
   },
   {
     "inventoryId": "J3",
@@ -10858,7 +11079,7 @@
     "implementationStatus": "PARTIALLY_AVAILABLE",
     "validationStatus": "NOT_VALIDATED",
     "reportVersion": null,
-    "coveredByPriorityReport": null
+    "coveredByPriorityReport": "PR-141"
   },
   {
     "inventoryId": "J4",
@@ -10869,36 +11090,87 @@
     "category": "data_integrity",
     "accessLevel": "OPERATIONAL",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-J4",
-    "name": "Extraction completeness",
-    "description": "Audit gap: Live DOM bridge reads single visible page only (manual page-by-page); completeness gap report in CaseCompletenessView has broken live keys",
+    "reportId": "PR-138",
+    "name": "Extraction Completeness",
+    "description": "Field-level completeness across 8 canonical extracted surgical case attributes.",
     "requiredPermissions": {
       "access": "OPERATIONAL",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "v6.5 `skippedDates` / `unverifiedDates`; live bridge `extractPaginationInfo`",
-        "field": null,
+        "name": "Surgical cases",
+        "field": "surgeries.date, status, cancelled_at",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Operating room",
+        "field": "surgeries.or_room / operating_room_id",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Surgeon attribution",
+        "field": "surgeries.surgeon_id / case_surgeons",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Payer",
+        "field": "surgeries.payer / insurance",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "CPT codes",
+        "field": "surgery_procedures / surgeries.cpt_codes",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Gross charges",
+        "field": "surgeries.billed_amount",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Expected reimbursement",
+        "field": "surgeries.expected_reimbursement",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Scheduled and actual duration",
+        "field": "surgeries.duration_minutes, actual_duration_minutes, start_time",
         "status": "CAPTURED"
       }
     ],
-    "periods": [],
+    "periods": [
+      "MONTHLY",
+      "QUARTERLY",
+      "ANNUAL",
+      "YTD",
+      "CUSTOM"
+    ],
     "filters": [
       "facility"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
+    "methodology": "Evaluates non-null/mapped rate across date, OR, surgeon, payer, CPT, charges, expected and duration.",
+    "datasetProvider": "extractionCompleteness",
+    "summaryMetrics": [
+      "totalCases",
+      "overallCompletenessPct"
+    ],
+    "tables": [
+      "fields"
+    ],
     "charts": [],
-    "exportFormats": [],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
     "dataAvailability": [],
-    "implementationStatus": "PARTIALLY_AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "implementationStatus": "AVAILABLE",
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "J5",
@@ -10909,36 +11181,78 @@
     "category": "data_integrity",
     "accessLevel": "OPERATIONAL",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-J5",
-    "name": "Missing records",
-    "description": "Audit gap: Diff exists transiently per upload/scan session; not persisted to a backend reconciliation table; CSV lacks audit log event",
+    "reportId": "PR-139",
+    "name": "Missing Records",
+    "description": "Performed surgical cases missing one or more core clinical or billing fields.",
     "requiredPermissions": {
       "access": "OPERATIONAL",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "SIS payload vs Supabase `surgeries` & `or_block_schedule`",
-        "field": null,
+        "name": "Surgical cases",
+        "field": "surgeries.date, status, cancelled_at",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Operating room",
+        "field": "surgeries.or_room / operating_room_id",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "CPT codes",
+        "field": "surgery_procedures / surgeries.cpt_codes",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Payer",
+        "field": "surgeries.payer / insurance",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Surgeon attribution",
+        "field": "surgeries.surgeon_id / case_surgeons",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Gross charges",
+        "field": "surgeries.billed_amount",
         "status": "CAPTURED"
       }
     ],
-    "periods": [],
+    "periods": [
+      "MONTHLY",
+      "QUARTERLY",
+      "ANNUAL",
+      "YTD",
+      "CUSTOM"
+    ],
     "filters": [
       "facility"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
+    "methodology": "Flags cases missing OR, CPT, payer, surgeon or gross charges.",
+    "datasetProvider": "missingRecordsReport",
+    "summaryMetrics": [
+      "performedCases",
+      "casesMissingFields",
+      "completePct"
+    ],
+    "tables": [
+      "missing"
+    ],
     "charts": [],
-    "exportFormats": [],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
     "dataAvailability": [],
-    "implementationStatus": "PARTIALLY_AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "implementationStatus": "AVAILABLE",
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "J6",
@@ -10949,36 +11263,73 @@
     "category": "data_integrity",
     "accessLevel": "OPERATIONAL",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-J6",
-    "name": "Duplicate records",
-    "description": "Audit gap: Merge/golden-master actions in DuplicateMatchingRulesView mutate in-memory seed store only (never write to Supabase `patients`/`surgeries`)",
+    "reportId": "PR-140",
+    "name": "Duplicate Records",
+    "description": "Detects potential duplicate surgical cases sharing identical DOS, surgeon, primary CPT, OR and charge.",
     "requiredPermissions": {
       "access": "OPERATIONAL",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "surgeries, patients; `136_duplicate_and_matching_rules` unused",
-        "field": null,
+        "name": "Surgical cases",
+        "field": "surgeries.date, status, cancelled_at",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Surgeon attribution",
+        "field": "surgeries.surgeon_id / case_surgeons",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "CPT codes",
+        "field": "surgery_procedures / surgeries.cpt_codes",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Operating room",
+        "field": "surgeries.or_room / operating_room_id",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Gross charges",
+        "field": "surgeries.billed_amount",
         "status": "CAPTURED"
       }
     ],
-    "periods": [],
+    "periods": [
+      "MONTHLY",
+      "QUARTERLY",
+      "ANNUAL",
+      "YTD",
+      "CUSTOM"
+    ],
     "filters": [
       "facility"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
+    "methodology": "Deterministic multi-attribute signature scan across facility cases.",
+    "datasetProvider": "duplicateRecordsReport",
+    "summaryMetrics": [
+      "totalCases",
+      "duplicateCandidates",
+      "uniqueRatePct"
+    ],
+    "tables": [
+      "duplicates"
+    ],
     "charts": [],
-    "exportFormats": [],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
     "dataAvailability": [],
-    "implementationStatus": "PARTIALLY_AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "implementationStatus": "AVAILABLE",
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "J7",
@@ -11452,7 +11803,7 @@
     "implementationStatus": "PARTIALLY_AVAILABLE",
     "validationStatus": "NOT_VALIDATED",
     "reportVersion": null,
-    "coveredByPriorityReport": null
+    "coveredByPriorityReport": "PR-141"
   },
   {
     "inventoryId": "J15",
@@ -11492,7 +11843,7 @@
     "implementationStatus": "PARTIALLY_AVAILABLE",
     "validationStatus": "NOT_VALIDATED",
     "reportVersion": null,
-    "coveredByPriorityReport": null
+    "coveredByPriorityReport": "PR-141"
   },
   {
     "inventoryId": "J16",
@@ -11588,7 +11939,7 @@
     "implementationStatus": "PARTIALLY_AVAILABLE",
     "validationStatus": "NOT_VALIDATED",
     "reportVersion": null,
-    "coveredByPriorityReport": null
+    "coveredByPriorityReport": "PR-141"
   },
   {
     "inventoryId": "J18",
@@ -11898,6 +12249,6 @@
     "implementationStatus": "PARTIALLY_AVAILABLE",
     "validationStatus": "NOT_VALIDATED",
     "reportVersion": null,
-    "coveredByPriorityReport": null
+    "coveredByPriorityReport": "PR-141"
   }
 ]

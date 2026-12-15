@@ -43,7 +43,7 @@ const RUNS = {
   'PR-60': M, 'PR-61': M, 'PR-62': M, 'PR-63': M, 'PR-64': M, 'PR-65': M, 'PR-66': M, 'PR-67': M, 'PR-68': Q, 'PR-69': Q, 'PR-70': Q,
   'PR-71': M, 'PR-72': M, 'PR-73': M,
   'PR-74': W, 'PR-75': Q, 'PR-76': A, 'PR-77': Y,
-  ...Object.fromEntries(Array.from({ length: 53 }, (_, i) => [`PR-${i + 78}`, (i + 78 === 127 ? A : M)])),
+  ...Object.fromEntries(Array.from({ length: 64 }, (_, i) => [`PR-${i + 78}`, (i + 78 === 127 ? A : M)])),
 };
 const sha = (b) => createHash('sha256').update(b).digest('hex');
 const cents = (v) => Math.round(Number(v) * 100);

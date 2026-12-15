@@ -51,6 +51,11 @@ import {
   surgeonEbitdaContribution, payerUnderpaymentTrends, fiveYearBusinessForecast,
   workingCapitalAnalysis, lastSuccessfulSync, dataFreshness,
 } from './providers/wave3BatchB.js';
+import {
+  facilityProductivity, orBottleneckAnalysis, surgicalScheduleDelays, staffingUtilization,
+  capacityForecasting, strategicExpansionScenario, complianceReporting,
+  extractionCompleteness, missingRecordsReport, duplicateRecordsReport, sisExtractionAudit,
+} from './providers/wave4Batch.js';
 
 export const PROVIDERS = {
   dailyAdminBrief, monthlyCfo, monthlyCaseLog, paidVsUnpaid, expectedVsActual, reimbursementVariance,
@@ -84,6 +89,9 @@ export const PROVIDERS = {
   historicalImportCoverage, dataQualityScore,
   surgeonEbitdaContribution, payerUnderpaymentTrends, fiveYearBusinessForecast,
   workingCapitalAnalysis, lastSuccessfulSync, dataFreshness,
+  facilityProductivity, orBottleneckAnalysis, surgicalScheduleDelays, staffingUtilization,
+  capacityForecasting, strategicExpansionScenario, complianceReporting,
+  extractionCompleteness, missingRecordsReport, duplicateRecordsReport, sisExtractionAudit,
 };
 
 export const hasProvider = (reportId) => Boolean(PROVIDERS[getReportById(reportId)?.datasetProvider]);

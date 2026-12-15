@@ -35,10 +35,10 @@ test('every entry carries the required registry fields and valid statuses', () =
   }
 });
 
-test('130 priority templates map onto existing inventory IDs, one each', () => {
+test('141 priority templates map onto existing inventory IDs, one each', () => {
   const pr = getPriorityReports();
-  assert.equal(pr.length, 130);
-  assert.equal(new Set(PRIORITY_REPORTS.map((p) => p.inventoryId)).size, 130);
+  assert.equal(pr.length, 141);
+  assert.equal(new Set(PRIORITY_REPORTS.map((p) => p.inventoryId)).size, 141);
   for (const p of PRIORITY_REPORTS) {
     assert.ok(getReportById(p.inventoryId), `${p.id} inventory ${p.inventoryId} missing`);
     assert.ok(p.methodology && p.summaryMetrics.length && p.dataRequirements.length, `${p.id} incomplete definition`);
@@ -51,7 +51,7 @@ test('reports without a shared-engine template are never presented as operationa
     assert.equal(r.validationStatus, 'NOT_VALIDATED', r.reportId);
     assert.deepEqual(r.exportFormats, [], r.reportId);
   }
-  assert.ok(registrySummary().byImplementation.AVAILABLE <= 130);
+  assert.ok(registrySummary().byImplementation.AVAILABLE <= 141);
 });
 
 test('validation status comes only from the local validation ledger; never staging/production from code', () => {
