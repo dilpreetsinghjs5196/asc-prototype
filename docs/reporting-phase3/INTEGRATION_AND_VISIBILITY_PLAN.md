@@ -1,6 +1,6 @@
 # Integration and Visibility Plan (Phase 3 follow-up)
 
-Date: 2026-12-14. Status: **plan only. Awaiting approval. Nothing consolidated, pushed, merged or deployed.**
+Date: 2026-12-14. **Status update, 2026-12-15: the local consolidation was approved and done (merge 0274bf0), and the synthetic preview runs at http://localhost:5173/report-preview.html. See LOCAL_INTEGRATION_REPORT.md. Nothing has been pushed, merged into main or deployed.** The text below is the original plan, kept as a record; where it says the preview is blocked or that the 184 rollback restores anonymous access, it is superseded.
 
 ## 1. Audit of the two worktrees (one repository)
 

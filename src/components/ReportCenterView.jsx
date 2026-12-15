@@ -110,7 +110,7 @@ function Preview({ doc }) {
   );
 }
 
-export default function ReportCenterView({ activeFacility, surgeries = [], userRole = 'viewer', enabled = true }) {
+export default function ReportCenterView({ activeFacility, surgeries = [], userRole = 'viewer', enabled = true, synthetic = false }) {
   const registry = useMemo(() => getReportRegistry(), []);
   const summary = useMemo(() => registrySummary(), []);
   const [category, setCategory] = useState('ALL');
@@ -199,7 +199,7 @@ export default function ReportCenterView({ activeFacility, surgeries = [], userR
     try {
       const d = generateReport(def.reportId, {
         cases: surgeries, facility: { id: activeFacility?.id, name: activeFacility?.name, timezone: activeFacility?.timezone },
-        period: periodInput, asOf: todayIso(), filters: overrides.filters || filters, config,
+        period: periodInput, asOf: todayIso(), filters: overrides.filters || filters, config, synthetic,
       });
       setDoc(d);
       return d;

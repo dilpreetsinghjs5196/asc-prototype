@@ -64,6 +64,33 @@ test('preview: exports are audited and listed in history', async () => {
   assert.equal((await rpc('fn_list_report_runs', { p_facility_id: Bfac })).error?.message, 'permission denied (synthetic preview)');
 });
 
+test('preview: PR-11 shows the short-paid claims to the cent; documents carry the synthetic label', () => {
+  B.setPreviewUser('syn-cfo');
+  const cases = B.casesFor(A);
+  const d = generateReport('PR-11', { cases, facility: B.FACILITIES[0], asOf: '2026-12-15', period: { type: 'MONTHLY', anchorDate: '2026-10-15' }, synthetic: true });
+  const short = cases.filter((c) => B.SHORT_PAID.has(c.id) && c.date.startsWith('2026-10'));
+  assert.ok(short.length > 0, 'fixture has short-paid claims in October');
+  assert.equal(d.kpis.find((k) => k.id === 'underpaidClaims').value, short.length);
+  const cents = short.reduce((a, c) => a + Math.round(B.SHORT_PAID.get(c.id) * 100), 0);
+  assert.equal(Math.round(d.kpis.find((k) => k.id === 'underpaymentAmount').value * 100), cents);
+  assert.equal(d.synthetic, true);
+  const view = fs.readFileSync(new URL('../../src/preview/PreviewApp.jsx', import.meta.url), 'utf8');
+  assert.match(view, /enabled synthetic \/>/);
+});
+
+test('preview answers every server check the report code makes; CSV authorization refuses non-members', async () => {
+  const files = ['reporting/reportService.js', 'reporting/inputs/financialInputService.js', 'reporting/inputs/operationalService.js', 'utils/secureExport.js'];
+  const names = new Set(files.flatMap((f) => [...fs.readFileSync(new URL(`../../src/${f}`, import.meta.url), 'utf8').matchAll(/rpc\('(fn_\w+)'/g)].map((m) => m[1])));
+  assert.ok(names.size >= 12, [...names].join());
+  B.setPreviewUser('syn-cfo');
+  for (const n of names) {
+    const r = await rpc(n, { p_facility_id: A, p_start: '2026-11-01', p_end: '2026-11-02', p_input: {} });
+    assert.doesNotMatch(r.error?.message || '', /Not available in synthetic preview/, n);
+  }
+  assert.equal((await rpc('fn_authorize_export', { p_facility_id: A, p_contains_phi: true })).data.phi_allowed, false);
+  assert.equal((await rpc('fn_authorize_export', { p_facility_id: Bfac })).data.allowed, false);
+});
+
 test('preview is isolated from production builds and real backends', () => {
   const src = fs.readFileSync(new URL('../../src/preview/syntheticBackend.js', import.meta.url), 'utf8');
   assert.match(src, /import\.meta\.env\?\.PROD\) throw/);

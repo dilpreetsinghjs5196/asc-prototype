@@ -29,7 +29,16 @@ export const setPreviewUser = (id) => { current = USERS.find((u) => u.id === id)
 export const previewUser = () => current;
 const member = (fac) => current.facilities.includes(fac);
 
-export const CASES = reportCases();
+// The shared fixture pays every PAID claim in full, so PR-11 would have nothing to show. Here every 12th
+// PAID claim is short-paid by 10% of the insurer's payment (exact reductions kept for the test).
+export const SHORT_PAID = new Map();
+let paidSeen = 0;
+export const CASES = reportCases().map((c) => {
+  if (c.claim_status !== 'PAID' || !(c.insurance_paid > 0) || (paidSeen++) % 12 !== 0) return c;
+  const paid = Math.round(c.insurance_paid * 90) / 100;
+  SHORT_PAID.set(c.id, Math.round((c.insurance_paid - paid) * 100) / 100);
+  return { ...c, insurance_paid: paid };
+});
 export const casesFor = (fac) => (member(fac) ? CASES.filter((c) => c.facility_id === fac) : []);
 
 // ---- financial / operational input store (183/184 semantics) --------------------------------------
@@ -98,7 +107,7 @@ const RPC = {
       && (r.status === 'APPROVED' || (r.status === 'SUPERSEDED' && r.superseded_at > t))).map((r) => ({ ...r, status: 'APPROVED' }));
   },
   fn_fin_input_save: ({ p_facility_id, p_input: i }) => {
-    if (!member(p_facility_id)) return fail('NOT_FACILITY_MEMBER');
+    if (!member(p_facility_id)) return fail('NOT_A_FACILITY_MEMBER');
     if (!INPUT_BY_KEY[i.input_key]) return fail('UNKNOWN_INPUT_KEY');
     if (!canEditDomain(current.role, domainOf(i.input_key))) return fail(domainOf(i.input_key) === 'OPERATIONAL' ? 'OPS_EDITOR_ROLE_REQUIRED' : 'FINANCE_EDITOR_ROLE_REQUIRED');
     if (INPUT_BY_KEY[i.input_key].assumptionOnly && i.classification === 'ACTUAL') return fail('FORECAST_MUST_BE_ASSUMPTION');
@@ -134,7 +143,7 @@ const RPC = {
     return { ok: true };
   },
   fn_fin_input_import: ({ p_facility_id, p_file_name, p_rows }) => {
-    if (!member(p_facility_id)) return fail('NOT_FACILITY_MEMBER');
+    if (!member(p_facility_id)) return fail('NOT_A_FACILITY_MEMBER');
     const results = (p_rows || []).map((i) => RPC.fn_fin_input_save({ p_facility_id, p_input: i }));
     const bad = results.find((x) => !x.ok);
     if (bad) return { ok: false, reason: bad.reason, detail: `${p_file_name}: ${bad.reason}` };
@@ -142,25 +151,27 @@ const RPC = {
     return { ok: true, inserted: results.length, skipped: 0 };
   },
   fn_ops_schedule: ({ p_facility_id, p_start, p_end }) => {
-    if (!member(p_facility_id)) return { ok: false, reason: 'NOT_FACILITY_MEMBER' };
+    if (!member(p_facility_id)) return { ok: false, reason: 'NOT_A_FACILITY_MEMBER' };
     const fc = CASES.filter((c) => c.facility_id === p_facility_id);
     const rooms = [...new Set(fc.map((c) => String(c.or_room)))].sort();
     const room_days = [];
     for (let t = Date.parse(p_start); t <= Date.parse(p_end); t += 86400000) {
       const date = new Date(t).toISOString().slice(0, 10);
-      const dow = new Date(t).getUTCDay();
-      rooms.forEach((room) => room_days.push({ room, date, available_minutes: dow === 0 || dow === 6 ? null : (date === '2026-11-26' ? 0 : 600),
-        source: dow === 0 || dow === 6 ? 'NO_STAFFING_WINDOW' : (date === '2026-11-26' ? 'CLOSED' : 'STAFFING_WINDOW') }));
+      rooms.forEach((room) => room_days.push({ room, date, available_minutes: 600, source: 'STAFFING_WINDOW' })); // synthetic cases run seven days a week
     }
     const blocks = syntheticBlocks(fc.map((c) => ({ ...c, facility_id: SEED.FAC_A })), p_start, p_end)
-      .map((b) => ({ ...b, released_minutes: 0, closed: b.date === '2026-11-26' }));
+      .map((b) => ({ ...b, released_minutes: 0, closed: false }));
     return { ok: true, start: p_start, end: p_end, generated_at: now(), rooms: rooms.map((r) => ({ room: r })), room_days, blocks };
   },
+  // ---- export authorization (178 semantics; patient-identifying columns are always refused here) ----
+  fn_authorize_export: ({ p_facility_id, p_export_type }) => (member(p_facility_id)
+    ? { allowed: true, phi_allowed: false, role: current.role, export_type: p_export_type }
+    : { allowed: false, phi_allowed: false, reason: 'NOT_A_FACILITY_MEMBER' }),
   // ---- report center (181 semantics) ----
   fn_authorize_report: ({ p_facility_id, p_report_id, p_include_phi }) => {
     const def = getReportRegistry().find((r) => r.reportId === p_report_id);
     if (!def) return { allowed: false, phi_allowed: false, reason: 'UNKNOWN_REPORT' };
-    if (!member(p_facility_id)) return { allowed: false, phi_allowed: false, reason: 'NOT_FACILITY_MEMBER' };
+    if (!member(p_facility_id)) return { allowed: false, phi_allowed: false, reason: 'NOT_A_FACILITY_MEMBER' };
     if (!canRoleAccess(current.role, def)) return { allowed: false, phi_allowed: false, role: current.role, reason: 'ROLE_NOT_PERMITTED' };
     return { allowed: true, phi_allowed: false, role: current.role, report_id: p_report_id, access_level: def.accessLevel, include_phi: Boolean(p_include_phi) && false };
   },

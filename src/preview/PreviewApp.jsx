@@ -6,6 +6,7 @@ import ReportCenterView from '../components/ReportCenterView.jsx';
 import { FACILITIES, USERS, setPreviewUser, previewUser, casesFor, auditLog } from './syntheticBackend.js';
 
 const banner = { background: '#fff4d6', border: '1px solid #e0b84a', color: '#5c4400', padding: '8px 14px', borderRadius: 6, margin: '0 0 12px', fontSize: 13 };
+const stickyBanner = { ...banner, position: 'sticky', top: 0, zIndex: 50 };
 
 export default function PreviewApp() {
   const [userId, setUserId] = useState(previewUser().id);
@@ -43,8 +44,8 @@ export default function PreviewApp() {
         </nav>
       </aside>
       <main className="main-content">
-        <div style={banner} role="note">
-          <b>SYNTHETIC DATA PREVIEW.</b> Generated test data only. No real patients, no production database, no network.
+        <div style={stickyBanner} role="note">
+          <b>SYNTHETIC DATA PREVIEW.</b> Generated test data only. No real patients, no database and no API calls.
           Sign-in, permissions and history are simulated in this browser tab to show the screens; the real application enforces them in the database.
           Signed in as <b>{user.name}</b> ({user.role}) · {facility.name}{user.facilities.includes(facId) ? '' : ' · NOT A MEMBER: access is refused'} · {surgeries.length} synthetic cases.
         </div>
@@ -54,7 +55,7 @@ export default function PreviewApp() {
             {auditLog.length === 0 ? <div>No exports yet.</div> : <ul>{auditLog.slice(0, 20).map((a) => <li key={`${a.at}${a.tableName}${a.exportType}`}>{a.at.slice(11, 19)} · {a.user} · {a.exportType} · {a.tableName} · {a.recordCount} rows</li>)}</ul>}
           </div>
         )}
-        <ReportCenterView key={`${userId}|${facId}`} activeFacility={facility} surgeries={surgeries} userRole={user.role} enabled />
+        <ReportCenterView key={`${userId}|${facId}`} activeFacility={facility} surgeries={surgeries} userRole={user.role} enabled synthetic />
       </main>
     </div>
   );

@@ -33,6 +33,6 @@ No automatic migration. Browser values are review candidates only (FINANCIAL_INP
 
 ## Rollback
 
-1. `184_operational_settings_authority_down.sql` (blocked while OPERATIONAL inputs exist; restores pre-184 policies, including the insecure legacy policy, because that was the prior state).
+1. `184_operational_settings_authority_down.sql` (blocked while OPERATIONAL inputs exist; does not restore anonymous grants, broad client privileges or the insecure legacy policy; corrected in 37762b9 and covered by tests/db/operational_settings_184.test.js).
 2. Re-run `183_facility_financial_inputs.sql` (idempotent) to restore the 183 function bodies.
 3. `183_..._down.sql` and `182_..._down.sql` if required, in reverse order.

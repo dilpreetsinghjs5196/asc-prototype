@@ -181,7 +181,7 @@ export const PRIORITY_REPORTS = [
   base({
     id: 'PR-17', inventoryId: 'D1', relatedInventoryIds: ['D2', 'D3', 'D6', 'D12'], name: 'Operating Room Utilization', category: 'operating_rooms', provider: 'orUtilization', periods: ALL_PERIODS,
     description: 'Occupied vs. available minutes per room.', filters: ['facility', 'operatingRoom'],
-    methodology: 'Occupied = case minutes (actual when recorded, else scheduled) + recorded turnover. Available = configured room-hours per operating day × days the room had any case. Room-hours default to 10 h only when the facility supplies no value, and the default is disclosed as an assumption.',
+    methodology: 'Occupied = case minutes (actual when recorded, else scheduled) + recorded turnover. Available = staffed minutes from the facility room schedule (actual); if there is no schedule, approved planned room-hours per operating day × days the room had any case (assumption). With neither, or when a day with cases has no staffing window, available minutes and utilization are unavailable.',
     summaryMetrics: ['rooms', 'occupiedMinutes', 'availableMinutes', 'utilizationPct'], tables: ['byRoom'], charts: ['byRoom'],
     dataRequirements: [ROOM, TIMES, R('Room operating hours', 'facility room-hour configuration', 'CONFIG_REQUIRED')],
   }),

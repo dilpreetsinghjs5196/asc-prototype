@@ -1,0 +1,271 @@
+{
+ "url": "http://localhost:5173/report-preview.html",
+ "title": "ASC Analyst · Report Center (SYNTHETIC PREVIEW)",
+ "banner": true,
+ "templates": 25,
+ "all": {
+  "n": 188,
+  "s": {
+   "UNDER DEVELOPMENT": 56,
+   "PARTIALLY AVAILABLE": 102,
+   "REQUIRES ADDITIONAL DATA": 16,
+   "AVAILABLE": 14
+  }
+ },
+ "reports": {
+  "PR-01": {
+   "title": "Daily Administrator Brief",
+   "tables": 2,
+   "rows": 8,
+   "chars": 2186,
+   "bad": 0,
+   "unavailable": 1,
+   "msg": "SYNTHETIC_PR-01_daily-administrator-brief_2026-10-01_2026-10-31.csv saved. SHA-256 1695766a384f…"
+  },
+  "PR-02": {
+   "title": "Monthly CFO Report",
+   "tables": 3,
+   "rows": 13,
+   "chars": 3751,
+   "bad": 0,
+   "unavailable": 16,
+   "msg": "SYNTHETIC_PR-02_monthly-cfo-report_2026-10-01_2026-10-31.csv saved. SHA-256 2e536b754e5e…"
+  },
+  "PR-03": {
+   "title": "Detailed Monthly Surgical Case Log",
+   "tables": 1,
+   "rows": 96,
+   "chars": 24882,
+   "bad": 0,
+   "unavailable": 154,
+   "msg": "SYNTHETIC_PR-03_detailed-monthly-surgical-case-log_2026-10-01_2026-10-31.csv saved. SHA-256 8e8cf4b40e9f…"
+  },
+  "PR-04": {
+   "title": "Paid vs. Unpaid Cases",
+   "tables": 2,
+   "rows": 9,
+   "chars": 2204,
+   "bad": 0,
+   "unavailable": 8,
+   "msg": "SYNTHETIC_PR-04_paid-vs-unpaid-cases_2026-10-01_2026-10-31.csv saved. SHA-256 0fce07ba5e1e…"
+  },
+  "PR-05": {
+   "title": "Expected vs. Actual Reimbursement",
+   "tables": 2,
+   "rows": 5,
+   "chars": 2139,
+   "bad": 0,
+   "unavailable": 0,
+   "msg": "SYNTHETIC_PR-05_expected-vs-actual-reimbursement_2026-10-01_2026-10-31.csv saved. SHA-256 9c6274f33841…"
+  },
+  "PR-06": {
+   "title": "Outstanding Insurance Payments",
+   "tables": 2,
+   "rows": 9,
+   "chars": 1875,
+   "bad": 0,
+   "unavailable": 0,
+   "msg": "SYNTHETIC_PR-06_outstanding-insurance-payments_2026-10-01_2026-10-31.csv saved. SHA-256 7944817c379f…"
+  },
+  "PR-07": {
+   "title": "Outstanding Patient Balances",
+   "tables": 2,
+   "rows": 9,
+   "chars": 1734,
+   "bad": 0,
+   "unavailable": 0,
+   "msg": "SYNTHETIC_PR-07_outstanding-patient-balances_2026-10-01_2026-10-31.csv saved. SHA-256 b5c5a4f2ffad…"
+  },
+  "PR-08": {
+   "title": "Accounts Receivable Aging",
+   "tables": 2,
+   "rows": 9,
+   "chars": 1835,
+   "bad": 0,
+   "unavailable": 0,
+   "msg": "SYNTHETIC_PR-08_accounts-receivable-aging_2026-10-01_2026-10-31.csv saved. SHA-256 9d6da33b9062…"
+  },
+  "PR-09": {
+   "title": "Denied and Rejected Claims",
+   "tables": 2,
+   "rows": 7,
+   "chars": 1795,
+   "bad": 0,
+   "unavailable": 3,
+   "msg": "SYNTHETIC_PR-09_denied-and-rejected-claims_2026-10-01_2026-10-31.csv saved. SHA-256 27b5e8e812e2…"
+  },
+  "PR-10": {
+   "title": "Revenue Leakage",
+   "tables": 1,
+   "rows": 5,
+   "chars": 1423,
+   "bad": 0,
+   "unavailable": 3,
+   "msg": "SYNTHETIC_PR-10_revenue-leakage_2026-10-01_2026-10-31.csv saved. SHA-256 04faeb089416…"
+  },
+  "PR-11": {
+   "title": "Insurance Underpayments",
+   "tables": 1,
+   "rows": 2,
+   "chars": 1252,
+   "bad": 0,
+   "unavailable": 0,
+   "msg": "SYNTHETIC_PR-11_insurance-underpayments_2026-10-01_2026-10-31.csv saved. SHA-256 894cc914959a…"
+  },
+  "PR-12": {
+   "title": "Surgeon Productivity",
+   "tables": 1,
+   "rows": 6,
+   "chars": 1490,
+   "bad": 0,
+   "unavailable": 0,
+   "msg": "SYNTHETIC_PR-12_surgeon-productivity_2026-10-01_2026-10-31.csv saved. SHA-256 94ecc7b309fc…"
+  },
+  "PR-13": {
+   "title": "Surgeon Financial Scorecard",
+   "tables": 1,
+   "rows": 6,
+   "chars": 1685,
+   "bad": 0,
+   "unavailable": 0,
+   "msg": "SYNTHETIC_PR-13_surgeon-financial-scorecard_2026-10-01_2026-10-31.csv saved. SHA-256 6ed9f3ee608f…"
+  },
+  "PR-14": {
+   "title": "Payer Performance Scorecard",
+   "tables": 1,
+   "rows": 4,
+   "chars": 1493,
+   "bad": 0,
+   "unavailable": 0,
+   "msg": "SYNTHETIC_PR-14_payer-performance-scorecard_2026-10-01_2026-10-31.csv saved. SHA-256 baa39a3ad312…"
+  },
+  "PR-15": {
+   "title": "CPT Economics and Profitability",
+   "tables": 1,
+   "rows": 4,
+   "chars": 1607,
+   "bad": 0,
+   "unavailable": 0,
+   "msg": "SYNTHETIC_PR-15_cpt-economics-and-profitability_2026-10-01_2026-10-31.csv saved. SHA-256 79bcd6a43d3b…"
+  },
+  "PR-16": {
+   "title": "Implant Cost and Profitability",
+   "tables": 1,
+   "rows": 6,
+   "chars": 1641,
+   "bad": 0,
+   "unavailable": 0,
+   "msg": "SYNTHETIC_PR-16_implant-cost-and-profitability_2026-10-01_2026-10-31.csv saved. SHA-256 65f69afab28f…"
+  },
+  "PR-17": {
+   "title": "Operating Room Utilization",
+   "tables": 1,
+   "rows": 4,
+   "chars": 1433,
+   "bad": 0,
+   "unavailable": 1,
+   "msg": "SYNTHETIC_PR-17_operating-room-utilization_2026-10-01_2026-10-31.csv saved. SHA-256 e90c83ee2ecd…"
+  },
+  "PR-18": {
+   "title": "OR Block Utilization",
+   "tables": 1,
+   "rows": 6,
+   "chars": 1298,
+   "bad": 0,
+   "unavailable": 0,
+   "msg": "SYNTHETIC_PR-18_or-block-utilization_2026-10-01_2026-10-31.csv saved. SHA-256 5f9ee979b91a…"
+  },
+  "PR-19": {
+   "title": "Management P&L",
+   "tables": 2,
+   "rows": 23,
+   "chars": 2595,
+   "bad": 0,
+   "unavailable": 24,
+   "msg": "SYNTHETIC_PR-19_management-p-l_2026-10-01_2026-10-31.csv saved. SHA-256 4fe06e98172d…"
+  },
+  "PR-20": {
+   "title": "Budget vs. Actual",
+   "tables": 1,
+   "rows": 3,
+   "chars": 1193,
+   "bad": 0,
+   "unavailable": 0,
+   "msg": "SYNTHETIC_PR-20_budget-vs-actual_2026-10-01_2026-10-31.csv saved. SHA-256 423ef52a1912…"
+  },
+  "PR-21": {
+   "title": "Break-Even Analysis",
+   "tables": 1,
+   "rows": 9,
+   "chars": 1135,
+   "bad": 0,
+   "unavailable": 1,
+   "msg": "SYNTHETIC_PR-21_break-even-analysis_2026-10-01_2026-10-31.csv saved. SHA-256 6ffa13b5ded0…"
+  },
+  "PR-22": {
+   "title": "Board of Directors Package",
+   "tables": 2,
+   "rows": 13,
+   "chars": 2659,
+   "bad": 0,
+   "unavailable": 4,
+   "msg": "SYNTHETIC_PR-22_board-of-directors-package_2026-10-01_2026-10-31.csv saved. SHA-256 ab6019b3695c…"
+  },
+  "PR-23": {
+   "title": "13-Week Cash Flow Forecast",
+   "tables": 1,
+   "rows": 13,
+   "chars": 2450,
+   "bad": 0,
+   "unavailable": 1,
+   "msg": "SYNTHETIC_PR-23_13-week-cash-flow-forecast_2026-10-01_2026-10-31.csv saved. SHA-256 0adf280ec4e8…"
+  },
+  "PR-24": {
+   "title": "Five-Year Financial Pro Forma",
+   "tables": 8,
+   "rows": 34,
+   "chars": 5924,
+   "bad": 0,
+   "unavailable": 17,
+   "msg": "SYNTHETIC_PR-24_five-year-financial-pro-forma_2026-10-01_2026-10-31.csv saved. SHA-256 21e966d776a3…"
+  },
+  "PR-25": {
+   "title": "Company Valuation Report",
+   "tables": 5,
+   "rows": 17,
+   "chars": 4226,
+   "bad": 0,
+   "unavailable": 11,
+   "msg": "SYNTHETIC_PR-25_company-valuation-report_2026-10-01_2026-10-31.csv saved. SHA-256 5f9f25dd4f0a…"
+  }
+ },
+ "print": {
+  "chars": 10260,
+  "banner": true
+ },
+ "history": 50,
+ "cfo": [
+  "Insurance 2026-12-01 – 2026-12-31 $18,000.00 ACTUAL GENERAL_LEDGER v1 PENDING APPROVAL ApproveReject => Approve,Reject",
+  "Planned staffed hours per room per operating day (planning only) From 2025-01-01 10 hours ASSUMPTION BOARD_APPROVED_PLAN => "
+ ],
+ "cfoAfter": {
+  "pending": 1,
+  "msg": "Approved; reports now use this value."
+ },
+ "viewer": "Your role (viewer) does not have EXECUTIVE report access.",
+ "south": "s Bo Admin, South only (synthetic) (facility_admin) · Synthetic ASC North (synthetic) · NOT A MEMBER: access is refused · 0 synthetic cases.",
+ "southExport": "You are not a member of this facility.",
+ "downloads": {
+  ".csv": 25,
+  ".pdf": 25,
+  ".xlsx": 25
+ },
+ "empty": [],
+ "hosts": {
+  "localhost:5173": 61,
+  "fonts.googleapis.com": 1,
+  "fonts.gstatic.com": 1,
+  "data:": 1
+ },
+ "errors": []
+}
