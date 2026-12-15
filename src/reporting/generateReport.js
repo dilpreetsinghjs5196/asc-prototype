@@ -56,6 +56,10 @@ import {
   capacityForecasting, strategicExpansionScenario, complianceReporting,
   extractionCompleteness, missingRecordsReport, duplicateRecordsReport, sisExtractionAudit,
 } from './providers/wave4Batch.js';
+import {
+  rescheduledCases, surgeonRevenueForecast, surgeonProductionVsTarget,
+  vendorExpenditure, inventoryConsumption, actualVsEstimatedSupplyCosts, investorPerformanceReport,
+} from './providers/wave5Batch.js';
 
 export const PROVIDERS = {
   dailyAdminBrief, monthlyCfo, monthlyCaseLog, paidVsUnpaid, expectedVsActual, reimbursementVariance,
@@ -92,6 +96,8 @@ export const PROVIDERS = {
   facilityProductivity, orBottleneckAnalysis, surgicalScheduleDelays, staffingUtilization,
   capacityForecasting, strategicExpansionScenario, complianceReporting,
   extractionCompleteness, missingRecordsReport, duplicateRecordsReport, sisExtractionAudit,
+  rescheduledCases, surgeonRevenueForecast, surgeonProductionVsTarget,
+  vendorExpenditure, inventoryConsumption, actualVsEstimatedSupplyCosts, investorPerformanceReport,
 };
 
 export const hasProvider = (reportId) => Boolean(PROVIDERS[getReportById(reportId)?.datasetProvider]);

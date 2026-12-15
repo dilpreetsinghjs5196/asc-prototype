@@ -14,6 +14,7 @@ import { loadReportConfig, describeInputError } from '../reporting/inputs/financ
 import { loadOperationalConfig } from '../reporting/inputs/operationalService.js';
 import { loadFacilityReportingBundle } from '../reporting/dataset/datasetLoader.js';
 import { filterReports } from '../reporting/center/reportCatalog.js';
+import { buildDataReadinessSummary, computeEffectiveReportStatus } from '../reporting/center/dataReadiness.js';
 import FinancialInputsCenter from './FinancialInputsCenter.jsx';
 
 const FAV_KEY = 'ascanalyst.reportCenter.favorites';
@@ -134,6 +135,7 @@ export default function ReportCenterView({ activeFacility, surgeries = [], userR
   const [finInputs, setFinInputs] = useState({ loading: false, ok: false, config: {}, lineage: [], reason: null });
   const [sqlDataset, setSqlDataset] = useState({ loading: false, ok: false, rows: null, view: null, error: null });
   const [showInputs, setShowInputs] = useState(false);
+  const [activeTab, setActiveTab] = useState('catalog');
 
   useEffect(() => {
     let active = true;
@@ -195,11 +197,30 @@ export default function ReportCenterView({ activeFacility, surgeries = [], userR
     );
   }
 
-  const priority = registry.filter((r) => r.reportId.startsWith('PR-'));
-  const visible = filterReports(registry, { showAll, category, search, favorites });
-  const selected = registry.find((r) => r.reportId === selectedId) || null;
+  const effectiveRegistry = useMemo(() => registry.map((r) => ({
+    ...r,
+    implementationStatus: computeEffectiveReportStatus(r, { finConfig: finInputs.config, opsConfig: opsSched.config }),
+  })), [registry, finInputs.config, opsSched.config]);
+
+  const effectiveSummary = useMemo(() => {
+    const byImplementation = {};
+    effectiveRegistry.forEach((r) => { byImplementation[r.implementationStatus] = (byImplementation[r.implementationStatus] || 0) + 1; });
+    return { total: effectiveRegistry.length, byImplementation };
+  }, [effectiveRegistry]);
+
+  const readiness = useMemo(() => buildDataReadinessSummary({
+    registry: effectiveRegistry,
+    finConfig: finInputs.config,
+    finLineage: finInputs.lineage,
+    opsConfig: opsSched.config,
+    asOf: todayIso(),
+  }), [effectiveRegistry, finInputs.config, finInputs.lineage, opsSched.config]);
+
+  const priority = effectiveRegistry.filter((r) => r.reportId.startsWith('PR-'));
+  const visible = filterReports(effectiveRegistry, { showAll, category, search, favorites });
+  const selected = effectiveRegistry.find((r) => r.reportId === selectedId) || null;
   const allowed = selected ? canRoleAccess(userRole, selected) : false;
-  const generatable = Boolean(selected && selected.reportId.startsWith('PR-'));
+  const generatable = Boolean(selected && selected.datasetProvider);
 
   const cptList = surgeries.flatMap((s) => (Array.isArray(s.cpt_codes) ? s.cpt_codes : String(s.cpt_codes || '').split(',')).map((c) => String(c).trim()));
   const options = {
@@ -282,16 +303,92 @@ export default function ReportCenterView({ activeFacility, surgeries = [], userR
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div className="card" style={{ padding: 12 }}>
-        <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', fontSize: 13, alignItems: 'center' }}>
-          <span><strong>{summary.total}</strong> reports catalogued</span>
-          <span><strong>{priority.length}</strong> priority templates</span>
-          {Object.entries(summary.byImplementation || {}).map(([k, v]) => <Badge key={k} text={`${k}: ${v}`} color={STATUS_TONE[k]} />)}
+        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+          <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', fontSize: 13, alignItems: 'center' }}>
+            <span><strong>{effectiveSummary.total}</strong> reports catalogued</span>
+            <span><strong>{priority.length}</strong> priority templates</span>
+            {Object.entries(effectiveSummary.byImplementation || {}).map(([k, v]) => <Badge key={k} text={`${k}: ${v}`} color={STATUS_TONE[k]} />)}
+          </div>
+          <div style={{ display: 'flex', gap: 6 }}>
+            <button type="button" className="btn-header" onClick={() => setActiveTab('catalog')} style={{ fontWeight: activeTab === 'catalog' ? 700 : 400 }}>Report Catalog</button>
+            <button type="button" className="btn-header" onClick={() => setActiveTab('readiness')} style={{ fontWeight: activeTab === 'readiness' ? 700 : 400 }}>
+              Data Readiness Center ({readiness.summary.completeConfigurableInputs}/{readiness.summary.configurableInputs})
+            </button>
+          </div>
         </div>
         <div style={{ fontSize: 12, color: '#667085', marginTop: 6 }}>
           Scheduled and emailed delivery is disabled until a secure scheduling and delivery backend is approved. Files are generated in your browser and are not stored or sent anywhere.
         </div>
       </div>
 
+      {activeTab === 'readiness' && (
+        <div className="card" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+            <div>
+              <h3 style={{ margin: 0 }}>Data Readiness Center</h3>
+              <div style={{ fontSize: 12, color: '#667085' }}>
+                Tracks {readiness.summary.totalGroups} required input domains, approval status, missing periods ({readiness.periodsChecked.join(', ')}), responsible roles, and dependent reports.
+              </div>
+            </div>
+            <div style={{ display: 'flex', gap: 6 }}>
+              <button type="button" className="btn-header" onClick={() => setShowInputs(true)}>Open Financial Inputs Center</button>
+              <button type="button" className="btn-header" onClick={() => { refreshFinInputs(); refreshOps(); }}>Refresh Readiness</button>
+            </div>
+          </div>
+          <div style={{ overflowX: 'auto' }}>
+            <table className="data-table" style={{ fontSize: 12 }}>
+              <thead>
+                <tr>
+                  <th>Domain Group</th>
+                  <th>Required Input</th>
+                  <th>Completion</th>
+                  <th>Approval Status</th>
+                  <th>Missing Periods</th>
+                  <th>Data Source</th>
+                  <th>Responsible Role</th>
+                  <th>Dependent Reports</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {readiness.items.map((item) => (
+                  <tr key={item.key}>
+                    <td><strong>{item.groupLabel}</strong></td>
+                    <td>{item.label}</td>
+                    <td><Badge text={item.completion} color={item.completion === 'COMPLETE' ? '#0f7b3d' : (item.completion === 'EXTERNAL_REQUIRED' ? '#667085' : '#b54708')} /></td>
+                    <td>{item.approvalStatus.replace(/_/g, ' ')}</td>
+                    <td>{item.missingPeriods.length ? item.missingPeriods.join(', ') : 'None'}</td>
+                    <td>{item.dataSource}</td>
+                    <td>{item.responsibleRole}</td>
+                    <td>
+                      <span>{item.dependentCount} report(s)</span>
+                      {item.dependentReports.slice(0, 3).map((dr) => (
+                        <button key={dr.reportId} type="button" className="btn-header" style={{ fontSize: 10, padding: '1px 5px', marginLeft: 4 }}
+                          onClick={() => { setSelectedId(dr.reportId); setActiveTab('catalog'); setDoc(null); }}>
+                          {dr.reportId}
+                        </button>
+                      ))}
+                    </td>
+                    <td>
+                      {item.targetScreen === 'financial_inputs' && (
+                        <button type="button" className="btn-header" style={{ fontSize: 11 }} onClick={() => setShowInputs(true)}>Enter / Import</button>
+                      )}
+                      {item.targetScreen === 'operational_inputs' && (
+                        <button type="button" className="btn-header" style={{ fontSize: 11 }} onClick={() => refreshOps()}>Sync Ops Schedule</button>
+                      )}
+                      {!['financial_inputs', 'operational_inputs'].includes(item.targetScreen) && (
+                        <span style={{ fontSize: 11, color: '#667085' }}>External integration</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {activeTab === 'catalog' && (
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(260px, 340px) 1fr', gap: 12 }}>
         <div className="card" style={{ padding: 10, maxHeight: '75vh', overflowY: 'auto' }}>
           <input placeholder="Search reports" value={search} onChange={(e) => setSearch(e.target.value)} style={{ width: '100%', marginBottom: 6 }} />
@@ -422,6 +519,7 @@ export default function ReportCenterView({ activeFacility, surgeries = [], userR
           )}
         </div>
       </div>
+      )}
 
       <div className="card" style={{ padding: 12 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between' }}>

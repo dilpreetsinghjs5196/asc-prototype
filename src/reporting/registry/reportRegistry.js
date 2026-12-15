@@ -85,7 +85,6 @@ function buildRegistry() {
       summaryMetrics: [],
       tables: [],
       charts: [],
-      // Exports are only offered for reports backed by the shared engine.
       exportFormats: [],
       dataAvailability: status === 'REQUIRES_ADDITIONAL_DATA' ? ['Source data not captured by ASCANALYST'] : [],
       implementationStatus: status,
