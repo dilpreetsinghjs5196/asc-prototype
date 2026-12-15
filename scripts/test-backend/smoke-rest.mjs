@@ -2,17 +2,11 @@
 // Post-setup smoke test against a RUNNING synthetic backend (local or approved staging):
 // Auth sign-in per role, PostgREST + RLS isolation, RPC payment posting/authorization,
 // anonymous denial and Edge Function reachability. Run verify-isolation.mjs first.
-// Usage: node scripts/test-backend/smoke-rest.mjs [envFile=.env.test.local]
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+// Usage: node scripts/test-backend/smoke-rest.mjs [envFile=.env.staging.local]
+import { assertIsolatedSyntheticTarget } from './guard-target.mjs';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const envFile = path.resolve(ROOT, process.argv[2] || '.env.test.local');
-const env = Object.fromEntries(fs.readFileSync(envFile, 'utf8').split(/\r?\n/)
-  .map((l) => l.match(/^\s*([A-Z0-9_]+)\s*=\s*"?([^"]*)"?\s*$/)).filter(Boolean).map((m) => [m[1], m[2]]));
-const URL_ = env.VITE_SUPABASE_URL.replace(/\/+$/, '');
-const KEY = env.VITE_SUPABASE_ANON_KEY;
+const args = process.argv.slice(2).filter((a) => !a.startsWith('--'));
+const { env, url: URL_, anonKey: KEY } = assertIsolatedSyntheticTarget(args[0] || '.env.staging.local');
 const PW = process.env.ASC_SYNTHETIC_PASSWORD || 'LocalSynthetic-ChangeMe-2026';
 const FAC_A = 'f0000000-0000-4000-8000-0000000000a1';
 const results = [];
