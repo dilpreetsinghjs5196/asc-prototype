@@ -13,14 +13,14 @@
       "files": [
         {
           "file": "PR-01_Daily_Administrator_Brief.pdf",
-          "sha256": "d6fac61cdca50160e00dc8f2476e6f904c221aab7e452b0f4484c3d5d9215a3b",
+          "sha256": "185199edd71cbe9a30a7c51f992efddc90e0963141aca8dfd8be35babdb78a84",
           "bytes": 7881,
           "pages": 2
         },
         {
           "file": "PR-01_Daily_Administrator_Brief.xlsx",
-          "sha256": "d9a6d9102a83e506839bc7d490b44aaf81bdae225967c155eb89f3ba5f9f25fe",
-          "bytes": 14911,
+          "sha256": "9ad1621ce5c3ea82af1c87665d69d742d5d732582d1a0ee6d3a9dcdec29dd1cb",
+          "bytes": 14903,
           "sheets": [
             "Executive Summary",
             "Operational Breakdown",
@@ -48,14 +48,14 @@
       "files": [
         {
           "file": "PR-02_Monthly_CFO_Report.pdf",
-          "sha256": "b0d287cf5a2adbb65e79c0e2db67f4f45093d4f980b34953815a39bfaa84b374",
+          "sha256": "c29ae080716e17c38b02ac2ecbd7a9ab793c8078e1ca36b77d24895f1d98173a",
           "bytes": 11709,
           "pages": 3
         },
         {
           "file": "PR-02_Monthly_CFO_Report.xlsx",
-          "sha256": "55a51b7d3cfc7b582515cbbf6f378e2151f6ed7da8928eb7d48a912100618671",
-          "bytes": 18014,
+          "sha256": "39175b9451236d937fc761daa0ab3505c54480cc56aa1c1aa54a33bcfad2d48f",
+          "bytes": 18005,
           "sheets": [
             "Executive Summary",
             "Monthly Trends",
@@ -84,14 +84,14 @@
       "files": [
         {
           "file": "PR-03_Detailed_Monthly_Surgical_Case_Log.pdf",
-          "sha256": "ba7d800128123ced596d55266626d24b018280341e2141d1ae3f2a70986cff0b",
+          "sha256": "06c74a009ea0773ccb9d8d3f04a27efcf7279cd8e8f31ae6cc13fef799dde691",
           "bytes": 45832,
           "pages": 5
         },
         {
           "file": "PR-03_Detailed_Monthly_Surgical_Case_Log.xlsx",
-          "sha256": "131ed900498e88a7ef33c4aa4ba8237b8fc443211fa489b0b67601cf48011cb2",
-          "bytes": 25063,
+          "sha256": "c18c156a2634cd2459def920eb95f575cb25f1a7373740496bb0486697b2a8e1",
+          "bytes": 25055,
           "sheets": [
             "Executive Summary",
             "Detailed Records",
@@ -120,14 +120,14 @@
       "files": [
         {
           "file": "PR-04_Paid_vs_Unpaid_Cases.pdf",
-          "sha256": "cdb9314cad7cce4cf46cf496fa0160a24e637b66bf8ddffd86e252d6d0b9d981",
+          "sha256": "2b0e5919732d1073b67836511de6827aab8712250fecac69c57fd86be122bc67",
           "bytes": 8645,
           "pages": 2
         },
         {
           "file": "PR-04_Paid_vs_Unpaid_Cases.xlsx",
-          "sha256": "c023788bd7f07c7d05112c4f61d5d74c7b2ed173fcb29553707dad491ad190f6",
-          "bytes": 15350,
+          "sha256": "ebb2e3c1d5745290b146f2b7f23e8fac1533bdc94fa5ccd56cac6a29e831e78d",
+          "bytes": 15342,
           "sheets": [
             "Executive Summary",
             "Cases by payment state",
@@ -155,14 +155,14 @@
       "files": [
         {
           "file": "PR-05_Expected_vs_Actual_Reimbursement.pdf",
-          "sha256": "1ab0d3ddb32dc6b479b62cfb023610035a0fcbc3f855c23b2e885e14726d0276",
+          "sha256": "7d7765c4f3dad1d9f57dfa4df831fa6d5f41e16a99f0d9119ad5ffcc790a0533",
           "bytes": 10347,
           "pages": 3
         },
         {
           "file": "PR-05_Expected_vs_Actual_Reimbursement.xlsx",
-          "sha256": "976ce16972698aeae4c3e7daf7f3ddd29177955e374ecd4870c955da3fbf325e",
-          "bytes": 15976,
+          "sha256": "20878418c3ab21df90143d9f6136538c082550e6c0af40f3e50430dc488134a5",
+          "bytes": 15969,
           "sheets": [
             "Executive Summary",
             "Payer Breakdown",
@@ -190,14 +190,14 @@
       "files": [
         {
           "file": "PR-06_Outstanding_Insurance_Payments.pdf",
-          "sha256": "cdf289ea1e5a1164acaf16c60d6b0c844477185cba25bb3d4e829ed881d937b1",
+          "sha256": "351c64b04ae66a081cbde7e9bf5c846e20bc7107f5a748c22dae4136bea7cc72",
           "bytes": 7764,
           "pages": 2
         },
         {
           "file": "PR-06_Outstanding_Insurance_Payments.xlsx",
-          "sha256": "f9b9738225cc2f5f48df77fc549d565aaf710b812d10dfa08d21be7fab24f6fd",
-          "bytes": 15011,
+          "sha256": "d15d277d97ea710decd2a23b16510ac179298e8c076f56a9f13655d9436107bd",
+          "bytes": 15002,
           "sheets": [
             "Executive Summary",
             "Detailed Records",
@@ -225,14 +225,14 @@
       "files": [
         {
           "file": "PR-07_Outstanding_Patient_Balances.pdf",
-          "sha256": "820f6bb633837e73bbc8e9a5c73ed2416f113629afc2c822d6fbca208e9dc45a",
+          "sha256": "d40a13a223873d689de42fbfd55cdffae6d52b6cd8b083e598b55c9932f5eabb",
           "bytes": 7845,
           "pages": 2
         },
         {
           "file": "PR-07_Outstanding_Patient_Balances.xlsx",
-          "sha256": "4469ba9c281ceb8acbecae6f35514d21690fe8ff504c27791018064a005c25f0",
-          "bytes": 14952,
+          "sha256": "9cf413f91fe85c7396bbadbfa4698ac89de6bc723ee5ffb5b96a1a0d4bc44f03",
+          "bytes": 14944,
           "sheets": [
             "Executive Summary",
             "Detailed Records",
@@ -260,14 +260,14 @@
       "files": [
         {
           "file": "PR-08_Accounts_Receivable_Aging.pdf",
-          "sha256": "23d87a0cde9b5f4730f93e5c3a235067e2da50445d1833d9895b9dd304b49bf6",
+          "sha256": "9564195a344984a9d123622453a8167b27c0a5c2c737ffc923bd3a6ff1b09bc6",
           "bytes": 8155,
           "pages": 2
         },
         {
           "file": "PR-08_Accounts_Receivable_Aging.xlsx",
-          "sha256": "74112f747059c485d750d7fcaa0c8cafa05a56a132a524d9685d29f081a38549",
-          "bytes": 15211,
+          "sha256": "03c052f2831404dc0bf9237be8c7a3c46d27d1f5e48e03159b9e5e01f4285234",
+          "bytes": 15203,
           "sheets": [
             "Executive Summary",
             "Detailed Records",
@@ -295,14 +295,14 @@
       "files": [
         {
           "file": "PR-09_Denied_and_Rejected_Claims.pdf",
-          "sha256": "de0b14e1c63610819a069bc826b61017a09bdf8c8c42ad5009ed6f588a9e5059",
+          "sha256": "318986a527739123a649bb2927dabc9ba139b038d6d5d33e127bbf70d543163a",
           "bytes": 7636,
           "pages": 2
         },
         {
           "file": "PR-09_Denied_and_Rejected_Claims.xlsx",
-          "sha256": "f0a8d6eea402ef5ac1699721279e8df0fea9ee9e0c19ef30f07c228c4e6465c3",
-          "bytes": 14895,
+          "sha256": "1386f5f9249a1e78706c34ce8bdc5a94fbcf6bfc3e543ed643173ba4c825d1bd",
+          "bytes": 14887,
           "sheets": [
             "Executive Summary",
             "Claims by status class",
@@ -330,14 +330,14 @@
       "files": [
         {
           "file": "PR-10_Revenue_Leakage.pdf",
-          "sha256": "aa98873ea67e7a14851d70c0b0a66a08045aa9414422729e932253be10e03e19",
+          "sha256": "877baa49ed9b7d5a1c6a4b52ccc0cef1c6008d4b984849c9fb799d4f436f051a",
           "bytes": 6355,
           "pages": 2
         },
         {
           "file": "PR-10_Revenue_Leakage.xlsx",
-          "sha256": "432e7de89da24afd803f3c04c7a1d2a35c114a6ba6847987225dbacdfe3702dc",
-          "bytes": 13256,
+          "sha256": "a04d7d7e7078b2785ae27661043f1ae22d425664b2d24f22ea71fe742ba05c52",
+          "bytes": 13247,
           "sheets": [
             "Executive Summary",
             "Leakage by class (each case cou",
@@ -364,14 +364,14 @@
       "files": [
         {
           "file": "PR-11_Insurance_Underpayments.pdf",
-          "sha256": "c9c9de1a33315a1de478edaf16540529005b5ba4e07da451ed84df03bf3b5ac6",
+          "sha256": "78714306d05c306de36699f42b068bda262f44b72c790b6b8b0bc4e7f8d838d5",
           "bytes": 5427,
           "pages": 1
         },
         {
           "file": "PR-11_Insurance_Underpayments.xlsx",
-          "sha256": "1e23b86277aaad72c9a463f594c7e52cf2d1334efbc0a495d2b00cee8f8451dd",
-          "bytes": 12071,
+          "sha256": "185612013e7f28ed791e1a36eb2a5124a59d8552ac58578f77dc8034cef08fe7",
+          "bytes": 12063,
           "sheets": [
             "Executive Summary",
             "Payer Breakdown",
@@ -397,14 +397,14 @@
       "files": [
         {
           "file": "PR-12_Surgeon_Productivity.pdf",
-          "sha256": "aaa44e170fe72a2a2459b689e9b6db874a46022a92bcb68f6e79e682b3c55368",
+          "sha256": "eb6fcc283db3273acdc40b09bebf090c407a336e991bba100d8f8cce1ac9d363",
           "bytes": 7155,
           "pages": 2
         },
         {
           "file": "PR-12_Surgeon_Productivity.xlsx",
-          "sha256": "26272dca727022ddfcb749b9eac6ec418c0c57c0e3322c89d8ba225a2747ef29",
-          "bytes": 13317,
+          "sha256": "ac25c99aa855c3d3283d80610554012b8afa1b653156ea3cb644ccbd0c9013c6",
+          "bytes": 13308,
           "sheets": [
             "Executive Summary",
             "Detailed Records",
@@ -431,14 +431,14 @@
       "files": [
         {
           "file": "PR-13_Surgeon_Financial_Scorecard.pdf",
-          "sha256": "5fa3e801039107f4c425e9163fcf11ca7891a57c7a58d7ed60826a7ad38bebcc",
+          "sha256": "8ac3eee9944294dcf2338c53eda0ae3dc5c2d933c3debbed17948a2f1356e602",
           "bytes": 7528,
           "pages": 2
         },
         {
           "file": "PR-13_Surgeon_Financial_Scorecard.xlsx",
-          "sha256": "0b122f2dd20ba7a695a9903225898d8d9b013f88de62d39c1782e00aacbfc0dc",
-          "bytes": 13876,
+          "sha256": "1b13108a5880fb00debf36bef69b589ecbd66962b6afd1fe814e50a533e8c18a",
+          "bytes": 13867,
           "sheets": [
             "Executive Summary",
             "Detailed Records",
@@ -465,14 +465,14 @@
       "files": [
         {
           "file": "PR-14_Payer_Performance_Scorecard.pdf",
-          "sha256": "9c1b6322063af27e71021acf248a372708e250fef4ebfdac60091bff5b2ecb39",
+          "sha256": "6992b1b3a7d0fe6cbddad4386f6b4ed9cf5c1c4f0ab8de9a11afe4cf49098148",
           "bytes": 7505,
           "pages": 2
         },
         {
           "file": "PR-14_Payer_Performance_Scorecard.xlsx",
-          "sha256": "80441aa8cf42d982a5f2fc4e9a267c047273557d9a771c9910401fde53150f57",
-          "bytes": 13853,
+          "sha256": "034e46bd1c4403cc4f28f899aad94692676651cbeaa4dc31747fc3d452928148",
+          "bytes": 13845,
           "sheets": [
             "Executive Summary",
             "Detailed Records",
@@ -499,14 +499,14 @@
       "files": [
         {
           "file": "PR-15_CPT_Economics_and_Profitability.pdf",
-          "sha256": "7154971fc4c98187f1203e8cc82f4c9d8486662c1cdd7d621d9a7eab65e0f408",
+          "sha256": "9ee75712170213b35176d4f336e624e8113f57c8f08cae9d0a90dd5da161aeb3",
           "bytes": 7403,
           "pages": 2
         },
         {
           "file": "PR-15_CPT_Economics_and_Profitability.xlsx",
-          "sha256": "f11291f6a68d1285561abf6f7d29d4b7fef04980196847494b96f234cd79a6c0",
-          "bytes": 13842,
+          "sha256": "d7cca746ba7209dc18a1826d4a10771c74057334680399d42050cc1b2bfc1bcb",
+          "bytes": 13834,
           "sheets": [
             "Executive Summary",
             "Detailed Records",
@@ -533,14 +533,14 @@
       "files": [
         {
           "file": "PR-16_Implant_Cost_and_Profitability.pdf",
-          "sha256": "16d3115c30f3227ae32e1d25cff0f07d8b5b39d02e4b754939763608a69d82a1",
+          "sha256": "fc89d371d73997ad69cdd3b74af3044ff0ef191238d6fde4f2a3531a8fc4710f",
           "bytes": 7480,
           "pages": 2
         },
         {
           "file": "PR-16_Implant_Cost_and_Profitability.xlsx",
-          "sha256": "49acc42118299643c36623c22772f8efaade5a2623530cbfcb55281143708b3a",
-          "bytes": 13844,
+          "sha256": "da6c707532463f5aab8a663920b171770b4a621d36c8aee28b588dd65c47c850",
+          "bytes": 13836,
           "sheets": [
             "Executive Summary",
             "Implant cases by surgeon",
@@ -567,14 +567,14 @@
       "files": [
         {
           "file": "PR-17_Operating_Room_Utilization.pdf",
-          "sha256": "2a047b1ae7e1e2acaa0f91ce2751366c4f7b91574dd9685e66046edc0c133183",
-          "bytes": 7094,
+          "sha256": "cac8961a9a23adcfed2a5a23e5a78f4eb2e8d50d5cc50ffb993b0892540f4b08",
+          "bytes": 7138,
           "pages": 2
         },
         {
           "file": "PR-17_Operating_Room_Utilization.xlsx",
-          "sha256": "218c297e6fc91d82ad43ce07b5d249841804c31a7032cc2ee37ca2239a19b831",
-          "bytes": 13351,
+          "sha256": "5e5803ff76be954dfe86773e6a1223a2a1bebe80ec437709fc0a6dee815bde72",
+          "bytes": 13379,
           "sheets": [
             "Executive Summary",
             "Utilization by room",
@@ -586,8 +586,8 @@
         },
         {
           "file": "PR-17_Operating_Room_Utilization.csv",
-          "sha256": "ab50bf93f9daea38f5730733f77ee9f64bc84e5ae27401647a8109f0783783af",
-          "bytes": 682,
+          "sha256": "1b143d993de382104d6c3ee73857aa99fd8213cb97c745360536591bd27806d9",
+          "bytes": 679,
           "rows": 4,
           "removedColumns": []
         }
@@ -601,14 +601,14 @@
       "files": [
         {
           "file": "PR-18_OR_Block_Utilization.pdf",
-          "sha256": "cce46efef8e24b46a5dc57aea040d9d0da910f765ffdc14e66eabdc6aa03cdff",
+          "sha256": "cdd986c438c7f79e4e0526ca702f047be6b40d2ee84dccdd141fa285b1f0e788",
           "bytes": 6988,
           "pages": 2
         },
         {
           "file": "PR-18_OR_Block_Utilization.xlsx",
-          "sha256": "90f800c17adec1841ef5853e4a3ee2de2a3dfc22ea94304b20a8a4811cf3c066",
-          "bytes": 13314,
+          "sha256": "d07f239b78363d11341285fb643fb64b3ddf004f2eb4c331ba5207faa60df386",
+          "bytes": 13305,
           "sheets": [
             "Executive Summary",
             "Block utilization by surgeon",
@@ -635,14 +635,14 @@
       "files": [
         {
           "file": "PR-19_Management_P_L.pdf",
-          "sha256": "f0b0fe27e41cdc6b35d90912efe11df1351f7586060192ed3b0cbe6c1b6200d3",
+          "sha256": "a8bf84b67ff28395e0bb6f276e4e990f53df04b8a61b5809d699a4ec42e6d8a6",
           "bytes": 10488,
           "pages": 3
         },
         {
           "file": "PR-19_Management_P_L.xlsx",
-          "sha256": "1c7bd50f37aea6cd04a69b1a1611cd90e17b5bec70e33b61d8c9065f12555bfc",
-          "bytes": 15995,
+          "sha256": "79ef2199f7f90974d975f6ecbca0b308c0be8e8d2f120cc921b962491a6de4bb",
+          "bytes": 15987,
           "sheets": [
             "Executive Summary",
             "Financial Breakdown",
@@ -670,14 +670,14 @@
       "files": [
         {
           "file": "PR-20_Budget_vs_Actual.pdf",
-          "sha256": "ceb059b953ff228628348ea6930b5f63c4f3c67ca1a8b9649cc285a5d1276c3e",
+          "sha256": "121d9e54880039265275f344877260b98a691d489e5f2978855e280b3ee93233",
           "bytes": 7385,
           "pages": 2
         },
         {
           "file": "PR-20_Budget_vs_Actual.xlsx",
-          "sha256": "926a98251cf649482178a3b7ff6e856476d4a9c67f4a097e0764d0332ba4c1a0",
-          "bytes": 13657,
+          "sha256": "3a6a0de2a444234a3184c0ebc6da0d33736e54916d842d9a7f1be0d5d2313f19",
+          "bytes": 13648,
           "sheets": [
             "Executive Summary",
             "Detailed Records",
@@ -704,14 +704,14 @@
       "files": [
         {
           "file": "PR-21_Break_Even_Analysis.pdf",
-          "sha256": "5d4d96a01f9478ace5d0cbfe63558b40a92f10fec3e829db4f9f0e348f5bc9a1",
+          "sha256": "a5794b38d1d51f13c09d8961c39b0e34d4953dfb2b1cb2307d5720c2c99a1966",
           "bytes": 6693,
           "pages": 2
         },
         {
           "file": "PR-21_Break_Even_Analysis.xlsx",
-          "sha256": "f5818b7b45e9e7e0b8cb10f77225312d0a94c53165b99ee5de60d85aa5dea31b",
-          "bytes": 13347,
+          "sha256": "5d38cf08ba421b17bb4c41be83e55f322e028a5118948b2c99bffef2a9bea762",
+          "bytes": 13338,
           "sheets": [
             "Executive Summary",
             "Break-even model",
@@ -738,14 +738,14 @@
       "files": [
         {
           "file": "PR-22_Board_of_Directors_Package.pdf",
-          "sha256": "f8323160060763cb95807268dd23a571d0cdbf1e2e67167377491b7b380ec3f0",
-          "bytes": 8784,
+          "sha256": "aebdacdc084c1dc58b74c5ae7fc24e9445605ecc460b7ef8e86a6241666f6be7",
+          "bytes": 8815,
           "pages": 2
         },
         {
           "file": "PR-22_Board_of_Directors_Package.xlsx",
-          "sha256": "24c0a7cc1b3308125644c5f21a32880b8e40a12e5643d0d57379bd24947289d5",
-          "bytes": 15534,
+          "sha256": "e372d9022fa227f04ce132c7a9ff608d590b182169095eba768d43023e1d170a",
+          "bytes": 15549,
           "sheets": [
             "Executive Summary",
             "Board highlights",
@@ -758,7 +758,7 @@
         },
         {
           "file": "PR-22_Board_of_Directors_Package.csv",
-          "sha256": "8917b54be3d1d6a3b40c55d358e258894ae89c16dcf22aa926a4bf731bd8757d",
+          "sha256": "7dd89387dfd2587bd4807a6662ae9c45adf7624e32ea17aecb17eaf4493d4ef7",
           "bytes": 1328,
           "rows": 9,
           "removedColumns": []
@@ -773,14 +773,14 @@
       "files": [
         {
           "file": "PR-23_13_Week_Cash_Flow_Forecast.pdf",
-          "sha256": "8b72474e1adcbe4086294959a38b5ea0b003f896829ce4a97095ed23f94e2352",
+          "sha256": "74931db8f790f1bfcd4c91396e7a652d1546aed560662a82c52a64f37cb3d360",
           "bytes": 8186,
           "pages": 2
         },
         {
           "file": "PR-23_13_Week_Cash_Flow_Forecast.xlsx",
-          "sha256": "2f8e942ddc761556d5b555ef0e1c753a8efdcbf07f72f714b9c03214495e48db",
-          "bytes": 14324,
+          "sha256": "6933b131cd7284b9e531fa6000dc6b62db0c8f977155e1bc94cb6b5737c98f98",
+          "bytes": 14316,
           "sheets": [
             "Executive Summary",
             "13-week cash projection (PROJEC",
@@ -807,17 +807,23 @@
       "files": [
         {
           "file": "PR-24_Five_Year_Financial_Pro_Forma.pdf",
-          "sha256": "479846415c68b8fd77accfb97ccd96fc9539d803b7f07dfd9ef28d52c6f87a54",
-          "bytes": 10084,
-          "pages": 3
+          "sha256": "ff53cbe057e4f9c4bb35187f5809952d65970de8601fe83dee7f01e1461bae52",
+          "bytes": 16196,
+          "pages": 4
         },
         {
           "file": "PR-24_Five_Year_Financial_Pro_Forma.xlsx",
-          "sha256": "e14c70ac6291bd35c02f095d1a437f8f1cbaa6fb7a00005b661bc3c66c52e8a8",
-          "bytes": 15874,
+          "sha256": "0c506023af1772ee0065355d25d84b9e77e4a521b45b58746a4d021615192054",
+          "bytes": 24006,
           "sheets": [
             "Executive Summary",
             "Financial Breakdown",
+            "Historical performance (actual,",
+            "Scenarios",
+            "Surgeon revenue forecast (BASE)",
+            "Payer mix",
+            "Annual case volume",
+            "Financing (below free cash flow",
             "Assumptions and sources",
             "KPI Summary",
             "Chart Data",
@@ -842,17 +848,19 @@
       "files": [
         {
           "file": "PR-25_Company_Valuation_Report.pdf",
-          "sha256": "da96ba805e2f5e707c34a211d44321ef8f593625df3e0a592ff6b6d4b65979b9",
-          "bytes": 8137,
-          "pages": 2
+          "sha256": "0bccf59cab58c045c41e25a97da9bba13a829be30a63935299fcec3dbd76cf11",
+          "bytes": 11030,
+          "pages": 3
         },
         {
           "file": "PR-25_Company_Valuation_Report.xlsx",
-          "sha256": "3f8a1110f642d7e9fe0c31cf4177dc6dbd1b2587c0579f08bc1eb3e7440294e8",
-          "bytes": 16334,
+          "sha256": "385b0d0a1e7f0d4d1203bbce0fb6d1bc17c9858465da4c24191d208157b906b6",
+          "bytes": 19350,
           "sheets": [
             "Executive Summary",
             "Discounted cash flow",
+            "Annual enterprise and equity va",
+            "Enterprise and equity value by",
             "Enterprise value sensitivity (t",
             "EV   EBITDA multiple snapshots",
             "KPI Summary",
@@ -866,6 +874,385 @@
           "sha256": "b2e1a0df22590d0643430758422503506e37f50dfd3f808873b2430310a2968e",
           "bytes": 464,
           "rows": 2,
+          "removedColumns": []
+        }
+      ]
+    },
+    {
+      "reportId": "PR-26",
+      "name": "Appeals and Resubmission Tracking",
+      "period": "2026-07-01..2026-09-30",
+      "completeness": "PARTIAL",
+      "files": [
+        {
+          "file": "PR-26_Appeals_and_Resubmission_Tracking.pdf",
+          "sha256": "aea668308e4528db01b7e0f643293156584642dc305049f81d5c3f770ff59620",
+          "bytes": 8024,
+          "pages": 2
+        },
+        {
+          "file": "PR-26_Appeals_and_Resubmission_Tracking.xlsx",
+          "sha256": "75bd1e397fbf4d45bc5f6d7f5d693e71d2385b2ab2dfe16bb59bccec7d2cb748",
+          "bytes": 15023,
+          "sheets": [
+            "Executive Summary",
+            "Detailed Records",
+            "Claims by appeal   resubmission",
+            "KPI Summary",
+            "Chart Data",
+            "Data Quality",
+            "Report Information"
+          ]
+        },
+        {
+          "file": "PR-26_Appeals_and_Resubmission_Tracking.csv",
+          "sha256": "910e6597c39962f50fd5690297e1d68998ff21b4e5b332d00a0d2609e58d2aed",
+          "bytes": 652,
+          "rows": 4,
+          "removedColumns": []
+        }
+      ]
+    },
+    {
+      "reportId": "PR-27",
+      "name": "Block Utilization by Specialty",
+      "period": "2026-11-01..2026-11-30",
+      "completeness": "COMPLETE",
+      "files": [
+        {
+          "file": "PR-27_Block_Utilization_by_Specialty.pdf",
+          "sha256": "f24a2f9ed6f80a76b51ed317d18dc2a54a98ec7189659fd92455bc2e167bd520",
+          "bytes": 6965,
+          "pages": 2
+        },
+        {
+          "file": "PR-27_Block_Utilization_by_Specialty.xlsx",
+          "sha256": "f1adbdc88eba438e44e81ff09c0378dd30b73b1bb9dcb97f406e7c403cf157f9",
+          "bytes": 13276,
+          "sheets": [
+            "Executive Summary",
+            "Block utilization by specialty",
+            "KPI Summary",
+            "Chart Data",
+            "Data Quality",
+            "Report Information"
+          ]
+        },
+        {
+          "file": "PR-27_Block_Utilization_by_Specialty.csv",
+          "sha256": "ae9af869d80846dab9372f0c801716e100ff9bd1486873261c1898857646697f",
+          "bytes": 665,
+          "rows": 4,
+          "removedColumns": []
+        }
+      ]
+    },
+    {
+      "reportId": "PR-28",
+      "name": "Monthly Surgeon Production",
+      "period": "2026-11-01..2026-11-30",
+      "completeness": "COMPLETE",
+      "files": [
+        {
+          "file": "PR-28_Monthly_Surgeon_Production.pdf",
+          "sha256": "9487c0d52885a39a254f714cc37a9688c8d945f2ab9e5eda76ec354921e46d85",
+          "bytes": 17738,
+          "pages": 4
+        },
+        {
+          "file": "PR-28_Monthly_Surgeon_Production.xlsx",
+          "sha256": "e7b5375acb90165cd03ea7a8c3c35042cf4ac2cc84b95d4280671dac1421ba01",
+          "bytes": 18108,
+          "sheets": [
+            "Executive Summary",
+            "Detailed Records",
+            "Monthly facility production sum",
+            "KPI Summary",
+            "Monthly Trends",
+            "Data Quality",
+            "Report Information"
+          ]
+        },
+        {
+          "file": "PR-28_Monthly_Surgeon_Production.csv",
+          "sha256": "b8310ff51b037c8440a2cae874469a4a7cbba5ad03e2939a8ce0b6048ca16861",
+          "bytes": 10423,
+          "rows": 66,
+          "removedColumns": []
+        }
+      ]
+    },
+    {
+      "reportId": "PR-29",
+      "name": "Payer Payment Turnaround Time",
+      "period": "2026-01-01..2026-12-12",
+      "completeness": "COMPLETE",
+      "files": [
+        {
+          "file": "PR-29_Payer_Payment_Turnaround_Time.pdf",
+          "sha256": "28d052b08a5b2637f8ebc594d05670939ee09c943cbe0234c7ec325f21515867",
+          "bytes": 8044,
+          "pages": 2
+        },
+        {
+          "file": "PR-29_Payer_Payment_Turnaround_Time.xlsx",
+          "sha256": "36b7363e4e8b9a7d2adfbebbafcaf7f720c8b5d5d994b42642bc9ff30509fa7a",
+          "bytes": 14931,
+          "sheets": [
+            "Executive Summary",
+            "Detailed Records",
+            "Turnaround time distribution",
+            "KPI Summary",
+            "Chart Data",
+            "Data Quality",
+            "Report Information"
+          ]
+        },
+        {
+          "file": "PR-29_Payer_Payment_Turnaround_Time.csv",
+          "sha256": "57a522d7e1a512b42ebf8e888756295ce3047a3c184a2fffd98bfca56d96f593",
+          "bytes": 771,
+          "rows": 4,
+          "removedColumns": []
+        }
+      ]
+    },
+    {
+      "reportId": "PR-30",
+      "name": "Payer Profitability",
+      "period": "2026-11-01..2026-11-30",
+      "completeness": "PARTIAL",
+      "files": [
+        {
+          "file": "PR-30_Payer_Profitability.pdf",
+          "sha256": "cb2935b3cbd87772780261d115604084dc7876c2a98d0ae5b402cb36dbae587e",
+          "bytes": 7650,
+          "pages": 2
+        },
+        {
+          "file": "PR-30_Payer_Profitability.xlsx",
+          "sha256": "9f8feef68510357d54f28305dbc5cf69b6bd914c5a56f58553dfb6a10ec89304",
+          "bytes": 13944,
+          "sheets": [
+            "Executive Summary",
+            "Detailed Records",
+            "KPI Summary",
+            "Chart Data",
+            "Data Quality",
+            "Report Information"
+          ]
+        },
+        {
+          "file": "PR-30_Payer_Profitability.csv",
+          "sha256": "a501a97673e1369adcb592a04c8fb109c44cd26440d37f5b7eda9f36059a4d18",
+          "bytes": 890,
+          "rows": 4,
+          "removedColumns": []
+        }
+      ]
+    },
+    {
+      "reportId": "PR-31",
+      "name": "Reimbursement Variance Analysis",
+      "period": "2026-01-01..2026-12-12",
+      "completeness": "PARTIAL",
+      "files": [
+        {
+          "file": "PR-31_Reimbursement_Variance_Analysis.pdf",
+          "sha256": "4fa22888288319522f93d684f311d8a6d7aeeb8c3a305f5e86906ad1a5489d1b",
+          "bytes": 9082,
+          "pages": 2
+        },
+        {
+          "file": "PR-31_Reimbursement_Variance_Analysis.xlsx",
+          "sha256": "32a188f6627519563dba304cbb37b6b4527f0e24089751e1c71269857568b51d",
+          "bytes": 15629,
+          "sheets": [
+            "Executive Summary",
+            "Detailed Records",
+            "Payer Variance",
+            "KPI Summary",
+            "Chart Data",
+            "Data Quality",
+            "Report Information"
+          ]
+        },
+        {
+          "file": "PR-31_Reimbursement_Variance_Analysis.csv",
+          "sha256": "5a84827ff6dcd09111637bb25e45bca4ed0c19b698b76fb43a89600a69d984e7",
+          "bytes": 778,
+          "rows": 4,
+          "removedColumns": []
+        }
+      ]
+    },
+    {
+      "reportId": "PR-32",
+      "name": "Implant Cost per Case",
+      "period": "2026-07-01..2026-09-30",
+      "completeness": "COMPLETE",
+      "files": [
+        {
+          "file": "PR-32_Implant_Cost_per_Case.pdf",
+          "sha256": "a192c72bf1e2b45bdeace40554ab266e1d60168afc16b6c4606f0f999d4b31f1",
+          "bytes": 7684,
+          "pages": 2
+        },
+        {
+          "file": "PR-32_Implant_Cost_per_Case.xlsx",
+          "sha256": "b01a7e189e1bfb4ea0658dfccd23917fe67bafe4e1ffd444674847ffb06ac14f",
+          "bytes": 14943,
+          "sheets": [
+            "Executive Summary",
+            "Detailed Records",
+            "Implant cost per case by proced",
+            "KPI Summary",
+            "Chart Data",
+            "Data Quality",
+            "Report Information"
+          ]
+        },
+        {
+          "file": "PR-32_Implant_Cost_per_Case.csv",
+          "sha256": "cf25087b935044f3f9616b44ebe2fea9f78babbb92f3c1e02d95cd0f44fd822e",
+          "bytes": 876,
+          "rows": 6,
+          "removedColumns": []
+        }
+      ]
+    },
+    {
+      "reportId": "PR-33",
+      "name": "Implant Profit Margin",
+      "period": "2026-07-01..2026-09-30",
+      "completeness": "PARTIAL",
+      "files": [
+        {
+          "file": "PR-33_Implant_Profit_Margin.pdf",
+          "sha256": "0b9e617dba6331f62a46409846325e7214cd973dfbc4c2960b0d891cc0ea4981",
+          "bytes": 8113,
+          "pages": 2
+        },
+        {
+          "file": "PR-33_Implant_Profit_Margin.xlsx",
+          "sha256": "f0d01088ababc96f65e825a4dc8d17aee6114c8c07744e2a6c920113119ba5f9",
+          "bytes": 14027,
+          "sheets": [
+            "Executive Summary",
+            "Detailed Records",
+            "KPI Summary",
+            "Chart Data",
+            "Data Quality",
+            "Report Information"
+          ]
+        },
+        {
+          "file": "PR-33_Implant_Profit_Margin.csv",
+          "sha256": "dc920e7d5341657623ee939482fdd65b89a4267c7203e270b66e630bbf032946",
+          "bytes": 1114,
+          "rows": 6,
+          "removedColumns": []
+        }
+      ]
+    },
+    {
+      "reportId": "PR-34",
+      "name": "Facility Financial Health Report",
+      "period": "2026-11-01..2026-11-30",
+      "completeness": "COMPLETE",
+      "files": [
+        {
+          "file": "PR-34_Facility_Financial_Health_Report.pdf",
+          "sha256": "f2d78c2c63b51fda685e4bb9a630f92e948ceb5237fe38f4024d4d18f6c0d26c",
+          "bytes": 6194,
+          "pages": 1
+        },
+        {
+          "file": "PR-34_Facility_Financial_Health_Report.xlsx",
+          "sha256": "a55693873a8ef8ad323f906019da608b2db459c1f1f6c25bd74f94a477561363",
+          "bytes": 12773,
+          "sheets": [
+            "Executive Summary",
+            "Facility financial health score",
+            "KPI Summary",
+            "Data Quality",
+            "Report Information"
+          ]
+        },
+        {
+          "file": "PR-34_Facility_Financial_Health_Report.csv",
+          "sha256": "f4a241a61f698fa149066c97c85359ba10dd45e0445a51d36bf58107de7c75f5",
+          "bytes": 1048,
+          "rows": 6,
+          "removedColumns": []
+        }
+      ]
+    },
+    {
+      "reportId": "PR-35",
+      "name": "Financial Risk Report",
+      "period": "2026-11-01..2026-11-30",
+      "completeness": "COMPLETE",
+      "files": [
+        {
+          "file": "PR-35_Financial_Risk_Report.pdf",
+          "sha256": "51598fecdbf1872efe60d44331230eca63f947ba50c8d5174f42a3d74f334f84",
+          "bytes": 7047,
+          "pages": 2
+        },
+        {
+          "file": "PR-35_Financial_Risk_Report.xlsx",
+          "sha256": "b754fe908e16fbb5ac895c64aae232d1748ed76570cf0ca3bac6a9da4b8d54a7",
+          "bytes": 13727,
+          "sheets": [
+            "Executive Summary",
+            "Facility financial risk registe",
+            "KPI Summary",
+            "Chart Data",
+            "Data Quality",
+            "Report Information"
+          ]
+        },
+        {
+          "file": "PR-35_Financial_Risk_Report.csv",
+          "sha256": "020e4581d99b1eceaab909d367eb7c26725b12cf7870084d25685b5e24ef7fe7",
+          "bytes": 902,
+          "rows": 5,
+          "removedColumns": []
+        }
+      ]
+    },
+    {
+      "reportId": "PR-36",
+      "name": "Cash Runway Analysis",
+      "period": "2026-11-01..2026-11-30",
+      "completeness": "ASSUMPTION_BASED",
+      "files": [
+        {
+          "file": "PR-36_Cash_Runway_Analysis.pdf",
+          "sha256": "b960f6a6b6808bc82f30e1f2df5dd9407e566e16943a7149a12efdbff0c4ea39",
+          "bytes": 9762,
+          "pages": 3
+        },
+        {
+          "file": "PR-36_Cash_Runway_Analysis.xlsx",
+          "sha256": "1aed261001a35ea7a1479765948438744098a2563808d86f1df3a00f16524643",
+          "bytes": 15730,
+          "sheets": [
+            "Executive Summary",
+            "13-week cash projection (PROJEC",
+            "Cash burn & runway summary",
+            "KPI Summary",
+            "Chart Data",
+            "Data Quality",
+            "Report Information"
+          ]
+        },
+        {
+          "file": "PR-36_Cash_Runway_Analysis.csv",
+          "sha256": "7971825f08ccdc69da1cfce0a19328a225927471ff52f431bf866f80d710f3be",
+          "bytes": 1942,
+          "rows": 13,
           "removedColumns": []
         }
       ]
