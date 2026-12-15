@@ -8,7 +8,7 @@ import { spawn } from 'node:child_process';
 
 const EDGE = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
 const PREVIEW_URL = process.env.PREVIEW_URL || 'http://localhost:5173/report-preview.html';
-const OUT_JSON = 'docs/reporting-phase4/evidence/browser-preview-73.json';
+const OUT_JSON = 'docs/reporting-phase5/evidence/browser-preview-130.json';
 const SHOTS_DIR = 'docs/reporting-phase4/screenshots';
 fs.mkdirSync(path.dirname(OUT_JSON), { recursive: true });
 fs.mkdirSync(SHOTS_DIR, { recursive: true });
@@ -76,7 +76,7 @@ try {
   const results = [];
   const captureIds = new Set(['PR-11', 'PR-26', 'PR-30', 'PR-34', 'PR-37', 'PR-60', 'PR-71']);
 
-  for (let n = 1; n <= 124; n += 1) {
+  for (let n = 1; n <= 130; n += 1) {
     const rid = `PR-${String(n).padStart(2, '0')}`;
     const info = await cdp.evalJs(`(() => {
       const btns = [...document.querySelectorAll('ul button')];

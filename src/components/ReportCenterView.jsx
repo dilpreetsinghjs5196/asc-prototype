@@ -12,7 +12,7 @@ import { canRoleAccess } from '../reporting/reportAccess.js';
 import { todayIso } from '../utils/financialMetricEngine.js';
 import { loadReportConfig, describeInputError } from '../reporting/inputs/financialInputService.js';
 import { loadOperationalConfig } from '../reporting/inputs/operationalService.js';
-import { fetchReportingView } from '../reporting/dataset/datasetLoader.js';
+import { loadFacilityReportingBundle } from '../reporting/dataset/datasetLoader.js';
 import { filterReports } from '../reporting/center/reportCatalog.js';
 import FinancialInputsCenter from './FinancialInputsCenter.jsx';
 
@@ -143,11 +143,11 @@ export default function ReportCenterView({ activeFacility, surgeries = [], userR
     }
     setSqlDataset((s) => ({ ...s, loading: true }));
     import('../lib/supabase.js')
-      .then(({ supabase }) => fetchReportingView(supabase, 'vw_case_financials_base', { facilityId: activeFacility.id }))
+      .then(({ supabase }) => loadFacilityReportingBundle(supabase, { facilityId: activeFacility.id }))
       .then((res) => {
         if (!active) return;
-        if (res.ok) setSqlDataset({ loading: false, ok: true, rows: res.rows, view: res.view, error: null });
-        else setSqlDataset({ loading: false, ok: false, rows: null, view: 'vw_case_financials_base', error: res.error || res.reason });
+        if (res.ok) setSqlDataset({ loading: false, ok: true, rows: res.views.cases, views: res.views, view: 'vw_case_financials_base (+4)', error: null });
+        else setSqlDataset({ loading: false, ok: false, rows: null, views: null, view: res.view || 'vw_case_financials_base', error: res.error || res.reason });
       })
       .catch((err) => {
         if (active) setSqlDataset({ loading: false, ok: false, rows: null, view: 'vw_case_financials_base', error: String(err?.message || err) });

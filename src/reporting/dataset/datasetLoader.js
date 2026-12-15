@@ -99,3 +99,31 @@ export async function fetchReportingView(client, viewName, {
     rows: viewName === 'vw_case_financials_base' ? allRows.map(mapSqlBaseRowToEngineCase) : allRows,
   };
 }
+
+/**
+ * Loads all 5 Migration 187 reporting views for an authorized facility in parallel.
+ * Fails closed if any view query fails (never falls back to mock data).
+ */
+export async function loadFacilityReportingBundle(client, { facilityId, startDate = null, endDate = null } = {}) {
+  const specs = [
+    ['cases', 'vw_case_financials_base', 'dos'],
+    ['arAging', 'vw_ar_aging_base', 'dos'],
+    ['orUtilization', 'vw_or_utilization_base', 'dos'],
+    ['surgeonAllocation', 'vw_surgeon_allocation_base', null],
+    ['dqIntegrity', 'vw_dq_integrity_checks', 'dos'],
+  ];
+  const results = await Promise.all(
+    specs.map(([, view, dateColumn]) => fetchReportingView(client, view, { facilityId, startDate, endDate, dateColumn }))
+  );
+  const failed = results.find((r) => !r.ok);
+  if (failed) {
+    return { ok: false, reason: failed.reason, error: failed.error, view: failed.view, views: {} };
+  }
+  const views = Object.fromEntries(specs.map(([key], idx) => [key, results[idx].rows]));
+  return {
+    ok: true,
+    facilityId,
+    counts: Object.fromEntries(specs.map(([key], idx) => [key, results[idx].count])),
+    views,
+  };
+}

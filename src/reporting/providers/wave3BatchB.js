@@ -1,12 +1,15 @@
 // Wave 3 Batch B (PR-98..PR-124): Surgical Time, Surgeon Mix, OR Efficiency,
 // Implants, Clinical Docs, and Data Integrity reports.
 import { kpi, table, chart } from '../dataset/reportDocument.js';
-import { monthKey } from '../dataset/period.js';
+import { monthKey, daysBetween } from '../dataset/period.js';
 import * as F from '../dataset/caseFields.js';
 import { sumMetric, groupBy, pct, val, basisOf, missingFor } from './context.js';
-import { cols, sumBy, r2, usdText, trailingMonths, monthlySeries } from './common.js';
+import { cols, centsOf, sumBy, r2, usdText, subMoney, opexForPeriod, trailingMonths, monthlySeries } from './common.js';
 import { orUtilization } from './performance.js';
+import { arAging } from './arAndClaims.js';
+import { proForma } from './finance.js';
 import { caseDurationReport } from './wave3BatchA.js';
+import { allocateCaseToSurgeons } from '../../utils/financialMetricEngine.js';
 
 const performed = (ctx) => ctx.inScope.filter((r) => r.f.lifecycle.include);
 const caseMinutes = (r) => F.actualMinutes(r.s) ?? F.scheduledMinutes(r.s);
@@ -292,3 +295,114 @@ export function dataQualityScore(ctx) {
     missingData: [],
   };
 }
+
+// PR-125 (E13): Surgeon contribution to facility EBITDA
+export function surgeonEbitdaContribution(ctx) {
+  const P = performed(ctx);
+  const opex = opexForPeriod(ctx.config, ctx.period);
+  const acc = new Map();
+  let totRevCents = 0;
+  P.forEach((r) => {
+    const list = F.attributedSurgeons(r.s);
+    const rev = val(r.f.recognizedRevenue);
+    const cm = val(r.f.contributionMargin);
+    if (rev !== null) {
+      totRevCents += centsOf(rev);
+      allocateCaseToSurgeons(rev, list).forEach((p, i) => {
+        const cur = acc.get(list[i].name) || { surgeon: list[i].name, rev: 0, cm: 0, cases: new Set() };
+        cur.rev += centsOf(p.amount);
+        cur.cases.add(r);
+        acc.set(list[i].name, cur);
+      });
+    }
+    if (cm !== null) {
+      allocateCaseToSurgeons(cm, list).forEach((p, i) => {
+        const cur = acc.get(list[i].name) || { surgeon: list[i].name, rev: 0, cm: 0, cases: new Set() };
+        cur.cm += centsOf(p.amount);
+        cur.cases.add(r);
+        acc.set(list[i].name, cur);
+      });
+    }
+  });
+  const rows = [...acc.values()].map((a) => {
+    const rev = a.rev / 100;
+    const cm = a.cm / 100;
+    const share = totRevCents > 0 ? a.rev / totRevCents : 0;
+    const allocOpex = opex !== null ? r2(opex * share) : null;
+    const ebitda = allocOpex !== null ? r2(cm - allocOpex) : null;
+    return { surgeon: a.surgeon, cases: a.cases.size, recognized_revenue: rev, contribution_margin: cm, allocated_opex: allocOpex, ebitda_contribution: ebitda };
+  }).sort((a, b) => (b.ebitda_contribution ?? b.contribution_margin) - (a.ebitda_contribution ?? a.contribution_margin));
+  const t = table('bySurgeon', 'Surgeon contribution to facility EBITDA', cols('surgeon|Surgeon', 'cases|Cases|integer', 'recognized_revenue|Recognized revenue|currency|sum', 'contribution_margin|Contribution margin|currency|sum', 'allocated_opex|Allocated OpEx|currency|sum', 'ebitda_contribution|EBITDA contribution|currency|sum'), rows);
+  return {
+    kpis: [kpi('surgeons', 'Surgeons', rows.length, 'integer', 'ACTUAL'), kpi('contributionMargin', 'Total contribution margin', t.totals.contribution_margin, 'currency', 'EXPECTED'), kpi('ebitda', 'Facility EBITDA (mgmt basis)', opex !== null ? r2((t.totals.contribution_margin ?? 0) - opex) : null, 'currency', opex !== null ? 'EXPECTED' : 'UNAVAILABLE')],
+    sections: [t],
+    executiveSummary: [opex === null ? 'Facility OpEx not configured; surgeon EBITDA contribution is unavailable.' : `Allocated ${usdText(opex)} facility OpEx across ${rows.length} surgeons by revenue share.`],
+    missingData: opex === null ? [{ metric: 'Facility operating expenses', reason: 'Required to allocate overhead to surgeon EBITDA.' }] : [],
+    completeness: opex === null ? 'PARTIAL' : 'COMPLETE',
+  };
+}
+
+// PR-126 (F11): Payer underpayment trends
+export function payerUnderpaymentTrends(ctx) {
+  const months = trailingMonths(ctx.period.end, 12);
+  const rows = months.map((mk) => {
+    const paid = ctx.all.filter((r) => r.f.lifecycle.include && r.dos && monthKey(r.dos) === mk && (F.claimStatus(r.s) || '') === 'PAID' && val(r.f.expectedReimbursement) !== null);
+    const gap = (r) => subMoney(val(r.f.expectedReimbursement), val(r.f.netCollections) ?? 0);
+    const under = paid.filter((r) => gap(r) > 1);
+    return { month: mk, paid_claims: paid.length, underpaid_claims: under.length, underpayment_amount: under.reduce((a, r) => a + centsOf(gap(r)), 0) / 100 };
+  });
+  const t = table('byMonth', 'Monthly underpayment trend (trailing 12 months)', cols('month|Month', 'paid_claims|Paid claims|integer|sum', 'underpaid_claims|Underpaid claims|integer|sum', 'underpayment_amount|Underpayment amount|currency|sum'), rows);
+  return {
+    kpis: [kpi('paidClaims', 'Paid claims (12m)', t.totals.paid_claims, 'integer', 'ACTUAL'), kpi('underpaidClaims', 'Underpaid claims (12m)', t.totals.underpaid_claims, 'integer', 'ACTUAL'), kpi('underpaymentAmount', 'Total underpayment (12m)', t.totals.underpayment_amount, 'currency', 'EXPECTED')],
+    sections: [chart('byMonthChart', 'Monthly underpayments', 'bar', rows.map((x) => x.month), [{ name: 'Underpayment', values: rows.map((x) => x.underpayment_amount) }]), t],
+    executiveSummary: [`${t.totals.underpaid_claims} underpaid claims totaling ${usdText(t.totals.underpayment_amount)} over trailing 12 months.`],
+    missingData: [{ metric: 'Payer allowed amount (835)', reason: 'Measured against expected reimbursement.' }],
+    completeness: 'PARTIAL',
+  };
+}
+
+// PR-127 (H14): Five-year business forecast (reuses proForma)
+export const fiveYearBusinessForecast = (ctx) => proForma(ctx);
+
+// PR-128 (H18): Working capital analysis
+export function workingCapitalAnalysis(ctx) {
+  const ar = arAging(ctx);
+  const totalAr = ar.kpis.find((k) => k.id === 'totalAr')?.value ?? 0;
+  const dso = ar.kpis.find((k) => k.id === 'dso')?.value ?? null;
+  const cash = ctx.config?.cashFlow13?.openingCash ?? null;
+  const wcPct = ctx.config?.proForma?.workingCapitalPctOfRevenue ?? null;
+  const rows = [
+    { item: 'Open Accounts Receivable (Insurance + Patient)', value: usdText(totalAr), basis: 'ESTIMATED' },
+    { item: 'Days Sales Outstanding (DSO)', value: dso !== null ? `${dso} days` : 'Unavailable', basis: dso !== null ? 'ESTIMATED' : 'UNAVAILABLE' },
+    { item: 'Opening / Treasury Cash Balance', value: usdText(cash), basis: cash !== null ? 'ACTUAL' : 'UNAVAILABLE' },
+    { item: 'Configured Working Capital % of Revenue', value: wcPct !== null ? `${wcPct}%` : 'Unavailable', basis: wcPct !== null ? 'ASSUMPTION' : 'UNAVAILABLE' },
+  ];
+  return {
+    kpis: [kpi('totalAr', 'Open AR balance', totalAr, 'currency', 'ESTIMATED'), kpi('openingCash', 'Cash balance', cash, 'currency', cash !== null ? 'ACTUAL' : 'UNAVAILABLE'), kpi('dso', 'DSO', dso, 'days', dso !== null ? 'ESTIMATED' : 'UNAVAILABLE')],
+    sections: [table('wc', 'Working capital components', cols('item|Component', 'value|Value', 'basis|Basis'), rows)],
+    executiveSummary: [`Working capital analysis: ${usdText(totalAr)} open AR (DSO ${dso ?? 'unavailable'} days) and ${usdText(cash)} cash.`],
+    missingData: cash === null ? [{ metric: 'Opening cash balance', reason: 'Configure CASH_BANK_BALANCE in Financial Inputs Center.' }] : [],
+    completeness: cash === null ? 'PARTIAL' : 'COMPLETE',
+  };
+}
+
+// PR-129 (J16) & PR-130 (J18): Last successful sync & Data freshness
+export function lastSuccessfulSync(ctx) {
+  const dates = ctx.all.map((r) => r.dos).filter(Boolean).sort();
+  const latestDos = dates.length ? dates[dates.length - 1] : null;
+  const ageDays = latestDos ? daysBetween(latestDos, ctx.asOf) : null;
+  const rows = [
+    { check: 'Total cases in facility scope', value: String(ctx.all.length), basis: 'ACTUAL' },
+    { check: 'Earliest case date of service', value: dates[0] || 'Unavailable', basis: dates.length ? 'ACTUAL' : 'UNAVAILABLE' },
+    { check: 'Latest case date of service', value: latestDos || 'Unavailable', basis: latestDos ? 'ACTUAL' : 'UNAVAILABLE' },
+    { check: 'Days since latest case DOS (vs asOf)', value: ageDays !== null ? `${ageDays} days` : 'Unavailable', basis: ageDays !== null ? 'ACTUAL' : 'UNAVAILABLE' },
+  ];
+  return {
+    kpis: [kpi('casesLoaded', 'Cases loaded', ctx.all.length, 'integer', 'ACTUAL'), kpi('freshnessDays', 'Days since latest DOS', ageDays, 'days', ageDays !== null ? 'ACTUAL' : 'UNAVAILABLE')],
+    sections: [table('sync', 'Synchronization & data freshness status', cols('check|Indicator', 'value|Value', 'basis|Basis'), rows)],
+    executiveSummary: [latestDos ? `Latest case DOS in dataset: ${latestDos} (${ageDays} days relative to ${ctx.asOf}).` : 'No cases loaded for synchronization check.'],
+    missingData: [],
+  };
+}
+export const dataFreshness = (ctx) => lastSuccessfulSync(ctx);
+

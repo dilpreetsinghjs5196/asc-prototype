@@ -48,6 +48,8 @@ import {
   unmappedCptCodes, unmappedInsurancePayers, unmappedSurgeons, missingProcedureInfo,
   missingReimbursementInfo, missingPaymentRecords, missingImplantData,
   historicalImportCoverage, dataQualityScore,
+  surgeonEbitdaContribution, payerUnderpaymentTrends, fiveYearBusinessForecast,
+  workingCapitalAnalysis, lastSuccessfulSync, dataFreshness,
 } from './providers/wave3BatchB.js';
 
 export const PROVIDERS = {
@@ -80,6 +82,8 @@ export const PROVIDERS = {
   unmappedCptCodes, unmappedInsurancePayers, unmappedSurgeons, missingProcedureInfo,
   missingReimbursementInfo, missingPaymentRecords, missingImplantData,
   historicalImportCoverage, dataQualityScore,
+  surgeonEbitdaContribution, payerUnderpaymentTrends, fiveYearBusinessForecast,
+  workingCapitalAnalysis, lastSuccessfulSync, dataFreshness,
 };
 
 export const hasProvider = (reportId) => Boolean(PROVIDERS[getReportById(reportId)?.datasetProvider]);

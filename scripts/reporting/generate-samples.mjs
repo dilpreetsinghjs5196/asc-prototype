@@ -32,6 +32,7 @@ const ROOMS = [...new Set(CASES.map((c) => c.or_room ?? c.operating_room_id).fil
 const DAYS = Array.from({ length: 30 }, (_, i) => `2026-11-${String(i + 1).padStart(2, '0')}`);
 const roomAvailability = Object.fromEntries(ROOMS.map((r) => [r, Object.fromEntries(DAYS.map((d) => [d, 600]))]));
 const FULL = { ...CONFIG, ...FORECAST_CONFIG, roomAvailability, blockSchedule: syntheticBlocks(CASES, '2026-11-01', '2026-11-30') };
+const W = { type: 'WEEKLY', anchorDate: '2026-11-15' };
 const RUNS = {
   'PR-01': { type: 'DAILY', anchorDate: '2026-11-16' }, 'PR-02': M, 'PR-03': M, 'PR-04': Q, 'PR-05': Y, 'PR-06': M, 'PR-07': M, 'PR-08': M, 'PR-09': Q,
   'PR-10': Q, 'PR-11': Y, 'PR-12': M, 'PR-13': M, 'PR-14': Y, 'PR-15': M, 'PR-16': Q, 'PR-17': M, 'PR-18': M, 'PR-19': M, 'PR-20': Q, 'PR-21': M,
@@ -41,6 +42,8 @@ const RUNS = {
   'PR-49': A, 'PR-50': A, 'PR-51': Q, 'PR-52': Y, 'PR-53': M, 'PR-54': Y, 'PR-55': Y, 'PR-56': Y, 'PR-57': Y, 'PR-58': M, 'PR-59': M,
   'PR-60': M, 'PR-61': M, 'PR-62': M, 'PR-63': M, 'PR-64': M, 'PR-65': M, 'PR-66': M, 'PR-67': M, 'PR-68': Q, 'PR-69': Q, 'PR-70': Q,
   'PR-71': M, 'PR-72': M, 'PR-73': M,
+  'PR-74': W, 'PR-75': Q, 'PR-76': A, 'PR-77': Y,
+  ...Object.fromEntries(Array.from({ length: 53 }, (_, i) => [`PR-${i + 78}`, (i + 78 === 127 ? A : M)])),
 };
 const sha = (b) => createHash('sha256').update(b).digest('hex');
 const cents = (v) => Math.round(Number(v) * 100);
