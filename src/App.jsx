@@ -1098,6 +1098,7 @@ export default function App() {
   const [filterDate, setFilterDate] = useState(() => new Date());
   const [selectedWeek, setSelectedWeek] = useState(() => getWeekOfMonth(new Date()) || 1);
   const [surgeries, setSurgeries] = useState(INITIAL_SURGERIES);
+  const [dbFallbackNotice, setDbFallbackNotice] = useState(null);
   const [cptCodesList, setCptCodesList] = useState([]);
   const [surgeonsList, setSurgeonsList] = useState([]);
   const [operatingRoomsList, setOperatingRoomsList] = useState([]);
@@ -2037,6 +2038,10 @@ export default function App() {
         // Only if Naples (primary facility) returns 0 due to an unmigrated or unreachable DB, use mock fallbacks
         if (isNaples && (loadedSurgeons || []).length === 0 && (loadedSurgeries || []).length === 0 && (loadedPatients || []).length === 0) {
           console.warn("Database loaded but returned empty or incomplete data for primary facility. Using mock fallbacks.");
+          setDbFallbackNotice({
+            targetUrl: REPORT_ENV.supabaseUrl || 'unconfigured',
+            reason: 'Primary facility returned empty or incomplete data; showing built-in fallback dataset.'
+          });
           setLoading(false);
           return;
         }
@@ -2475,9 +2480,14 @@ export default function App() {
         });
         setCptTableData(prev => cptTableMapped.length > 0 ? cptTableMapped : prev);
 
+        setDbFallbackNotice(null);
         setLoading(false);
       } catch (err) {
         console.error("Error connecting or querying Supabase database:", err);
+        setDbFallbackNotice({
+          targetUrl: REPORT_ENV.supabaseUrl || 'unconfigured',
+          reason: err?.message || 'Unable to reach Supabase database; showing built-in fallback dataset.'
+        });
         setLoading(false); // fallback to mock data on error
       }
     }
@@ -4757,6 +4767,54 @@ export default function App() {
         </header>
 
         <section className="page-body">
+          {dbFallbackNotice && (
+            <div
+              role="alert"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '12px',
+                padding: '10px 16px',
+                marginBottom: '14px',
+                borderRadius: '8px',
+                border: '1px solid var(--status-warning-border, #fcd34d)',
+                borderLeft: '3px solid var(--warning-color, #d97706)',
+                backgroundColor: 'var(--status-warning-bg, #fffbeb)',
+                color: 'var(--text-primary, #0f172a)',
+                fontSize: '0.82rem',
+                lineHeight: 1.45
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                <AlertTriangle size={16} style={{ color: 'var(--warning-color, #d97706)', flexShrink: 0 }} aria-hidden="true" />
+                <div>
+                  <strong>Live Supabase data unavailable — showing fallback sample data.</strong>{' '}
+                  <span style={{ color: 'var(--text-secondary, #475569)' }}>
+                    Target: <code>{dbFallbackNotice.targetUrl}</code> · Reason: {dbFallbackNotice.reason}
+                  </span>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDbFallbackNotice(null)}
+                aria-label="Dismiss database fallback notice"
+                style={{
+                  background: 'transparent',
+                  border: '1px solid var(--status-warning-border, #fcd34d)',
+                  color: 'var(--text-secondary, #475569)',
+                  borderRadius: '6px',
+                  padding: '3px 8px',
+                  fontSize: '0.75rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  flexShrink: 0
+                }}
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
           {selectedSurgeon ? (
             <SurgeonProfilePage
               surgeonName={selectedSurgeon}

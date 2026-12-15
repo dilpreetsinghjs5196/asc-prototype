@@ -352,11 +352,19 @@ export const supabase = (supabaseUrl && supabaseAnonKey)
     });
 
 export const db = {
+  lastConnectionError: null,
+  isOfflineFallback: false,
+
   // Ensures Supabase client possesses an authenticated GoTrue JWT session for local demo mode only
   async ensureAuthSession() {
-    if (!ENV.enableDemoAuth) return;
     try {
       const { data } = await supabase.auth.getSession();
+      if (!ENV.enableDemoAuth) {
+        if (!data?.session && typeof localStorage !== 'undefined' && localStorage.getItem('asc_auth_user')) {
+          localStorage.removeItem('asc_auth_user');
+        }
+        return;
+      }
       if (!data?.session) {
         await supabase.auth.signInWithPassword({
           email: 'admin@asc.com',
@@ -531,7 +539,11 @@ export const db = {
           .range(from, to),
         pageSize
       );
-      if (!error && data) return data.filter(s => this.isActiveSurgeryRow(s));
+      if (!error && data) {
+        this.lastConnectionError = null;
+        this.isOfflineFallback = false;
+        return data.filter(s => this.isActiveSurgeryRow(s));
+      }
     } catch {
       // Ignore join error and proceed to fallback
     }
@@ -541,7 +553,12 @@ export const db = {
       (from, to) => applyFilters(supabase.from('surgeries').select('*')).range(from, to),
       pageSize
     );
-    if (error) throw error;
+    if (error) {
+      this.lastConnectionError = error.message || String(error);
+      throw error;
+    }
+    this.lastConnectionError = null;
+    this.isOfflineFallback = false;
     const activeRows = (data || []).filter(s => this.isActiveSurgeryRow(s));
 
     // Attach patient and surgeon details client-side
@@ -3095,7 +3112,12 @@ export const db = {
         .select('*, organizations(id, name)')
         .order('name', { ascending: true });
 
-      if (!error && data && data.length > 0) {
+      if (error) {
+        this.lastConnectionError = error.message || String(error);
+        this.isOfflineFallback = true;
+      } else if (data && data.length > 0) {
+        this.lastConnectionError = null;
+        this.isOfflineFallback = false;
         return data.map(f => ({
           id: f.id,
           name: f.name,
@@ -3116,8 +3138,13 @@ export const db = {
           apply_medicare_mppr: Boolean(f.apply_medicare_mppr),
           created_at: f.created_at || null
         }));
+      } else {
+        this.lastConnectionError = null;
+        this.isOfflineFallback = true;
       }
     } catch (e) {
+      this.lastConnectionError = e?.message || String(e);
+      this.isOfflineFallback = true;
       console.warn('Failed to fetch facilities from DB, using defaults:', e);
     }
     return DEFAULT_FACILITIES;

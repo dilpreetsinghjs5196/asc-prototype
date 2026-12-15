@@ -671,6 +671,17 @@ export default function ReportCenterView({ activeFacility, surgeries = [], userR
           </aside>
 
           <section className="rc-workspace" aria-label="Report details and preview">
+            {!synthetic && sqlDataset.error && (
+              <div className="rc-notice-banner rc-notice-banner--danger" role="alert">
+                <AlertTriangle size={16} className="rc-notice-icon" aria-hidden="true" />
+                <div>
+                  <strong>Live SQL reporting views unavailable (Migration 187):</strong>{' '}
+                  <span>
+                    Could not load <code>{sqlDataset.view || 'vw_case_financials_base'}</code> ({sqlDataset.error}).
+                  </span>
+                </div>
+              </div>
+            )}
             {!selected && (
               <div className="rc-empty-state">
                 <div className="rc-empty-icon" aria-hidden="true">
