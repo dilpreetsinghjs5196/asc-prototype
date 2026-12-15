@@ -59,7 +59,7 @@ test('authorization by role and access level, decided on the server', async () =
     const ex = (await call(u, "SELECT public.fn_authorize_export($1,'X',false) AS r", [SEED.FAC_A])).rows[0].r;
     if (!ex.allowed) assert.equal((await authz(u, SEED.FAC_A, 'PR-03')).allowed, false, u);
   }
-  assert.equal((await authz('adminA', SEED.FAC_A, 'PR-99')).reason, 'UNKNOWN_REPORT');
+  assert.equal((await authz('adminA', SEED.FAC_A, 'PR-999')).reason, 'UNKNOWN_REPORT');
 });
 
 test('patient-level output follows migration 178 PHI roles', async () => {

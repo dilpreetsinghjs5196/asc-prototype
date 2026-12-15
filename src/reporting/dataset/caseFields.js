@@ -4,8 +4,8 @@
 const str = (v) => (v === undefined || v === null || String(v).trim() === '' ? null : String(v).trim());
 const numOrNull = (v) => (v === undefined || v === null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
 
-export const caseId = (s) => (s?.id ?? null);
-export const dateOfService = (s) => str(s?.date)?.slice(0, 10) ?? null;
+export const caseId = (s) => (s?.id ?? s?.surgery_id ?? null);
+export const dateOfService = (s) => str(s?.date ?? s?.dos)?.slice(0, 10) ?? null;
 export const facilityId = (s) => str(s?.facility_id);
 export const surgeonName = (s) => str(s?.doctor_name) ?? str(s?.surgeon_name);
 export const specialty = (s) => str(s?.specialty) ?? str(s?.specialty_code);

@@ -31,6 +31,24 @@ import {
   unusedSurgicalCapacity, surgeonRevenue, surgeonProfitability, avgReimbursementPerCase,
   implantCostBySurgeon, implantCostByProcedure, vendorPriceComparison,
 } from './providers/wave2RcmAndOps.js';
+import {
+  weeklyRevenue, quarterlyFinancial, annualFinancial, ytdFinancial, revenueByPayer,
+  overpaymentReport, daysToPayment, grossCollectionRate, claimSubmissionReport,
+  claimStatusReport, unsubmittedClaims, denialRateBySurgeon, medicareVsCommercial,
+  contractualAdjustmentAnalysis, payerDenialTrends, payerContractComparison, completedCases,
+  cancelledCases, caseCancellationReasons, casesBySpecialty, casesByCpt, casesByPayer,
+  casesByOperatingRoom, caseDurationReport,
+} from './providers/wave3BatchA.js';
+import {
+  avgSurgicalTime, casesRequiringReconciliation, uniquePatientVsCaseCounts,
+  surgeonProcedureMix, surgeonPayerMix, surgeonCancellationRate, surgeonGrowthTrends,
+  casesPerOperatingDay, avgRoomTurnoverTime, orRevenuePerHour, orProfitPerHour,
+  implantUtilization, supplyCostPerCase, highCostProcedureCases, missingImplantCostData,
+  growthTrendsReport, clinicalIssueCancellations, clinicalDocumentationCompleteness,
+  unmappedCptCodes, unmappedInsurancePayers, unmappedSurgeons, missingProcedureInfo,
+  missingReimbursementInfo, missingPaymentRecords, missingImplantData,
+  historicalImportCoverage, dataQualityScore,
+} from './providers/wave3BatchB.js';
 
 export const PROVIDERS = {
   dailyAdminBrief, monthlyCfo, monthlyCaseLog, paidVsUnpaid, expectedVsActual, reimbursementVariance,
@@ -48,6 +66,20 @@ export const PROVIDERS = {
   caseProfitability, casesMissingProcedureCodes, firstCaseOnTimeStart, scheduledVsActualDuration,
   unusedSurgicalCapacity, surgeonRevenue, surgeonProfitability, avgReimbursementPerCase,
   implantCostBySurgeon, implantCostByProcedure, vendorPriceComparison,
+  weeklyRevenue, quarterlyFinancial, annualFinancial, ytdFinancial, revenueByPayer,
+  overpaymentReport, daysToPayment, grossCollectionRate, claimSubmissionReport,
+  claimStatusReport, unsubmittedClaims, denialRateBySurgeon, medicareVsCommercial,
+  contractualAdjustmentAnalysis, payerDenialTrends, payerContractComparison, completedCases,
+  cancelledCases, caseCancellationReasons, casesBySpecialty, casesByCpt, casesByPayer,
+  casesByOperatingRoom, caseDurationReport,
+  avgSurgicalTime, casesRequiringReconciliation, uniquePatientVsCaseCounts,
+  surgeonProcedureMix, surgeonPayerMix, surgeonCancellationRate, surgeonGrowthTrends,
+  casesPerOperatingDay, avgRoomTurnoverTime, orRevenuePerHour, orProfitPerHour,
+  implantUtilization, supplyCostPerCase, highCostProcedureCases, missingImplantCostData,
+  growthTrendsReport, clinicalIssueCancellations, clinicalDocumentationCompleteness,
+  unmappedCptCodes, unmappedInsurancePayers, unmappedSurgeons, missingProcedureInfo,
+  missingReimbursementInfo, missingPaymentRecords, missingImplantData,
+  historicalImportCoverage, dataQualityScore,
 };
 
 export const hasProvider = (reportId) => Boolean(PROVIDERS[getReportById(reportId)?.datasetProvider]);

@@ -76,7 +76,7 @@ try {
   const results = [];
   const captureIds = new Set(['PR-11', 'PR-26', 'PR-30', 'PR-34', 'PR-37', 'PR-60', 'PR-71']);
 
-  for (let n = 1; n <= 73; n += 1) {
+  for (let n = 1; n <= 124; n += 1) {
     const rid = `PR-${String(n).padStart(2, '0')}`;
     const info = await cdp.evalJs(`(() => {
       const btns = [...document.querySelectorAll('ul button')];

@@ -12,6 +12,7 @@ import { canRoleAccess } from '../reporting/reportAccess.js';
 import { todayIso } from '../utils/financialMetricEngine.js';
 import { loadReportConfig, describeInputError } from '../reporting/inputs/financialInputService.js';
 import { loadOperationalConfig } from '../reporting/inputs/operationalService.js';
+import { fetchReportingView } from '../reporting/dataset/datasetLoader.js';
 import { filterReports } from '../reporting/center/reportCatalog.js';
 import FinancialInputsCenter from './FinancialInputsCenter.jsx';
 
@@ -131,7 +132,28 @@ export default function ReportCenterView({ activeFacility, surgeries = [], userR
   const [history, setHistory] = useState({ loading: false, runs: [], error: null });
   const [opsSched, setOpsSched] = useState({ loading: false, ok: false, config: {}, reason: null });
   const [finInputs, setFinInputs] = useState({ loading: false, ok: false, config: {}, lineage: [], reason: null });
+  const [sqlDataset, setSqlDataset] = useState({ loading: false, ok: false, rows: null, view: null, error: null });
   const [showInputs, setShowInputs] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    if (synthetic || !activeFacility?.id) {
+      setSqlDataset({ loading: false, ok: false, rows: null, view: null, error: null });
+      return () => { active = false; };
+    }
+    setSqlDataset((s) => ({ ...s, loading: true }));
+    import('../lib/supabase.js')
+      .then(({ supabase }) => fetchReportingView(supabase, 'vw_case_financials_base', { facilityId: activeFacility.id }))
+      .then((res) => {
+        if (!active) return;
+        if (res.ok) setSqlDataset({ loading: false, ok: true, rows: res.rows, view: res.view, error: null });
+        else setSqlDataset({ loading: false, ok: false, rows: null, view: 'vw_case_financials_base', error: res.error || res.reason });
+      })
+      .catch((err) => {
+        if (active) setSqlDataset({ loading: false, ok: false, rows: null, view: 'vw_case_financials_base', error: String(err?.message || err) });
+      });
+    return () => { active = false; };
+  }, [activeFacility?.id, synthetic]);
 
   useEffect(() => { localStorage.setItem(FAV_KEY, JSON.stringify(favorites)); }, [favorites]);
   useEffect(() => { localStorage.setItem(RECENT_KEY, JSON.stringify(recentIds)); }, [recentIds]);
@@ -202,8 +224,14 @@ export default function ReportCenterView({ activeFacility, surgeries = [], userR
     const p = overrides.period || period;
     const periodInput = p.type === 'CUSTOM' ? { type: 'CUSTOM', start: p.start, end: p.end } : { type: p.type, anchorDate: p.anchorDate };
     try {
+      if (!synthetic && sqlDataset.error) {
+        setMessage(`Database reporting view unavailable (${sqlDataset.view}): ${sqlDataset.error}`);
+        setDoc(null);
+        return null;
+      }
+      const activeCases = !synthetic && sqlDataset.ok && Array.isArray(sqlDataset.rows) ? sqlDataset.rows : surgeries;
       const d = generateReport(def.reportId, {
-        cases: surgeries, facility: { id: activeFacility?.id, name: activeFacility?.name, timezone: activeFacility?.timezone },
+        cases: activeCases, facility: { id: activeFacility?.id, name: activeFacility?.name, timezone: activeFacility?.timezone },
         period: periodInput, asOf: todayIso(), filters: overrides.filters || filters, config, synthetic,
       });
       setDoc(d);
