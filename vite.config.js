@@ -2,11 +2,17 @@ import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import { validateEnvironment } from './src/lib/env.js'
 
-const devEnvGuardPlugin = (mode) => ({
+const devEnvGuardPlugin = (mode, isPreview) => ({
   name: 'asc-dev-env-guard',
   configResolved(config) {
     if (config.command !== 'serve') return;
     const loaded = loadEnv(mode, config.envDir || process.cwd(), '');
+    // `vite preview` also reports command === 'serve', but it serves the built bundle rather than dev code.
+    // Only a production-mode preview is checked as production; the dev server is always guarded below.
+    if (isPreview && mode === 'production') {
+      validateEnvironment({ ...loaded, DEV: false, PROD: true });
+      return;
+    }
     validateEnvironment({
       ...loaded,
       DEV: true,
@@ -17,8 +23,8 @@ const devEnvGuardPlugin = (mode) => ({
 });
 
 // https://vite.dev/config/
-export default defineConfig(({ mode }) => ({
-  plugins: [react(), devEnvGuardPlugin(mode)],
+export default defineConfig(({ mode, isPreview }) => ({
+  plugins: [react(), devEnvGuardPlugin(mode, isPreview)],
   server: {
     watch: {
       // Wait for large files (e.g. App.jsx ~413 KB) to finish flushing on Windows before HMR runs
