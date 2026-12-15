@@ -63,36 +63,109 @@ test('PR-14 / PR-15: payer and CPT tables tie to engine totals (no double counti
   assert.ok(c.totals.line_volume >= c.totals.cases);
 });
 
-// Phase 3 (operational settings): the former 10-hour default denominator is removed by requirement.
-test('PR-17: no room schedule and no planned hours -> utilization UNAVAILABLE, never defaulted', () => {
+// 9-hour (540 min) active-OR-day rule: active OR-days default to 540 min when roomAvailability is absent/null.
+test('PR-17: no room schedule and no planned hours -> 9-hour (540 min) active-OR-day rule', () => {
   const d = gen('PR-17', { config: {} });
-  const k = Object.fromEntries(d.kpis.map((x) => [x.id, x]));
-  assert.equal(k.utilizationPct.value, null);
-  assert.equal(k.utilizationPct.basis, 'UNAVAILABLE');
-  assert.equal(k.availableMinutes.value, null);
-  assert.ok(d.missingData.some((m) => /Available OR minutes/.test(m.metric)));
-  assert.ok(!d.assumptions?.some((a) => /DEFAULT/.test(a.source)));
+  const kpis = Object.fromEntries(d.kpis.map((x) => [x.id, x]));
+  const rows = sec(d, 'byRoom').rows;
+  const totalOperatingDays = rows.reduce((a, r) => a + r.operating_days, 0);
+  assert.equal(d.completeness, 'ASSUMPTION_BASED');
+  assert.equal(kpis.utilizationPct.basis, 'ASSUMPTION');
+  assert.equal(kpis.availableMinutes.value, totalOperatingDays * 540);
+  assert.ok(kpis.utilizationPct.value > 0);
+  assert.ok(d.assumptions?.some((a) => a.source === 'STANDARD_9HR_RULE'));
 });
 
-test('PR-17: approved planned room hours are an ASSUMPTION; facility schedule is ACTUAL', () => {
+test('PR-17: approved planned room hours are an ASSUMPTION; facility schedule is ACTUAL on active OR-days only', () => {
   const a = gen('PR-17', { config: { opsAssumptions: { plannedRoomHoursPerDay: 9 } } });
   assert.equal(a.completeness, 'ASSUMPTION_BASED');
   assert.equal(a.kpis.find((x) => x.id === 'utilizationPct').basis, 'ASSUMPTION');
   const base = gen('PR-17', { config: {} });
-  const rooms = base.sections.find((s) => s.id === 'byRoom').rows.map((r) => r.room.replace('OR ', ''));
+  const baseRows = sec(base, 'byRoom').rows;
+  const rooms = baseRows.map((r) => r.room.replace('OR ', ''));
+  const totalActiveDays = baseRows.reduce((acc, r) => acc + r.operating_days, 0);
   const days = [];
   for (let d = base.period.start; d <= base.period.end; d = new Date(Date.parse(`${d}T00:00:00Z`) + 864e5).toISOString().slice(0, 10)) days.push(d);
   const full = Object.fromEntries(rooms.map((r) => [r, Object.fromEntries(days.map((d) => [d, 600]))]));
   const s = gen('PR-17', { config: { roomAvailability: full } });
   assert.equal(s.completeness, 'COMPLETE');
   const avail = s.kpis.find((x) => x.id === 'availableMinutes');
-  assert.deepEqual([avail.basis, avail.value], ['ACTUAL', rooms.length * days.length * 600]);
-  // A room whose case days have no staffing window makes the total unavailable (no partial denominator).
+  assert.deepEqual([avail.basis, avail.value], ['ACTUAL', totalActiveDays * 600]);
+  // A room whose active case days have null (NO_STAFFING_WINDOW) falls back to 540 min per active OR-day.
   const gap = JSON.parse(JSON.stringify(full));
   Object.keys(gap[rooms[0]]).forEach((d) => { gap[rooms[0]][d] = null; });
   const g = gen('PR-17', { config: { roomAvailability: gap } });
-  assert.equal(g.kpis.find((x) => x.id === 'utilizationPct').value, null);
-  assert.ok(g.missingData.some((m) => m.metric.includes(`OR ${rooms[0]}`)));
+  assert.equal(g.completeness, 'ASSUMPTION_BASED');
+  assert.equal(g.kpis.find((x) => x.id === 'utilizationPct').basis, 'ASSUMPTION');
+  const room0Days = baseRows[0].operating_days;
+  assert.equal(g.kpis.find((x) => x.id === 'availableMinutes').value, (totalActiveDays - room0Days) * 600 + room0Days * 540);
+});
+
+test('PR-17 & PR-64: 2-hr active OR-day -> 540 min capacity, 22.2% util, 420 unused; unused days excluded; block-only day included', () => {
+  const basePerformed = CASES.find((c) => c.facility_id === FACILITY.id && c.date >= '2026-11-01' && c.date <= '2026-11-30' && computeCaseFinancials(c, { asOfDate: AS_OF }).lifecycle.include);
+  const oneCase = [{
+    ...basePerformed,
+    id: 'SYN-2HR-1',
+    facility_id: FACILITY.id,
+    date: '2026-11-02',
+    or_room: '1',
+    operating_room: '1',
+    actual_duration_minutes: 120,
+    duration_minutes: 120,
+    scheduled_duration_minutes: 120,
+    turnover_time: 0,
+    turnover_minutes: 0,
+  }];
+  // 1) 2-hr (120 min) case + 2-hr block on 2026-11-02, plus an unused staffing window on 2026-11-03 (no block, no surgery)
+  const doc17 = generateReport('PR-17', {
+    cases: oneCase,
+    facility: FACILITY,
+    asOf: AS_OF,
+    period: MONTH,
+    config: {
+      blockSchedule: [{ date: '2026-11-02', room: '1', surgeon: 'Dr. Synthetic', minutes: 120, closed: false }],
+      roomAvailability: { 1: { '2026-11-03': 600 }, 2: { '2026-11-02': 600, '2026-11-03': 600 } },
+    },
+  });
+  const rows17 = sec(doc17, 'byRoom').rows;
+  assert.equal(rows17.length, 1);
+  assert.equal(rows17[0].operating_days, 1);
+  assert.equal(rows17[0].occupied_minutes, 120);
+  assert.equal(rows17[0].available_minutes, 540);
+  assert.equal(rows17[0].unused_minutes, 420);
+  assert.equal(rows17[0].utilization_pct, 22.2);
+
+  const doc64 = generateReport('PR-64', {
+    cases: oneCase,
+    facility: FACILITY,
+    asOf: AS_OF,
+    period: MONTH,
+    config: {
+      blockSchedule: [{ date: '2026-11-02', room: '1', surgeon: 'Dr. Synthetic', minutes: 120, closed: false }],
+      roomAvailability: { 1: { '2026-11-03': 600 }, 2: { '2026-11-02': 600 } },
+    },
+  });
+  const rows64 = sec(doc64, 'byRoom').rows;
+  assert.equal(rows64.length, 1);
+  assert.equal(rows64[0].unused_minutes, 420);
+  assert.equal(k(doc64, 'unusedMinutes'), 420);
+
+  // 2) Day with blocktime but 0 surgeries -> included as active OR-day with 0% util and 540 unused min
+  const blockOnlyDoc = generateReport('PR-17', {
+    cases: [],
+    facility: FACILITY,
+    asOf: AS_OF,
+    period: MONTH,
+    config: {
+      blockSchedule: [{ date: '2026-11-04', room: '1', surgeon: 'Dr. Synthetic', minutes: 120, closed: false }],
+    },
+  });
+  const blockOnlyRows = sec(blockOnlyDoc, 'byRoom').rows;
+  assert.equal(blockOnlyRows.length, 1);
+  assert.equal(blockOnlyRows[0].operating_days, 1);
+  assert.equal(blockOnlyRows[0].available_minutes, 540);
+  assert.equal(blockOnlyRows[0].unused_minutes, 540);
+  assert.equal(blockOnlyRows[0].utilization_pct, 0);
 });
 
 test('config-dependent reports are UNAVAILABLE, never zero, without inputs', () => {

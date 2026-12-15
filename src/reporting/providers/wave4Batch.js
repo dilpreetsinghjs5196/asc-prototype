@@ -156,22 +156,26 @@ export function staffingUtilization(ctx) {
   const byRoomSec = (or.sections || []).find((s) => s.id === 'byRoom');
   const rows = (byRoomSec?.rows || []).map((r) => ({
     room: r.room,
-    staffed_hours: r.staffed_hours ?? null,
-    occupied_hours: r.occupied_hours ?? 0,
+    staffed_hours: r.available_minutes !== null && r.available_minutes !== undefined ? r2(r.available_minutes / 60) : null,
+    occupied_hours: r2((r.occupied_minutes ?? 0) / 60),
     utilization_pct: r.utilization_pct ?? null,
     cases: r.cases ?? 0,
   }));
-  const totStaffed = or.kpis?.find((k) => k.id === 'staffedHours')?.value ?? null;
-  const totOcc = or.kpis?.find((k) => k.id === 'occupiedHours')?.value ?? 0;
+  const availKpi = or.kpis?.find((k) => k.id === 'availableMinutes');
+  const totAvailMin = availKpi?.value ?? null;
+  const totOccMin = or.kpis?.find((k) => k.id === 'occupiedMinutes')?.value ?? 0;
+  const totStaffed = totAvailMin !== null ? r2(totAvailMin / 60) : null;
+  const totOcc = r2(totOccMin / 60);
+  const availBasis = availKpi?.basis || 'ACTUAL';
   return {
     kpis: [
-      kpi('staffedHours', 'Staffed room hours', totStaffed, 'number', totStaffed !== null ? 'ACTUAL' : 'UNAVAILABLE'),
+      kpi('staffedHours', 'Staffed room hours', totStaffed, 'number', totStaffed !== null ? availBasis : 'UNAVAILABLE'),
       kpi('occupiedHours', 'Occupied OR hours', totOcc, 'number', 'ACTUAL'),
-      kpi('staffedUtilPct', 'Room staffing utilization %', totStaffed ? pct(totOcc, totStaffed) : null, 'percent', totStaffed ? 'ACTUAL' : 'UNAVAILABLE'),
+      kpi('staffedUtilPct', 'Room staffing utilization %', totStaffed > 0 ? pct(totOccMin, totAvailMin) : null, 'percent', totStaffed > 0 ? availBasis : 'UNAVAILABLE'),
     ],
     sections: [table('byRoom', 'Staffed room window utilization', cols('room|Room', 'cases|Cases|integer|sum', 'staffed_hours|Staffed hrs|number|sum', 'occupied_hours|Occupied hrs|number|sum', 'utilization_pct|Utilization %|percent'), rows)],
     assumptions: or.assumptions || [],
-    executiveSummary: [totStaffed ? `Occupied ${totOcc} of ${totStaffed} staffed room hours (${pct(totOcc, totStaffed)}%).` : 'Staffed room windows not configured; showing occupied OR hours only.'],
+    executiveSummary: [totStaffed ? `Occupied ${totOcc} of ${totStaffed} staffed room hours (${pct(totOccMin, totAvailMin)}%).` : 'Staffed room windows not configured; showing occupied OR hours only.'],
     missingData: [{ metric: 'Staffing roster / payroll hours', reason: 'Measured from room_staffing_windows; individual RN/tech shift hours are external.' }],
     completeness: 'PARTIAL',
   };

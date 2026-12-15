@@ -224,7 +224,7 @@ export function buildCommandCenterMetricPayload({
     case 'or_util': {
       const actRooms = kpis.activeRoomCount || 1;
       const suiteDays = kpis.activeRoomDaysCount || 0;
-      const avgMinsPerDay = kpis.avgDailyRoomMins || 480;
+      const avgMinsPerDay = kpis.avgDailyRoomMins || 540;
       const activeNamesLabel = Array.isArray(kpis.activeRoomNames) && kpis.activeRoomNames.length > 0
         ? kpis.activeRoomNames.join(', ')
         : `${actRooms} active OR(s)`;

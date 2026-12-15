@@ -173,54 +173,122 @@ export function implantProfitability(ctx) {
 }
 
 // ---------------------------------------------------------------------------- PR-17
+const STANDARD_OR_DAY_MINUTES = 540; // 9 hours
+
 export function orUtilization(ctx) {
-  // Denominator, in order of authority (never defaulted):
-  //   1. ACTUAL  facility schedule (fn_ops_schedule): staffed minutes per room and date, net of closures
-  //   2. ASSUMPTION approved planning input OPS_PLANNED_ROOM_HOURS_PER_DAY x operating days with cases
-  //   3. otherwise available minutes are UNAVAILABLE and so is utilization.
+  // Active-OR-day 9-hour rule:
+  //   - An (OR, date) pair is active iff it has >= 1 performed case OR >= 1 non-closed blockSchedule entry.
+  //   - Unused OR-days (no blocktime AND no surgery) are excluded from available_minutes and unused_minutes.
+  //   - For each active OR-day:
+  //       1. Use explicit roomAvailability[room][date] when configured as a positive number (ACTUAL).
+  //       2. If roomAvailability[room][date] === 0 (explicit closure), use 0 unless cases were performed (fallback).
+  //       3. Otherwise use plannedRoomHoursPerDay * 60 when configured, or STANDARD_OR_DAY_MINUTES (540 min = 9 hrs).
   const P = performed(ctx);
   const avail = ctx.config?.roomAvailability || null;
+  const blocks = Array.isArray(ctx.config?.blockSchedule)
+    ? ctx.config.blockSchedule.filter((b) => !b?.closed
+        && b?.room !== null && b?.room !== undefined
+        && b?.date >= ctx.period.start && b?.date <= ctx.period.end
+        && (b?.minutes === undefined || b?.minutes === null || Number(b.minutes) > 0))
+    : [];
   const plannedRaw = ctx.config?.opsAssumptions?.plannedRoomHoursPerDay ?? ctx.config?.roomHoursPerDay;
   const planned = Number.isFinite(Number(plannedRaw)) && Number(plannedRaw) > 0 ? Number(plannedRaw) : null;
-  const basis = avail ? 'ACTUAL' : (planned ? 'ASSUMPTION' : 'UNAVAILABLE');
-  const datesIn = (m) => Object.entries(m || {}).filter(([d]) => d >= ctx.period.start && d <= ctx.period.end);
-  const missing = [];
+  const fallbackDayMinutes = planned ? planned * 60 : STANDARD_OR_DAY_MINUTES;
+
   const byRoom = new Map(groupBy(P, (r) => (F.operatingRoom(r.s) ? String(F.operatingRoom(r.s)) : null)));
-  if (avail) Object.keys(avail).forEach((room) => { if (!byRoom.has(room)) byRoom.set(room, []); });
-  const rows = [...byRoom.entries()].sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true })).map(([room, rr]) => {
-    const caseDays = new Set(rr.map((r) => r.dos));
-    const occupied = (sumBy(rr, caseMinutes) ?? 0) + (sumBy(rr, (r) => F.turnoverMinutes(r.s)) ?? 0);
-    let available = null;
-    if (avail) {
-      const m = avail[room];
-      const uncovered = [...caseDays].filter((d) => !m || m[d] === null || m[d] === undefined);
-      if (!m) missing.push({ metric: `Available minutes, OR ${room}`, reason: 'Room is not in the facility operating room list.' });
-      else if (uncovered.length) missing.push({ metric: `Available minutes, OR ${room}`, reason: `${uncovered.length} day(s) with cases have no staffing window (e.g. ${uncovered[0]}).` });
-      else available = datesIn(m).reduce((a, [, v]) => a + (v || 0), 0);
-    } else if (planned) available = caseDays.size * planned * 60;
-    return { room: `OR ${room}`, cases: rr.length, operating_days: avail ? datesIn(avail[room]).filter(([, v]) => v > 0).length : caseDays.size,
-      case_minutes: sumBy(rr, caseMinutes) ?? 0, turnover_minutes: sumBy(rr, (r) => F.turnoverMinutes(r.s)) ?? 0, occupied_minutes: occupied,
-      available_minutes: available, utilization_pct: available === null ? null : pct(occupied, available) };
+  const blockDaysByRoom = new Map();
+  blocks.forEach((b) => {
+    const room = String(b.room);
+    if (!byRoom.has(room)) byRoom.set(room, []);
+    if (!blockDaysByRoom.has(room)) blockDaysByRoom.set(room, new Set());
+    blockDaysByRoom.get(room).add(String(b.date).slice(0, 10));
   });
+  if (avail) Object.keys(avail).forEach((room) => { if (!byRoom.has(room)) byRoom.set(room, []); });
+
+  let usedActualWindow = false;
+  let usedPlannedFallback = false;
+  let usedStandard9hrFallback = false;
+
+  const rows = [...byRoom.entries()]
+    .sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }))
+    .map(([room, rr]) => {
+      const caseDays = new Set(rr.map((r) => r.dos).filter(Boolean));
+      const blockDays = blockDaysByRoom.get(room) || new Set();
+      const activeDays = new Set([...caseDays, ...blockDays]);
+      if (activeDays.size === 0) return null;
+
+      const m = avail?.[room] || null;
+      let available = 0;
+      let operatingDays = 0;
+      for (const d of activeDays) {
+        const win = m ? m[d] : undefined;
+        let dayAvail;
+        if (typeof win === 'number' && Number.isFinite(win) && win > 0) {
+          dayAvail = win;
+          usedActualWindow = true;
+        } else if (win === 0 && !caseDays.has(d)) {
+          dayAvail = 0;
+          usedActualWindow = true;
+        } else {
+          dayAvail = fallbackDayMinutes;
+          if (planned) usedPlannedFallback = true;
+          else usedStandard9hrFallback = true;
+        }
+        available += dayAvail;
+        if (dayAvail > 0) operatingDays += 1;
+      }
+
+      const caseMin = sumBy(rr, caseMinutes) ?? 0;
+      const turnMin = sumBy(rr, (r) => F.turnoverMinutes(r.s)) ?? 0;
+      const occupied = caseMin + turnMin;
+      const unused = Math.max(0, available - occupied);
+      return {
+        room: `OR ${room}`,
+        cases: rr.length,
+        operating_days: operatingDays,
+        case_minutes: caseMin,
+        turnover_minutes: turnMin,
+        occupied_minutes: occupied,
+        available_minutes: available,
+        unused_minutes: unused,
+        utilization_pct: available > 0 ? pct(occupied, available) : null,
+      };
+    })
+    .filter(Boolean);
+
   const t = table('byRoom', 'Utilization by room', cols('room|Room', 'cases|Cases|integer|sum', 'operating_days|Operating days|integer', 'case_minutes|Case minutes|minutes|sum',
-    'turnover_minutes|Turnover minutes|minutes|sum', 'occupied_minutes|Occupied minutes|minutes|sum', 'available_minutes|Available minutes|minutes|sum', 'utilization_pct|Utilization %|percent'), rows);
-  const complete = rows.every((r) => r.available_minutes !== null);
-  const totalAvail = complete && rows.length ? rows.reduce((a, r) => a + r.available_minutes, 0) : null;
-  const util = totalAvail === null ? null : pct(t.totals.occupied_minutes, totalAvail);
-  if (basis === 'UNAVAILABLE') missing.push({ metric: 'Available OR minutes', reason: 'No staffing windows in the facility schedule and no approved planned room hours; utilization is not estimated.' });
-  const assumptions = basis === 'ASSUMPTION' ? [{ name: 'Planned room hours per operating day', value: planned, display: `${planned} hours`, source: ctx.config?.opsAssumptions ? 'APPROVED_INPUT (planning assumption)' : 'MANUAL' }] : [];
+    'turnover_minutes|Turnover minutes|minutes|sum', 'occupied_minutes|Occupied minutes|minutes|sum', 'available_minutes|Available minutes|minutes|sum', 'unused_minutes|Unused minutes|minutes|sum', 'utilization_pct|Utilization %|percent'), rows);
+
+  const hasFallback = usedPlannedFallback || usedStandard9hrFallback;
+  const basis = !rows.length ? 'UNAVAILABLE' : (hasFallback ? 'ASSUMPTION' : 'ACTUAL');
+  const totalAvail = rows.length ? rows.reduce((a, r) => a + r.available_minutes, 0) : null;
+  const util = totalAvail !== null && totalAvail > 0 ? pct(t.totals.occupied_minutes, totalAvail) : null;
+  const missing = !rows.length ? [{ metric: 'Available OR minutes', reason: 'No active OR-days (no performed cases or block schedule entries) in period.' }] : [];
+  const assumptions = [];
+  if (usedPlannedFallback) {
+    assumptions.push({ name: 'Planned room hours per operating day', value: planned, display: `${planned} hours`, source: ctx.config?.opsAssumptions ? 'APPROVED_INPUT (planning assumption)' : 'MANUAL' });
+  }
+  if (usedStandard9hrFallback) {
+    assumptions.push({ name: 'Standard OR operating day', value: 9, display: '9 hours (540 min)', source: 'STANDARD_9HR_RULE' });
+  }
+  const basisDesc = usedActualWindow && !hasFallback
+    ? 'staffed minutes from the facility room schedule on active OR-days'
+    : (usedPlannedFallback
+      ? `planning assumption of ${planned} hours per active operating day`
+      : 'standard 9-hour (540 min) active OR-day rule');
+
   return {
     kpis: [
       kpi('rooms', 'Rooms', rows.length, 'integer', 'ACTUAL'),
       kpi('occupiedMinutes', 'Occupied minutes', t.totals.occupied_minutes ?? 0, 'minutes', 'ACTUAL'),
-      kpi('availableMinutes', 'Available minutes', totalAvail, 'minutes', totalAvail === null ? 'UNAVAILABLE' : basis, totalAvail === null ? 'Room schedule incomplete' : undefined),
+      kpi('availableMinutes', 'Available minutes', totalAvail, 'minutes', totalAvail === null ? 'UNAVAILABLE' : basis, totalAvail === null ? 'No active OR-days in period' : undefined),
       kpi('utilizationPct', 'Utilization %', util, 'percent', util === null ? 'UNAVAILABLE' : basis),
     ],
     sections: [chart('byRoomChart', 'Utilization % by room', 'bar', rows.map((x) => x.room), [{ name: 'Utilization %', values: rows.map((x) => x.utilization_pct) }], { format: 'percent' }), t],
     assumptions,
     executiveSummary: [util === null
-      ? `Utilization unavailable for ${rows.length} rooms: ${basis === 'UNAVAILABLE' ? 'no room schedule or planned hours are configured' : 'the room schedule does not cover every day with cases'}.`
-      : `Utilization ${util}% across ${rows.length} rooms (${basis === 'ACTUAL' ? 'staffed minutes from the facility room schedule' : `planning assumption of ${planned} hours per operating day`}).`],
+      ? `Utilization unavailable: no active OR-days with capacity in ${ctx.period.label}.`
+      : `Utilization ${util}% across ${rows.length} rooms (${basisDesc}).`],
     missingData: missing,
     completeness: util === null ? 'PARTIAL' : (basis === 'ACTUAL' ? 'COMPLETE' : 'ASSUMPTION_BASED'),
   };

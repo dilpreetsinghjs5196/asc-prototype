@@ -26,6 +26,7 @@ import {
   SEED_DAILY_ROOM_UTILIZATION,
   SEED_SURGEON_BLOCK_UTILIZATION
 } from '../src/services/orUtilizationMetricsService.js';
+import { buildLiveOrAndBlockUtilization } from '../src/services/liveCaseLogAnalyticsService.js';
 
 describe('Phase A4 — OR Utilization Metrics & Benchmarking Engine Test Suite', () => {
 
@@ -116,6 +117,58 @@ describe('Phase A4 — OR Utilization Metrics & Benchmarking Engine Test Suite',
       assert.strictEqual(yieldData.marginPerStaffedHour, 1000.00);   // 60k / 60h
       assert.strictEqual(yieldData.utilizedHours, 50.0);
       assert.strictEqual(yieldData.staffedHours, 60.0);
+    });
+
+    test('buildLiveOrAndBlockUtilization: 9-hr active-OR-day rule (2-hr block/case = 22.2% util, 420m unused; unused OR-days excluded)', () => {
+      const result = buildLiveOrAndBlockUtilization({
+        operatingRooms: [
+          { id: 'or-1', room_number: '1', room_name: 'OR 1', is_active: true },
+          { id: 'or-2', room_number: '2', room_name: 'OR 2', is_active: true }
+        ],
+        orBlockSchedule: [
+          {
+            id: 'blk-1',
+            operating_room_id: 'or-1',
+            room_name: 'OR 1',
+            surgeon_name: 'Dr. Jane Doe',
+            block_date: '2026-04-10',
+            start_time: '08:00',
+            end_time: '10:00',
+            duration_minutes: 120
+          }
+        ],
+        surgeries: [
+          {
+            id: 'case-1',
+            date: '2026-04-10',
+            or_room: 'OR 1',
+            operating_room_id: 'or-1',
+            surgeon_name: 'Dr. Jane Doe',
+            status: 'completed',
+            actual_duration_minutes: 120,
+            turnover_minutes: 0
+          }
+        ]
+      });
+
+      // Only OR 1 was active on 2026-04-10; OR 2 had no blocktime and no surgery so it is excluded
+      assert.strictEqual(result.dailyRoomBreakdown.length, 1);
+      assert.strictEqual(result.activeRoomSnapshots.length, 1);
+
+      const or1Day = result.dailyRoomBreakdown[0];
+      assert.strictEqual(or1Day.room_name, 'OR 1');
+      assert.strictEqual(or1Day.staffed_minutes, 540);
+      assert.strictEqual(or1Day.in_room_case_minutes, 120);
+      assert.strictEqual(or1Day.unused_or_minutes, 420);
+      assert.strictEqual(or1Day.raw_utilization_pct, 22.22);
+      assert.strictEqual(Number(or1Day.raw_utilization_pct.toFixed(1)), 22.2);
+
+      // Facility summary reflects only active OR-days (540 staffed, 120 in-room, 420 unused)
+      assert.strictEqual(result.facilityCapacitySummary.activeRoomDaysCount, 1);
+      assert.strictEqual(result.facilityCapacitySummary.activeRoomsCount, 1);
+      assert.strictEqual(result.facilityCapacitySummary.totalStaffedMinutes, 540);
+      assert.strictEqual(result.facilityCapacitySummary.totalInRoomMinutes, 120);
+      assert.strictEqual(result.facilityCapacitySummary.totalUnusedOrMinutes, 420);
     });
   });
 

@@ -134,6 +134,7 @@ import {
 import { calculateRoiMetrics } from './roiValueReportService.js';
 
 const NO_835_LABEL = 'N/A (No 835 Feed)';
+const STANDARD_OR_DAY_MINUTES = 540; // 9-hour standard active OR operating day
 // Reference "today" for aging. Previously hardcoded to '2026-12-10'. Defaults to the current date in
 // the facility timezone (America/New_York for the Florida facilities) and can be pinned for tests.
 let DEFAULT_REFERENCE_DATE = todayIsoInZone('America/New_York');
@@ -5055,7 +5056,7 @@ export function buildLiveOrAndBlockUtilization({
 
   // Group staffing windows by room
   const windowsArr = Array.isArray(roomStaffingWindows) ? roomStaffingWindows.filter(Boolean) : [];
-  const resolveRoomStaffingOnDate = (room, dateStr, blocksOnDate) => {
+  const resolveRoomStaffingOnDate = (room, dateStr) => {
     const dow = dateStr ? new Date(`${dateStr}T00:00:00`).getDay() : null;
     const roomWindows = windowsArr.filter((w) => matchesOperatingRoom(w.room_name || w.room_number, w.operating_room_id, room));
 
@@ -5076,18 +5077,11 @@ export function buildLiveOrAndBlockUtilization({
       }
     }
 
-    if (blocksOnDate.length > 0) {
-      const mergedRoomBlocks = mergeBlockTimeIntervals(blocksOnDate);
-      if (mergedRoomBlocks.totalMinutes > 0) {
-        return { staffedMinutes: mergedRoomBlocks.totalMinutes, source: 'Scheduled Block' };
-      }
-    }
-
     if (room.configured_daily_minutes > 0) {
       return { staffedMinutes: room.configured_daily_minutes, source: 'Room Default' };
     }
 
-    return { staffedMinutes: DEFAULT_STAFFED_MINUTES, source: 'Facility Default Shift' };
+    return { staffedMinutes: STANDARD_OR_DAY_MINUTES, source: 'Standard 9h OR Day' };
   };
 
   // Build per-(room, date) daily breakdown ONLY on dates where the room ran cases OR had in-cohort dated blocks
@@ -5127,11 +5121,9 @@ export function buildLiveOrAndBlockUtilization({
     if (isActiveInPeriod) {
       activeDateKeys.forEach((dateKey) => {
         const dayCases = casesByDate.get(dateKey) || [];
-        const dayBlocks = datedBlocksByDate.get(dateKey) || [];
         const resolved = resolveRoomStaffingOnDate(
           room,
-          /^\d{4}-\d{2}-\d{2}$/.test(dateKey) ? dateKey : null,
-          dayBlocks
+          /^\d{4}-\d{2}-\d{2}$/.test(dateKey) ? dateKey : null
         );
 
         const dayInRoom = round1(dayCases.reduce((sum, c) => sum + getCaseDurationMins(c), 0));
@@ -5146,7 +5138,7 @@ export function buildLiveOrAndBlockUtilization({
         turnoverTotal += dayTurnover;
         unusedTotal += dayUnused;
         totalMargin += dayMargin;
-        primeStaffedTotal += Math.min(dayStaffed, DEFAULT_STAFFED_MINUTES);
+        primeStaffedTotal += Math.min(dayStaffed, 480);
 
         dailyRoomBreakdown.push({
           id: `daily-or-${room.id}-${dateKey}`,

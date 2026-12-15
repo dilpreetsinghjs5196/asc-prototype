@@ -63,3 +63,29 @@ test('PR-140 Duplicate Records detects exact duplicate case signatures', () => {
   const dupKpi = doc.kpis.find((k) => k.id === 'duplicateCandidates');
   assert.ok(dupKpi.value >= 1);
 });
+
+test('PR-134 Staffing Utilization maps available_minutes and occupied_minutes from PR-17', () => {
+  const pr17 = generateReport('PR-17', {
+    cases,
+    facility: FACILITY,
+    period: { type: 'MONTHLY', year: 2026, month: 11 },
+    asOf: AS_OF,
+    config: FORECAST_CONFIG,
+    synthetic: true,
+  });
+  const pr134 = generateReport('PR-134', {
+    cases,
+    facility: FACILITY,
+    period: { type: 'MONTHLY', year: 2026, month: 11 },
+    asOf: AS_OF,
+    config: FORECAST_CONFIG,
+    synthetic: true,
+  });
+  const staffedHours = pr134.kpis.find((k) => k.id === 'staffedHours').value;
+  const staffedUtilPct = pr134.kpis.find((k) => k.id === 'staffedUtilPct').value;
+  const pr17AvailMin = pr17.kpis.find((k) => k.id === 'availableMinutes').value;
+  const pr17UtilPct = pr17.kpis.find((k) => k.id === 'utilizationPct').value;
+  assert.ok(staffedHours > 0);
+  assert.equal(staffedHours, Math.round((pr17AvailMin / 60) * 100) / 100);
+  assert.equal(staffedUtilPct, pr17UtilPct);
+});
