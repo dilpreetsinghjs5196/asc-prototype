@@ -17,6 +17,9 @@ dist-ssr
 .env.*
 !.env.example
 !.env.test.example
+!.env.development.example
+!.env.staging.example
+!.env.production.example
 *.env
 *.pem
 *.key
