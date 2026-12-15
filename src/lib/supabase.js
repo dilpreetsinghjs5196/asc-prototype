@@ -852,16 +852,36 @@ export const db = {
         .from('surgeon_privileges')
         .select('*, cpt_codes(id, code, description, category)')
         .eq('surgeon_id', surgeonId)
-        .order('is_active', { ascending: false });
+        .order('privilege_status', { ascending: true });
       if (targetFac) {
         query = query.eq('facility_id', targetFac);
       }
       const { data, error } = await query;
       if (!error && data) return data;
+      if (error) console.warn('getSurgeonPrivileges warning:', error.message);
     } catch (err) {
       console.warn('getSurgeonPrivileges warning:', err);
     }
     return [];
+  },
+
+  // All surgeons' privileges at a facility; null means they could not be read
+  async getFacilitySurgeonPrivileges(facilityId) {
+    if (!facilityId) return null;
+    const { data, error } = await fetchAllPages(
+      (from, to) => supabase
+        .from('surgeon_privileges')
+        .select('*, cpt_codes(id, code)')
+        .eq('facility_id', facilityId)
+        .order('id')
+        .range(from, to),
+      SURGERY_PAGE_SIZE
+    );
+    if (error) {
+      console.warn('getFacilitySurgeonPrivileges warning:', error.message);
+      return null;
+    }
+    return data;
   },
 
   // Add a procedural privilege

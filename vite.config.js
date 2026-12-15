@@ -7,8 +7,8 @@ const devEnvGuardPlugin = (mode, isPreview) => ({
   configResolved(config) {
     if (config.command !== 'serve') return;
     const loaded = loadEnv(mode, config.envDir || process.cwd(), '');
-    // `vite preview` also reports command === 'serve', but it serves the built bundle rather than dev code.
-    // Only a production-mode preview is checked as production; the dev server is always guarded below.
+    // Serving a finished build also reports command === 'serve', but it serves the built bundle rather than dev code.
+    // Only a finished production-mode build is checked as production; the dev server is always guarded below.
     if (isPreview && mode === 'production') {
       validateEnvironment({ ...loaded, DEV: false, PROD: true });
       return;

@@ -1,4 +1,5 @@
 import { predictDuration } from '../../services/aiOperations/PredictionEngine.js';
+import { buildSurgeonPattern, suggestDurationFromPattern } from '../../services/surgeonPatternService.js';
 import {
     extractSurgeryCptCodes,
     isCancelledSurgery,
@@ -90,7 +91,18 @@ export const executeORTimeTask = async (taskContext = {}, systemContext = {}) =>
         average_duration: cptAvgDuration || undefined
     };
 
-    const predictedMin = predictDuration(predictInput, historicalAvgMap);
+    // The surgeon's own completed cases are the best evidence; catalog and averages are fallbacks.
+    const patternSurgeon = surgeonInfo?.record || (surgeonInfo ? { id: surgeonInfo.id, name: surgeonInfo.rawName } : null);
+    const ownHistory = patternSurgeon && rawCode
+        ? suggestDurationFromPattern(
+            buildSurgeonPattern({
+                surgeon: patternSurgeon,
+                surgeries: Array.isArray(systemContext.allSurgeries) ? systemContext.allSurgeries : surgeries
+            }),
+            [rawCode]
+        )
+        : null;
+    const predictedMin = ownHistory?.minutes ?? predictDuration(predictInput, historicalAvgMap);
     const setupTimeMinutes = parseFloat(cptObj.setup_time ?? cptObj.setupTime ?? 15) || 15;
     const turnoverTimeMinutes = historicalAvgTurnover
         ?? (parseFloat(cptObj.turnover_time ?? cptObj.turnoverTime ?? 0) || 20);
@@ -108,11 +120,11 @@ export const executeORTimeTask = async (taskContext = {}, systemContext = {}) =>
         warnings.push('No CPT code resolved for OR time prediction; using default 60-minute baseline.');
     }
 
-    const basis = surgeonDurations.length >= 2
-        ? `Surgeon + CPT live history (${surgeonDurations.length} cases)`
-        : (durations.length > 0
-            ? `Facility CPT live history (${durations.length} cases)`
-            : (cptAvgDuration ? 'CPT catalog average_duration' : 'Default 60-minute baseline'));
+    let basis = 'Default 60-minute baseline';
+    if (ownHistory) basis = `Surgeon + CPT completed-case median (${ownHistory.sampleSize} cases)`;
+    else if (cptAvgDuration) basis = 'CPT catalog average_duration';
+    else if (surgeonDurations.length >= 2) basis = `Surgeon + CPT live history (${surgeonDurations.length} cases)`;
+    else if (durations.length > 0) basis = `Facility CPT live history (${durations.length} cases)`;
 
     return {
         agent: 'orTime',

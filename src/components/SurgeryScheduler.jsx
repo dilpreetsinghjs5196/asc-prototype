@@ -11,6 +11,14 @@ import ModuleOverviewAnalysisView from './ModuleOverviewAnalysisView';
 import { validateProcedureLineClient, computeEndTime } from '../utils/hospitalUtils';
 import ORBlockSchedule from './ORBlockSchedule';
 import { findBlockScheduleWarnings } from '../utils/blockScheduleGuard';
+import {
+    buildSurgeonPattern,
+    evaluateCaseAgainstPattern,
+    isCaseForSurgeon,
+    localIsoDate,
+    suggestDurationFromPattern
+} from '../services/surgeonPatternService';
+import { extractSurgeryCptCodes, isCancelledSurgery, parseTimeToMinutes } from '../agents/agentHelpers';
 import CaseTimelineModal from './CaseTimelineModal';
 import CodingAssistantModal from './CodingAssistantModal';
 import PrebillCompletenessModal from './PrebillCompletenessModal';
@@ -101,11 +109,17 @@ const calculateCosmeticFees = (durationMinutes) => {
     };
 };
 
+const findSurgeonByFormName = (surgeons, doctorName) => surgeons.find(s =>
+    s.name === doctorName ||
+    `${s.lastname} ${s.firstname}`.trim() === doctorName.replace(/^Dr\.\s*/i, '').trim()
+);
+
 const SurgeryScheduler = ({
     patients = [],
     surgeons = [],
     cptCodes = [],
     surgeries = [],
+    historySurgeries = surgeries,
     activeFacility,
     facilities = [],
     isSuperAdmin: propIsSuperAdmin,
@@ -331,6 +345,31 @@ const SurgeryScheduler = ({
 
         return [...withBlock, ...withoutBlock];
     }, [surgeons, availableSurgeons]);
+
+    // Typical time for the selected procedures, from this surgeon's own completed cases
+    const surgeonDurationHint = useMemo(() => {
+        if (!isFormOpen || !formData.doctorName || formData.selectedCptCodes.length === 0) return null;
+        const surgeon = findSurgeonByFormName(surgeons, formData.doctorName);
+        if (!surgeon) return null;
+        const suggestion = suggestDurationFromPattern(
+            buildSurgeonPattern({ surgeon, surgeries: historySurgeries, excludeSurgeryId: editingSurgery?.id }),
+            formData.selectedCptCodes
+        );
+        // Round up to the 15-minute steps the duration list offers
+        return suggestion ? { ...suggestion, bookMinutes: Math.min(600, Math.ceil(suggestion.minutes / 15) * 15) } : null;
+    }, [isFormOpen, formData.doctorName, formData.selectedCptCodes, surgeons, historySurgeries, editingSurgery?.id]);
+
+    const applyDuration = (nextDuration) => {
+        setFormData(prev => ({
+            ...prev,
+            durationMinutes: nextDuration,
+            ...(!actualTimingManuallyEdited ? {
+                actualStartTime: prev.actualStartTime || prev.startTime,
+                actualDurationMinutes: nextDuration,
+                actualEndTime: computeEndTime(prev.actualStartTime || prev.startTime, nextDuration)
+            } : {})
+        }));
+    };
 
     // Pagination state used above
 
@@ -968,7 +1007,7 @@ const SurgeryScheduler = ({
             return;
         }
 
-        const selectedSurgeonObj = surgeons.find(s => s.name === formData.doctorName || `${s.lastname} ${s.firstname}`.trim() === formData.doctorName.replace(/^Dr\.\s*/i, '').trim());
+        const selectedSurgeonObj = findSurgeonByFormName(surgeons, formData.doctorName);
 
         // Construct tray cost notes fallback format
         let noteText = '';
@@ -1178,8 +1217,11 @@ const SurgeryScheduler = ({
             String(editingSurgery.doctor_name || '') !== String(formData.doctorName || '') ||
             String(editingSurgery.start_time || '').slice(0, 5) !== String(formData.startTime || '').slice(0, 5) ||
             String(editingSurgery.operating_room_id || '') !== String(surgeryData.operating_room_id || '');
-        if (selectedSurgeonObj && formData.date && scheduleSlotChanged) {
-            const blockWarnings = findBlockScheduleWarnings({
+        const bookedCodes = (formData.selectedCptCodes || []).map(String);
+        const proceduresChanged = !editingSurgery ||
+            [...extractSurgeryCptCodes(editingSurgery)].sort().join() !== [...new Set(bookedCodes)].sort().join();
+        if (selectedSurgeonObj && formData.date && (scheduleSlotChanged || proceduresChanged)) {
+            const blockWarnings = !scheduleSlotChanged ? [] : findBlockScheduleWarnings({
                 blocks: orBlocks,
                 date: formData.date,
                 startTime: formData.startTime,
@@ -1189,10 +1231,34 @@ const SurgeryScheduler = ({
                 roomId: surgeryData.operating_room_id,
                 roomLabel: formData.orRoom
             });
+
+            // Surgeon pattern guard: compare with the surgeon's usual hours, days and procedures
+            if (formData.date >= localIsoDate()) {
+                const sameDayCases = historySurgeries.filter(s =>
+                    isCaseForSurgeon(s, selectedSurgeonObj) && !isCancelledSurgery(s) &&
+                    String(s.date || '').slice(0, 10) === formData.date &&
+                    String(s.id) !== String(editingSurgery?.id)
+                ).length;
+                blockWarnings.push(...evaluateCaseAgainstPattern({
+                    surgery: { date: formData.date, start_time: formData.startTime, cpt_codes: bookedCodes },
+                    pattern: buildSurgeonPattern({
+                        surgeon: selectedSurgeonObj,
+                        surgeries: historySurgeries,
+                        excludeSurgeryId: editingSurgery?.id
+                    }),
+                    casesThatDay: sameDayCases + 1,
+                    privileges: await db.getSurgeonPrivileges(selectedSurgeonObj.id, surgeryData.facility_id),
+                    previousSlot: editingSurgery ? {
+                        date: String(editingSurgery.date || '').slice(0, 10),
+                        start: parseTimeToMinutes(editingSurgery.start_time)
+                    } : null
+                }));
+            }
+
             if (blockWarnings.length > 0) {
                 const esc = (t) => String(t).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
                 const proceed = await Swal.fire({
-                    title: 'Block Schedule Warning',
+                    title: 'Schedule Warning',
                     html: `${blockWarnings.map(w => `<p style="text-align:left;margin:6px 0;">• ${esc(w.message)}</p>`).join('')}<br/>Do you want to schedule this case anyway?`,
                     icon: 'warning',
                     showCancelButton: true,
@@ -2387,18 +2453,7 @@ const SurgeryScheduler = ({
                                         className="form-input"
                                         required
                                         value={formData.durationMinutes}
-                                        onChange={(e) => {
-                                            const nextDuration = parseInt(e.target.value, 10) || 0;
-                                            setFormData(prev => ({
-                                                ...prev,
-                                                durationMinutes: nextDuration,
-                                                ...(!actualTimingManuallyEdited ? {
-                                                    actualStartTime: prev.actualStartTime || prev.startTime,
-                                                    actualDurationMinutes: nextDuration,
-                                                    actualEndTime: computeEndTime(prev.actualStartTime || prev.startTime, nextDuration)
-                                                } : {})
-                                            }));
-                                        }}
+                                        onChange={(e) => applyDuration(parseInt(e.target.value, 10) || 0)}
                                     >
                                         {Array.from({ length: 40 }, (_, i) => (i + 1) * 15).map(mins => {
                                             const hours = mins / 60;
@@ -2409,6 +2464,20 @@ const SurgeryScheduler = ({
                                             );
                                         })}
                                     </select>
+                                    {surgeonDurationHint && (
+                                        <div style={{ marginTop: '6px', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                                            This surgeon typically takes {surgeonDurationHint.minutes} min ({surgeonDurationHint.sampleSize} completed cases).
+                                            {Number(formData.durationMinutes) !== surgeonDurationHint.bookMinutes && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => applyDuration(surgeonDurationHint.bookMinutes)}
+                                                    style={{ marginLeft: '6px', background: 'none', border: 'none', padding: 0, color: 'var(--color-blue)', fontWeight: 600, cursor: 'pointer' }}
+                                                >
+                                                    Use {surgeonDurationHint.bookMinutes} min
+                                                </button>
+                                            )}
+                                        </div>
+                                    )}
                                 </div>
 
                                 <div className="form-group">

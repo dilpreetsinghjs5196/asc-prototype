@@ -24,6 +24,7 @@ const CATEGORY_TABS = [
   { id: NOTIFICATION_CATEGORIES.BILLING_AR, label: 'Pre-Bill / AR' },
   { id: NOTIFICATION_CATEGORIES.CLAIMS_835, label: 'Claims & 835' },
   { id: NOTIFICATION_CATEGORIES.PATIENT_BALANCES, label: 'Patient Bal' },
+  { id: NOTIFICATION_CATEGORIES.SURGEON_SCHEDULE, label: 'Surgeon Schedule' },
   { id: NOTIFICATION_CATEGORIES.DATA_QUALITY, label: 'Data Quality' },
   { id: NOTIFICATION_CATEGORIES.SYSTEM_SYNC, label: 'Sync & Ops' }
 ];

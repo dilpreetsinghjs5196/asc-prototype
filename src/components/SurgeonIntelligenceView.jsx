@@ -24,6 +24,8 @@ import {
   calculateFacilitySurgeonKpis,
   detectSurgeonAlerts
 } from '../services/surgeonIntelligenceService';
+import { buildSurgeonPattern, MIN_PATTERN_CASES } from '../services/surgeonPatternService';
+import { formatMinutesTo24h } from '../agents/agentHelpers';
 import { db } from '../lib/supabase';
 import { isDateInFilter } from '../utils/timeframeFilter';
 import './SurgeonIntelligenceView.css';
@@ -31,6 +33,7 @@ import './SurgeonIntelligenceView.css';
 export default function SurgeonIntelligenceView({
   surgeons: propSurgeons = [],
   surgeries: propSurgeries = [],
+  historySurgeries = null,
   orBlocks: propOrBlocks = [],
   globalTimeframe,
   filterDate = null,
@@ -124,6 +127,13 @@ export default function SurgeonIntelligenceView({
       timeHorizon
     });
   }, [liveSurgeons, liveSurgeries, liveOrBlocks, timeHorizon]);
+
+  // Learned from the surgeon's full history, not just the period selected on screen
+  const selectedPattern = useMemo(() => {
+    if (!selectedSurgeon) return null;
+    const surgeon = liveSurgeons.find((s) => String(s.id) === String(selectedSurgeon.id));
+    return surgeon ? buildSurgeonPattern({ surgeon, surgeries: historySurgeries || liveSurgeries }) : null;
+  }, [selectedSurgeon, liveSurgeons, historySurgeries, liveSurgeries]);
 
   const showToast = (msg) => {
     setToastMessage(msg);
@@ -1032,6 +1042,42 @@ export default function SurgeonIntelligenceView({
                   <div className="si-mp-detail">Avg Supply Cost: ${selectedSurgeon.avgSupplyCostPerCase?.toLocaleString()}</div>
                 </div>
               </div>
+
+              {selectedPattern && (
+                <div className="si-modal-pillars-grid" style={{ marginTop: '12px' }}>
+                  <div className="si-mpillar-card">
+                    <span className="si-mp-title">Usual Schedule</span>
+                    <div className="si-mp-score">
+                      {selectedPattern.usualStart != null
+                        ? `${formatMinutesTo24h(selectedPattern.usualStart)}–${formatMinutesTo24h(selectedPattern.usualEnd)} starts`
+                        : 'No start times'}
+                    </div>
+                    <div className="si-mp-detail">Days: {selectedPattern.usualDays.join(', ') || 'None yet'}</div>
+                    {selectedPattern.morningShare != null && (
+                      <div className="si-mp-detail">Morning starts: {Math.round(selectedPattern.morningShare * 100)}%</div>
+                    )}
+                    <div className="si-mp-detail">
+                      Based on {selectedPattern.caseCount} past cases
+                      {!selectedPattern.hasEnoughHistory && ` (alerts need ${MIN_PATTERN_CASES})`}
+                    </div>
+                  </div>
+                  <div className="si-mpillar-card">
+                    <span className="si-mp-title">Daily Volume</span>
+                    <div className="si-mp-score">{selectedPattern.avgCasesPerDay} cases / day</div>
+                    <div className="si-mp-detail">Busiest day: {selectedPattern.maxCasesPerDay} cases</div>
+                    <div className="si-mp-detail">Days operated: {selectedPattern.daysWorked}</div>
+                  </div>
+                  <div className="si-mpillar-card">
+                    <span className="si-mp-title">Procedures Performed ({selectedPattern.procedures.length})</span>
+                    {selectedPattern.procedures.slice(0, 8).map((p) => (
+                      <div className="si-mp-detail" key={p.code}>
+                        CPT {p.code}: {p.cases} cases
+                        {p.medianMinutes != null && `, typically ${p.medianMinutes}m (${p.timedCases} timed)`}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               <div className="si-modal-rec-box">
                 <span className="si-mrec-title">Strategic Action Recommendation:</span>

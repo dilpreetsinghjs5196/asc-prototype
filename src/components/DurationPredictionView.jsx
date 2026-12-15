@@ -36,6 +36,7 @@ import {
   filterPredictionModels
 } from '../services/durationPredictionService';
 import { db } from '../lib/supabase';
+import { extractSurgeryCptCodes } from '../agents/agentHelpers';
 import './DurationPredictionView.css';
 
 export default function DurationPredictionView({ surgeries: propSurgeries, activeFacility }) {
@@ -71,9 +72,7 @@ export default function DurationPredictionView({ surgeries: propSurgeries, activ
 
       activeSurgeries.forEach((s, idx) => {
         const surgeonName = s.doctor_name || s.surgeon_name || 'Unassigned Surgeon';
-        const cptCode = Array.isArray(s.cpt_codes) && s.cpt_codes.length > 0
-          ? String(s.cpt_codes[0])
-          : (s.cpt_code || 'GENERAL');
+        const cptCode = extractSurgeryCptCodes(s)[0] || s.cpt_code || 'GENERAL';
         const procName = s.label || s.procedure_name || 'Surgical Procedure';
         const spec = s.specialty || 'GENERAL';
         const dur = Number(s.actual_duration_minutes || s.actual_duration || s.duration_minutes || s.duration || 60);

@@ -41,6 +41,7 @@ import {
   filterBookingAccuracyLogs
 } from '../services/bookingAccuracyService';
 import { db } from '../lib/supabase';
+import { extractSurgeryCptCodes } from '../agents/agentHelpers';
 import './BookingAccuracyView.css';
 
 export default function BookingAccuracyView({ surgeries: propSurgeries, activeFacility }) {
@@ -72,9 +73,7 @@ export default function BookingAccuracyView({ surgeries: propSurgeries, activeFa
         const variance = hasActual ? calculateDurationVariance(scheduledMins, actualMins) : 0;
         const status = hasActual ? classifyAccuracyStatus(variance, DEFAULT_TOLERANCE_MINUTES) : 'NO_ACTUAL_DURATION';
         const overrunCost = variance > 0 ? calculateOverrunLaborCost(variance, DEFAULT_OVERTIME_HOURLY_RATE) : 0;
-        const primaryCpt = Array.isArray(s.cpt_codes) && s.cpt_codes.length > 0
-          ? String(s.cpt_codes[0])
-          : (s.cpt_code || 'GENERAL');
+        const primaryCpt = extractSurgeryCptCodes(s)[0] || s.cpt_code || 'GENERAL';
 
         return {
           id: s.id || `bacc-case-${idx}`,
