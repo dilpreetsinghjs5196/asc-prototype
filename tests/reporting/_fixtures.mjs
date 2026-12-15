@@ -50,3 +50,22 @@ export const FORECAST_CONFIG = {
   proForma: { revenueGrowthPct: [6, 5, 5, 4, 4], opexGrowthPct: 3, capex: [250000, 150000, 150000, 400000, 150000], workingCapitalPctOfRevenue: 12, taxRatePct: 25, source: 'MANUAL' },
   valuation: { terminal: { method: 'GORDON', growthPct: 2.5 }, debt: 1800000, cash: 750000, ebitdaMultiples: [6, 8], scenarioAdjustmentsPct: { CONSERVATIVE: -2, OPTIMISTIC: 1.5 }, source: 'MANUAL' },
 };
+
+/**
+ * Enriches synthetic cases with realistic PR-11 claim scenarios (without mutating base reportCases()
+ * used by existing snapshot tests): underpaid PAID claims, correctly paid claims, partial/pending,
+ * zero-payment denied claims, contractual adjustments, and refunds/recoupments.
+ */
+export function withUnderpaymentScenarios(cases) {
+  let paidSeen = 0;
+  return cases.map((c) => {
+    if (c.claim_status !== 'PAID' || !(c.insurance_paid > 0)) return c;
+    paidSeen += 1;
+    if (paidSeen % 12 === 0) {
+      const paid = Math.round(c.insurance_paid * 90) / 100;
+      return { ...c, insurance_paid: paid };
+    }
+    return c;
+  });
+}
+

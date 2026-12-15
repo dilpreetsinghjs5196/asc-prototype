@@ -17,12 +17,12 @@ import { formatValue } from '../../src/reporting/export/format.js';
 import { buildCsv } from '../../src/utils/secureExport.js';
 import { SYNTHETIC_BANNER } from '../../src/reporting/version.js';
 import { parseCsv, pdfPages } from '../../tests/reporting/_helpers.mjs';
-import { FACILITY, AS_OF, CONFIG, FORECAST_CONFIG, reportCases, syntheticBlocks } from '../../tests/reporting/_fixtures.mjs';
+import { FACILITY, AS_OF, CONFIG, FORECAST_CONFIG, reportCases, syntheticBlocks, withUnderpaymentScenarios } from '../../tests/reporting/_fixtures.mjs';
 
 const OUT = path.resolve(process.env.REPORT_SAMPLES_OUT || 'docs/reporting-phase2');
 const SAMPLES = path.join(OUT, 'samples');
 fs.mkdirSync(SAMPLES, { recursive: true });
-const CASES = reportCases();
+const CASES = withUnderpaymentScenarios(reportCases());
 const M = { type: 'MONTHLY', anchorDate: '2026-11-15' };
 const Q = { type: 'QUARTERLY', anchorDate: '2026-09-15' };
 const Y = { type: 'YTD', anchorDate: AS_OF };
@@ -37,6 +37,10 @@ const RUNS = {
   'PR-10': Q, 'PR-11': Y, 'PR-12': M, 'PR-13': M, 'PR-14': Y, 'PR-15': M, 'PR-16': Q, 'PR-17': M, 'PR-18': M, 'PR-19': M, 'PR-20': Q, 'PR-21': M,
   'PR-22': M, 'PR-23': M, 'PR-24': A, 'PR-25': A,
   'PR-26': Q, 'PR-27': M, 'PR-28': M, 'PR-29': Y, 'PR-30': M, 'PR-31': Y, 'PR-32': Q, 'PR-33': Q, 'PR-34': M, 'PR-35': M, 'PR-36': M,
+  'PR-37': M, 'PR-38': M, 'PR-39': M, 'PR-40': M, 'PR-41': M, 'PR-42': Q, 'PR-43': M, 'PR-44': M, 'PR-45': M, 'PR-46': M, 'PR-47': M, 'PR-48': Q,
+  'PR-49': A, 'PR-50': A, 'PR-51': Q, 'PR-52': Y, 'PR-53': M, 'PR-54': Y, 'PR-55': Y, 'PR-56': Y, 'PR-57': Y, 'PR-58': M, 'PR-59': M,
+  'PR-60': M, 'PR-61': M, 'PR-62': M, 'PR-63': M, 'PR-64': M, 'PR-65': M, 'PR-66': M, 'PR-67': M, 'PR-68': Q, 'PR-69': Q, 'PR-70': Q,
+  'PR-71': M, 'PR-72': M, 'PR-73': M,
 };
 const sha = (b) => createHash('sha256').update(b).digest('hex');
 const cents = (v) => Math.round(Number(v) * 100);

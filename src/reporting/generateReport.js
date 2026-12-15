@@ -18,6 +18,19 @@ import {
   managementPnl, budgetVsActual, breakEven, boardPackage, cashFlow13Week, proForma, valuation,
   facilityFinancialHealth, financialRisk, cashRunway,
 } from './providers/finance.js';
+import {
+  dailyRevenue, monthlyRevenue, revenueBySurgeon, revenueBySpecialty, revenueByFacility,
+  actualVsProjectedRevenue, grossChargesVsNetCollections, expectedReimbursementReport, ebitdaReport,
+  contributionMarginPerCase, costPerSurgicalCase, financialVarianceReport, revenueForecasting,
+  ebitdaForecasting, ceoExecutiveDashboard, kpiScorecard, timezoneConsistency,
+} from './providers/wave2Finance.js';
+import {
+  rejectedClaims, denialRateByPayer, daysInAr, cleanClaimRate, netCollectionRate,
+  insurancePaymentReconciliation, expectedVsActualByCpt, agingBucketsDetail, averageAllowedAmount,
+  caseProfitability, casesMissingProcedureCodes, firstCaseOnTimeStart, scheduledVsActualDuration,
+  unusedSurgicalCapacity, surgeonRevenue, surgeonProfitability, avgReimbursementPerCase,
+  implantCostBySurgeon, implantCostByProcedure, vendorPriceComparison,
+} from './providers/wave2RcmAndOps.js';
 
 export const PROVIDERS = {
   dailyAdminBrief, monthlyCfo, monthlyCaseLog, paidVsUnpaid, expectedVsActual, reimbursementVariance,
@@ -26,6 +39,15 @@ export const PROVIDERS = {
   blockUtilizationBySpecialty, monthlySurgeonProduction, payerTurnaround, payerProfitability, implantCostPerCase, implantProfitMargin,
   managementPnl, budgetVsActual, breakEven, boardPackage, cashFlow13Week, proForma, valuation,
   facilityFinancialHealth, financialRisk, cashRunway,
+  dailyRevenue, monthlyRevenue, revenueBySurgeon, revenueBySpecialty, revenueByFacility,
+  actualVsProjectedRevenue, grossChargesVsNetCollections, expectedReimbursementReport, ebitdaReport,
+  contributionMarginPerCase, costPerSurgicalCase, financialVarianceReport, revenueForecasting,
+  ebitdaForecasting, ceoExecutiveDashboard, kpiScorecard, timezoneConsistency,
+  rejectedClaims, denialRateByPayer, daysInAr, cleanClaimRate, netCollectionRate,
+  insurancePaymentReconciliation, expectedVsActualByCpt, agingBucketsDetail, averageAllowedAmount,
+  caseProfitability, casesMissingProcedureCodes, firstCaseOnTimeStart, scheduledVsActualDuration,
+  unusedSurgicalCapacity, surgeonRevenue, surgeonProfitability, avgReimbursementPerCase,
+  implantCostBySurgeon, implantCostByProcedure, vendorPriceComparison,
 };
 
 export const hasProvider = (reportId) => Boolean(PROVIDERS[getReportById(reportId)?.datasetProvider]);
