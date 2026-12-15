@@ -87,38 +87,70 @@
     "category": "financial_performance",
     "accessLevel": "FINANCIAL",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-A2",
-    "name": "Weekly revenue report",
-    "description": "Audit gap: Weekly leakage report loads loadFacilityOpexConfig() without facilityId; no dedicated weekly revenue vs prior-week comparison report",
+    "reportId": "PR-74",
+    "name": "Weekly Revenue Report",
+    "description": "Weekly gross charges, expected reimbursement, recognized revenue and net collections.",
     "requiredPermissions": {
       "access": "FINANCIAL",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "surgeries, leakage_opportunities (derived)",
-        "field": null,
+        "name": "Surgical cases",
+        "field": "surgeries.date, status, cancelled_at",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Gross charges",
+        "field": "surgeries.billed_amount",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Expected reimbursement",
+        "field": "surgeries.expected_reimbursement",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Insurance and patient payments",
+        "field": "surgeries.insurance_paid, patient_paid, patient_prepayment / case_financial_ledger_entries",
         "status": "CAPTURED"
       }
     ],
-    "periods": [],
+    "periods": [
+      "WEEKLY",
+      "CUSTOM"
+    ],
     "filters": [
       "facility",
-      "payer",
-      "surgeon"
+      "surgeon",
+      "payer"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
-    "charts": [],
-    "exportFormats": [],
+    "methodology": "Aggregates financialMetricEngine case financials over the selected week.",
+    "datasetProvider": "weeklyRevenue",
+    "summaryMetrics": [
+      "cases",
+      "grossCharges",
+      "recognizedRevenue",
+      "netCollections"
+    ],
+    "tables": [
+      "byDay"
+    ],
+    "charts": [
+      "byDay"
+    ],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
     "dataAvailability": [],
-    "implementationStatus": "PARTIALLY_AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "implementationStatus": "AVAILABLE",
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "A3",
@@ -206,38 +238,69 @@
     "category": "financial_performance",
     "accessLevel": "FINANCIAL",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-A4",
-    "name": "Quarterly financial report",
-    "description": "Audit gap: No Q1-Q4 global filter in App.jsx; BoardPackageReportView pulls seed CapEx/resolutions/signoffs even in live mode",
+    "reportId": "PR-75",
+    "name": "Quarterly Financial Report",
+    "description": "Quarterly financial summary of charges, expected reimbursement, collections, costs and margin.",
     "requiredPermissions": {
       "access": "FINANCIAL",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "surgeries",
-        "field": null,
+        "name": "Gross charges",
+        "field": "surgeries.billed_amount",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Expected reimbursement",
+        "field": "surgeries.expected_reimbursement",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Insurance and patient payments",
+        "field": "surgeries.insurance_paid, patient_paid, patient_prepayment / case_financial_ledger_entries",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Direct clinical costs",
+        "field": "surgeries.supplies_cost, implants_cost, actual_labor_cost, actual_room_cost",
         "status": "CAPTURED"
       }
     ],
-    "periods": [],
+    "periods": [
+      "QUARTERLY"
+    ],
     "filters": [
       "facility",
-      "payer",
-      "surgeon"
+      "comparisonPeriod"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
-    "charts": [],
-    "exportFormats": [],
+    "methodology": "Uses monthlyCfo financialMetricEngine aggregation over the selected quarter.",
+    "datasetProvider": "quarterlyFinancial",
+    "summaryMetrics": [
+      "grossCharges",
+      "expectedReimbursement",
+      "netCollections",
+      "contributionMargin"
+    ],
+    "tables": [
+      "monthlyComparison",
+      "financialRisks"
+    ],
+    "charts": [
+      "monthlyNetCollections"
+    ],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
     "dataAvailability": [],
-    "implementationStatus": "PARTIALLY_AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "implementationStatus": "AVAILABLE",
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "A5",
@@ -248,38 +311,69 @@
     "category": "financial_performance",
     "accessLevel": "FINANCIAL",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-A5",
-    "name": "Annual financial report",
-    "description": "Audit gap: Unbounded db.getSurgeries hits implicit 1000-row limit on high-volume centers; no fiscal year close or comparative YoY statement",
+    "reportId": "PR-76",
+    "name": "Annual Financial Report",
+    "description": "Annual financial summary across charges, expected reimbursement, collections, costs and margin.",
     "requiredPermissions": {
       "access": "FINANCIAL",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "surgeries",
-        "field": null,
+        "name": "Gross charges",
+        "field": "surgeries.billed_amount",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Expected reimbursement",
+        "field": "surgeries.expected_reimbursement",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Insurance and patient payments",
+        "field": "surgeries.insurance_paid, patient_paid, patient_prepayment / case_financial_ledger_entries",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Direct clinical costs",
+        "field": "surgeries.supplies_cost, implants_cost, actual_labor_cost, actual_room_cost",
         "status": "CAPTURED"
       }
     ],
-    "periods": [],
+    "periods": [
+      "ANNUAL"
+    ],
     "filters": [
       "facility",
-      "payer",
-      "surgeon"
+      "comparisonPeriod"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
-    "charts": [],
-    "exportFormats": [],
+    "methodology": "Uses monthlyCfo financialMetricEngine aggregation over the calendar year.",
+    "datasetProvider": "annualFinancial",
+    "summaryMetrics": [
+      "grossCharges",
+      "expectedReimbursement",
+      "netCollections",
+      "contributionMargin"
+    ],
+    "tables": [
+      "monthlyComparison",
+      "financialRisks"
+    ],
+    "charts": [
+      "monthlyNetCollections"
+    ],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
     "dataAvailability": [],
-    "implementationStatus": "PARTIALLY_AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "implementationStatus": "AVAILABLE",
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "A6",
@@ -290,38 +384,69 @@
     "category": "financial_performance",
     "accessLevel": "FINANCIAL",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-A6",
-    "name": "Year-to-date financial report",
-    "description": "Audit gap: No true Jan 1-to-date YTD accumulator or prior-year YTD comparison; RoiValueReportView hardcodes 10 Months YTD text",
+    "reportId": "PR-77",
+    "name": "Year-to-Date Financial Report",
+    "description": "Year-to-date financial performance from Jan 1 through the as-of date.",
     "requiredPermissions": {
       "access": "FINANCIAL",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "surgeries",
-        "field": null,
+        "name": "Gross charges",
+        "field": "surgeries.billed_amount",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Expected reimbursement",
+        "field": "surgeries.expected_reimbursement",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Insurance and patient payments",
+        "field": "surgeries.insurance_paid, patient_paid, patient_prepayment / case_financial_ledger_entries",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Direct clinical costs",
+        "field": "surgeries.supplies_cost, implants_cost, actual_labor_cost, actual_room_cost",
         "status": "CAPTURED"
       }
     ],
-    "periods": [],
+    "periods": [
+      "YTD"
+    ],
     "filters": [
       "facility",
-      "payer",
-      "surgeon"
+      "comparisonPeriod"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
-    "charts": [],
-    "exportFormats": [],
+    "methodology": "Uses monthlyCfo financialMetricEngine aggregation YTD.",
+    "datasetProvider": "ytdFinancial",
+    "summaryMetrics": [
+      "grossCharges",
+      "expectedReimbursement",
+      "netCollections",
+      "contributionMargin"
+    ],
+    "tables": [
+      "monthlyComparison",
+      "financialRisks"
+    ],
+    "charts": [
+      "monthlyNetCollections"
+    ],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
     "dataAvailability": [],
-    "implementationStatus": "PARTIALLY_AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "implementationStatus": "AVAILABLE",
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "A7",
@@ -560,38 +685,71 @@
     "category": "financial_performance",
     "accessLevel": "FINANCIAL",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-A10",
-    "name": "Revenue by insurance payer",
-    "description": "Audit gap: Realization uses billed/gross vs allowed inconsistently; no server SQL view query; H5 zeroes denial rates; no CSV/PDF export",
+    "reportId": "PR-78",
+    "name": "Revenue by Insurance Payer",
+    "description": "Gross charges, expected reimbursement, recognized revenue and net collections by payer.",
     "requiredPermissions": {
       "access": "FINANCIAL",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "surgeries, payers, payer_contracts",
-        "field": null,
+        "name": "Payer",
+        "field": "surgeries.payer / insurance",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Gross charges",
+        "field": "surgeries.billed_amount",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Expected reimbursement",
+        "field": "surgeries.expected_reimbursement",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Insurance and patient payments",
+        "field": "surgeries.insurance_paid, patient_paid, patient_prepayment / case_financial_ledger_entries",
         "status": "CAPTURED"
       }
     ],
-    "periods": [],
+    "periods": [
+      "MONTHLY",
+      "QUARTERLY",
+      "ANNUAL",
+      "YTD",
+      "CUSTOM"
+    ],
     "filters": [
       "facility",
-      "payer",
-      "surgeon"
+      "payer"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
-    "charts": [],
-    "exportFormats": [],
+    "methodology": "Aggregates financialMetricEngine case financials by payer.",
+    "datasetProvider": "revenueByPayer",
+    "summaryMetrics": [
+      "payers",
+      "recognizedRevenue",
+      "netCollections"
+    ],
+    "tables": [
+      "byPayer"
+    ],
+    "charts": [
+      "byPayer"
+    ],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
     "dataAvailability": [],
-    "implementationStatus": "PARTIALLY_AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "implementationStatus": "AVAILABLE",
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "A11",
@@ -1185,38 +1343,69 @@
     "category": "financial_performance",
     "accessLevel": "FINANCIAL",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-A19",
-    "name": "Overpayment report",
-    "description": "Audit gap: Refund approvals in PaymentAdjustmentView are React-state-only with hardcoded CFO approver user-cfo-99; live ledger omits refunds/recoupments",
+    "reportId": "PR-79",
+    "name": "Overpayment Report",
+    "description": "Paid claims collected more than $1.00 above expected reimbursement by payer.",
     "requiredPermissions": {
       "access": "FINANCIAL",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "surgeries, rcm_payment_transactions (optional)",
-        "field": null,
+        "name": "Expected reimbursement",
+        "field": "surgeries.expected_reimbursement",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Insurance and patient payments",
+        "field": "surgeries.insurance_paid, patient_paid, patient_prepayment / case_financial_ledger_entries",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Claim and payment status",
+        "field": "surgeries.claim_status, payment_status",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Payer",
+        "field": "surgeries.payer / insurance",
         "status": "CAPTURED"
       }
     ],
-    "periods": [],
+    "periods": [
+      "MONTHLY",
+      "QUARTERLY",
+      "ANNUAL",
+      "YTD",
+      "CUSTOM"
+    ],
     "filters": [
       "facility",
-      "payer",
-      "surgeon"
+      "payer"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
+    "methodology": "PAID claims where netCollections - expectedReimbursement > 1.00.",
+    "datasetProvider": "overpaymentReport",
+    "summaryMetrics": [
+      "paidClaims",
+      "overpaidClaims",
+      "overpaymentAmount"
+    ],
+    "tables": [
+      "byPayer"
+    ],
     "charts": [],
-    "exportFormats": [],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
     "dataAvailability": [],
-    "implementationStatus": "PARTIALLY_AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "implementationStatus": "AVAILABLE",
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "A20",
@@ -2086,39 +2275,62 @@
     "category": "revenue_cycle",
     "accessLevel": "FINANCIAL",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-B1",
-    "name": "Claim submission report",
-    "description": "Audit gap: 837 batches/submissions simulated from surgeries; clearinghouse 999/277CA ack codes hardcoded; DB writes rely on Migration 174 on surgeries",
+    "reportId": "PR-82",
+    "name": "Claim Submission Report",
+    "description": "Performed cases by claim submission and adjudication status.",
     "requiredPermissions": {
       "access": "FINANCIAL",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "surgeries, claims, edi_837_ingestion_* (claims empty in DB -> live fallback)",
-        "field": null,
+        "name": "Surgical cases",
+        "field": "surgeries.date, status, cancelled_at",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Claim and payment status",
+        "field": "surgeries.claim_status, payment_status",
         "status": "CAPTURED"
       }
     ],
-    "periods": [],
+    "periods": [
+      "MONTHLY",
+      "QUARTERLY",
+      "ANNUAL",
+      "YTD",
+      "CUSTOM"
+    ],
     "filters": [
       "facility",
       "payer",
-      "claimStatus",
-      "paymentStatus"
+      "claimStatus"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
-    "charts": [],
-    "exportFormats": [],
+    "methodology": "Groups performed cases by claim_status.",
+    "datasetProvider": "claimSubmissionReport",
+    "summaryMetrics": [
+      "performedCases",
+      "submittedClaims",
+      "submissionRatePct"
+    ],
+    "tables": [
+      "byStatus"
+    ],
+    "charts": [
+      "byStatus"
+    ],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
     "dataAvailability": [],
-    "implementationStatus": "PARTIALLY_AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "implementationStatus": "AVAILABLE",
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "B2",
@@ -2129,39 +2341,72 @@
     "category": "revenue_cycle",
     "accessLevel": "FINANCIAL",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-B2",
-    "name": "Claim status report",
-    "description": "Audit gap: mapClaimStatusToRcmStatus omits APPEALED/REJECTED/REBILLED/VOIDED/CLOSED_BALANCED; supabase.js collapses REJECTED into DENIED",
+    "reportId": "PR-83",
+    "name": "Claim Status Report",
+    "description": "Full distribution of claim_status with billed, expected and collected totals.",
     "requiredPermissions": {
       "access": "FINANCIAL",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "surgeries, claims (sync via db.updateSurgeryBillingAndPayment)",
-        "field": null,
+        "name": "Surgical cases",
+        "field": "surgeries.date, status, cancelled_at",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Claim and payment status",
+        "field": "surgeries.claim_status, payment_status",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Expected reimbursement",
+        "field": "surgeries.expected_reimbursement",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Insurance and patient payments",
+        "field": "surgeries.insurance_paid, patient_paid, patient_prepayment / case_financial_ledger_entries",
         "status": "CAPTURED"
       }
     ],
-    "periods": [],
+    "periods": [
+      "MONTHLY",
+      "QUARTERLY",
+      "ANNUAL",
+      "YTD",
+      "CUSTOM"
+    ],
     "filters": [
       "facility",
       "payer",
-      "claimStatus",
-      "paymentStatus"
+      "claimStatus"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
-    "charts": [],
-    "exportFormats": [],
+    "methodology": "Groups performed cases by claim_status.",
+    "datasetProvider": "claimStatusReport",
+    "summaryMetrics": [
+      "performedCases",
+      "submittedClaims",
+      "submissionRatePct"
+    ],
+    "tables": [
+      "byStatus"
+    ],
+    "charts": [
+      "byStatus"
+    ],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
     "dataAvailability": [],
-    "implementationStatus": "PARTIALLY_AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "implementationStatus": "AVAILABLE",
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "B3",
@@ -2172,39 +2417,64 @@
     "category": "revenue_cycle",
     "accessLevel": "FINANCIAL",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-B3",
-    "name": "Unsubmitted claims",
-    "description": "Audit gap: UnbilledCaseDetectionView reads missing days_remaining field and actions mutate ignored localCases in live mode",
+    "reportId": "PR-84",
+    "name": "Unsubmitted Claims",
+    "description": "Performed cases still in READY_TO_BILL, ON_HOLD, SCHEDULED or blank claim status.",
     "requiredPermissions": {
       "access": "FINANCIAL",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "surgeries",
-        "field": null,
+        "name": "Surgical cases",
+        "field": "surgeries.date, status, cancelled_at",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Claim and payment status",
+        "field": "surgeries.claim_status, payment_status",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Expected reimbursement",
+        "field": "surgeries.expected_reimbursement",
         "status": "CAPTURED"
       }
     ],
-    "periods": [],
+    "periods": [
+      "MONTHLY",
+      "QUARTERLY",
+      "ANNUAL",
+      "YTD",
+      "CUSTOM"
+    ],
     "filters": [
       "facility",
-      "payer",
-      "claimStatus",
-      "paymentStatus"
+      "payer"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
+    "methodology": "Filters performed cases awaiting claim submission.",
+    "datasetProvider": "unsubmittedClaims",
+    "summaryMetrics": [
+      "performedCases",
+      "unsubmittedCases",
+      "expectedAtRisk"
+    ],
+    "tables": [
+      "byPayer"
+    ],
     "charts": [],
-    "exportFormats": [],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
     "dataAvailability": [],
-    "implementationStatus": "PARTIALLY_AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "implementationStatus": "AVAILABLE",
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "B4",
@@ -2619,39 +2889,66 @@
     "category": "revenue_cycle",
     "accessLevel": "FINANCIAL",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-B11",
-    "name": "Denial rate by surgeon",
-    "description": "Audit gap: Zero denial-rate-by-surgeon metric or report exists in surgeonScorecardReportService or surgeonIntelligenceService",
+    "reportId": "PR-85",
+    "name": "Denial Rate by Surgeon",
+    "description": "Denied/rejected claim rate and expected reimbursement at risk per surgeon.",
     "requiredPermissions": {
       "access": "FINANCIAL",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "surgeries",
-        "field": null,
+        "name": "Claim and payment status",
+        "field": "surgeries.claim_status, payment_status",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Surgeon attribution",
+        "field": "surgeries.surgeon_id / case_surgeons",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Expected reimbursement",
+        "field": "surgeries.expected_reimbursement",
         "status": "CAPTURED"
       }
     ],
-    "periods": [],
+    "periods": [
+      "MONTHLY",
+      "QUARTERLY",
+      "ANNUAL",
+      "YTD",
+      "CUSTOM"
+    ],
     "filters": [
       "facility",
-      "payer",
-      "claimStatus",
-      "paymentStatus"
+      "surgeon"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
-    "charts": [],
-    "exportFormats": [],
+    "methodology": "Denial rate = denied or rejected / claims with status.",
+    "datasetProvider": "denialRateBySurgeon",
+    "summaryMetrics": [
+      "claims",
+      "denied",
+      "denialRatePct"
+    ],
+    "tables": [
+      "bySurgeon"
+    ],
+    "charts": [
+      "bySurgeon"
+    ],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
     "dataAvailability": [],
-    "implementationStatus": "UNDER_DEVELOPMENT",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "implementationStatus": "AVAILABLE",
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "B12",
@@ -2724,39 +3021,62 @@
     "category": "revenue_cycle",
     "accessLevel": "FINANCIAL",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-B13",
-    "name": "Days to payment",
-    "description": "Audit gap: Requires live paid_at/remittance_date from 835 ERA; PayerScorecardReportView formats days_to_pay as N/Ad when null",
+    "reportId": "PR-80",
+    "name": "Days to Payment",
+    "description": "Days from date of service to remittance date across payers and turnaround buckets.",
     "requiredPermissions": {
       "access": "FINANCIAL",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "surgeries (date, paid_at, remittance_date)",
-        "field": null,
+        "name": "Payer",
+        "field": "surgeries.payer / insurance",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Insurance and patient payments",
+        "field": "surgeries.insurance_paid, patient_paid, patient_prepayment / case_financial_ledger_entries",
         "status": "CAPTURED"
       }
     ],
-    "periods": [],
+    "periods": [
+      "MONTHLY",
+      "QUARTERLY",
+      "ANNUAL",
+      "YTD",
+      "CUSTOM"
+    ],
     "filters": [
       "facility",
-      "payer",
-      "claimStatus",
-      "paymentStatus"
+      "payer"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
-    "charts": [],
-    "exportFormats": [],
+    "methodology": "remittance_date - date of service on performed cases.",
+    "datasetProvider": "daysToPayment",
+    "summaryMetrics": [
+      "avgDaysToPayment",
+      "medianDaysToPayment",
+      "pctWithin30Days"
+    ],
+    "tables": [
+      "byBucket",
+      "byPayer"
+    ],
+    "charts": [
+      "byPayer"
+    ],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
     "dataAvailability": [],
-    "implementationStatus": "PARTIALLY_AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "implementationStatus": "AVAILABLE",
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "B14",
@@ -2902,39 +3222,62 @@
     "category": "revenue_cycle",
     "accessLevel": "FINANCIAL",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-B16",
-    "name": "Gross collection rate",
-    "description": "Audit gap: No dedicated facility-wide or payer-level Gross Collection Rate (Collections / Gross Billed Charges) report using actual cash collections",
+    "reportId": "PR-81",
+    "name": "Gross Collection Rate",
+    "description": "Net cash collections as a percentage of gross billed charges.",
     "requiredPermissions": {
       "access": "FINANCIAL",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "surgeries",
-        "field": null,
+        "name": "Gross charges",
+        "field": "surgeries.billed_amount",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Insurance and patient payments",
+        "field": "surgeries.insurance_paid, patient_paid, patient_prepayment / case_financial_ledger_entries",
         "status": "CAPTURED"
       }
     ],
-    "periods": [],
+    "periods": [
+      "MONTHLY",
+      "QUARTERLY",
+      "ANNUAL",
+      "YTD",
+      "CUSTOM"
+    ],
     "filters": [
       "facility",
       "payer",
-      "claimStatus",
-      "paymentStatus"
+      "surgeon"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
-    "charts": [],
-    "exportFormats": [],
+    "methodology": "GCR = netCollections / grossCharges.",
+    "datasetProvider": "grossCollectionRate",
+    "summaryMetrics": [
+      "grossCharges",
+      "netCollections",
+      "grossCollectionRate"
+    ],
+    "tables": [
+      "byMonth"
+    ],
+    "charts": [
+      "byMonth"
+    ],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
     "dataAvailability": [],
-    "implementationStatus": "PARTIALLY_AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "implementationStatus": "AVAILABLE",
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "B17",
@@ -3666,41 +4009,74 @@
     "category": "surgical_cases",
     "accessLevel": "OPERATIONAL",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-C5",
-    "name": "Completed cases",
-    "description": "Audit gap: SurgeryScheduler header counts only status==='completed' excluding 'billed'/'closed', while liveCaseLogAnalyticsService counts all three",
+    "reportId": "PR-90",
+    "name": "Completed Cases",
+    "description": "Performed cases with surgeon, specialty, payer, OR room and duration.",
     "requiredPermissions": {
       "access": "OPERATIONAL",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "surgeries",
-        "field": null,
+        "name": "Surgical cases",
+        "field": "surgeries.date, status, cancelled_at",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Surgeon attribution",
+        "field": "surgeries.surgeon_id / case_surgeons",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Payer",
+        "field": "surgeries.payer / insurance",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Operating room",
+        "field": "surgeries.or_room / operating_room_id",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Scheduled and actual duration",
+        "field": "surgeries.duration_minutes, actual_duration_minutes, start_time",
         "status": "CAPTURED"
       }
     ],
-    "periods": [],
+    "periods": [
+      "MONTHLY",
+      "QUARTERLY",
+      "ANNUAL",
+      "YTD",
+      "CUSTOM"
+    ],
     "filters": [
       "facility",
       "surgeon",
       "specialty",
-      "cptCode",
-      "operatingRoom",
-      "caseStatus"
+      "operatingRoom"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
+    "methodology": "Lists performed cases passing lifecycle.include.",
+    "datasetProvider": "completedCases",
+    "summaryMetrics": [
+      "completedCases"
+    ],
+    "tables": [
+      "cases"
+    ],
     "charts": [],
-    "exportFormats": [],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
     "dataAvailability": [],
-    "implementationStatus": "PARTIALLY_AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "implementationStatus": "AVAILABLE",
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "C6",
@@ -3756,41 +4132,53 @@
     "category": "surgical_cases",
     "accessLevel": "OPERATIONAL",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-C7",
-    "name": "Cancelled cases",
-    "description": "Audit gap: Missing from SurgeryScheduler KPI header; cancelled cases still leak into Executive Overview & CommandCenter revenue totals",
+    "reportId": "PR-91",
+    "name": "Cancelled Cases",
+    "description": "Cancelled or excluded cases and cancellation rate by reason.",
     "requiredPermissions": {
       "access": "OPERATIONAL",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "surgeries (`status='Cancelled'`, `cancellation_reason_*`, `cancelled_at`)",
-        "field": null,
+        "name": "Surgical cases",
+        "field": "surgeries.date, status, cancelled_at",
         "status": "CAPTURED"
       }
     ],
-    "periods": [],
+    "periods": [
+      "MONTHLY",
+      "QUARTERLY",
+      "ANNUAL",
+      "YTD",
+      "CUSTOM"
+    ],
     "filters": [
       "facility",
-      "surgeon",
-      "specialty",
-      "cptCode",
-      "operatingRoom",
-      "caseStatus"
+      "surgeon"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
+    "methodology": "Filters in-scope cases where lifecycle.include === false.",
+    "datasetProvider": "cancelledCases",
+    "summaryMetrics": [
+      "cancelledCases",
+      "cancellationRatePct"
+    ],
+    "tables": [
+      "byReason"
+    ],
     "charts": [],
-    "exportFormats": [],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
     "dataAvailability": [],
-    "implementationStatus": "PARTIALLY_AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "implementationStatus": "AVAILABLE",
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "C8",
@@ -3846,41 +4234,53 @@
     "category": "surgical_cases",
     "accessLevel": "OPERATIONAL",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-C9",
-    "name": "Case cancellation reasons",
-    "description": "Audit gap: SurgeryScheduler.jsx:1465 hardcodes cancellation_reason_code='SCHEDULING_ERROR' on cancel instead of letting users choose from the 9 DB enum codes",
+    "reportId": "PR-92",
+    "name": "Case Cancellation Reasons",
+    "description": "Breakdown of cancelled cases by recorded cancellation reason.",
     "requiredPermissions": {
       "access": "OPERATIONAL",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "surgeries (`cancellation_reason_code` CHECK 9 enums, `cancellation_reason_text`)",
-        "field": null,
+        "name": "Surgical cases",
+        "field": "surgeries.date, status, cancelled_at",
         "status": "CAPTURED"
       }
     ],
-    "periods": [],
+    "periods": [
+      "MONTHLY",
+      "QUARTERLY",
+      "ANNUAL",
+      "YTD",
+      "CUSTOM"
+    ],
     "filters": [
       "facility",
-      "surgeon",
-      "specialty",
-      "cptCode",
-      "operatingRoom",
-      "caseStatus"
+      "surgeon"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
+    "methodology": "Groups excluded/cancelled cases by cancellation_reason.",
+    "datasetProvider": "caseCancellationReasons",
+    "summaryMetrics": [
+      "cancelledCases",
+      "cancellationRatePct"
+    ],
+    "tables": [
+      "byReason"
+    ],
     "charts": [],
-    "exportFormats": [],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
     "dataAvailability": [],
-    "implementationStatus": "PARTIALLY_AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "implementationStatus": "AVAILABLE",
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "C10",
@@ -3936,41 +4336,55 @@
     "category": "surgical_cases",
     "accessLevel": "OPERATIONAL",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-C11",
-    "name": "Cases by specialty",
-    "description": "Audit gap: surgeries table rarely captures per-case specialty directly; Overview mixes cancelled cases into specialty counts",
+    "reportId": "PR-93",
+    "name": "Cases by Specialty",
+    "description": "Performed case count, share %, OR minutes and revenue by specialty.",
     "requiredPermissions": {
       "access": "OPERATIONAL",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "surgeries (rarely set -> falls back to surgeons.specialty -> General Surgery)",
-        "field": null,
+        "name": "Surgical cases",
+        "field": "surgeries.date, status, cancelled_at",
         "status": "CAPTURED"
       }
     ],
-    "periods": [],
+    "periods": [
+      "MONTHLY",
+      "QUARTERLY",
+      "ANNUAL",
+      "YTD",
+      "CUSTOM"
+    ],
     "filters": [
       "facility",
-      "surgeon",
-      "specialty",
-      "cptCode",
-      "operatingRoom",
-      "caseStatus"
+      "specialty"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
-    "charts": [],
-    "exportFormats": [],
+    "methodology": "Groups performed cases by specialty.",
+    "datasetProvider": "casesBySpecialty",
+    "summaryMetrics": [
+      "groups",
+      "cases"
+    ],
+    "tables": [
+      "breakdown"
+    ],
+    "charts": [
+      "breakdown"
+    ],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
     "dataAvailability": [],
-    "implementationStatus": "PARTIALLY_AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "implementationStatus": "AVAILABLE",
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "C12",
@@ -3981,41 +4395,60 @@
     "category": "surgical_cases",
     "accessLevel": "OPERATIONAL",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-C12",
-    "name": "Cases by CPT code",
-    "description": "Audit gap: App.jsx buildDynamicCptRows only inspects primary cpt_codes[0]; secondary procedures dropped in Executive CPT breakdown",
+    "reportId": "PR-94",
+    "name": "Cases by CPT Code",
+    "description": "Performed case count, OR minutes and revenue by primary CPT.",
     "requiredPermissions": {
       "access": "OPERATIONAL",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "surgeries, cpt_codes, surgery_procedures",
-        "field": null,
+        "name": "Surgical cases",
+        "field": "surgeries.date, status, cancelled_at",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "CPT codes",
+        "field": "surgery_procedures / surgeries.cpt_codes",
         "status": "CAPTURED"
       }
     ],
-    "periods": [],
+    "periods": [
+      "MONTHLY",
+      "QUARTERLY",
+      "ANNUAL",
+      "YTD",
+      "CUSTOM"
+    ],
     "filters": [
       "facility",
-      "surgeon",
-      "specialty",
-      "cptCode",
-      "operatingRoom",
-      "caseStatus"
+      "cptCode"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
-    "charts": [],
-    "exportFormats": [],
+    "methodology": "Primary CPT attribution prevents multi-CPT double counting.",
+    "datasetProvider": "casesByCpt",
+    "summaryMetrics": [
+      "groups",
+      "cases"
+    ],
+    "tables": [
+      "breakdown"
+    ],
+    "charts": [
+      "breakdown"
+    ],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
     "dataAvailability": [],
-    "implementationStatus": "PARTIALLY_AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "implementationStatus": "AVAILABLE",
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "C13",
@@ -4026,41 +4459,60 @@
     "category": "surgical_cases",
     "accessLevel": "OPERATIONAL",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-C13",
-    "name": "Cases by insurance payer",
-    "description": "Audit gap: Lacks CSV/PDF export and DB-level query filtering",
+    "reportId": "PR-95",
+    "name": "Cases by Insurance Payer",
+    "description": "Performed case count, share %, OR minutes and revenue by payer.",
     "requiredPermissions": {
       "access": "OPERATIONAL",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "surgeries, payers",
-        "field": null,
+        "name": "Surgical cases",
+        "field": "surgeries.date, status, cancelled_at",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Payer",
+        "field": "surgeries.payer / insurance",
         "status": "CAPTURED"
       }
     ],
-    "periods": [],
+    "periods": [
+      "MONTHLY",
+      "QUARTERLY",
+      "ANNUAL",
+      "YTD",
+      "CUSTOM"
+    ],
     "filters": [
       "facility",
-      "surgeon",
-      "specialty",
-      "cptCode",
-      "operatingRoom",
-      "caseStatus"
+      "payer"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
-    "charts": [],
-    "exportFormats": [],
+    "methodology": "Groups performed cases by payer.",
+    "datasetProvider": "casesByPayer",
+    "summaryMetrics": [
+      "groups",
+      "cases"
+    ],
+    "tables": [
+      "breakdown"
+    ],
+    "charts": [
+      "breakdown"
+    ],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
     "dataAvailability": [],
-    "implementationStatus": "PARTIALLY_AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "implementationStatus": "AVAILABLE",
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "C14",
@@ -4071,41 +4523,60 @@
     "category": "surgical_cases",
     "accessLevel": "OPERATIONAL",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-C14",
-    "name": "Cases by operating room",
-    "description": "Audit gap: No room-level CSV/PDF export; App.jsx facility scorecard misleadingly shows OR rooms as facilities",
+    "reportId": "PR-96",
+    "name": "Cases by Operating Room",
+    "description": "Performed case count, share %, OR minutes and revenue by OR.",
     "requiredPermissions": {
       "access": "OPERATIONAL",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "surgeries, operating_rooms",
-        "field": null,
+        "name": "Surgical cases",
+        "field": "surgeries.date, status, cancelled_at",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Operating room",
+        "field": "surgeries.or_room / operating_room_id",
         "status": "CAPTURED"
       }
     ],
-    "periods": [],
+    "periods": [
+      "MONTHLY",
+      "QUARTERLY",
+      "ANNUAL",
+      "YTD",
+      "CUSTOM"
+    ],
     "filters": [
       "facility",
-      "surgeon",
-      "specialty",
-      "cptCode",
-      "operatingRoom",
-      "caseStatus"
+      "operatingRoom"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
-    "charts": [],
-    "exportFormats": [],
+    "methodology": "Groups performed cases by operating room.",
+    "datasetProvider": "casesByOperatingRoom",
+    "summaryMetrics": [
+      "groups",
+      "cases"
+    ],
+    "tables": [
+      "breakdown"
+    ],
+    "charts": [
+      "breakdown"
+    ],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
     "dataAvailability": [],
-    "implementationStatus": "PARTIALLY_AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "implementationStatus": "AVAILABLE",
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "C15",
@@ -4116,41 +4587,61 @@
     "category": "surgical_cases",
     "accessLevel": "OPERATIONAL",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-C15",
-    "name": "Case duration",
-    "description": "Audit gap: BookingAccuracyView renders undefined cells due to snake_case vs camelCase mismatch; DurationPrediction relies on 60m fallback when timestamps missing",
+    "reportId": "PR-97",
+    "name": "Case Duration",
+    "description": "Total, average, min and max surgical case duration by specialty.",
     "requiredPermissions": {
       "access": "OPERATIONAL",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "surgeries (`duration_minutes`, `actual_duration_minutes`, `start_time`, `end_time`)",
-        "field": null,
+        "name": "Surgical cases",
+        "field": "surgeries.date, status, cancelled_at",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Scheduled and actual duration",
+        "field": "surgeries.duration_minutes, actual_duration_minutes, start_time",
         "status": "CAPTURED"
       }
     ],
-    "periods": [],
+    "periods": [
+      "DAILY",
+      "WEEKLY",
+      "MONTHLY",
+      "QUARTERLY",
+      "ANNUAL",
+      "YTD",
+      "CUSTOM"
+    ],
     "filters": [
       "facility",
-      "surgeon",
       "specialty",
-      "cptCode",
-      "operatingRoom",
-      "caseStatus"
+      "surgeon"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
+    "methodology": "Uses actual_duration_minutes when recorded, else duration_minutes.",
+    "datasetProvider": "caseDurationReport",
+    "summaryMetrics": [
+      "casesWithDuration",
+      "avgDuration"
+    ],
+    "tables": [
+      "bySpecialty"
+    ],
     "charts": [],
-    "exportFormats": [],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
     "dataAvailability": [],
-    "implementationStatus": "PARTIALLY_AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "implementationStatus": "AVAILABLE",
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "C16",
@@ -4161,41 +4652,61 @@
     "category": "surgical_cases",
     "accessLevel": "OPERATIONAL",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-C16",
-    "name": "Average surgical time",
-    "description": "Audit gap: Conflates in-room OR duration vs cut-to-close surgical time when incision/closure timestamps aren't populated in surgeries",
+    "reportId": "PR-98",
+    "name": "Average Surgical Time",
+    "description": "Average surgical time per case across specialties.",
     "requiredPermissions": {
       "access": "OPERATIONAL",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "surgeries (`actual_duration_minutes`, `duration_minutes`)",
-        "field": null,
+        "name": "Surgical cases",
+        "field": "surgeries.date, status, cancelled_at",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Scheduled and actual duration",
+        "field": "surgeries.duration_minutes, actual_duration_minutes, start_time",
         "status": "CAPTURED"
       }
     ],
-    "periods": [],
+    "periods": [
+      "DAILY",
+      "WEEKLY",
+      "MONTHLY",
+      "QUARTERLY",
+      "ANNUAL",
+      "YTD",
+      "CUSTOM"
+    ],
     "filters": [
       "facility",
-      "surgeon",
       "specialty",
-      "cptCode",
-      "operatingRoom",
-      "caseStatus"
+      "surgeon"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
+    "methodology": "Reuses caseDurationReport duration aggregation.",
+    "datasetProvider": "avgSurgicalTime",
+    "summaryMetrics": [
+      "casesWithDuration",
+      "avgDuration"
+    ],
+    "tables": [
+      "bySpecialty"
+    ],
     "charts": [],
-    "exportFormats": [],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
     "dataAvailability": [],
-    "implementationStatus": "PARTIALLY_AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "implementationStatus": "AVAILABLE",
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "C17",
@@ -4472,41 +4983,75 @@
     "category": "surgical_cases",
     "accessLevel": "OPERATIONAL",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-C21",
-    "name": "Cases requiring reconciliation",
-    "description": "Audit gap: ReconciliationEngineView omits dateOfService/EFT trace; BALANCED vs FULLY_RECONCILED status bug; modal submit updates ignored local state",
+    "reportId": "PR-99",
+    "name": "Cases Requiring Reconciliation",
+    "description": "Performed cases missing charges, expected reimbursement, CPT codes or payment status.",
     "requiredPermissions": {
       "access": "OPERATIONAL",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "surgeries, edi_835_claim_payments",
-        "field": null,
+        "name": "Surgical cases",
+        "field": "surgeries.date, status, cancelled_at",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Gross charges",
+        "field": "surgeries.billed_amount",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Expected reimbursement",
+        "field": "surgeries.expected_reimbursement",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "CPT codes",
+        "field": "surgery_procedures / surgeries.cpt_codes",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Claim and payment status",
+        "field": "surgeries.claim_status, payment_status",
         "status": "CAPTURED"
       }
     ],
-    "periods": [],
+    "periods": [
+      "MONTHLY",
+      "QUARTERLY",
+      "ANNUAL",
+      "YTD",
+      "CUSTOM"
+    ],
     "filters": [
       "facility",
       "surgeon",
-      "specialty",
-      "cptCode",
-      "operatingRoom",
-      "caseStatus"
+      "payer"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
+    "methodology": "Flags incomplete financial/coding cases for RCM workqueue follow-up.",
+    "datasetProvider": "casesRequiringReconciliation",
+    "summaryMetrics": [
+      "performedCases",
+      "flaggedCases",
+      "cleanPct"
+    ],
+    "tables": [
+      "cases"
+    ],
     "charts": [],
-    "exportFormats": [],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
     "dataAvailability": [],
-    "implementationStatus": "PARTIALLY_AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "implementationStatus": "AVAILABLE",
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "C22",
@@ -4517,41 +5062,53 @@
     "category": "surgical_cases",
     "accessLevel": "OPERATIONAL",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-C22",
-    "name": "Unique patient versus total case counts",
-    "description": "Audit gap: Zero report, KPI card, or analytics metric comparing unique patient count vs total surgical case volume / repeat visits",
+    "reportId": "PR-100",
+    "name": "Unique Patient vs. Total Case Counts",
+    "description": "Distinct patient_id/MRN count vs total performed surgical cases.",
     "requiredPermissions": {
       "access": "OPERATIONAL",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "surgeries.patient_id, patients",
-        "field": null,
+        "name": "Surgical cases",
+        "field": "surgeries.date, status, cancelled_at",
         "status": "CAPTURED"
       }
     ],
-    "periods": [],
-    "filters": [
-      "facility",
-      "surgeon",
-      "specialty",
-      "cptCode",
-      "operatingRoom",
-      "caseStatus"
+    "periods": [
+      "MONTHLY",
+      "QUARTERLY",
+      "ANNUAL",
+      "YTD",
+      "CUSTOM"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
+    "filters": [
+      "facility"
+    ],
+    "methodology": "Counts distinct patient_id/mrn when present; UNAVAILABLE on de-identified datasets.",
+    "datasetProvider": "uniquePatientVsCaseCounts",
+    "summaryMetrics": [
+      "totalCases",
+      "uniquePatients",
+      "casesPerPatient"
+    ],
+    "tables": [
+      "summary"
+    ],
     "charts": [],
-    "exportFormats": [],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
     "dataAvailability": [],
-    "implementationStatus": "UNDER_DEVELOPMENT",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "implementationStatus": "PARTIALLY_AVAILABLE",
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "D1",
@@ -4932,38 +5489,68 @@
     "category": "operating_rooms",
     "accessLevel": "OPERATIONAL",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-D7",
-    "name": "Cases per operating day",
-    "description": "Audit gap: Only counts days with activity; missing formal multi-day calendar trend report",
+    "reportId": "PR-105",
+    "name": "Cases per Operating Day",
+    "description": "Daily active rooms, performed cases and occupied OR minutes.",
     "requiredPermissions": {
       "access": "OPERATIONAL",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "surgeries, room_staffing_windows",
-        "field": null,
+        "name": "Surgical cases",
+        "field": "surgeries.date, status, cancelled_at",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Operating room",
+        "field": "surgeries.or_room / operating_room_id",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Scheduled and actual duration",
+        "field": "surgeries.duration_minutes, actual_duration_minutes, start_time",
         "status": "CAPTURED"
       }
     ],
-    "periods": [],
+    "periods": [
+      "DAILY",
+      "WEEKLY",
+      "MONTHLY",
+      "QUARTERLY",
+      "ANNUAL",
+      "YTD",
+      "CUSTOM"
+    ],
     "filters": [
       "facility",
-      "operatingRoom",
-      "surgeon"
+      "operatingRoom"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
-    "charts": [],
-    "exportFormats": [],
+    "methodology": "Groups performed cases by date of service.",
+    "datasetProvider": "casesPerOperatingDay",
+    "summaryMetrics": [
+      "operatingDays",
+      "cases",
+      "avgCasesPerDay"
+    ],
+    "tables": [
+      "byDay"
+    ],
+    "charts": [
+      "byDay"
+    ],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
     "dataAvailability": [],
-    "implementationStatus": "PARTIALLY_AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "implementationStatus": "AVAILABLE",
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "D8",
@@ -4974,38 +5561,60 @@
     "category": "operating_rooms",
     "accessLevel": "OPERATIONAL",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-D8",
-    "name": "Average room turnover time",
-    "description": "Audit gap: CommandCenter & getCaseTurnoverMins fall back to hardcoded 20 min when turnover_time absent; H1 Daily Brief hardcodes avg_turnover_minutes=0 on pulse",
+    "reportId": "PR-106",
+    "name": "Average Room Turnover Time",
+    "description": "Recorded turnover_time minutes by operating room; UNAVAILABLE when not recorded.",
     "requiredPermissions": {
       "access": "OPERATIONAL",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "surgeries (`turnover_time`), case timestamps",
-        "field": null,
+        "name": "Operating room",
+        "field": "surgeries.or_room / operating_room_id",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Scheduled and actual duration",
+        "field": "surgeries.duration_minutes, actual_duration_minutes, start_time",
         "status": "CAPTURED"
       }
     ],
-    "periods": [],
+    "periods": [
+      "DAILY",
+      "WEEKLY",
+      "MONTHLY",
+      "QUARTERLY",
+      "ANNUAL",
+      "YTD",
+      "CUSTOM"
+    ],
     "filters": [
       "facility",
-      "operatingRoom",
-      "surgeon"
+      "operatingRoom"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
+    "methodology": "Uses recorded turnover_time only; never substitutes default turnover.",
+    "datasetProvider": "avgRoomTurnoverTime",
+    "summaryMetrics": [
+      "casesWithTurnover",
+      "avgTurnover"
+    ],
+    "tables": [
+      "byRoom"
+    ],
     "charts": [],
-    "exportFormats": [],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
     "dataAvailability": [],
     "implementationStatus": "PARTIALLY_AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "D9",
@@ -5235,38 +5844,68 @@
     "category": "operating_rooms",
     "accessLevel": "OPERATIONAL",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-D13",
-    "name": "Operating room revenue per hour",
-    "description": "Audit gap: Includes cancelled cases in CommandCenter calculation; no export",
+    "reportId": "PR-107",
+    "name": "Operating Room Revenue per Hour",
+    "description": "Recognized revenue per occupied OR hour by operating room.",
     "requiredPermissions": {
       "access": "OPERATIONAL",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "surgeries",
-        "field": null,
+        "name": "Operating room",
+        "field": "surgeries.or_room / operating_room_id",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Scheduled and actual duration",
+        "field": "surgeries.duration_minutes, actual_duration_minutes, start_time",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Expected reimbursement",
+        "field": "surgeries.expected_reimbursement",
         "status": "CAPTURED"
       }
     ],
-    "periods": [],
+    "periods": [
+      "DAILY",
+      "WEEKLY",
+      "MONTHLY",
+      "QUARTERLY",
+      "ANNUAL",
+      "YTD",
+      "CUSTOM"
+    ],
     "filters": [
       "facility",
-      "operatingRoom",
-      "surgeon"
+      "operatingRoom"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
-    "charts": [],
-    "exportFormats": [],
+    "methodology": "Recognized revenue / (occupied_minutes / 60).",
+    "datasetProvider": "orRevenuePerHour",
+    "summaryMetrics": [
+      "totalAmount",
+      "occupiedHours",
+      "perOrHour"
+    ],
+    "tables": [
+      "byRoom"
+    ],
+    "charts": [
+      "byRoom"
+    ],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
     "dataAvailability": [],
-    "implementationStatus": "PARTIALLY_AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "implementationStatus": "AVAILABLE",
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "D14",
@@ -5277,38 +5916,73 @@
     "category": "operating_rooms",
     "accessLevel": "OPERATIONAL",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-D14",
-    "name": "Profit per operating room hour",
-    "description": "Audit gap: CommandCenter ignores fixed OpEx & includes cancelled cases; target hurdle hardcoded at $2,000/hr",
+    "reportId": "PR-108",
+    "name": "Profit per Operating Room Hour",
+    "description": "Contribution margin per occupied OR hour by operating room.",
     "requiredPermissions": {
       "access": "OPERATIONAL",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "surgeries, cpt_codes",
-        "field": null,
+        "name": "Operating room",
+        "field": "surgeries.or_room / operating_room_id",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Scheduled and actual duration",
+        "field": "surgeries.duration_minutes, actual_duration_minutes, start_time",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Expected reimbursement",
+        "field": "surgeries.expected_reimbursement",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Direct clinical costs",
+        "field": "surgeries.supplies_cost, implants_cost, actual_labor_cost, actual_room_cost",
         "status": "CAPTURED"
       }
     ],
-    "periods": [],
+    "periods": [
+      "DAILY",
+      "WEEKLY",
+      "MONTHLY",
+      "QUARTERLY",
+      "ANNUAL",
+      "YTD",
+      "CUSTOM"
+    ],
     "filters": [
       "facility",
-      "operatingRoom",
-      "surgeon"
+      "operatingRoom"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
-    "charts": [],
-    "exportFormats": [],
+    "methodology": "Contribution margin / (occupied_minutes / 60).",
+    "datasetProvider": "orProfitPerHour",
+    "summaryMetrics": [
+      "totalAmount",
+      "occupiedHours",
+      "perOrHour"
+    ],
+    "tables": [
+      "byRoom"
+    ],
+    "charts": [
+      "byRoom"
+    ],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
     "dataAvailability": [],
-    "implementationStatus": "PARTIALLY_AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "implementationStatus": "AVAILABLE",
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "D15",
@@ -6018,38 +6692,64 @@
     "category": "surgeon_performance",
     "accessLevel": "FINANCIAL",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-E7",
-    "name": "Procedure mix",
-    "description": "Audit gap: SurgeonScorecardReportView.jsx:116 still calls getSsrCptMix() mock store instead of deriving CPT mix from live surgeries",
+    "reportId": "PR-101",
+    "name": "Procedure Mix",
+    "description": "Surgeon × primary CPT case volume and recognized revenue.",
     "requiredPermissions": {
       "access": "FINANCIAL",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "surgeries, cpt_codes",
-        "field": null,
+        "name": "Surgeon attribution",
+        "field": "surgeries.surgeon_id / case_surgeons",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "CPT codes",
+        "field": "surgery_procedures / surgeries.cpt_codes",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Expected reimbursement",
+        "field": "surgeries.expected_reimbursement",
         "status": "CAPTURED"
       }
     ],
-    "periods": [],
+    "periods": [
+      "MONTHLY",
+      "QUARTERLY",
+      "ANNUAL",
+      "YTD",
+      "CUSTOM"
+    ],
     "filters": [
       "facility",
       "surgeon",
-      "specialty"
+      "cptCode"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
+    "methodology": "Primary CPT attribution per surgeon.",
+    "datasetProvider": "surgeonProcedureMix",
+    "summaryMetrics": [
+      "combinations",
+      "cases"
+    ],
+    "tables": [
+      "mix"
+    ],
     "charts": [],
-    "exportFormats": [],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
     "dataAvailability": [],
-    "implementationStatus": "PARTIALLY_AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "implementationStatus": "AVAILABLE",
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "E8",
@@ -6060,38 +6760,69 @@
     "category": "surgeon_performance",
     "accessLevel": "FINANCIAL",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-E8",
-    "name": "Payer mix",
-    "description": "Audit gap: Only visible inside SurgeonProfilePage drilldown, missing in H4 SurgeonScorecardReportView and SurgeonFinancialScorecardView",
+    "reportId": "PR-102",
+    "name": "Payer Mix",
+    "description": "Surgeon × payer case volume, recognized revenue and net collections.",
     "requiredPermissions": {
       "access": "FINANCIAL",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "surgeries, payers",
-        "field": null,
+        "name": "Surgeon attribution",
+        "field": "surgeries.surgeon_id / case_surgeons",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Payer",
+        "field": "surgeries.payer / insurance",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Expected reimbursement",
+        "field": "surgeries.expected_reimbursement",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Insurance and patient payments",
+        "field": "surgeries.insurance_paid, patient_paid, patient_prepayment / case_financial_ledger_entries",
         "status": "CAPTURED"
       }
     ],
-    "periods": [],
+    "periods": [
+      "MONTHLY",
+      "QUARTERLY",
+      "ANNUAL",
+      "YTD",
+      "CUSTOM"
+    ],
     "filters": [
       "facility",
       "surgeon",
-      "specialty"
+      "payer"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
+    "methodology": "Groups performed cases by surgeon and payer.",
+    "datasetProvider": "surgeonPayerMix",
+    "summaryMetrics": [
+      "combinations",
+      "cases"
+    ],
+    "tables": [
+      "mix"
+    ],
     "charts": [],
-    "exportFormats": [],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
     "dataAvailability": [],
-    "implementationStatus": "PARTIALLY_AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "implementationStatus": "AVAILABLE",
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "E9",
@@ -6144,38 +6875,61 @@
     "category": "surgeon_performance",
     "accessLevel": "FINANCIAL",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-E10",
-    "name": "Cancellation rate",
-    "description": "Audit gap: Not displayed inside H4 SurgeonScorecardReportView or SurgeonFinancialScorecardView",
+    "reportId": "PR-103",
+    "name": "Cancellation Rate",
+    "description": "Cancelled vs total cases and cancellation rate % by surgeon.",
     "requiredPermissions": {
       "access": "FINANCIAL",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "surgeries (`status='Cancelled'`)",
-        "field": null,
+        "name": "Surgical cases",
+        "field": "surgeries.date, status, cancelled_at",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Surgeon attribution",
+        "field": "surgeries.surgeon_id / case_surgeons",
         "status": "CAPTURED"
       }
     ],
-    "periods": [],
+    "periods": [
+      "MONTHLY",
+      "QUARTERLY",
+      "ANNUAL",
+      "YTD",
+      "CUSTOM"
+    ],
     "filters": [
       "facility",
-      "surgeon",
-      "specialty"
+      "surgeon"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
-    "charts": [],
-    "exportFormats": [],
+    "methodology": "Cancellation rate = excluded cases / total in-scope cases.",
+    "datasetProvider": "surgeonCancellationRate",
+    "summaryMetrics": [
+      "totalCases",
+      "cancelled",
+      "cancelRatePct"
+    ],
+    "tables": [
+      "bySurgeon"
+    ],
+    "charts": [
+      "bySurgeon"
+    ],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
     "dataAvailability": [],
-    "implementationStatus": "PARTIALLY_AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "implementationStatus": "AVAILABLE",
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "E11",
@@ -6228,38 +6982,70 @@
     "category": "surgeon_performance",
     "accessLevel": "FINANCIAL",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-E12",
-    "name": "Surgeon growth trends",
-    "description": "Audit gap: Dead code: volumeGrowthPct is hardcoded to 0 disabling churn alerts; zero MoM/QoQ/YoY surgeon growth trend chart or table",
+    "reportId": "PR-104",
+    "name": "Surgeon Growth Trends",
+    "description": "Trailing 12-month volume and recognized revenue month-over-month growth.",
     "requiredPermissions": {
       "access": "FINANCIAL",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "surgeries",
-        "field": null,
+        "name": "Surgical cases",
+        "field": "surgeries.date, status, cancelled_at",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Surgeon attribution",
+        "field": "surgeries.surgeon_id / case_surgeons",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Expected reimbursement",
+        "field": "surgeries.expected_reimbursement",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Insurance and patient payments",
+        "field": "surgeries.insurance_paid, patient_paid, patient_prepayment / case_financial_ledger_entries",
         "status": "CAPTURED"
       }
     ],
-    "periods": [],
+    "periods": [
+      "MONTHLY",
+      "QUARTERLY",
+      "ANNUAL",
+      "YTD",
+      "CUSTOM"
+    ],
     "filters": [
       "facility",
-      "surgeon",
-      "specialty"
+      "surgeon"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
-    "charts": [],
-    "exportFormats": [],
+    "methodology": "Monthly series over trailing 12 months with MoM % growth.",
+    "datasetProvider": "surgeonGrowthTrends",
+    "summaryMetrics": [
+      "cases12m",
+      "rev12m"
+    ],
+    "tables": [
+      "byMonth"
+    ],
+    "charts": [
+      "trend"
+    ],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
     "dataAvailability": [],
-    "implementationStatus": "UNDER_DEVELOPMENT",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "implementationStatus": "AVAILABLE",
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "E13",
@@ -6516,37 +7302,71 @@
     "category": "insurance_payers",
     "accessLevel": "FINANCIAL",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-F3",
-    "name": "Medicare versus commercial payer comparison",
-    "description": "Audit gap: CptDenialPaymentView Tab 3 payer variance zeroes denial rates in live builder",
+    "reportId": "PR-86",
+    "name": "Medicare vs. Commercial Payer Comparison",
+    "description": "Case volume, revenue, realization and contribution margin across Medicare, Commercial, Medicaid and Self-Pay.",
     "requiredPermissions": {
       "access": "FINANCIAL",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "surgeries, payers, cms_asc_addenda",
-        "field": null,
+        "name": "Payer",
+        "field": "surgeries.payer / insurance",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Expected reimbursement",
+        "field": "surgeries.expected_reimbursement",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Insurance and patient payments",
+        "field": "surgeries.insurance_paid, patient_paid, patient_prepayment / case_financial_ledger_entries",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Direct clinical costs",
+        "field": "surgeries.supplies_cost, implants_cost, actual_labor_cost, actual_room_cost",
         "status": "CAPTURED"
       }
     ],
-    "periods": [],
+    "periods": [
+      "MONTHLY",
+      "QUARTERLY",
+      "ANNUAL",
+      "YTD",
+      "CUSTOM"
+    ],
     "filters": [
       "facility",
       "payer"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
-    "charts": [],
-    "exportFormats": [],
+    "methodology": "Classifies payers by payer_type and payer_name.",
+    "datasetProvider": "medicareVsCommercial",
+    "summaryMetrics": [
+      "cases",
+      "segments",
+      "netCollections"
+    ],
+    "tables": [
+      "bySegment"
+    ],
+    "charts": [
+      "bySegment"
+    ],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
     "dataAvailability": [],
-    "implementationStatus": "PARTIALLY_AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "implementationStatus": "AVAILABLE",
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "F4",
@@ -6750,37 +7570,66 @@
     "category": "insurance_payers",
     "accessLevel": "FINANCIAL",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-F8",
-    "name": "Contractual adjustment analysis",
-    "description": "Audit gap: Lacks CO-group ERA line-level breakdown unless 835 remittances are manually imported",
+    "reportId": "PR-87",
+    "name": "Contractual Adjustment Analysis",
+    "description": "Gross charges, expected reimbursement and contractual adjustment % by payer.",
     "requiredPermissions": {
       "access": "FINANCIAL",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "surgeries (write_off, expected_reimbursement)",
-        "field": null,
+        "name": "Gross charges",
+        "field": "surgeries.billed_amount",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Expected reimbursement",
+        "field": "surgeries.expected_reimbursement",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Payer",
+        "field": "surgeries.payer / insurance",
         "status": "CAPTURED"
       }
     ],
-    "periods": [],
+    "periods": [
+      "MONTHLY",
+      "QUARTERLY",
+      "ANNUAL",
+      "YTD",
+      "CUSTOM"
+    ],
     "filters": [
       "facility",
       "payer"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
-    "charts": [],
-    "exportFormats": [],
+    "methodology": "Contractual adj = grossCharges - expectedReimbursement from financialMetricEngine.",
+    "datasetProvider": "contractualAdjustmentAnalysis",
+    "summaryMetrics": [
+      "grossCharges",
+      "contractualAdj",
+      "adjPct"
+    ],
+    "tables": [
+      "byPayer"
+    ],
+    "charts": [
+      "byPayer"
+    ],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
     "dataAvailability": [],
-    "implementationStatus": "PARTIALLY_AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "implementationStatus": "AVAILABLE",
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "F9",
@@ -6858,37 +7707,61 @@
     "category": "insurance_payers",
     "accessLevel": "FINANCIAL",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-F10",
-    "name": "Payer denial trends",
-    "description": "Audit gap: No monthly/quarterly historical denial rate trend series by payer exists anywhere in codebase",
+    "reportId": "PR-88",
+    "name": "Payer Denial Trends",
+    "description": "Trailing 12-month denial rate and expected reimbursement at risk.",
     "requiredPermissions": {
       "access": "FINANCIAL",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "surgeries, carc_codes",
-        "field": null,
+        "name": "Claim and payment status",
+        "field": "surgeries.claim_status, payment_status",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Expected reimbursement",
+        "field": "surgeries.expected_reimbursement",
         "status": "CAPTURED"
       }
     ],
-    "periods": [],
+    "periods": [
+      "MONTHLY",
+      "QUARTERLY",
+      "ANNUAL",
+      "YTD",
+      "CUSTOM"
+    ],
     "filters": [
       "facility",
       "payer"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
-    "charts": [],
-    "exportFormats": [],
+    "methodology": "Monthly denial rate across claims with recorded status.",
+    "datasetProvider": "payerDenialTrends",
+    "summaryMetrics": [
+      "claims",
+      "denied",
+      "denialRatePct"
+    ],
+    "tables": [
+      "byMonth"
+    ],
+    "charts": [
+      "byMonth"
+    ],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
     "dataAvailability": [],
-    "implementationStatus": "UNDER_DEVELOPMENT",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "implementationStatus": "AVAILABLE",
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "F11",
@@ -7102,37 +7975,65 @@
     "category": "insurance_payers",
     "accessLevel": "FINANCIAL",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-F14",
-    "name": "Payer contract comparison",
-    "description": "Audit gap: No side-by-side Contract A vs Contract B rate/MPPR/carve-out diff comparison tool",
+    "reportId": "PR-89",
+    "name": "Payer Contract Comparison",
+    "description": "Average expected and collected reimbursement per case across payers.",
     "requiredPermissions": {
       "access": "FINANCIAL",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "payer_contracts, payer_contract_rate_schedules, surgeries",
-        "field": null,
+        "name": "Payer",
+        "field": "surgeries.payer / insurance",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Expected reimbursement",
+        "field": "surgeries.expected_reimbursement",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Insurance and patient payments",
+        "field": "surgeries.insurance_paid, patient_paid, patient_prepayment / case_financial_ledger_entries",
         "status": "CAPTURED"
       }
     ],
-    "periods": [],
+    "periods": [
+      "MONTHLY",
+      "QUARTERLY",
+      "ANNUAL",
+      "YTD",
+      "CUSTOM"
+    ],
     "filters": [
       "facility",
       "payer"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
-    "charts": [],
-    "exportFormats": [],
+    "methodology": "Compares per-case expected yield and realization across payers.",
+    "datasetProvider": "payerContractComparison",
+    "summaryMetrics": [
+      "payers",
+      "cases"
+    ],
+    "tables": [
+      "byPayer"
+    ],
+    "charts": [
+      "byPayer"
+    ],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
     "dataAvailability": [],
     "implementationStatus": "PARTIALLY_AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "G1",
@@ -7143,37 +8044,54 @@
     "category": "inventory_implants",
     "accessLevel": "FINANCIAL",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-G1",
-    "name": "Implant utilization",
-    "description": "Audit gap: InventoryIntegrationView item master/stock/waste are mock; CaseImplantUsage falls back to baseline seeds when DB empty; recall CSV button is alert()",
+    "reportId": "PR-109",
+    "name": "Implant Utilization",
+    "description": "Implant-bearing case share and spend by specialty.",
     "requiredPermissions": {
       "access": "FINANCIAL",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "case_devices, surgeries (implants_cost)",
-        "field": null,
+        "name": "Direct clinical costs",
+        "field": "surgeries.supplies_cost, implants_cost, actual_labor_cost, actual_room_cost",
         "status": "CAPTURED"
       }
     ],
-    "periods": [],
+    "periods": [
+      "MONTHLY",
+      "QUARTERLY",
+      "ANNUAL",
+      "YTD",
+      "CUSTOM"
+    ],
     "filters": [
       "facility",
-      "surgeon"
+      "specialty"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
+    "methodology": "Cases with implants_cost > 0 grouped by specialty.",
+    "datasetProvider": "implantUtilization",
+    "summaryMetrics": [
+      "implantCases",
+      "implantSharePct",
+      "totalImplantCost"
+    ],
+    "tables": [
+      "bySpecialty"
+    ],
     "charts": [],
-    "exportFormats": [],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
     "dataAvailability": [],
-    "implementationStatus": "PARTIALLY_AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "implementationStatus": "AVAILABLE",
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "G2",
@@ -7426,37 +8344,54 @@
     "category": "inventory_implants",
     "accessLevel": "FINANCIAL",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-G6",
-    "name": "Supply cost per case",
-    "description": "Audit gap: No live comparison against preference card BOM planned supply cost",
+    "reportId": "PR-110",
+    "name": "Supply Cost per Case",
+    "description": "Total and average supplies_cost per performed case by specialty.",
     "requiredPermissions": {
       "access": "FINANCIAL",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "surgeries (`supplies_cost`, `medications_cost`, `tray_cost`)",
-        "field": null,
+        "name": "Direct clinical costs",
+        "field": "surgeries.supplies_cost, implants_cost, actual_labor_cost, actual_room_cost",
         "status": "CAPTURED"
       }
     ],
-    "periods": [],
+    "periods": [
+      "MONTHLY",
+      "QUARTERLY",
+      "ANNUAL",
+      "YTD",
+      "CUSTOM"
+    ],
     "filters": [
       "facility",
-      "surgeon"
+      "specialty"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
+    "methodology": "Aggregates supplies_cost across performed cases.",
+    "datasetProvider": "supplyCostPerCase",
+    "summaryMetrics": [
+      "cases",
+      "suppliesCost",
+      "avgSupplyCost"
+    ],
+    "tables": [
+      "bySpecialty"
+    ],
     "charts": [],
-    "exportFormats": [],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
     "dataAvailability": [],
-    "implementationStatus": "PARTIALLY_AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "implementationStatus": "AVAILABLE",
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "G7",
@@ -7590,37 +8525,64 @@
     "category": "inventory_implants",
     "accessLevel": "FINANCIAL",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-G9",
-    "name": "High-cost procedure cases",
-    "description": "Audit gap: No dedicated threshold-driven High-Cost Case Outlier & Carve-Out Review report",
+    "reportId": "PR-111",
+    "name": "High-Cost Procedure Cases",
+    "description": "Top 50 highest direct-cost surgical cases with implant cost share.",
     "requiredPermissions": {
       "access": "FINANCIAL",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "surgeries, cpt_codes, case_devices",
-        "field": null,
+        "name": "Direct clinical costs",
+        "field": "surgeries.supplies_cost, implants_cost, actual_labor_cost, actual_room_cost",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "CPT codes",
+        "field": "surgery_procedures / surgeries.cpt_codes",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Expected reimbursement",
+        "field": "surgeries.expected_reimbursement",
         "status": "CAPTURED"
       }
     ],
-    "periods": [],
+    "periods": [
+      "MONTHLY",
+      "QUARTERLY",
+      "ANNUAL",
+      "YTD",
+      "CUSTOM"
+    ],
     "filters": [
       "facility",
-      "surgeon"
+      "surgeon",
+      "cptCode"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
+    "methodology": "Ranks performed cases by directClinicalCost.",
+    "datasetProvider": "highCostProcedureCases",
+    "summaryMetrics": [
+      "topCaseCount",
+      "topDirectCost"
+    ],
+    "tables": [
+      "topCases"
+    ],
     "charts": [],
-    "exportFormats": [],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
     "dataAvailability": [],
-    "implementationStatus": "PARTIALLY_AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "implementationStatus": "AVAILABLE",
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "G10",
@@ -7735,37 +8697,53 @@
     "category": "inventory_implants",
     "accessLevel": "FINANCIAL",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-G12",
-    "name": "Missing implant cost data",
-    "description": "Audit gap: Triggers on Ortho cases with implants===0 only in RCM check (hardcodes $450); doesn't check case_devices rows missing unit_cost",
+    "reportId": "PR-112",
+    "name": "Missing Implant Cost Data",
+    "description": "Performed cases with null implants_cost grouped by specialty.",
     "requiredPermissions": {
       "access": "FINANCIAL",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "surgeries",
-        "field": null,
+        "name": "Direct clinical costs",
+        "field": "surgeries.supplies_cost, implants_cost, actual_labor_cost, actual_room_cost",
         "status": "CAPTURED"
       }
     ],
-    "periods": [],
+    "periods": [
+      "MONTHLY",
+      "QUARTERLY",
+      "ANNUAL",
+      "YTD",
+      "CUSTOM"
+    ],
     "filters": [
       "facility",
-      "surgeon"
+      "specialty"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
+    "methodology": "Counts performed cases where implants_cost is null.",
+    "datasetProvider": "missingImplantCostData",
+    "summaryMetrics": [
+      "performedCases",
+      "missingImplantCases"
+    ],
+    "tables": [
+      "bySpecialty"
+    ],
     "charts": [],
-    "exportFormats": [],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
     "dataAvailability": [],
-    "implementationStatus": "PARTIALLY_AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "implementationStatus": "AVAILABLE",
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "G13",
@@ -8320,36 +9298,69 @@
     "category": "executive_board",
     "accessLevel": "EXECUTIVE",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-H7",
-    "name": "Growth trends report",
-    "description": "Audit gap: App.jsx executiveOverviewMetrics builds weekly buckets by array index instead of DOS; zero YoY/MoM cohort growth analytics view",
+    "reportId": "PR-113",
+    "name": "Growth Trends Report",
+    "description": "Trailing 12-month case, revenue, collection and contribution margin growth trends.",
     "requiredPermissions": {
       "access": "EXECUTIVE",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "surgeries",
-        "field": null,
+        "name": "Surgical cases",
+        "field": "surgeries.date, status, cancelled_at",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Expected reimbursement",
+        "field": "surgeries.expected_reimbursement",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Insurance and patient payments",
+        "field": "surgeries.insurance_paid, patient_paid, patient_prepayment / case_financial_ledger_entries",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Direct clinical costs",
+        "field": "surgeries.supplies_cost, implants_cost, actual_labor_cost, actual_room_cost",
         "status": "CAPTURED"
       }
     ],
-    "periods": [],
+    "periods": [
+      "MONTHLY",
+      "QUARTERLY",
+      "ANNUAL",
+      "YTD",
+      "CUSTOM"
+    ],
     "filters": [
       "facility"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
-    "charts": [],
-    "exportFormats": [],
+    "methodology": "Monthly series with MoM % growth.",
+    "datasetProvider": "growthTrendsReport",
+    "summaryMetrics": [
+      "cases12m",
+      "rev12m"
+    ],
+    "tables": [
+      "byMonth"
+    ],
+    "charts": [
+      "trend"
+    ],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
     "dataAvailability": [],
-    "implementationStatus": "PARTIALLY_AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "implementationStatus": "AVAILABLE",
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "H8",
@@ -9404,37 +10415,53 @@
     "category": "clinical_quality",
     "accessLevel": "OPERATIONAL",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-I7",
-    "name": "Surgical cancellations related to clinical issues",
-    "description": "Audit gap: SurgeryScheduler:1465 hardcodes SCHEDULING_ERROR on cancel UI instead of allowing clinical enum selection",
+    "reportId": "PR-114",
+    "name": "Clinical-Issue Cancellations",
+    "description": "Cancelled cases matching clinical/medical reason keywords.",
     "requiredPermissions": {
       "access": "OPERATIONAL",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "surgeries (`cancellation_reason_code` 9 enums incl. PATIENT_ACUTE_ILLNESS, NPO_VIOLATION, PREOP_CLEARANCE_LACKING)",
-        "field": null,
+        "name": "Surgical cases",
+        "field": "surgeries.date, status, cancelled_at",
         "status": "CAPTURED"
       }
     ],
-    "periods": [],
+    "periods": [
+      "MONTHLY",
+      "QUARTERLY",
+      "ANNUAL",
+      "YTD",
+      "CUSTOM"
+    ],
     "filters": [
       "facility",
       "surgeon"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
+    "methodology": "Text classification over recorded cancellation_reason.",
+    "datasetProvider": "clinicalIssueCancellations",
+    "summaryMetrics": [
+      "totalCancellations",
+      "clinicalCancellations"
+    ],
+    "tables": [
+      "byReason"
+    ],
     "charts": [],
-    "exportFormats": [],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
     "dataAvailability": [],
     "implementationStatus": "PARTIALLY_AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "I8",
@@ -9529,37 +10556,53 @@
     "category": "clinical_quality",
     "accessLevel": "OPERATIONAL",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-I10",
-    "name": "Clinical documentation completeness",
-    "description": "Audit gap: CaseCompletenessView live telemetry/gap keys mismatch UI causing broken display; does NOT audit hp_cleared, labs_cleared, diagnosis, operative_findings, or anesthesia_records",
+    "reportId": "PR-115",
+    "name": "Clinical Documentation Completeness",
+    "description": "H&P and pre-op lab clearance completeness across performed cases.",
     "requiredPermissions": {
       "access": "OPERATIONAL",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "surgeries (pre/post_op_diagnosis, operative_findings, clinical_notes JSON, hp_cleared, labs_cleared), anesthesia_records",
-        "field": null,
+        "name": "Surgical cases",
+        "field": "surgeries.date, status, cancelled_at",
         "status": "CAPTURED"
       }
     ],
-    "periods": [],
-    "filters": [
-      "facility",
-      "surgeon"
+    "periods": [
+      "MONTHLY",
+      "QUARTERLY",
+      "ANNUAL",
+      "YTD",
+      "CUSTOM"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
+    "filters": [
+      "facility"
+    ],
+    "methodology": "Evaluates hp_cleared and labs_cleared boolean flags.",
+    "datasetProvider": "clinicalDocumentationCompleteness",
+    "summaryMetrics": [
+      "performedCases",
+      "hpClearedPct",
+      "labsClearedPct"
+    ],
+    "tables": [
+      "docs"
+    ],
     "charts": [],
-    "exportFormats": [],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
     "dataAvailability": [],
     "implementationStatus": "PARTIALLY_AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "J1",
@@ -9810,36 +10853,58 @@
     "category": "data_integrity",
     "accessLevel": "OPERATIONAL",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-J7",
-    "name": "Unmapped CPT codes",
-    "description": "Audit gap: Valid-format CPTs missing from `cpt_codes` master silently render as `CPT <code>` without creating an unmapped-CPT exception ticket",
+    "reportId": "PR-116",
+    "name": "Unmapped CPT Codes",
+    "description": "Performed cases missing any recorded CPT codes by month.",
     "requiredPermissions": {
       "access": "OPERATIONAL",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "surgeries, cpt_codes",
-        "field": null,
+        "name": "Surgical cases",
+        "field": "surgeries.date, status, cancelled_at",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "CPT codes",
+        "field": "surgery_procedures / surgeries.cpt_codes",
         "status": "CAPTURED"
       }
     ],
-    "periods": [],
+    "periods": [
+      "MONTHLY",
+      "QUARTERLY",
+      "ANNUAL",
+      "YTD",
+      "CUSTOM"
+    ],
     "filters": [
       "facility"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
+    "methodology": "Counts cases with empty cptCodes.",
+    "datasetProvider": "unmappedCptCodes",
+    "summaryMetrics": [
+      "performedCases",
+      "flaggedCases",
+      "cleanPct"
+    ],
+    "tables": [
+      "byMonth"
+    ],
     "charts": [],
-    "exportFormats": [],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
     "dataAvailability": [],
-    "implementationStatus": "PARTIALLY_AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "implementationStatus": "AVAILABLE",
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "J8",
@@ -9850,36 +10915,58 @@
     "category": "data_integrity",
     "accessLevel": "OPERATIONAL",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-J8",
-    "name": "Unmapped insurance payers",
-    "description": "Audit gap: SisChromeExtractorPanel does not show explicit UNMAPPED_PAYER blocker badge when `resolvedPayer === null`; validation alias list is in-memory",
+    "reportId": "PR-117",
+    "name": "Unmapped Insurance Payers",
+    "description": "Performed cases with missing/unmapped insurance payer by month.",
     "requiredPermissions": {
       "access": "OPERATIONAL",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "surgeries, payers",
-        "field": null,
+        "name": "Surgical cases",
+        "field": "surgeries.date, status, cancelled_at",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Payer",
+        "field": "surgeries.payer / insurance",
         "status": "CAPTURED"
       }
     ],
-    "periods": [],
+    "periods": [
+      "MONTHLY",
+      "QUARTERLY",
+      "ANNUAL",
+      "YTD",
+      "CUSTOM"
+    ],
     "filters": [
       "facility"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
+    "methodology": "Counts cases where payerName is Not recorded.",
+    "datasetProvider": "unmappedInsurancePayers",
+    "summaryMetrics": [
+      "performedCases",
+      "flaggedCases",
+      "cleanPct"
+    ],
+    "tables": [
+      "byMonth"
+    ],
     "charts": [],
-    "exportFormats": [],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
     "dataAvailability": [],
-    "implementationStatus": "PARTIALLY_AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "implementationStatus": "AVAILABLE",
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "J9",
@@ -9890,36 +10977,58 @@
     "category": "data_integrity",
     "accessLevel": "OPERATIONAL",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-J9",
-    "name": "Unmapped surgeons",
-    "description": "Audit gap: Cases insert with `surgeon_id: null` and plain text `doctor_name` without explicit UNMAPPED_SURGEON queue alert in SisChromeExtractorPanel",
+    "reportId": "PR-118",
+    "name": "Unmapped Surgeons",
+    "description": "Performed cases with missing/unmapped surgeon by month.",
     "requiredPermissions": {
       "access": "OPERATIONAL",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "surgeries, surgeons",
-        "field": null,
+        "name": "Surgical cases",
+        "field": "surgeries.date, status, cancelled_at",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Surgeon attribution",
+        "field": "surgeries.surgeon_id / case_surgeons",
         "status": "CAPTURED"
       }
     ],
-    "periods": [],
+    "periods": [
+      "MONTHLY",
+      "QUARTERLY",
+      "ANNUAL",
+      "YTD",
+      "CUSTOM"
+    ],
     "filters": [
       "facility"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
+    "methodology": "Counts cases where surgeonName is Not recorded.",
+    "datasetProvider": "unmappedSurgeons",
+    "summaryMetrics": [
+      "performedCases",
+      "flaggedCases",
+      "cleanPct"
+    ],
+    "tables": [
+      "byMonth"
+    ],
     "charts": [],
-    "exportFormats": [],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
     "dataAvailability": [],
-    "implementationStatus": "PARTIALLY_AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "implementationStatus": "AVAILABLE",
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "J10",
@@ -9930,36 +11039,58 @@
     "category": "data_integrity",
     "accessLevel": "OPERATIONAL",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-J10",
-    "name": "Missing procedure information",
-    "description": "Audit gap: Fallback placeholder `'SIS Imported Procedure'` masks missing procedure descriptions during SIS sync instead of flagging",
+    "reportId": "PR-119",
+    "name": "Missing Procedure Information",
+    "description": "Performed cases missing both procedure_name and CPT codes.",
     "requiredPermissions": {
       "access": "OPERATIONAL",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "surgeries",
-        "field": null,
+        "name": "Surgical cases",
+        "field": "surgeries.date, status, cancelled_at",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "CPT codes",
+        "field": "surgery_procedures / surgeries.cpt_codes",
         "status": "CAPTURED"
       }
     ],
-    "periods": [],
+    "periods": [
+      "MONTHLY",
+      "QUARTERLY",
+      "ANNUAL",
+      "YTD",
+      "CUSTOM"
+    ],
     "filters": [
       "facility"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
+    "methodology": "Counts cases lacking procedure description and CPT.",
+    "datasetProvider": "missingProcedureInfo",
+    "summaryMetrics": [
+      "performedCases",
+      "flaggedCases",
+      "cleanPct"
+    ],
+    "tables": [
+      "byMonth"
+    ],
     "charts": [],
-    "exportFormats": [],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
     "dataAvailability": [],
-    "implementationStatus": "PARTIALLY_AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "implementationStatus": "AVAILABLE",
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "J11",
@@ -9970,36 +11101,58 @@
     "category": "data_integrity",
     "accessLevel": "OPERATIONAL",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-J11",
-    "name": "Missing reimbursement information",
-    "description": "Audit gap: Resolution buttons in DqFinancialCompletenessView & IEQ mutate in-memory state only without persisting resolution",
+    "reportId": "PR-120",
+    "name": "Missing Reimbursement Information",
+    "description": "Performed cases missing expected_reimbursement by month.",
     "requiredPermissions": {
       "access": "OPERATIONAL",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "surgeries",
-        "field": null,
+        "name": "Surgical cases",
+        "field": "surgeries.date, status, cancelled_at",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Expected reimbursement",
+        "field": "surgeries.expected_reimbursement",
         "status": "CAPTURED"
       }
     ],
-    "periods": [],
+    "periods": [
+      "MONTHLY",
+      "QUARTERLY",
+      "ANNUAL",
+      "YTD",
+      "CUSTOM"
+    ],
     "filters": [
       "facility"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
+    "methodology": "Counts cases where expectedReimbursement is null.",
+    "datasetProvider": "missingReimbursementInfo",
+    "summaryMetrics": [
+      "performedCases",
+      "flaggedCases",
+      "cleanPct"
+    ],
+    "tables": [
+      "byMonth"
+    ],
     "charts": [],
-    "exportFormats": [],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
     "dataAvailability": [],
-    "implementationStatus": "PARTIALLY_AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "implementationStatus": "AVAILABLE",
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "J12",
@@ -10010,36 +11163,58 @@
     "category": "data_integrity",
     "accessLevel": "OPERATIONAL",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-J12",
-    "name": "Missing payment records",
-    "description": "Audit gap: No dedicated Category J Missing Payment report; `DqFinancialCompletenessView` shows `cash_recon_score: 0` without drilldown to unposted remittances",
+    "reportId": "PR-121",
+    "name": "Missing Payment Records",
+    "description": "Performed cases with PAYMENT_INFO_UNAVAILABLE state by month.",
     "requiredPermissions": {
       "access": "OPERATIONAL",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "surgeries",
-        "field": null,
+        "name": "Surgical cases",
+        "field": "surgeries.date, status, cancelled_at",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Insurance and patient payments",
+        "field": "surgeries.insurance_paid, patient_paid, patient_prepayment / case_financial_ledger_entries",
         "status": "CAPTURED"
       }
     ],
-    "periods": [],
+    "periods": [
+      "MONTHLY",
+      "QUARTERLY",
+      "ANNUAL",
+      "YTD",
+      "CUSTOM"
+    ],
     "filters": [
       "facility"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
+    "methodology": "Counts cases lacking payment status and cash amounts.",
+    "datasetProvider": "missingPaymentRecords",
+    "summaryMetrics": [
+      "performedCases",
+      "flaggedCases",
+      "cleanPct"
+    ],
+    "tables": [
+      "byMonth"
+    ],
     "charts": [],
-    "exportFormats": [],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
     "dataAvailability": [],
-    "implementationStatus": "PARTIALLY_AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "implementationStatus": "AVAILABLE",
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "J13",
@@ -10050,36 +11225,58 @@
     "category": "data_integrity",
     "accessLevel": "OPERATIONAL",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-J13",
-    "name": "Missing implant data",
-    "description": "Audit gap: CaseCompletenessView does not inspect `case_devices` / UDI completeness in live mode (uses dollar sum proxy)",
+    "reportId": "PR-122",
+    "name": "Missing Implant Data",
+    "description": "Performed cases with null implants_cost by month.",
     "requiredPermissions": {
       "access": "OPERATIONAL",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "surgeries, case_devices",
-        "field": null,
+        "name": "Surgical cases",
+        "field": "surgeries.date, status, cancelled_at",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Direct clinical costs",
+        "field": "surgeries.supplies_cost, implants_cost, actual_labor_cost, actual_room_cost",
         "status": "CAPTURED"
       }
     ],
-    "periods": [],
+    "periods": [
+      "MONTHLY",
+      "QUARTERLY",
+      "ANNUAL",
+      "YTD",
+      "CUSTOM"
+    ],
     "filters": [
       "facility"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
+    "methodology": "Counts cases where implantCost is null.",
+    "datasetProvider": "missingImplantData",
+    "summaryMetrics": [
+      "performedCases",
+      "flaggedCases",
+      "cleanPct"
+    ],
+    "tables": [
+      "byMonth"
+    ],
     "charts": [],
-    "exportFormats": [],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
     "dataAvailability": [],
-    "implementationStatus": "PARTIALLY_AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "implementationStatus": "AVAILABLE",
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "J14",
@@ -10347,36 +11544,67 @@
     "category": "data_integrity",
     "accessLevel": "OPERATIONAL",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-J20",
-    "name": "Historical import coverage",
-    "description": "Audit gap: Zero web-app historical import calendar / date-gap coverage view",
+    "reportId": "PR-123",
+    "name": "Historical Import Coverage",
+    "description": "Monthly case volume and field coverage across charges, expected and CPTs.",
     "requiredPermissions": {
       "access": "OPERATIONAL",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "v6.5 `monthCheckpoint` (`visitedDates`, `skippedDates`) in volatile `chrome.storage.session`",
-        "field": null,
+        "name": "Surgical cases",
+        "field": "surgeries.date, status, cancelled_at",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Gross charges",
+        "field": "surgeries.billed_amount",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Expected reimbursement",
+        "field": "surgeries.expected_reimbursement",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "CPT codes",
+        "field": "surgery_procedures / surgeries.cpt_codes",
         "status": "CAPTURED"
       }
     ],
-    "periods": [],
+    "periods": [
+      "MONTHLY",
+      "QUARTERLY",
+      "ANNUAL",
+      "YTD",
+      "CUSTOM"
+    ],
     "filters": [
       "facility"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
+    "methodology": "Groups all facility cases by month.",
+    "datasetProvider": "historicalImportCoverage",
+    "summaryMetrics": [
+      "monthsCovered",
+      "totalCases"
+    ],
+    "tables": [
+      "byMonth"
+    ],
     "charts": [],
-    "exportFormats": [],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
     "dataAvailability": [],
-    "implementationStatus": "PARTIALLY_AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "implementationStatus": "AVAILABLE",
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "J21",
@@ -10387,36 +11615,82 @@
     "category": "data_integrity",
     "accessLevel": "OPERATIONAL",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-J21",
-    "name": "Data quality score",
-    "description": "Audit gap: Drops Timeliness & Uniqueness weights in live mode; scores & scan runs are ephemeral (not written to `132_data_quality_framework` tables)",
+    "reportId": "PR-124",
+    "name": "Data Quality Score",
+    "description": "Composite completeness score across CPT, payer, surgeon, charges, expected and direct cost.",
     "requiredPermissions": {
       "access": "OPERATIONAL",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "surgeries, patients, surgeons, cpt_codes",
-        "field": null,
+        "name": "Surgical cases",
+        "field": "surgeries.date, status, cancelled_at",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "CPT codes",
+        "field": "surgery_procedures / surgeries.cpt_codes",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Payer",
+        "field": "surgeries.payer / insurance",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Surgeon attribution",
+        "field": "surgeries.surgeon_id / case_surgeons",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Gross charges",
+        "field": "surgeries.billed_amount",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Expected reimbursement",
+        "field": "surgeries.expected_reimbursement",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Direct clinical costs",
+        "field": "surgeries.supplies_cost, implants_cost, actual_labor_cost, actual_room_cost",
         "status": "CAPTURED"
       }
     ],
-    "periods": [],
+    "periods": [
+      "MONTHLY",
+      "QUARTERLY",
+      "ANNUAL",
+      "YTD",
+      "CUSTOM"
+    ],
     "filters": [
       "facility"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
+    "methodology": "Mean completeness % across 6 canonical dimensions.",
+    "datasetProvider": "dataQualityScore",
+    "summaryMetrics": [
+      "performedCases",
+      "overallDqScore"
+    ],
+    "tables": [
+      "checks"
+    ],
     "charts": [],
-    "exportFormats": [],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
     "dataAvailability": [],
-    "implementationStatus": "PARTIALLY_AVAILABLE",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "implementationStatus": "AVAILABLE",
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "J22",
