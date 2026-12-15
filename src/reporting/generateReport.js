@@ -1,0 +1,64 @@
+// Report generation service: one entry point used by the Report Center, exports and tests.
+// cases -> buildContext (canonical engine, once per case) -> provider -> createReportDocument.
+// Every output format (preview, PDF, XLSX, CSV, print) renders the returned document; none
+// recomputes totals.
+import { createReportDocument } from './dataset/reportDocument.js';
+import { resolvePeriod } from './dataset/period.js';
+import { getReportById } from './registry/reportRegistry.js';
+import * as F from './dataset/caseFields.js';
+import { buildContext } from './providers/context.js';
+import { dailyAdminBrief, monthlyCfo, monthlyCaseLog } from './providers/executiveAndCases.js';
+import { paidVsUnpaid, expectedVsActual } from './providers/revenueCycle.js';
+import { outstandingInsurance, outstandingPatient, arAging, deniedClaims, revenueLeakage, underpayments } from './providers/arAndClaims.js';
+import { surgeonProductivity, surgeonScorecard, payerScorecard, cptEconomics, implantProfitability, orUtilization, blockUtilization } from './providers/performance.js';
+import { managementPnl, budgetVsActual, breakEven, boardPackage, cashFlow13Week, proForma, valuation } from './providers/finance.js';
+
+export const PROVIDERS = {
+  dailyAdminBrief, monthlyCfo, monthlyCaseLog, paidVsUnpaid, expectedVsActual,
+  outstandingInsurance, outstandingPatient, arAging, deniedClaims, revenueLeakage, underpayments,
+  surgeonProductivity, surgeonScorecard, payerScorecard, cptEconomics, implantProfitability, orUtilization, blockUtilization,
+  managementPnl, budgetVsActual, breakEven, boardPackage, cashFlow13Week, proForma, valuation,
+};
+
+export const hasProvider = (reportId) => Boolean(PROVIDERS[getReportById(reportId)?.datasetProvider]);
+
+/**
+ * @param {string} reportId  'PR-01'..'PR-25'
+ * @param {object} p
+ *   cases (RLS-scoped surgeries), facility {id,name,timezone}, period (resolvePeriod input or
+ *   resolved period), asOf YYYY-MM-DD, filters, config (facility OpEx, budget, assumptions),
+ *   transactionsByCase, synthetic, generatedAt
+ */
+export function generateReport(reportId, {
+  cases = [], facility, period, asOf, filters = {}, config = {}, transactionsByCase = null, synthetic = false, generatedAt,
+} = {}) {
+  const definition = getReportById(reportId);
+  if (!definition) throw new Error(`Unknown report ${reportId}`);
+  const provider = PROVIDERS[definition.datasetProvider];
+  if (!provider) throw new Error(`Report ${reportId} has no implemented provider`);
+  if (!asOf) throw new Error('asOf is required');
+  const resolved = period?.start && period?.end && period?.label
+    ? period
+    : resolvePeriod({ timezone: facility?.timezone, anchorDate: asOf, ...(period || {}), type: period?.type || definition.periods[0] });
+  const ctx = buildContext({ cases, facilityId: facility?.id ?? null, period: resolved, asOf, filters, transactionsByCase, config });
+  const out = provider(ctx);
+  return createReportDocument({
+    definition,
+    facility,
+    period: resolved,
+    asOf,
+    filters: ctx.filters,
+    kpis: out.kpis,
+    sections: out.sections,
+    dataQuality: [...ctx.issues, ...(out.dataQuality || [])],
+    missingData: out.missingData || [],
+    assumptions: out.assumptions || [],
+    coverage: { ...ctx.coverage, ...(out.coverage || {}) },
+    completeness: out.completeness,
+    comparison: out.comparison || null,
+    executiveSummary: out.executiveSummary || [],
+    synthetic,
+    caseIds: ctx.inScope.map((r) => F.caseId(r.s)),
+    ...(generatedAt ? { generatedAt } : {}),
+  });
+}

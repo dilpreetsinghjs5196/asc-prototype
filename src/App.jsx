@@ -135,6 +135,8 @@ import ReportingArchitectureView from './components/ReportingArchitectureView';
 import DailyAdminBriefView from './components/DailyAdminBriefView';
 import WeeklyRevenueLeakageReportView from './components/WeeklyRevenueLeakageReportView';
 import MonthlyCfoReportView from './components/MonthlyCfoReportView';
+import ReportCenterView from './components/ReportCenterView';
+import { ENV as REPORT_ENV } from './lib/env.js';
 import SurgeonScorecardReportView from './components/SurgeonScorecardReportView';
 import PayerScorecardReportView from './components/PayerScorecardReportView';
 import CptEconomicsReportView from './components/CptEconomicsReportView';
@@ -3731,6 +3733,13 @@ export default function App() {
             Weekly Leakage Report
           </div>
           <div
+            className={`menu-item ${activeTab === 'report_center' && !selectedSurgeon ? 'active' : ''}`}
+            onClick={() => { setActiveTab('report_center'); setSelectedSurgeon(null); }}
+          >
+            <div className="menu-item-icon"><FileText size={16} /></div>
+            Report Center
+          </div>
+          <div
             className={`menu-item ${activeTab === 'monthly_cfo_report' && !selectedSurgeon ? 'active' : ''}`}
             onClick={() => { setActiveTab('monthly_cfo_report'); setSelectedSurgeon(null); }}
           >
@@ -4100,6 +4109,7 @@ export default function App() {
                   {activeTab === 'daily_admin_brief' && 'Daily Administrator Operational & Financial Brief'}
                   {activeTab === 'weekly_revenue_leakage_report' && 'Weekly Revenue Leakage & Prioritized Recovery Report'}
                   {activeTab === 'monthly_cfo_report' && 'Monthly CFO Financial & Operational Report'}
+                  {activeTab === 'report_center' && 'Report Center'}
                   {activeTab === 'surgeon_scorecard_report' && 'Surgeon Performance Scorecard & Peer Benchmarking'}
                   {activeTab === 'payer_scorecard_report' && 'Payer Reimbursement & Contract Scorecard'}
                   {activeTab === 'cpt_economics_report' && 'CPT Reimbursement, Cost, Margin & OR Duration Report'}
@@ -4257,6 +4267,7 @@ export default function App() {
                   {activeTab === 'reporting_architecture' && 'Unified H1–H9 report catalog, normalized filters, DQ trust-gate watermarking, automated cron delivery schedules & RBAC access audit'}
                   {activeTab === 'daily_admin_brief' && 'Morning 06:00 AM OR suite pulse, FCOTS delays, pre-bill documentation holds, projected day contribution margin & signed morning huddle'}
                   {activeTab === 'weekly_revenue_leakage_report' && 'Monday 07:00 AM leakage synthesis across unbilled cases, underpayments & carveouts ranked deterministically by expected net recovery'}
+                  {activeTab === 'report_center' && '25 priority report templates with PDF, Excel, CSV and print exports, server-authorized and audited'}
                   {activeTab === 'monthly_cfo_report' && 'GAAP-reconciled P&L waterfall, cash roll-forward bridge, material variance commentary, G2 trust gates & dual-key Controller/CFO close sign-off'}
                   {activeTab === 'surgeon_scorecard_report' && 'Conserved 4-pillar composite scoring, specialty peer benchmarks, CPT implant discipline & role-aware peer privacy'}
                   {activeTab === 'payer_scorecard_report' && 'Conserved 4-pillar payer grading, contract yield compliance, adjudication velocity, carve-out recovery & renewal radar'}
@@ -7588,6 +7599,14 @@ export default function App() {
               {/* ==========================================
               TAB: MONTHLY CFO REPORT (PHASE H3 - MODULE 17 REPORTING)
               ========================================== */}
+              {activeTab === 'report_center' && (
+                <ReportCenterView
+                  activeFacility={activeFacility}
+                  surgeries={filteredSurgeries}
+                  userRole={userRole}
+                  enabled={Boolean(REPORT_ENV?.enableReportCenter)}
+                />
+              )}
               {activeTab === 'monthly_cfo_report' && (
                 <MonthlyCfoReportView
                   activeFacility={activeFacility}

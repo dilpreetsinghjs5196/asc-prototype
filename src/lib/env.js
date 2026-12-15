@@ -73,6 +73,9 @@ export function validateEnvironment(envSource) {
   const enableDemoAuth = isProduction ? false : env.VITE_ENABLE_DEMO_AUTH === 'true';
   // Patient-identifying exports stay disabled unless explicitly enabled after verification.
   const enablePhiExports = env.VITE_ENABLE_PHI_EXPORTS === 'true';
+  // Phase 2 Report Center: off in production until staging validation and deployment approval
+  // (VITE_ENABLE_REPORT_CENTER=true); on in development unless explicitly disabled.
+  const enableReportCenter = isProduction ? env.VITE_ENABLE_REPORT_CENTER === 'true' : env.VITE_ENABLE_REPORT_CENTER !== 'false';
 
   return {
     supabaseUrl: env.VITE_SUPABASE_URL?.trim(),
@@ -82,7 +85,8 @@ export function validateEnvironment(envSource) {
     isProduction,
     isDevelopment: !isProduction,
     enableDemoAuth,
-    enablePhiExports
+    enablePhiExports,
+    enableReportCenter
   };
 }
 
