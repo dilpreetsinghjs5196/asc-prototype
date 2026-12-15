@@ -352,7 +352,7 @@ export default function TurnoverMetricsView({ surgeries: propSurgeries, activeFa
 
       {/* 5-Card Operational Ribbon */}
       <div className="to-kpi-grid">
-        <div className="to-kpi-card">
+        <div className="to-kpi-card" style={{ cursor: 'help' }} title="Facility Avg Turnover: Mean Wheels-Out to Wheels-In room changeover time across all surgical transitions.">
           <div className="to-kpi-header">
             <span className="to-kpi-label">Facility Avg Turnover</span>
             <span className="to-kpi-icon-wrap bg-blue-light">
@@ -370,7 +370,7 @@ export default function TurnoverMetricsView({ surgeries: propSurgeries, activeFa
           </div>
         </div>
 
-        <div className="to-kpi-card">
+        <div className="to-kpi-card" style={{ cursor: 'help' }} title="Same-Surgeon Avg: Mean turnover duration when the same surgeon performs consecutive cases in the same OR (target: 20m).">
           <div className="to-kpi-header">
             <span className="to-kpi-label">Same-Surgeon Avg</span>
             <span className="to-kpi-icon-wrap bg-emerald-light">
@@ -386,7 +386,7 @@ export default function TurnoverMetricsView({ surgeries: propSurgeries, activeFa
           </div>
         </div>
 
-        <div className="to-kpi-card">
+        <div className="to-kpi-card" style={{ cursor: 'help' }} title="Different-Surgeon Avg: Mean turnover duration when transitioning between two different surgeons (target: 35m).">
           <div className="to-kpi-header">
             <span className="to-kpi-label">Different-Surgeon Avg</span>
             <span className="to-kpi-icon-wrap bg-amber-light">
@@ -402,7 +402,7 @@ export default function TurnoverMetricsView({ surgeries: propSurgeries, activeFa
           </div>
         </div>
 
-        <div className="to-kpi-card">
+        <div className="to-kpi-card" style={{ cursor: 'help' }} title="Prolonged Turnover Rate: Percentage of turnovers exceeding the benchmark by more than 10 minutes.">
           <div className="to-kpi-header">
             <span className="to-kpi-label">Prolonged Turnover Rate</span>
             <span className="to-kpi-icon-wrap bg-crimson-light">
@@ -566,16 +566,16 @@ export default function TurnoverMetricsView({ surgeries: propSurgeries, activeFa
               <table className="to-table">
                 <thead>
                   <tr>
-                    <th>Date / Suite</th>
-                    <th>Prior Case (Wheels Out)</th>
-                    <th>Next Case (Wheels In)</th>
-                    <th className="text-center">Turnover Type</th>
-                    <th className="text-right">Actual Duration</th>
-                    <th className="text-right">Benchmark</th>
-                    <th className="text-center">Variance (&Delta;T)</th>
-                    <th className="text-center">Compliance Status</th>
-                    <th>Delay Root Cause</th>
-                    <th className="text-right">Excess Cost</th>
+                    <th style={{ cursor: 'help' }} title="Date / Suite: Surgery date and operating room suite.">Date / Suite</th>
+                    <th style={{ cursor: 'help' }} title="Prior Case (Wheels Out): Preceding surgical case and surgeon.">Prior Case (Wheels Out)</th>
+                    <th style={{ cursor: 'help' }} title="Next Case (Wheels In): Following surgical case and surgeon.">Next Case (Wheels In)</th>
+                    <th className="text-center" style={{ cursor: 'help' }} title="Turnover Type: Same-Surgeon (20m target) vs. Different-Surgeon (35m target) transition.">Turnover Type</th>
+                    <th className="text-right" style={{ cursor: 'help' }} title="Actual Duration: Measured turnover interval in minutes.">Actual Duration</th>
+                    <th className="text-right" style={{ cursor: 'help' }} title="Benchmark: Target turnover duration in minutes.">Benchmark</th>
+                    <th className="text-center" style={{ cursor: 'help' }} title="Variance (Delta T): Actual Duration minus Benchmark target.">Variance (&Delta;T)</th>
+                    <th className="text-center" style={{ cursor: 'help' }} title="Compliance Status: On-Target, Minor Delay, or Prolonged Delay.">Compliance Status</th>
+                    <th style={{ cursor: 'help' }} title="Delay Root Cause: Attributed operational or clinical reason for turnover delay.">Delay Root Cause</th>
+                    <th className="text-right" style={{ cursor: 'help' }} title="Excess Cost: Estimated idle OR labor cost from delay minutes ($650/hr).">Excess Cost</th>
                     <th className="text-center">Action</th>
                   </tr>
                 </thead>
