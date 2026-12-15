@@ -576,8 +576,8 @@ export default function CommandCenter({
             <h3 className="card-title">OR Utilization (Last 6 Months)</h3>
             <span className="kpi-click-hint" style={{ marginTop: 0 }}><Calculator size={11} /> Breakdown</span>
           </div>
-          <div style={{ width: '100%', height: '220px' }}>
-            <ResponsiveContainer width="100%" height="100%">
+          <div style={{ width: '100%', height: '220px', minHeight: '220px', minWidth: 0 }}>
+            <ResponsiveContainer width="100%" height={220} minWidth={0}>
               <LineChart data={orUtilTrend} margin={{ top: 5, right: 5, left: -25, bottom: 5 }}>
                 <XAxis dataKey="name" stroke="var(--text-muted)" fontSize={10} tickLine={false} />
                 <YAxis stroke="var(--text-muted)" fontSize={10} domain={[0, 100]} tickLine={false} />
@@ -602,8 +602,8 @@ export default function CommandCenter({
             <h3 className="card-title">Top Surgeon Performance (Net Margin)</h3>
             <span className="kpi-click-hint" style={{ marginTop: 0 }}><Calculator size={11} /> Breakdown</span>
           </div>
-          <div style={{ width: '100%', height: '220px' }}>
-            <ResponsiveContainer width="100%" height="100%">
+          <div style={{ width: '100%', height: '220px', minHeight: '220px', minWidth: 0 }}>
+            <ResponsiveContainer width="100%" height={220} minWidth={0}>
               <BarChart data={surgeonPerf} layout="vertical" margin={{ top: 5, right: 15, left: 20, bottom: 5 }}>
                 <XAxis type="number" stroke="var(--text-muted)" fontSize={10} tickLine={false} />
                 <YAxis dataKey="name" type="category" stroke="var(--text-muted)" fontSize={11} fontWeight={500} width={135} tickLine={false} tickFormatter={(str) => { const safe = String(str || ''); return safe.length > 18 ? `${safe.substring(0, 16)}...` : safe; }} />
@@ -634,8 +634,8 @@ export default function CommandCenter({
             <span className="kpi-click-hint" style={{ marginTop: 0 }}><Calculator size={11} /> Breakdown</span>
           </div>
           <div className="cc-profitability-body">
-            <div className="cc-profitability-chart">
-              <ResponsiveContainer width="100%" height="100%">
+            <div className="cc-profitability-chart" style={{ minHeight: '160px', minWidth: 0 }}>
+              <ResponsiveContainer width="100%" height={220} minWidth={0}>
                 <PieChart>
                   <Pie
                     data={caseProfitability}

@@ -25,9 +25,9 @@
   gap: 1rem;
   padding: 1.25rem 1.5rem;
   background-color: var(--bg-card) !important;
-  border: 1px solid #334155;
-  border-radius: 0.75rem;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-card, 14px);
+  box-shadow: var(--shadow-card);
 }
 
 .unbilled-case-title-section {
@@ -58,9 +58,9 @@
   font-size: 0.75rem;
   padding: 0.2rem 0.55rem;
   border-radius: 9999px;
-  background: var(--bg-card-hover);
+  background: var(--bg-subtab);
   color: var(--text-secondary);
-  border: 1px solid #334155;
+  border: 1px solid var(--border-color);
 }
 
 .unbilled-case-heading {
@@ -88,18 +88,18 @@
   align-items: center;
   gap: 0.5rem;
   padding: 0.5rem 0.9rem;
-  background-color: var(--bg-card-hover);
+  background-color: var(--bg-card);
   color: var(--text-secondary);
   font-size: 0.825rem;
   font-weight: 600;
-  border: 1px solid #334155;
-  border-radius: 0.5rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-control, 10px);
   cursor: pointer;
   transition: all 0.15s ease-in-out;
 }
 
 .btn-secondary-unbilled:hover {
-  background-color: var(--bg-subtab);
+  background-color: var(--bg-card-hover, var(--bg-hover));
   color: var(--text-primary);
 }
 
@@ -132,12 +132,12 @@
 .unbilled-kpi-card {
   padding: 1.15rem;
   background-color: var(--bg-card);
-  border: 1px solid var(--bg-card-hover);
-  border-radius: 0.75rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-card, 14px);
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  box-shadow: var(--shadow-card);
   position: relative;
   overflow: hidden;
 }
@@ -173,12 +173,13 @@
   font-size: 1.55rem;
   font-weight: 700;
   color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
   font-feature-settings: 'tnum';
 }
 
 .unbilled-kpi-subtext {
   font-size: 0.725rem;
-  color: #64748b;
+  color: var(--text-muted, #64748b);
 }
 
 /* Navigation Tabs */
@@ -228,13 +229,13 @@
 /* Tab Content Canvas */
 .unbilled-tab-canvas {
   background-color: var(--bg-card);
-  border: 1px solid var(--bg-card-hover);
-  border-radius: 0.75rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-card, 14px);
   padding: 1.25rem;
   display: flex;
   flex-direction: column;
   gap: 1.25rem;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  box-shadow: var(--shadow-card);
 }
 
 /* Filter Bar */
@@ -244,9 +245,9 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  background-color: var(--bg-main);
+  background-color: var(--bg-card-subtle, var(--bg-main));
   padding: 0.85rem 1rem;
-  border: 1px solid var(--bg-card-hover);
+  border: 1px solid var(--border-color);
   border-radius: 0.5rem;
 }
 
@@ -254,8 +255,8 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  background-color: var(--bg-card-hover);
-  border: 1px solid #334155;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
   border-radius: 0.45rem;
   padding: 0.4rem 0.75rem;
   min-width: 280px;
@@ -278,9 +279,9 @@
 }
 
 .unbilled-filter-select {
-  background-color: var(--bg-card-hover);
+  background-color: var(--bg-card);
   color: var(--text-primary);
-  border: 1px solid #334155;
+  border: 1px solid var(--border-color);
   border-radius: 0.45rem;
   padding: 0.45rem 0.75rem;
   font-size: 0.8rem;
@@ -301,29 +302,34 @@
   width: 100%;
   border-collapse: collapse;
   font-size: 0.825rem;
+  font-variant-numeric: tabular-nums;
   text-align: left;
 }
 
 .unbilled-clinical-table th {
-  background-color: var(--bg-main);
-  color: var(--text-secondary);
-  font-weight: 600;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background-color: var(--bg-table-head, var(--bg-subtab));
+  color: var(--text-primary);
+  font-weight: 700;
   text-transform: uppercase;
   font-size: 0.725rem;
   letter-spacing: 0.03em;
   padding: 0.75rem 1rem;
-  border-bottom: 1px solid #334155;
+  border-bottom: 1px solid var(--border-color);
+  white-space: nowrap;
 }
 
 .unbilled-clinical-table td {
   padding: 0.85rem 1rem;
-  border-bottom: 1px solid var(--bg-card-hover);
+  border-bottom: 1px solid var(--border-card);
   color: var(--text-secondary);
   vertical-align: middle;
 }
 
 .unbilled-clinical-table tr:hover td {
-  background-color: var(--bg-subtab);
+  background-color: var(--bg-card-hover, var(--bg-hover));
 }
 
 /* Status & Risk Badges */
@@ -335,6 +341,7 @@
   border-radius: 9999px;
   font-size: 0.7rem;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
   border: 1px solid transparent;
 }
 
@@ -346,6 +353,7 @@
   border-radius: 0.35rem;
   font-size: 0.725rem;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
   font-feature-settings: 'tnum';
 }
 
@@ -373,8 +381,8 @@
   font-size: 0.75rem;
   font-weight: 600;
   border-radius: 0.35rem;
-  border: 1px solid #334155;
-  background-color: var(--bg-card-hover);
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-card);
   color: var(--text-secondary);
   cursor: pointer;
   transition: all 0.15s ease-in-out;
@@ -394,8 +402,8 @@
 }
 
 .aging-bucket-card {
-  background-color: var(--bg-main);
-  border: 1px solid var(--bg-card-hover);
+  background-color: var(--bg-card-subtle, var(--bg-main));
+  border: 1px solid var(--border-color);
   border-radius: 0.65rem;
   padding: 1.15rem;
   display: flex;
@@ -421,6 +429,7 @@
   font-size: 1.4rem;
   font-weight: 700;
   color: #0284c7;
+  font-variant-numeric: tabular-nums;
   font-feature-settings: 'tnum';
 }
 
@@ -432,8 +441,8 @@
 }
 
 .hold-reason-card {
-  background-color: var(--bg-main);
-  border: 1px solid var(--bg-card-hover);
+  background-color: var(--bg-card-subtle, var(--bg-main));
+  border: 1px solid var(--border-color);
   border-radius: 0.6rem;
   padding: 1rem;
   display: flex;
@@ -461,11 +470,11 @@
 
 .unbilled-modal-card {
   background-color: var(--bg-card);
-  border: 1px solid #334155;
-  border-radius: 0.75rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-card, 14px);
   width: 100%;
   max-width: 600px;
-  box-shadow: var(--shadow-lg);
+  box-shadow: var(--shadow-modal);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -523,8 +532,8 @@
 }
 
 .unbilled-form-input, .unbilled-form-textarea, .unbilled-form-select {
-  background-color: var(--bg-main);
-  border: 1px solid #334155;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
   border-radius: 0.45rem;
   color: var(--text-primary);
   padding: 0.5rem 0.75rem;
@@ -534,6 +543,19 @@
 
 .unbilled-form-input:focus, .unbilled-form-textarea:focus, .unbilled-form-select:focus {
   border-color: #0ea5e9;
+}
+
+.btn-secondary-unbilled:focus-visible,
+.btn-primary-unbilled:focus-visible,
+.unbilled-tab-btn:focus-visible,
+.unbilled-filter-select:focus-visible,
+.btn-unbilled-action:focus-visible,
+.unbilled-modal-close-btn:focus-visible,
+.unbilled-form-input:focus-visible,
+.unbilled-form-textarea:focus-visible,
+.unbilled-form-select:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 .unbilled-modal-footer {

@@ -68,11 +68,11 @@
   justify-content: space-between;
   align-items: flex-start;
   gap: 1.5rem;
-  background-color: var(--bg-card, #ffffff);
-  border: 1px solid var(--border-color, #e2e8f0);
-  border-radius: 12px;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-card, 14px);
   padding: 1.5rem;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  box-shadow: var(--shadow-card);
 }
 
 .board-header-left {
@@ -199,14 +199,14 @@
 }
 
 .board-kpi-card {
-  background-color: var(--bg-card, #ffffff);
-  border: 1px solid var(--border-color, #e2e8f0);
-  border-radius: 10px;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-card, 14px);
   padding: 1.15rem;
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  box-shadow: var(--shadow-card);
 }
 
 .board-kpi-header {
@@ -230,7 +230,8 @@
 .board-kpi-value {
   font-size: 1.35rem;
   font-weight: 700;
-  color: var(--text-primary, #0f172a);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
 }
 
 .board-kpi-subtext {
@@ -870,6 +871,13 @@
 [data-theme="dark"] .board-meta-row,
 .dark .board-meta-row {
   border-bottom-color: #1e293b;
+}
+
+.board-container button:focus-visible,
+.board-container select:focus-visible,
+.board-container input:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 /* ==============================================================================

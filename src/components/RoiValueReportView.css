@@ -68,11 +68,11 @@
   justify-content: space-between;
   align-items: flex-start;
   gap: 1.5rem;
-  background-color: var(--bg-card, #ffffff);
-  border: 1px solid var(--border-color, #e2e8f0);
-  border-radius: 12px;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-card, 14px);
   padding: 1.5rem;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  box-shadow: var(--shadow-card);
 }
 
 .roi-header-left {
@@ -199,14 +199,14 @@
 }
 
 .roi-kpi-card {
-  background-color: var(--bg-card, #ffffff);
-  border: 1px solid var(--border-color, #e2e8f0);
-  border-radius: 10px;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-card, 14px);
   padding: 1.15rem;
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  box-shadow: var(--shadow-card);
 }
 
 .roi-kpi-card.highlight {
@@ -235,7 +235,8 @@
 .roi-kpi-value {
   font-size: 1.45rem;
   font-weight: 700;
-  color: var(--text-primary, #0f172a);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
 }
 
 .roi-kpi-value.text-emerald { color: #059669; }
@@ -542,17 +543,23 @@
   width: 100%;
   border-collapse: collapse;
   font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .roi-table th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
   text-align: left;
   padding: 0.65rem 0.85rem;
   font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: 0.04em;
-  color: var(--text-muted, #64748b);
-  border-bottom: 2px solid var(--border-color, #e2e8f0);
+  color: var(--text-primary);
+  background-color: var(--bg-table-head, var(--bg-subtab));
+  border-bottom: 1px solid var(--border-color);
   text-transform: uppercase;
+  white-space: nowrap;
 }
 
 .roi-table td {
@@ -938,6 +945,13 @@
 [data-theme="dark"] .roi-meta-row,
 .dark .roi-meta-row {
   border-bottom-color: #1e293b;
+}
+
+.roi-container button:focus-visible,
+.roi-container select:focus-visible,
+.roi-container input:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 /* ==============================================================================

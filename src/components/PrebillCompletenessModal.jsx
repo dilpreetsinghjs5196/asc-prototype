@@ -200,14 +200,14 @@ export default function PrebillCompletenessModal({ isOpen, onClose, surgery, onS
                   letterSpacing: '0.5px',
                   backgroundColor: isStatusCleared ? 'rgba(16, 185, 129, 0.15)' :
                                    isStatusBlocked ? 'rgba(239, 68, 68, 0.15)' :
-                                   isStatusOverridden ? 'rgba(168, 85, 247, 0.15)' : 'rgba(245, 158, 11, 0.15)',
+                                   isStatusOverridden ? 'rgba(2, 132, 199, 0.15)' : 'rgba(245, 158, 11, 0.15)',
                   color: isStatusCleared ? '#34d399' :
                          isStatusBlocked ? '#f87171' :
-                         isStatusOverridden ? '#c084fc' : '#fbbf24',
+                         isStatusOverridden ? '#38bdf8' : '#fbbf24',
                   border: `1px solid ${
                     isStatusCleared ? 'rgba(16, 185, 129, 0.4)' :
                     isStatusBlocked ? 'rgba(239, 68, 68, 0.4)' :
-                    isStatusOverridden ? 'rgba(168, 85, 247, 0.4)' : 'rgba(245, 158, 11, 0.4)'
+                    isStatusOverridden ? 'rgba(2, 132, 199, 0.4)' : 'rgba(245, 158, 11, 0.4)'
                   }`
                 }}>
                   {status}
@@ -428,10 +428,10 @@ export default function PrebillCompletenessModal({ isOpen, onClose, surgery, onS
                         style={{
                           padding: '14px 18px',
                           borderRadius: '10px',
-                          backgroundColor: f.is_overridden ? 'rgba(168, 85, 247, 0.06)' :
+                          backgroundColor: f.is_overridden ? 'rgba(2, 132, 199, 0.06)' :
                                            isBlocker ? 'rgba(239, 68, 68, 0.06)' : 'rgba(245, 158, 11, 0.06)',
                           border: `1px solid ${
-                            f.is_overridden ? 'rgba(168, 85, 247, 0.3)' :
+                            f.is_overridden ? 'rgba(2, 132, 199, 0.3)' :
                             isBlocker ? 'rgba(239, 68, 68, 0.3)' : 'rgba(245, 158, 11, 0.3)'
                           }`,
                           display: 'flex',
@@ -443,7 +443,7 @@ export default function PrebillCompletenessModal({ isOpen, onClose, surgery, onS
                         <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
                           <div style={{ marginTop: '2px' }}>
                             {f.is_overridden ? (
-                              <Check size={18} style={{ color: '#c084fc' }} />
+                              <Check size={18} style={{ color: '#0284c7' }} />
                             ) : isBlocker ? (
                               <AlertOctagon size={18} style={{ color: '#f87171' }} />
                             ) : (
@@ -480,8 +480,8 @@ export default function PrebillCompletenessModal({ isOpen, onClose, surgery, onS
                                   fontWeight: '800',
                                   padding: '2px 6px',
                                   borderRadius: '4px',
-                                  backgroundColor: 'rgba(168, 85, 247, 0.2)',
-                                  color: 'var(--color-purple, #8b5cf6)'
+                                  backgroundColor: 'rgba(2, 132, 199, 0.2)',
+                                  color: '#0284c7'
                                 }}>
                                   OVERRIDDEN
                                 </span>
@@ -502,9 +502,9 @@ export default function PrebillCompletenessModal({ isOpen, onClose, surgery, onS
                                 fontStyle: 'italic',
                                 padding: '6px 10px',
                                 borderRadius: '6px',
-                                backgroundColor: 'rgba(168, 85, 247, 0.12)',
-                                border: '1px solid rgba(168, 85, 247, 0.3)',
-                                color: 'var(--color-purple, #8b5cf6)'
+                                backgroundColor: 'rgba(2, 132, 199, 0.12)',
+                                border: '1px solid rgba(2, 132, 199, 0.3)',
+                                color: '#0284c7'
                               }}>
                                 Override Justification: "{f.override_reason}"
                               </div>
@@ -521,9 +521,9 @@ export default function PrebillCompletenessModal({ isOpen, onClose, surgery, onS
                               gap: '5px',
                               padding: '6px 12px',
                               borderRadius: '6px',
-                              backgroundColor: 'rgba(168, 85, 247, 0.15)',
-                              border: '1px solid rgba(168, 85, 247, 0.35)',
-                              color: 'var(--color-purple, #8b5cf6)',
+                              backgroundColor: 'rgba(2, 132, 199, 0.15)',
+                              border: '1px solid rgba(2, 132, 199, 0.35)',
+                              color: '#0284c7',
                               fontSize: '0.75rem',
                               fontWeight: '700',
                               cursor: 'pointer',
@@ -668,7 +668,7 @@ export default function PrebillCompletenessModal({ isOpen, onClose, surgery, onS
               width: '520px',
               maxWidth: '92vw',
               backgroundColor: 'var(--bg-card, #ffffff)',
-              border: '1px solid rgba(168, 85, 247, 0.4)',
+              border: '1px solid rgba(2, 132, 199, 0.4)',
               borderRadius: '14px',
               boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.4)',
               padding: '24px',
@@ -677,7 +677,7 @@ export default function PrebillCompletenessModal({ isOpen, onClose, surgery, onS
             onClick={(e) => e.stopPropagation()}
           >
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '1.1rem', fontWeight: '700', color: 'var(--color-purple, #8b5cf6)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '1.1rem', fontWeight: '700', color: '#0284c7' }}>
                 <Key size={18} />
                 Override Completeness Blocker
               </div>
@@ -691,11 +691,11 @@ export default function PrebillCompletenessModal({ isOpen, onClose, surgery, onS
 
             <div style={{
               padding: '10px 14px',
-              backgroundColor: 'rgba(168, 85, 247, 0.1)',
-              border: '1px solid rgba(168, 85, 247, 0.25)',
+              backgroundColor: 'rgba(2, 132, 199, 0.1)',
+              border: '1px solid rgba(2, 132, 199, 0.25)',
               borderRadius: '8px',
               fontSize: '0.8rem',
-              color: 'var(--color-purple, #8b5cf6)',
+              color: '#0284c7',
               marginBottom: '16px'
             }}>
               <strong>{selectedFinding?.rule_code || selectedFinding?.rule_id}:</strong> {selectedFinding?.description || selectedFinding?.finding_message}
@@ -746,7 +746,7 @@ export default function PrebillCompletenessModal({ isOpen, onClose, surgery, onS
                   style={{
                     padding: '8px 18px',
                     borderRadius: '6px',
-                    backgroundColor: '#8b5cf6',
+                    backgroundColor: '#0284c7',
                     border: 'none',
                     color: '#ffffff',
                     fontSize: '0.8rem',

@@ -443,8 +443,8 @@ const Settings = ({ onUpdate, activeFacility, currentRole, session, onFacilityUp
                     </div>
 
                     <div style={{ background: 'var(--bg-card)', padding: '1.5rem', borderRadius: '16px', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)', border: '1px solid var(--border-color)', position: 'relative', overflow: 'hidden' }}>
-                        <div style={{ position: 'absolute', top: 0, left: 0, width: '4px', height: '100%', background: '#6366f1' }}></div>
-                        <div style={{ fontSize: '0.75rem', color: '#6366f1', fontWeight: '700', marginBottom: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Box 25 - Federal Tax ID</div>
+                        <div style={{ position: 'absolute', top: 0, left: 0, width: '4px', height: '100%', background: '#0d9488' }}></div>
+                        <div style={{ fontSize: '0.75rem', color: '#0d9488', fontWeight: '700', marginBottom: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Box 25 - Federal Tax ID</div>
                         <div style={{ fontSize: '1.5rem', fontWeight: '700', color: 'var(--text-primary)', fontFamily: 'monospace' }}>{settings.tax_id || 'Not Set'}</div>
                     </div>
 
@@ -481,10 +481,10 @@ const Settings = ({ onUpdate, activeFacility, currentRole, session, onFacilityUp
                     }}>
                         <span style={{ fontSize: '1.5rem' }}>💡</span>
                         <div>
-                            <strong style={{ color: '#38bdf8', fontSize: '0.9rem', display: 'block', marginBottom: '0.25rem' }}>
+                            <strong style={{ color: 'var(--info-color)', fontSize: '0.9rem', display: 'block', marginBottom: '0.25rem' }}>
                                 Auto-Synced Data
                             </strong>
-                            <p style={{ margin: 0, fontSize: '0.8rem', color: '#7dd3fc', lineHeight: '1.5' }}>
+                            <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-secondary)', lineHeight: '1.5' }}>
                                 These settings populate your HCFA-1500 forms. Verify accuracy before generating claims.
                             </p>
                         </div>

@@ -1,5 +1,6 @@
 .cpt-upload-container {
   width: 100%;
+  color: var(--text-primary);
 }
 
 .upload-section {
@@ -7,17 +8,23 @@
   justify-content: center;
   align-items: center;
   padding: 2rem;
-  border: 2px dashed #4b5563;
-  border-radius: 8px;
-  background-color: #1f2937;
-  transition: all 0.2s;
+  border: 2px dashed var(--border-color);
+  border-radius: var(--radius-card, 12px);
+  background-color: var(--bg-card);
+  box-shadow: var(--shadow-card);
+  transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
   cursor: pointer;
   margin-bottom: 1.5rem;
 }
 
 .upload-section:hover {
-  border-color: #3b82f6;
-  background-color: rgba(59, 130, 246, 0.05);
+  border-color: var(--color-blue);
+  background-color: rgba(37, 99, 235, 0.06);
+}
+
+.upload-section:focus-within {
+  border-color: var(--color-blue);
+  box-shadow: var(--focus-ring);
 }
 
 .hidden-input {
@@ -36,18 +43,18 @@
 }
 
 .upload-icon {
-  color: #9ca3af;
+  color: var(--text-muted);
   margin-bottom: 1rem;
 }
 
 .upload-dropzone h4 {
-  color: #f3f4f6;
+  color: var(--text-primary);
   margin: 0 0 0.5rem 0;
   font-size: 1.1rem;
 }
 
 .upload-dropzone p {
-  color: #9ca3af;
+  color: var(--text-secondary);
   margin: 0;
   font-size: 0.875rem;
 }
@@ -57,27 +64,28 @@
   align-items: center;
   gap: 0.5rem;
   padding: 1rem;
-  border-radius: 6px;
+  border-radius: var(--radius-control, 8px);
   margin-bottom: 1.5rem;
   font-weight: 500;
+  font-size: 0.875rem;
 }
 
 .status-message.loading {
-  background-color: rgba(59, 130, 246, 0.1);
-  color: #3b82f6;
-  border: 1px solid rgba(59, 130, 246, 0.2);
+  background-color: var(--status-info-bg, rgba(37, 99, 235, 0.1));
+  color: var(--color-blue);
+  border: 1px solid var(--status-info-border, rgba(37, 99, 235, 0.28));
 }
 
 .status-message.error {
-  background-color: rgba(239, 68, 68, 0.1);
-  color: #ef4444;
-  border: 1px solid rgba(239, 68, 68, 0.2);
+  background-color: var(--status-danger-bg, rgba(239, 68, 68, 0.1));
+  color: var(--color-red);
+  border: 1px solid var(--status-danger-border, rgba(239, 68, 68, 0.28));
 }
 
 .status-message.success {
-  background-color: rgba(16, 185, 129, 0.1);
-  color: #10b981;
-  border: 1px solid rgba(16, 185, 129, 0.2);
+  background-color: var(--status-success-bg, rgba(16, 185, 129, 0.1));
+  color: var(--color-green);
+  border: 1px solid var(--status-success-border, rgba(16, 185, 129, 0.28));
 }
 
 .spin {
@@ -90,9 +98,10 @@
 }
 
 .preview-section {
-  background-color: #1f2937;
-  border-radius: 8px;
-  border: 1px solid #374151;
+  background-color: var(--bg-card);
+  border-radius: var(--radius-card, 12px);
+  border: 1px solid var(--border-card, var(--border-color));
+  box-shadow: var(--shadow-card);
   overflow: hidden;
 }
 
@@ -101,35 +110,44 @@
   justify-content: space-between;
   align-items: center;
   padding: 1rem 1.5rem;
-  border-bottom: 1px solid #374151;
-  background-color: rgba(17, 24, 39, 0.5);
+  border-bottom: 1px solid var(--border-light);
+  background-color: var(--bg-card-subtle, var(--bg-subtab));
 }
 
 .preview-header h4 {
   margin: 0;
-  color: #e5e7eb;
+  color: var(--text-primary);
+  font-size: 0.95rem;
+  font-weight: 700;
 }
 
 .preview-table {
   width: 100%;
   border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
 }
 
 .preview-table th {
   text-align: left;
   padding: 0.75rem 1.5rem;
-  background-color: #111827;
-  color: #9ca3af;
-  font-weight: 500;
-  font-size: 0.875rem;
-  border-bottom: 1px solid #374151;
+  background-color: var(--bg-table-head, var(--bg-subtab));
+  color: var(--text-secondary);
+  font-weight: 600;
+  font-size: 0.8125rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  border-bottom: 1px solid var(--border-color);
+  position: sticky;
+  top: 0;
+  z-index: 2;
 }
 
 .preview-table td {
   padding: 0.75rem 1.5rem;
-  border-bottom: 1px solid #374151;
-  color: #d1d5db;
+  border-bottom: 1px solid var(--border-light);
+  color: var(--text-primary);
   font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .preview-table tbody tr:last-child td {
@@ -137,14 +155,14 @@
 }
 
 .preview-table tbody tr:hover {
-  background-color: rgba(55, 65, 81, 0.5);
+  background-color: var(--bg-hover);
 }
 
 .table-footer {
   padding: 0.75rem 1.5rem;
-  background-color: #111827;
-  color: #9ca3af;
+  background-color: var(--bg-card-subtle, var(--bg-subtab));
+  color: var(--text-secondary);
   font-size: 0.875rem;
   text-align: center;
-  border-top: 1px solid #374151;
+  border-top: 1px solid var(--border-light);
 }

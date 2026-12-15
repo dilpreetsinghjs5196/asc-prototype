@@ -2593,14 +2593,14 @@ const SurgeryScheduler = ({
                                                     fontSize: '0.74rem',
                                                     fontWeight: '600',
                                                     borderRadius: '6px',
-                                                    background: 'linear-gradient(135deg, rgba(59, 130, 246, 0.2), rgba(139, 92, 246, 0.2))',
-                                                    border: '1px solid rgba(139, 92, 246, 0.4)',
-                                                    color: '#93c5fd',
+                                                    background: 'linear-gradient(135deg, rgba(13, 148, 136, 0.18), rgba(2, 132, 199, 0.18))',
+                                                    border: '1px solid rgba(13, 148, 136, 0.38)',
+                                                    color: '#38bdf8',
                                                     cursor: 'pointer'
                                                 }}
                                                 title="Launch AI CPT Coding Assistant to extract recommended codes from notes"
                                             >
-                                                <Wand2 size={13} style={{ color: '#a78bfa' }} />
+                                                <Wand2 size={13} style={{ color: '#14b8a6' }} />
                                                 <span>AI Coding Assistant</span>
                                             </button>
                                         </div>
@@ -2792,14 +2792,14 @@ const SurgeryScheduler = ({
                                                 fontSize: '0.72rem',
                                                 fontWeight: '600',
                                                 borderRadius: '6px',
-                                                background: 'linear-gradient(135deg, rgba(59, 130, 246, 0.2), rgba(139, 92, 246, 0.2))',
-                                                border: '1px solid rgba(139, 92, 246, 0.4)',
-                                                color: '#93c5fd',
+                                                background: 'linear-gradient(135deg, rgba(13, 148, 136, 0.18), rgba(2, 132, 199, 0.18))',
+                                                border: '1px solid rgba(13, 148, 136, 0.38)',
+                                                color: '#38bdf8',
                                                 cursor: 'pointer'
                                             }}
                                             title="Analyze clinical notes with AI Coding Assistant"
                                         >
-                                            <Wand2 size={12} style={{ color: '#a78bfa' }} />
+                                            <Wand2 size={12} style={{ color: '#14b8a6' }} />
                                             <span>AI Assist</span>
                                         </button>
                                         {uniqueSelectedCodes.length > 0 && (
@@ -3025,8 +3025,8 @@ const SurgeryScheduler = ({
                                                                     style={{
                                                                         fontSize: '0.65rem',
                                                                         fontWeight: '700',
-                                                                        color: '#c084fc',
-                                                                        background: 'rgba(168, 85, 247, 0.15)',
+                                                                        color: '#0284c7',
+                                                                        background: 'rgba(2, 132, 199, 0.15)',
                                                                         padding: '1px 5px',
                                                                         borderRadius: '4px'
                                                                     }}
@@ -3740,8 +3740,8 @@ const SurgeryScheduler = ({
                                     marginTop: '24px',
                                     padding: '20px',
                                     borderRadius: '12px',
-                                    background: formData.isProbono ? '#fdf2f8' : (useCosmeticSummary ? '#eff6ff' : 'rgba(16, 185, 129, 0.05)'),
-                                    border: `2px solid ${formData.isProbono ? '#db2777' : (useCosmeticSummary ? '#3b82f6' : 'var(--success-color)')}`,
+                                    background: formData.isProbono ? 'rgba(13, 148, 136, 0.08)' : (useCosmeticSummary ? 'rgba(37, 99, 235, 0.08)' : 'rgba(16, 185, 129, 0.05)'),
+                                    border: `2px solid ${formData.isProbono ? '#0d9488' : (useCosmeticSummary ? '#3b82f6' : 'var(--success-color)')}`,
                                     position: 'relative'
                                 }}>
                                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '20px' }}>
@@ -3749,7 +3749,7 @@ const SurgeryScheduler = ({
                                             {!useCosmeticSummary && !formData.isProbono && (
                                                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--success-color)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 3v18h18" /><path d="M18 17V9" /><path d="M13 17V5" /><path d="M8 17v-3" /></svg>
                                             )}
-                                            <h3 style={{ margin: 0, fontSize: '1.1rem', color: formData.isProbono ? '#9d174d' : (useCosmeticSummary ? '#1e40af' : 'var(--text-color)'), fontWeight: '700' }}>
+                                            <h3 style={{ margin: 0, fontSize: '1.1rem', color: formData.isProbono ? '#0d9488' : (useCosmeticSummary ? '#2563eb' : 'var(--text-color)'), fontWeight: '700' }}>
                                                 {formData.isProbono ? '💗 Pro-Bono Case Summary' : (useCosmeticSummary ? '💰 Cosmetic Fee Breakdown' : 'Financial Projection')}
                                             </h3>
                                         </div>
@@ -4304,7 +4304,7 @@ const SurgeryScheduler = ({
                                                                     <td style={{ fontFamily: 'monospace', textAlign: 'right', fontWeight: '500', color: 'var(--text-secondary)' }}>{formatCurrency(trayCost)}</td>
                                                                     <td style={{ fontWeight: '700', color: '#059669', fontFamily: 'monospace', textAlign: 'right' }}>
                                                                         {s.is_probono ? (
-                                                                            <span style={{ backgroundColor: '#db2777', color: '#fff', padding: '2px 8px', borderRadius: '12px', fontSize: '0.7rem', fontWeight: 'bold' }}>Pro-Bono</span>
+                                                                            <span style={{ backgroundColor: '#0d9488', color: '#fff', padding: '2px 8px', borderRadius: '12px', fontSize: '0.7rem', fontWeight: 'bold' }}>Pro-Bono</span>
                                                                         ) : formatCurrency(fullTotal)}
                                                                     </td>
                                                                     <td style={{ textAlign: 'center' }}>

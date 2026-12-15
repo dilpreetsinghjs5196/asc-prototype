@@ -1,7 +1,7 @@
 /* ==============================================================================
    PayerMasterDirectory.css
    Phase 65: Enterprise Payer Master, Health Plans, and Clearinghouse Routing
-   Maestro Color Palette: Slate (#0f172a), Blue (#2563eb), Emerald (#059669), Amber (#d97706), Rose (#dc2626)
+   Maestro Color Palette: Slate, Blue, Emerald, Amber, Rose
    ============================================================================== */
 
 .payer-master-container {
@@ -9,9 +9,9 @@
   flex-direction: column;
   gap: 1.5rem;
   padding: 1.5rem;
-  background-color: var(--bg-surface, #ffffff);
-  color: var(--text-primary, #0f172a);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  background-color: var(--bg-main);
+  color: var(--text-primary);
+  font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif);
 }
 
 /* Header */
@@ -21,14 +21,14 @@
   align-items: flex-start;
   flex-wrap: wrap;
   gap: 1rem;
-  border-bottom: 1px solid var(--border-color, #e2e8f0);
+  border-bottom: 1px solid var(--border-light);
   padding-bottom: 1.25rem;
 }
 
 .payer-title-group h2 {
   font-size: 1.5rem;
   font-weight: 700;
-  color: #0f172a;
+  color: var(--text-primary);
   margin: 0 0 0.25rem 0;
   display: flex;
   align-items: center;
@@ -37,7 +37,7 @@
 
 .payer-subtitle {
   font-size: 0.875rem;
-  color: #64748b;
+  color: var(--text-secondary);
   margin: 0;
 }
 
@@ -45,13 +45,13 @@
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  background-color: #f1f5f9;
-  border: 1px solid #cbd5e1;
+  background-color: var(--bg-subtab);
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   padding: 0.5rem 0.875rem;
   font-size: 0.85rem;
   font-weight: 600;
-  color: #334155;
+  color: var(--text-primary);
 }
 
 /* KPI Summary Cards */
@@ -62,19 +62,20 @@
 }
 
 .payer-kpi-card {
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-card, var(--border-color));
+  border-radius: var(--radius-card, 10px);
   padding: 1rem;
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
+  box-shadow: var(--shadow-card);
   transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 
 .payer-kpi-card:hover {
   transform: translateY(-1px);
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+  box-shadow: var(--shadow-md);
 }
 
 .payer-kpi-card .kpi-label {
@@ -82,25 +83,26 @@
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: #64748b;
+  color: var(--text-muted);
 }
 
 .payer-kpi-card .kpi-value {
   font-size: 1.625rem;
   font-weight: 700;
-  color: #0f172a;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
 }
 
 .payer-kpi-card .kpi-sub {
   font-size: 0.75rem;
-  color: #64748b;
+  color: var(--text-muted);
 }
 
 /* Navigation Tabs */
 .payer-nav-tabs {
   display: flex;
   gap: 0.5rem;
-  border-bottom: 2px solid #e2e8f0;
+  border-bottom: 2px solid var(--border-light);
   overflow-x: auto;
 }
 
@@ -111,24 +113,29 @@
   padding: 0.75rem 1.125rem;
   font-size: 0.875rem;
   font-weight: 600;
-  color: #64748b;
+  color: var(--text-secondary);
   background: transparent;
   border: none;
   border-bottom: 2px solid transparent;
   margin-bottom: -2px;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
   white-space: nowrap;
 }
 
 .payer-tab-btn:hover {
-  color: #1e293b;
-  background-color: #f8fafc;
+  color: var(--text-primary);
+  background-color: var(--bg-hover);
+}
+
+.payer-tab-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 .payer-tab-btn.active {
-  color: #2563eb;
-  border-bottom-color: #2563eb;
+  color: var(--color-blue);
+  border-bottom-color: var(--color-blue);
   background: transparent;
 }
 
@@ -137,13 +144,14 @@
   padding: 0.125rem 0.375rem;
   border-radius: 9999px;
   font-size: 0.7rem;
-  background: #e2e8f0;
-  color: #475569;
+  background: var(--bg-subtab);
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
 }
 
 .payer-tab-btn.active .payer-tab-count {
-  background: #dbeafe;
-  color: #1d4ed8;
+  background: var(--status-info-bg, rgba(37, 99, 235, 0.14));
+  color: var(--color-blue);
 }
 
 /* Filter Toolbar */
@@ -153,10 +161,11 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  background-color: #f8fafc;
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-card, var(--border-color));
+  border-radius: var(--radius-control, 8px);
   padding: 0.875rem 1rem;
+  box-shadow: var(--shadow-sm);
 }
 
 .payer-toolbar-left {
@@ -178,16 +187,17 @@
   width: 100%;
   padding: 0.5rem 0.75rem 0.5rem 2.25rem;
   font-size: 0.875rem;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
-  background-color: #ffffff;
-  color: #0f172a;
+  background-color: var(--bg-main);
+  color: var(--text-primary);
 }
 
-.payer-search-input:focus {
+.payer-search-input:focus,
+.payer-search-input:focus-visible {
   outline: none;
-  border-color: #2563eb;
-  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+  border-color: var(--color-blue);
+  box-shadow: var(--focus-ring);
 }
 
 .payer-search-icon {
@@ -195,23 +205,25 @@
   left: 0.75rem;
   top: 50%;
   transform: translateY(-50%);
-  color: #94a3b8;
+  color: var(--text-muted);
   pointer-events: none;
 }
 
 .payer-select-control {
   padding: 0.5rem 0.75rem;
   font-size: 0.875rem;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
-  background-color: #ffffff;
-  color: #0f172a;
+  background-color: var(--bg-main);
+  color: var(--text-primary);
   cursor: pointer;
 }
 
-.payer-select-control:focus {
+.payer-select-control:focus,
+.payer-select-control:focus-visible {
   outline: none;
-  border-color: #2563eb;
+  border-color: var(--color-blue);
+  box-shadow: var(--focus-ring);
 }
 
 .payer-chip-group {
@@ -225,21 +237,27 @@
   border-radius: 9999px;
   font-size: 0.75rem;
   font-weight: 600;
-  background-color: #f1f5f9;
-  border: 1px solid #cbd5e1;
-  color: #475569;
+  background-color: var(--bg-subtab);
+  border: 1px solid var(--border-color);
+  color: var(--text-secondary);
   cursor: pointer;
   transition: all 0.15s ease;
 }
 
 .payer-chip:hover {
-  background-color: #e2e8f0;
+  background-color: var(--bg-card-hover);
+  color: var(--text-primary);
+}
+
+.payer-chip:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 .payer-chip.active {
-  background-color: #0f172a;
+  background-color: var(--color-blue);
   color: #ffffff;
-  border-color: #0f172a;
+  border-color: var(--color-blue);
 }
 
 /* Primary Action Buttons */
@@ -251,7 +269,7 @@
   font-size: 0.875rem;
   font-weight: 600;
   color: #ffffff;
-  background-color: #2563eb;
+  background-color: var(--color-blue, #2563eb);
   border: 1px solid #1d4ed8;
   border-radius: 6px;
   cursor: pointer;
@@ -262,6 +280,11 @@
   background-color: #1d4ed8;
 }
 
+.btn-primary:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
 .btn-secondary {
   display: inline-flex;
   align-items: center;
@@ -269,17 +292,22 @@
   padding: 0.5rem 0.875rem;
   font-size: 0.875rem;
   font-weight: 600;
-  color: #334155;
-  background-color: #ffffff;
-  border: 1px solid #cbd5e1;
+  color: var(--text-primary);
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   cursor: pointer;
   transition: all 0.15s ease;
 }
 
 .btn-secondary:hover {
-  background-color: #f8fafc;
-  border-color: #94a3b8;
+  background-color: var(--bg-card-hover);
+  border-color: var(--text-muted);
+}
+
+.btn-secondary:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 .btn-sm {
@@ -290,10 +318,10 @@
 /* Tables */
 .payer-table-wrapper {
   overflow-x: auto;
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
-  background: #ffffff;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+  border: 1px solid var(--border-card, var(--border-color));
+  border-radius: var(--radius-card, 10px);
+  background: var(--bg-card);
+  box-shadow: var(--shadow-card);
 }
 
 .payer-table {
@@ -301,25 +329,30 @@
   border-collapse: collapse;
   text-align: left;
   font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .payer-table th {
-  background-color: #f8fafc;
-  color: #475569;
+  background-color: var(--bg-table-head, var(--bg-subtab));
+  color: var(--text-secondary);
   font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   padding: 0.75rem 1rem;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--border-color);
   white-space: nowrap;
+  position: sticky;
+  top: 0;
+  z-index: 2;
 }
 
 .payer-table td {
   padding: 0.875rem 1rem;
-  border-bottom: 1px solid #f1f5f9;
-  color: #1e293b;
+  border-bottom: 1px solid var(--border-light);
+  color: var(--text-primary);
   vertical-align: middle;
+  font-variant-numeric: tabular-nums;
 }
 
 .payer-table tr:last-child td {
@@ -327,7 +360,7 @@
 }
 
 .payer-table tbody tr:hover {
-  background-color: #f8fafc;
+  background-color: var(--bg-hover);
 }
 
 /* Badges & Indicators */
@@ -339,68 +372,78 @@
   border-radius: 4px;
   font-size: 0.75rem;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .badge-medicare {
-  background-color: #eff6ff;
+  background-color: var(--status-info-bg, rgba(37, 99, 235, 0.1));
   color: #1d4ed8;
-  border: 1px solid #bfdbfe;
+  border: 1px solid var(--status-info-border, rgba(37, 99, 235, 0.28));
 }
 
 .badge-commercial {
-  background-color: #ecfdf5;
+  background-color: var(--status-success-bg, rgba(16, 185, 129, 0.12));
   color: #047857;
-  border: 1px solid #a7f3d0;
+  border: 1px solid var(--status-success-border, rgba(16, 185, 129, 0.28));
 }
 
 .badge-workerscomp {
-  background-color: #fffbeb;
+  background-color: var(--status-warning-bg, rgba(245, 158, 11, 0.12));
   color: #b45309;
-  border: 1px solid #fde68a;
+  border: 1px solid var(--status-warning-border, rgba(245, 158, 11, 0.28));
 }
 
 .badge-selfpay {
-  background-color: #f1f5f9;
-  color: #475569;
-  border: 1px solid #cbd5e1;
+  background-color: var(--bg-subtab);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-color);
 }
 
 .badge-active {
-  background-color: #ecfdf5;
+  background-color: var(--status-success-bg, rgba(16, 185, 129, 0.12));
   color: #059669;
 }
 
 .badge-inactive {
-  background-color: #fef2f2;
+  background-color: var(--status-danger-bg, rgba(239, 68, 68, 0.12));
   color: #dc2626;
 }
 
 .badge-exact {
-  background-color: #ecfdf5;
+  background-color: var(--status-success-bg, rgba(16, 185, 129, 0.12));
   color: #065f46;
-  border: 1px solid #6ee7b7;
+  border: 1px solid var(--status-success-border, rgba(16, 185, 129, 0.35));
 }
 
 .badge-potential {
-  background-color: #fffbeb;
+  background-color: var(--status-warning-bg, rgba(245, 158, 11, 0.12));
   color: #92400e;
-  border: 1px solid #fcd34d;
+  border: 1px solid var(--status-warning-border, rgba(245, 158, 11, 0.35));
 }
 
 .badge-new {
-  background-color: #eff6ff;
+  background-color: var(--status-info-bg, rgba(37, 99, 235, 0.12));
   color: #1e40af;
-  border: 1px solid #93c5fd;
+  border: 1px solid var(--status-info-border, rgba(37, 99, 235, 0.35));
 }
+
+[data-theme="dark"] .badge-medicare { color: #60a5fa; }
+[data-theme="dark"] .badge-commercial { color: #34d399; }
+[data-theme="dark"] .badge-workerscomp { color: #fbbf24; }
+[data-theme="dark"] .badge-active { color: #34d399; }
+[data-theme="dark"] .badge-inactive { color: #f87171; }
+[data-theme="dark"] .badge-exact { color: #6ee7b7; }
+[data-theme="dark"] .badge-potential { color: #fcd34d; }
+[data-theme="dark"] .badge-new { color: #93c5fd; }
 
 .plan-type-pill {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 0.7rem;
   padding: 0.15rem 0.4rem;
-  background-color: #f1f5f9;
-  border: 1px solid #e2e8f0;
+  background-color: var(--bg-subtab);
+  border: 1px solid var(--border-color);
   border-radius: 4px;
-  color: #334155;
+  color: var(--text-primary);
 }
 
 /* EDI Pill */
@@ -412,10 +455,11 @@
   font-size: 0.75rem;
   font-weight: 700;
   padding: 0.2rem 0.45rem;
-  background-color: #f8fafc;
-  border: 1px solid #cbd5e1;
+  background-color: var(--bg-subtab);
+  border: 1px solid var(--border-color);
   border-radius: 4px;
-  color: #0f172a;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
 }
 
 /* Toggle Switch */
@@ -439,7 +483,7 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background-color: #cbd5e1;
+  background-color: var(--border-color);
   transition: 0.2s;
   border-radius: 20px;
 }
@@ -457,7 +501,7 @@
 }
 
 input:checked + .slider {
-  background-color: #2563eb;
+  background-color: var(--color-blue, #2563eb);
 }
 
 input:checked + .slider:before {
@@ -471,7 +515,7 @@ input:checked + .slider:before {
   left: 0;
   right: 0;
   bottom: 0;
-  background-color: rgba(15, 23, 42, 0.4);
+  background-color: rgba(15, 23, 42, 0.55);
   backdrop-filter: blur(2px);
   z-index: 1000;
   display: flex;
@@ -482,8 +526,10 @@ input:checked + .slider:before {
   width: 100%;
   max-width: 580px;
   height: 100%;
-  background: #ffffff;
-  box-shadow: -4px 0 25px rgba(0, 0, 0, 0.15);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  border-left: 1px solid var(--border-color);
+  box-shadow: var(--shadow-modal);
   display: flex;
   flex-direction: column;
   animation: slideInRight 0.2s cubic-bezier(0.16, 1, 0.3, 1);
@@ -496,31 +542,36 @@ input:checked + .slider:before {
 
 .drawer-header {
   padding: 1.25rem 1.5rem;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--border-light);
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background-color: #f8fafc;
+  background-color: var(--bg-card-subtle, var(--bg-subtab));
 }
 
 .drawer-header h3 {
   margin: 0;
   font-size: 1.125rem;
-  color: #0f172a;
+  color: var(--text-primary);
 }
 
 .drawer-close {
   background: transparent;
   border: none;
-  color: #64748b;
+  color: var(--text-muted);
   cursor: pointer;
   padding: 0.25rem;
   border-radius: 4px;
 }
 
 .drawer-close:hover {
-  background: #e2e8f0;
-  color: #0f172a;
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.drawer-close:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 .drawer-body {
@@ -534,8 +585,8 @@ input:checked + .slider:before {
 
 .drawer-footer {
   padding: 1rem 1.5rem;
-  border-top: 1px solid #e2e8f0;
-  background-color: #f8fafc;
+  border-top: 1px solid var(--border-light);
+  background-color: var(--bg-card-subtle, var(--bg-subtab));
   display: flex;
   justify-content: flex-end;
   gap: 0.75rem;
@@ -556,7 +607,7 @@ input:checked + .slider:before {
 .form-group label {
   font-size: 0.75rem;
   font-weight: 600;
-  color: #475569;
+  color: var(--text-secondary);
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
@@ -566,27 +617,30 @@ input:checked + .slider:before {
 .form-group textarea {
   padding: 0.5rem 0.75rem;
   font-size: 0.875rem;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
-  color: #0f172a;
-  background: #ffffff;
+  color: var(--text-primary);
+  background: var(--bg-main);
 }
 
 .form-group input:focus,
 .form-group select:focus,
-.form-group textarea:focus {
+.form-group textarea:focus,
+.form-group input:focus-visible,
+.form-group select:focus-visible,
+.form-group textarea:focus-visible {
   outline: none;
-  border-color: #2563eb;
-  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+  border-color: var(--color-blue);
+  box-shadow: var(--focus-ring);
 }
 
 /* Staging / Import Box */
 .import-dropzone {
-  border: 2px dashed #cbd5e1;
+  border: 2px dashed var(--border-color);
   border-radius: 8px;
   padding: 2rem;
   text-align: center;
-  background-color: #f8fafc;
+  background-color: var(--bg-card-subtle, var(--bg-subtab));
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -596,15 +650,15 @@ input:checked + .slider:before {
 }
 
 .import-dropzone:hover {
-  border-color: #2563eb;
-  background-color: #eff6ff;
+  border-color: var(--color-blue);
+  background-color: var(--status-info-bg);
 }
 
 /* Empty / Loading State */
 .payer-empty-state {
   text-align: center;
   padding: 3rem 1.5rem;
-  color: #64748b;
+  color: var(--text-muted);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -612,7 +666,7 @@ input:checked + .slider:before {
 }
 
 .payer-empty-icon {
-  color: #94a3b8;
+  color: var(--text-muted);
   margin-bottom: 0.5rem;
 }
 
@@ -620,32 +674,36 @@ input:checked + .slider:before {
    Phase 66 Payer Contract Styles & Modals
    ============================================================================== */
 .badge-locked {
-  background-color: #f1f5f9;
-  color: #334155;
-  border: 1px solid #cbd5e1;
+  background-color: var(--bg-subtab);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-color);
 }
 
 .badge-draft {
-  background-color: #eff6ff;
+  background-color: var(--status-info-bg, rgba(37, 99, 235, 0.1));
   color: #1d4ed8;
-  border: 1px solid #bfdbfe;
+  border: 1px solid var(--status-info-border, rgba(37, 99, 235, 0.28));
 }
 
 .badge-pending {
-  background-color: #fffbeb;
+  background-color: var(--status-warning-bg, rgba(245, 158, 11, 0.12));
   color: #b45309;
-  border: 1px solid #fde68a;
+  border: 1px solid var(--status-warning-border, rgba(245, 158, 11, 0.28));
 }
 
+[data-theme="dark"] .badge-draft { color: #60a5fa; }
+[data-theme="dark"] .badge-pending { color: #fbbf24; }
+
 .contract-sandbox-box {
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-card, var(--border-color));
+  border-radius: var(--radius-card, 10px);
   padding: 1.25rem;
   margin-bottom: 1.5rem;
   display: flex;
   flex-direction: column;
   gap: 1rem;
+  box-shadow: var(--shadow-card);
 }
 
 .version-timeline {
@@ -663,13 +721,13 @@ input:checked + .slider:before {
   top: 8px;
   bottom: 8px;
   width: 2px;
-  background-color: #cbd5e1;
+  background-color: var(--border-color);
 }
 
 .version-timeline-item {
   position: relative;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background: var(--bg-card-subtle, var(--bg-subtab));
+  border: 1px solid var(--border-light);
   border-radius: 6px;
   padding: 0.875rem 1rem;
 }
@@ -682,9 +740,9 @@ input:checked + .slider:before {
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  background-color: #2563eb;
-  border: 2px solid #ffffff;
-  box-shadow: 0 0 0 1px #cbd5e1;
+  background-color: var(--color-blue, #2563eb);
+  border: 2px solid var(--bg-card);
+  box-shadow: 0 0 0 1px var(--border-color);
 }
 
 .terms-grid-table {
@@ -692,20 +750,25 @@ input:checked + .slider:before {
   border-collapse: collapse;
   font-size: 0.8rem;
   margin-top: 0.5rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .terms-grid-table th {
-  background: #f1f5f9;
+  background: var(--bg-table-head, var(--bg-subtab));
   padding: 0.4rem 0.6rem;
-  border: 1px solid #e2e8f0;
-  color: #475569;
+  border: 1px solid var(--border-color);
+  color: var(--text-secondary);
   text-align: left;
+  position: sticky;
+  top: 0;
+  z-index: 2;
 }
 
 .terms-grid-table td {
   padding: 0.4rem 0.6rem;
-  border: 1px solid #e2e8f0;
-  color: #1e293b;
+  border: 1px solid var(--border-light);
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
 }
 
 /* ==============================================================================
@@ -720,20 +783,25 @@ input:checked + .slider:before {
   flex-wrap: wrap;
   gap: 1rem;
   padding: 1.25rem;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-card, var(--border-color));
+  border-radius: var(--radius-card, 10px);
+  box-shadow: var(--shadow-card);
 }
 
 .rate-schedule-select {
   padding: 0.45rem 0.75rem;
   font-size: 0.85rem;
   font-weight: 600;
-  color: #1e293b;
-  background-color: #ffffff;
-  border: 1px solid #cbd5e1;
+  color: var(--text-primary);
+  background-color: var(--bg-main);
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   outline: none;
+}
+
+.rate-schedule-select:focus-visible {
+  box-shadow: var(--focus-ring);
 }
 
 .rate-subnav {
@@ -741,7 +809,7 @@ input:checked + .slider:before {
   gap: 0.5rem;
   overflow-x: auto;
   padding-bottom: 0.25rem;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--border-light);
 }
 
 .rate-subnav-btn {
@@ -751,7 +819,7 @@ input:checked + .slider:before {
   padding: 0.5rem 0.875rem;
   font-size: 0.85rem;
   font-weight: 600;
-  color: #64748b;
+  color: var(--text-secondary);
   background: transparent;
   border: none;
   border-bottom: 2px solid transparent;
@@ -761,20 +829,25 @@ input:checked + .slider:before {
 }
 
 .rate-subnav-btn:hover {
-  color: #0f172a;
+  color: var(--text-primary);
+}
+
+.rate-subnav-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 .rate-subnav-btn.active {
-  color: #2563eb;
-  border-bottom-color: #2563eb;
+  color: var(--color-blue);
+  border-bottom-color: var(--color-blue);
 }
 
 .rate-card {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-card, var(--border-color));
+  border-radius: var(--radius-card, 10px);
   overflow: hidden;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  box-shadow: var(--shadow-card);
 }
 
 .rate-card-header {
@@ -782,26 +855,29 @@ input:checked + .slider:before {
   justify-content: space-between;
   align-items: center;
   padding: 1rem;
+  border-bottom: 1px solid var(--border-light);
 }
 
 .cpt-badge {
   display: inline-block;
   padding: 2px 8px;
-  font-family: monospace;
+  font-family: ui-monospace, SFMono-Regular, monospace;
   font-size: 0.8rem;
   font-weight: 700;
-  color: #0f172a;
-  background: #f1f5f9;
-  border: 1px solid #cbd5e1;
+  color: var(--text-primary);
+  background: var(--bg-subtab);
+  border: 1px solid var(--border-color);
   border-radius: 4px;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Simulator Styles */
 .simulator-config-box {
   padding: 1.25rem;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-card, var(--border-color));
+  border-radius: var(--radius-card, 10px);
+  box-shadow: var(--shadow-card);
 }
 
 .simulator-results-panel {
@@ -818,31 +894,30 @@ input:checked + .slider:before {
 
 .sim-metric-card {
   padding: 0.875rem 1rem;
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 6px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-card, var(--border-color));
+  border-radius: 8px;
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
+  box-shadow: var(--shadow-sm);
 }
 
 .sim-metric-card.highlight {
-  background: #ecfdf5;
-  border-color: #a7f3d0;
+  background: var(--status-success-bg, rgba(16, 185, 129, 0.1));
+  border-color: var(--status-success-border, rgba(16, 185, 129, 0.35));
 }
 
 .sim-label {
   font-size: 0.75rem;
   font-weight: 600;
   text-transform: uppercase;
-  color: #64748b;
+  color: var(--text-muted);
 }
 
 .sim-val {
   font-size: 1.25rem;
   font-weight: 700;
-  color: #0f172a;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
 }
-
-
-

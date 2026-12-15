@@ -247,6 +247,7 @@
 .surgeon-kpi-value {
   font-size: 1.6rem;
   font-weight: 800;
+  font-variant-numeric: tabular-nums;
   color: var(--text-primary);
   margin-bottom: 4px;
 }
@@ -343,4 +344,10 @@
   background: rgba(245, 158, 11, 0.15);
   color: #fbbf24;
   border: 1px solid rgba(245, 158, 11, 0.3);
+}
+
+.surgeon-logout-btn:focus-visible,
+.surgeon-portal-tab:focus-visible {
+  outline: 2px solid #0d9488;
+  outline-offset: 2px;
 }

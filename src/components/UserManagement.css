@@ -125,29 +125,33 @@
   border-collapse: collapse;
   text-align: left;
   font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .user-data-table th {
-  background: #f8fafc;
-  color: var(--text-secondary, #475569);
+  background: var(--bg-table-head, var(--bg-subtab));
+  color: var(--text-primary);
   padding: 14px 18px;
-  font-weight: 600;
+  font-weight: 700;
   font-size: 0.78rem;
   text-transform: uppercase;
   letter-spacing: 0.5px;
-  border-bottom: 1px solid var(--border-color, #e2e8f0);
+  border-bottom: 1px solid var(--border-color);
   white-space: nowrap;
+  position: sticky;
+  top: 0;
+  z-index: 5;
 }
 
 .user-data-table td {
   padding: 14px 18px;
-  border-bottom: 1px solid var(--border-color, #f1f5f9);
-  color: var(--text-primary, #1e293b);
+  border-bottom: 1px solid var(--border-color);
+  color: var(--text-primary);
   vertical-align: middle;
 }
 
 .user-data-table tr:hover td {
-  background-color: rgba(248, 250, 252, 0.8);
+  background-color: var(--bg-card-hover);
 }
 
 .user-profile-cell {
@@ -199,9 +203,9 @@
 }
 
 .role-super-admin {
-  background: rgba(139, 92, 246, 0.12);
-  color: #7c3aed;
-  border: 1px solid rgba(139, 92, 246, 0.25);
+  background: rgba(13, 148, 136, 0.14);
+  color: #0d9488;
+  border: 1px solid rgba(13, 148, 136, 0.3);
 }
 
 .role-org-admin {
@@ -229,15 +233,15 @@
 }
 
 .role-scheduler {
-  background: rgba(99, 102, 241, 0.12);
-  color: #4f46e5;
-  border: 1px solid rgba(99, 102, 241, 0.25);
+  background: rgba(2, 132, 199, 0.12);
+  color: #0284c7;
+  border: 1px solid rgba(2, 132, 199, 0.25);
 }
 
 .role-surgeon {
-  background: rgba(236, 72, 153, 0.12);
-  color: #db2777;
-  border: 1px solid rgba(236, 72, 153, 0.25);
+  background: rgba(8, 145, 178, 0.12);
+  color: #0891b2;
+  border: 1px solid rgba(8, 145, 178, 0.25);
 }
 
 .role-viewer {
@@ -288,9 +292,9 @@
 }
 
 .btn-icon-action:hover {
-  background: #f1f5f9;
-  color: #0f172a;
-  border-color: #94a3b8;
+  background: var(--bg-card-hover);
+  color: var(--text-primary);
+  border-color: var(--text-muted);
 }
 
 .btn-icon-danger:hover {
@@ -357,9 +361,16 @@
 
 .user-modal-footer {
   padding: 16px 24px;
-  border-top: 1px solid var(--border-color, #e2e8f0);
-  background: #f8fafc;
+  border-top: 1px solid var(--border-color);
+  background: var(--bg-subtab);
   display: flex;
   justify-content: flex-end;
   gap: 12px;
+}
+
+.user-search-input:focus-visible,
+.user-filter-select:focus-visible,
+.btn-icon-action:focus-visible {
+  outline: 2px solid var(--color-blue, #3b82f6);
+  outline-offset: 2px;
 }

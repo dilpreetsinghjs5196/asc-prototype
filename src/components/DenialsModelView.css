@@ -22,9 +22,9 @@
   margin-bottom: 16px;
   padding: 16px 20px;
   background: var(--bg-card) !important;
-  border: 1px solid var(--border-card);
-  border-radius: 12px;
-  box-shadow: var(--shadow-sm);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-card, 14px);
+  box-shadow: var(--shadow-card);
   flex-wrap: wrap;
   gap: 16px;
 }
@@ -49,7 +49,7 @@
 }
 
 .denials-title {
-  font-size: 20px !important;
+  font-size: 1.25rem !important;
   font-weight: 700 !important;
   color: var(--text-primary) !important;
   margin: 0 0 4px 0 !important;
@@ -58,7 +58,7 @@
 }
 
 .denials-subtitle {
-  font-size: 13px !important;
+  font-size: 0.8125rem !important;
   color: var(--text-secondary) !important;
   margin: 0 !important;
 }
@@ -76,8 +76,8 @@
   align-items: center;
   gap: 6px;
   padding: 8px 14px;
-  border-radius: 8px;
-  font-size: 12px;
+  border-radius: var(--radius-control, 10px);
+  font-size: 0.75rem;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.15s ease;
@@ -121,13 +121,13 @@
 
 .denials-kpi-card {
   background: var(--bg-card);
-  border: 1px solid var(--border-card);
-  border-radius: 10px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-card, 14px);
   padding: 16px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-card);
 }
 
 .kpi-header {
@@ -138,7 +138,7 @@
 }
 
 .kpi-label {
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -146,15 +146,16 @@
 }
 
 .kpi-number {
-  font-size: 22px;
+  font-size: 1.375rem;
   font-weight: 800;
   font-family: monospace;
+  font-variant-numeric: tabular-nums;
   margin-bottom: 4px;
 }
 
 .kpi-subtext {
-  font-size: 11px;
-  color: #64748b;
+  font-size: 0.6875rem;
+  color: var(--text-muted, #64748b);
 }
 
 /* 3. Navigation Tabs */
@@ -184,7 +185,7 @@
   border-radius: 6px;
   border-bottom: 2px solid transparent;
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.15s ease;
@@ -205,10 +206,10 @@
 /* 4. Content Section & Toolbar */
 .denials-content-section {
   background: var(--bg-card);
-  border: 1px solid var(--border-card);
-  border-radius: 12px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-card, 14px);
   overflow: hidden;
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-card);
 }
 
 .denials-toolbar {
@@ -240,7 +241,7 @@
   background: transparent;
   border: 1px solid var(--border-color);
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   padding: 5px 10px;
   border-radius: 6px;
@@ -286,7 +287,7 @@
   border: none;
   outline: none;
   color: var(--text-primary);
-  font-size: 12px;
+  font-size: 0.75rem;
   width: 100%;
 }
 
@@ -343,24 +344,25 @@
   table-layout: fixed;
   border-collapse: separate;
   border-spacing: 0;
-  font-size: 12.5px;
+  font-size: 0.78125rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .denials-table thead th {
-  background: var(--bg-card) !important;
+  background: var(--bg-table-head, var(--bg-subtab)) !important;
   padding: 12px 14px !important;
-  color: var(--text-secondary) !important;
-  font-size: 11px !important;
+  color: var(--text-primary) !important;
+  font-size: 0.6875rem !important;
   font-weight: 700 !important;
   text-transform: uppercase !important;
   letter-spacing: 0.05em !important;
   text-align: left;
-  border-bottom: 2px solid rgba(56, 189, 248, 0.3) !important;
+  border-bottom: 1px solid var(--border-color) !important;
   white-space: nowrap;
   position: sticky;
   top: 0;
-  z-index: 10;
-  box-shadow: 0 1px 0 var(--border-card);
+  z-index: 2;
+  box-shadow: 0 1px 0 var(--border-color);
 }
 
 .denial-row {
@@ -370,7 +372,7 @@
 }
 
 .denial-row:hover {
-  background-color: var(--bg-card-hover) !important;
+  background-color: var(--bg-card-hover, var(--bg-hover)) !important;
 }
 
 .denials-table td {
@@ -378,7 +380,7 @@
   vertical-align: middle;
   color: var(--text-secondary) !important;
   border-bottom: 1px solid var(--border-card);
-  font-size: 12.5px !important;
+  font-size: 0.78125rem !important;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -390,7 +392,8 @@
   padding: 10px 16px;
   background: var(--bg-main);
   border-top: 1px solid var(--border-card);
-  font-size: 12px;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
   color: var(--text-secondary);
   flex-wrap: wrap;
   gap: 8px;
@@ -402,8 +405,9 @@
   align-items: center;
   padding: 2px 7px;
   border-radius: 4px;
-  font-size: 10.5px;
+  font-size: 0.65625rem;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
   text-transform: uppercase;
   letter-spacing: 0.03em;
   border: 1px solid transparent;
@@ -415,9 +419,10 @@
   align-items: center;
   padding: 2px 8px;
   border-radius: 9999px;
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 700;
   font-family: monospace;
+  font-variant-numeric: tabular-nums;
   border: 1px solid transparent;
   white-space: nowrap;
 }
@@ -431,7 +436,7 @@
   background: rgba(56, 189, 248, 0.12);
   border: 1px solid rgba(56, 189, 248, 0.3);
   color: #0284c7;
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.15s ease;
@@ -471,14 +476,16 @@
 }
 
 .bucket-count {
-  font-size: 11px;
+  font-size: 0.6875rem;
   color: var(--text-secondary);
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .bucket-dollars {
-  font-size: 22px;
+  font-size: 1.375rem;
   font-weight: 800;
+  font-variant-numeric: tabular-nums;
   color: var(--text-primary);
   margin-bottom: 4px;
 }
@@ -497,9 +504,10 @@
   justify-content: space-between;
   align-items: center;
   padding: 6px 8px;
-  background: var(--bg-card);
+  background: var(--bg-card-subtle, var(--bg-main));
   border-radius: 6px;
-  font-size: 12px;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
 }
 
 /* 7. Teams Grid View */
@@ -530,7 +538,7 @@
 }
 
 .team-title {
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: 700;
   margin: 0;
 }
@@ -540,12 +548,14 @@
   border-radius: 6px;
   background: var(--bg-subtab);
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .team-exposure {
-  font-size: 20px;
+  font-size: 1.25rem;
   font-weight: 800;
+  font-variant-numeric: tabular-nums;
 }
 
 .team-claims-list {
@@ -561,9 +571,10 @@
   justify-content: space-between;
   align-items: center;
   padding: 8px 10px;
-  background: var(--bg-card);
+  background: var(--bg-card-subtle, var(--bg-main));
   border-radius: 6px;
-  font-size: 12px;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
 }
 
 /* 8. Modals */
@@ -584,10 +595,10 @@
 .denials-modal {
   background: var(--bg-card);
   border: 1px solid var(--border-color);
-  border-radius: 12px;
+  border-radius: var(--radius-card, 14px);
   width: 90%;
   max-width: 560px;
-  box-shadow: var(--shadow-lg);
+  box-shadow: var(--shadow-modal);
   overflow: hidden;
 }
 
@@ -601,7 +612,7 @@
 }
 
 .modal-title {
-  font-size: 16px;
+  font-size: 1rem;
   font-weight: 700;
   color: var(--text-primary);
   margin: 0;
@@ -627,15 +638,15 @@
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 10px;
-  background: var(--bg-card);
+  background: var(--bg-card-subtle, var(--bg-main));
   padding: 12px;
   border-radius: 8px;
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 
 .meta-label {
   display: block;
-  font-size: 11px;
+  font-size: 0.6875rem;
   color: var(--text-secondary);
   margin-bottom: 2px;
 }
@@ -647,7 +658,7 @@
 }
 
 .form-label {
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
   color: var(--text-secondary);
 }
@@ -660,7 +671,7 @@
   border-radius: 6px;
   color: var(--text-primary);
   padding: 8px 12px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   outline: none;
 }
 
@@ -668,6 +679,19 @@
 .form-select:focus,
 .form-textarea:focus {
   border-color: #0284c7;
+}
+
+.rcm-btn:focus-visible,
+.denials-nav-tab:focus-visible,
+.filter-pill:focus-visible,
+.clear-btn:focus-visible,
+.table-action-btn:focus-visible,
+.modal-close-btn:focus-visible,
+.form-input:focus-visible,
+.form-select:focus-visible,
+.form-textarea:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 .modal-footer {

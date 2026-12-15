@@ -547,7 +547,7 @@ export default function CaseImplantUsage({ activeFacility, userPermissions = [],
           borderRadius: '10px',
           backgroundColor: 'rgba(16, 185, 129, 0.15)',
           border: '1px solid rgba(16, 185, 129, 0.4)',
-          color: '#34d399',
+          color: 'var(--success-color)',
           display: 'flex',
           alignItems: 'center',
           gap: '10px',
@@ -564,7 +564,7 @@ export default function CaseImplantUsage({ activeFacility, userPermissions = [],
         <div className="ciu-metric-card blue">
           <div className="ciu-metric-title">
             <span>Total Units Opened</span>
-            <Package size={16} style={{ color: '#38bdf8' }} />
+            <Package size={16} style={{ color: 'var(--info-color)' }} />
           </div>
           <div className="ciu-metric-value">{summary.opened}</div>
           <div className="ciu-metric-sub">
@@ -575,9 +575,9 @@ export default function CaseImplantUsage({ activeFacility, userPermissions = [],
         <div className="ciu-metric-card emerald">
           <div className="ciu-metric-title">
             <span>Total Implanted</span>
-            <CheckCircle2 size={16} style={{ color: '#34d399' }} />
+            <CheckCircle2 size={16} style={{ color: 'var(--success-color)' }} />
           </div>
-          <div className="ciu-metric-value" style={{ color: '#34d399' }}>{summary.implanted}</div>
+          <div className="ciu-metric-value" style={{ color: 'var(--success-color)' }}>{summary.implanted}</div>
           <div className="ciu-metric-sub">
             <span>Placed into patient anatomy</span>
           </div>
@@ -590,16 +590,16 @@ export default function CaseImplantUsage({ activeFacility, userPermissions = [],
           </div>
           <div className="ciu-metric-value" style={{ color: '#f43f5e' }}>{summary.wasted}</div>
           <div className="ciu-metric-sub">
-            <span>Scrap Cost: <strong style={{ color: '#fda4af' }}>${canViewCosts ? summary.wasteCost : '••••••'}</strong></span>
+            <span>Scrap Cost: <strong style={{ color: 'var(--danger-color)' }}>${canViewCosts ? summary.wasteCost : '••••••'}</strong></span>
           </div>
         </div>
 
         <div className="ciu-metric-card cyan">
           <div className="ciu-metric-title">
             <span>Case Implant Expense</span>
-            <ShieldCheck size={16} style={{ color: '#38bdf8' }} />
+            <ShieldCheck size={16} style={{ color: 'var(--info-color)' }} />
           </div>
-          <div className="ciu-metric-value" style={{ color: '#38bdf8' }}>
+          <div className="ciu-metric-value" style={{ color: 'var(--info-color)' }}>
             ${canViewCosts ? Number(summary.totalCost || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '••••••'}
           </div>
           <div className="ciu-metric-sub">

@@ -84,9 +84,9 @@
   color: #059669;
 }
 
-.stat-icon-purple {
-  background: rgba(139, 92, 246, 0.12);
-  color: #7c3aed;
+.stat-icon-teal {
+  background: rgba(13, 148, 136, 0.12);
+  color: #0d9488;
 }
 
 .stat-icon-amber {
@@ -102,6 +102,7 @@
 .stat-value {
   font-size: 1.5rem;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
   color: var(--text-primary, #0f172a);
   line-height: 1.2;
 }
@@ -294,8 +295,8 @@
 }
 
 .facility-admin-box {
-  background: rgba(248, 250, 252, 0.8);
-  border: 1px solid var(--border-color, #e2e8f0);
+  background: var(--bg-subtab);
+  border: 1px solid var(--border-color);
   border-radius: 10px;
   padding: 12px 14px;
   display: flex;
@@ -365,8 +366,8 @@
 
 .facility-card-footer {
   padding: 12px 20px;
-  background: rgba(248, 250, 252, 0.5);
-  border-top: 1px solid var(--border-color, #f1f5f9);
+  background: var(--bg-subtab);
+  border-top: 1px solid var(--border-color);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -424,8 +425,8 @@
 }
 
 .btn-secondary:hover {
-  background: #f8fafc;
-  border-color: #94a3b8;
+  background: var(--bg-card-hover);
+  border-color: var(--text-muted);
 }
 
 .btn-sm {
@@ -514,8 +515,8 @@
 }
 
 .modal-close-btn:hover {
-  background: #f1f5f9;
-  color: #0f172a;
+  background: var(--bg-card-hover);
+  color: var(--text-primary);
 }
 
 .facility-modal-body {
@@ -577,18 +578,18 @@
   gap: 10px;
   font-size: 0.88rem;
   font-weight: 500;
-  color: var(--text-primary, #1e293b);
+  color: var(--text-primary);
   cursor: pointer;
   padding: 10px 14px;
-  background: #f8fafc;
-  border: 1px solid var(--border-color, #e2e8f0);
+  background: var(--bg-subtab);
+  border: 1px solid var(--border-color);
   border-radius: 8px;
 }
 
 .facility-modal-footer {
   padding: 16px 24px;
-  border-top: 1px solid var(--border-color, #e2e8f0);
-  background: #f8fafc;
+  border-top: 1px solid var(--border-color);
+  background: var(--bg-subtab);
   display: flex;
   justify-content: flex-end;
   gap: 12px;
@@ -619,4 +620,14 @@
   color: var(--text-secondary, #64748b);
   max-width: 420px;
   margin: 0;
+}
+
+.facility-search-input:focus-visible,
+.facility-select:focus-visible,
+.btn-primary:focus-visible,
+.btn-secondary:focus-visible,
+.modal-close-btn:focus-visible,
+.form-control:focus-visible {
+  outline: 2px solid var(--color-blue, #3b82f6);
+  outline-offset: 2px;
 }

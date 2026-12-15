@@ -11,11 +11,11 @@ const STATUS_COLORS = {
   Draft: { bg: 'rgba(156, 163, 175, 0.15)', text: '#9ca3af', border: 'rgba(156, 163, 175, 0.4)' },
   Scheduled: { bg: 'rgba(59, 130, 246, 0.15)', text: '#60a5fa', border: 'rgba(59, 130, 246, 0.4)' },
   'Pre-Op': { bg: 'rgba(234, 179, 8, 0.15)', text: '#facc15', border: 'rgba(234, 179, 8, 0.4)' },
-  'In-OR': { bg: 'rgba(168, 85, 247, 0.15)', text: '#c084fc', border: 'rgba(168, 85, 247, 0.4)' },
-  Closing: { bg: 'rgba(236, 72, 153, 0.15)', text: '#f472b6', border: 'rgba(236, 72, 153, 0.4)' },
+  'In-OR': { bg: 'rgba(2, 132, 199, 0.15)', text: '#38bdf8', border: 'rgba(2, 132, 199, 0.4)' },
+  Closing: { bg: 'rgba(8, 145, 178, 0.15)', text: '#22d3ee', border: 'rgba(8, 145, 178, 0.4)' },
   PACU: { bg: 'rgba(20, 184, 166, 0.15)', text: '#2dd4bf', border: 'rgba(20, 184, 166, 0.4)' },
   Completed: { bg: 'rgba(16, 185, 129, 0.15)', text: '#34d399', border: 'rgba(16, 185, 129, 0.4)' },
-  Billed: { bg: 'rgba(99, 102, 241, 0.15)', text: '#818cf8', border: 'rgba(99, 102, 241, 0.4)' },
+  Billed: { bg: 'rgba(13, 148, 136, 0.15)', text: '#14b8a6', border: 'rgba(13, 148, 136, 0.4)' },
   Cancelled: { bg: 'rgba(239, 68, 68, 0.15)', text: '#f87171', border: 'rgba(239, 68, 68, 0.4)' },
   Void: { bg: 'rgba(107, 114, 128, 0.2)', text: '#9ca3af', border: 'rgba(107, 114, 128, 0.5)' }
 };
@@ -34,7 +34,7 @@ const getEventIcon = (eventType) => {
       return <Clock size={14} style={{ color: '#facc15' }} />;
     case 'CPT_CODES_CHANGED':
     case 'PROCEDURE_LINE_UPDATED':
-      return <Tag size={14} style={{ color: '#c084fc' }} />;
+      return <Tag size={14} style={{ color: '#38bdf8' }} />;
     case 'FINANCIAL_SNAPSHOT_FROZEN':
       return <DollarSign size={14} style={{ color: '#10b981' }} />;
     case 'ADMIN_OVERRIDE':
@@ -48,7 +48,7 @@ const getEventIcon = (eventType) => {
 const getSourceBadge = (source) => {
   switch (source) {
     case 'AI_AGENT':
-      return <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', fontSize: '0.65rem', color: '#c084fc' }}><Bot size={10} /> AI</span>;
+      return <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', fontSize: '0.65rem', color: '#14b8a6' }}><Bot size={10} /> AI</span>;
     case 'SYSTEM':
     case 'BACKGROUND_JOB':
       return <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', fontSize: '0.65rem', color: '#9ca3af' }}><Server size={10} /> SYSTEM</span>;

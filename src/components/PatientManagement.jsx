@@ -522,14 +522,14 @@ export default function PatientManagement({
                         width: '28px',
                         height: '28px',
                         borderRadius: '50%',
-                        backgroundColor: patient.gender === 'Female' ? 'rgba(236, 72, 153, 0.12)' : 'rgba(59, 130, 246, 0.12)',
-                        color: patient.gender === 'Female' ? 'var(--color-pink)' : 'var(--color-blue)',
+                        backgroundColor: patient.gender === 'Female' ? 'rgba(13, 148, 136, 0.12)' : 'rgba(59, 130, 246, 0.12)',
+                        color: patient.gender === 'Female' ? '#0d9488' : 'var(--color-blue)',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
                         fontSize: '0.8rem',
                         fontWeight: '700',
-                        border: `1px solid ${patient.gender === 'Female' ? 'rgba(236, 72, 153, 0.2)' : 'rgba(59, 130, 246, 0.2)'}`
+                        border: `1px solid ${patient.gender === 'Female' ? 'rgba(13, 148, 136, 0.25)' : 'rgba(59, 130, 246, 0.2)'}`
                       }}>
                         {canViewPHI ? (patient.name ? patient.name.trim().charAt(0) : '?') : '*'}
                       </div>
@@ -545,8 +545,8 @@ export default function PatientManagement({
                       borderRadius: '12px',
                       fontSize: '0.7rem',
                       fontWeight: '600',
-                      backgroundColor: patient.gender === 'Female' ? 'rgba(236, 72, 153, 0.12)' : 'rgba(59, 130, 246, 0.12)',
-                      color: patient.gender === 'Female' ? 'var(--color-pink)' : 'var(--color-blue)'
+                      backgroundColor: patient.gender === 'Female' ? 'rgba(13, 148, 136, 0.12)' : 'rgba(59, 130, 246, 0.12)',
+                      color: patient.gender === 'Female' ? '#0d9488' : 'var(--color-blue)'
                     }}>
                       {patient.gender || 'Unknown'}
                     </span>
@@ -580,7 +580,7 @@ export default function PatientManagement({
                       <button
                         onClick={() => setExternalIdsPatient(patient)}
                         className="btn-header"
-                        style={{ padding: '4px 6px', color: '#8b5cf6', borderColor: 'rgba(139, 92, 246, 0.3)' }}
+                        style={{ padding: '4px 6px', color: '#0284c7', borderColor: 'rgba(2, 132, 199, 0.3)' }}
                         title="External EMR Identifiers"
                       >
                         <Link2 size={13} />
@@ -941,7 +941,7 @@ export default function PatientManagement({
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
               <h3 style={{ margin: 0, fontSize: '1rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Link2 size={16} style={{ color: '#8b5cf6' }} />
+                <Link2 size={16} style={{ color: '#0284c7' }} />
                 External EMR / EHR Identifiers: {externalIdsPatient.name}
               </h3>
               <button
@@ -973,7 +973,7 @@ export default function PatientManagement({
                   <tbody>
                     {externalIds.map(ext => (
                       <tr key={ext.id}>
-                        <td><span style={{ fontWeight: '600', color: '#c084fc' }}>{ext.source_system}</span></td>
+                        <td><span style={{ fontWeight: '600', color: '#0284c7' }}>{ext.source_system}</span></td>
                         <td>{ext.identifier_type}</td>
                         <td style={{ fontFamily: 'monospace' }}>{ext.external_id}</td>
                         <td style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>

@@ -577,7 +577,7 @@ export default function CPTManagement({
                         <td>{cpt.procedure_group || 'N/A'}</td>
                         <td style={{ textAlign: 'center' }}>
                           {isDev ? (
-                            <span style={{ padding: '2px 6px', borderRadius: '4px', background: 'rgba(168, 85, 247, 0.15)', color: '#c084fc', fontWeight: '700', fontSize: '0.72rem' }} title={`CMS Device-Intensive Procedure (J8): Device offset ($${cpt.device_offset_amount || 0})`}>
+                            <span style={{ padding: '2px 6px', borderRadius: '4px', background: 'rgba(2, 132, 199, 0.15)', color: '#0284c7', fontWeight: '700', fontSize: '0.72rem' }} title={`CMS Device-Intensive Procedure (J8): Device offset ($${cpt.device_offset_amount || 0})`}>
                               J8 Device
                             </span>
                           ) : isPackaged ? (

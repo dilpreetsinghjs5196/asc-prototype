@@ -306,7 +306,7 @@ const MOCK_SUPPLY_BREAKDOWN = [
   { name: 'Implants', value: 129185, percentage: 39, color: 'var(--color-blue)' },
   { name: 'Medical Supplies', value: 92145, percentage: 28, color: 'var(--color-green)' },
   { name: 'Pharmaceuticals', value: 49420, percentage: 15, color: '#0284c7' },
-  { name: 'Sutures & Disposables', value: 32970, percentage: 10, color: 'var(--color-pink)' },
+  { name: 'Sutures & Disposables', value: 32970, percentage: 10, color: 'var(--color-teal, #0d9488)' },
   { name: 'Other', value: 26985, percentage: 8, color: 'var(--color-red)' }
 ];
 
@@ -541,8 +541,8 @@ function SurgeonProfilePage({ surgeonName, onBack, activeProfileTab, setActivePr
               <div className="card-header">
                 <h3 className="card-title">Cases &amp; Margin Trend (Jan - Dec)</h3>
               </div>
-              <div style={{ width: '100%', height: '260px', marginTop: '10px' }}>
-                <ResponsiveContainer width="100%" height="100%">
+              <div style={{ width: '100%', height: '260px', minHeight: '260px', minWidth: 0, marginTop: '10px' }}>
+                <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={240}>
                   <LineChart data={surg.caseHistory} margin={{ top: 10, right: 10, left: -20, bottom: 5 }}>
                     <XAxis dataKey="name" stroke="#5e6c84" fontSize={10} tickLine={false} />
                     <YAxis yAxisId="left" stroke="var(--color-blue)" fontSize={10} tickLine={false} />
@@ -708,8 +708,8 @@ function SurgeonProfilePage({ surgeonName, onBack, activeProfileTab, setActivePr
               <div className="card-header" style={{ width: '100%' }}>
                 <h3 className="card-title">Payer Mix Case Share</h3>
               </div>
-              <div style={{ position: 'relative', width: '100%', height: '160px', marginTop: '10px' }}>
-                <ResponsiveContainer width="100%" height="100%">
+              <div style={{ position: 'relative', width: '100%', height: '160px', minHeight: '160px', minWidth: 0, marginTop: '10px' }}>
+                <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={150}>
                   <PieChart>
                     <Pie
                       data={surg.payerMix}
@@ -910,7 +910,7 @@ const _MOCK_SPECIALTY_DIST = [
   { name: 'Ophthalmology', value: 450, percentage: 29, revenue: 327780, margin: 215630, color: 'var(--color-green)' },
   { name: 'Spine Surgery', value: 180, percentage: 12, revenue: 531200, margin: 157850, color: '#0d9488' },
   { name: 'General Surgery', value: 240, percentage: 16, revenue: 418300, margin: 142910, color: 'var(--color-orange)' },
-  { name: 'Gynecology', value: 84, percentage: 5, revenue: 141020, margin: 85230, color: 'var(--color-pink)' }
+  { name: 'Gynecology', value: 84, percentage: 5, revenue: 141020, margin: 85230, color: 'var(--color-sky, #0284c7)' }
 ];
 
 
@@ -4843,8 +4843,8 @@ export default function App() {
                         </div>
 
                         <div className="split-grid-1-14">
-                          <div style={{ position: 'relative', width: '100%', height: '130px' }}>
-                            <ResponsiveContainer width="100%" height="100%">
+                          <div style={{ position: 'relative', width: '100%', height: '130px', minHeight: '130px', minWidth: 0 }}>
+                            <ResponsiveContainer width="100%" height={130} minWidth={0}>
                               <PieChart>
                                 <Pie
                                   data={executiveOverviewMetrics.dynamicSupplyBreakdown || supplyBreakdown}
@@ -5159,8 +5159,8 @@ export default function App() {
                         <h3 className="card-title">Weekly Financial Performance</h3>
                         <span className="kpi-click-hint" style={{ marginTop: 0 }}><Calculator size={11} /> Breakdown</span>
                       </div>
-                      <div style={{ width: '100%', height: '240px', marginTop: '10px' }}>
-                        <ResponsiveContainer width="100%" height="100%">
+                      <div style={{ width: '100%', height: '240px', minHeight: '240px', minWidth: 0, marginTop: '10px' }}>
+                        <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={220}>
                           <BarChart data={executiveOverviewMetrics.financialsTrend} margin={{ top: 10, right: 5, left: -20, bottom: 5 }}>
                             <XAxis dataKey="name" stroke="#5e6c84" fontSize={10} tickLine={false} />
                             <YAxis domain={[0, (dataMax) => Math.ceil((Number(dataMax) || 10000) * 1.15 / 50000) * 50000]} allowDataOverflow={true} stroke="#5e6c84" fontSize={10} tickLine={false} />
@@ -5188,8 +5188,8 @@ export default function App() {
                       </div>
 
                       <div className="split-grid-11-13" style={{ minHeight: '240px' }}>
-                        <div style={{ position: 'relative', width: '100%', height: '140px' }}>
-                          <ResponsiveContainer width="100%" height="100%">
+                        <div style={{ position: 'relative', width: '100%', height: '140px', minHeight: '140px', minWidth: 0 }}>
+                          <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={130}>
                             <PieChart>
                               <Pie
                                 data={executiveOverviewMetrics.specialtyDist}
@@ -5411,8 +5411,8 @@ export default function App() {
                         <h3 className="card-title">Root Cause Analysis</h3>
                       </div>
                       <div className="split-grid-11-13">
-                        <div style={{ position: 'relative', width: '100%', height: '130px' }}>
-                          <ResponsiveContainer width="100%" height="100%">
+                        <div style={{ position: 'relative', width: '100%', height: '130px', minHeight: '130px', minWidth: 0 }}>
+                          <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={120}>
                             <PieChart>
                               <Tooltip contentStyle={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)', boxShadow: '0 2px 8px rgba(0,0,0,0.08)', fontSize: '10px', color: 'var(--text-primary)' }} />
                               <Pie
@@ -5458,8 +5458,8 @@ export default function App() {
                         <h3 className="card-title">OR Block Allocations</h3>
                       </div>
                       <div className="split-grid-11-13">
-                        <div style={{ position: 'relative', width: '100%', height: '130px' }}>
-                          <ResponsiveContainer width="100%" height="100%">
+                        <div style={{ position: 'relative', width: '100%', height: '130px', minHeight: '130px', minWidth: 0 }}>
+                          <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={120}>
                             <PieChart>
                               <Tooltip contentStyle={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)', boxShadow: '0 2px 8px rgba(0,0,0,0.08)', fontSize: '10px', color: 'var(--text-primary)' }} />
                               <Pie
@@ -5505,8 +5505,8 @@ export default function App() {
                         <h3 className="card-title">Turnover Time Distribution</h3>
                       </div>
                       <div className="split-grid-11-13">
-                        <div style={{ position: 'relative', width: '100%', height: '130px' }}>
-                          <ResponsiveContainer width="100%" height="100%">
+                        <div style={{ position: 'relative', width: '100%', height: '130px', minHeight: '130px', minWidth: 0 }}>
+                          <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={120}>
                             <PieChart>
                               <Tooltip contentStyle={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)', boxShadow: '0 2px 8px rgba(0,0,0,0.08)', fontSize: '10px', color: 'var(--text-primary)' }} />
                               <Pie

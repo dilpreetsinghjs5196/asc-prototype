@@ -1,6 +1,7 @@
 .dab-container {
   padding: 0;
-  background-color: var(--bg-main, #f8fafc);
+  background-color: var(--bg-main);
+  color: var(--text-primary);
   width: 100%;
   display: flex;
   flex-direction: column;
@@ -11,9 +12,10 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background-color: var(--bg-card, #ffffff);
-  border: 1px solid var(--border-color, #e2e8f0);
-  border-radius: 12px;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-card, 14px);
+  box-shadow: var(--shadow-card);
   padding: 16px 20px;
   gap: 16px;
   flex-wrap: wrap;
@@ -29,25 +31,25 @@
   width: 40px;
   height: 40px;
   border-radius: 10px;
-  background-color: #f0f9ff;
-  color: #0284c7;
+  background-color: var(--status-info-bg);
+  color: var(--color-sky);
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid #bae6fd;
+  border: 1px solid var(--status-info-border);
 }
 
 .dab-header-title h2 {
   margin: 0;
   font-size: 1.08rem;
   font-weight: 700;
-  color: var(--text-primary, #0f172a);
+  color: var(--text-primary);
 }
 
 .dab-subtitle {
   margin: 2px 0 0 0;
   font-size: 0.8rem;
-  color: var(--text-secondary, #64748b);
+  color: var(--text-secondary);
 }
 
 .dab-header-actions {
@@ -60,28 +62,39 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  background-color: #0284c7;
+  background-color: var(--color-sky);
   color: #ffffff;
   border: none;
-  border-radius: 8px;
+  border-radius: var(--radius-control, 10px);
   padding: 8px 14px;
   font-size: 0.82rem;
   font-weight: 600;
   cursor: pointer;
+  transition: background-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.dab-btn-primary:hover {
+  background-color: var(--color-blue);
 }
 
 .dab-btn-secondary {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  background-color: var(--bg-card, #ffffff);
-  color: var(--text-primary, #1e293b);
-  border: 1px solid var(--border-color, #cbd5e1);
-  border-radius: 8px;
+  background-color: var(--bg-card);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-control, 10px);
   padding: 8px 14px;
   font-size: 0.82rem;
   font-weight: 600;
   cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.dab-btn-secondary:hover {
+  background-color: var(--bg-card-hover, var(--bg-hover));
+  border-color: var(--color-sky);
 }
 
 .dab-banner {
@@ -95,15 +108,15 @@
 }
 
 .dab-banner-success {
-  background-color: #ecfdf5;
+  background-color: var(--status-success-bg);
   color: #065f46;
-  border: 1px solid #a7f3d0;
+  border: 1px solid var(--status-success-border);
 }
 
 .dab-banner-error {
-  background-color: #fff1f2;
+  background-color: var(--status-danger-bg);
   color: #9f1239;
-  border: 1px solid #fecdd3;
+  border: 1px solid var(--status-danger-border);
 }
 
 .dab-banner-content {
@@ -117,6 +130,7 @@
   border: none;
   cursor: pointer;
   color: inherit;
+  border-radius: 6px;
 }
 
 .dab-telemetry-grid {
@@ -126,10 +140,12 @@
 }
 
 .dab-kpi-card {
-  background-color: var(--bg-card, #ffffff);
-  border: 1px solid var(--border-color, #e2e8f0);
-  border-radius: 12px;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-card, 14px);
+  box-shadow: var(--shadow-card);
   padding: 14px 16px;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
 }
 
 .dab-kpi-label {
@@ -138,13 +154,14 @@
   gap: 6px;
   font-size: 0.78rem;
   font-weight: 600;
-  color: var(--text-secondary, #64748b);
+  color: var(--text-secondary);
 }
 
 .dab-kpi-value {
   font-size: 1.45rem;
   font-weight: 700;
-  color: var(--text-primary, #0f172a);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
   margin: 6px 0 4px 0;
 }
 
@@ -154,7 +171,7 @@
 
 .dab-kpi-meta {
   font-size: 0.74rem;
-  color: var(--text-secondary, #64748b);
+  color: var(--text-secondary);
 }
 
 .dab-controls-bar {
@@ -168,10 +185,10 @@
 .dab-subtabs {
   display: flex;
   gap: 6px;
-  background-color: var(--bg-toggle, #f1f5f9);
+  background-color: var(--bg-subtab);
   padding: 4px;
-  border-radius: 10px;
-  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: var(--radius-control, 10px);
+  border: 1px solid var(--border-color);
 }
 
 .dab-subtab {
@@ -184,26 +201,34 @@
   border-radius: 7px;
   font-size: 0.8rem;
   font-weight: 600;
-  color: var(--text-secondary, #475569);
+  color: var(--text-secondary);
   cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.dab-subtab:hover {
+  color: var(--text-primary);
+  background-color: var(--bg-card-hover, var(--bg-hover));
 }
 
 .dab-subtab.active {
-  background-color: var(--bg-card, #ffffff);
-  color: #0284c7;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+  background-color: var(--bg-card);
+  color: var(--color-sky);
+  box-shadow: var(--shadow-sm);
 }
 
 .dab-card-panel {
-  background-color: var(--bg-card, #ffffff);
-  border: 1px solid var(--border-color, #e2e8f0);
-  border-radius: 12px;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-card, 14px);
+  box-shadow: var(--shadow-card);
   padding: 18px;
 }
 
 .dab-card-panel h3 {
   margin: 0 0 14px 0;
   font-size: 0.98rem;
+  color: var(--text-primary);
 }
 
 .dab-action-list {
@@ -213,13 +238,19 @@
 }
 
 .dab-action-row {
-  border: 1px solid var(--border-color, #e2e8f0);
-  border-radius: 10px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-control, 10px);
+  background-color: var(--bg-card-subtle, var(--bg-main));
   padding: 14px;
   display: flex;
   justify-content: space-between;
   gap: 16px;
   flex-wrap: wrap;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.dab-action-row:hover {
+  background-color: var(--bg-card-hover, var(--bg-hover));
 }
 
 .dab-action-main {
@@ -237,17 +268,19 @@
 .dab-action-main h4 {
   margin: 0 0 4px 0;
   font-size: 0.92rem;
+  color: var(--text-primary);
 }
 
 .dab-action-main p {
   margin: 0 0 6px 0;
   font-size: 0.8rem;
-  color: var(--text-secondary, #475569);
+  color: var(--text-secondary);
 }
 
 .dab-action-meta {
   font-size: 0.76rem;
-  color: var(--text-secondary, #64748b);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
 }
 
 .dab-action-controls {
@@ -259,10 +292,12 @@
 }
 
 .dab-note-input {
-  border: 1px solid var(--border-color, #cbd5e1);
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   padding: 7px 10px;
   font-size: 0.8rem;
+  background-color: var(--bg-card);
+  color: var(--text-primary);
 }
 
 .dab-btn-group {
@@ -278,36 +313,56 @@
   width: 100%;
   border-collapse: collapse;
   font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .dab-table th,
 .dab-table td {
   text-align: left;
   padding: 10px 12px;
-  border-bottom: 1px solid var(--border-color, #e2e8f0);
+  border-bottom: 1px solid var(--border-color);
 }
 
 .dab-table th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
   font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--text-secondary, #64748b);
-  background-color: var(--bg-main, #f8fafc);
+  color: var(--text-secondary);
+  background-color: var(--bg-table-head, var(--bg-subtab));
+  border-bottom: 1px solid var(--border-color);
+  white-space: nowrap;
+}
+
+.dab-table tbody tr {
+  transition: background-color 0.14s ease;
+}
+
+.dab-table tbody tr:hover {
+  background-color: var(--bg-card-hover, var(--bg-hover));
 }
 
 .dab-code {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
   font-weight: 700;
   font-size: 0.78rem;
 }
 
 .dab-mono-cell {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
   font-size: 0.74rem;
+  color: var(--text-secondary);
 }
 
 .dab-badge {
   font-size: 0.7rem;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
   padding: 2px 8px;
   border-radius: 999px;
   display: inline-block;
@@ -338,9 +393,9 @@
 }
 
 .dab-badge-slate {
-  background-color: #f1f5f9;
-  color: #475569;
-  border: 1px solid #cbd5e1;
+  background-color: var(--bg-subtab);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-color);
 }
 
 .dab-stack {
@@ -360,8 +415,11 @@
 }
 
 .dab-modal {
-  background-color: var(--bg-card, #ffffff);
-  border-radius: 12px;
+  background-color: var(--bg-card);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-card, 14px);
+  box-shadow: var(--shadow-modal);
   width: 420px;
   max-width: 92vw;
   padding: 20px;
@@ -377,6 +435,7 @@
 .dab-modal-header h3 {
   margin: 0;
   font-size: 1rem;
+  color: var(--text-primary);
 }
 
 .dab-modal-body {
@@ -390,12 +449,15 @@
   flex-direction: column;
   gap: 4px;
   font-size: 0.82rem;
+  color: var(--text-secondary);
 }
 
 .dab-form-row input {
-  border: 1px solid var(--border-color, #cbd5e1);
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   padding: 7px 10px;
+  background-color: var(--bg-card);
+  color: var(--text-primary);
 }
 
 .dab-modal-footer {
@@ -405,31 +467,20 @@
   margin-top: 8px;
 }
 
+.dab-btn-primary:focus-visible,
+.dab-btn-secondary:focus-visible,
+.dab-subtab:focus-visible,
+.dab-note-input:focus-visible,
+.dab-form-row input:focus-visible,
+.dab-banner-close:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
 @media (max-width: 1024px) {
   .dab-telemetry-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-}
-
-[data-theme="dark"] .dab-container {
-  color: #f8fafc;
-}
-
-[data-theme="dark"] .dab-subtabs {
-  background-color: #0f172a;
-  border-color: #334155;
-}
-
-[data-theme="dark"] .dab-subtab.active {
-  background-color: #1e293b;
-  color: #38bdf8;
-}
-
-[data-theme="dark"] .dab-note-input,
-[data-theme="dark"] .dab-form-row input {
-  background-color: #0f172a;
-  color: #f8fafc;
-  border-color: #334155;
 }
 
 [data-theme="dark"] .dab-banner-success { background-color: rgba(16, 185, 129, 0.14); color: #a7f3d0; border-color: rgba(16, 185, 129, 0.4); }
@@ -438,4 +489,4 @@
 [data-theme="dark"] .dab-badge-sky { background-color: rgba(14, 165, 233, 0.18); color: #7dd3fc; border-color: rgba(14, 165, 233, 0.4); }
 [data-theme="dark"] .dab-badge-amber { background-color: rgba(245, 158, 11, 0.18); color: #fcd34d; border-color: rgba(245, 158, 11, 0.4); }
 [data-theme="dark"] .dab-badge-rose { background-color: rgba(244, 63, 94, 0.18); color: #fda4af; border-color: rgba(244, 63, 94, 0.4); }
-[data-theme="dark"] .dab-badge-slate { background-color: #334155; color: #e2e8f0; border-color: #475569; }
+[data-theme="dark"] .dab-badge-slate { background-color: var(--bg-subtab); color: var(--text-primary); border-color: var(--border-color); }
