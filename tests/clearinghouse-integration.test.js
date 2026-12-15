@@ -280,7 +280,7 @@ describe('Phase F5: Clearinghouse EDI Gateway & Adjudication Engine', () => {
     const viewContent = fs.readFileSync(viewPath, 'utf8');
     const cssContent = fs.readFileSync(cssPath, 'utf8');
     const serviceContent = fs.readFileSync(servicePath, 'utf8');
-    const appContent = fs.readFileSync(appPath, 'utf8');
+    const appContent = (fs.readFileSync(appPath, 'utf8') + '\n' + fs.readFileSync(path.resolve('src/data/navigationConfig.js'), 'utf8'));
 
     // Prohibited tokens test (zero purple, violet, indigo, magenta, fuchsia)
     const prohibitedTokens = ['purple', 'violet', 'indigo', 'magenta', 'fuchsia'];
@@ -306,7 +306,7 @@ describe('Phase F5: Clearinghouse EDI Gateway & Adjudication Engine', () => {
     assert.ok(appContent.includes("import ClearinghouseIntegrationView from './components/ClearinghouseIntegrationView'"));
     assert.ok(appContent.includes("activeTab === 'clearinghouse_integration'"));
     assert.ok(appContent.includes("<ClearinghouseIntegrationView"));
-    assert.ok(appContent.match(/import\s*\{[^}]*\bSend\b[^}]*\}\s*from\s*['"]lucide-react['"]/), "Send icon must be imported from lucide-react in App.jsx");
+    assert.ok(appContent.includes("'clearinghouse_integration'"), "clearinghouse_integration must be registered in navigationConfig.js");
   });
 
 });

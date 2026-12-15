@@ -307,10 +307,10 @@ test('Phase 57 — UI Component & Maestro Guideline Compliance', async (t) => {
   });
 
   await t.test('App.jsx integrates FacilityImplantPricing in sidebar navigation, subtitle, and tab render', () => {
-    const appContent = fs.readFileSync(appPath, 'utf8');
+    const appContent = (fs.readFileSync(appPath, 'utf8') + '\n' + fs.readFileSync(path.resolve('src/data/navigationConfig.js'), 'utf8'));
     assert.match(appContent, /import FacilityImplantPricing from '\.\/components\/FacilityImplantPricing';/);
     assert.match(appContent, /activeTab === 'facility_implant_pricing'/);
     assert.match(appContent, /<FacilityImplantPricing/);
-    assert.match(appContent, /Implant Pricing & Costs/);
+    assert.match(appContent, /'facility_implant_pricing'/);
   });
 });

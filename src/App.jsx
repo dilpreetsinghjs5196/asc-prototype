@@ -215,6 +215,12 @@ import {
   applyDisplayPreferencesToDocument
 } from './utils/displayPreferences';
 import { rbacService, CANONICAL_ROLES } from './lib/rbacService';
+import {
+  NAVIGATION_GROUPS,
+  resolveTabId,
+  getBreadcrumbForTab,
+  canRoleSeeNavItem
+} from './data/navigationConfig';
 import Swal from 'sweetalert2';
 import { useInactivityTimeout } from './hooks/useInactivityTimeout';
 import {
@@ -232,9 +238,7 @@ import {
   Cell
 } from 'recharts';
 import {
-  Mic,
   LayoutDashboard,
-  Clock,
   Stethoscope,
   TrendingUp,
   Package,
@@ -243,53 +247,40 @@ import {
   DollarSign,
   Receipt,
   Settings,
-  Sliders,
   CheckCircle,
   Search,
-  XCircle,
-  UserCheck,
   Users,
   Shield,
-  ShieldCheck,
-  ClipboardCheck,
-  Lock,
   ShieldAlert,
   CalendarDays,
-  Bot,
   Activity,
   Sun,
   Moon,
-  Brain,
-  Upload,
   LogOut,
   User,
   Building2,
   ChevronDown,
   CheckCircle2,
-  Layers,
-  FileText,
-  GitFork,
-  ClipboardList,
-  Cpu,
-  Scale,
-  CreditCard,
-  BookOpen,
-  FileCheck,
-  FileCheck2,
   FileSpreadsheet,
-  History,
-  ArrowRightLeft,
-  Award,
-  Zap,
-  Target,
-  Server,
-  Workflow,
-  Code2,
-  Send,
-  Landmark,
   Database,
-  Calculator
+  Calculator,
+  FileBarChart,
+  ChevronRight
 } from 'lucide-react';
+
+const NAV_GROUP_ICONS = {
+  LayoutDashboard,
+  CalendarDays,
+  Users,
+  Activity,
+  DollarSign,
+  Receipt,
+  FileSpreadsheet,
+  Sparkles,
+  FileBarChart,
+  Database,
+  Settings
+};
 
 // ==========================================
 // MTD COMMAND CENTER MOCK DATA
@@ -1094,6 +1085,47 @@ export default function App() {
   }, [accountMenuOpen, facilityDropdownOpen, displayMenuOpen]);
 
   const [activeTab, setActiveTab] = useState('dashboard');
+  const [expandedNavGroups, setExpandedNavGroups] = useState(() => ({
+    executive_command_center: true
+  }));
+
+  const resolvedActiveTab = resolveTabId(activeTab);
+  const activeBreadcrumb = React.useMemo(
+    () => getBreadcrumbForTab(resolvedActiveTab),
+    [resolvedActiveTab]
+  );
+
+  useEffect(() => {
+    const resolved = resolveTabId(activeTab);
+    if (resolved !== activeTab) {
+      setActiveTab(resolved);
+      return;
+    }
+    const crumb = getBreadcrumbForTab(resolved);
+    if (crumb?.groupId) {
+      setExpandedNavGroups((prev) =>
+        prev[crumb.groupId] ? prev : { ...prev, [crumb.groupId]: true }
+      );
+    }
+  }, [activeTab]);
+
+  const handleNavSelect = (tabId) => {
+    const resolved = resolveTabId(tabId);
+    if (resolved === 'report_center') {
+      setActiveTab('report_center');
+    } else {
+      setActiveTab(resolved);
+    }
+    setSelectedSurgeon(null);
+    const crumb = getBreadcrumbForTab(resolved);
+    if (crumb?.groupId) {
+      setExpandedNavGroups((prev) => ({ ...prev, [crumb.groupId]: true }));
+    }
+  };
+
+  const toggleNavGroup = (groupId) => {
+    setExpandedNavGroups((prev) => ({ ...prev, [groupId]: !prev[groupId] }));
+  };
   const [dashboardSubTab, setDashboardSubTab] = useState('overview');
   const [timeFilter, setTimeFilter] = useState('All');
   const [filterDate, setFilterDate] = useState(() => new Date());
@@ -1629,7 +1661,7 @@ export default function App() {
       totalCases: filteredSurgeries.length,
       topSpecialty,
       topFacility,
-      dynamicSupplyBreakdown: dynamicSupplyBreakdown.length > 0 ? dynamicSupplyBreakdown : MOCK_SUPPLY_BREAKDOWN,
+      dynamicSupplyBreakdown: dynamicSupplyBreakdown.length > 0 ? dynamicSupplyBreakdown : [],
       financialsTrend: weeksAgg,
       specialtyDist: specialtyDistArray,
       facilityComparative: facilityCompArray
@@ -2829,1199 +2861,63 @@ export default function App() {
         />
 
         <nav className="sidebar-menu" ref={sidebarNavRef}>
-          <div className="sidebar-section-header" style={{ paddingTop: '4px' }}>
-            🏠 Dashboard
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'dashboard' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('dashboard'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><LayoutDashboard size={16} /></div>
-            Executive Dashboard
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'overview' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('overview'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><TrendingUp size={16} /></div>
-            Executive Summary
-          </div>
+          {NAVIGATION_GROUPS.map((group) => {
+            const visibleItems = group.items.filter((item) =>
+              canRoleSeeNavItem(authUser?.role, item, group)
+            );
+            if (visibleItems.length === 0) return null;
+            const GroupIcon = NAV_GROUP_ICONS[group.icon] || LayoutDashboard;
+            const isExpanded = Boolean(expandedNavGroups[group.id]);
+            const hasActiveItem = visibleItems.some(
+              (item) =>
+                resolvedActiveTab === item.tabId ||
+                (Array.isArray(item.subTabs) && item.subTabs.includes(resolvedActiveTab))
+            );
 
-          <div className="sidebar-section-divider"></div>
-
-          <div className="sidebar-section-header">
-            📅 Scheduling
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'scheduler' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('scheduler'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><CalendarDays size={16} /></div>
-            Surgical Case Log
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'caselog_scheduling' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('caselog_scheduling'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><CalendarDays size={16} /></div>
-            Case logs Scheduling
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'or_block_schedule' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('or_block_schedule'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><CalendarDays size={16} /></div>
-            OR Daily Block Calendar
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'cancellations' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('cancellations'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><XCircle size={16} /></div>
-            Case Cancellations
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'or_model' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('or_model'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Building2 size={16} /></div>
-            Operating Room Master
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'room_staffing' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('room_staffing'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Clock size={16} /></div>
-            Room Staffing Windows
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'block_schedule' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('block_schedule'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><CalendarDays size={16} /></div>
-            Block Schedule Master
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'block_releases' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('block_releases'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><ArrowRightLeft size={16} /></div>
-            Block Releases & Open Pool
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'or_utilization' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('or_utilization'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Activity size={16} /></div>
-            OR Utilization & Benchmarking
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'block_utilization' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('block_utilization'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Award size={16} /></div>
-            Block Utilization & Rightsizing
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'booking_accuracy' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('booking_accuracy'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Sliders size={16} /></div>
-            Booking Accuracy & Bias
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'turnover_metrics' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('turnover_metrics'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Clock size={16} /></div>
-            Turnover Metrics & Delays
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'duration_prediction' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('duration_prediction'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Activity size={16} /></div>
-            Duration Prediction Models
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'recoverable_capacity' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('recoverable_capacity'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Zap size={16} /></div>
-            Recoverable Capacity &amp; Yield
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'next_best_case' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('next_best_case'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Award size={16} /></div>
-            Next Best Case Matcher
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'cp_sat_optimizer' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('cp_sat_optimizer'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Cpu size={16} /></div>
-            CP-SAT Schedule Optimizer
-          </div>
-
-          <div className="sidebar-section-divider"></div>
-
-          <div className="sidebar-section-header">
-            👥 Patients
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'patients' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('patients'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Users size={16} /></div>
-            Patient Registry
-          </div>
-
-          <div className="sidebar-section-divider"></div>
-
-          <div className="sidebar-section-header">
-            🏢 Operating Rooms
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'or' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('or'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Clock size={16} /></div>
-            Operating Room Performance
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'ot_cost_manage' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('ot_cost_manage'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><DollarSign size={16} /></div>
-            Operating Room Costs
-          </div>
-
-          <div className="sidebar-section-divider"></div>
-
-          <div className="sidebar-section-header">
-            👨‍⚕️ Providers
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'surgeons_manage' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('surgeons_manage'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><UserCheck size={16} /></div>
-            Surgeon Management
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'surgeon_intelligence' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('surgeon_intelligence'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Award size={16} /></div>
-            Surgeon Intelligence
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'surgeon_financial_scorecard' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('surgeon_financial_scorecard'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><DollarSign size={16} /></div>
-            Surgeon Financial Scorecard
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'surgeon_implant_variance' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('surgeon_implant_variance'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Package size={16} /></div>
-            Surgeon Implant Variance
-          </div>
-          <div
-            className={`menu-item ${(activeTab === 'surgeons' || selectedSurgeon) ? 'active' : ''}`}
-            onClick={() => { setActiveTab('surgeons'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><UserCheck size={16} /></div>
-            Surgeon Performance
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'staff_manage' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('staff_manage'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Users size={16} /></div>
-            Nurses & Staff Management
-          </div>
-
-          <div className="sidebar-section-divider"></div>
-
-          <div className="sidebar-section-header">
-            🏥 Clinical
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'cpt_manage' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('cpt_manage'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Sliders size={16} /></div>
-            CPT Codes Management
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'medicare_rates' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('medicare_rates'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Scale size={16} /></div>
-            Medicare ASC Rates
-          </div>
-          <div
-            className={`menu-item ${(activeTab === 'payer_master' || activeTab === 'payer') && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('payer_master'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><CreditCard size={16} /></div>
-            Payer & Plan Master
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'payer_intelligence' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('payer_intelligence'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><TrendingUp size={16} /></div>
-            Payer Intelligence
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'payer_contract_performance' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('payer_contract_performance'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><FileCheck size={16} /></div>
-            Contract Performance
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'cpt_intelligence' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('cpt_intelligence'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Activity size={16} /></div>
-            CPT Intelligence
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'cpt_economics' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('cpt_economics'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><DollarSign size={16} /></div>
-            CPT Economics
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'cpt_denial_payment' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('cpt_denial_payment'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><AlertTriangle size={16} /></div>
-            Denial & Payment Performance
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'vendor_cost_comparison' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('vendor_cost_comparison'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Scale size={16} /></div>
-            Vendor Cost Comparison
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'implant_taxonomy' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('implant_taxonomy'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Layers size={16} /></div>
-            Implant Taxonomy
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'cpt_implant_matrix' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('cpt_implant_matrix'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><GitFork size={16} /></div>
-            CPT-to-Implant Matrix
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'implant_vendors' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('implant_vendors'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Building2 size={16} /></div>
-            Vendor Master
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'implant_skus' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('implant_skus'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Package size={16} /></div>
-            Product SKU Master
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'vendor_component_mappings' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('vendor_component_mappings'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Layers size={16} /></div>
-            Supplier Matrix
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'facility_vendor_contracts' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('facility_vendor_contracts'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><FileText size={16} /></div>
-            Vendor Contracts
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'facility_implant_pricing' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('facility_implant_pricing'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><DollarSign size={16} /></div>
-            Implant Pricing & Costs
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'surgeon_preference_cards' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('surgeon_preference_cards'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><ClipboardList size={16} /></div>
-            Preference Cards
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'case_implant_usage' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('case_implant_usage'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Cpu size={16} /></div>
-            Case Implant Usage
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'claim_scrubber' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('claim_scrubber'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Shield size={16} /></div>
-            Claim Scrubbing & Edits
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'upload_code_files' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('upload_code_files'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Upload size={16} /></div>
-            Upload new Code Files
-          </div>
-
-          <div className="sidebar-section-divider"></div>
-
-          <div className="sidebar-section-header">
-            📊 Analytics
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'business_analysis' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('business_analysis'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Activity size={16} /></div>
-            Full Business Analysis
-          </div>
-
-          <div className="sidebar-section-divider"></div>
-
-          <div className="sidebar-section-header">
-            🤖 AI Center
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'ai_analyst' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('ai_analyst'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Sparkles size={16} /></div>
-            AI Analyst (Tool-Gated)
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'ai_tool_gateway' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('ai_tool_gateway'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Cpu size={16} /></div>
-            AI Tool Gateway
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'ai_permissions' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('ai_permissions'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><ShieldCheck size={16} /></div>
-            AI Permissions
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'ai_tool_definitions' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('ai_tool_definitions'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Code2 size={16} /></div>
-            AI Tool Definitions
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'ai_evidence_citations' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('ai_evidence_citations'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><FileCheck size={16} /></div>
-            AI Evidence & Citations
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'ai_hallucination_rules' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('ai_hallucination_rules'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><ShieldAlert size={16} /></div>
-            AI Hallucination Rules
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'ai_human_approval' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('ai_human_approval'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><UserCheck size={16} /></div>
-            AI Human Approval
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'ai_voice_architecture' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('ai_voice_architecture'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Mic size={16} /></div>
-            AI Voice Architecture
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'ai_benchmark_evaluation' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('ai_benchmark_evaluation'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Award size={16} /></div>
-            AI Benchmark & Evaluation
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'next_best_financial_action' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('next_best_financial_action'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><TrendingUp size={16} /></div>
-            Next Best Action (NBFA)
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'recommendation_priority_model' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('recommendation_priority_model'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Scale size={16} /></div>
-            Recommendation Priority Model
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'recommendation_evidence' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('recommendation_evidence'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><FileCheck2 size={16} /></div>
-            Recommendation Evidence
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'recommendation_approvals' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('recommendation_approvals'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><UserCheck size={16} /></div>
-            Human Approval Workflow
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'decision_ledger' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('decision_ledger'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><History size={16} /></div>
-            Decision Ledger & Outcomes
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'recommendation_outcomes' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('recommendation_outcomes'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Award size={16} /></div>
-            Outcome Tracking & Attribution
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'realized_value' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('realized_value'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><DollarSign size={16} /></div>
-            Realized Value & ROI
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'ai_ops_analyst' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('ai_ops_analyst'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Sparkles size={16} /></div>
-            AI Insights
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'instruction' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('instruction'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Bot size={16} /></div>
-            Instruction Panel
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'ai_agent' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('ai_agent'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Brain size={16} /></div>
-            AI Agent
-          </div>
-
-          <div className="sidebar-section-divider"></div>
-
-          <div className="sidebar-section-header">
-            ⚙️ Administration
-          </div>
-          {['super_admin', 'org_admin'].includes(userRole) && (
-            <div
-              className={`menu-item ${activeTab === 'facility_management' && !selectedSurgeon ? 'active' : ''}`}
-              onClick={() => { setActiveTab('facility_management'); setSelectedSurgeon(null); }}
-            >
-              <div className="menu-item-icon"><Building2 size={16} /></div>
-              Facility Management
-            </div>
-          )}
-          <div
-            className={`menu-item ${activeTab === 'user_management' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('user_management'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Users size={16} /></div>
-            User Accounts
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'role_management' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('role_management'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Shield size={16} /></div>
-            Roles & Permissions
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'audit_logs' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('audit_logs'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Activity size={16} /></div>
-            Audit Logs
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'settings' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('settings'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Settings size={16} /></div>
-            System Settings
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'financial_dictionary' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('financial_dictionary'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><BookOpen size={16} /></div>
-            Financial Data Dictionary
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'case_ledger' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('case_ledger'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><FileText size={16} /></div>
-            Case Financial Ledger
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'case_cost_model' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('case_cost_model'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Layers size={16} /></div>
-            Case Cost Model
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'facility_financial_settings' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('facility_financial_settings'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Building2 size={16} /></div>
-            Facility Financial Settings
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'contribution_margin_engine' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('contribution_margin_engine'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><TrendingUp size={16} /></div>
-            Contribution Margin Engine
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'contribution_per_or_hour' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('contribution_per_or_hour'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Clock size={16} /></div>
-            Contribution Per OR Hour
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'financial_completeness' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('financial_completeness'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><ShieldCheck size={16} /></div>
-            Financial Completeness Score
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'calculation_versioning' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('calculation_versioning'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Lock size={16} /></div>
-            Calculation Versioning & Freeze
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'management_pnl' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('management_pnl'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><FileSpreadsheet size={16} /></div>
-            Management P&L (CFO)
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'budget_variance' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('budget_variance'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Scale size={16} /></div>
-            Budget vs. Actual (BvA)
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'rolling_forecast' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('rolling_forecast'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><TrendingUp size={16} /></div>
-            Rolling Forecast (CFO)
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'cash_forecast' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('cash_forecast'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><DollarSign size={16} /></div>
-            13-Week Cash (CFO)
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'break_even' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('break_even'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Target size={16} /></div>
-            Break-Even (CFO)
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'scenario_modeling' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('scenario_modeling'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Sliders size={16} /></div>
-            Scenario Modeling (CFO)
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'board_reporting' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('board_reporting'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Award size={16} /></div>
-            Board Reporting (CFO)
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'roi_value_report' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('roi_value_report'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><TrendingUp size={16} /></div>
-            ROI & Value Report (CFO)
-          </div>
-
-          <div className="sidebar-section-divider" style={{ marginTop: '16px', marginBottom: '8px' }}></div>
-          <div className="sidebar-section-header" style={{ padding: '4px 16px', fontSize: '11px', fontWeight: '700', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-            Revenue Cycle (RCM)
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'claims_model' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('claims_model'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><FileText size={16} /></div>
-            Claims Management & Lifecycle
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'edi_837_ingestion' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('edi_837_ingestion'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Upload size={16} /></div>
-            837 Ingestion & Case Matching
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'edi_835_remittance' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('edi_835_remittance'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Receipt size={16} /></div>
-            835 Remittance & Adjudication
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'payment_adjustments' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('payment_adjustments'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><CreditCard size={16} /></div>
-            Payments & Cash Posting
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'carc_rarc_model' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('carc_rarc_model'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Shield size={16} /></div>
-            CARC/RARC Denial Intelligence
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'denials_model' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('denials_model'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><ShieldAlert size={16} /></div>
-            Denials & Appeals Engine
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'appeals_workflow' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('appeals_workflow'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Scale size={16} /></div>
-            Appeals & Dispute Workflow
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'patient_balances' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('patient_balances'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><UserCheck size={16} /></div>
-            Patient Balances & Collections
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'ar_aging' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('ar_aging'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><TrendingUp size={16} /></div>
-            AR Aging & Work Queues
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'reconciliation_engine' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('reconciliation_engine'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><CheckCircle size={16} /></div>
-            Reconciliation & Variances
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'revenue_leakage' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('revenue_leakage'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><AlertTriangle size={16} /></div>
-            Revenue Leakage Engine
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'unbilled_cases' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('unbilled_cases'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Clock size={16} /></div>
-            Unbilled Case Detection
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'missing_charges' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('missing_charges'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Search size={16} /></div>
-            Missing Charge Detection
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'underpayments' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('underpayments'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><DollarSign size={16} /></div>
-            Underpayment Detection
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'variance_validation' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('variance_validation'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><FileCheck size={16} /></div>
-            Variance Validation
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'recovery_cases' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('recovery_cases'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><History size={16} /></div>
-            Recovery Evidence & Timeline
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'payer_patterns' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('payer_patterns'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><GitFork size={16} /></div>
-            Payer Underpayment Patterns
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'denial_prioritization' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('denial_prioritization'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Scale size={16} /></div>
-            Denial Prioritization
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'missing_secondary' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('missing_secondary'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><ShieldCheck size={16} /></div>
-            Missing Secondary Payment
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'patient_ar_recovery' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('patient_ar_recovery'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Users size={16} /></div>
-            Patient AR Recovery
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'implant_carveout' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('implant_carveout'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Cpu size={16} /></div>
-            Implant Carveouts
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'opportunity_priority' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('opportunity_priority'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><TrendingUp size={16} /></div>
-            Opportunity Priority (ROPS)
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'recovery_workqueue' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('recovery_workqueue'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><ClipboardList size={16} /></div>
-            Recovery Workqueue
-          </div>
-
-          <div className="sidebar-section-divider" style={{ marginTop: '16px', marginBottom: '8px' }}></div>
-          <div className="sidebar-section-header" style={{ padding: '4px 16px', fontSize: '11px', fontWeight: '700', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-            Enterprise Integrations (Phase 15)
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'integration_framework' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('integration_framework'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Server size={16} /></div>
-            Integration Framework
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'import_validation' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('import_validation'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Workflow size={16} /></div>
-            Import Validation Pipeline
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'excel_csv_import' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('excel_csv_import'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><FileSpreadsheet size={16} /></div>
-            Excel / CSV Import
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'sis_integration' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('sis_integration'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Server size={16} /></div>
-            SIS Integration
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'hst_integration' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('hst_integration'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Server size={16} /></div>
-            HST Pathways Integration
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'clearinghouse_integration' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('clearinghouse_integration'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Send size={16} /></div>
-            Clearinghouse EDI
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'accounting_integration' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('accounting_integration'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Landmark size={16} /></div>
-            Accounting & GL
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'payroll_integration' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('payroll_integration'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Users size={16} /></div>
-            Payroll & Clinical Labor
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'inventory_integration' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('inventory_integration'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Package size={16} /></div>
-            Inventory & Materials
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'vendor_invoice_import' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('vendor_invoice_import'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Receipt size={16} /></div>
-            Vendor Invoice Import
-          </div>
-
-          <div className="sidebar-section-divider" style={{ marginTop: '16px', marginBottom: '8px' }}></div>
-          <div className="sidebar-section-header" style={{ padding: '4px 16px', fontSize: '11px', fontWeight: '700', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-            Data Quality Governance (Phase 16)
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'data_quality_framework' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('data_quality_framework'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><ShieldCheck size={16} /></div>
-            Data Quality Framework
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'case_completeness_score' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('case_completeness_score'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><FileCheck2 size={16} /></div>
-            Case Completeness Score
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'dq_financial_completeness' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('dq_financial_completeness'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Scale size={16} /></div>
-            Financial Completeness Gate
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'import_exception_queue' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('import_exception_queue'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><ClipboardList size={16} /></div>
-            Import Exception Queue
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'duplicate_matching_rules' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('duplicate_matching_rules'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><GitFork size={16} /></div>
-            Duplicate & Matching Rules
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'source_provenance' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('source_provenance'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><History size={16} /></div>
-            Source Provenance Lineage
-          </div>
-
-          <div className="sidebar-section-divider" style={{ marginTop: '16px', marginBottom: '8px' }}></div>
-          <div className="sidebar-section-header" style={{ padding: '4px 16px', fontSize: '11px', fontWeight: '700', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-            Enterprise Reporting (Phase 17)
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'reporting_architecture' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('reporting_architecture'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><FileSpreadsheet size={16} /></div>
-            Reporting Architecture
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'daily_admin_brief' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('daily_admin_brief'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><CalendarDays size={16} /></div>
-            Daily Admin Brief
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'weekly_revenue_leakage_report' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('weekly_revenue_leakage_report'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><TrendingUp size={16} /></div>
-            Weekly Leakage Report
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'report_center' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('report_center'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><FileText size={16} /></div>
-            Report Center
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'monthly_cfo_report' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('monthly_cfo_report'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Landmark size={16} /></div>
-            Monthly CFO Report
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'surgeon_scorecard_report' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('surgeon_scorecard_report'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Award size={16} /></div>
-            Surgeon Scorecard
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'payer_scorecard_report' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('payer_scorecard_report'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Scale size={16} /></div>
-            Payer Scorecard
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'cpt_economics_report' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('cpt_economics_report'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Layers size={16} /></div>
-            CPT Economics Report
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'or_block_report' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('or_block_report'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><CalendarDays size={16} /></div>
-            OR Block Report
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'denial_ar_report' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('denial_ar_report'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><ShieldAlert size={16} /></div>
-            Denial & AR Report
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'board_package_report' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('board_package_report'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><BookOpen size={16} /></div>
-            Board Package
-          </div>
-
-          <div className="sidebar-section-divider" style={{ marginTop: '16px', marginBottom: '8px' }}></div>
-          <div className="sidebar-section-header" style={{ padding: '4px 16px', fontSize: '11px', fontWeight: '700', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-            QA &amp; Production (Phase 18)
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'master_qa_plan' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('master_qa_plan'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><FileCheck2 size={16} /></div>
-            Master QA Plan
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'golden_dataset' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('golden_dataset'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Database size={16} /></div>
-            Golden Dataset
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'financial_test_cases' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('financial_test_cases'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Scale size={16} /></div>
-            Financial Test Cases
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'payer_contract_test_cases' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('payer_contract_test_cases'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><FileText size={16} /></div>
-            Payer Contract Test Cases
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'rls_tenant_isolation' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('rls_tenant_isolation'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><ShieldAlert size={16} /></div>
-            RLS & Tenant Isolation
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'rcm_test_cases' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('rcm_test_cases'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Receipt size={16} /></div>
-            RCM Test Cases
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'import_test_cases' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('import_test_cases'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Upload size={16} /></div>
-            Import Test Cases
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'ai_test_cases' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('ai_test_cases'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Brain size={16} /></div>
-            AI Test Cases
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'scheduling_optimizer_tests' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('scheduling_optimizer_tests'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Cpu size={16} /></div>
-            Optimizer Tests
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'performance_test_plan' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('performance_test_plan'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Activity size={16} /></div>
-            Performance Tests
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'uat_plan' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('uat_plan'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><FileCheck2 size={16} /></div>
-            UAT Plan
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'security_test_plan' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('security_test_plan'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><ShieldAlert size={16} /></div>
-            Security Test Plan
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'release_checklist' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('release_checklist'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Award size={16} /></div>
-            Release Checklist
-          </div>
-
-          <div className="sidebar-section-label">OPERATIONS (PHASE 19)</div>
-          <div
-            className={`menu-item ${activeTab === 'customer_onboarding' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('customer_onboarding'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><ClipboardList size={16} /></div>
-            Customer Onboarding
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'facility_configuration' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('facility_configuration'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Building2 size={16} /></div>
-            Facility Config (J1)
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'data_migration_checklist' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('data_migration_checklist'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><ArrowRightLeft size={16} /></div>
-            Data Migration (J2)
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'user_and_role_setup' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('user_and_role_setup'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Users size={16} /></div>
-            User &amp; Role Setup (J3)
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'support_incident_process' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('support_incident_process'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><History size={16} /></div>
-            Support &amp; Incidents (J4)
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'backup_disaster_recovery' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('backup_disaster_recovery'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><ShieldCheck size={16} /></div>
-            Backup &amp; DR (J5)
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'change_management' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('change_management'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><ClipboardCheck size={16} /></div>
-            Change Management (J6)
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'customer_success_roi' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('customer_success_roi'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><TrendingUp size={16} /></div>
-            Customer Success &amp; ROI (J7)
-          </div>
+            return (
+              <div key={group.id} className="sidebar-nav-group">
+                <button
+                  type="button"
+                  className={`sidebar-section-header sidebar-group-toggle ${hasActiveItem ? 'has-active' : ''}`}
+                  aria-expanded={isExpanded}
+                  aria-controls={`nav-group-${group.id}`}
+                  onClick={() => toggleNavGroup(group.id)}
+                >
+                  <span className="sidebar-group-title">
+                    <GroupIcon size={14} aria-hidden="true" />
+                    <span>{group.label}</span>
+                  </span>
+                  <ChevronDown
+                    size={14}
+                    className={`sidebar-group-chevron ${isExpanded ? 'expanded' : ''}`}
+                    aria-hidden="true"
+                  />
+                </button>
+                <div
+                  id={`nav-group-${group.id}`}
+                  className={`sidebar-group-items ${isExpanded ? 'expanded' : 'collapsed'}`}
+                >
+                  {visibleItems.map((item) => {
+                    const isItemActive =
+                      !selectedSurgeon &&
+                      (resolvedActiveTab === item.tabId ||
+                        (Array.isArray(item.subTabs) && item.subTabs.includes(resolvedActiveTab)));
+                    return (
+                      <button
+                        type="button"
+                        key={item.tabId}
+                        className={`menu-item ${isItemActive ? 'active' : ''}`}
+                        aria-current={isItemActive ? 'page' : undefined}
+                        onClick={() => handleNavSelect(item.tabId)}
+                      >
+                        <span className="menu-item-label">{item.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
 
           <div className="sidebar-section-divider" style={{ marginTop: '16px', marginBottom: '8px' }}></div>
 
@@ -4102,6 +2998,17 @@ export default function App() {
       <main className="main-content">
         <header className="main-header">
           <div className="header-title-area">
+            {(selectedSurgeon || activeBreadcrumb) && (
+              <nav className="app-breadcrumb" aria-label="Breadcrumb">
+                <span className="app-breadcrumb-group">
+                  {selectedSurgeon ? 'Surgeons & Workforce' : activeBreadcrumb.groupLabel}
+                </span>
+                <ChevronRight size={12} className="app-breadcrumb-sep" aria-hidden="true" />
+                <span className="app-breadcrumb-page">
+                  {selectedSurgeon ? `Surgeon Profile: ${selectedSurgeon}` : activeBreadcrumb.itemLabel}
+                </span>
+              </nav>
+            )}
             <h1 className="header-title">
               {selectedSurgeon ? `Surgeon Profile: ${selectedSurgeon}` : (
                 <>

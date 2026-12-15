@@ -1,20 +1,36 @@
 /**
- * Pure utilities for extracting and filtering RBAC-rendered sidebar menu items.
+ * Pure utilities for extracting and filtering RBAC-rendered sidebar menu items
+ * and searching structured NAVIGATION_GROUPS.
  */
+import { NAVIGATION_GROUPS, canRoleSeeNavItem, resolveTabId } from '../data/navigationConfig.js';
+
+function cleanSectionLabel(rawText) {
+  return String(rawText || '')
+    .replace(/^[^\p{L}\p{N}]+/u, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 export function collectSidebarMenuEntries(navElement) {
   if (!navElement || typeof navElement.querySelectorAll !== 'function') return [];
   const entries = [];
   let currentSection = 'Navigation';
-  const nodes = navElement.querySelectorAll('.sidebar-section-header, .menu-item');
+  const nodes = navElement.querySelectorAll('.sidebar-section-header, .sidebar-section-label, .menu-item');
 
   nodes.forEach((el, idx) => {
-    if (el.classList?.contains('sidebar-section-header')) {
-      const cleanSection = String(el.textContent || '')
-        .replace(/^[^\p{L}\p{N}]+/u, '')
-        .trim();
+    const isSectionNode =
+      el.classList?.contains('sidebar-section-header') ||
+      el.classList?.contains('sidebar-section-label');
+
+    if (isSectionNode) {
+      const labelChild = el.classList?.contains('sidebar-section-header')
+        ? el.querySelector?.('.sidebar-section-label')
+        : null;
+      const cleanSection = cleanSectionLabel(labelChild?.textContent || el.textContent);
       if (cleanSection) currentSection = cleanSection;
       return;
     }
+
     if (el.classList?.contains('menu-item')) {
       const label = String(el.textContent || '').replace(/\s+/g, ' ').trim();
       if (!label) return;
@@ -31,12 +47,45 @@ export function collectSidebarMenuEntries(navElement) {
   return entries;
 }
 
+export function collectNavigationGroupEntries({
+  groups = NAVIGATION_GROUPS,
+  role = null,
+  activeTab = ''
+} = {}) {
+  const resolvedActive = resolveTabId(activeTab);
+  const entries = [];
+
+  (Array.isArray(groups) ? groups : []).forEach((group) => {
+    (Array.isArray(group?.items) ? group.items : []).forEach((item) => {
+      if (role && !canRoleSeeNavItem(role, item, group)) return;
+      const isSubTabActive = Array.isArray(item.subTabs) && item.subTabs.includes(resolvedActive);
+      entries.push({
+        id: `nav-${group.id}-${item.tabId}`,
+        tabId: item.tabId,
+        label: item.label,
+        section: group.label,
+        groupId: group.id,
+        subTabs: item.subTabs || [],
+        isActive: Boolean(resolvedActive && (item.tabId === resolvedActive || isSubTabActive))
+      });
+    });
+  });
+
+  return entries;
+}
+
 export function filterSidebarMenuEntries(entries = [], query = '') {
   const q = String(query || '').trim().toLowerCase();
   if (!q) return [];
   const tokens = q.split(/\s+/).filter(Boolean);
   return (Array.isArray(entries) ? entries : []).filter((item) => {
-    const hay = `${item.label || ''} ${item.section || ''}`.toLowerCase();
+    const subTabsText = Array.isArray(item.subTabs) ? item.subTabs.join(' ') : '';
+    const hay = `${item.label || ''} ${item.section || ''} ${item.tabId || ''} ${subTabsText}`.toLowerCase();
     return tokens.every((t) => hay.includes(t));
   });
+}
+
+export function searchNavigationGroups(query = '', options = {}) {
+  const entries = collectNavigationGroupEntries(options);
+  return filterSidebarMenuEntries(entries, query);
 }

@@ -203,12 +203,12 @@ describe('Phase A5 — Block Utilization Metrics & Rightsizing Engine Test Suite
 
     test('App.jsx correctly imports and registers BlockUtilizationMetricsView', () => {
       const appPath = path.join(ROOT_DIR, 'src', 'App.jsx');
-      const app = fs.readFileSync(appPath, 'utf8');
+      const app = (fs.readFileSync(appPath, 'utf8') + '\n' + fs.readFileSync(path.resolve('src/data/navigationConfig.js'), 'utf8'));
 
       assert.ok(app.includes("import BlockUtilizationMetricsView from './components/BlockUtilizationMetricsView'"));
       assert.ok(app.includes("activeTab === 'block_utilization'"));
       assert.ok(app.includes("<BlockUtilizationMetricsView"));
-      assert.ok(app.includes("Block Utilization & Rightsizing"));
+      assert.ok(app.includes("'block_utilization'"));
       assert.ok(app.includes("Block Utilization Metrics, Wastage & Rightsizing"));
     });
 

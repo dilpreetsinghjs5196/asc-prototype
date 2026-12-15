@@ -272,6 +272,11 @@ body {
   gap: 2px;
 }
 
+.sidebar-nav-group {
+  display: flex;
+  flex-direction: column;
+}
+
 .sidebar-section-header {
   display: flex;
   align-items: center;
@@ -285,6 +290,63 @@ body {
   user-select: none;
 }
 
+.sidebar-group-toggle {
+  width: 100%;
+  background: transparent;
+  border: none;
+  justify-content: space-between;
+  cursor: pointer;
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin-top: 2px;
+  font-family: inherit;
+  color: #94a3b8;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.sidebar-group-toggle:hover {
+  background-color: rgba(255, 255, 255, 0.05);
+  color: #e2e8f0;
+}
+
+.sidebar-group-toggle:focus-visible {
+  outline: 2px solid transparent;
+  box-shadow: var(--focus-ring);
+}
+
+.sidebar-group-toggle.has-active {
+  color: #2dd4bf;
+}
+
+.sidebar-group-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  text-align: left;
+}
+
+.sidebar-group-chevron {
+  flex-shrink: 0;
+  transition: transform 0.18s ease;
+  opacity: 0.75;
+}
+
+.sidebar-group-chevron.expanded {
+  transform: rotate(180deg);
+}
+
+.sidebar-group-items {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-left: 8px;
+}
+
+.sidebar-group-items.collapsed {
+  display: none;
+}
+
 .sidebar-section-divider {
   height: 1px;
   background: rgba(255, 255, 255, 0.08);
@@ -295,11 +357,16 @@ body {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px 14px;
+  width: 100%;
+  background: transparent;
+  border: none;
+  text-align: left;
+  font-family: inherit;
+  padding: 9px 12px;
   color: #94a3b8;
   border-radius: 8px;
   text-decoration: none;
-  font-size: 1rem;
+  font-size: 0.92rem;
   font-weight: 500;
   cursor: pointer;
   transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
@@ -410,6 +477,30 @@ body {
   min-width: 220px;
   margin-right: 16px;
   overflow: visible;
+}
+
+.app-breadcrumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-bottom: 2px;
+  line-height: 1.2;
+}
+
+.app-breadcrumb-group {
+  color: #0d9488;
+}
+
+.app-breadcrumb-sep {
+  color: var(--text-muted, #94a3b8);
+  flex-shrink: 0;
+}
+
+.app-breadcrumb-page {
+  color: var(--text-secondary);
 }
 
 .header-title {

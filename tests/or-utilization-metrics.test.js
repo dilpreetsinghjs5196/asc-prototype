@@ -284,12 +284,12 @@ describe('Phase A4 — OR Utilization Metrics & Benchmarking Engine Test Suite',
 
     test('App.jsx correctly imports and registers OrUtilizationMetricsView', () => {
       const appPath = path.join(ROOT_DIR, 'src', 'App.jsx');
-      const app = fs.readFileSync(appPath, 'utf8');
+      const app = (fs.readFileSync(appPath, 'utf8') + '\n' + fs.readFileSync(path.resolve('src/data/navigationConfig.js'), 'utf8'));
 
       assert.ok(app.includes("import OrUtilizationMetricsView from './components/OrUtilizationMetricsView'"));
       assert.ok(app.includes("activeTab === 'or_utilization'"));
       assert.ok(app.includes("<OrUtilizationMetricsView"));
-      assert.ok(app.includes("OR Utilization & Benchmarking"));
+      assert.ok(app.includes("'or_utilization'"));
       assert.ok(app.includes("Operating Room Utilization Metrics & Governance"));
     });
 

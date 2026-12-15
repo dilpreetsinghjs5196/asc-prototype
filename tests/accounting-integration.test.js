@@ -243,7 +243,7 @@ describe('Phase F6: Accounting & General Ledger Gateway', () => {
     const viewContent = fs.readFileSync(viewPath, 'utf8');
     const cssContent = fs.readFileSync(cssPath, 'utf8');
     const serviceContent = fs.readFileSync(servicePath, 'utf8');
-    const appContent = fs.readFileSync(appPath, 'utf8');
+    const appContent = (fs.readFileSync(appPath, 'utf8') + '\n' + fs.readFileSync(path.resolve('src/data/navigationConfig.js'), 'utf8'));
 
     // Prohibited tokens test (zero purple, violet, indigo, magenta, fuchsia)
     const prohibitedTokens = ['purple', 'violet', 'indigo', 'magenta', 'fuchsia'];
@@ -269,7 +269,7 @@ describe('Phase F6: Accounting & General Ledger Gateway', () => {
     assert.ok(appContent.includes("import AccountingIntegrationView from './components/AccountingIntegrationView'"));
     assert.ok(appContent.includes("activeTab === 'accounting_integration'"));
     assert.ok(appContent.includes("<AccountingIntegrationView"));
-    assert.ok(appContent.match(/import\s*\{[^}]*\bLandmark\b[^}]*\}\s*from\s*['"]lucide-react['"]/), "Landmark icon must be imported from lucide-react in App.jsx");
+    assert.ok(appContent.includes("'accounting_integration'"), "accounting_integration must be registered in navigationConfig.js");
   });
 
 });

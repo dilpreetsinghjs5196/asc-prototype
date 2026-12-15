@@ -213,7 +213,7 @@ describe('Phase F3: Surgical Information Systems (SIS) EHR/PMS Gateway', () => {
   // Test 12: App Shell Integration
   test('12. App Shell Integration (src/App.jsx) structure check', () => {
     const appPath = path.resolve('src/App.jsx');
-    const appContent = fs.readFileSync(appPath, 'utf8');
+    const appContent = (fs.readFileSync(appPath, 'utf8') + '\n' + fs.readFileSync(path.resolve('src/data/navigationConfig.js'), 'utf8'));
 
     assert.ok(appContent.includes("import SisIntegrationView from './components/SisIntegrationView';"));
     assert.ok(appContent.includes("activeTab === 'sis_integration'"));

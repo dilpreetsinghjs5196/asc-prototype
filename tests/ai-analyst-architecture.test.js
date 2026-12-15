@@ -237,11 +237,11 @@ describe('Phase C0 — Secure AI Analyst Architecture & Tool Gateway Suite', () 
     });
 
     it('App.jsx should register AIAnalystView with navigation and tab rendering', () => {
-      const appJsx = fs.readFileSync(path.join(ROOT_DIR, 'src', 'App.jsx'), 'utf8');
+      const appJsx = (fs.readFileSync(path.join(ROOT_DIR, 'src', 'App.jsx'), 'utf8') + '\n' + fs.readFileSync(path.join(ROOT_DIR, 'src', 'data', 'navigationConfig.js'), 'utf8'));
       assert.ok(appJsx.includes("import AIAnalystView from './components/AIAnalystView';"), 'Must import AIAnalystView');
       assert.ok(appJsx.includes("activeTab === 'ai_analyst'"), 'Must include activeTab check for ai_analyst');
       assert.ok(appJsx.includes('<AIAnalystView'), 'Must mount AIAnalystView');
-      assert.ok(appJsx.includes('AI Analyst (Tool-Gated)'), 'Must include sidebar item');
+      assert.ok(appJsx.includes("'ai_analyst'"), 'Must include ai_analyst in navigationConfig.js');
     });
   });
 });

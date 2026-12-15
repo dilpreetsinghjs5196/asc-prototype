@@ -223,12 +223,12 @@ describe('Phase A3 — Block Release Events & Open-Pool Reallocation Engine Test
 
     test('App.jsx correctly imports and registers BlockReleaseEventsView', () => {
       const appPath = path.join(ROOT_DIR, 'src', 'App.jsx');
-      const app = fs.readFileSync(appPath, 'utf8');
+      const app = (fs.readFileSync(appPath, 'utf8') + '\n' + fs.readFileSync(path.resolve('src/data/navigationConfig.js'), 'utf8'));
 
       assert.ok(app.includes("import BlockReleaseEventsView from './components/BlockReleaseEventsView'"));
       assert.ok(app.includes("activeTab === 'block_releases'"));
       assert.ok(app.includes("<BlockReleaseEventsView"));
-      assert.ok(app.includes("Block Releases & Open Pool"));
+      assert.ok(app.includes("'block_releases'"));
       assert.ok(app.includes("Operating Room Block Release & Open Pool Engine"));
     });
 

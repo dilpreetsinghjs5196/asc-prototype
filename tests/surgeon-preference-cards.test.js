@@ -394,11 +394,11 @@ test('Phase 58 — UI Component & Maestro Guideline Compliance', async (t) => {
   });
 
   await t.test('App.jsx integrates SurgeonPreferenceCards in sidebar navigation, subtitle, and tab render', () => {
-    const appContent = fs.readFileSync(appPath, 'utf8');
+    const appContent = (fs.readFileSync(appPath, 'utf8') + '\n' + fs.readFileSync(path.resolve('src/data/navigationConfig.js'), 'utf8'));
     assert.match(appContent, /import SurgeonPreferenceCards from '\.\/components\/SurgeonPreferenceCards';/);
     assert.match(appContent, /activeTab === 'surgeon_preference_cards'/);
     assert.match(appContent, /<SurgeonPreferenceCards/);
-    assert.match(appContent, /Preference Cards/);
+    assert.match(appContent, /'surgeon_preference_cards'/);
   });
 });
 

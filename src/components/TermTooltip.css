@@ -93,6 +93,20 @@
   color: #94a3b8;
 }
 
+.asc-term-popover-source,
+.asc-term-popover-limitations {
+  margin-top: 5px;
+  padding-top: 5px;
+  border-top: 1px solid rgba(148, 163, 184, 0.16);
+  font-size: 0.68rem;
+  line-height: 1.35;
+  color: #cbd5e1;
+}
+
+.asc-term-popover-limitations {
+  color: #94a3b8;
+}
+
 @keyframes ascTermFadePortal {
   from {
     opacity: 0;

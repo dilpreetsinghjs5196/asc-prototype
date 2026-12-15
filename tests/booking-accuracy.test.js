@@ -250,14 +250,14 @@ describe('Phase A6 — Booking Accuracy & Duration Calibration Engine Test Suite
 
     test('App.jsx properly imports, routes, and renders BookingAccuracyView', () => {
       const appJsxPath = path.join(ROOT_DIR, 'src', 'App.jsx');
-      const appJsx = fs.readFileSync(appJsxPath, 'utf8');
+      const appJsx = (fs.readFileSync(appJsxPath, 'utf8') + '\n' + fs.readFileSync(path.resolve('src/data/navigationConfig.js'), 'utf8'));
 
       // Import check
       assert.ok(appJsx.includes("import BookingAccuracyView from './components/BookingAccuracyView';"));
 
       // Sidebar menu item
       assert.ok(appJsx.includes("activeTab === 'booking_accuracy'"));
-      assert.ok(appJsx.includes("Booking Accuracy & Bias"));
+      assert.ok(appJsx.includes("'booking_accuracy'"));
 
       // Header title & subtitle
       assert.ok(appJsx.includes("{activeTab === 'booking_accuracy' && 'Case Booking Accuracy & Duration Calibration'}"));

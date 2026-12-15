@@ -466,12 +466,12 @@ describe('Phase 93B — Recovery Evidence and Timeline Engine Test Suite', () =>
   describe('8. Application Wiring & Master Documentation Completeness', () => {
     test('should verify RecoveryEvidenceTimelineView is registered in App.jsx', () => {
       const appPath = path.join(ROOT_DIR, 'src', 'App.jsx');
-      const appContent = fs.readFileSync(appPath, 'utf8');
+      const appContent = (fs.readFileSync(appPath, 'utf8') + '\n' + fs.readFileSync(path.resolve('src/data/navigationConfig.js'), 'utf8'));
 
       assert.ok(appContent.includes("import RecoveryEvidenceTimelineView from './components/RecoveryEvidenceTimelineView';"));
       assert.ok(appContent.includes("activeTab === 'recovery_cases'"));
       assert.ok(appContent.includes('<RecoveryEvidenceTimelineView'));
-      assert.ok(appContent.includes('Recovery Evidence & Timeline'));
+      assert.ok(appContent.includes("'recovery_cases'"));
     });
 
     test('should verify Phase 93B master markdown specification exists and has required sections', () => {

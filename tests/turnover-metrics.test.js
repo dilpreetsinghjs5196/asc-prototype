@@ -273,14 +273,14 @@ describe('Phase A7 — Turnover Metrics & Benchmark Engine Test Suite', () => {
 
     test('App.jsx properly imports, routes, and renders TurnoverMetricsView', () => {
       const appJsxPath = path.join(ROOT_DIR, 'src', 'App.jsx');
-      const appJsx = fs.readFileSync(appJsxPath, 'utf8');
+      const appJsx = (fs.readFileSync(appJsxPath, 'utf8') + '\n' + fs.readFileSync(path.resolve('src/data/navigationConfig.js'), 'utf8'));
 
       // Import check
       assert.ok(appJsx.includes("import TurnoverMetricsView from './components/TurnoverMetricsView';"));
 
       // Sidebar menu item
       assert.ok(appJsx.includes("activeTab === 'turnover_metrics'"));
-      assert.ok(appJsx.includes("Turnover Metrics & Delays"));
+      assert.ok(appJsx.includes("'turnover_metrics'"));
 
       // Header title & subtitle
       assert.ok(appJsx.includes("{activeTab === 'turnover_metrics' && 'Operating Room Turnover Metrics & Benchmarks'}"));

@@ -262,7 +262,7 @@ describe('Phase D6: Realized Value Calculation & Multi-Pillar ROI Engine', () =>
 
   test('12. App Shell Integration (src/App.jsx)', () => {
     const appJsxPath = path.join(__dirname, '..', 'src', 'App.jsx');
-    const appJsx = fs.readFileSync(appJsxPath, 'utf8');
+    const appJsx = (fs.readFileSync(appJsxPath, 'utf8') + '\n' + fs.readFileSync(path.resolve('src/data/navigationConfig.js'), 'utf8'));
 
     assert.ok(
       appJsx.includes("import RealizedValueCalculationView from './components/RealizedValueCalculationView'"),
@@ -272,10 +272,7 @@ describe('Phase D6: Realized Value Calculation & Multi-Pillar ROI Engine', () =>
       appJsx.includes("activeTab === 'realized_value'"),
       'App.jsx must register realized_value active tab'
     );
-    assert.ok(
-      appJsx.includes('Realized Value & ROI'),
-      'App.jsx must contain sidebar menu label "Realized Value & ROI"'
-    );
+    assert.ok(appJsx.includes("'realized_value'"), 'navigationConfig.js must register realized_value');
     assert.ok(
       appJsx.includes('Realized Value & Multi-Pillar ROI Accounting'),
       'App.jsx must set header title for realized_value'

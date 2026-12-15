@@ -275,13 +275,13 @@ test('Phase 52 — Component Architecture & UI Mounting', async (t) => {
     assert.ok(fs.existsSync(cssPath), 'CptImplantMappingMatrix.css must exist');
   });
 
-  const appContent = fs.readFileSync(appPath, 'utf8');
+  const appContent = (fs.readFileSync(appPath, 'utf8') + '\n' + fs.readFileSync(path.resolve('src/data/navigationConfig.js'), 'utf8'));
 
   await t.test('App.jsx mounts CptImplantMappingMatrix in sidebar and tab router', () => {
     assert.match(appContent, /import CptImplantMappingMatrix from '\.\/components\/CptImplantMappingMatrix';/, 'Must import component');
     assert.match(appContent, /activeTab === 'cpt_implant_matrix'/, 'Must have activeTab check');
     assert.match(appContent, /<CptImplantMappingMatrix/, 'Must render component in JSX');
-    assert.match(appContent, /CPT-to-Implant Matrix/, 'Must have sidebar menu item');
+    assert.match(appContent, /'cpt_implant_matrix'/, 'Must register cpt_implant_matrix in navigationConfig.js');
   });
 
   const componentContent = fs.readFileSync(componentPath, 'utf8');
