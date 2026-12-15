@@ -23,22 +23,28 @@ import {
   calculateFacilityFinancialKpis
 } from '../services/surgeonFinancialScorecardService';
 import { db } from '../lib/supabase';
+import { isDateInFilter } from '../utils/timeframeFilter';
 import './SurgeonFinancialScorecardView.css';
 
 export default function SurgeonFinancialScorecardView({
   surgeons: propSurgeons = [],
   surgeries: propSurgeries = [],
   cptCodes: propCptCodes = [],
+  globalTimeframe,
+  filterDate = null,
+  selectedWeek = null,
+  periodLabel = null,
   activeFacility = null,
   onNavigateTab = null
 }) {
+  const hasGlobalFilter = globalTimeframe !== undefined;
   const tabsNavRef = useRef(null);
   const [activeTab, setActiveTab] = useState('ledger'); // 'ledger', 'payermix', 'cpt'
   const [liveSurgeons, setLiveSurgeons] = useState(propSurgeons);
   const [liveSurgeries, setLiveSurgeries] = useState(propSurgeries);
   const [liveCptCodes, setLiveCptCodes] = useState(propCptCodes);
   const [selectedSpecialty, setSelectedSpecialty] = useState('ALL');
-  const [timeHorizon, setTimeHorizon] = useState('365D');
+  const [timeHorizon, setTimeHorizon] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedSurgeon, setSelectedSurgeon] = useState(null);
   const [toastMessage, setToastMessage] = useState(null);
@@ -74,26 +80,50 @@ export default function SurgeonFinancialScorecardView({
     try {
       const [srg, surg, cpts] = await Promise.all([
         db.getSurgeons(facId),
-        db.getSurgeries(facId),
+        (!hasGlobalFilter || showFeedback) ? db.getSurgeries(facId) : Promise.resolve(null),
         db.getCPTCodes()
       ]);
-      if (Array.isArray(srg)) setLiveSurgeons(srg);
-      if (Array.isArray(surg)) setLiveSurgeries(surg);
-      if (Array.isArray(cpts)) setLiveCptCodes(cpts);
       if (showFeedback) {
-        setToastMessage(`Synchronized ${srg?.length || 0} surgeons and ${surg?.length || 0} surgical cases from live DB.`);
+        if (Array.isArray(srg)) setLiveSurgeons(srg);
+        let syncedCaseCount = liveSurgeries.length;
+        if (Array.isArray(surg)) {
+          const scopedSurgeries = hasGlobalFilter
+            ? surg.filter((s) => isDateInFilter(s.date, filterDate, globalTimeframe, selectedWeek))
+            : surg;
+          setLiveSurgeries(scopedSurgeries);
+          syncedCaseCount = scopedSurgeries.length;
+        }
+        if (Array.isArray(cpts)) setLiveCptCodes(cpts);
+        setToastMessage(`Synchronized ${srg?.length || 0} surgeons and ${syncedCaseCount} surgical cases from live DB.`);
         setTimeout(() => setToastMessage(null), 4000);
+      } else {
+        if (!propSurgeons?.length && Array.isArray(srg)) setLiveSurgeons(srg);
+        if (!hasGlobalFilter && !propSurgeries?.length && Array.isArray(surg)) setLiveSurgeries(surg);
+        if (!propCptCodes?.length && Array.isArray(cpts)) setLiveCptCodes(cpts);
       }
     } catch (err) {
       console.error('SurgeonFinancialScorecardView sync error:', describeDataError(err));
     }
-  }, [activeFacility?.id]);
+  }, [
+    activeFacility?.id,
+    propSurgeons?.length,
+    propSurgeries?.length,
+    propCptCodes?.length,
+    hasGlobalFilter,
+    filterDate,
+    globalTimeframe,
+    selectedWeek,
+    liveSurgeries.length
+  ]);
 
   useEffect(() => {
-    if (!propSurgeons?.length || !propSurgeries?.length) {
+    const needsSurgeons = !propSurgeons?.length;
+    const needsCpts = !propCptCodes?.length;
+    const needsSurgeries = !hasGlobalFilter && !propSurgeries?.length;
+    if (needsSurgeons || needsCpts || needsSurgeries) {
       syncFinancialLedger(false);
     }
-  }, [activeFacility?.id, propSurgeons?.length, propSurgeries?.length, syncFinancialLedger]);
+  }, [activeFacility?.id, propSurgeons?.length, propSurgeries?.length, propCptCodes?.length, hasGlobalFilter, syncFinancialLedger]);
 
   const scorecards = useMemo(() => {
     return buildSurgeonFinancialScorecards({
@@ -261,6 +291,11 @@ export default function SurgeonFinancialScorecardView({
             <h1 className="sfs-title">Surgeon Financial Scorecards & Procedural Yield</h1>
             <span className="sfs-badge-pill sfs-badge-blue">Module 11 • Phase B1</span>
             <span className="sfs-badge-pill sfs-badge-emerald">Double-Entry Ledger Verified</span>
+            {periodLabel && (
+              <span className="sfs-badge-pill sfs-badge-amber" title="Active global timeframe filter">
+                {periodLabel}
+              </span>
+            )}
           </div>
           <p className="sfs-subtitle">
             Auditable economic scorecards correlating operative hours with gross billing, contractual allowances, net cash collections, direct supply and implant costs, and contribution margin per OR-hour.
@@ -488,14 +523,16 @@ export default function SurgeonFinancialScorecardView({
 
           <div className="sfs-filter-group">
             <span className="sfs-filter-label">Horizon:</span>
-            <div className="sfs-time-pills">
-              {['30D', '90D', '180D', '365D', 'YTD'].map(h => (
+            <div className="sfs-time-pills" role="group" aria-label="Select financial scorecard horizon">
+              {['ALL', '30D', '90D', '180D', '365D', 'YTD'].map(h => (
                 <button
                   key={h}
+                  type="button"
                   className={`sfs-time-pill ${timeHorizon === h ? 'active' : ''}`}
+                  aria-pressed={timeHorizon === h}
                   onClick={() => setTimeHorizon(h)}
                 >
-                  {h}
+                  {h === 'ALL' ? 'Global Filter' : h}
                 </button>
               ))}
             </div>

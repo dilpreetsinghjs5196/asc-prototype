@@ -34,6 +34,8 @@ export default function OrUtilizationMetricsView({
   blockDefinitions: propBlockDefinitions = null,
   roomStaffingWindows: propRoomStaffingWindows = null,
   surgeonsList: propSurgeonsList = null,
+  windowStartDate = null,
+  windowEndDate = null,
   activeFacility
 }) {
   const [activeSubTab, setActiveSubTab] = useState('rooms'); // 'rooms', 'daily_or', 'surgeons', 'financial'
@@ -61,7 +63,9 @@ export default function OrUtilizationMetricsView({
         orBlockSchedule: blocksRes,
         blockDefinitions: defsRes,
         roomStaffingWindows: windowsRes,
-        surgeonsList: surgeonsRes
+        surgeonsList: surgeonsRes,
+        windowStartDate,
+        windowEndDate
       });
 
       const mappedRooms = utilBundle.roomSnapshots.map((r) => ({
@@ -86,7 +90,7 @@ export default function OrUtilizationMetricsView({
     } catch (err) {
       console.error('Failed to load OR utilization metrics:', err);
     }
-  }, [activeFacility?.id, propSurgeries, propOperatingRooms, propOrBlockSchedule, propBlockDefinitions, propRoomStaffingWindows, propSurgeonsList]);
+  }, [activeFacility?.id, propSurgeries, propOperatingRooms, propOrBlockSchedule, propBlockDefinitions, propRoomStaffingWindows, propSurgeonsList, windowStartDate, windowEndDate]);
 
   useEffect(() => {
     loadData();

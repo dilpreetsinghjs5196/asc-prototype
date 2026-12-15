@@ -554,7 +554,7 @@ export default function FacilityFinancialSettingsView({ facilities = [], activeF
 
               <div className="form-row">
                 <div className="form-group flex-1">
-                  <label className="form-label">OR Minute Rate ($) *</label>
+                  <label className="form-label">OR Minute Rate ($/min) *</label>
                   <input
                     type="number"
                     step="0.01"
@@ -567,7 +567,7 @@ export default function FacilityFinancialSettingsView({ facilities = [], activeF
                 </div>
 
                 <div className="form-group flex-1">
-                  <label className="form-label">PACU Phase I Rate ($) *</label>
+                  <label className="form-label">PACU Phase I Rate ($/min) *</label>
                   <input
                     type="number"
                     step="0.01"
@@ -582,7 +582,7 @@ export default function FacilityFinancialSettingsView({ facilities = [], activeF
 
               <div className="form-row">
                 <div className="form-group flex-1">
-                  <label className="form-label">PACU Phase II Rate ($)</label>
+                  <label className="form-label">PACU Phase II Rate ($/min)</label>
                   <input
                     type="number"
                     step="0.01"

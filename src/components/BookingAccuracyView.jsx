@@ -234,12 +234,12 @@ export default function BookingAccuracyView({ surgeries: propSurgeries, activeFa
 
   // Unique lists for filter dropdowns
   const availableSpecialties = useMemo(() => {
-    const set = new Set(caseLogs.map(l => l.specialtyCode));
+    const set = new Set(caseLogs.map(l => l.specialtyCode || l.specialty_code).filter(Boolean));
     return Array.from(set).sort();
   }, [caseLogs]);
 
   const availableSurgeons = useMemo(() => {
-    const set = new Set(caseLogs.map(l => l.surgeonName));
+    const set = new Set(caseLogs.map(l => l.surgeonName || l.surgeon_name).filter(Boolean));
     return Array.from(set).sort();
   }, [caseLogs]);
 
@@ -503,7 +503,7 @@ export default function BookingAccuracyView({ surgeries: propSurgeries, activeFa
               >
                 <option value="ALL">All Specialties</option>
                 {availableSpecialties.map(spec => (
-                  <option key={spec} value={spec}>{spec.replace(/_/g, ' ')}</option>
+                  <option key={`spec-${spec}`} value={spec}>{spec.replace(/_/g, ' ')}</option>
                 ))}
               </select>
             </div>
@@ -517,7 +517,7 @@ export default function BookingAccuracyView({ surgeries: propSurgeries, activeFa
               >
                 <option value="ALL">All Surgeons</option>
                 {availableSurgeons.map(surg => (
-                  <option key={surg} value={surg}>{surg}</option>
+                  <option key={`surg-${surg}`} value={surg}>{surg}</option>
                 ))}
               </select>
             </div>

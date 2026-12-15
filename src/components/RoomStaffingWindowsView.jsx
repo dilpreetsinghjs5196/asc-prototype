@@ -423,7 +423,7 @@ export default function RoomStaffingWindowsView({ activeFacility }) {
         <div className="staffing-kpi-card" style={{ cursor: 'help' }} title="Peak Operating Day: Weekday with the highest total staffed operating room hours.">
           <div className="staffing-kpi-label">PEAK OPERATING DAY</div>
           <div className="staffing-kpi-value staffing-text-sky">{kpis.peak_day_name}</div>
-          <div className="staffing-kpi-subtext">{kpis.peak_day_hours} Total Staffed Operating Hours</div>
+          <div className="staffing-kpi-subtext">{kpis.peak_day_hours} hrs — Total Staffed Operating Hours</div>
         </div>
       </div>
 

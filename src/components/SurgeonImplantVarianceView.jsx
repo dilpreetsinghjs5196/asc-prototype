@@ -25,21 +25,27 @@ import {
   calculateFacilityImplantKpis
 } from '../services/surgeonImplantVarianceService';
 import { db } from '../lib/supabase';
+import { isDateInFilter } from '../utils/timeframeFilter';
 import './SurgeonImplantVarianceView.css';
 
 export default function SurgeonImplantVarianceView({
   surgeons: propSurgeons = [],
   surgeries: propSurgeries = [],
   cptCodes: propCptCodes = [],
+  globalTimeframe,
+  filterDate = null,
+  selectedWeek = null,
+  periodLabel = null,
   activeFacility = null
 }) {
+  const hasGlobalFilter = globalTimeframe !== undefined;
   const [activeTab, setActiveTab] = useState('matrix'); // 'matrix', 'savings', 'waste'
   const [liveSurgeons, setLiveSurgeons] = useState(propSurgeons);
   const [liveSurgeries, setLiveSurgeries] = useState(propSurgeries);
   const [liveCptCodes, setLiveCptCodes] = useState(propCptCodes);
   const [selectedSpecialty, setSelectedSpecialty] = useState('ALL');
   const [selectedStatus, setSelectedStatus] = useState('ALL');
-  const [timeHorizon, setTimeHorizon] = useState('365D');
+  const [timeHorizon, setTimeHorizon] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedVariance, setSelectedVariance] = useState(null);
   const [toastMessage, setToastMessage] = useState(null);
@@ -53,26 +59,50 @@ export default function SurgeonImplantVarianceView({
     try {
       const [srg, surg, cpts] = await Promise.all([
         db.getSurgeons(facId),
-        db.getSurgeries(facId),
+        (!hasGlobalFilter || showFeedback) ? db.getSurgeries(facId) : Promise.resolve(null),
         db.getCPTCodes()
       ]);
-      if (Array.isArray(srg)) setLiveSurgeons(srg);
-      if (Array.isArray(surg)) setLiveSurgeries(surg);
-      if (Array.isArray(cpts)) setLiveCptCodes(cpts);
       if (showFeedback) {
-        setToastMessage(`Synced ${srg?.length || 0} surgeons and ${surg?.length || 0} surgical cases from live DB.`);
+        if (Array.isArray(srg)) setLiveSurgeons(srg);
+        let syncedCaseCount = liveSurgeries.length;
+        if (Array.isArray(surg)) {
+          const scopedSurgeries = hasGlobalFilter
+            ? surg.filter((s) => isDateInFilter(s.date, filterDate, globalTimeframe, selectedWeek))
+            : surg;
+          setLiveSurgeries(scopedSurgeries);
+          syncedCaseCount = scopedSurgeries.length;
+        }
+        if (Array.isArray(cpts)) setLiveCptCodes(cpts);
+        setToastMessage(`Synced ${srg?.length || 0} surgeons and ${syncedCaseCount} surgical cases from live DB.`);
         setTimeout(() => setToastMessage(null), 4000);
+      } else {
+        if (!propSurgeons?.length && Array.isArray(srg)) setLiveSurgeons(srg);
+        if (!hasGlobalFilter && !propSurgeries?.length && Array.isArray(surg)) setLiveSurgeries(surg);
+        if (!propCptCodes?.length && Array.isArray(cpts)) setLiveCptCodes(cpts);
       }
     } catch (err) {
       console.error('SurgeonImplantVarianceView sync error:', describeDataError(err));
     }
-  }, [activeFacility?.id]);
+  }, [
+    activeFacility?.id,
+    propSurgeons?.length,
+    propSurgeries?.length,
+    propCptCodes?.length,
+    hasGlobalFilter,
+    filterDate,
+    globalTimeframe,
+    selectedWeek,
+    liveSurgeries.length
+  ]);
 
   useEffect(() => {
-    if (!propSurgeons?.length || !propSurgeries?.length) {
+    const needsSurgeons = !propSurgeons?.length;
+    const needsCpts = !propCptCodes?.length;
+    const needsSurgeries = !hasGlobalFilter && !propSurgeries?.length;
+    if (needsSurgeons || needsCpts || needsSurgeries) {
       syncImplantData(false);
     }
-  }, [activeFacility?.id, propSurgeons?.length, propSurgeries?.length, syncImplantData]);
+  }, [activeFacility?.id, propSurgeons?.length, propSurgeries?.length, propCptCodes?.length, hasGlobalFilter, syncImplantData]);
 
   const variances = useMemo(() => {
     return buildSurgeonImplantVariances({
@@ -247,6 +277,11 @@ export default function SurgeonImplantVarianceView({
             <h1 className="siv-title">Surgeon Implant Variance & Sourcing Optimization</h1>
             <span className="siv-badge-pill siv-badge-blue">Module 11 • Phase B2</span>
             <span className="siv-badge-pill siv-badge-emerald">GPO Formulary Verified</span>
+            {periodLabel && (
+              <span className="siv-badge-pill siv-badge-amber" title="Active global timeframe filter">
+                {periodLabel}
+              </span>
+            )}
           </div>
           <p className="siv-subtitle">
             Procedural device cost variance modeling across identical CPT codes, peer median benchmarks, construct standardization savings, and preference card hold-item waste audits.
@@ -309,8 +344,9 @@ export default function SurgeonImplantVarianceView({
             <span>Download CSV</span>
           </button>
           <button
+            type="button"
             className="siv-btn siv-btn-outline"
-            onClick={() => showToast('Vendor pricing and preference card catalogs synchronized with materials management.')}
+            onClick={() => syncImplantData(true)}
           >
             <RefreshCw size={15} />
             <span>Sync Sourcing Matrix</span>
@@ -409,14 +445,16 @@ export default function SurgeonImplantVarianceView({
 
           <div className="siv-filter-group">
             <span className="siv-filter-label">Horizon:</span>
-            <div className="siv-time-pills">
-              {['30D', '90D', '180D', '365D', 'YTD'].map(h => (
+            <div className="siv-time-pills" role="group" aria-label="Select implant variance horizon">
+              {['ALL', '30D', '90D', '180D', '365D', 'YTD'].map(h => (
                 <button
                   key={h}
+                  type="button"
                   className={`siv-time-pill ${timeHorizon === h ? 'active' : ''}`}
+                  aria-pressed={timeHorizon === h}
                   onClick={() => setTimeHorizon(h)}
                 >
-                  {h}
+                  {h === 'ALL' ? 'Global Filter' : h}
                 </button>
               ))}
             </div>

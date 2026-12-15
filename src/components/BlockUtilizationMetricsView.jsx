@@ -35,6 +35,8 @@ export default function BlockUtilizationMetricsView({
   blockDefinitions: propBlockDefinitions = null,
   roomStaffingWindows: propRoomStaffingWindows = null,
   surgeonsList: propSurgeonsList = null,
+  windowStartDate = null,
+  windowEndDate = null,
   activeFacility
 }) {
   const [activeSubTab, setActiveSubTab] = useState('performance'); // 'performance', 'daily', 'wastage', 'governance'
@@ -75,7 +77,9 @@ export default function BlockUtilizationMetricsView({
         orBlockSchedule: blocksRes,
         blockDefinitions: defsRes,
         roomStaffingWindows: windowsRes,
-        surgeonsList: surgeonsRes
+        surgeonsList: surgeonsRes,
+        windowStartDate,
+        windowEndDate
       });
 
       setLedgers(utilBundle.surgeonLedgers);
@@ -84,7 +88,7 @@ export default function BlockUtilizationMetricsView({
     } catch (err) {
       console.error('Failed to load block utilization metrics:', err);
     }
-  }, [activeFacility?.id, propSurgeries, propOperatingRooms, propOrBlockSchedule, propBlockDefinitions, propRoomStaffingWindows, propSurgeonsList]);
+  }, [activeFacility?.id, propSurgeries, propOperatingRooms, propOrBlockSchedule, propBlockDefinitions, propRoomStaffingWindows, propSurgeonsList, windowStartDate, windowEndDate]);
 
   useEffect(() => {
     loadData();

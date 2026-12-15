@@ -39,7 +39,7 @@
 }
 
 .setting-container {
-    padding: 2.5rem;
+    padding: clamp(14px, 1.8vw, 24px);
     max-width: 1600px;
     margin: 0 auto;
     animation: fadeIn 0.5s ease-out;
@@ -62,6 +62,8 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
+    flex-wrap: wrap;
+    gap: 1rem;
     margin-bottom: 2.5rem;
     padding-bottom: 1.5rem;
     border-bottom: 2px solid transparent;
@@ -1475,4 +1477,148 @@
     background: rgba(239, 68, 68, 0.1);
     color: #ef4444;
     border-color: #ef4444;
+}
+
+/* ==============================================================================
+   Settings Responsive Grids & Theme-Aware Status Utilities
+   ============================================================================== */
+.settings-main-layout {
+    display: grid;
+    grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+    gap: clamp(16px, 2vw, 28px);
+    align-items: start;
+}
+
+.settings-main-layout > * {
+    min-width: 0;
+}
+
+.settings-address-grid {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr;
+    gap: 1rem;
+}
+
+.settings-address-grid > * {
+    min-width: 0;
+}
+
+.settings-two-col-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+}
+
+.settings-two-col-grid > * {
+    min-width: 0;
+}
+
+.settings-theme-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(16px, 2vw, 28px);
+}
+
+.settings-theme-grid > * {
+    min-width: 0;
+}
+
+.settings-color-row {
+    display: flex;
+    gap: 0.75rem;
+    align-items: center;
+    min-width: 0;
+}
+
+.settings-color-row .setting-form-input {
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.settings-status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    padding: 4px 12px;
+    border-radius: 9999px;
+}
+
+.settings-status-badge--enabled {
+    color: #065f46;
+    background: #ecfdf5;
+    border: 1px solid #a7f3d0;
+}
+
+[data-theme="dark"] .settings-status-badge--enabled {
+    color: #34d399;
+    background: rgba(16, 185, 129, 0.14);
+    border-color: rgba(16, 185, 129, 0.35);
+}
+
+.settings-status-badge--disabled {
+    color: #475569;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+}
+
+[data-theme="dark"] .settings-status-badge--disabled {
+    color: #cbd5e1;
+    background: rgba(148, 163, 184, 0.12);
+    border-color: rgba(148, 163, 184, 0.3);
+}
+
+.settings-readonly-banner {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    background: rgba(239, 68, 68, 0.08);
+    border: 1px solid rgba(239, 68, 68, 0.25);
+    color: #b91c1c;
+    padding: 0.75rem 1rem;
+    border-radius: 8px;
+    margin-bottom: 1.25rem;
+    font-size: 0.85rem;
+}
+
+[data-theme="dark"] .settings-readonly-banner {
+    background: rgba(239, 68, 68, 0.14);
+    border-color: rgba(248, 113, 113, 0.35);
+    color: #fca5a5;
+}
+
+.settings-mppr-active-note {
+    margin-top: 0.75rem;
+    font-size: 0.8rem;
+    color: #065f46;
+    background: #ecfdf5;
+    padding: 0.5rem 0.75rem;
+    border-radius: 6px;
+    border: 1px solid #a7f3d0;
+    display: inline-block;
+}
+
+[data-theme="dark"] .settings-mppr-active-note {
+    color: #34d399;
+    background: rgba(16, 185, 129, 0.14);
+    border-color: rgba(16, 185, 129, 0.35);
+}
+
+@media (max-width: 1024px) {
+    .settings-main-layout {
+        grid-template-columns: 1fr;
+    }
+
+    .settings-theme-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 768px) {
+    .settings-address-grid,
+    .settings-two-col-grid,
+    .form-row {
+        grid-template-columns: 1fr;
+    }
 }

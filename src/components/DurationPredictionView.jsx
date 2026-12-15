@@ -127,13 +127,18 @@ export default function DurationPredictionView({ surgeries: propSurgeries, activ
           p75: stats.p75,
           p80: stats.p80,
           p90: stats.p90,
+          p50DurationMinutes: stats.p50,
+          p75DurationMinutes: stats.p75,
+          p80DurationMinutes: stats.p80,
+          p90DurationMinutes: stats.p90,
           p50Minutes: stats.p50,
           p75Minutes: stats.p75,
           p80Minutes: stats.p80,
           p90Minutes: stats.p90,
           meanMinutes: stats.mean,
           stdDevMinutes: stats.stdDev,
-          coefficientOfVariation: stats.mean > 0 ? Number((stats.stdDev / stats.mean).toFixed(3)) : 0
+          coefficientOfVariation: stats.mean > 0 ? Number((stats.stdDev / stats.mean).toFixed(3)) : 0,
+          schedulingInsight: `Live cohort (${g.durations.length} cases): P80=${stats.p80}m, Mean=${stats.mean}m.`
         };
       });
 

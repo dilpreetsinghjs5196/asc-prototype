@@ -352,7 +352,7 @@ export default function PayerScorecardReportView({
           >
             <option value="ALL">All Categories</option>
             {benchmarks.map(b => (
-              <option key={b.id} value={b.payer_category}>{b.payer_category.replace(/_/g, ' ')}</option>
+              <option key={b.id} value={b.payer_category}>{String(b.payer_category || 'COMMERCIAL').replace(/_/g, ' ')}</option>
             ))}
           </select>
 
@@ -420,20 +420,20 @@ export default function PayerScorecardReportView({
                         <div className="psr-payer-name">{c.payer_name}</div>
                         <div className="psr-mono-cell">{c.payer_code} · {c.methodology} ({c.claim_count} claims)</div>
                       </td>
-                      <td>{c.payer_category.replace(/_/g, ' ')}</td>
-                      <td className="psr-code">{Number(c.contract_yield_pct).toFixed(1)}%</td>
-                      <td className="psr-code">{fmtCurrency(c.underpayment_leakage_usd)}</td>
-                      <td>{c.avg_days_to_pay}d</td>
-                      <td>{Number(c.first_pass_denial_pct).toFixed(1)}%</td>
+                      <td>{String(c.payer_category || 'COMMERCIAL').replace(/_/g, ' ')}</td>
+                      <td className="psr-code">{Number(c.contract_yield_pct || 0).toFixed(1)}%</td>
+                      <td className="psr-code">{fmtCurrency(c.underpayment_leakage_usd || 0)}</td>
+                      <td>{c.avg_days_to_pay ?? c.days_to_pay ?? 'N/A'}{typeof (c.avg_days_to_pay ?? c.days_to_pay) === 'number' ? 'd' : ''}</td>
+                      <td>{Number(c.first_pass_denial_pct ?? c.denial_rate_pct ?? 0).toFixed(1)}%</td>
                       <td>
                         <span className={`psr-badge ${c.renewal_alert_status === 'RENEWAL_NOTICE_URGENT' ? 'psr-badge-amber' : 'psr-badge-emerald'}`}>
-                          {c.days_to_renewal}d
+                          {c.days_to_renewal ?? 180}d
                         </span>
                       </td>
-                      <td className="psr-code">{Number(c.composite_score).toFixed(1)}</td>
+                      <td className="psr-code">{Number(c.composite_score || 0).toFixed(1)}</td>
                       <td>
-                        <span className={`psr-badge ${GRADE_BADGE_CLASS[c.performance_grade] || 'psr-badge-sky'}`}>
-                          {c.performance_grade.replace(/_/g, ' ')}
+                        <span className={`psr-badge ${GRADE_BADGE_CLASS[c.performance_grade || c.grade] || 'psr-badge-sky'}`}>
+                          {String(c.performance_grade || c.grade || 'B_STANDARD').replace(/_/g, ' ')}
                         </span>
                       </td>
                     </tr>
@@ -552,7 +552,7 @@ export default function PayerScorecardReportView({
               <tbody>
                 {benchmarks.map(b => (
                   <tr key={b.id}>
-                    <td className="psr-payer-name">{b.payer_category.replace(/_/g, ' ')}</td>
+                    <td className="psr-payer-name">{String(b.payer_category || 'COMMERCIAL').replace(/_/g, ' ')}</td>
                     <td className="psr-code">{Number(b.target_yield_pct).toFixed(1)}%</td>
                     <td>{b.target_days_to_pay} days</td>
                     <td>{Number(b.max_denial_rate_pct).toFixed(1)}%</td>

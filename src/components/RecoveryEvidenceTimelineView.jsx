@@ -150,7 +150,10 @@ export default function RecoveryEvidenceTimelineView({
   // Unique payers for filter dropdown
   const uniquePayers = useMemo(() => {
     const map = new Map();
-    cases.forEach(c => map.set(c.payer_id, c.payer_name));
+    cases.forEach(c => {
+      const pid = c.payer_id || c.payer_name || 'Facility Cohort';
+      map.set(pid, c.payer_name || pid);
+    });
     return Array.from(map.entries());
   }, [cases]);
 
@@ -400,7 +403,7 @@ export default function RecoveryEvidenceTimelineView({
           className={`recovery-tab-btn ${activeTab === 'evidence' ? 'active' : ''}`}
           onClick={() => setActiveTab('evidence')}
         >
-          <FileCheck size={15} /> Evidence Package Inspector {selectedCase ? `(${selectedCase.evidence.length} docs)` : ''}
+          <FileCheck size={15} /> Evidence Package Inspector {selectedCase ? `(${(selectedCase.evidence || []).length} docs)` : ''}
         </button>
         <button
           className={`recovery-tab-btn ${activeTab === 'responses' ? 'active' : ''}`}
@@ -606,12 +609,12 @@ export default function RecoveryEvidenceTimelineView({
           </div>
 
           <div className="recovery-timeline-list">
-            {selectedCase.events.map((evt, idx) => (
+            {(selectedCase.events || []).map((evt, idx) => (
               <div key={evt.id || idx} className="recovery-timeline-item">
                 <div className="recovery-timeline-dot" />
                 <div className="recovery-timeline-header">
-                  <span className="recovery-timeline-action">{evt.event_type.replace(/_/g, ' ')}</span>
-                  <span>{new Date(evt.event_at).toLocaleString()}</span>
+                  <span className="recovery-timeline-action">{String(evt.event_type || 'EVENT').replace(/_/g, ' ')}</span>
+                  <span>{evt.event_at ? new Date(evt.event_at).toLocaleString() : '—'}</span>
                 </div>
                 <div className="recovery-timeline-notes">{evt.notes}</div>
                 <div className="recovery-timeline-meta">
@@ -657,7 +660,7 @@ export default function RecoveryEvidenceTimelineView({
           </div>
 
           <div className="recovery-evidence-grid">
-            {selectedCase.evidence.map(ev => (
+            {(selectedCase.evidence || []).map(ev => (
               <div
                 key={ev.id}
                 className={`recovery-evidence-card ${ev.is_present ? 'present' : 'missing'}`}
@@ -728,11 +731,11 @@ export default function RecoveryEvidenceTimelineView({
               </button>
             </div>
 
-            {selectedCase.payer_responses.length === 0 ? (
+            {(selectedCase.payer_responses || []).length === 0 ? (
               <p style={{ color: '#64748b', fontSize: '0.85rem' }}>No responses logged from {selectedCase.payer_name} yet.</p>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                {selectedCase.payer_responses.map((pr, idx) => (
+                {(selectedCase.payer_responses || []).map((pr, idx) => (
                   <div
                     key={pr.id || idx}
                     style={{
@@ -838,7 +841,7 @@ export default function RecoveryEvidenceTimelineView({
                 <div style={{ padding: '12px', background: 'var(--bg-subtab)', borderRadius: '8px', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
                   <div><strong>Claim:</strong> {selectedCase.claim_number} | <strong>Payer:</strong> {selectedCase.payer_name}</div>
                   <div><strong>Disputed Amount:</strong> ${selectedCase.validated_recovery_amount.toFixed(2)}</div>
-                  <div><strong>Evidence Items:</strong> {selectedCase.evidence.filter(e => e.is_present).length} of {selectedCase.evidence.length} present</div>
+                  <div><strong>Evidence Items:</strong> {(selectedCase.evidence || []).filter(e => e.is_present).length} of {(selectedCase.evidence || []).length} present</div>
                 </div>
 
                 <div className="recovery-form-group">

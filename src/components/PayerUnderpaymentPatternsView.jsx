@@ -119,11 +119,16 @@ export default function PayerUnderpaymentPatternsView({
   const selectedImpact = useMemo(() => {
     if (!selectedPattern) return null;
     if (isLiveMode) {
+      const avg = selectedPattern.claim_count > 0 ? Math.round((selectedPattern.amount / selectedPattern.claim_count) * 100) / 100 : 0;
+      const annual = Math.round((selectedPattern.amount || 0) * 4 * 100) / 100;
       return {
         totalVariance: selectedPattern.amount || 0,
         claimCount: selectedPattern.claim_count || 0,
-        avgPerClaim: selectedPattern.claim_count > 0 ? Math.round((selectedPattern.amount / selectedPattern.claim_count) * 100) / 100 : 0,
-        annualizedProjection: Math.round((selectedPattern.amount || 0) * 4 * 100) / 100
+        avgPerClaim: avg,
+        averageShortPayPerCase: avg,
+        monthlyFrequency: Math.max(1, Math.round((selectedPattern.claim_count || 0) / 3)),
+        projectedAnnualExposure: annual,
+        annualizedProjection: annual
       };
     }
     return payerPatternService.calculate_pattern_financial_impact(selectedPattern.id);
@@ -589,15 +594,15 @@ export default function PayerUnderpaymentPatternsView({
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' }}>
               <div style={{ padding: '12px 14px', background: 'var(--bg-subtab)', borderRadius: '8px', border: '1px solid var(--border-card)' }}>
                 <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Avg Variance Per Encounter</div>
-                <div style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-primary)' }}>${selectedImpact.averageShortPayPerCase.toFixed(2)}</div>
+                <div style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-primary)' }}>${Number(selectedImpact.averageShortPayPerCase ?? selectedImpact.avgPerClaim ?? 0).toFixed(2)}</div>
               </div>
               <div style={{ padding: '12px 14px', background: 'var(--bg-subtab)', borderRadius: '8px', border: '1px solid var(--border-card)' }}>
                 <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Estimated Monthly Frequency</div>
-                <div style={{ fontSize: '1.2rem', fontWeight: 700, color: '#0284c7' }}>{selectedImpact.monthlyFrequency} cases / mo</div>
+                <div style={{ fontSize: '1.2rem', fontWeight: 700, color: '#0284c7' }}>{selectedImpact.monthlyFrequency ?? selectedImpact.claimCount ?? 0} cases / mo</div>
               </div>
               <div style={{ padding: '12px 14px', background: 'var(--bg-subtab)', borderRadius: '8px', border: '1px solid var(--border-card)' }}>
                 <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Projected Annual Leakage</div>
-                <div style={{ fontSize: '1.2rem', fontWeight: 700, color: '#ef4444' }}>${selectedImpact.projectedAnnualExposure.toLocaleString('en-US', { minimumFractionDigits: 2 })}</div>
+                <div style={{ fontSize: '1.2rem', fontWeight: 700, color: '#ef4444' }}>${Number(selectedImpact.projectedAnnualExposure ?? selectedImpact.annualizedProjection ?? 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</div>
               </div>
               <div style={{ padding: '12px 14px', background: 'var(--bg-subtab)', borderRadius: '8px', border: '1px solid var(--border-card)' }}>
                 <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Earliest Filing Deadline</div>
@@ -622,8 +627,8 @@ export default function PayerUnderpaymentPatternsView({
                 </tr>
               </thead>
               <tbody>
-                {selectedPattern.claims.map(c => (
-                  <tr key={c.payment_variance_id}>
+                {(selectedPattern.claims || []).map((c, cIdx) => (
+                  <tr key={c.payment_variance_id || c.id || cIdx}>
                     <td style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{c.claim_number}</td>
                     <td style={{ color: 'var(--text-secondary)' }}>{c.date_of_service}</td>
                     <td style={{ color: 'var(--text-primary)' }}>{c.patient_name}</td>

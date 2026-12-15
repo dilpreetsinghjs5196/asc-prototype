@@ -35,15 +35,34 @@ export const EXCEPTION_TYPES = {
 export const MIN_SHIFT_MINUTES = 120; // 2.0 hours
 export const MAX_SHIFT_MINUTES = 720; // 12.0 hours
 
+function parseShiftTimeToMinutes(timeStr) {
+  if (!timeStr) return null;
+  const s = String(timeStr).trim();
+  const ampm = s.match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)$/i);
+  if (ampm) {
+    let h = parseInt(ampm[1], 10);
+    const m = parseInt(ampm[2], 10);
+    const period = ampm[3].toUpperCase();
+    if (h < 1 || h > 12 || m < 0 || m > 59) return null;
+    if (period === 'PM' && h < 12) h += 12;
+    if (period === 'AM' && h === 12) h = 0;
+    return h * 60 + m;
+  }
+  const hm = s.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+  if (!hm) return null;
+  const h = parseInt(hm[1], 10);
+  const m = parseInt(hm[2], 10);
+  if (h < 0 || h > 23 || m < 0 || m > 59) return null;
+  return h * 60 + m;
+}
+
 /**
  * Calculates duration in minutes between two 'HH:MM:SS' or 'HH:MM' time strings
  */
 export function calculateShiftMinutes(startTimeStr, endTimeStr) {
-  if (!startTimeStr || !endTimeStr) return 0;
-  const [sh, sm] = startTimeStr.split(':').map(Number);
-  const [eh, em] = endTimeStr.split(':').map(Number);
-  const startMin = (sh * 60) + (sm || 0);
-  const endMin = (eh * 60) + (em || 0);
+  const startMin = parseShiftTimeToMinutes(startTimeStr);
+  const endMin = parseShiftTimeToMinutes(endTimeStr);
+  if (startMin === null || endMin === null) return 0;
   return Math.max(0, endMin - startMin);
 }
 

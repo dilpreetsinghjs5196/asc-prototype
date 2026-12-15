@@ -290,7 +290,10 @@ test('Maestro Zero-Purple & regression checks hold across new and modified modul
   }
 
   const commandCenterSrc = fs.readFileSync(path.join(ROOT, 'src/components/CommandCenter.jsx'), 'utf8');
-  assert.ok(commandCenterSrc.includes('new Date(now)'), 'CommandCenter Week filter must derive from filterDate (now)');
+  assert.ok(
+    commandCenterSrc.includes('isDateInFilter') && commandCenterSrc.includes('filterDate'),
+    'CommandCenter filter must use isDateInFilter with filterDate'
+  );
   assert.equal(/onTabChange\(['"]ai['"]\)/.test(commandCenterSrc), false, 'Dead ai route remains in CommandCenter.jsx');
 
   const appSrc = fs.readFileSync(path.join(ROOT, 'src/App.jsx'), 'utf8');

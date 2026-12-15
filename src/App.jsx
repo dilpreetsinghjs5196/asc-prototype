@@ -188,6 +188,29 @@ import {
   buildDynamicSupplySummary,
   formatCurrency
 } from './utils/executiveKpiBreakdowns';
+import {
+  parseLocalCalendarDate,
+  getWeekBucketsForMonth,
+  getWeekOfMonth,
+  getEffectiveWeekOfMonth,
+  getWeekOfMonthRange,
+  isDateInFilter,
+  formatTimeFilterPeriodLabel,
+  getTimeframeDateWindow
+} from './utils/timeframeFilter';
+import {
+  FONT_SCALE_MIN,
+  FONT_SCALE_MAX,
+  FONT_SCALE_STEP,
+  BRIGHTNESS_MIN,
+  BRIGHTNESS_MAX,
+  BRIGHTNESS_STEP,
+  DEFAULT_DISPLAY_PREFS,
+  DISPLAY_PREFS_EVENT,
+  loadDisplayPreferences,
+  saveDisplayPreferences,
+  applyDisplayPreferencesToDocument
+} from './utils/displayPreferences';
 import { rbacService, CANONICAL_ROLES } from './lib/rbacService';
 import Swal from 'sweetalert2';
 import { useInactivityTimeout } from './hooks/useInactivityTimeout';
@@ -449,8 +472,8 @@ function SurgeonProfilePage({ surgeonName, onBack, activeProfileTab, setActivePr
       </div>
 
       {/* Header Info Card */}
-      <div className="surgeon-profile-header-card" style={{ display: 'grid', gridTemplateColumns: '320px 1fr', gap: '24px', backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '12px', padding: '24px' }}>
-        <div style={{ display: 'flex', gap: '16px', borderRight: '1px solid var(--border-light)', paddingRight: '24px' }}>
+      <div className="surgeon-profile-header-card">
+        <div className="surgeon-profile-identity">
           <div style={{
             width: '80px',
             height: '80px',
@@ -472,7 +495,7 @@ function SurgeonProfilePage({ surgeonName, onBack, activeProfileTab, setActivePr
         </div>
 
         {/* Small KPIs right side */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '16px', alignItems: 'center' }}>
+        <div className="surgeon-profile-kpi-row">
           <div className="profile-mini-kpi" style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
             <span style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.5px', fontWeight: '600' }}>Cases Done</span>
             <span style={{ fontSize: '1.4rem', fontWeight: '700', color: 'var(--text-primary)' }}>{surg.metrics.cases}</span>
@@ -509,7 +532,7 @@ function SurgeonProfilePage({ surgeonName, onBack, activeProfileTab, setActivePr
             SUB-TAB: OVERVIEW
             ========================================== */}
         {activeProfileTab === 'overview' && (
-          <div className="dashboard-grid" style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr', gap: '20px' }}>
+          <div className="dashboard-grid split-grid-12-08">
 
             {/* Historical trend chart */}
             <div className="dashboard-card" style={{ display: 'flex', flexDirection: 'column' }}>
@@ -597,7 +620,7 @@ function SurgeonProfilePage({ surgeonName, onBack, activeProfileTab, setActivePr
             SUB-TAB: FINANCIALS & CPTS
             ========================================== */}
         {activeProfileTab === 'financials' && (
-          <div className="dashboard-grid" style={{ display: 'grid', gridTemplateColumns: '0.8fr 1.2fr', gap: '20px' }}>
+          <div className="dashboard-grid split-grid-08-12">
 
             {/* Financial Ledger card */}
             <div className="dashboard-card" style={{ display: 'flex', flexDirection: 'column' }}>
@@ -676,7 +699,7 @@ function SurgeonProfilePage({ surgeonName, onBack, activeProfileTab, setActivePr
             SUB-TAB: PAYER MIX
             ========================================== */}
         {activeProfileTab === 'payer' && (
-          <div className="dashboard-grid" style={{ display: 'grid', gridTemplateColumns: '0.9fr 1.1fr', gap: '20px' }}>
+          <div className="dashboard-grid split-grid-09-11">
 
             {/* Payer Pie Chart */}
             <div className="dashboard-card" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
@@ -755,7 +778,7 @@ function SurgeonProfilePage({ surgeonName, onBack, activeProfileTab, setActivePr
             SUB-TAB: OR BLOCKS & CANCELLATIONS
             ========================================== */}
         {activeProfileTab === 'schedule' && (
-          <div className="dashboard-grid" style={{ display: 'grid', gridTemplateColumns: '0.85fr 1.15fr', gap: '20px' }}>
+          <div className="dashboard-grid split-grid-09-11">
 
             {/* Block utilization */}
             <div className="dashboard-card" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
@@ -913,11 +936,28 @@ const MOCK_OR_TURNOVER_EFF_PIE = [
   { name: 'Standard (20-30m)', value: 30, percentage: 30, color: 'var(--color-blue)' },
   { name: 'Excessive (>30m)', value: 15, percentage: 15, color: 'var(--color-red)' }
 ];
-const CustomDateInput = React.forwardRef(({ value, onClick }, ref) => (
-  <div onClick={onClick} ref={ref} style={{ display: 'flex', alignItems: 'center', background: 'none', border: 'none', outline: 'none', color: 'var(--text-primary)', cursor: 'pointer' }}>
-    <span style={{ marginRight: '10px' }}>{value}</span>
+const CustomDateInput = React.forwardRef(({ value, onClick, weekBadge }, ref) => (
+  <button
+    type="button"
+    onClick={onClick}
+    ref={ref}
+    aria-label={weekBadge ? `Selected date ${value}, ${weekBadge}` : `Selected date ${value}`}
+    style={{
+      display: 'flex',
+      alignItems: 'center',
+      background: 'none',
+      border: 'none',
+      outline: 'none',
+      color: 'var(--text-primary)',
+      cursor: 'pointer',
+      fontSize: 'inherit',
+      fontWeight: 'inherit',
+      padding: 0
+    }}
+  >
+    <span style={{ marginRight: '10px' }}>{weekBadge ? `${value} · ${weekBadge}` : value}</span>
     <CalendarDays size={16} />
-  </div>
+  </button>
 ));
 CustomDateInput.displayName = 'CustomDateInput';
 
@@ -1004,6 +1044,32 @@ export default function App() {
     loadFacilities();
   }, [authUser]);
 
+  const [displayPrefs, setDisplayPrefs] = useState(() => loadDisplayPreferences());
+  const [displayMenuOpen, setDisplayMenuOpen] = useState(false);
+  const displayMenuRef = React.useRef(null);
+
+  useEffect(() => {
+    applyDisplayPreferencesToDocument(displayPrefs);
+  }, [displayPrefs]);
+
+  useEffect(() => {
+    const handleDisplayPrefsUpdated = (event) => {
+      const next = event?.detail || loadDisplayPreferences();
+      setDisplayPrefs((prev) => (
+        prev.fontScale === next.fontScale && prev.brightness === next.brightness
+          ? prev
+          : { fontScale: next.fontScale, brightness: next.brightness }
+      ));
+    };
+    window.addEventListener(DISPLAY_PREFS_EVENT, handleDisplayPrefsUpdated);
+    return () => window.removeEventListener(DISPLAY_PREFS_EVENT, handleDisplayPrefsUpdated);
+  }, []);
+
+  const updateDisplayPrefs = (patch) => {
+    const saved = saveDisplayPreferences({ ...displayPrefs, ...patch });
+    setDisplayPrefs(saved);
+  };
+
   useEffect(() => {
     const handleClickOutside = (e) => {
       if (accountMenuRef.current && !accountMenuRef.current.contains(e.target)) {
@@ -1012,19 +1078,23 @@ export default function App() {
       if (facilityMenuRef.current && !facilityMenuRef.current.contains(e.target)) {
         setFacilityDropdownOpen(false);
       }
+      if (displayMenuRef.current && !displayMenuRef.current.contains(e.target)) {
+        setDisplayMenuOpen(false);
+      }
     };
-    if (accountMenuOpen || facilityDropdownOpen) {
+    if (accountMenuOpen || facilityDropdownOpen || displayMenuOpen) {
       document.addEventListener('mousedown', handleClickOutside);
     }
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
     };
-  }, [accountMenuOpen, facilityDropdownOpen]);
+  }, [accountMenuOpen, facilityDropdownOpen, displayMenuOpen]);
 
   const [activeTab, setActiveTab] = useState('dashboard');
   const [dashboardSubTab, setDashboardSubTab] = useState('overview');
   const [timeFilter, setTimeFilter] = useState('All');
   const [filterDate, setFilterDate] = useState(() => new Date());
+  const [selectedWeek, setSelectedWeek] = useState(() => getWeekOfMonth(new Date()) || 1);
   const [surgeries, setSurgeries] = useState(INITIAL_SURGERIES);
   const [cptCodesList, setCptCodesList] = useState([]);
   const [surgeonsList, setSurgeonsList] = useState([]);
@@ -1088,48 +1158,55 @@ export default function App() {
     return () => window.removeEventListener('theme-updated', handleThemeUpdated);
   }, [theme]);
 
-  const isDateInFilter = React.useCallback((surgDateStr, fDate, tFilter) => {
-    if (tFilter === 'All') return true;
-    if (!fDate) return true;
-    if (!surgDateStr) return false;
-    const datePart = String(surgDateStr).trim().slice(0, 10);
-    const isoMatch = datePart.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
-    let surgDate;
-    if (isoMatch) {
-      surgDate = new Date(Number(isoMatch[1]), Number(isoMatch[2]) - 1, Number(isoMatch[3]));
-    } else {
-      surgDate = new Date(`${datePart}T12:00:00`);
+  const activeWeek = React.useMemo(
+    () => getEffectiveWeekOfMonth(filterDate, selectedWeek),
+    [filterDate, selectedWeek]
+  );
+
+  const monthWeekBuckets = React.useMemo(
+    () => getWeekBucketsForMonth(filterDate),
+    [filterDate]
+  );
+
+  const activeWeekRange = React.useMemo(
+    () => getWeekOfMonthRange(filterDate, activeWeek),
+    [filterDate, activeWeek]
+  );
+
+  const periodLabel = React.useMemo(
+    () => formatTimeFilterPeriodLabel(timeFilter, filterDate, activeWeek),
+    [timeFilter, filterDate, activeWeek]
+  );
+
+  const timeframeDateWindow = React.useMemo(
+    () => getTimeframeDateWindow(timeFilter, filterDate, activeWeek),
+    [timeFilter, filterDate, activeWeek]
+  );
+
+  const handleTimeFilterChange = React.useCallback((nextFilter) => {
+    setTimeFilter(nextFilter);
+    if (nextFilter === 'Week') {
+      const nextWeek = getEffectiveWeekOfMonth(filterDate, selectedWeek || getWeekOfMonth(filterDate) || 1);
+      setSelectedWeek(nextWeek);
     }
+  }, [filterDate, selectedWeek]);
 
-    if (isNaN(surgDate)) return false;
-
-    if (tFilter === 'Day') {
-      return surgDate.getFullYear() === fDate.getFullYear() &&
-        surgDate.getMonth() === fDate.getMonth() &&
-        surgDate.getDate() === fDate.getDate();
-    } else if (tFilter === 'Month') {
-      return surgDate.getFullYear() === fDate.getFullYear() &&
-        surgDate.getMonth() === fDate.getMonth();
-    } else if (tFilter === 'Year') {
-      return surgDate.getFullYear() === fDate.getFullYear();
-    } else if (tFilter === 'Week') {
-      const startOfWeek = new Date(fDate);
-      startOfWeek.setHours(0, 0, 0, 0);
-      // Ensure startOfWeek is Monday
-      const day = startOfWeek.getDay();
-      const diff = startOfWeek.getDate() - day + (day === 0 ? -6 : 1);
-      startOfWeek.setDate(diff);
-
-      const endOfWeek = new Date(startOfWeek);
-      endOfWeek.setDate(startOfWeek.getDate() + 6);
-      endOfWeek.setHours(23, 59, 59, 999);
-
-      return surgDate >= startOfWeek && surgDate <= endOfWeek;
+  const handleDatePickerMonthChange = React.useCallback((newMonthDate) => {
+    if (!newMonthDate || Number.isNaN(newMonthDate.getTime())) return;
+    if (timeFilter === 'Week') {
+      const nextWeek = getEffectiveWeekOfMonth(newMonthDate, selectedWeek);
+      const nextRange = getWeekOfMonthRange(newMonthDate, nextWeek);
+      setSelectedWeek(nextWeek);
+      setFilterDate(nextRange.startDate);
+    } else if (timeFilter === 'Month') {
+      setFilterDate(new Date(newMonthDate.getFullYear(), newMonthDate.getMonth(), 1));
     }
-    return true;
-  }, []);
+  }, [timeFilter, selectedWeek]);
 
-  const filteredSurgeries = React.useMemo(() => surgeries.filter(s => isDateInFilter(s.date, filterDate, timeFilter)), [surgeries, filterDate, timeFilter, isDateInFilter]);
+  const filteredSurgeries = React.useMemo(
+    () => surgeries.filter((s) => isDateInFilter(s.date, filterDate, timeFilter, activeWeek)),
+    [surgeries, filterDate, timeFilter, activeWeek]
+  );
 
   const orPerformanceMetrics = React.useMemo(() => {
     let totalTurnover = 0;
@@ -1245,7 +1322,9 @@ export default function App() {
       orBlockSchedule: orBlockScheduleList,
       blockDefinitions: orBlockDefinitionsList,
       roomStaffingWindows: roomStaffingWindowsList,
-      surgeonsList
+      surgeonsList,
+      windowStartDate: timeframeDateWindow.windowStartDate,
+      windowEndDate: timeframeDateWindow.windowEndDate
     });
 
     const activeRoomSnapMap = new Map(
@@ -1348,12 +1427,40 @@ export default function App() {
 
     const specialtyAgg = {};
     const facilityAgg = {};
-    const weeksAgg = [
-      { name: 'Week 1', revenue: 0, cost: 0, margin: 0 },
-      { name: 'Week 2', revenue: 0, cost: 0, margin: 0 },
-      { name: 'Week 3', revenue: 0, cost: 0, margin: 0 },
-      { name: 'Week 4', revenue: 0, cost: 0, margin: 0 }
-    ];
+    const DAY_SHORT_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const useDailyWeekBuckets = timeFilter === 'Week' && activeWeekRange;
+    const useCalendarWeekBuckets = timeFilter === 'Month';
+    const dailyWeekBuckets = [];
+    if (useDailyWeekBuckets) {
+      const y = filterDate.getFullYear();
+      const m = filterDate.getMonth();
+      for (let day = activeWeekRange.startDay; day <= activeWeekRange.endDay; day += 1) {
+        const dow = new Date(y, m, day).getDay();
+        dailyWeekBuckets.push({
+          day,
+          name: `${DAY_SHORT_NAMES[dow]} ${day}`,
+          revenue: 0,
+          cost: 0,
+          margin: 0
+        });
+      }
+    }
+    const calendarWeekBuckets = useCalendarWeekBuckets ? getWeekBucketsForMonth(filterDate) : [];
+    const weeksAgg = useDailyWeekBuckets
+      ? dailyWeekBuckets
+      : useCalendarWeekBuckets
+        ? calendarWeekBuckets.map((b) => ({
+            name: `${b.label} (${b.shortRange})`,
+            revenue: 0,
+            cost: 0,
+            margin: 0
+          }))
+        : [
+            { name: 'Week 1', revenue: 0, cost: 0, margin: 0 },
+            { name: 'Week 2', revenue: 0, cost: 0, margin: 0 },
+            { name: 'Week 3', revenue: 0, cost: 0, margin: 0 },
+            { name: 'Week 4', revenue: 0, cost: 0, margin: 0 }
+          ];
 
     if (!filteredSurgeries || filteredSurgeries.length === 0) {
       return {
@@ -1367,7 +1474,15 @@ export default function App() {
       };
     }
 
-    filteredSurgeries.forEach((surg, idx) => {
+    const orderedSurgeries = (useDailyWeekBuckets || useCalendarWeekBuckets)
+      ? filteredSurgeries
+      : [...filteredSurgeries].sort((a, b) => {
+          const ta = parseLocalCalendarDate(a.date)?.getTime() || 0;
+          const tb = parseLocalCalendarDate(b.date)?.getTime() || 0;
+          return ta - tb;
+        });
+
+    orderedSurgeries.forEach((surg, idx) => {
       // Basic aggregations. Cancelled cases contribute no revenue/cost to financial KPIs.
       const isCancelledCase = String(surg.status || '').toLowerCase() === 'cancelled';
       const rev = isCancelledCase ? 0 : (surg.revenue !== undefined ? Number(surg.revenue) || 0 : legacyCaseRevenue(surg));
@@ -1381,13 +1496,36 @@ export default function App() {
       operatingMargin += marg;
       totalDirectCost += cost;
 
-      // Weekly Financials Trend (Arbitrary grouping if time span varies, or sorting chronologically)
-      // We will assign cases dynamically to 4 sequential time buckets to maintain the chart shape
-      const bucketIdx = Math.floor((idx / filteredSurgeries.length) * 4);
-      const weekBucket = Math.min(3, bucketIdx);
-      weeksAgg[weekBucket].revenue += rev;
-      weeksAgg[weekBucket].cost += cost;
-      weeksAgg[weekBucket].margin += marg;
+      if (useDailyWeekBuckets) {
+        const sDate = parseLocalCalendarDate(surg.date);
+        const day = sDate ? sDate.getDate() : null;
+        const bucketIdx = day !== null
+          ? weeksAgg.findIndex((d) => d.day === day)
+          : -1;
+        if (bucketIdx >= 0) {
+          weeksAgg[bucketIdx].revenue += rev;
+          weeksAgg[bucketIdx].cost += cost;
+          weeksAgg[bucketIdx].margin += marg;
+        }
+      } else if (useCalendarWeekBuckets) {
+        const sDate = parseLocalCalendarDate(surg.date);
+        const day = sDate ? sDate.getDate() : null;
+        const bucketIdx = day !== null
+          ? calendarWeekBuckets.findIndex((b) => day >= b.startDay && day <= b.endDay)
+          : -1;
+        if (bucketIdx >= 0) {
+          weeksAgg[bucketIdx].revenue += rev;
+          weeksAgg[bucketIdx].cost += cost;
+          weeksAgg[bucketIdx].margin += marg;
+        }
+      } else {
+        // Chronological 4-bucket aggregation for Year/All/Day spans
+        const bucketIdx = Math.floor((idx / orderedSurgeries.length) * 4);
+        const weekBucket = Math.min(3, bucketIdx);
+        weeksAgg[weekBucket].revenue += rev;
+        weeksAgg[weekBucket].cost += cost;
+        weeksAgg[weekBucket].margin += marg;
+      }
 
       // Specialty Case Distribution
       const spec = surg.specialty || 'General Surgery';
@@ -1492,7 +1630,7 @@ export default function App() {
       specialtyDist: specialtyDistArray,
       facilityComparative: facilityCompArray
     };
-  }, [filteredSurgeries, includeAdvancedCosts]);
+  }, [filteredSurgeries, includeAdvancedCosts, timeFilter, filterDate, activeWeekRange]);
 
   const [selectedCase, setSelectedCase] = useState(null);
   const [selectedSurgeon, setSelectedSurgeon] = useState(null);
@@ -1510,9 +1648,10 @@ export default function App() {
       filteredSurgeries,
       executiveOverviewMetrics,
       timeframe: timeFilter,
+      periodLabel,
       includeAdvancedCosts
     }),
-    [filteredSurgeries, executiveOverviewMetrics, timeFilter, includeAdvancedCosts]
+    [filteredSurgeries, executiveOverviewMetrics, timeFilter, periodLabel, includeAdvancedCosts]
   );
 
   const selectedExecMetricPayload = React.useMemo(() => {
@@ -1523,6 +1662,7 @@ export default function App() {
       executiveOverviewMetrics,
       filteredSurgeries,
       timeframe: timeFilter,
+      periodLabel,
       includeAdvancedCosts,
       liveInsights: liveDashboardInsights
     });
@@ -1531,6 +1671,7 @@ export default function App() {
     executiveOverviewMetrics,
     filteredSurgeries,
     timeFilter,
+    periodLabel,
     includeAdvancedCosts,
     liveDashboardInsights
   ]);
@@ -4201,20 +4342,12 @@ export default function App() {
             </span>
             {!selectedSurgeon && (
               <span
+                className="header-truth-badge"
                 title={tabDataTruthBadge.title}
                 style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '5px',
-                  marginLeft: '10px',
-                  padding: '2px 8px',
-                  borderRadius: '999px',
-                  fontSize: '0.68rem',
-                  fontWeight: 700,
                   background: tabDataTruthBadge.bg,
                   color: tabDataTruthBadge.color,
-                  border: `1px solid ${tabDataTruthBadge.border}`,
-                  verticalAlign: 'middle'
+                  border: `1px solid ${tabDataTruthBadge.border}`
                 }}
               >
                 {tabDataTruthBadge.label}
@@ -4222,7 +4355,7 @@ export default function App() {
             )}
           </div>
 
-          <div className="header-actions" style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <div className="header-actions">
             {/* Multi-Facility Switcher Dropdown */}
             <div className="header-facility-container" ref={facilityMenuRef} style={{ position: 'relative' }}>
               <button
@@ -4338,18 +4471,13 @@ export default function App() {
               <>
 
                 {/* Toggle Group */}
-                <div style={{
-                  display: 'flex',
-                  backgroundColor: 'var(--bg-toggle, #f1f5f9)',
-                  borderRadius: '8px',
-                  padding: '4px',
-                  alignItems: 'center',
-                  border: '1px solid var(--border-light)'
-                }}>
+                <div className="timeframe-toggle-group">
                   {['Day', 'Week', 'Month', 'Year', 'All'].map(filter => (
                     <button
                       key={filter}
-                      onClick={() => setTimeFilter(filter)}
+                      type="button"
+                      onClick={() => handleTimeFilterChange(filter)}
+                      aria-pressed={timeFilter === filter}
                       style={{
                         border: 'none',
                         background: timeFilter === filter ? 'var(--bg-toggle-btn, #fff)' : 'transparent',
@@ -4369,36 +4497,172 @@ export default function App() {
                   ))}
                 </div>
 
-                {/* Date Selector */}
+                {/* Date Selector & Calendar-Row Week Pills */}
                 {timeFilter !== 'All' && (
-                  <div style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    backgroundColor: 'var(--bg-toggle, #f1f5f9)',
-                    borderRadius: '8px',
-                    padding: '6px 14px',
-                    gap: '8px',
-                    color: 'var(--text-primary, #334155)',
-                    fontSize: '0.85rem',
-                    fontWeight: '600',
-                    border: '1px solid var(--border-color, #e2e8f0)',
-                    cursor: 'pointer'
-                  }}>
-                    <span style={{ display: 'flex', alignItems: 'center', marginRight: '10px' }}>📅</span>
-                    <DatePicker
-                      selected={filterDate}
-                      onChange={(date) => setFilterDate(date)}
-                      filterDate={timeFilter === 'Week' ? (date) => date.getDay() === 1 : undefined}
-                      showMonthYearPicker={timeFilter === 'Month'}
-                      showYearPicker={timeFilter === 'Year'}
-                      dateFormat={timeFilter === 'Month' ? 'MM/yyyy' : timeFilter === 'Year' ? 'yyyy' : 'MM/dd/yyyy'}
-                      customInput={<CustomDateInput />}
-                      popperPlacement="bottom-end"
-                    />
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                    <div style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      backgroundColor: 'var(--bg-toggle, #f1f5f9)',
+                      borderRadius: '8px',
+                      padding: '6px 14px',
+                      gap: '8px',
+                      color: 'var(--text-primary, #334155)',
+                      fontSize: '0.85rem',
+                      fontWeight: '600',
+                      border: '1px solid var(--border-color, #e2e8f0)',
+                      cursor: 'pointer'
+                    }}>
+                      <DatePicker
+                        selected={filterDate}
+                        onChange={(date) => {
+                          if (!date || Number.isNaN(date.getTime())) return;
+                          setFilterDate(date);
+                          setSelectedWeek(getWeekOfMonth(date) || 1);
+                        }}
+                        onMonthChange={handleDatePickerMonthChange}
+                        calendarStartDay={1}
+                        dayClassName={
+                          timeFilter === 'Week'
+                            ? (date) => (
+                                date.getFullYear() === filterDate.getFullYear() &&
+                                date.getMonth() === filterDate.getMonth() &&
+                                date.getDate() >= activeWeekRange.startDay &&
+                                date.getDate() <= activeWeekRange.endDay
+                                  ? 'calendar-week-highlight'
+                                  : undefined
+                              )
+                            : undefined
+                        }
+                        showMonthYearPicker={timeFilter === 'Month'}
+                        showYearPicker={timeFilter === 'Year'}
+                        dateFormat={timeFilter === 'Month' ? 'MM/yyyy' : timeFilter === 'Year' ? 'yyyy' : 'MM/dd/yyyy'}
+                        customInput={<CustomDateInput weekBadge={timeFilter === 'Week' ? `W${activeWeek}` : null} />}
+                        popperPlacement="bottom-end"
+                        popperClassName="asc-datepicker-popper"
+                      />
+                    </div>
+
+                    {timeFilter === 'Week' && (
+                      <div className="week-pill-strip" role="group" aria-label="Select calendar week of month">
+                        {monthWeekBuckets.map((bucket) => {
+                          const isActiveWeek = bucket.week === activeWeek;
+                          return (
+                            <button
+                              key={bucket.week}
+                              type="button"
+                              className={`week-pill-btn ${isActiveWeek ? 'active' : ''}`}
+                              aria-pressed={isActiveWeek}
+                              title={`${bucket.fullLabel} (${bucket.shortRange})`}
+                              onClick={() => {
+                                setSelectedWeek(bucket.week);
+                                setFilterDate(bucket.startDate);
+                              }}
+                            >
+                              {bucket.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
                 )}
               </>
             )}
+
+            {/* Compact Display Scale & Brightness Control (Available on every page) */}
+            <div className="header-display-control" ref={displayMenuRef}>
+              <button
+                type="button"
+                className="header-display-btn"
+                aria-expanded={displayMenuOpen}
+                aria-haspopup="dialog"
+                aria-label="Display font size and brightness controls"
+                title="Adjust font size and screen brightness"
+                onClick={() => setDisplayMenuOpen((prev) => !prev)}
+              >
+                <span style={{ fontWeight: 700, letterSpacing: '-0.02em' }}>A±</span>
+                <Sun size={14} />
+              </button>
+
+              {displayMenuOpen && (
+                <div className="header-display-popover" role="dialog" aria-label="Display Preferences">
+                  <div className="header-display-popover-header">
+                    <span className="header-display-popover-title">Display Preferences</span>
+                    <button
+                      type="button"
+                      className="header-display-reset-btn"
+                      disabled={
+                        displayPrefs.fontScale === DEFAULT_DISPLAY_PREFS.fontScale &&
+                        displayPrefs.brightness === DEFAULT_DISPLAY_PREFS.brightness
+                      }
+                      onClick={() => {
+                        const reset = saveDisplayPreferences(DEFAULT_DISPLAY_PREFS);
+                        setDisplayPrefs(reset);
+                      }}
+                    >
+                      Reset
+                    </button>
+                  </div>
+
+                  <div className="display-stepper-row">
+                    <div className="display-stepper-label-row">
+                      <span>Font Size</span>
+                      <span className="display-stepper-value">{displayPrefs.fontScale}%</span>
+                    </div>
+                    <div className="display-stepper-controls">
+                      <button
+                        type="button"
+                        className="display-stepper-btn"
+                        aria-label="Decrease font size"
+                        disabled={displayPrefs.fontScale <= FONT_SCALE_MIN}
+                        onClick={() => updateDisplayPrefs({ fontScale: displayPrefs.fontScale - FONT_SCALE_STEP })}
+                      >
+                        −
+                      </button>
+                      <span className="display-stepper-meter">{FONT_SCALE_MIN}% – {FONT_SCALE_MAX}%</span>
+                      <button
+                        type="button"
+                        className="display-stepper-btn"
+                        aria-label="Increase font size"
+                        disabled={displayPrefs.fontScale >= FONT_SCALE_MAX}
+                        onClick={() => updateDisplayPrefs({ fontScale: displayPrefs.fontScale + FONT_SCALE_STEP })}
+                      >
+                        +
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="display-stepper-row">
+                    <div className="display-stepper-label-row">
+                      <span>Brightness</span>
+                      <span className="display-stepper-value">{displayPrefs.brightness}%</span>
+                    </div>
+                    <div className="display-stepper-controls">
+                      <button
+                        type="button"
+                        className="display-stepper-btn"
+                        aria-label="Decrease brightness"
+                        disabled={displayPrefs.brightness <= BRIGHTNESS_MIN}
+                        onClick={() => updateDisplayPrefs({ brightness: displayPrefs.brightness - BRIGHTNESS_STEP })}
+                      >
+                        −
+                      </button>
+                      <span className="display-stepper-meter">{BRIGHTNESS_MIN}% – {BRIGHTNESS_MAX}%</span>
+                      <button
+                        type="button"
+                        className="display-stepper-btn"
+                        aria-label="Increase brightness"
+                        disabled={displayPrefs.brightness >= BRIGHTNESS_MAX}
+                        onClick={() => updateDisplayPrefs({ brightness: displayPrefs.brightness + BRIGHTNESS_STEP })}
+                      >
+                        +
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
 
             {/* Right-side Notification Center (Live Billing, 835, Patient AR & Sync Alerts) */}
             <NotificationCenter
@@ -4542,6 +4806,10 @@ export default function App() {
                     onTabChange={setActiveTab}
                     timeframe={timeFilter}
                     filterDate={filterDate}
+                    selectedWeek={activeWeek}
+                    periodLabel={periodLabel}
+                    windowStartDate={timeframeDateWindow.windowStartDate}
+                    windowEndDate={timeframeDateWindow.windowEndDate}
                     includeAdvancedCosts={includeAdvancedCosts}
                   />
 
@@ -4559,11 +4827,11 @@ export default function App() {
                         onKeyDown={(e) => handleExecCardKeyDown(e, 'supply_cost_mtd')}
                       >
                         <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <h3 className="card-title"><TermTooltip term="Case Cost Ratio" align="left">Supply Cost Analysis ({timeFilter})</TermTooltip></h3>
+                          <h3 className="card-title"><TermTooltip term="Case Cost Ratio" align="left">Supply Cost Analysis ({periodLabel})</TermTooltip></h3>
                           <span className="kpi-click-hint" style={{ marginTop: 0 }}><Calculator size={11} /> Breakdown</span>
                         </div>
 
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.4fr', gap: '8px', height: '200px', alignItems: 'center' }}>
+                        <div className="split-grid-1-14">
                           <div style={{ position: 'relative', width: '100%', height: '130px' }}>
                             <ResponsiveContainer width="100%" height="100%">
                               <PieChart>
@@ -4671,14 +4939,14 @@ export default function App() {
                         onKeyDown={(e) => handleExecCardKeyDown(e, 'cancellation_impact')}
                       >
                         <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <h3 className="card-title"><TermTooltip term="Cancellation Rate" align="right">Cancellation Impact ({timeFilter})</TermTooltip></h3>
+                          <h3 className="card-title"><TermTooltip term="Cancellation Rate" align="right">Cancellation Impact ({periodLabel})</TermTooltip></h3>
                           <span className="kpi-click-hint" style={{ marginTop: 0 }}><Calculator size={11} /> Breakdown</span>
                         </div>
 
                         <div className="cancel-recovery-header">
                           <div className="cancel-stat-box">
                             <span className="cancel-stat-num">{liveDashboardInsights.cancelledCount}</span>
-                            <span className="cancel-stat-label">Cancelled Cases ({timeFilter})</span>
+                            <span className="cancel-stat-label">Cancelled Cases ({periodLabel})</span>
                             <span className="cancel-stat-comparison">Out of {filteredSurgeries.length} filtered cases</span>
                           </div>
                           <div className="cancel-stat-box">
@@ -4864,7 +5132,7 @@ export default function App() {
                   </div>
 
                   {/* Grid Section: Weekly Financial Trends vs Specialty Splits */}
-                  <div className="dashboard-grid" style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr', gap: '20px' }}>
+                  <div className="dashboard-grid split-grid-12-08">
 
                     {/* Financial Trends combination chart */}
                     <div
@@ -4908,7 +5176,7 @@ export default function App() {
                         <span className="kpi-click-hint" style={{ marginTop: 0 }}><Calculator size={11} /> Breakdown</span>
                       </div>
 
-                      <div style={{ display: 'grid', gridTemplateColumns: '1.1fr 1.3fr', gap: '8px', height: '240px', alignItems: 'center' }}>
+                      <div className="split-grid-11-13" style={{ minHeight: '240px' }}>
                         <div style={{ position: 'relative', width: '100%', height: '140px' }}>
                           <ResponsiveContainer width="100%" height="100%">
                             <PieChart>
@@ -4967,6 +5235,7 @@ export default function App() {
                       borderRadius: '8px',
                       padding: '16px 20px',
                       display: 'flex',
+                      flexWrap: 'wrap',
                       alignItems: 'center',
                       justifyContent: 'space-between',
                       gap: '16px'
@@ -5055,7 +5324,7 @@ export default function App() {
               ========================================== */}
               {(activeTab === 'or' || (activeTab === 'dashboard' && dashboardSubTab === 'or')) && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                  <div className="kpi-row" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
+                  <div className="kpi-row kpi-row-4">
                     <div className="kpi-card">
                       <span className="kpi-label">Average Turnover Time</span>
                       <span className="kpi-value">{orPerformanceMetrics.avgTurnover} mins</span>
@@ -5078,7 +5347,7 @@ export default function App() {
                     </div>
                   </div>
 
-                  <div className="dashboard-grid" style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr', gap: '20px' }}>
+                  <div className="dashboard-grid split-grid-12-08">
                     <div className="dashboard-card">
                       <div className="card-header">
                         <h3 className="card-title">Room Utilization % by OR</h3>
@@ -5130,7 +5399,7 @@ export default function App() {
                       <div className="card-header">
                         <h3 className="card-title">Root Cause Analysis</h3>
                       </div>
-                      <div style={{ display: 'grid', gridTemplateColumns: '1.1fr 1.3fr', gap: '8px', height: '200px', alignItems: 'center' }}>
+                      <div className="split-grid-11-13">
                         <div style={{ position: 'relative', width: '100%', height: '130px' }}>
                           <ResponsiveContainer width="100%" height="100%">
                             <PieChart>
@@ -5177,7 +5446,7 @@ export default function App() {
                       <div className="card-header">
                         <h3 className="card-title">OR Block Allocations</h3>
                       </div>
-                      <div style={{ display: 'grid', gridTemplateColumns: '1.1fr 1.3fr', gap: '8px', height: '200px', alignItems: 'center' }}>
+                      <div className="split-grid-11-13">
                         <div style={{ position: 'relative', width: '100%', height: '130px' }}>
                           <ResponsiveContainer width="100%" height="100%">
                             <PieChart>
@@ -5224,7 +5493,7 @@ export default function App() {
                       <div className="card-header">
                         <h3 className="card-title">Turnover Time Distribution</h3>
                       </div>
-                      <div style={{ display: 'grid', gridTemplateColumns: '1.1fr 1.3fr', gap: '8px', height: '200px', alignItems: 'center' }}>
+                      <div className="split-grid-11-13">
                         <div style={{ position: 'relative', width: '100%', height: '130px' }}>
                           <ResponsiveContainer width="100%" height="100%">
                             <PieChart>
@@ -5516,7 +5785,7 @@ export default function App() {
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
                     <div className="dashboard-card">
                       <div className="card-header">
-                        <h3 className="card-title">Facility Financial Analytics ({timeFilter})</h3>
+                        <h3 className="card-title">Facility Financial Analytics ({periodLabel})</h3>
                         <div style={{ display: 'flex', gap: '8px' }}>
                           <button type="button" className="btn-header" onClick={() => setActiveTab('case_ledger')}>Open Case Ledger</button>
                           <button type="button" className="btn-header" onClick={() => setActiveTab('management_pnl')}>Open Management P&amp;L</button>
@@ -5556,7 +5825,7 @@ export default function App() {
                 return (
                   <div className="dashboard-card">
                     <div className="card-header">
-                      <h3 className="card-title">Ambulatory Surgery Code Financial Base ({timeFilter})</h3>
+                      <h3 className="card-title">Ambulatory Surgery Code Financial Base ({periodLabel})</h3>
                       <div style={{ display: 'flex', gap: '10px' }}>
                         <div style={{ position: 'relative' }}>
                           <Search size={14} style={{ position: 'absolute', left: '10px', top: '10px', color: 'var(--text-muted)' }} />
@@ -5593,7 +5862,7 @@ export default function App() {
                           {liveCptRows.length === 0 ? (
                             <tr>
                               <td colSpan={10} style={{ textAlign: 'center', color: 'var(--text-secondary)', padding: '20px' }}>
-                                No CPT case logs recorded for {timeFilter}. Switch filter to Month or All to inspect all procedures.
+                                No CPT case logs recorded for {periodLabel}. Switch filter to Month or All to inspect all procedures.
                               </td>
                             </tr>
                           ) : liveCptRows.map(cpt => (
@@ -5642,9 +5911,9 @@ export default function App() {
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
 
                     {/* Live Supply KPI insights */}
-                    <div className="kpi-row" style={{ gridTemplateColumns: '1fr 1fr 1fr' }}>
+                    <div className="kpi-row kpi-row-3">
                       <div className="kpi-card">
-                        <span className="kpi-label">Total Recorded Direct Supply &amp; Implant Spend ({timeFilter})</span>
+                        <span className="kpi-label">Total Recorded Direct Supply &amp; Implant Spend ({periodLabel})</span>
                         <span className="kpi-value" style={{ color: '#0d9488' }}>{formatCurrency(supplySummary.totalSpend)}</span>
                         <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
                           Across {supplySummary.caseCount} active cases (${supplySummary.avgPerCase.toLocaleString()}/case)
@@ -5669,7 +5938,7 @@ export default function App() {
                     {/* Live Specialty & Surgeon Supply Spend Breakdown */}
                     <div className="dashboard-card">
                       <div className="card-header">
-                        <h3 className="card-title"><Package size={16} /> Live Supply &amp; Implant Spend Breakdown ({timeFilter})</h3>
+                        <h3 className="card-title"><Package size={16} /> Live Supply &amp; Implant Spend Breakdown ({periodLabel})</h3>
                         <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
                           Meds ${supplySummary.medsTotal.toLocaleString()} • Trays ${supplySummary.traysTotal.toLocaleString()}
                         </span>
@@ -5677,10 +5946,10 @@ export default function App() {
 
                       {supplySummary.caseCount === 0 ? (
                         <div style={{ padding: '24px', textAlign: 'center', color: 'var(--text-secondary)' }}>
-                          No supply cases logged for {timeFilter}. Switch filter to Month or All to inspect facility spend.
+                          No supply cases logged for {periodLabel}. Switch filter to Month or All to inspect facility spend.
                         </div>
                       ) : (
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.2fr', gap: '20px' }}>
+                        <div className="split-grid-1-12">
                           <div>
                             <h4 style={{ fontSize: '0.85rem', color: 'var(--text-primary)', marginBottom: '10px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Spend by Specialty</h4>
                             <div className="custom-table-container" style={{ border: '1px solid var(--border-color)', borderRadius: '6px' }}>
@@ -5829,7 +6098,7 @@ export default function App() {
 
                 return (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                    <div className="kpi-row" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
+                    <div className="kpi-row kpi-row-4">
                       <div className="kpi-card" style={{ cursor: 'help' }} title="Cancellation Rate: Percentage of total scheduled surgical cases that were cancelled (facility target: < 5.0%).">
                         <span className="kpi-label">Cancellation Rate</span>
                         <span className="kpi-value" style={{ color: cancelledCount > 0 ? 'var(--color-red)' : 'var(--color-green)' }}>{cancelRate}%</span>
@@ -5876,8 +6145,10 @@ export default function App() {
                         borderRadius: '12px',
                         padding: '16px 20px',
                         display: 'flex',
+                        flexWrap: 'wrap',
                         alignItems: 'center',
                         justifyContent: 'space-between',
+                        gap: '12px',
                         marginBottom: '10px'
                       }}
                     >
@@ -5897,7 +6168,7 @@ export default function App() {
                         </div>
                       </div>
 
-                      <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                      <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
                         <button
                           className="btn-header"
                           onClick={() => setShowCancellationsOverview(true)}
@@ -5967,7 +6238,7 @@ export default function App() {
                       </div>
                     )}
 
-                    <div className="dashboard-grid" style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr', gap: '20px' }}>
+                    <div className="dashboard-grid split-grid-12-08">
                       <div className="dashboard-card">
                         <div className="card-header">
                           <h3 className="card-title">Cancelled Surgeries Log ({cancelledCount})</h3>
@@ -6079,7 +6350,7 @@ export default function App() {
               {activeTab === 'reports' && (
                 <div className="dashboard-card">
                   <div className="card-header">
-                    <h3 className="card-title">Reports &amp; Analytics ({timeFilter})</h3>
+                    <h3 className="card-title">Reports &amp; Analytics ({periodLabel})</h3>
                     <div style={{ display: 'flex', gap: '8px' }}>
                       <button type="button" className="btn-header" onClick={() => setActiveTab('daily_admin_brief')}>Daily Admin Brief</button>
                       <button type="button" className="btn-header" onClick={() => setActiveTab('monthly_cfo_report')}>Monthly CFO Report</button>
@@ -6097,7 +6368,7 @@ export default function App() {
               {activeTab === 'data' && (
                 <div className="dashboard-card">
                   <div className="card-header">
-                    <h3 className="card-title">Live Data Explorer ({timeFilter})</h3>
+                    <h3 className="card-title">Live Data Explorer ({periodLabel})</h3>
                     <button type="button" className="btn-header" onClick={() => setActiveTab('case_ledger')}>Open Full Case Ledger</button>
                   </div>
                   <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
@@ -6584,6 +6855,8 @@ export default function App() {
                   blockDefinitions={orBlockDefinitionsList}
                   roomStaffingWindows={roomStaffingWindowsList}
                   surgeonsList={surgeonsList}
+                  windowStartDate={timeframeDateWindow.windowStartDate}
+                  windowEndDate={timeframeDateWindow.windowEndDate}
                   activeFacility={activeFacility}
                 />
               )}
@@ -6599,6 +6872,8 @@ export default function App() {
                   blockDefinitions={orBlockDefinitionsList}
                   roomStaffingWindows={roomStaffingWindowsList}
                   surgeonsList={surgeonsList}
+                  windowStartDate={timeframeDateWindow.windowStartDate}
+                  windowEndDate={timeframeDateWindow.windowEndDate}
                   activeFacility={activeFacility}
                 />
               )}
@@ -6657,6 +6932,11 @@ export default function App() {
                 <SurgeonIntelligenceView
                   surgeons={surgeonsList}
                   surgeries={filteredSurgeries}
+                  orBlocks={orBlockScheduleList}
+                  globalTimeframe={timeFilter}
+                  filterDate={filterDate}
+                  selectedWeek={activeWeek}
+                  periodLabel={periodLabel}
                   activeFacility={activeFacility}
                   onNavigateTab={(tab) => { setActiveTab(tab); setSelectedSurgeon(null); }}
                 />
@@ -6670,6 +6950,11 @@ export default function App() {
                   surgeons={surgeonsList}
                   surgeries={filteredSurgeries}
                   cptCodes={cptCodesList}
+                  orBlocks={orBlockScheduleList}
+                  globalTimeframe={timeFilter}
+                  filterDate={filterDate}
+                  selectedWeek={activeWeek}
+                  periodLabel={periodLabel}
                   activeFacility={activeFacility}
                   onNavigateTab={(tab) => { setActiveTab(tab); setSelectedSurgeon(null); }}
                 />
@@ -6683,6 +6968,11 @@ export default function App() {
                   surgeons={surgeonsList}
                   surgeries={filteredSurgeries}
                   cptCodes={cptCodesList}
+                  orBlocks={orBlockScheduleList}
+                  globalTimeframe={timeFilter}
+                  filterDate={filterDate}
+                  selectedWeek={activeWeek}
+                  periodLabel={periodLabel}
                   activeFacility={activeFacility}
                 />
               )}

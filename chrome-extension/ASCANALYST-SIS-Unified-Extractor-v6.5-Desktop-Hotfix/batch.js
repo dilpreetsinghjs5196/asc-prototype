@@ -117,8 +117,16 @@ function extractCaseDetails(expectedMRN){
   return '';
  };
  const durationRaw=valueAfter(['Duration']);
- const dm=durationRaw.match(/(\d+(?:\.\d+)?)\s*(?:Minutes?|Mins?|Min)\b/i);
- const durationMinutes=dm?Math.round(Number(dm[1])):null;
+ const parseDurationMins=(raw)=>{
+  const s=clean(raw||'');if(!s)return null;
+  const hm=s.match(/(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|h)(?![a-z])(?:\s*(?:,|and)?\s*(\d+(?:\.\d+)?)\s*(?:minutes?|mins?|m)(?![a-z]))?/i);
+  if(hm)return Math.round(Number(hm[1])*60+(hm[2]?Number(hm[2]):0));
+  const cm=s.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+  if(cm)return Math.round(Number(cm[1])*60+Number(cm[2])+Number(cm[3]||0)/60);
+  const dm=s.match(/(\d+(?:\.\d+)?)\s*(?:Minutes?|Mins?|Min|m)(?![a-z])/i);
+  return dm?Math.round(Number(dm[1])):null;
+ };
+ const durationMinutes=parseDurationMins(durationRaw);
  const orTime=durationMinutes==null?'':durationMinutes%60===0?(durationMinutes/60)+'HRS':durationMinutes<60?durationMinutes+'MINS':(Math.floor(durationMinutes/60)+'HR '+(durationMinutes%60)+'MINS');
  const mrn=valueAfter(['MRN']).match(/\d{2,12}/)?.[0]||'';
  if(mrn!==String(expectedMRN))return {ok:false,reason:'Case Details MRN mismatch',mrn};

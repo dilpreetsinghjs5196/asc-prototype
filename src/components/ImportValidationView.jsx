@@ -103,11 +103,13 @@ export default function ImportValidationView({
     if (isLiveMode && liveAudit) {
       const mapped = (liveAudit.exceptionTickets || []).map((t) => ({
         id: t.id,
-        sourceRecordId: t.caseRef,
+        sourceRecordId: t.caseRef || 'LIVE-CASE',
         ruleCode: (t.missingFields || [])[0] || 'DATA_CHECK',
         exceptionCategory: t.missingFields?.join(', ') || 'Field Missing',
         severity: t.severity === 'CRITICAL' ? EXCEPTION_SEVERITIES.FATAL : EXCEPTION_SEVERITIES.WARNING,
-        sourceValue: t.surgeonName,
+        sourceValue: t.surgeonName || '—',
+        suggestedValue: 'Complete Case Field',
+        resolutionStatus: EXCEPTION_STATUSES.PENDING,
         status: EXCEPTION_STATUSES.OPEN,
         description: t.summary
       }));
@@ -441,8 +443,8 @@ export default function ImportValidationView({
                       <span className="ipv-val-good font-mono">{exc.suggestedValue}</span>
                     </td>
                     <td>
-                      <span className={`ipv-status-pill ${exc.resolutionStatus.toLowerCase()}`}>
-                        {exc.resolutionStatus}
+                      <span className={`ipv-status-pill ${String(exc.resolutionStatus || 'PENDING').toLowerCase()}`}>
+                        {exc.resolutionStatus || 'PENDING'}
                       </span>
                     </td>
                     <td style={{ textAlign: 'right' }}>

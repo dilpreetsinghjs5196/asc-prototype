@@ -423,7 +423,7 @@ export default function MissingChargeDetectionView({
                         <tr key={c.id}>
                           <td>
                             <span className={`missing-charge-priority-pill ${priClass}`}>
-                              {c.priority_score.toFixed(1)}
+                              {Number(c.priority_score ?? 0).toFixed(1)}
                             </span>
                           </td>
                           <td style={{ fontWeight: 600, color: 'var(--text-primary)' }}>

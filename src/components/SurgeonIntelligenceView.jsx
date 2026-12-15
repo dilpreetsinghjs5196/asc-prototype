@@ -25,15 +25,21 @@ import {
   detectSurgeonAlerts
 } from '../services/surgeonIntelligenceService';
 import { db } from '../lib/supabase';
+import { isDateInFilter } from '../utils/timeframeFilter';
 import './SurgeonIntelligenceView.css';
 
 export default function SurgeonIntelligenceView({
   surgeons: propSurgeons = [],
   surgeries: propSurgeries = [],
   orBlocks: propOrBlocks = [],
+  globalTimeframe,
+  filterDate = null,
+  selectedWeek = null,
+  periodLabel = null,
   activeFacility = null,
   onNavigateTab = null
 }) {
+  const hasGlobalFilter = globalTimeframe !== undefined;
   const tabsNavRef = useRef(null);
   const [activeTab, setActiveTab] = useState('grid'); // 'grid', 'radar', 'alerts'
   const [liveSurgeons, setLiveSurgeons] = useState(propSurgeons);
@@ -41,7 +47,7 @@ export default function SurgeonIntelligenceView({
   const [liveOrBlocks, setLiveOrBlocks] = useState(propOrBlocks);
   const [selectedTier, setSelectedTier] = useState('ALL');
   const [selectedSpecialty, setSelectedSpecialty] = useState('ALL');
-  const [timeHorizon, setTimeHorizon] = useState('365D'); // '30D', '90D', '180D', '365D', 'YTD'
+  const [timeHorizon, setTimeHorizon] = useState('ALL'); // 'ALL', '30D', '90D', '180D', '365D', 'YTD'
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedSurgeon, setSelectedSurgeon] = useState(null);
   const [toastMessage, setToastMessage] = useState(null);
@@ -56,35 +62,59 @@ export default function SurgeonIntelligenceView({
     setLiveSurgeries(propSurgeries);
   }, [propSurgeries]);
 
+  useEffect(() => {
+    setLiveOrBlocks(propOrBlocks);
+  }, [propOrBlocks]);
+
   const syncTelemetry = useCallback(async (showFeedback = false) => {
     const facId = activeFacility?.id || db.getActiveFacility()?.id;
     try {
       const [srg, surg, blks] = await Promise.all([
         db.getSurgeons(facId),
-        db.getSurgeries(facId),
+        (!hasGlobalFilter || showFeedback) ? db.getSurgeries(facId) : Promise.resolve(null),
         db.getORBlockSchedule(facId)
       ]);
       if (showFeedback) {
         if (Array.isArray(srg)) setLiveSurgeons(srg);
-        if (Array.isArray(surg)) setLiveSurgeries(surg);
+        let syncedCaseCount = liveSurgeries.length;
+        if (Array.isArray(surg)) {
+          const scopedSurgeries = hasGlobalFilter
+            ? surg.filter((s) => isDateInFilter(s.date, filterDate, globalTimeframe, selectedWeek))
+            : surg;
+          setLiveSurgeries(scopedSurgeries);
+          syncedCaseCount = scopedSurgeries.length;
+        }
         if (Array.isArray(blks)) setLiveOrBlocks(blks);
-        setToastMessage(`Synced ${srg?.length || 0} active surgeons and ${surg?.length || 0} surgery case logs.`);
+        setToastMessage(`Synced ${srg?.length || 0} active surgeons and ${syncedCaseCount} surgery case logs.`);
         setTimeout(() => setToastMessage(null), 4000);
       } else {
         if (!propSurgeons?.length && Array.isArray(srg)) setLiveSurgeons(srg);
-        if (!propSurgeries?.length && Array.isArray(surg)) setLiveSurgeries(surg);
+        if (!hasGlobalFilter && !propSurgeries?.length && Array.isArray(surg)) setLiveSurgeries(surg);
         if (!propOrBlocks?.length && Array.isArray(blks)) setLiveOrBlocks(blks);
       }
     } catch (err) {
       console.error('SurgeonIntelligenceView sync error:', describeDataError(err));
     }
-  }, [activeFacility?.id, propSurgeons?.length, propSurgeries?.length, propOrBlocks?.length]);
+  }, [
+    activeFacility?.id,
+    propSurgeons?.length,
+    propSurgeries?.length,
+    propOrBlocks?.length,
+    hasGlobalFilter,
+    filterDate,
+    globalTimeframe,
+    selectedWeek,
+    liveSurgeries.length
+  ]);
 
   useEffect(() => {
-    if (!propSurgeons?.length || !propSurgeries?.length || !propOrBlocks?.length) {
+    const needsSurgeons = !propSurgeons?.length;
+    const needsOrBlocks = !propOrBlocks?.length;
+    const needsSurgeries = !hasGlobalFilter && !propSurgeries?.length;
+    if (needsSurgeons || needsOrBlocks || needsSurgeries) {
       syncTelemetry(false);
     }
-  }, [activeFacility?.id, propSurgeons?.length, propSurgeries?.length, propOrBlocks?.length, syncTelemetry]);
+  }, [activeFacility?.id, propSurgeons?.length, propSurgeries?.length, propOrBlocks?.length, hasGlobalFilter, syncTelemetry]);
 
   const profiles = useMemo(() => {
     return buildSurgeonIntelligenceProfiles({
@@ -336,6 +366,11 @@ export default function SurgeonIntelligenceView({
             <h1 className="si-title">Surgeon Operational & Financial Intelligence</h1>
             <span className="si-badge-pill si-badge-blue">Module 11 • Phase B0</span>
             <span className="si-badge-pill si-badge-emerald">Live Telemetry Active</span>
+            {periodLabel && (
+              <span className="si-badge-pill si-badge-amber" title="Active global timeframe filter">
+                {periodLabel}
+              </span>
+            )}
           </div>
           <p className="si-subtitle">
             Authoritative multi-dimensional intelligence synthesis combining contribution margins per OR-hour, P80 incision duration variance, on-time starts, block fidelity, and supply waste.
@@ -573,14 +608,16 @@ export default function SurgeonIntelligenceView({
 
           <div className="si-filter-group">
             <span className="si-filter-label">Horizon:</span>
-            <div className="si-time-pills">
-              {['30D', '90D', '180D', '365D', 'YTD'].map(h => (
+            <div className="si-time-pills" role="group" aria-label="Select surgeon intelligence horizon">
+              {['ALL', '30D', '90D', '180D', '365D', 'YTD'].map(h => (
                 <button
                   key={h}
+                  type="button"
                   className={`si-time-pill ${timeHorizon === h ? 'active' : ''}`}
+                  aria-pressed={timeHorizon === h}
                   onClick={() => setTimeHorizon(h)}
                 >
-                  {h}
+                  {h === 'ALL' ? 'Global Filter' : h}
                 </button>
               ))}
             </div>
