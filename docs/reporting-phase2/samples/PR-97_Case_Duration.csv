@@ -1,0 +1,5 @@
+﻿"data_classification","specialty","cases","cases_with_duration","total_minutes","avg_minutes","min_minutes","max_minutes"
+"SYNTHETIC DEMONSTRATION DATA — NOT FOR CLINICAL OR FINANCIAL DECISION-MAKING","Pain Management","28","28","2021","72","16","143"
+"SYNTHETIC DEMONSTRATION DATA — NOT FOR CLINICAL OR FINANCIAL DECISION-MAKING","Gastroenterology","27","27","1791","66","16","132"
+"SYNTHETIC DEMONSTRATION DATA — NOT FOR CLINICAL OR FINANCIAL DECISION-MAKING","Orthopedics","19","19","1553","82","17","132"
+"SYNTHETIC DEMONSTRATION DATA — NOT FOR CLINICAL OR FINANCIAL DECISION-MAKING","Ophthalmology","17","17","1041","61","18","128"

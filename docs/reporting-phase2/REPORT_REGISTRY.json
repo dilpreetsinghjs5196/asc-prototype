@@ -7056,38 +7056,71 @@
     "category": "surgeon_performance",
     "accessLevel": "FINANCIAL",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-E13",
-    "name": "Surgeon contribution to facility EBITDA",
-    "description": "Audit gap: No allocated facility overhead/OpEx subtraction per surgeon to compute true Surgeon Contribution to Facility EBITDA",
+    "reportId": "PR-125",
+    "name": "Surgeon Contribution to Facility EBITDA",
+    "description": "Allocates facility OpEx by revenue share to estimate surgeon EBITDA contribution.",
     "requiredPermissions": {
       "access": "FINANCIAL",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "surgeries, facilityOpexConfig",
-        "field": null,
+        "name": "Surgeon attribution",
+        "field": "surgeries.surgeon_id / case_surgeons",
         "status": "CAPTURED"
+      },
+      {
+        "name": "Expected reimbursement",
+        "field": "surgeries.expected_reimbursement",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Direct clinical costs",
+        "field": "surgeries.supplies_cost, implants_cost, actual_labor_cost, actual_room_cost",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Facility operating expenses",
+        "field": "facility OpEx configuration",
+        "status": "CONFIG_REQUIRED"
       }
     ],
-    "periods": [],
+    "periods": [
+      "MONTHLY",
+      "QUARTERLY",
+      "ANNUAL",
+      "YTD",
+      "CUSTOM"
+    ],
     "filters": [
       "facility",
-      "surgeon",
-      "specialty"
+      "surgeon"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
+    "methodology": "Contribution margin minus revenue-share-allocated OpEx.",
+    "datasetProvider": "surgeonEbitdaContribution",
+    "summaryMetrics": [
+      "surgeons",
+      "contributionMargin",
+      "ebitda"
+    ],
+    "tables": [
+      "bySurgeon"
+    ],
     "charts": [],
-    "exportFormats": [],
-    "dataAvailability": [],
-    "implementationStatus": "UNDER_DEVELOPMENT",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
+    "dataAvailability": [
+      "Facility operating expenses: CONFIG_REQUIRED"
+    ],
+    "implementationStatus": "PARTIALLY_AVAILABLE",
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "E14",
@@ -7772,37 +7805,73 @@
     "category": "insurance_payers",
     "accessLevel": "FINANCIAL",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-F11",
-    "name": "Payer underpayment trends",
-    "description": "Audit gap: Zero historical MoM/QoQ underpayment trend tracking; live action buttons mutate ignored mock store",
+    "reportId": "PR-126",
+    "name": "Payer Underpayment Trends",
+    "description": "Trailing 12-month monthly underpayment claims and dollar exposure.",
     "requiredPermissions": {
       "access": "FINANCIAL",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "surgeries, payer_contracts",
-        "field": null,
+        "name": "Expected reimbursement",
+        "field": "surgeries.expected_reimbursement",
         "status": "CAPTURED"
+      },
+      {
+        "name": "Insurance and patient payments",
+        "field": "surgeries.insurance_paid, patient_paid, patient_prepayment / case_financial_ledger_entries",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Claim and payment status",
+        "field": "surgeries.claim_status, payment_status",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Payer allowed amount (835)",
+        "field": "remittance allowed amount",
+        "status": "NOT_CAPTURED"
       }
     ],
-    "periods": [],
+    "periods": [
+      "MONTHLY",
+      "QUARTERLY",
+      "ANNUAL",
+      "YTD",
+      "CUSTOM"
+    ],
     "filters": [
       "facility",
       "payer"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
-    "charts": [],
-    "exportFormats": [],
-    "dataAvailability": [],
-    "implementationStatus": "UNDER_DEVELOPMENT",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": "PR-11"
+    "methodology": "PAID claims collected > $1.00 below expected reimbursement by month.",
+    "datasetProvider": "payerUnderpaymentTrends",
+    "summaryMetrics": [
+      "paidClaims",
+      "underpaidClaims",
+      "underpaymentAmount"
+    ],
+    "tables": [
+      "byMonth"
+    ],
+    "charts": [
+      "byMonth"
+    ],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
+    "dataAvailability": [
+      "Payer allowed amount (835): NOT_CAPTURED"
+    ],
+    "implementationStatus": "PARTIALLY_AVAILABLE",
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "F12",
@@ -9774,37 +9843,75 @@
     "category": "forecasting",
     "accessLevel": "EXECUTIVE",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-H14",
-    "name": "Five-year business forecast",
-    "description": "Audit gap: Zero 5-year business/financial projection engine, terminal assumptions, or UI exists",
+    "reportId": "PR-127",
+    "name": "Five-Year Business Forecast",
+    "description": "5-year operating forecast extending PR-24 proForma.",
     "requiredPermissions": {
       "access": "EXECUTIVE",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "None",
-        "field": null,
+        "name": "Management forecast assumptions",
+        "field": "forecast assumption set",
+        "status": "CONFIG_REQUIRED"
+      },
+      {
+        "name": "Expected reimbursement",
+        "field": "surgeries.expected_reimbursement",
         "status": "CAPTURED"
+      },
+      {
+        "name": "Direct clinical costs",
+        "field": "surgeries.supplies_cost, implants_cost, actual_labor_cost, actual_room_cost",
+        "status": "CAPTURED"
+      },
+      {
+        "name": "Facility operating expenses",
+        "field": "facility OpEx configuration",
+        "status": "CONFIG_REQUIRED"
       }
     ],
-    "periods": [],
+    "periods": [
+      "MONTHLY",
+      "QUARTERLY",
+      "ANNUAL",
+      "YTD",
+      "CUSTOM"
+    ],
     "filters": [
       "facility",
       "scenario"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
-    "charts": [],
-    "exportFormats": [],
-    "dataAvailability": [],
-    "implementationStatus": "UNDER_DEVELOPMENT",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": "PR-24"
+    "methodology": "Reuses PR-24 proForma model from TTM actuals and approved growth assumptions.",
+    "datasetProvider": "fiveYearBusinessForecast",
+    "summaryMetrics": [
+      "year5Revenue",
+      "year5Ebitda",
+      "cumulativeFreeCashFlow"
+    ],
+    "tables": [
+      "annual",
+      "assumptions"
+    ],
+    "charts": [
+      "annual"
+    ],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
+    "dataAvailability": [
+      "Management forecast assumptions: CONFIG_REQUIRED",
+      "Facility operating expenses: CONFIG_REQUIRED"
+    ],
+    "implementationStatus": "REQUIRES_ADDITIONAL_DATA",
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "H15",
@@ -9983,37 +10090,66 @@
     "category": "forecasting",
     "accessLevel": "EXECUTIVE",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-H18",
-    "name": "Working capital analysis",
-    "description": "Audit gap: Zero Working Capital (Current Assets - Current Liabilities / AR+Inv-AP) calculation or view anywhere in codebase",
+    "reportId": "PR-128",
+    "name": "Working Capital Analysis",
+    "description": "Open AR balances, DSO, cash balance and configured working-capital % of revenue.",
     "requiredPermissions": {
       "access": "EXECUTIVE",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "No Balance Sheet (AP/Cash/Inventory GL balances absent)",
-        "field": null,
+        "name": "Outstanding balances",
+        "field": "surgeries.insurance_pending, patient_balance",
         "status": "CAPTURED"
+      },
+      {
+        "name": "Opening cash balance",
+        "field": "treasury / bank balance",
+        "status": "CONFIG_REQUIRED"
+      },
+      {
+        "name": "Management forecast assumptions",
+        "field": "forecast assumption set",
+        "status": "CONFIG_REQUIRED"
       }
     ],
-    "periods": [],
-    "filters": [
-      "facility",
-      "scenario"
+    "periods": [
+      "MONTHLY",
+      "QUARTERLY",
+      "ANNUAL",
+      "YTD",
+      "CUSTOM"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
+    "filters": [
+      "facility"
+    ],
+    "methodology": "Combines PR-08 AR aging with approved cash and NWC assumptions.",
+    "datasetProvider": "workingCapitalAnalysis",
+    "summaryMetrics": [
+      "totalAr",
+      "openingCash",
+      "dso"
+    ],
+    "tables": [
+      "wc"
+    ],
     "charts": [],
-    "exportFormats": [],
-    "dataAvailability": [],
-    "implementationStatus": "UNDER_DEVELOPMENT",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": "PR-24"
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
+    "dataAvailability": [
+      "Opening cash balance: CONFIG_REQUIRED",
+      "Management forecast assumptions: CONFIG_REQUIRED"
+    ],
+    "implementationStatus": "REQUIRES_ADDITIONAL_DATA",
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "H19",
@@ -11367,36 +11503,52 @@
     "category": "data_integrity",
     "accessLevel": "OPERATIONAL",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-J16",
-    "name": "Last successful synchronization",
-    "description": "Audit gap: `lastSuccessfulSyncAt` in SisIntegrationView always resets to hardcoded `'2026-02-24T12:30:00Z'` on reload",
+    "reportId": "PR-129",
+    "name": "Last Successful Synchronization",
+    "description": "Latest case date of service and dataset synchronization freshness.",
     "requiredPermissions": {
       "access": "OPERATIONAL",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "Extension `lastRun.updated`; App `lastSisSyncReceipt` React state; `sisIntegrationService` hardcoded `'2026-02-24T12:30:00Z'`",
-        "field": null,
+        "name": "Surgical cases",
+        "field": "surgeries.date, status, cancelled_at",
         "status": "CAPTURED"
       }
     ],
-    "periods": [],
+    "periods": [
+      "MONTHLY",
+      "QUARTERLY",
+      "ANNUAL",
+      "YTD",
+      "CUSTOM"
+    ],
     "filters": [
       "facility"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
+    "methodology": "Evaluates loaded case dates relative to asOf.",
+    "datasetProvider": "lastSuccessfulSync",
+    "summaryMetrics": [
+      "casesLoaded",
+      "freshnessDays"
+    ],
+    "tables": [
+      "sync"
+    ],
     "charts": [],
-    "exportFormats": [],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
     "dataAvailability": [],
-    "implementationStatus": "UNDER_DEVELOPMENT",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "implementationStatus": "AVAILABLE",
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "J17",
@@ -11447,36 +11599,52 @@
     "category": "data_integrity",
     "accessLevel": "OPERATIONAL",
     "calculationVersion": "fme-1d.1",
-    "reportId": "INV-J18",
-    "name": "Data freshness",
-    "description": "Audit gap: Live Data Quality drops Timeliness dimension & never compares `MAX(surgeries.updated_at)` against current time",
+    "reportId": "PR-130",
+    "name": "Data Freshness",
+    "description": "Measures age of latest synchronized surgical case data relative to asOf.",
     "requiredPermissions": {
       "access": "OPERATIONAL",
-      "export": false,
+      "export": true,
       "patientLevelDetail": false
     },
     "sourceData": [
       {
-        "name": "`surgeries.updated_at` unused for lag check",
-        "field": null,
+        "name": "Surgical cases",
+        "field": "surgeries.date, status, cancelled_at",
         "status": "CAPTURED"
       }
     ],
-    "periods": [],
+    "periods": [
+      "MONTHLY",
+      "QUARTERLY",
+      "ANNUAL",
+      "YTD",
+      "CUSTOM"
+    ],
     "filters": [
       "facility"
     ],
-    "methodology": null,
-    "datasetProvider": null,
-    "summaryMetrics": [],
-    "tables": [],
+    "methodology": "Evaluates loaded case dates relative to asOf.",
+    "datasetProvider": "dataFreshness",
+    "summaryMetrics": [
+      "casesLoaded",
+      "freshnessDays"
+    ],
+    "tables": [
+      "sync"
+    ],
     "charts": [],
-    "exportFormats": [],
+    "exportFormats": [
+      "PDF",
+      "XLSX",
+      "CSV",
+      "PRINT"
+    ],
     "dataAvailability": [],
-    "implementationStatus": "UNDER_DEVELOPMENT",
-    "validationStatus": "NOT_VALIDATED",
-    "reportVersion": null,
-    "coveredByPriorityReport": null
+    "implementationStatus": "AVAILABLE",
+    "validationStatus": "LOCALLY_VALIDATED",
+    "reportVersion": "1.0.0",
+    "relatedInventoryIds": []
   },
   {
     "inventoryId": "J19",
