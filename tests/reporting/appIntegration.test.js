@@ -16,3 +16,10 @@ test('Report Center receives all facility cases, not the global timeframe subset
   assert.match(el, /surgeries=\{surgeries\}/);
   assert.doesNotMatch(el, /filteredSurgeries/);
 });
+
+test('Report Center integrates FinancialInputsCenter and Data Readiness Center', () => {
+  const rc = fs.readFileSync(new URL('../../src/components/ReportCenterView.jsx', import.meta.url), 'utf8');
+  assert.match(rc, /FinancialInputsCenter/);
+  assert.match(rc, /buildDataReadinessSummary/);
+  assert.match(rc, /Data Readiness Center/);
+});
