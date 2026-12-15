@@ -49,9 +49,10 @@ export default function RecoverableCapacityView({ surgeries: propSurgeries, acti
     try {
       const session = db.getSession();
       const facilityId = activeFacility?.id || db.getActiveFacility()?.id || session?.facility_id || null;
-      const [roomsRes, fetchedSurgeries] = await Promise.all([
+      const [roomsRes, fetchedSurgeries, blocksRes] = await Promise.all([
         db.getOperatingRooms(facilityId).catch(() => []),
-        Array.isArray(propSurgeries) ? Promise.resolve(propSurgeries) : db.getSurgeries(facilityId).catch(() => [])
+        Array.isArray(propSurgeries) ? Promise.resolve(propSurgeries) : db.getSurgeries(facilityId).catch(() => []),
+        db.getORBlockSchedule ? db.getORBlockSchedule(facilityId).catch(() => []) : Promise.resolve([])
       ]);
 
       const activeSurgeries = (fetchedSurgeries || []).filter(s => {
@@ -107,7 +108,20 @@ export default function RecoverableCapacityView({ surgeries: propSurgeries, acti
           return Boolean(rDig && sDig && rDig === sDig);
         });
 
-        const roomCapacityMins = Number(r.staffed_minutes || r.daily_capacity_minutes || r.shift_minutes || 480);
+        const roomBlocks = (blocksRes || []).filter(b => {
+          if (!b) return false;
+          const st = String(b.status || '').toLowerCase();
+          if (st === 'closed' || st === 'cancelled' || st === 'canceled') return false;
+          if (r.id != null && b.operating_room_id != null && String(b.operating_room_id) === String(r.id)) return true;
+          const rawRoom = b.room_name || b.room_number || b.or_room || '';
+          const brNorm = normRoom(rawRoom);
+          if (!brNorm) return false;
+          if (brNorm === rNorm || brNorm === rNumNorm) return true;
+          const bDig = roomDigits(rawRoom);
+          return Boolean(rDig && bDig && rDig === bDig);
+        });
+
+        const roomCapacityMins = Number(r.staffed_minutes || r.daily_capacity_minutes || r.shift_minutes || 540);
         const configuredStart = parseTimeToMinutes(r.start_time || r.shift_start);
 
         const casesByDate = new Map();
@@ -118,10 +132,16 @@ export default function RecoverableCapacityView({ surgeries: propSurgeries, acti
         });
 
         const uniqueDates = casesByDate.size;
-        let bestDate = todayStr;
-        let bestGapStart = configuredStart !== null ? configuredStart : 480;
+        if (uniqueDates === 0 && roomBlocks.length === 0) {
+          return null;
+        }
+
+        let bestDate = roomBlocks[0]?.date ? String(roomBlocks[0].date).trim().slice(0, 10) : todayStr;
+        let bestGapStart = configuredStart !== null ? configuredStart : 450;
         let bestGapEnd = bestGapStart + roomCapacityMins;
-        let gapMinutes = roomCapacityMins;
+        let gapMinutes = roomBlocks.length > 0 && Number(roomBlocks[0]?.allocated_minutes) > 0
+          ? Number(roomBlocks[0].allocated_minutes)
+          : roomCapacityMins;
 
         if (uniqueDates > 0) {
           let bestGap = { date: todayStr, start: bestGapStart, end: bestGapStart, minutes: 0 };
@@ -133,7 +153,7 @@ export default function RecoverableCapacityView({ surgeries: propSurgeries, acti
             const earliestCase = parsedStarts.length > 0 ? Math.min(...parsedStarts) : null;
             const dayStartMins = configuredStart !== null
               ? configuredStart
-              : (earliestCase !== null && earliestCase < 480 ? Math.max(420, Math.min(450, earliestCase)) : 480);
+              : (earliestCase !== null && earliestCase < 450 ? Math.max(420, earliestCase) : 450);
             const dayEndMins = dayStartMins + roomCapacityMins;
 
             let seqCursor = dayStartMins;
@@ -225,7 +245,7 @@ export default function RecoverableCapacityView({ surgeries: propSurgeries, acti
           actionNotes: `${roomCases.length} case(s) across ${uniqueDates} active day(s)`,
           notes: `${roomCases.length} case(s) across ${uniqueDates} active day(s)`
         };
-      }).filter(s => s.gapMinutes > 0);
+      }).filter(s => s && s.gapMinutes > 0);
       setSlots(builtSlots);
 
       const specs = Array.from(new Set(activeSurgeries.map(s => s.specialty || 'GENERAL')));

@@ -43,7 +43,7 @@ export default function CaseLogScheduler({ surgeonsList = [], surgeries = null }
   
   const [config, setConfig] = useState({
     activeORs: 1,
-    dailyMinutes: 480,
+    dailyMinutes: 540,
     targetUtilization: 80,
     maxSurgeonDays: 2,
     overtimeAllowed: false,

@@ -176,6 +176,7 @@ import {
   createRealtimeAgentController,
   runFacilityReadinessScan
 } from './services/realtimeAgentRunner';
+import { createSurgeonScheduleAgent } from './agents/surgeon/SurgeonScheduleAgent';
 import { isModuleAnalysisEligible } from './services/moduleAnalysis/index.js';
 import {
   buildLiveCaseLedgerAndMargins,
@@ -1353,7 +1354,7 @@ export default function App() {
           const data = roomUtilization[or];
           const snap = activeRoomSnapMap.get(or.toLowerCase());
           const distinctDays = Math.max(1, data.days.size);
-          const totalAvail = snap?.staffed_minutes > 0 ? snap.staffed_minutes : (distinctDays * 480);
+          const totalAvail = snap?.staffed_minutes > 0 ? snap.staffed_minutes : (distinctDays * 540);
           let pct = Math.min(100, Math.round((data.used / totalAvail) * 100));
           return {
             room: or,
@@ -1385,7 +1386,7 @@ export default function App() {
     Object.values(roomUtilization).forEach(r => totalUsedAll += r.used);
     const totalAvailAll = Math.max(
       1,
-      utilBundle.facilityCapacitySummary.totalStaffedMinutes || (Math.max(datesSet.size, 1) * 480 * Math.max(Object.keys(roomUtilization).length, 1))
+      utilBundle.facilityCapacitySummary.totalStaffedMinutes || (Math.max(datesSet.size, 1) * 540 * Math.max(Object.keys(roomUtilization).length, 1))
     );
     const utilizedPct = Math.min(85, Math.round((totalUsedAll / totalAvailAll) * 100)) || 65;
     const releasedPct = Math.min(25, Math.round((cancelledMinutes / totalAvailAll) * 100)) || 18;
@@ -1727,6 +1728,12 @@ export default function App() {
   const [staffList, setStaffList] = useState([]);
   const [auditLogsList, setAuditLogsList] = useState([]);
   const [realtimeAgentAlerts, setRealtimeAgentAlerts] = useState([]);
+  const [surgeonScheduleAlerts, setSurgeonScheduleAlerts] = useState([]);
+  const surgeonScheduleAgentRef = React.useRef(null);
+  const notificationAlerts = React.useMemo(
+    () => [...surgeonScheduleAlerts, ...realtimeAgentAlerts],
+    [surgeonScheduleAlerts, realtimeAgentAlerts]
+  );
   const [realtimeStatus, setRealtimeStatus] = useState(null);
 
   const liveSystemContext = React.useMemo(() => ({
@@ -1762,6 +1769,28 @@ export default function App() {
     auditLogsList
   ]);
 
+  // Surgeon schedule agent: watches upcoming cases for anything outside a surgeon's usual pattern
+  useEffect(() => {
+    setSurgeonScheduleAlerts([]);
+    if (!authUser || !activeFacility?.id) return undefined;
+    const facilityId = activeFacility.id;
+    const agent = createSurgeonScheduleAgent({
+      onAlerts: setSurgeonScheduleAlerts,
+      fetchUpcoming: (startDate, endDate) => db.getSurgeries(facilityId, { startDate, endDate }),
+      fetchPrivileges: () => db.getFacilitySurgeonPrivileges(facilityId)
+    });
+    surgeonScheduleAgentRef.current = agent;
+    return () => {
+      agent.dispose();
+      surgeonScheduleAgentRef.current = null;
+    };
+  }, [authUser, activeFacility?.id]);
+
+  useEffect(() => {
+    if (loading) return;
+    surgeonScheduleAgentRef.current?.setData({ surgeries, surgeons: surgeonsList });
+  }, [authUser, activeFacility?.id, loading, surgeries, surgeonsList]);
+
   const liveSystemContextRef = React.useRef(liveSystemContext);
   useEffect(() => {
     liveSystemContextRef.current = liveSystemContext;
@@ -1789,7 +1818,9 @@ export default function App() {
       : null;
 
     const dispatchRealtimeEvent = (evt) => {
-      if (cancelled || !controller) return;
+      if (cancelled) return;
+      surgeonScheduleAgentRef.current?.handleEvent(evt);
+      if (!controller) return;
       if (typeof controller.enqueueEvent === 'function') controller.enqueueEvent(evt);
       else if (typeof controller.handleEvent === 'function') controller.handleEvent(evt);
     };
@@ -2236,6 +2267,7 @@ export default function App() {
         });
 
         // Group billing and mix calculations by surgeon
+        const surgeonActiveDates = {};
         mappedSurgeries.forEach(surg => {
           const doc = surg.doctor;
           if (!surgeonsDetailsObj[doc]) {
@@ -2317,6 +2349,10 @@ export default function App() {
           pmItem.revenue = Math.round(pmItem.revenue + Number(surg.revenue || 0));
           pmItem.margin = Math.round(pmItem.margin + Number(surg.margin || 0));
 
+          if (surg.date) {
+            if (!surgeonActiveDates[doc]) surgeonActiveDates[doc] = new Set();
+            surgeonActiveDates[doc].add(String(surg.date).trim().slice(0, 10));
+          }
           // update 12-month case history actual
           let monthIdx = -1;
           if (surg.date) {
@@ -2346,6 +2382,21 @@ export default function App() {
         const totalSuppliesGlobal = mappedSurgeries.reduce((sum, s) => sum + Math.max(0, Number(s.supplies || 0) + Number(s.implants || 0) + Number(s.medications_cost || 0) + Number(s.tray_cost || 0)), 0);
         const avgSupplyGlobal = mappedSurgeries.length > 0 ? totalSuppliesGlobal / mappedSurgeries.length : 1;
 
+        const surgeonUtilBundle = buildLiveOrAndBlockUtilization({
+          surgeries: mappedSurgeries,
+          operatingRooms: loadedRooms || [],
+          orBlockSchedule: loadedBlocks || [],
+          blockDefinitions: loadedBlockDefs || [],
+          roomStaffingWindows: loadedStaffingWindows || [],
+          surgeonsList: loadedSurgeons || []
+        });
+        const surgeonLedgerMap = new Map(
+          (surgeonUtilBundle?.surgeonLedgers || []).map(l => [
+            String(l.surgeon_name || l.owner_name || '').trim().toLowerCase(),
+            l
+          ])
+        );
+
         // Finish average metric calculations
         Object.keys(surgeonsDetailsObj).forEach(name => {
           const sd = surgeonsDetailsObj[name];
@@ -2354,11 +2405,30 @@ export default function App() {
             sd.metrics.avgMargin = Math.round(sd.metrics.netMargin / sd.metrics.cases);
             sd.metrics.avgTurnover = Math.round(sd.metrics.totalTurnover / sd.metrics.cases);
             sd.metrics.actualOrHours = Number((sd.metrics.totalDurationSum / 60).toFixed(1));
-            sd.metrics.allocatedBlockHours = Math.max(sd.metrics.actualOrHours, Math.round(sd.metrics.actualOrHours / 0.85));
-            sd.metrics.unusedBlockHours = Math.max(0, Number((sd.metrics.allocatedBlockHours - sd.metrics.actualOrHours).toFixed(1)));
-            sd.metrics.utilization = sd.metrics.allocatedBlockHours > 0
-              ? Math.min(100, Math.round((sd.metrics.actualOrHours / sd.metrics.allocatedBlockHours) * 100))
-              : 0;
+            const ledger = surgeonLedgerMap.get(String(name).trim().toLowerCase());
+            if (ledger && ledger.allocation_mode === 'BLOCK_HOLDER' && Number(ledger.allocated_minutes) > 0) {
+              const netAllocatedMins = Math.max(
+                0,
+                Number(ledger.allocated_minutes || 0) - Number(ledger.on_time_released_minutes || 0)
+              );
+              sd.metrics.allocatedBlockHours = Number((netAllocatedMins / 60).toFixed(1));
+              sd.metrics.unusedBlockHours = Number((Number(ledger.unused_block_minutes || 0) / 60).toFixed(1));
+              sd.metrics.utilization = Math.min(
+                100,
+                Math.round(Number(ledger.adjusted_utilization_pct ?? ledger.raw_utilization_pct ?? 0))
+              );
+            } else {
+              const activeDaysCount = Math.max(1, surgeonActiveDates[name]?.size || 0);
+              const capacityHours = Math.max(
+                sd.metrics.actualOrHours,
+                Number(((activeDaysCount * 540) / 60).toFixed(1))
+              );
+              sd.metrics.allocatedBlockHours = capacityHours;
+              sd.metrics.unusedBlockHours = Math.max(0, Number((capacityHours - sd.metrics.actualOrHours).toFixed(1)));
+              sd.metrics.utilization = capacityHours > 0
+                ? Math.min(100, Math.round((sd.metrics.actualOrHours / capacityHours) * 100))
+                : 0;
+            }
 
             const surgeonAvgSupply = sd.metrics.totalSupplies / sd.metrics.cases;
             const variancePct = ((surgeonAvgSupply - avgSupplyGlobal) / avgSupplyGlobal) * 100;
@@ -4690,7 +4760,7 @@ export default function App() {
               surgeries={filteredSurgeries}
               activeFacility={activeFacility}
               lastSyncReceipt={lastSisSyncReceipt}
-              realtimeAgentAlerts={realtimeAgentAlerts}
+              realtimeAgentAlerts={notificationAlerts}
               realtimeStatus={realtimeStatus}
               onNavigateTab={(tab) => {
                 setActiveTab(tab);
@@ -5400,9 +5470,9 @@ export default function App() {
                       <span className="kpi-trend positive">↗ Across {orPerformanceMetrics.turnoverCount} logged turnovers</span>
                     </div>
                     <div className="kpi-card">
-                      <span className="kpi-label">Unused Block Time</span>
+                      <span className="kpi-label">Unused OR Time</span>
                       <span className="kpi-value">{orPerformanceMetrics.leakageHrs} hrs</span>
-                      <span className="kpi-trend negative">↘ Calculated operational leakage</span>
+                      <span className="kpi-trend negative">↘ Active-OR-day 540m basis ({orPerformanceMetrics.operatingDaysCount} days)</span>
                     </div>
                     <div className="kpi-card">
                       <span className="kpi-label">Scheduling Gaps (&gt;30m)</span>
@@ -7001,6 +7071,7 @@ export default function App() {
                 <SurgeonIntelligenceView
                   surgeons={surgeonsList}
                   surgeries={filteredSurgeries}
+                  historySurgeries={surgeries}
                   orBlocks={orBlockScheduleList}
                   globalTimeframe={timeFilter}
                   filterDate={filterDate}
@@ -8073,6 +8144,7 @@ export default function App() {
                   surgeons={surgeonsList}
                   cptCodes={cptCodesList}
                   surgeries={filteredSurgeries}
+                  historySurgeries={surgeries}
                   activeFacility={activeFacility}
                   facilities={facilities}
                   isSuperAdmin={isSuperAdmin}

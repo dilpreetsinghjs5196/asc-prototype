@@ -530,7 +530,7 @@ export function buildSurgeonIntelligenceProfiles({
       surgeonBlocks.length > 0
         ? Math.max(
             60,
-            surgeonBlocks.reduce((acc, b) => acc + Number(b.allocated_minutes || 480), 0)
+            surgeonBlocks.reduce((acc, b) => acc + Number(b.allocated_minutes || 540), 0)
           )
         : Math.max(60, Math.round(totalOrMinutes / 0.85) || 0);
     const allocatedBlockHours = Number((totalAllocatedMins / 60).toFixed(2));

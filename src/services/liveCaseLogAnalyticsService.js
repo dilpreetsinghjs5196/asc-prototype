@@ -54,7 +54,6 @@ import {
   classifyVendorValueGrade
 } from './vendorCostComparisonService.js';
 import {
-  DEFAULT_STAFFED_MINUTES,
   OPERATING_ROOMS_CONFIG
 } from './cpSatSchedulerService.js';
 import {
@@ -873,7 +872,7 @@ export function resolveRoomCapacityMinutes(room, windowsOrBlocks = [], targetDat
     }
   }
 
-  return DEFAULT_STAFFED_MINUTES;
+  return STANDARD_OR_DAY_MINUTES;
 }
 
 // ==============================================================================
@@ -2979,7 +2978,7 @@ export function buildLiveManagementPnlAndCash(
 
   const rooms = Array.isArray(operatingRooms) && operatingRooms.length > 0 ? operatingRooms : [{ id: 'or-1', name: 'OR 1' }];
   const dailyRoomMinutes = rooms.reduce((sum, r) => sum + resolveRoomCapacityMinutes(r), 0);
-  const totalAvailableMinutesPerMonth = dailyRoomMinutes * config.operatingDaysPerMonth;
+  const fallbackAvailableMinutesPerMonth = dailyRoomMinutes * config.operatingDaysPerMonth;
 
   // Group active surgeries strictly by real YYYY-MM from surgeries.date
   const monthBuckets = new Map();
@@ -3113,11 +3112,22 @@ export function buildLiveManagementPnlAndCash(
       };
     });
 
+  const latestPeriod = pnlPeriods[0] || null;
+  const latestMonthSurgeries = latestPeriod?.monthKey && latestPeriod.monthKey !== 'UNSPECIFIED'
+    ? active.filter((s) => String(s.date || '').slice(0, 7) === latestPeriod.monthKey)
+    : active;
+  const activeDayUtil = latestMonthSurgeries.length > 0
+    ? buildLiveOrAndBlockUtilization({ surgeries: latestMonthSurgeries, operatingRooms: rooms, surgeonsList })
+    : null;
+  const activeDayStaffedMinutes = activeDayUtil?.facilityCapacitySummary?.totalStaffedMinutes || 0;
+  const totalAvailableMinutesPerMonth = activeDayStaffedMinutes > 0
+    ? activeDayStaffedMinutes
+    : fallbackAvailableMinutesPerMonth;
+
   const budgetVariances = pnlPeriods.map((p) => buildBudgetVarianceForPeriod(facilityId, p._raw, config));
   const rollingForecast = buildLiveRollingForecast(pnlPeriods, totalAvailableMinutesPerMonth, config);
   const cashForecast = buildLive13WeekCash(pnlPeriods, config);
 
-  const latestPeriod = pnlPeriods[0] || null;
   const baseCases = latestPeriod?.casesCount || 0;
   const baseNpr = latestPeriod?.netPatientRevenue || 0;
   const baseDirect = latestPeriod?.totalDirectCosts || 0;
@@ -4663,7 +4673,7 @@ const matchesOperatingRoom = (rawRoomLabel, roomId, room) => {
   return false;
 };
 
-const parseBlockDurationMins = (blk, fallbackMins = DEFAULT_STAFFED_MINUTES) => {
+const parseBlockDurationMins = (blk, fallbackMins = STANDARD_OR_DAY_MINUTES) => {
   if (toNum(blk?.allocated_minutes) > 0) return toNum(blk.allocated_minutes);
   if (toNum(blk?.duration_minutes) > 0) return toNum(blk.duration_minutes);
   if (toNum(blk?.gross_staffed_minutes) > 0) return toNum(blk.gross_staffed_minutes);
@@ -4765,7 +4775,7 @@ function expandBlockCommitmentsForCohort({
     surgeonName = '',
     startTime = null,
     endTime = null,
-    durationMinutes = DEFAULT_STAFFED_MINUTES,
+    durationMinutes = STANDARD_OR_DAY_MINUTES,
     leadDays = 5,
     source = 'or_block_schedule'
   }) => {

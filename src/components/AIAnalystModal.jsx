@@ -92,7 +92,7 @@ const AIAnalystModal = ({ isOpen, onClose, surgeries = [], cptCodes = [], settin
         setTimeout(() => {
             try {
                 const avgDurations = calculateAverageDurations();
-                const MINUTES_PER_OR = 480; // 8-hour day per OR
+                const MINUTES_PER_OR = 540; // 9-hour active OR day per OR
                 const totalAvailableMinutes = MINUTES_PER_OR * numberOfORs;
                 const targetMinutes = (utilizationTarget / 100) * totalAvailableMinutes;
 

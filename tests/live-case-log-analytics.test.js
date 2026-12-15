@@ -234,7 +234,7 @@ describe('Live Case Log Analytics Service', () => {
       assert.equal(parseTimeToMinutes('invalid'), null);
 
       assert.equal(resolveRoomCapacityMinutes(SAMPLE_ROOMS[0], [{ room_name: 'OR 1', date: '2026-12-10', start_time: '07:00', end_time: '16:00' }], '2026-12-10'), 540);
-      assert.equal(resolveRoomCapacityMinutes(SAMPLE_ROOMS[1], []), 570);
+      assert.equal(resolveRoomCapacityMinutes(SAMPLE_ROOMS[1], []), 540);
     });
   });
 
@@ -648,8 +648,8 @@ describe('Live Case Log Analytics Service', () => {
       const or1 = res.roomSnapshots.find((r) => r.room_name === 'OR 1');
       const or2 = res.roomSnapshots.find((r) => r.room_name === 'OR 2');
       assert.equal(or1.is_active_in_period, true);
-      // Day 1 (scheduled 4h block = 240m) + Day 2 (unconfigured fallback = DEFAULT_STAFFED_MINUTES 570m) => 810m
-      assert.equal(or1.staffed_minutes, 810);
+      // Day 1 (unconfigured room staffing = STANDARD_OR_DAY_MINUTES 540m) + Day 2 (540m) => 1080m
+      assert.equal(or1.staffed_minutes, 1080);
       assert.equal(or2.is_active_in_period, false);
       assert.equal(or2.staffed_minutes, 0);
       assert.equal(or2.prime_time_staffed_minutes, 0);
@@ -665,7 +665,7 @@ describe('Live Case Log Analytics Service', () => {
         ]
       });
       const or1WithWin = withWindow.roomSnapshots.find((r) => r.room_name === 'OR 1');
-      assert.equal(or1WithWin.staffed_minutes, 600); // 240m (Mon) + 360m (Tue)
+      assert.equal(or1WithWin.staffed_minutes, 900); // 540m (Mon) + 360m (Tue)
 
       // Block Holder gets exact 240m (4h) block & 90m unused (240 - 150)
       const blkSurg = res.surgeonLedgers.find((l) => l.surgeon_name === 'Dr. Block Holder');

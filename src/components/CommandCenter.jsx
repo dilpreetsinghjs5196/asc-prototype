@@ -92,15 +92,15 @@ export default function CommandCenter({
     const parseBlockMins = (blk) => {
       if (Number(blk?.allocated_minutes) > 0) return Number(blk.allocated_minutes);
       if (Number(blk?.duration_minutes) > 0) return Number(blk.duration_minutes);
-      if (!blk?.start_time || !blk?.end_time) return 480;
+      if (!blk?.start_time || !blk?.end_time) return 540;
       const [sh, sm] = String(blk.start_time).split(':').map(Number);
       const [eh, em] = String(blk.end_time).split(':').map(Number);
-      if ([sh, sm, eh, em].some(Number.isNaN)) return 480;
+      if ([sh, sm, eh, em].some(Number.isNaN)) return 540;
       const diff = (eh * 60 + em) - (sh * 60 + sm);
-      return diff > 0 ? diff : 480;
+      return diff > 0 ? diff : 540;
     };
 
-    let dailyMins = 8 * 60;
+    let dailyMins = 540;
     const blocks = (orBlockSchedule || []).filter(Boolean);
     if (blocks.length > 0) {
       const hasRoomOrDate = blocks.some(b => b.room_name || b.operating_room_id || b.date);
@@ -162,7 +162,9 @@ export default function CommandCenter({
     const cap = liveCapacity.facilityCapacitySummary;
     const totalAvailableMins = cap.totalStaffedMinutes > 0
       ? cap.totalStaffedMinutes
-      : (activeRoomCount * avgDailyRoomMins * getAvailableDayCountForTimeframe(timeframe, filterDate, selectedWeek));
+      : (filteredSurgeries.length > 0
+        ? activeRoomCount * avgDailyRoomMins * getAvailableDayCountForTimeframe(timeframe, filterDate, selectedWeek)
+        : 0);
 
     filteredSurgeries.forEach(s => {
       // Cancelled cases are excluded from financial KPIs (still counted in cancellation views).
@@ -319,14 +321,14 @@ export default function CommandCenter({
         roomStaffingWindows,
         surgeonsList
       });
-      const monthlyAvailable = mCap.facilityCapacitySummary.totalStaffedMinutes || (activeRoomCount * avgDailyRoomMins * 20);
+      const monthlyAvailable = mCap.facilityCapacitySummary.totalStaffedMinutes || 0;
       return {
         name: m.name,
         util: monthlyAvailable > 0 ? Math.round((m.totalMins / monthlyAvailable) * 100) : 0,
         profUtil: monthlyAvailable > 0 ? Math.round((m.profMins / monthlyAvailable) * 100) : 0
       };
     });
-  }, [surgeries, includeAdvancedCosts, operatingRooms, orBlockSchedule, blockDefinitions, roomStaffingWindows, surgeonsList, activeRoomCount, avgDailyRoomMins]);
+  }, [surgeries, includeAdvancedCosts, operatingRooms, orBlockSchedule, blockDefinitions, roomStaffingWindows, surgeonsList]);
 
   // Subtab aggregations for inline OR, Surgeon, Patient, and Cancellation views
   const orSuiteStats = useMemo(() => {
@@ -454,7 +456,7 @@ export default function CommandCenter({
             <div className="kpi-icon-container blue"><Clock size={12} /></div>
           </div>
           <span className="kpi-value">{kpis.orUtil}%</span>
-          <span className="kpi-click-hint"><Calculator size={11} /> Click to see calculation</span>
+          <span className="kpi-click-hint"><Calculator size={11} /> Unused OR: {(kpis.totalUnusedOrMins / 60).toFixed(1)}h ({Math.round(kpis.totalUnusedOrMins)}m) · Click to see calculation</span>
           <div className="sparkline-container">
             <svg viewBox="0 0 100 30" width="100%" height="100%" preserveAspectRatio="none">
               <path d="M0,25 Q15,10 30,22 T60,8 T90,12 T100,5" fill="none" stroke="var(--color-blue)" strokeWidth="2" />

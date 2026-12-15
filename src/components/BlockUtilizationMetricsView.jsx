@@ -241,7 +241,7 @@ export default function BlockUtilizationMetricsView({
 
       {/* 5-Card Operational Ribbon */}
       <div className="metrics-ribbon">
-        <div className="metric-card card-accent-blue" style={{ cursor: 'help' }} title="Avg Adjusted Block Util: Mean block utilization across all active blocks after deducting on-time releases from the denominator.">
+        <div className="metric-card card-accent-blue" style={{ cursor: 'help' }} title="Avg Adjusted Block Util: Utilized block minutes / net allocated block minutes (allocated − on-time released). Distinct from facility OR Utilization (540m active-OR-day).">
           <div className="metric-header">
             <span className="metric-title">Avg Adjusted Block Util</span>
             <ShieldCheck size={18} className="text-blue" />
@@ -263,7 +263,7 @@ export default function BlockUtilizationMetricsView({
           </div>
         </div>
 
-        <div className="metric-card card-accent-amber" style={{ cursor: 'help' }} title="Abandoned Block Wastage: Total unutilized and unreleased prime-time OR block hours.">
+        <div className="metric-card card-accent-amber" style={{ cursor: 'help' }} title="Unused Block Time (Abandoned): Unutilized and unreleased block-holder minutes (allocated − released − used), distinct from facility Unused OR Time (540m active-OR-day).">
           <div className="metric-header">
             <span className="metric-title">Abandoned Block Wastage</span>
             <Clock size={18} className="text-amber" />
@@ -592,7 +592,7 @@ export default function BlockUtilizationMetricsView({
                     <th>Block / Booking Mode</th>
                     <th>Allocated / Booked</th>
                     <th>Utilized Time</th>
-                    <th>Unused Block Time</th>
+                    <th style={{ cursor: 'help' }} title="Unused within allocated block (allocated − released − used), distinct from facility Unused OR Time (540m active-OR-day).">Unused Block Time</th>
                     <th>Daily Util %</th>
                   </tr>
                 </thead>
