@@ -1,4 +1,4 @@
-// Isolated SYNTHETIC report preview. Run: npm run preview:reports  ->  http://localhost:5174/report-preview.html
+// Isolated SYNTHETIC report preview. Run: npm run preview:reports  ->  http://localhost:5173/report-preview.html
 // - Serves only in development (`vite` dev server); there is no build target for it, and the production
 //   build (vite.config.js / index.html) never includes src/preview.
 // - src/lib/supabase.js is replaced by the in-memory synthetic backend, so no Supabase URL or key is read
@@ -10,10 +10,23 @@ import { fileURLToPath } from 'node:url';
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 const nodeStub = here('./src/preview/nodeStub.js');
 
+// Only the preview page is reachable here; the real application shell is never served by this config.
+const previewOnly = {
+  name: 'report-preview-only',
+  configureServer(server) {
+    server.middlewares.use((req, res, next) => {
+      const path = (req.url || '').split('?')[0];
+      if (path !== '/' && path !== '/index.html') return next();
+      res.writeHead(302, { Location: '/report-preview.html' });
+      return res.end();
+    });
+  },
+};
+
 export default defineConfig(({ command }) => {
   if (command !== 'serve') throw new Error('The synthetic report preview is development-only and has no build.');
   return {
-    plugins: [react()],
+    plugins: [react(), previewOnly],
     envPrefix: 'PREVIEW_ONLY_', // ignore .env files: no VITE_SUPABASE_* values are loaded
     define: { 'process.argv': '[]' },
     resolve: {
@@ -22,6 +35,6 @@ export default defineConfig(({ command }) => {
         { find: /^node:(fs|path|url|crypto)$/, replacement: nodeStub },
       ],
     },
-    server: { port: 5174, strictPort: true, host: '127.0.0.1', open: '/report-preview.html' },
+    server: { port: 5173, strictPort: true, host: 'localhost' },
   };
 });
