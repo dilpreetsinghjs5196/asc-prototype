@@ -252,6 +252,22 @@ export default function NotificationCenter({
                             {!isRead && <span className="asc-notif-unread-dot" aria-label="Unread" />}
                           </div>
                           <p className="asc-notif-card-msg">{item.message}</p>
+                          <div className="asc-notif-card-meta">
+                            {item.severity && (
+                              <span className={`asc-notif-meta-tag severity-${item.severity}`}>{item.severity}</span>
+                            )}
+                            {item.category && (
+                              <span className="asc-notif-meta-tag">{item.category}</span>
+                            )}
+                            {item.actionLabel && (
+                              <span className="asc-notif-meta-tag">Module: {item.actionLabel}</span>
+                            )}
+                            {(item.timestamp || item.created_at) && (
+                              <span className="asc-notif-meta-time">
+                                {new Date(item.timestamp || item.created_at).toLocaleString()}
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </div>
 
