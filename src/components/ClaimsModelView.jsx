@@ -184,6 +184,15 @@ export default function ClaimsModelView({
       const matchesFormat = selectedFormat === 'ALL' || c.billingFormat === selectedFormat;
 
       return matchesSearch && matchesStatus && matchesPayer && matchesFormat;
+    }).sort((a, b) => {
+      const aFin = Number(a.totalGrossCharge || 0) + Number(a.totalAllowedAmount || 0) + Number(a.totalPaidAmount || 0) + Number(a.outstandingArBalance || 0);
+      const bFin = Number(b.totalGrossCharge || 0) + Number(b.totalAllowedAmount || 0) + Number(b.totalPaidAmount || 0) + Number(b.outstandingArBalance || 0);
+      const aHasFin = aFin > 0 ? 1 : 0;
+      const bHasFin = bFin > 0 ? 1 : 0;
+      if (aHasFin !== bHasFin) return bHasFin - aHasFin;
+      const dateCmp = String(b.dateOfService || '').localeCompare(String(a.dateOfService || ''));
+      if (dateCmp !== 0) return dateCmp;
+      return bFin - aFin;
     });
   }, [claims, searchTerm, selectedStatus, selectedPayer, selectedFormat]);
 

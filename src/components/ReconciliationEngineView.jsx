@@ -136,6 +136,15 @@ export default function ReconciliationEngineView({
       const matchesStatus = statusFilter === 'ALL' || item.status === statusFilter;
 
       return matchesSearch && matchesStatus;
+    }).sort((a, b) => {
+      const aFin = Number(a.billedAmount || 0) + Number(a.expectedReimbursement || 0) + Number(a.remittancePaidAmount || 0) + Number(a.bankDepositAmount || 0) + Math.abs(Number(a.varianceAmount || 0));
+      const bFin = Number(b.billedAmount || 0) + Number(b.expectedReimbursement || 0) + Number(b.remittancePaidAmount || 0) + Number(b.bankDepositAmount || 0) + Math.abs(Number(b.varianceAmount || 0));
+      const aHasFin = aFin > 0 ? 1 : 0;
+      const bHasFin = bFin > 0 ? 1 : 0;
+      if (aHasFin !== bHasFin) return bHasFin - aHasFin;
+      const dateCmp = String(b.dateOfService || '').localeCompare(String(a.dateOfService || ''));
+      if (dateCmp !== 0) return dateCmp;
+      return bFin - aFin;
     });
   }, [recordsList, searchQuery, statusFilter]);
 
