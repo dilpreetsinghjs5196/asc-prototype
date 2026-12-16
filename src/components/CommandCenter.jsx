@@ -11,6 +11,7 @@ import {
   formatTimeFilterPeriodLabel,
   getTimeframeDateWindow
 } from '../utils/timeframeFilter';
+import './CommandCenter.css';
 
 const COLORS = ['#10b981', '#3b82f6', '#f59e0b', '#ef4444']; // Highly Profitable, Profitable, Break-even, Unprofitable
 

@@ -3020,19 +3020,21 @@ function AppShell() {
           ========================================== */}
       <main className="main-content">
         <header className="main-header">
-          <div className="header-title-area">
-            {(selectedSurgeon || activeBreadcrumb) && (
-              <nav className="app-breadcrumb" aria-label="Breadcrumb">
-                <span className="app-breadcrumb-group">
-                  {selectedSurgeon ? 'Surgeons & Workforce' : activeBreadcrumb.groupLabel}
-                </span>
-                <ChevronRight size={12} className="app-breadcrumb-sep" aria-hidden="true" />
-                <span className="app-breadcrumb-page">
-                  {selectedSurgeon ? `Surgeon Profile: ${selectedSurgeon}` : activeBreadcrumb.itemLabel}
-                </span>
-              </nav>
-            )}
-            <h1 className="header-title">
+          <div className="header-top-row">
+            <div className="header-title-area">
+              {(selectedSurgeon || activeBreadcrumb) && (
+                <nav className="app-breadcrumb" aria-label="Breadcrumb">
+                  <span className="app-breadcrumb-group">
+                    {selectedSurgeon ? 'Surgeons & Workforce' : activeBreadcrumb.groupLabel}
+                  </span>
+                  <ChevronRight size={12} className="app-breadcrumb-sep" aria-hidden="true" />
+                  <span className="app-breadcrumb-page">
+                    {selectedSurgeon ? `Surgeon Profile: ${selectedSurgeon}` : activeBreadcrumb.itemLabel}
+                  </span>
+                </nav>
+              )}
+              <div className="header-title-row">
+                <h1 className="header-title">
               {selectedSurgeon ? `Surgeon Profile: ${selectedSurgeon}` : (
                 <>
                   {activeTab === 'dashboard' && 'ASC Command Center'}
@@ -3194,8 +3196,22 @@ function AppShell() {
                   {activeTab === 'audit_logs' && 'Compliance Audit Trail & Provenance'}
                 </>
               )}
-            </h1>
-            <span className="header-subtitle">
+                </h1>
+                {!selectedSurgeon && (
+                  <span
+                    className="header-truth-badge"
+                    title={tabDataTruthBadge.title}
+                    style={{
+                      background: tabDataTruthBadge.bg,
+                      color: tabDataTruthBadge.color,
+                      border: `1px solid ${tabDataTruthBadge.border}`
+                    }}
+                  >
+                    {tabDataTruthBadge.label}
+                  </span>
+                )}
+              </div>
+              <span className="header-subtitle">
               {selectedSurgeon ? '360° clinical operational, preference cards, payer mix, and margin analysis dashboard' : (
                 <>
                   {activeTab === 'dashboard' && 'Real-time operational and financial intelligence for ambulatory surgery centers'}
@@ -3360,26 +3376,214 @@ function AppShell() {
                   {activeTab === 'case_implant_usage' && 'Authoritative actual implant consumption, 4-tier quantity balancing, UDI tracing, and waste attribution'}
                 </>
               )}
-            </span>
-            {!selectedSurgeon && (
-              <span
-                className="header-truth-badge"
-                title={tabDataTruthBadge.title}
-                style={{
-                  background: tabDataTruthBadge.bg,
-                  color: tabDataTruthBadge.color,
-                  border: `1px solid ${tabDataTruthBadge.border}`
-                }}
-              >
-                {tabDataTruthBadge.label}
               </span>
-            )}
+            </div>
+
+            <div className="header-utility-bar">
+              {/* Compact Display Scale & Brightness Control (Available on every page) */}
+              <div className="header-display-control" ref={displayMenuRef}>
+                <button
+                  type="button"
+                  className="header-display-btn"
+                  aria-expanded={displayMenuOpen}
+                  aria-haspopup="dialog"
+                  aria-label="Display font size and brightness controls"
+                  title="Adjust font size and screen brightness"
+                  onClick={() => setDisplayMenuOpen((prev) => !prev)}
+                >
+                  <span style={{ fontWeight: 700, letterSpacing: '-0.02em' }}>A±</span>
+                  <Sun size={14} aria-hidden="true" />
+                </button>
+
+                {displayMenuOpen && (
+                  <div className="header-display-popover" role="dialog" aria-label="Display Preferences">
+                    <div className="header-display-popover-header">
+                      <span className="header-display-popover-title">Display Preferences</span>
+                      <button
+                        type="button"
+                        className="header-display-reset-btn"
+                        disabled={
+                          displayPrefs.fontScale === DEFAULT_DISPLAY_PREFS.fontScale &&
+                          displayPrefs.brightness === DEFAULT_DISPLAY_PREFS.brightness
+                        }
+                        onClick={() => {
+                          const reset = saveDisplayPreferences(DEFAULT_DISPLAY_PREFS);
+                          setDisplayPrefs(reset);
+                        }}
+                      >
+                        Reset
+                      </button>
+                    </div>
+
+                    <div className="display-stepper-row">
+                      <div className="display-stepper-label-row">
+                        <span>Font Size</span>
+                        <span className="display-stepper-value">{displayPrefs.fontScale}%</span>
+                      </div>
+                      <div className="display-stepper-controls">
+                        <button
+                          type="button"
+                          className="display-stepper-btn"
+                          aria-label="Decrease font size"
+                          disabled={displayPrefs.fontScale <= FONT_SCALE_MIN}
+                          onClick={() => updateDisplayPrefs({ fontScale: displayPrefs.fontScale - FONT_SCALE_STEP })}
+                        >
+                          −
+                        </button>
+                        <span className="display-stepper-meter">{FONT_SCALE_MIN}% – {FONT_SCALE_MAX}%</span>
+                        <button
+                          type="button"
+                          className="display-stepper-btn"
+                          aria-label="Increase font size"
+                          disabled={displayPrefs.fontScale >= FONT_SCALE_MAX}
+                          onClick={() => updateDisplayPrefs({ fontScale: displayPrefs.fontScale + FONT_SCALE_STEP })}
+                        >
+                          +
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="display-stepper-row">
+                      <div className="display-stepper-label-row">
+                        <span>Brightness</span>
+                        <span className="display-stepper-value">{displayPrefs.brightness}%</span>
+                      </div>
+                      <div className="display-stepper-controls">
+                        <button
+                          type="button"
+                          className="display-stepper-btn"
+                          aria-label="Decrease brightness"
+                          disabled={displayPrefs.brightness <= BRIGHTNESS_MIN}
+                          onClick={() => updateDisplayPrefs({ brightness: displayPrefs.brightness - BRIGHTNESS_STEP })}
+                        >
+                          −
+                        </button>
+                        <span className="display-stepper-meter">{BRIGHTNESS_MIN}% – {BRIGHTNESS_MAX}%</span>
+                        <button
+                          type="button"
+                          className="display-stepper-btn"
+                          aria-label="Increase brightness"
+                          disabled={displayPrefs.brightness >= BRIGHTNESS_MAX}
+                          onClick={() => updateDisplayPrefs({ brightness: displayPrefs.brightness + BRIGHTNESS_STEP })}
+                        >
+                          +
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <button
+                type="button"
+                className="header-theme-btn"
+                aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+                aria-pressed={theme === 'dark'}
+                title={theme === 'dark' ? 'Switch to Light Theme' : 'Switch to Dark Theme'}
+                onClick={() => setTheme(prev => prev === 'light' ? 'dark' : 'light')}
+              >
+                {theme === 'dark' ? <Moon size={14} aria-hidden="true" /> : <Sun size={14} aria-hidden="true" />}
+              </button>
+
+              {/* Right-side Notification Center (Live Billing, 835, Patient AR & Sync Alerts) */}
+              <NotificationCenter
+                surgeries={filteredSurgeries}
+                activeFacility={activeFacility}
+                lastSyncReceipt={lastSisSyncReceipt}
+                realtimeAgentAlerts={notificationAlerts}
+                realtimeStatus={realtimeStatus}
+                onNavigateTab={(tab) => {
+                  setActiveTab(tab);
+                  setSelectedSurgeon(null);
+                }}
+              />
+
+              {/* Header Compact Account Avatar & Dropdown */}
+              <div className="header-account-container" ref={accountMenuRef}>
+                <button
+                  type="button"
+                  className="header-account-btn"
+                  aria-expanded={accountMenuOpen}
+                  aria-haspopup="menu"
+                  aria-label="Account and credentials menu"
+                  onClick={() => setAccountMenuOpen(prev => !prev)}
+                  title="Account & Credentials"
+                >
+                  {getInitials(authUser?.name || 'Admin')}
+                </button>
+
+                {accountMenuOpen && (
+                  <div className="header-account-dropdown" role="menu">
+                    <div className="dropdown-user-header">
+                      <div className="dropdown-avatar">
+                        {getInitials(authUser?.name || 'Admin')}
+                      </div>
+                      <div className="dropdown-user-info">
+                        <span className="dropdown-user-name">{authUser?.name || 'Admin Director'}</span>
+                        <span className="dropdown-user-role">
+                          {CANONICAL_ROLES.find(r => r.slug === rbacService.normalizeRole(authUser?.role))?.name || (authUser?.role ? String(authUser.role).toUpperCase() : 'Authorized User')}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="dropdown-menu-items">
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="dropdown-item"
+                        onClick={() => {
+                          setActiveTab('profile');
+                          setSelectedSurgeon(null);
+                          setAccountMenuOpen(false);
+                        }}
+                      >
+                        <User size={15} style={{ color: '#0d9488' }} />
+                        <span>My Profile & Credentials</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="dropdown-item"
+                        onClick={() => {
+                          setActiveTab('settings');
+                          setSelectedSurgeon(null);
+                          setAccountMenuOpen(false);
+                        }}
+                      >
+                        <Settings size={15} style={{ color: '#10b981' }} />
+                        <span>System Settings</span>
+                      </button>
+
+                      <div className="dropdown-divider"></div>
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="dropdown-item dropdown-item-danger"
+                        onClick={() => {
+                          handleLogout();
+                          setAccountMenuOpen(false);
+                        }}
+                      >
+                        <LogOut size={15} />
+                        <span>Log Out</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
 
           <div className="header-actions">
             {/* Multi-Facility Switcher Dropdown */}
             <div className="header-facility-container" ref={facilityMenuRef} style={{ position: 'relative' }}>
               <button
+                type="button"
+                aria-expanded={facilityDropdownOpen}
+                aria-haspopup="listbox"
+                aria-label="Switch Surgical Facility"
                 onClick={() => setFacilityDropdownOpen(prev => !prev)}
                 style={{
                   display: 'flex',
@@ -3388,19 +3592,19 @@ function AppShell() {
                   background: theme === 'dark' ? 'var(--bg-card)' : 'var(--bg-toggle, #f1f5f9)',
                   border: '1px solid var(--border-color)',
                   color: 'var(--text-primary)',
-                  padding: '7px 15px',
-                  borderRadius: '20px',
+                  padding: '6px 14px',
+                  borderRadius: '10px',
                   cursor: 'pointer',
-                  fontSize: '0.85rem',
+                  fontSize: '0.82rem',
                   fontWeight: '600',
                   transition: 'all 0.2s ease',
-                  boxShadow: '0 2px 5px rgba(0,0,0,0.05)',
+                  boxShadow: '0 1px 2px rgba(15, 23, 42, 0.05)',
                   outline: 'none',
                   flexShrink: 0
                 }}
                 title="Switch Surgical Facility"
               >
-                <Building2 size={15} style={{ color: 'var(--color-blue, #3b82f6)' }} />
+                <Building2 size={15} style={{ color: 'var(--color-teal, #0d9488)' }} />
                 <span>{activeFacility?.name || 'Naples Surgery Center'}</span>
                 <ChevronDown size={14} style={{ opacity: 0.7 }} />
               </button>
@@ -3409,12 +3613,12 @@ function AppShell() {
                 <div style={{
                   position: 'absolute',
                   top: 'calc(100% + 8px)',
-                  right: 0,
+                  left: 0,
                   width: '280px',
                   backgroundColor: 'var(--bg-card, #1e293b)',
                   border: '1px solid var(--border-color)',
                   borderRadius: '12px',
-                  boxShadow: '0 10px 25px rgba(0,0,0,0.2)',
+                  boxShadow: '0 10px 25px rgba(15, 23, 42, 0.16)',
                   zIndex: 1000,
                   padding: '8px',
                   display: 'flex',
@@ -3428,6 +3632,7 @@ function AppShell() {
                     const isSelected = fac.id === activeFacility?.id;
                     return (
                       <button
+                        type="button"
                         key={fac.id}
                         onClick={() => {
                           setActiveFacility(fac);
@@ -3441,8 +3646,8 @@ function AppShell() {
                           padding: '10px 12px',
                           borderRadius: '8px',
                           border: 'none',
-                          background: isSelected ? 'rgba(59, 130, 246, 0.15)' : 'transparent',
-                          color: isSelected ? 'var(--color-blue, #3b82f6)' : 'var(--text-primary)',
+                          background: isSelected ? 'rgba(13, 148, 136, 0.12)' : 'transparent',
+                          color: isSelected ? 'var(--color-teal, #0d9488)' : 'var(--text-primary)',
                           fontWeight: isSelected ? '700' : '500',
                           cursor: 'pointer',
                           textAlign: 'left',
@@ -3454,7 +3659,7 @@ function AppShell() {
                           <div>{fac.name}</div>
                           {fac.address && <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', marginTop: '2px' }}>{fac.address}</div>}
                         </div>
-                        {isSelected && <CheckCircle2 size={16} style={{ color: 'var(--color-blue, #3b82f6)' }} />}
+                        {isSelected && <CheckCircle2 size={16} style={{ color: 'var(--color-teal, #0d9488)' }} />}
                       </button>
                     );
                   })}
@@ -3472,7 +3677,7 @@ function AppShell() {
                   alignItems: 'center',
                   gap: '6px',
                   fontWeight: '700',
-                  padding: '7px 14px',
+                  padding: '6px 13px',
                   borderRadius: '8px',
                   border: overviewAnalysisTab === activeTab ? '1px solid #0f766e' : '1px solid rgba(13, 148, 136, 0.35)',
                   backgroundColor: overviewAnalysisTab === activeTab ? '#0d9488' : 'rgba(13, 148, 136, 0.1)',
@@ -3502,13 +3707,13 @@ function AppShell() {
                       style={{
                         border: 'none',
                         background: timeFilter === filter ? 'var(--bg-toggle-btn, #fff)' : 'transparent',
-                        color: timeFilter === filter ? (theme === 'dark' ? '#ffffff' : 'var(--color-blue, #3b82f6)') : 'var(--text-muted, #64748b)',
+                        color: timeFilter === filter ? (theme === 'dark' ? '#ffffff' : 'var(--color-teal, #0d9488)') : 'var(--text-muted, #64748b)',
                         padding: '5px 10px',
                         borderRadius: '6px',
                         fontSize: '0.8rem',
                         fontWeight: timeFilter === filter ? '700' : '500',
                         cursor: 'pointer',
-                        boxShadow: timeFilter === filter ? '0 1px 3px rgba(0,0,0,0.15)' : 'none',
+                        boxShadow: timeFilter === filter ? '0 1px 3px rgba(15, 23, 42, 0.12)' : 'none',
                         transition: 'all 0.2s',
                         outline: 'none'
                       }}
@@ -3590,179 +3795,6 @@ function AppShell() {
                 )}
               </>
             )}
-
-            {/* Compact Display Scale & Brightness Control (Available on every page) */}
-            <div className="header-display-control" ref={displayMenuRef}>
-              <button
-                type="button"
-                className="header-display-btn"
-                aria-expanded={displayMenuOpen}
-                aria-haspopup="dialog"
-                aria-label="Display font size and brightness controls"
-                title="Adjust font size and screen brightness"
-                onClick={() => setDisplayMenuOpen((prev) => !prev)}
-              >
-                <span style={{ fontWeight: 700, letterSpacing: '-0.02em' }}>A±</span>
-                <Sun size={14} />
-              </button>
-
-              {displayMenuOpen && (
-                <div className="header-display-popover" role="dialog" aria-label="Display Preferences">
-                  <div className="header-display-popover-header">
-                    <span className="header-display-popover-title">Display Preferences</span>
-                    <button
-                      type="button"
-                      className="header-display-reset-btn"
-                      disabled={
-                        displayPrefs.fontScale === DEFAULT_DISPLAY_PREFS.fontScale &&
-                        displayPrefs.brightness === DEFAULT_DISPLAY_PREFS.brightness
-                      }
-                      onClick={() => {
-                        const reset = saveDisplayPreferences(DEFAULT_DISPLAY_PREFS);
-                        setDisplayPrefs(reset);
-                      }}
-                    >
-                      Reset
-                    </button>
-                  </div>
-
-                  <div className="display-stepper-row">
-                    <div className="display-stepper-label-row">
-                      <span>Font Size</span>
-                      <span className="display-stepper-value">{displayPrefs.fontScale}%</span>
-                    </div>
-                    <div className="display-stepper-controls">
-                      <button
-                        type="button"
-                        className="display-stepper-btn"
-                        aria-label="Decrease font size"
-                        disabled={displayPrefs.fontScale <= FONT_SCALE_MIN}
-                        onClick={() => updateDisplayPrefs({ fontScale: displayPrefs.fontScale - FONT_SCALE_STEP })}
-                      >
-                        −
-                      </button>
-                      <span className="display-stepper-meter">{FONT_SCALE_MIN}% – {FONT_SCALE_MAX}%</span>
-                      <button
-                        type="button"
-                        className="display-stepper-btn"
-                        aria-label="Increase font size"
-                        disabled={displayPrefs.fontScale >= FONT_SCALE_MAX}
-                        onClick={() => updateDisplayPrefs({ fontScale: displayPrefs.fontScale + FONT_SCALE_STEP })}
-                      >
-                        +
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="display-stepper-row">
-                    <div className="display-stepper-label-row">
-                      <span>Brightness</span>
-                      <span className="display-stepper-value">{displayPrefs.brightness}%</span>
-                    </div>
-                    <div className="display-stepper-controls">
-                      <button
-                        type="button"
-                        className="display-stepper-btn"
-                        aria-label="Decrease brightness"
-                        disabled={displayPrefs.brightness <= BRIGHTNESS_MIN}
-                        onClick={() => updateDisplayPrefs({ brightness: displayPrefs.brightness - BRIGHTNESS_STEP })}
-                      >
-                        −
-                      </button>
-                      <span className="display-stepper-meter">{BRIGHTNESS_MIN}% – {BRIGHTNESS_MAX}%</span>
-                      <button
-                        type="button"
-                        className="display-stepper-btn"
-                        aria-label="Increase brightness"
-                        disabled={displayPrefs.brightness >= BRIGHTNESS_MAX}
-                        onClick={() => updateDisplayPrefs({ brightness: displayPrefs.brightness + BRIGHTNESS_STEP })}
-                      >
-                        +
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Right-side Notification Center (Live Billing, 835, Patient AR & Sync Alerts) */}
-            <NotificationCenter
-              surgeries={filteredSurgeries}
-              activeFacility={activeFacility}
-              lastSyncReceipt={lastSisSyncReceipt}
-              realtimeAgentAlerts={notificationAlerts}
-              realtimeStatus={realtimeStatus}
-              onNavigateTab={(tab) => {
-                setActiveTab(tab);
-                setSelectedSurgeon(null);
-              }}
-            />
-
-            {/* Header Compact Account Avatar & Dropdown */}
-            <div className="header-account-container" ref={accountMenuRef}>
-              <button
-                className="header-account-btn"
-                onClick={() => setAccountMenuOpen(prev => !prev)}
-                title="Account & Credentials"
-              >
-                {getInitials(authUser?.name || 'Admin')}
-              </button>
-
-              {accountMenuOpen && (
-                <div className="header-account-dropdown">
-                  <div className="dropdown-user-header">
-                    <div className="dropdown-avatar">
-                      {getInitials(authUser?.name || 'Admin')}
-                    </div>
-                    <div className="dropdown-user-info">
-                      <span className="dropdown-user-name">{authUser?.name || 'Admin Director'}</span>
-                      <span className="dropdown-user-role">
-                        {CANONICAL_ROLES.find(r => r.slug === rbacService.normalizeRole(authUser?.role))?.name || (authUser?.role ? String(authUser.role).toUpperCase() : 'Authorized User')}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="dropdown-menu-items">
-                    <button
-                      className="dropdown-item"
-                      onClick={() => {
-                        setActiveTab('profile');
-                        setSelectedSurgeon(null);
-                        setAccountMenuOpen(false);
-                      }}
-                    >
-                      <User size={15} style={{ color: '#3b82f6' }} />
-                      <span>My Profile & Credentials</span>
-                    </button>
-
-                    <button
-                      className="dropdown-item"
-                      onClick={() => {
-                        setActiveTab('settings');
-                        setSelectedSurgeon(null);
-                        setAccountMenuOpen(false);
-                      }}
-                    >
-                      <Settings size={15} style={{ color: '#10b981' }} />
-                      <span>System Settings</span>
-                    </button>
-
-                    <div className="dropdown-divider"></div>
-
-                    <button
-                      className="dropdown-item dropdown-item-danger"
-                      onClick={() => {
-                        handleLogout();
-                        setAccountMenuOpen(false);
-                      }}
-                    >
-                      <LogOut size={15} />
-                      <span>Log Out</span>
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
           </div>
         </header>
 
