@@ -211,11 +211,22 @@ export default function CaseLogScheduler({ surgeonsList = [], surgeries = null }
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))', gap: '20px' }}>
         <div>
           <label className="styled-label">Active ORs</label>
-          <input type="number" name="activeORs" className="date-range-selector" style={{ width: '100%', height: '36px', padding: '0 10px' }} value={config.activeORs} onChange={handleConfigChange} />
+          <input type="number" min={1} name="activeORs" className="date-range-selector" style={{ width: '100%', height: '36px', padding: '0 10px' }} value={config.activeORs} onChange={handleConfigChange} />
         </div>
         <div>
           <label className="styled-label">Daily Minutes per OR</label>
-          <input type="number" name="dailyMinutes" className="date-range-selector" style={{ width: '100%', height: '36px', padding: '0 10px' }} value={config.dailyMinutes} onChange={handleConfigChange} />
+          <input type="number" min={60} name="dailyMinutes" className="date-range-selector" style={{ width: '100%', height: '36px', padding: '0 10px' }} value={config.dailyMinutes} onChange={handleConfigChange} />
+        </div>
+        <div>
+          <label className="styled-label">Total Daily Minutes (All ORs)</label>
+          <input
+            type="text"
+            readOnly
+            aria-label="Total Daily Minutes across all active ORs"
+            className="date-range-selector"
+            style={{ width: '100%', height: '36px', padding: '0 10px', backgroundColor: 'var(--bg-subtab, #f1f5f9)', fontWeight: 700, cursor: 'default' }}
+            value={`${(Math.max(1, Number(config.activeORs || 1)) * Math.max(0, Number(config.dailyMinutes || 0))).toLocaleString()} mins (${config.activeORs || 1} × ${config.dailyMinutes || 0}m)`}
+          />
         </div>
         <div>
           <label className="styled-label">Target Utilization (%)</label>
