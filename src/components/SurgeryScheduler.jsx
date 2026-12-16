@@ -553,7 +553,7 @@ const SurgeryScheduler = ({
             date: surgery.date || '',
             startTime: formatTimeForInput(surgery.start_time),
             durationMinutes: surgery.duration_minutes || 60,
-            turnoverTime: surgery.turnover_time || 20,
+            turnoverTime: surgery.turnover_time ?? 20,
             selectedCptCodes: selectedCpts,
             procedureLines: initialProcedures,
             trayCost: trayCostVal || calcTray || 0,
@@ -1098,7 +1098,7 @@ const SurgeryScheduler = ({
             date: formData.date,
             start_time: formData.startTime,
             duration_minutes: parseInt(formData.durationMinutes),
-            turnover_time: parseInt(formData.turnoverTime),
+            turnover_time: Number.isFinite(parseInt(formData.turnoverTime, 10)) ? parseInt(formData.turnoverTime, 10) : 0,
             cpt_codes: formData.selectedCptCodes,
             ...(editingSurgery && editingSurgery.status === formData.status
                 ? {}
@@ -1113,7 +1113,7 @@ const SurgeryScheduler = ({
             clinical_notes: formData.clinicalNotes || null,
             scheduled_start_time: formData.startTime || '08:00:00',
             scheduled_duration_minutes: parseInt(formData.durationMinutes || 60),
-            scheduled_turnover_minutes: parseInt(formData.turnoverTime || 15),
+            scheduled_turnover_minutes: Number.isFinite(parseInt(formData.turnoverTime, 10)) ? parseInt(formData.turnoverTime, 10) : 15,
             supplies_cost: parseFloat(formData.suppliesCost || 0),
             implants_cost: parseFloat(formData.implantsCost || 0),
             medications_cost: parseFloat(formData.medicationsCost || 0),
@@ -2403,13 +2403,17 @@ const SurgeryScheduler = ({
                                             step={5}
                                             required
                                             placeholder="e.g. 20"
-                                            value={formData.turnoverTime || ''}
-                                            onChange={(e) => setFormData({ ...formData, turnoverTime: parseInt(e.target.value) || 20 })}
+                                            value={formData.turnoverTime ?? ''}
+                                            onChange={(e) => {
+                                                const raw = e.target.value;
+                                                const val = parseInt(raw, 10);
+                                                setFormData({ ...formData, turnoverTime: raw === '' ? '' : (isNaN(val) ? 0 : Math.max(0, val)) });
+                                            }}
                                             style={{ width: '100%' }}
                                         />
                                         {/* Quick-pick preset buttons */}
                                         <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
-                                            {[10, 15, 20, 25, 30, 45].map(t => (
+                                            {[0, 10, 15, 20, 25, 30, 45].map(t => (
                                                 <button
                                                     key={t}
                                                     type="button"
