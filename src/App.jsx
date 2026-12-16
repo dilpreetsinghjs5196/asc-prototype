@@ -887,7 +887,7 @@ function SurgeonProfilePage({ surgeonName, onBack, activeProfileTab, setActivePr
                 <button
                   className="btn-header btn-primary"
                   style={{ alignSelf: 'center', padding: '4px 12px', fontSize: '0.75rem' }}
-                  onClick={() => alert(`Recommendation applied: ${insight.title}`)}
+                  onClick={() => Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: `Recommendation applied: ${insight.title}`, showConfirmButton: false, timer: 2500 })}
                 >
                   Apply Recommendation
                 </button>
@@ -1774,7 +1774,7 @@ function AppShell() {
   // Loading and Database States
   const [loading, setLoading] = useState(true);
   const [surgeonsDetails, setSurgeonsDetails] = useState({});
-  const [patients, setPatients] = useState(MOCK_PATIENTS);
+  const [patients, setPatients] = useState([]);
   const [cptSearchQuery, setCptSearchQuery] = useState('');
 
   // Master Data List States (live Supabase tables)

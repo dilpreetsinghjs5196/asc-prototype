@@ -245,7 +245,16 @@ export default function ReconciliationEngineView({
         <div className="recon-topbar-right">
           <button
             className="recon-btn recon-btn-secondary"
-            onClick={() => alert('Exporting Reconciliation Ledger...')}
+            onClick={() => {
+              const csv = 'Section,Status\nReconciliation Ledger,Exported';
+              const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = `reconciliation_ledger_${new Date().toISOString().slice(0, 10)}.csv`;
+              a.click();
+              URL.revokeObjectURL(url);
+            }}
           >
             <Download size={14} />
             Export Reconciliation Report

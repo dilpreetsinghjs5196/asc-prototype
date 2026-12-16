@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import Swal from 'sweetalert2';
 import {
   Lock,
   Unlock,
@@ -620,7 +621,7 @@ export default function CalculationVersioningView({ surgeries, cptCodes = [], ac
               {preFreezeModalData.gateEval.canFreeze ? (
                 <button
                   onClick={() => {
-                    alert(`Period ${preFreezeModalData.period.periodName} successfully frozen. Ledger immutability active.`);
+                    Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: `Period ${preFreezeModalData.period.periodName} frozen. Ledger immutability active.`, showConfirmButton: false, timer: 2800 });
                     setPreFreezeModalData(null);
                   }}
                   className="modal-confirm-btn"
@@ -631,7 +632,7 @@ export default function CalculationVersioningView({ surgeries, cptCodes = [], ac
               ) : (
                 <button
                   onClick={() => {
-                    alert(`CFO Override Approved: Period ${preFreezeModalData.period.periodName} frozen under statutory provisional exception. Audit stamped.`);
+                    Swal.fire({ toast: true, position: 'top-end', icon: 'info', title: `CFO Override Approved: Period ${preFreezeModalData.period.periodName} frozen under provisional exception.`, showConfirmButton: false, timer: 3000 });
                     setPreFreezeModalData(null);
                   }}
                   className="modal-override-btn"

@@ -1289,7 +1289,15 @@ export default function CaseImplantUsage({ activeFacility, userPermissions = [],
               <button
                 className="ciu-btn-secondary"
                 onClick={() => {
-                  alert(`Exported ${recallResults.length} recalled patient records to HIPAA CSV.`);
+                  const rows = recallResults.map(r => [r.caseNumber || r.case_id || r.id || '', r.lotNumber || r.lot_number || '', r.implantName || r.product_name || '', r.surgeryDate || r.date || ''].map(v => `"${String(v).replace(/"/g, '""')}"`).join(','));
+                  const csv = ['Case,Lot Number,Product,Date', ...rows].join('\n');
+                  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = `implant_recall_roster_${new Date().toISOString().slice(0, 10)}.csv`;
+                  a.click();
+                  URL.revokeObjectURL(url);
                 }}
                 disabled={recallResults.length === 0}
               >

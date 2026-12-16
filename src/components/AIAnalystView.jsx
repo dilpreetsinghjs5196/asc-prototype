@@ -27,6 +27,7 @@ import {
 } from '../services/aiAnalystService';
 import { db } from '../lib/supabase.js';
 import { rbacService } from '../lib/rbacService.js';
+import { isSyntheticFallbackAllowed } from '../utils/liveDataGuard.js';
 import './AIAnalystView.css';
 
 function escapeHtmlText(str = '') {
@@ -125,7 +126,7 @@ export default function AIAnalystView({
   const [inputQuery, setInputQuery] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
   const [auditLogs, setAuditLogs] = useState(() => (
-    isLiveMode
+    (isLiveMode || !isSyntheticFallbackAllowed())
       ? []
       : [
           {

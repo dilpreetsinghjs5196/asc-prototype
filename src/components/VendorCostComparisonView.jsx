@@ -41,6 +41,7 @@ import {
   calculateFacilityVendorKpis
 } from '../services/vendorCostComparisonService';
 import { buildLiveVendorCostComparison } from '../services/liveCaseLogAnalyticsService';
+import { resolveLiveOrEmpty } from '../utils/liveDataGuard';
 import './VendorCostComparisonView.css';
 
 export default function VendorCostComparisonView({
@@ -94,15 +95,15 @@ export default function VendorCostComparisonView({
   }, [isLiveMode, surgeries, caseImplantUsage, facilityImplantPricing, surgeons, cptCodes]);
 
   const comparisonList = useMemo(
-    () => (isLiveMode ? (liveVendorData?.comparisons || []) : SEED_VENDOR_COST_COMPARISONS),
+    () => (isLiveMode ? (liveVendorData?.comparisons || []) : resolveLiveOrEmpty([], SEED_VENDOR_COST_COMPARISONS)),
     [isLiveMode, liveVendorData]
   );
   const skuList = useMemo(
-    () => (isLiveMode ? (liveVendorData?.skuPricing || []) : SEED_VENDOR_SKU_PRICING),
+    () => (isLiveMode ? (liveVendorData?.skuPricing || []) : resolveLiveOrEmpty([], SEED_VENDOR_SKU_PRICING)),
     [isLiveMode, liveVendorData]
   );
   const surgeonPrefs = useMemo(
-    () => (isLiveMode ? (liveVendorData?.surgeonPreferences || []) : SEED_SURGEON_VENDOR_PREFERENCES),
+    () => (isLiveMode ? (liveVendorData?.surgeonPreferences || []) : resolveLiveOrEmpty([], SEED_SURGEON_VENDOR_PREFERENCES)),
     [isLiveMode, liveVendorData]
   );
   const unlinkedMessage = isLiveMode ? (liveVendorData?.unlinkedMessage || '') : '';

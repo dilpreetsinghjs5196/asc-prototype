@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import Swal from 'sweetalert2';
 import {
   ShieldCheck,
   CheckCircle2,
@@ -626,7 +627,7 @@ export default function FinancialCompletenessView({ surgeries, cptCodes = [], ac
                       </td>
                       <td className="text-center">
                         <button
-                          onClick={() => alert(`Remediation Task Dispatched: Routed ${gap.code} on Case #${gap.caseId} to Revenue Cycle Workqueue.`)}
+                          onClick={() => Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: `Remediation task dispatched for ${gap.code} (Case #${gap.caseId})`, showConfirmButton: false, timer: 2800 })}
                           className="resolve-btn"
                           title="Dispatch Remediation Task"
                         >

@@ -37,6 +37,7 @@ import {
   calculateFacilityCptKpis
 } from '../services/cptIntelligenceService';
 import { buildLiveCptIntelligence } from '../services/liveCaseLogAnalyticsService';
+import { resolveLiveOrEmpty } from '../utils/liveDataGuard';
 import './CptIntelligenceView.css';
 
 export default function CptIntelligenceView({
@@ -58,7 +59,7 @@ export default function CptIntelligenceView({
     if (isLiveMode) {
       return buildLiveCptIntelligence(surgeries, cptCodes, surgeons, payers);
     }
-    return SEED_CPT_INTELLIGENCE;
+    return resolveLiveOrEmpty([], SEED_CPT_INTELLIGENCE);
   }, [isLiveMode, surgeries, cptCodes, surgeons, payers]);
 
   const hasAny835Feed = useMemo(() => {

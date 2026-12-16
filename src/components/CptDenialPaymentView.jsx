@@ -36,6 +36,7 @@ import {
   calculateFacilityDenialPaymentKpis
 } from '../services/cptDenialPaymentService';
 import { buildLiveCptDenialPayment } from '../services/liveCaseLogAnalyticsService';
+import { resolveLiveOrEmpty } from '../utils/liveDataGuard';
 import './CptDenialPaymentView.css';
 
 export default function CptDenialPaymentView({
@@ -56,7 +57,7 @@ export default function CptDenialPaymentView({
     if (isLiveMode) {
       return buildLiveCptDenialPayment(surgeries, cptCodes, payers);
     }
-    return SEED_CPT_DENIAL_PAYMENT;
+    return resolveLiveOrEmpty([], SEED_CPT_DENIAL_PAYMENT);
   }, [isLiveMode, surgeries, cptCodes, payers]);
 
   const hasAny835Feed = useMemo(() => {
