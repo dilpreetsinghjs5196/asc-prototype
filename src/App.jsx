@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { legacyCaseRevenue } from './utils/financialMetricEngine.js';
+import { legacyCaseRevenue, todayIso } from './utils/financialMetricEngine.js';
 import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
 import { db, DEFAULT_FACILITIES } from './lib/supabase';
@@ -199,7 +199,8 @@ import {
   getWeekOfMonthRange,
   isDateInFilter,
   formatTimeFilterPeriodLabel,
-  getTimeframeDateWindow
+  getTimeframeDateWindow,
+  formatLocalIsoDate
 } from './utils/timeframeFilter';
 import {
   FONT_SCALE_MIN,
@@ -1240,8 +1241,11 @@ function AppShell() {
       setFilterDate(nextRange.startDate);
     } else if (timeFilter === 'Month') {
       setFilterDate(new Date(newMonthDate.getFullYear(), newMonthDate.getMonth(), 1));
+    } else if (timeFilter === 'Day') {
+      const daysInTargetMonth = new Date(newMonthDate.getFullYear(), newMonthDate.getMonth() + 1, 0).getDate();
+      setFilterDate(new Date(newMonthDate.getFullYear(), newMonthDate.getMonth(), Math.min(filterDate.getDate(), daysInTargetMonth)));
     }
-  }, [timeFilter, selectedWeek]);
+  }, [timeFilter, selectedWeek, filterDate]);
 
   const filteredSurgeries = React.useMemo(
     () => surgeries.filter((s) => isDateInFilter(s.date, filterDate, timeFilter, activeWeek)),
@@ -1470,6 +1474,8 @@ function AppShell() {
     const DAY_SHORT_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     const useDailyWeekBuckets = timeFilter === 'Week' && activeWeekRange;
     const useCalendarWeekBuckets = timeFilter === 'Month';
+    const useDayRoomBuckets = timeFilter === 'Day';
+    const dayRoomAggMap = new Map();
     const dailyWeekBuckets = [];
     if (useDailyWeekBuckets) {
       const y = filterDate.getFullYear();
@@ -1495,12 +1501,14 @@ function AppShell() {
             cost: 0,
             margin: 0
           }))
-        : [
-            { name: 'Week 1', revenue: 0, cost: 0, margin: 0 },
-            { name: 'Week 2', revenue: 0, cost: 0, margin: 0 },
-            { name: 'Week 3', revenue: 0, cost: 0, margin: 0 },
-            { name: 'Week 4', revenue: 0, cost: 0, margin: 0 }
-          ];
+        : useDayRoomBuckets
+          ? []
+          : [
+              { name: 'Week 1', revenue: 0, cost: 0, margin: 0 },
+              { name: 'Week 2', revenue: 0, cost: 0, margin: 0 },
+              { name: 'Week 3', revenue: 0, cost: 0, margin: 0 },
+              { name: 'Week 4', revenue: 0, cost: 0, margin: 0 }
+            ];
 
     if (!filteredSurgeries || filteredSurgeries.length === 0) {
       return {
@@ -1558,8 +1566,17 @@ function AppShell() {
           weeksAgg[bucketIdx].cost += cost;
           weeksAgg[bucketIdx].margin += marg;
         }
+      } else if (useDayRoomBuckets) {
+        const roomLabel = String(surg.or || surg.or_room || 'OR 1').trim();
+        if (!dayRoomAggMap.has(roomLabel)) {
+          dayRoomAggMap.set(roomLabel, { name: roomLabel, revenue: 0, cost: 0, margin: 0 });
+        }
+        const entry = dayRoomAggMap.get(roomLabel);
+        entry.revenue += rev;
+        entry.cost += cost;
+        entry.margin += marg;
       } else {
-        // Chronological 4-bucket aggregation for Year/All/Day spans
+        // Chronological 4-bucket aggregation for Year/All spans
         const bucketIdx = Math.floor((idx / orderedSurgeries.length) * 4);
         const weekBucket = Math.min(3, bucketIdx);
         weeksAgg[weekBucket].revenue += rev;
@@ -1666,7 +1683,9 @@ function AppShell() {
       topSpecialty,
       topFacility,
       dynamicSupplyBreakdown: dynamicSupplyBreakdown.length > 0 ? dynamicSupplyBreakdown : [],
-      financialsTrend: weeksAgg,
+      financialsTrend: useDayRoomBuckets
+        ? Array.from(dayRoomAggMap.values()).sort((a, b) => a.name.localeCompare(b.name))
+        : weeksAgg,
       specialtyDist: specialtyDistArray,
       facilityComparative: facilityCompArray
     };
@@ -3796,6 +3815,41 @@ function AppShell() {
               </button>
             </div>
           )}
+          {timeFilter === 'Day' && (() => {
+            const selectedIso = formatLocalIsoDate(filterDate);
+            const currentIso = todayIso();
+            if (!selectedIso || selectedIso <= currentIso) return null;
+            const scheduledCount = (filteredSurgeries || []).filter(
+              (s) => String(s.status || '').toLowerCase() === 'scheduled'
+            ).length;
+            return (
+              <div
+                role="status"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '12px',
+                  padding: '10px 16px',
+                  marginBottom: '14px',
+                  borderRadius: '8px',
+                  border: '1px solid rgba(14, 116, 144, 0.25)',
+                  borderLeft: '3px solid #0e7490',
+                  backgroundColor: 'rgba(14, 116, 144, 0.08)',
+                  color: 'var(--text-primary, #0f172a)',
+                  fontSize: '0.82rem',
+                  lineHeight: 1.45
+                }}
+              >
+                <div>
+                  <strong>Future Scheduled Date ({periodLabel}):</strong>{' '}
+                  {filteredSurgeries.length === 0
+                    ? 'No surgical cases are scheduled on this future date.'
+                    : `${scheduledCount} scheduled case(s) (${filteredSurgeries.length} total). Realized collections, billed claims, and actual OR durations remain $0 / pending until surgeries are performed.`}
+                </div>
+              </div>
+            );
+          })()}
           {!selectedSurgeon && (() => {
             const activeWorkspace = getWorkspaceForTab(activeTab);
             return activeWorkspace ? (
