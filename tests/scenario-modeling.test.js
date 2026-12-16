@@ -67,7 +67,7 @@ describe('Phase E5: Scenario Modeling & What-If Stress Testing Engine', () => {
     // OR Minutes & Capacity
     assert.strictEqual(telemetry.orMinutesUtilized, 18240);
     assert.strictEqual(telemetry.orCapacityUtilizationPercent, 45.24);
-    assert.strictEqual(telemetry.availableOrMinutes, 40320);
+    assert.strictEqual(telemetry.availableOrMinutes, 45360);
 
     // Baseline delta should be zero
     assert.strictEqual(telemetry.deltaCases, 0);
@@ -109,7 +109,7 @@ describe('Phase E5: Scenario Modeling & What-If Stress Testing Engine', () => {
 
     // OR minutes: 270 * 76 = 20,520
     assert.strictEqual(proj.orMinutesUtilized, 20520);
-    assert.strictEqual(proj.orCapacityUtilizationPercent, 50.89);
+    assert.strictEqual(proj.orCapacityUtilizationPercent, 45.24);
   });
 
   test('4. Payer Rate Compression Lever (-4.0%) correctly reduces Net Patient Revenue and EBITDA without shifting case volume', () => {
@@ -180,20 +180,20 @@ describe('Phase E5: Scenario Modeling & What-If Stress Testing Engine', () => {
   });
 
   test('7. Operating Room Capacity constraint formula and threshold validation', () => {
-    assert.strictEqual(OR_CAPACITY_CONSTANTS.TOTAL_AVAILABLE_OR_MINUTES, 40320);
+    assert.strictEqual(OR_CAPACITY_CONSTANTS.TOTAL_AVAILABLE_OR_MINUTES, 45360);
 
-    // Baseline: 18,240 minutes -> 45.24%
+    // Baseline: 18,240 minutes -> 40.21%
     const baseProj = calculateScenarioProjections(BASELINE_NAPLES_OPERATING_DATA, {});
     assert.strictEqual(baseProj.orMinutesUtilized, 18240);
-    assert.strictEqual(baseProj.orCapacityUtilizationPercent, 45.24);
+    assert.strictEqual(baseProj.orCapacityUtilizationPercent, 40.21);
 
-    // Heavy expansion: +80% volume -> 432 cases -> 32,832 mins -> 81.43%
+    // Heavy expansion: +80% volume -> 432 cases -> 32,832 mins -> 72.38%
     const heavyExp = calculateScenarioProjections(BASELINE_NAPLES_OPERATING_DATA, {
       caseVolumeDeltaPercent: 80.00
     });
     assert.strictEqual(heavyExp.projectedCases, 432);
     assert.strictEqual(heavyExp.orMinutesUtilized, 32832);
-    assert.strictEqual(heavyExp.orCapacityUtilizationPercent, 81.43);
+    assert.strictEqual(heavyExp.orCapacityUtilizationPercent, 72.38);
   });
 
   test('8. Dual facade re-export parity between lib and services', async () => {

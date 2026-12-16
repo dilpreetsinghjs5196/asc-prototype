@@ -28,6 +28,17 @@ export function analyzeRcmAndLeakage(tabId, meta, snap) {
     - (estDso > 35 ? (estDso - 35) * 1.2 : 0)
   ));
 
+  const isDenialFocus = tabId.includes('denial') || tabId.includes('appeal') || tabId.includes('carc');
+  const isArFocus = tabId.includes('ar_') || tabId.includes('patient_') || tabId.includes('reconciliation');
+  const isEdiPaymentFocus = tabId.includes('edi_') || tabId.includes('payment') || tabId.includes('claims');
+  const rcmThesis = isDenialFocus
+    ? `${meta.title} at ${snap.facilityName}: Estimated denial exposure is ${formatMoney(denialExposure)} across ${snap.activeCount} active cases (${cleanClaimEst}% clean-claim readiness, ${snap.missingCptCount} coding hold(s)).`
+    : isArFocus
+    ? `${meta.title} at ${snap.facilityName}: Estimated DSO is ${estDso} days across ${formatMoney(snap.totalRevenue)} net revenue, with ${unbilledCases.length + unpricedCompleted.length} unbilled/unpriced encounter(s) delaying collections.`
+    : isEdiPaymentFocus
+    ? `${meta.title} at ${snap.facilityName}: ${cleanClaimEst}% first-pass claim readiness across ${snap.activeCount} active cases, with ${formatMoney(underpaymentExposure)} in contractual variance requiring 835 payment reconciliation.`
+    : `${meta.title} at ${snap.facilityName}: Total recoverable RCM pipeline is ${formatMoney(totalRecoverable)} across ${snap.activeCount} active cases, led by ${formatMoney(underpaymentExposure)} underpayments, ${formatMoney(carveoutExposure)} implant carve-outs, and ${unbilledCases.length + unpricedCompleted.length} unbilled case(s).`;
+
   const kpis = [
     buildKpi({ label: 'Total Recoverable Pipeline', value: formatMoney(totalRecoverable), target: 'Prioritized ROPS', status: totalRecoverable > 8000 ? 'amber' : 'emerald' }),
     buildKpi({ label: 'Est. Clean Claim Rate', value: `${cleanClaimEst}%`, target: '>= 97.0%', status: cleanClaimEst >= 97 ? 'emerald' : 'amber' }),
@@ -152,7 +163,7 @@ export function analyzeRcmAndLeakage(tabId, meta, snap) {
     subtitle: meta.subtitle,
     healthScore: score,
     healthStatus: getHealthStatus(score),
-    executiveThesis: `Across ${snap.activeCount} active cases (${formatMoney(snap.totalRevenue)} net revenue) at ${snap.facilityName}, estimated clean-claim readiness is ${cleanClaimEst}% with ~${estDso}-day DSO. Total recoverable RCM opportunity is estimated at ${formatMoney(totalRecoverable)}, led by ${formatMoney(underpaymentExposure)} in contractual underpayments, ${formatMoney(carveoutExposure)} in implant carve-outs, and ${unbilledCases.length + unpricedCompleted.length} unbilled/unpriced encounter(s).`,
+    executiveThesis: rcmThesis,
     kpis,
     rootCauses,
     outliersAndAnomalies: outliers,

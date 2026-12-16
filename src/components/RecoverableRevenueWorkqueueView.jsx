@@ -167,7 +167,7 @@ export default function RecoverableRevenueWorkqueueView({
         activeItem.id,
         specialist.id,
         specialist.name,
-        'Amanda Price (Supervisor)',
+        'Assigned RCM Supervisor',
         assignNotesInput
       );
       showToast(`Assigned ${activeItem.claim_number} to ${specialist.name}`);
@@ -193,7 +193,7 @@ export default function RecoverableRevenueWorkqueueView({
         activeItem.id,
         recoveryCashInput,
         remittanceRefInput,
-        'Amanda Price (Supervisor)'
+        'Assigned RCM Supervisor'
       );
       showToast(`Successfully reconciled cash recovery of $${Number(recoveryCashInput).toLocaleString()} for ${activeItem.claim_number}`);
       setShowRecoveryModal(false);
@@ -218,7 +218,7 @@ export default function RecoverableRevenueWorkqueueView({
         activeItem.id,
         dismissReasonInput,
         dismissNotesInput,
-        'Amanda Price (Supervisor)'
+        'Assigned RCM Supervisor'
       );
       showToast(`Claim ${activeItem.claim_number} closed: ${dismissReasonInput}`);
       setShowDismissModal(false);
@@ -471,12 +471,12 @@ export default function RecoverableRevenueWorkqueueView({
                     {/* Priority & ROPS */}
                     <td>
                       <div className="priority-badge-cell">
-                        <span className={`tier-badge tier-${item.priority_tier.toLowerCase().replace(/_/g, '-')}`}>
-                          {item.priority_tier.replace('TIER_', 'T').split('_')[0]}
+                        <span className={`tier-badge tier-${String(item.priority_tier || 'TIER_3_STANDARD').toLowerCase().replace(/_/g, '-')}`}>
+                          {String(item.priority_tier || 'TIER_3_STANDARD').replace('TIER_', 'T').split('_')[0]}
                         </span>
                         <div className="rops-score-label">
-                          <strong>{item.rops_priority_score.toFixed(1)}</strong>
-                          <span className="source-domain-tag">{item.source_module.replace('_', ' ')}</span>
+                          <strong>{Number(item.rops_priority_score ?? item.rops_score ?? 0).toFixed(1)}</strong>
+                          <span className="source-domain-tag">{String(item.source_module || 'REVENUE').replace(/_/g, ' ')}</span>
                         </div>
                       </div>
                     </td>
@@ -501,9 +501,9 @@ export default function RecoverableRevenueWorkqueueView({
                     {/* Yield */}
                     <td>
                       <div className="yield-cell">
-                        <div className="gross-val">${item.gross_recoverable_amount.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
+                        <div className="gross-val">${Number(item.gross_recoverable_amount ?? item.recoverable_amount ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
                         <div className="expected-val text-emerald">
-                          Yield: ${item.expected_realizable_yield.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                          Yield: ${Number(item.expected_realizable_yield ?? item.recoverable_amount ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
                         </div>
                       </div>
                     </td>
@@ -522,8 +522,8 @@ export default function RecoverableRevenueWorkqueueView({
 
                     {/* Lifecycle Status */}
                     <td>
-                      <span className={`status-pill status-${item.lifecycle_status.toLowerCase()}`}>
-                        {RECOVERY_LIFECYCLE_STATUSES[item.lifecycle_status]?.label || item.lifecycle_status}
+                      <span className={`status-pill status-${String(item.lifecycle_status || 'UNASSIGNED').toLowerCase()}`}>
+                        {RECOVERY_LIFECYCLE_STATUSES[item.lifecycle_status]?.label || item.lifecycle_status || 'UNASSIGNED'}
                       </span>
                     </td>
 

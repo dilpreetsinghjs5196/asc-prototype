@@ -79,20 +79,30 @@ export default function CaseCompletenessView({
           setRuns(rn);
           if (isLiveMode) {
             const audit = buildLiveDataQualityAudit(surgeries, patients, surgeonsList, cptCodes, auditLogs);
-            const ccById = new Map((audit.completenessCases || []).map((x) => [String(x.surgery_id || x.id), x]));
-            const liveScores = surgeries.slice(0, 120).map((s, idx) => {
-              const cc = ccById.get(String(s.id));
+            const scoredCases = surgeries.filter((s) => !['cancelled', 'canceled'].includes(String(s.status || '').toLowerCase()));
+            const liveScores = scoredCases.map((s, idx) => {
               const cpts = getCaseCptCodes(s);
               const surgeonName = resolveSurgeonName(s);
               const hasPat = Boolean(s.patient_id || s.patients?.name || s.patient_name);
               const hasTime = Number(s.duration_minutes) > 0 && (Number(s.actual_duration_minutes) > 0 || Boolean(s.start_time));
               const hasCost = Number(s.supplies_cost ?? s.supplies ?? 0) > 0 || Number(s.implants_cost ?? s.implants ?? 0) > 0;
-              const overall = cc?.completeness_score ?? (Math.round(((hasPat ? 25 : 0) + (hasTime ? 25 : 0) + (cpts.length > 0 ? 25 : 0) + (hasCost ? 25 : 0))));
+              // Staffing is scored only from recorded staff evidence (was hardcoded to 100).
+              const hasStaff = Boolean(s.anesthesiologist || s.anesthesiologist_name || s.anesthesia_provider || s.circulator || s.circulating_nurse
+                || (Array.isArray(s.staff) && s.staff.length > 0) || (Array.isArray(s.staff_ids) && s.staff_ids.length > 0));
+              const pillarScores = {
+                demographics: hasPat ? 100 : 0,
+                timestamps: hasTime ? 100 : (Number(s.duration_minutes) > 0 ? 50 : 0),
+                staffing: hasStaff ? 100 : 0,
+                coding: cpts.length > 0 ? 100 : 0,
+                attestation: hasCost ? 100 : 0
+              };
+              const overall = Math.round(Object.values(pillarScores).reduce((a, v) => a + v, 0) / 5);
               const missing = [];
               if (!hasPat) missing.push('patient');
               if (!hasTime) missing.push('timestamps');
               if (cpts.length === 0) missing.push('cpt');
               if (!hasCost) missing.push('costs');
+              if (!hasStaff) missing.push('staffing');
               return {
                 id: `live-ccs-${s.id ?? idx}`,
                 case_identifier: s.case_number || `CASE-${s.id ?? idx + 1}`,
@@ -100,11 +110,11 @@ export default function CaseCompletenessView({
                 surgeon_name: surgeonName,
                 specialty_name: s.specialty || 'ASC Surgery',
                 primary_cpt: cpts[0] || '',
-                demographics_score: hasPat ? 100 : 0,
-                timestamps_score: hasTime ? 100 : 50,
-                staffing_score: 100,
-                coding_score: cpts.length > 0 ? 100 : 0,
-                attestation_score: hasCost ? 100 : 50,
+                demographics_score: pillarScores.demographics,
+                timestamps_score: pillarScores.timestamps,
+                staffing_score: pillarScores.staffing,
+                coding_score: pillarScores.coding,
+                attestation_score: pillarScores.attestation,
                 overall_completeness_score: overall,
                 missing_fields_count: missing.length,
                 critical_blockers_count: cpts.length === 0 ? 1 : 0,
@@ -113,7 +123,9 @@ export default function CaseCompletenessView({
                 _gaps: missing.map((f, gIdx) => ({
                   id: `gap-${idx}-${gIdx}`,
                   pillar: f.toUpperCase(),
+                  pillar_code: f.toUpperCase(),
                   missing_field: f,
+                  field_name: f,
                   severity: f === 'cpt' ? 'CRITICAL' : 'HIGH',
                   expected_requirement: `Populate ${f} in case log`,
                   remediation_status: 'OPEN'
@@ -123,11 +135,18 @@ export default function CaseCompletenessView({
             setScores(liveScores);
             if (liveScores.length > 0) setSelectedCaseId(liveScores[0].case_identifier);
             setTelemetry({
-              ...t,
+              // no baseline spread: mock telemetry must not leak into live mode
               overall_completeness_pct: audit.overallDqi,
               billing_ready_cases_count: liveScores.filter((x) => x.readiness_status === 'BILLING_READY').length,
               total_cases_audited: liveScores.length,
-              open_field_gaps_count: liveScores.reduce((acc, x) => acc + x.missing_fields_count, 0)
+              open_field_gaps_count: liveScores.reduce((acc, x) => acc + x.missing_fields_count, 0),
+              // keys the KPI cards read (previously left at baseline/mock values in live mode)
+              total_cases_scored: liveScores.length,
+              avg_case_completeness_score: liveScores.length
+                ? Math.round(liveScores.reduce((acc, x) => acc + x.overall_completeness_score, 0) / liveScores.length) : null,
+              billing_ready_pct: liveScores.length
+                ? Math.round((liveScores.filter((x) => x.readiness_status === 'BILLING_READY').length / liveScores.length) * 1000) / 10 : null,
+              cases_on_hold_count: liveScores.filter((x) => x.critical_blockers_count > 0).length
             });
           } else {
             setTelemetry(t);

@@ -36,6 +36,7 @@ import {
   calculateFacilityEconomicsKpis
 } from '../services/cptEconomicsService';
 import { buildLiveCptEconomics } from '../services/liveCaseLogAnalyticsService';
+import { resolveLiveOrEmpty } from '../utils/liveDataGuard';
 import './CptEconomicsView.css';
 
 export default function CptEconomicsView({
@@ -56,7 +57,7 @@ export default function CptEconomicsView({
     if (isLiveMode) {
       return buildLiveCptEconomics(surgeries, cptCodes, overheadRatePerHour);
     }
-    return SEED_CPT_ECONOMICS;
+    return resolveLiveOrEmpty([], SEED_CPT_ECONOMICS);
   }, [isLiveMode, surgeries, cptCodes, overheadRatePerHour]);
 
   const showToast = (msg) => {

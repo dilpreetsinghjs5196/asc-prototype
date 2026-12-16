@@ -151,3 +151,62 @@ test('Supabase Proxy Guard - Throws on API access when unconfigured but permits 
   );
 });
 
+test('Environment Validator - Blocks production Supabase in development, test, and staging', () => {
+  for (const appEnv of ['development', 'test', 'staging']) {
+    assert.throws(
+      () => validateEnvironment({
+        VITE_SUPABASE_URL: 'https://isutllqthmakvwgduaos.supabase.co',
+        VITE_SUPABASE_ANON_KEY: 'valid-token',
+        VITE_APP_ENV: appEnv,
+      }),
+      (err) => {
+        assert(err instanceof EnvironmentConfigurationError);
+        assert.match(err.message, /blocked from connecting to production Supabase/i);
+        return true;
+      }
+    );
+  }
+});
+
+test('Environment Validator - Blocks remote Supabase in local Vite dev server without VITE_ALLOW_REMOTE_DEV', () => {
+  assert.throws(
+    () => validateEnvironment({
+      VITE_SUPABASE_URL: 'https://sandbox-staging.supabase.co',
+      VITE_SUPABASE_ANON_KEY: 'valid-token',
+      VITE_APP_ENV: 'development',
+      DEV: true,
+    }),
+    (err) => {
+      assert(err instanceof EnvironmentConfigurationError);
+      assert.match(err.message, /VITE_ALLOW_REMOTE_DEV=true/);
+      return true;
+    }
+  );
+});
+
+test('Environment Validator - Rejects invalid VITE_APP_ENV and localhost in production', () => {
+  assert.throws(
+    () => validateEnvironment({
+      VITE_SUPABASE_URL: 'http://127.0.0.1:54321',
+      VITE_SUPABASE_ANON_KEY: 'valid-token',
+      VITE_APP_ENV: 'qa-unknown',
+    }),
+    EnvironmentConfigurationError
+  );
+
+  assert.throws(
+    () => validateEnvironment({
+      VITE_SUPABASE_URL: 'https://isutllqthmakvwgduaos.supabase.co',
+      VITE_SUPABASE_ANON_KEY: 'valid-token',
+      VITE_APP_ENV: 'production',
+      DEV: true,
+    }),
+    (err) => {
+      assert(err instanceof EnvironmentConfigurationError);
+      assert.match(err.message, /blocked from connecting to production Supabase/i);
+      return true;
+    }
+  );
+});
+
+

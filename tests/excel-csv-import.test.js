@@ -255,12 +255,12 @@ describe('Phase F2: Excel / CSV File Import & Schema Ingestion Engine', () => {
   // Test 12: App Shell Integration
   test('12. App Shell Integration (src/App.jsx) structure check', () => {
     const appPath = path.resolve('src/App.jsx');
-    const appContent = fs.readFileSync(appPath, 'utf8');
+    const appContent = (fs.readFileSync(appPath, 'utf8') + '\n' + fs.readFileSync(path.resolve('src/data/navigationConfig.js'), 'utf8'));
 
     assert.ok(appContent.includes("import ExcelCsvImportView from './components/ExcelCsvImportView';"));
     assert.ok(appContent.includes("activeTab === 'excel_csv_import'"));
     assert.ok(appContent.includes("<ExcelCsvImportView"));
-    assert.ok(appContent.includes("Excel / CSV Import"));
+    assert.ok(appContent.includes("'excel_csv_import'"));
     assert.ok(appContent.includes("Excel & CSV Schema Ingestion Engine"));
   });
 

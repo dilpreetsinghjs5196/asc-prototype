@@ -128,21 +128,31 @@ export default function ScenarioModelingView({
 
   const comparativeData = useMemo(() => {
     if (!isLiveMode) return getScenarioComparativeMatrix(facilityId);
-    return scenarioPresets.map(p => {
+    const matrix = scenarioPresets.map(p => {
       const proj = calculateScenarioProjections(baseData, p);
       return {
         ...p,
         projectedCases: proj.projectedCases,
         projectedNpr: proj.projectedNpr,
+        projectedDirectCosts: proj.projectedDirectCosts,
         projectedEbitda: proj.projectedEbitda,
         projectedEbitdaMarginPercent: proj.projectedEbitdaMarginPercent,
+        deltaCases: proj.deltaCases,
+        deltaNpr: proj.deltaNpr,
         deltaEbitda: proj.deltaEbitda,
         orCapacityUtilizationPercent: baseData.availableOrMinutes > 0
           ? Number(((proj.orMinutesUtilized / baseData.availableOrMinutes) * 100).toFixed(1))
-          : 0
+          : 0,
+        strategicNote: p.strategicNote || p.description || ''
       };
     });
-  }, [isLiveMode, scenarioPresets, baseData, facilityId]);
+    return {
+      facilityId,
+      baselinePeriodCode: scenario?.baselinePeriodCode || 'LIVE',
+      scenariosCount: matrix.length,
+      matrix
+    };
+  }, [isLiveMode, scenarioPresets, baseData, facilityId, scenario]);
 
   const handleSelectPreset = (code) => {
     setSelectedScenarioCode(code);

@@ -166,12 +166,12 @@ export default function CodingAssistantModal({
                 width: '36px',
                 height: '36px',
                 borderRadius: '8px',
-                background: 'linear-gradient(135deg, rgba(59, 130, 246, 0.2), rgba(168, 85, 247, 0.2))',
-                border: '1px solid rgba(168, 85, 247, 0.3)',
+                background: 'linear-gradient(135deg, rgba(13, 148, 136, 0.18), rgba(2, 132, 199, 0.18))',
+                border: '1px solid rgba(13, 148, 136, 0.35)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                color: '#c084fc'
+                color: '#14b8a6'
               }}
             >
               <Wand2 size={20} />
@@ -340,7 +340,7 @@ export default function CodingAssistantModal({
                         </span>
 
                         {cand.is_primary_recommendation && (
-                          <span style={{ fontSize: '0.7rem', padding: '2px 8px', borderRadius: '4px', background: 'rgba(168, 85, 247, 0.15)', color: '#c084fc', fontWeight: '700' }}>
+                          <span style={{ fontSize: '0.7rem', padding: '2px 8px', borderRadius: '4px', background: 'rgba(13, 148, 136, 0.15)', color: '#14b8a6', fontWeight: '700' }}>
                             PRIMARY
                           </span>
                         )}

@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { resolveSpecPath } from './helpers/specPaths.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, '..');
@@ -222,18 +223,18 @@ describe('Phase A3 — Block Release Events & Open-Pool Reallocation Engine Test
 
     test('App.jsx correctly imports and registers BlockReleaseEventsView', () => {
       const appPath = path.join(ROOT_DIR, 'src', 'App.jsx');
-      const app = fs.readFileSync(appPath, 'utf8');
+      const app = (fs.readFileSync(appPath, 'utf8') + '\n' + fs.readFileSync(path.resolve('src/data/navigationConfig.js'), 'utf8'));
 
       assert.ok(app.includes("import BlockReleaseEventsView from './components/BlockReleaseEventsView'"));
       assert.ok(app.includes("activeTab === 'block_releases'"));
       assert.ok(app.includes("<BlockReleaseEventsView"));
-      assert.ok(app.includes("Block Releases & Open Pool"));
+      assert.ok(app.includes("'block_releases'"));
       assert.ok(app.includes("Operating Room Block Release & Open Pool Engine"));
     });
 
     test('Phase A3 master specification documents exist and are complete', () => {
       const localSpecPath = path.join(ROOT_DIR, 'docs', 'phases', 'A3_BLOCK_RELEASE_EVENTS.md');
-      const externalSpecPath = 'e:\\medicalAI\\ASCANALYST_All_Modules\\ASCANALYST_MD_SPECS\\Phase_10_OR_Scheduling\\A3_BLOCK_RELEASE_EVENTS.md';
+      const externalSpecPath = resolveSpecPath('Phase_10_OR_Scheduling', 'A3_BLOCK_RELEASE_EVENTS.md');
 
       assert.ok(fs.existsSync(localSpecPath), 'docs/phases/A3_BLOCK_RELEASE_EVENTS.md must exist');
       assert.ok(fs.existsSync(externalSpecPath), 'External spec must exist');

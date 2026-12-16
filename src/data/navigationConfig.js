@@ -1,0 +1,708 @@
+/**
+ * Business-oriented 11-group navigation configuration, backward-compatible tab aliases,
+ * breadcrumb resolution, and role-based visibility helpers.
+ *
+ * Specification: docs/platform-audit/ASCANALYST_SIDEBAR_RESTRUCTURING_PLAN.md
+ */
+
+export const TAB_ALIASES = {
+  ai_agent: 'ai_ops_analyst',
+  dq_financial_completeness: 'financial_completeness',
+  reports: 'report_center',
+  surgeon_management: 'surgeons_manage',
+  financial: 'management_pnl',
+  cpt: 'cpt_economics',
+  supply: 'case_implant_usage',
+  data: 'data_quality_framework',
+  board_reporting: 'board_package_report',
+  case_financial_ledger: 'case_ledger',
+  block_metrics: 'block_utilization',
+  cases: 'scheduler',
+  profitability: 'cpt_economics',
+  or_util_metrics: 'or_utilization',
+  financial_reconcile: 'reconciliation_engine',
+  surgeon_scorecards: 'surgeon_financial_scorecard'
+};
+
+const ROLE_ALIASES = {
+  clinical_director: 'clinical_manager',
+  director: 'clinical_manager',
+  billing_rcm: 'biller',
+  finance: 'cfo',
+  financial_analyst: 'cfo',
+  read_only: 'viewer',
+  admin: 'facility_admin'
+};
+
+export function normalizeNavRole(role) {
+  if (!role) return 'viewer';
+  const slug = String(role).trim().toLowerCase();
+  return ROLE_ALIASES[slug] || slug;
+}
+
+export const NAVIGATION_GROUPS = [
+  {
+    id: 'executive_command_center',
+    label: 'Executive Command Center',
+    icon: 'LayoutDashboard',
+    roles: ['super_admin', 'org_admin', 'facility_admin', 'cfo', 'clinical_manager', 'viewer'],
+    items: [
+      { tabId: 'dashboard', label: 'Executive Overview' },
+      { tabId: 'overview', label: 'Financial Performance' },
+      { tabId: 'business_analysis', label: 'Operational Performance' },
+      {
+        tabId: 'next_best_financial_action',
+        label: 'Alerts & Action Center',
+        roles: ['super_admin', 'org_admin', 'facility_admin', 'cfo', 'clinical_manager']
+      }
+    ]
+  },
+  {
+    id: 'surgery_scheduling',
+    label: 'Surgery & Scheduling',
+    icon: 'CalendarDays',
+    roles: ['super_admin', 'org_admin', 'facility_admin', 'scheduler', 'clinical_manager', 'surgeon'],
+    items: [
+      { tabId: 'scheduler', label: 'Surgical Case Log', subTabs: ['patients'] },
+      { tabId: 'or_block_schedule', label: 'OR Schedule' },
+      { tabId: 'block_schedule', label: 'Block Schedule' },
+      {
+        tabId: 'caselog_scheduling',
+        label: 'Scheduling Optimization',
+        subTabs: ['cp_sat_optimizer', 'next_best_case'],
+        roles: ['super_admin', 'org_admin', 'facility_admin', 'scheduler', 'clinical_manager']
+      },
+      {
+        tabId: 'cancellations',
+        label: 'Cancellations & Open Capacity',
+        subTabs: ['recoverable_capacity']
+      }
+    ]
+  },
+  {
+    id: 'surgeons_workforce',
+    label: 'Surgeons & Workforce',
+    icon: 'Users',
+    roles: ['super_admin', 'org_admin', 'facility_admin', 'cfo', 'clinical_manager'],
+    items: [
+      { tabId: 'surgeons_manage', label: 'Surgeon Directory' },
+      { tabId: 'surgeon_intelligence', label: 'Surgeon Performance', subTabs: ['surgeons'] },
+      {
+        tabId: 'surgeon_financial_scorecard',
+        label: 'Surgeon Financial Intelligence',
+        roles: ['super_admin', 'org_admin', 'facility_admin', 'cfo']
+      },
+      {
+        tabId: 'surgeon_implant_variance',
+        label: 'Implant & Supply Variance',
+        roles: ['super_admin', 'org_admin', 'facility_admin', 'cfo', 'clinical_manager']
+      },
+      { tabId: 'staff_manage', label: 'Clinical Workforce' }
+    ]
+  },
+  {
+    id: 'or_operations',
+    label: 'OR Operations',
+    icon: 'Activity',
+    roles: ['super_admin', 'org_admin', 'facility_admin', 'scheduler', 'clinical_manager'],
+    items: [
+      { tabId: 'or_model', label: 'Operating Rooms', subTabs: ['room_staffing', 'or'] },
+      { tabId: 'or_utilization', label: 'Room Utilization' },
+      { tabId: 'block_utilization', label: 'Block Utilization', subTabs: ['block_releases'] },
+      { tabId: 'turnover_metrics', label: 'Turnover & Delays', subTabs: ['booking_accuracy'] },
+      { tabId: 'duration_prediction', label: 'Duration Prediction' },
+      {
+        tabId: 'ot_cost_manage',
+        label: 'Capacity Optimization',
+        roles: ['super_admin', 'org_admin', 'facility_admin', 'cfo', 'clinical_manager']
+      }
+    ]
+  },
+  {
+    id: 'financial_intelligence',
+    label: 'Financial Intelligence',
+    icon: 'DollarSign',
+    roles: ['super_admin', 'org_admin', 'facility_admin', 'cfo'],
+    items: [
+      { tabId: 'management_pnl', label: 'Revenue & Profitability' },
+      { tabId: 'case_ledger', label: 'Case Economics', subTabs: ['case_cost_model'] },
+      { tabId: 'cpt_economics', label: 'CPT Economics', subTabs: ['cpt_intelligence', 'cpt_denial_payment'] },
+      {
+        tabId: 'contribution_margin_engine',
+        label: 'Contribution Margin',
+        subTabs: ['contribution_per_or_hour']
+      },
+      { tabId: 'facility_financial_settings', label: 'Cost Management', subTabs: ['break_even', 'calculation_versioning'] },
+      {
+        tabId: 'budget_variance',
+        label: 'Budget & Forecasting',
+        subTabs: ['rolling_forecast', 'cash_forecast', 'scenario_modeling']
+      }
+    ]
+  },
+  {
+    id: 'revenue_cycle_management',
+    label: 'Revenue Cycle Management',
+    icon: 'Receipt',
+    roles: ['super_admin', 'org_admin', 'facility_admin', 'cfo', 'biller', 'coder'],
+    items: [
+      {
+        tabId: 'claims_model',
+        label: 'Claims & Payments',
+        subTabs: ['edi_837_ingestion', 'edi_835_remittance', 'payment_adjustments']
+      },
+      {
+        tabId: 'denials_model',
+        label: 'Denials & Appeals',
+        subTabs: ['appeals_workflow', 'carc_rarc_model', 'denial_prioritization']
+      },
+      {
+        tabId: 'ar_aging',
+        label: 'Accounts Receivable',
+        subTabs: ['patient_balances', 'reconciliation_engine', 'patient_ar_recovery']
+      },
+      {
+        tabId: 'revenue_leakage',
+        label: 'Revenue Leakage',
+        subTabs: ['unbilled_cases', 'missing_charges', 'missing_secondary']
+      },
+      {
+        tabId: 'underpayments',
+        label: 'Underpayment Recovery',
+        subTabs: ['recovery_workqueue', 'variance_validation', 'recovery_cases']
+      },
+      {
+        tabId: 'payer_intelligence',
+        label: 'Payer Performance',
+        subTabs: ['payer_contract_performance', 'payer_patterns']
+      }
+    ]
+  },
+  {
+    id: 'contracts_procurement',
+    label: 'Contracts & Procurement',
+    icon: 'FileSpreadsheet',
+    roles: ['super_admin', 'org_admin', 'facility_admin', 'cfo', 'clinical_manager', 'biller'],
+    items: [
+      { tabId: 'payer_master', label: 'Payer Contracts', subTabs: ['payer'] },
+      { tabId: 'cpt_manage', label: 'Fee Schedules', subTabs: ['medicare_rates', 'claim_scrubber'] },
+      {
+        tabId: 'implant_taxonomy',
+        label: 'Implant & Supply Costs',
+        subTabs: ['cpt_implant_matrix', 'case_implant_usage', 'vendor_cost_comparison', 'implant_carveout']
+      },
+      {
+        tabId: 'implant_vendors',
+        label: 'Vendor Contracts',
+        subTabs: ['implant_skus', 'vendor_component_mappings', 'facility_vendor_contracts']
+      },
+      {
+        tabId: 'facility_implant_pricing',
+        label: 'Purchase Orders & Invoices',
+        subTabs: ['surgeon_preference_cards', 'vendor_invoice_import']
+      }
+    ]
+  },
+  {
+    id: 'ai_intelligence',
+    label: 'AI Intelligence',
+    icon: 'Sparkles',
+    roles: ['super_admin', 'org_admin', 'facility_admin', 'cfo', 'clinical_manager'],
+    items: [
+      {
+        tabId: 'ai_analyst',
+        label: 'Ask ASCANALYST',
+        subTabs: [
+          'ai_ops_analyst',
+          'ai_tool_gateway',
+          'ai_permissions',
+          'ai_tool_definitions',
+          'ai_evidence_citations',
+          'ai_hallucination_rules',
+          'ai_human_approval',
+          'ai_voice_architecture'
+        ]
+      },
+      { tabId: 'ai_benchmark_evaluation', label: 'Predictive Analysis' },
+      {
+        tabId: 'recommendation_priority_model',
+        label: 'Recommendations',
+        subTabs: ['recommendation_approvals', 'opportunity_priority', 'recommendation_evidence', 'recommendation_outcomes']
+      },
+      { tabId: 'roi_value_report', label: 'Scenario Planning' },
+      { tabId: 'decision_ledger', label: 'Opportunity Management', subTabs: ['realized_value'] }
+    ]
+  },
+  {
+    id: 'reports',
+    label: 'Reports',
+    icon: 'FileBarChart',
+    roles: ['super_admin', 'org_admin', 'facility_admin', 'cfo', 'clinical_manager', 'biller', 'scheduler'],
+    items: [
+      {
+        tabId: 'report_center',
+        label: 'Report Center',
+        subTabs: ['payer_scorecard_report', 'cpt_economics_report', 'or_block_report', 'denial_ar_report']
+      },
+      { tabId: 'daily_admin_brief', label: 'Daily Brief' },
+      {
+        tabId: 'weekly_revenue_leakage_report',
+        label: 'Weekly Revenue Leakage',
+        roles: ['super_admin', 'org_admin', 'facility_admin', 'cfo', 'biller']
+      },
+      {
+        tabId: 'monthly_cfo_report',
+        label: 'Monthly CFO',
+        roles: ['super_admin', 'org_admin', 'facility_admin', 'cfo']
+      },
+      {
+        tabId: 'surgeon_scorecard_report',
+        label: 'Surgeon Scorecards',
+        roles: ['super_admin', 'org_admin', 'facility_admin', 'cfo', 'clinical_manager']
+      },
+      {
+        tabId: 'board_package_report',
+        label: 'Board Package',
+        roles: ['super_admin', 'org_admin', 'facility_admin', 'cfo']
+      }
+    ]
+  },
+  {
+    id: 'data_integrations',
+    label: 'Data & Integrations',
+    icon: 'Database',
+    roles: ['super_admin', 'org_admin', 'facility_admin', 'cfo', 'biller'],
+    items: [
+      { tabId: 'sis_integration', label: 'SIS Integration', subTabs: ['hst_integration'] },
+      {
+        tabId: 'excel_csv_import',
+        label: 'Data Imports',
+        subTabs: ['import_validation', 'upload_code_files']
+      },
+      {
+        tabId: 'data_quality_framework',
+        label: 'Data Quality',
+        subTabs: ['financial_completeness', 'case_completeness_score']
+      },
+      {
+        tabId: 'import_exception_queue',
+        label: 'Import Exceptions',
+        subTabs: ['duplicate_matching_rules']
+      },
+      { tabId: 'source_provenance', label: 'Source Provenance' },
+      {
+        tabId: 'integration_framework',
+        label: 'Integration Health',
+        subTabs: ['clearinghouse_integration', 'accounting_integration', 'inventory_integration', 'payroll_integration']
+      }
+    ]
+  },
+  {
+    id: 'administration',
+    label: 'Administration',
+    icon: 'Settings',
+    roles: ['super_admin', 'org_admin', 'facility_admin'],
+    items: [
+      {
+        tabId: 'facility_management',
+        label: 'Facility Configuration',
+        subTabs: ['settings', 'facility_configuration']
+      },
+      { tabId: 'user_management', label: 'Users & Permissions', subTabs: ['role_management'] },
+      { tabId: 'audit_logs', label: 'Security & Audit Logs', subTabs: ['rls_tenant_isolation'] },
+      {
+        tabId: 'master_qa_plan',
+        label: 'QA & Release Management',
+        subTabs: [
+          'golden_dataset',
+          'financial_test_cases',
+          'import_test_cases',
+          'payer_contract_test_cases',
+          'performance_test_plan',
+          'reporting_architecture',
+          'rcm_test_cases',
+          'ai_test_cases',
+          'scheduling_optimizer_tests',
+          'uat_plan',
+          'security_test_plan',
+          'release_checklist',
+          'data_migration_checklist',
+          'user_and_role_setup',
+          'support_incident_process',
+          'backup_disaster_recovery',
+          'change_management'
+        ]
+      },
+      {
+        tabId: 'customer_onboarding',
+        label: 'Support & Settings',
+        subTabs: ['customer_success_roi', 'instruction', 'financial_dictionary', 'help', 'profile']
+      }
+    ]
+  }
+];
+
+export function resolveTabId(tabId) {
+  if (!tabId) return tabId;
+  const key = String(tabId).trim();
+  return TAB_ALIASES[key] || key;
+}
+
+export function getBreadcrumbForTab(tabId) {
+  const resolved = resolveTabId(tabId);
+  if (!resolved) return null;
+
+  for (const group of NAVIGATION_GROUPS) {
+    for (const item of group.items) {
+      if (item.tabId === resolved || (Array.isArray(item.subTabs) && item.subTabs.includes(resolved))) {
+        return {
+          groupId: group.id,
+          groupLabel: group.label,
+          tabId: resolved,
+          primaryTabId: item.tabId,
+          itemLabel: item.label
+        };
+      }
+    }
+  }
+  return null;
+}
+
+export function canRoleSeeNavItem(role, item, group) {
+  const normalizedRole = normalizeNavRole(role);
+  if (normalizedRole === 'super_admin') return true;
+
+  if (Array.isArray(group?.roles) && group.roles.length > 0 && !group.roles.includes(normalizedRole)) {
+    return false;
+  }
+
+  if (Array.isArray(item?.roles) && item.roles.length > 0) {
+    return item.roles.includes(normalizedRole);
+  }
+
+  return true;
+}
+
+/**
+ * 15 Consolidated Business Workspaces (Phase 3 Architecture).
+ * Connects related routes into task-oriented tab bars while preserving
+ * the 11-group sidebar and all backward-compatible route aliases.
+ */
+export const WORKSPACES = [
+  {
+    id: 'executive_dashboard',
+    title: 'Executive Dashboard',
+    description: 'Real-time facility revenue, case volume, margin, and priority recovery opportunities.',
+    whyItMatters: 'Gives administrators and CFOs a single trustworthy daily view of ASC financial and operational health.',
+    relevantFilters: ['facilityId', 'reportingMonth', 'dateRange'],
+    tabs: [
+      { tabId: 'dashboard', label: 'Overview' },
+      { tabId: 'overview', label: 'Financial Summary' },
+      { tabId: 'business_analysis', label: 'Operational Trends' },
+      { tabId: 'next_best_financial_action', label: 'Priority Actions' }
+    ]
+  },
+  {
+    id: 'surgeon_intelligence',
+    title: 'Surgeon Intelligence',
+    description: 'Surgeon case volume, net revenue, implant cost variance, preference cards, and retention risk.',
+    whyItMatters: 'Aligns surgeon recruitment, block allocation, and preference-card cost control with ASC profitability.',
+    relevantFilters: ['facilityId', 'reportingMonth', 'dateRange', 'surgeonId', 'specialty'],
+    tabs: [
+      { tabId: 'surgeon_intelligence', label: 'Overview & Retention' },
+      { tabId: 'surgeons', label: 'Case Performance' },
+      { tabId: 'surgeons_manage', label: 'Surgeon Directory' },
+      { tabId: 'surgeon_financial_scorecard', label: 'Financial Scorecard' },
+      { tabId: 'surgeon_implant_variance', label: 'Implant & Supply Variance' },
+      { tabId: 'surgeon_preference_cards', label: 'Preference Cards' },
+      { tabId: 'surgeon_scorecard_report', label: 'Formal Scorecard' }
+    ]
+  },
+  {
+    id: 'clinical_workforce',
+    title: 'Clinical Workforce',
+    description: 'Clinical staff roster, credentials, and operating room staffing coverage windows.',
+    whyItMatters: 'Prevents overtime spikes and room delays by matching clinical staffing windows to surgical demand.',
+    relevantFilters: ['facilityId', 'dateRange', 'operatingRoomId'],
+    tabs: [
+      { tabId: 'staff_manage', label: 'Staff Directory' },
+      { tabId: 'room_staffing', label: 'OR Staffing Windows' }
+    ]
+  },
+  {
+    id: 'surgical_case_management',
+    title: 'Surgical Case Management',
+    description: 'Complete surgical case log, daily OR schedule, patient directory, and cancellation tracking.',
+    whyItMatters: 'Ensures every scheduled and completed case has accurate codes, timestamps, and billing readiness.',
+    relevantFilters: ['facilityId', 'reportingMonth', 'dateRange', 'surgeonId', 'operatingRoomId', 'payerId'],
+    tabs: [
+      { tabId: 'scheduler', label: 'Surgical Case Log' },
+      { tabId: 'or_block_schedule', label: 'OR Schedule' },
+      { tabId: 'cancellations', label: 'Cancellations & Reasons' },
+      { tabId: 'patients', label: 'Patients' }
+    ]
+  },
+  {
+    id: 'or_capacity_utilization',
+    title: 'OR Capacity & Utilization',
+    description: 'Operating room utilization (9-hour / 540-minute active-OR-day rule), room config, and recoverable capacity.',
+    whyItMatters: 'Identifies unused staffed OR minutes and high-margin backfill opportunities.',
+    relevantFilters: ['facilityId', 'reportingMonth', 'dateRange', 'operatingRoomId'],
+    tabs: [
+      { tabId: 'or_utilization', label: 'Room Utilization' },
+      { tabId: 'or_model', label: 'Operating Rooms' },
+      { tabId: 'recoverable_capacity', label: 'Recoverable Capacity' },
+      { tabId: 'or', label: 'OR Performance' },
+      { tabId: 'ot_cost_manage', label: 'Capacity & OT Settings' },
+      { tabId: 'or_block_report', label: 'Utilization Brief' }
+    ]
+  },
+  {
+    id: 'block_management',
+    title: 'Block Management',
+    description: 'Surgeon block calendar, block utilization rules, and auto-release open-pool workflows.',
+    whyItMatters: 'Reclaims underutilized surgeon blocks early enough for other high-value cases to book.',
+    relevantFilters: ['facilityId', 'reportingMonth', 'dateRange', 'surgeonId', 'operatingRoomId'],
+    tabs: [
+      { tabId: 'block_utilization', label: 'Block Utilization' },
+      { tabId: 'or_block_schedule', label: 'Block Calendar' },
+      { tabId: 'block_schedule', label: 'Block Rules' },
+      { tabId: 'block_releases', label: 'Releases & Open Pool' }
+    ]
+  },
+  {
+    id: 'scheduling_intelligence',
+    title: 'Scheduling Intelligence',
+    description: 'Template optimizer, CP-SAT solver, P50–P90 duration predictions, booking accuracy, and turnover delays.',
+    whyItMatters: 'Reduces day-of-surgery overruns, idle gaps, and room turnover bottlenecks.',
+    relevantFilters: ['facilityId', 'dateRange', 'surgeonId', 'cptCode', 'operatingRoomId'],
+    tabs: [
+      { tabId: 'caselog_scheduling', label: 'Schedule Optimizer' },
+      { tabId: 'cp_sat_optimizer', label: 'CP-SAT Solver' },
+      { tabId: 'next_best_case', label: 'Next Best Case' },
+      { tabId: 'duration_prediction', label: 'Duration Predictions' },
+      { tabId: 'booking_accuracy', label: 'Booking Accuracy' },
+      { tabId: 'turnover_metrics', label: 'Turnover & Delays' }
+    ]
+  },
+  {
+    id: 'financial_intelligence',
+    title: 'Financial Intelligence',
+    description: 'Management P&L, case financial ledger, contribution margin, budgets, 13-week cash forecast, and break-even.',
+    whyItMatters: 'Separates billed charges, expected reimbursement, accrual revenue, and collected cash with full auditability.',
+    relevantFilters: ['facilityId', 'reportingMonth', 'dateRange', 'surgeonId', 'cptCode', 'payerId'],
+    tabs: [
+      { tabId: 'management_pnl', label: 'Management P&L' },
+      { tabId: 'case_ledger', label: 'Case Ledger' },
+      { tabId: 'case_cost_model', label: 'Case Cost Model' },
+      { tabId: 'contribution_margin_engine', label: 'Contribution Margin' },
+      { tabId: 'contribution_per_or_hour', label: 'Margin / OR Hour' },
+      { tabId: 'budget_variance', label: 'Budget vs Actual' },
+      { tabId: 'rolling_forecast', label: 'Rolling Forecast' },
+      { tabId: 'cash_forecast', label: 'Cash Forecast' },
+      { tabId: 'break_even', label: 'Break-Even' },
+      { tabId: 'scenario_modeling', label: 'Scenarios' },
+      { tabId: 'facility_financial_settings', label: 'Cost & Financial Settings' }
+    ]
+  },
+  {
+    id: 'revenue_cycle_management',
+    title: 'Revenue Cycle Management',
+    description: 'Claims scrubbing, EDI 837/835 adjudication, denials & appeals, AR aging, and underpayment recovery.',
+    whyItMatters: 'Protects net collections by catching unbilled cases, coding errors, denials, and payer underpayments.',
+    relevantFilters: ['facilityId', 'reportingMonth', 'dateRange', 'payerId', 'surgeonId'],
+    tabs: [
+      { tabId: 'claims_model', label: 'Claims Lifecycle' },
+      { tabId: 'claim_scrubber', label: 'Claim Scrubber' },
+      { tabId: 'edi_837_ingestion', label: 'EDI 837' },
+      { tabId: 'edi_835_remittance', label: 'EDI 835' },
+      { tabId: 'payment_adjustments', label: 'Payments' },
+      { tabId: 'denials_model', label: 'Denials' },
+      { tabId: 'appeals_workflow', label: 'Appeals' },
+      { tabId: 'carc_rarc_model', label: 'CARC / RARC' },
+      { tabId: 'denial_prioritization', label: 'Denial Priority' },
+      { tabId: 'ar_aging', label: 'AR Aging' },
+      { tabId: 'patient_balances', label: 'Patient Balances' },
+      { tabId: 'patient_ar_recovery', label: 'Patient AR' },
+      { tabId: 'reconciliation_engine', label: 'Reconciliation' },
+      { tabId: 'revenue_leakage', label: 'Revenue Leakage' },
+      { tabId: 'unbilled_cases', label: 'Unbilled Cases' },
+      { tabId: 'missing_charges', label: 'Missing Charges' },
+      { tabId: 'missing_secondary', label: 'Missing Secondary' },
+      { tabId: 'underpayments', label: 'Underpayments' },
+      { tabId: 'recovery_workqueue', label: 'Recovery Queue' },
+      { tabId: 'variance_validation', label: 'Variance Audit' },
+      { tabId: 'recovery_cases', label: 'Recovery Timeline' }
+    ]
+  },
+  {
+    id: 'payer_intelligence',
+    title: 'Payer Intelligence',
+    description: 'Payer mix, contract performance, underpayment patterns, payer master, and Medicare ASC rates.',
+    whyItMatters: 'Equips managed-care teams with contract-level evidence for payer renegotiations.',
+    relevantFilters: ['facilityId', 'reportingMonth', 'dateRange', 'payerId', 'cptCode'],
+    tabs: [
+      { tabId: 'payer_intelligence', label: 'Payer Overview' },
+      { tabId: 'payer_contract_performance', label: 'Contract Performance' },
+      { tabId: 'payer_patterns', label: 'Underpayment Patterns' },
+      { tabId: 'payer_master', label: 'Payer Directory' },
+      { tabId: 'medicare_rates', label: 'Medicare Base Rates' },
+      { tabId: 'payer_scorecard_report', label: 'Formal Scorecard' }
+    ]
+  },
+  {
+    id: 'cpt_intelligence',
+    title: 'CPT Intelligence',
+    description: 'Procedure mix, CPT profitability, denial/payment rates, and fee schedule management.',
+    whyItMatters: 'Highlights high-margin vs underwater CPT codes and coding-driven denial risks.',
+    relevantFilters: ['facilityId', 'reportingMonth', 'dateRange', 'cptCode', 'specialty', 'payerId'],
+    tabs: [
+      { tabId: 'cpt_economics', label: 'CPT Economics' },
+      { tabId: 'cpt_intelligence', label: 'CPT Intelligence' },
+      { tabId: 'cpt_denial_payment', label: 'Denial & Payment' },
+      { tabId: 'cpt_manage', label: 'CPT Master' },
+      { tabId: 'cpt_economics_report', label: 'Formal Report' }
+    ]
+  },
+  {
+    id: 'supply_implant_intelligence',
+    title: 'Supply & Implant Intelligence',
+    description: 'Case implant usage, carve-outs, vendor price comparisons, contracts, SKUs, and invoices.',
+    whyItMatters: 'Controls the largest variable surgical expense and captures contractual implant carve-outs.',
+    relevantFilters: ['facilityId', 'reportingMonth', 'dateRange', 'surgeonId', 'cptCode'],
+    tabs: [
+      { tabId: 'case_implant_usage', label: 'Case Usage' },
+      { tabId: 'implant_carveout', label: 'Carve-Outs' },
+      { tabId: 'vendor_cost_comparison', label: 'Vendor Comparison' },
+      { tabId: 'facility_implant_pricing', label: 'Facility Pricing' },
+      { tabId: 'implant_vendors', label: 'Vendors' },
+      { tabId: 'implant_skus', label: 'SKU Master' },
+      { tabId: 'implant_taxonomy', label: 'Taxonomy' },
+      { tabId: 'cpt_implant_matrix', label: 'CPT-Implant Matrix' },
+      { tabId: 'vendor_component_mappings', label: 'Supplier Matrix' },
+      { tabId: 'facility_vendor_contracts', label: 'Vendor Contracts' },
+      { tabId: 'vendor_invoice_import', label: 'Invoice Import' }
+    ]
+  },
+  {
+    id: 'data_quality_integration',
+    title: 'Data Quality & Integration',
+    description: 'SIS/HST connectors, Excel/CSV imports, completeness scores, duplicate matching, and provenance.',
+    whyItMatters: 'Guarantees every executive and financial KPI is backed by complete, deduplicated, auditable source data.',
+    relevantFilters: ['facilityId', 'reportingMonth'],
+    tabs: [
+      { tabId: 'data_quality_framework', label: 'DQI Overview' },
+      { tabId: 'financial_completeness', label: 'Financial Completeness' },
+      { tabId: 'case_completeness_score', label: 'Case Completeness' },
+      { tabId: 'import_exception_queue', label: 'Exceptions' },
+      { tabId: 'duplicate_matching_rules', label: 'Duplicate Rules' },
+      { tabId: 'source_provenance', label: 'Source Provenance' },
+      { tabId: 'sis_integration', label: 'SIS Gateway' },
+      { tabId: 'hst_integration', label: 'HST Gateway' },
+      { tabId: 'excel_csv_import', label: 'Excel / CSV Import' },
+      { tabId: 'import_validation', label: 'Import Validation' },
+      { tabId: 'upload_code_files', label: 'Upload Code Files' },
+      { tabId: 'integration_framework', label: 'Integration Health' },
+      { tabId: 'clearinghouse_integration', label: 'Clearinghouse' },
+      { tabId: 'accounting_integration', label: 'Accounting GL' },
+      { tabId: 'inventory_integration', label: 'Inventory' },
+      { tabId: 'payroll_integration', label: 'Payroll' }
+    ]
+  },
+  {
+    id: 'report_center',
+    title: 'Report Center',
+    description: '166 standardized ASC reports, Data Readiness Center, daily/weekly briefs, CFO monthly, and Board packages.',
+    whyItMatters: 'Delivers audit-ready PDF, Excel, CSV, and print packages with explicit data-completeness status.',
+    relevantFilters: ['facilityId', 'reportingMonth', 'dateRange', 'surgeonId', 'payerId'],
+    tabs: [
+      { tabId: 'report_center', label: 'All Reports & Readiness' },
+      { tabId: 'daily_admin_brief', label: 'Daily Brief' },
+      { tabId: 'weekly_revenue_leakage_report', label: 'Weekly Leakage' },
+      { tabId: 'monthly_cfo_report', label: 'Monthly CFO' },
+      { tabId: 'board_package_report', label: 'Board Package' },
+      { tabId: 'denial_ar_report', label: 'Denial & AR Report' }
+    ]
+  },
+  {
+    id: 'administration',
+    title: 'Administration & AI Governance',
+    description: 'Facilities, users, roles, audit logs, AI governance & tool gateway, QA plans, and support.',
+    whyItMatters: 'Enforces HIPAA/RLS tenant isolation, role boundaries, calculation versioning, and release readiness.',
+    relevantFilters: ['facilityId'],
+    tabs: [
+      { tabId: 'facility_management', label: 'Facilities' },
+      { tabId: 'calculation_versioning', label: 'Calculation Versions' },
+      { tabId: 'user_management', label: 'Users' },
+      { tabId: 'role_management', label: 'Roles & RBAC' },
+      { tabId: 'audit_logs', label: 'Audit Logs' },
+      { tabId: 'rls_tenant_isolation', label: 'Tenant Isolation' },
+      { tabId: 'settings', label: 'System Settings' },
+      { tabId: 'ai_analyst', label: 'Ask ASCANALYST' },
+      { tabId: 'ai_ops_analyst', label: 'AI Ops Analyst' },
+      { tabId: 'ai_tool_gateway', label: 'AI Tool Gateway' },
+      { tabId: 'ai_permissions', label: 'AI Permissions' },
+      { tabId: 'ai_human_approval', label: 'AI Approvals' },
+      { tabId: 'master_qa_plan', label: 'QA & Release' },
+      { tabId: 'customer_onboarding', label: 'Support & Onboarding' }
+    ]
+  }
+];
+
+export function getWorkspaceForTab(tabId) {
+  const resolved = resolveTabId(tabId);
+  if (!resolved) return null;
+  return WORKSPACES.find((ws) => ws.tabs.some((t) => t.tabId === resolved)) || null;
+}
+
+export const CLEAN_MODE_NAV = [
+  {
+    id: 'clean_overview',
+    tabId: 'dashboard',
+    label: 'Center Overview',
+    icon: 'layout',
+    subTabs: ['overview', 'business_analysis', 'next_best_financial_action']
+  },
+  {
+    id: 'clean_or_schedule',
+    tabId: 'scheduler',
+    label: 'OR & Case Schedule',
+    icon: 'calendar',
+    subTabs: ['or_block_schedule', 'block_schedule', 'caselog_scheduling', 'cancellations', 'or_utilization', 'or_model', 'block_utilization', 'turnover_metrics', 'duration_prediction']
+  },
+  {
+    id: 'clean_surgeons',
+    tabId: 'surgeon_intelligence',
+    label: 'Surgeons & Care Team',
+    icon: 'users',
+    subTabs: ['surgeons_manage', 'surgeons', 'surgeon_financial_scorecard', 'surgeon_implant_variance', 'staff_manage', 'patients']
+  },
+  {
+    id: 'clean_procedures',
+    tabId: 'cpt_economics',
+    label: 'Procedures & Supply Costs',
+    icon: 'sliders',
+    subTabs: ['cpt_manage', 'cpt_intelligence', 'implant_taxonomy', 'implant_vendors', 'facility_implant_pricing', 'payer_master', 'claim_scrubber']
+  },
+  {
+    id: 'clean_billing',
+    tabId: 'claims_model',
+    label: 'Billing & Revenue Recovery',
+    icon: 'dollar',
+    subTabs: ['denials_model', 'ar_aging', 'revenue_leakage', 'underpayments', 'payer_intelligence', 'management_pnl', 'edi_835', 'edi_837', 'unbilled_cases']
+  },
+  {
+    id: 'clean_ai_settings',
+    tabId: 'ai_analyst',
+    label: 'AI Assistant & Settings',
+    icon: 'bot',
+    subTabs: ['ai_ops_analyst', 'facility_management', 'user_management', 'settings', 'audit_logs', 'master_qa_plan']
+  }
+];
+
+export const CLEAN_MODE_QUICK_TOOLS = [
+  { tabId: 'daily_admin_brief', label: 'Daily Admin Brief', icon: 'file' },
+  { tabId: 'caselog_scheduling', label: 'Open Slot Filler', icon: 'clock' },
+  { tabId: 'revenue_leakage', label: 'Recovery Worklist', icon: 'shield' },
+  { tabId: 'report_center', label: 'Report Center', icon: 'bar' }
+];

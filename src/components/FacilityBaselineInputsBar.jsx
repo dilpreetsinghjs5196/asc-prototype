@@ -17,12 +17,14 @@ const INPUT_FIELDS = [
  * Compact shared Facility Baseline Inputs bar rendered across CFO modules so fixed GL/budget
  * assumptions remain explicitly user-configured and never masquerade as database actuals.
  */
-export function FacilityBaselineInputsBar({ config, onUpdate, facilityId, title = 'Facility Baseline Inputs (Client-Side — No GL Feed Connected)' }) {
+export function FacilityBaselineInputsBar({ config, onUpdate, facilityId, title = 'Facility Baseline Inputs (Client-Side — No GL Feed Connected)', extraFields = [], readOnly = false }) {
+  const fields = [...INPUT_FIELDS, ...extraFields];
   const safeConfig = config || DEFAULT_FACILITY_OPEX_CONFIG;
 
-  const handleFieldChange = (key, rawVal) => {
-    const num = Math.max(0, Number(rawVal) || 0);
-    const updated = saveFacilityOpexConfig(facilityId, { ...safeConfig, [key]: num });
+  const handleFieldChange = (key, rawVal, type = 'number') => {
+    if (readOnly) return;
+    const value = type === 'date' ? (rawVal || null) : Math.max(0, Number(rawVal) || 0);
+    const updated = saveFacilityOpexConfig(facilityId, { ...safeConfig, [key]: value });
     if (onUpdate) onUpdate(updated);
   };
 
@@ -65,14 +67,15 @@ export function FacilityBaselineInputsBar({ config, onUpdate, facilityId, title 
         </button>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '10px' }}>
-        {INPUT_FIELDS.map((f) => (
+        {fields.map((f) => (
           <label key={f.key} style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.72rem', color: 'var(--text-secondary, #64748b)', fontWeight: '600' }}>
             <span>{f.label}</span>
             <input
-              type="number"
-              min="0"
-              value={safeConfig[f.key] ?? 0}
-              onChange={(e) => handleFieldChange(f.key, e.target.value)}
+              type={f.type === 'date' ? 'date' : 'number'}
+              min={f.type === 'date' ? undefined : '0'}
+              value={f.type === 'date' ? (safeConfig[f.key] || '') : (safeConfig[f.key] ?? 0)}
+              disabled={readOnly}
+              onChange={(e) => handleFieldChange(f.key, e.target.value, f.type)}
               style={{
                 padding: '6px 8px',
                 borderRadius: '6px',

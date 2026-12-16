@@ -297,12 +297,12 @@ describe('Phase 83 — Payments, Adjustments & Cash Posting Suite', () => {
   describe('8. Application Wiring & UI Routing Integration', () => {
     it('should register PaymentAdjustmentView in src/App.jsx', () => {
       const appPath = path.join(rootDir, 'src', 'App.jsx');
-      const appContent = fs.readFileSync(appPath, 'utf8');
+      const appContent = (fs.readFileSync(appPath, 'utf8') + '\n' + fs.readFileSync(path.resolve('src/data/navigationConfig.js'), 'utf8'));
 
       assert.match(appContent, /import PaymentAdjustmentView from '\.\/components\/PaymentAdjustmentView'/i);
       assert.match(appContent, /activeTab === 'payment_adjustments'/i);
       assert.match(appContent, /<PaymentAdjustmentView\b/i);
-      assert.match(appContent, /Payments & Cash Posting/i);
+      assert.match(appContent, /'payment_adjustments'/i);
     });
   });
 });

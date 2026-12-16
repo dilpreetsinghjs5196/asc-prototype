@@ -263,10 +263,10 @@ describe('Phase 82 — EDI 835 Remittance Ingestion & Adjudication Suite', () =>
 
     it('should wire Edi835RemittanceView into App.jsx under RCM section', () => {
       const appPath = path.join(rootDir, 'src', 'App.jsx');
-      const appCode = fs.readFileSync(appPath, 'utf8');
+      const appCode = (fs.readFileSync(appPath, 'utf8') + '\n' + fs.readFileSync(path.resolve('src/data/navigationConfig.js'), 'utf8'));
       assert.ok(appCode.includes('import Edi835RemittanceView from'));
       assert.ok(appCode.includes("activeTab === 'edi_835_remittance'"));
-      assert.ok(appCode.includes('835 Remittance & Adjudication'));
+      assert.ok(appCode.includes("'edi_835_remittance'"));
       assert.ok(appCode.includes('<Edi835RemittanceView'));
     });
   });

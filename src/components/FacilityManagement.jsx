@@ -335,7 +335,7 @@ export default function FacilityManagement({ onSelectFacility, onNavigateToUsers
         </div>
 
         <div className="facility-stat-card">
-          <div className="stat-icon-wrapper stat-icon-purple">
+          <div className="stat-icon-wrapper stat-icon-teal">
             <Users size={24} />
           </div>
           <div className="stat-content">

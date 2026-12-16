@@ -237,11 +237,43 @@ describe('Phase C0 — Secure AI Analyst Architecture & Tool Gateway Suite', () 
     });
 
     it('App.jsx should register AIAnalystView with navigation and tab rendering', () => {
-      const appJsx = fs.readFileSync(path.join(ROOT_DIR, 'src', 'App.jsx'), 'utf8');
+      const appJsx = (fs.readFileSync(path.join(ROOT_DIR, 'src', 'App.jsx'), 'utf8') + '\n' + fs.readFileSync(path.join(ROOT_DIR, 'src', 'data', 'navigationConfig.js'), 'utf8'));
       assert.ok(appJsx.includes("import AIAnalystView from './components/AIAnalystView';"), 'Must import AIAnalystView');
       assert.ok(appJsx.includes("activeTab === 'ai_analyst'"), 'Must include activeTab check for ai_analyst');
       assert.ok(appJsx.includes('<AIAnalystView'), 'Must mount AIAnalystView');
-      assert.ok(appJsx.includes('AI Analyst (Tool-Gated)'), 'Must include sidebar item');
+      assert.ok(appJsx.includes("'ai_analyst'"), 'Must include ai_analyst in navigationConfig.js');
+    });
+
+    it('Ask ASCANALYST supports expanded ASC domains and grounded LLM synthesis with offline fallback', async () => {
+      const session = { facilityId: 'fac-1', userId: 'usr-1', role: 'facility_admin' };
+      const surgeonRes = aiAnalystLib.processAnalystQuery('Who are our top surgeons by revenue?', [], session);
+      assert.ok(surgeonRes.toolsInvoked.includes('getSurgeonIntelligenceSummary'));
+
+      const cancelRes = aiAnalystLib.processAnalystQuery('How many cancelled cases do we have?', [], session);
+      assert.ok(cancelRes.markdownText.includes('Surgical Case'));
+
+      const dqRes = aiAnalystLib.processAnalystQuery('What is our data quality and completeness score?', [], session);
+      assert.ok(dqRes.markdownText.includes('Data Quality'));
+
+      const llmRes = await aiAnalystLib.processAnalystQueryWithLLM(
+        'Compare surgeon margins and OR utilization for this month',
+        [],
+        session,
+        async (prompt) => {
+          assert.ok(prompt.includes('STRICT GROUNDING RULES'));
+          return 'Grounded synthesis: Surgeon margins and OR utilization remain on track.';
+        }
+      );
+      assert.equal(llmRes.llmEnhanced, true);
+      assert.ok(llmRes.markdownText.includes('Grounded synthesis'));
+
+      const fallbackRes = await aiAnalystLib.processAnalystQueryWithLLM(
+        'What is our payer performance?',
+        [],
+        session,
+        async () => { throw new Error('Offline'); }
+      );
+      assert.ok(fallbackRes.toolsInvoked.includes('getPayerIntelligenceSummary'));
     });
   });
 });

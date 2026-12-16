@@ -60,7 +60,7 @@ export default function OrBlockReportView({
   const isLiveMode = Array.isArray(surgeries);
   const liveReports = useMemo(() => (
     isLiveMode
-      ? buildLiveReportViewPayloads(surgeries, surgeonsList, operatingRooms, orBlockSchedule, payers, cptCodes, staffList, loadFacilityOpexConfig(), activeFacility)
+      ? buildLiveReportViewPayloads(surgeries, surgeonsList, operatingRooms, orBlockSchedule, payers, cptCodes, staffList, loadFacilityOpexConfig(activeFacility?.id), activeFacility)
       : null
   ), [isLiveMode, surgeries, surgeonsList, operatingRooms, orBlockSchedule, payers, cptCodes, staffList, activeFacility]);
   const facilityId = useMemo(() => normalizeFacilityId(activeFacility), [activeFacility]);
@@ -251,7 +251,7 @@ export default function OrBlockReportView({
           <div>
             <h2>OR Utilization, Block Releases & Financial Yield Report (H7)</h2>
             <p className="obr-subtitle">
-              {facilityName} · Raw vs Adjusted Utilization · {config?.release_notice_cutoff_hours ?? 72}h Release Cutoff & MEC Rightsizing Governance
+              {facilityName} · Block Utilization (Utilized / Net Allocated) vs 540m OR Utilization · {config?.release_notice_cutoff_hours ?? 72}h Release Cutoff
             </p>
           </div>
         </div>
@@ -287,9 +287,9 @@ export default function OrBlockReportView({
           <div className="obr-kpi-card">
             <div className="obr-kpi-label"><CalendarDays size={14} /> Blocks & Utilized Hours</div>
             <div className="obr-kpi-value">{telemetry.blocks_evaluated} Blocks · {telemetry.total_utilized_hours}h</div>
-            <div className="obr-kpi-meta">{telemetry.total_abandoned_idle_hours}h idle abandoned capacity</div>
+            <div className="obr-kpi-meta">{telemetry.total_abandoned_idle_hours}h unused block time (allocated − released − used)</div>
           </div>
-          <div className="obr-kpi-card">
+          <div className="obr-kpi-card" title="Block Utilization = utilized in-block minutes / net allocated block minutes (allocated − on-time released). Distinct from facility OR Utilization (540m active-OR-day).">
             <div className="obr-kpi-label"><Clock size={14} /> Adjusted Block Utilization</div>
             <div className="obr-kpi-value">{Number(telemetry.facility_adjusted_util_pct || 0).toFixed(1)}%</div>
             <div className="obr-kpi-meta">Benchmark floor: {config?.target_block_utilization_pct ?? 75}%</div>
@@ -423,7 +423,7 @@ export default function OrBlockReportView({
                       <td>{fmtHours(c.allocated_minutes)} / {fmtHours(c.utilized_in_block_minutes)}</td>
                       <td>{Number(c.raw_utilization_pct).toFixed(1)}%</td>
                       <td className="obr-code">{Number(c.adjusted_utilization_pct).toFixed(1)}%</td>
-                      <td>{Number(c.fcots_on_time_pct).toFixed(1)}%</td>
+                      <td>{c.fcots_on_time_pct === null || c.fcots_on_time_pct === undefined ? 'Insufficient data' : `${Number(c.fcots_on_time_pct).toFixed(1)}%`}</td>
                       <td className="obr-code">{fmtCurrency(c.margin_per_utilized_hour_usd)}/hr</td>
                       <td className="obr-code">{fmtCurrency(c.opportunity_cost_usd)}</td>
                       <td>

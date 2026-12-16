@@ -427,7 +427,7 @@ export default function UnderpaymentDetectionView({
                         <tr key={u.id}>
                           <td>
                             <span className={`underpayment-priority-pill ${priClass}`}>
-                              {u.priority_score.toFixed(1)}
+                              {Number(u.priority_score ?? 0).toFixed(1)}
                             </span>
                           </td>
                           <td style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
@@ -460,7 +460,7 @@ export default function UnderpaymentDetectionView({
                             -${u.variance_amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                           </td>
                           <td style={{ fontWeight: 700, color: '#d97706' }}>
-                            {u.variance_percentage.toFixed(1)}%
+                            {Number(u.variance_percentage ?? 0).toFixed(1)}%
                           </td>
                           <td>
                             <span style={{

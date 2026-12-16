@@ -1,3 +1,4 @@
+import { describeDataError } from '../utils/describeDataError';
 import React, { useState, useEffect, useMemo } from 'react';
 import { db } from '../lib/supabase';
 import {
@@ -79,7 +80,7 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
       const data = await db.getSurgeonsWithAffiliations(targetFac);
       setSurgeonsList(data || []);
     } catch (err) {
-      console.error('Failed to load surgeons:', err);
+      console.error('Failed to load surgeons:', describeDataError(err));
       Swal.fire({
         title: 'Error Loading Directory',
         text: err.message || 'Could not fetch surgeon records from database.',
@@ -449,31 +450,31 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
         {/* Live Roster KPIs */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))', gap: '14px' }}>
           <div style={{ background: 'var(--bg-subtab)', border: '1px solid var(--border-card)', borderRadius: '10px', padding: '16px' }}>
-            <div style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>Total Surgeons</div>
-            <div style={{ fontSize: '24px', fontWeight: 700, color: 'var(--text-primary)', marginTop: '4px' }}>{totalCount}</div>
-            <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px' }}>{activeCount} Active · {inactiveCount} Inactive</div>
+            <div style={{ fontSize: '0.6875rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>Total Surgeons</div>
+            <div style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--text-primary)', marginTop: '4px' }}>{totalCount}</div>
+            <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '4px' }}>{activeCount} Active · {inactiveCount} Inactive</div>
           </div>
           <div style={{ background: 'var(--bg-subtab)', border: '1px solid var(--border-card)', borderRadius: '10px', padding: '16px' }}>
-            <div style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>NPI &amp; License Readiness</div>
-            <div style={{ fontSize: '24px', fontWeight: 700, color: 'var(--color-green)', marginTop: '4px' }}>{npiPct}%</div>
-            <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px' }}>{withNpiCount}/{totalCount} NPI · {licensePct}% License</div>
+            <div style={{ fontSize: '0.6875rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>NPI &amp; License Readiness</div>
+            <div style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--color-green)', marginTop: '4px' }}>{npiPct}%</div>
+            <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '4px' }}>{withNpiCount}/{totalCount} NPI · {licensePct}% License</div>
           </div>
           <div style={{ background: 'var(--bg-subtab)', border: '1px solid var(--border-card)', borderRadius: '10px', padding: '16px' }}>
-            <div style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>Contact Completeness</div>
-            <div style={{ fontSize: '24px', fontWeight: 700, color: 'var(--color-blue)', marginTop: '4px' }}>{contactPct}%</div>
-            <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px' }}>{withContactCount}/{totalCount} Email &amp; Phone</div>
+            <div style={{ fontSize: '0.6875rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>Contact Completeness</div>
+            <div style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--color-blue)', marginTop: '4px' }}>{contactPct}%</div>
+            <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '4px' }}>{withContactCount}/{totalCount} Email &amp; Phone</div>
           </div>
           <div style={{ background: 'var(--bg-subtab)', border: '1px solid var(--border-card)', borderRadius: '10px', padding: '16px' }}>
-            <div style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>Top Specialty</div>
-            <div style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-primary)', marginTop: '6px' }}>{topSpecialty ? topSpecialty[0] : 'N/A'}</div>
-            <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px' }}>{topSpecialty ? `${topSpecialty[1]} surgeons (${Math.round((topSpecialty[1] / (totalCount || 1)) * 100)}%)` : 'No data'}</div>
+            <div style={{ fontSize: '0.6875rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>Top Specialty</div>
+            <div style={{ fontSize: '1.125rem', fontWeight: 700, color: 'var(--text-primary)', marginTop: '6px' }}>{topSpecialty ? topSpecialty[0] : 'N/A'}</div>
+            <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '4px' }}>{topSpecialty ? `${topSpecialty[1]} surgeons (${Math.round((topSpecialty[1] / (totalCount || 1)) * 100)}%)` : 'No data'}</div>
           </div>
         </div>
 
         {/* Page Working Overview */}
         <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-card)', borderRadius: '10px', padding: '18px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-          <h4 style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)' }}>How Surgeon Management Works</h4>
-          <ul style={{ margin: 0, paddingLeft: '18px', color: 'var(--text-secondary)', fontSize: '13.5px', lineHeight: 1.7 }}>
+          <h4 style={{ margin: 0, fontSize: '0.9375rem', fontWeight: 700, color: 'var(--text-primary)' }}>How Surgeon Management Works</h4>
+          <ul style={{ margin: 0, paddingLeft: '18px', color: 'var(--text-secondary)', fontSize: '0.8438rem', lineHeight: 1.7 }}>
             <li><strong>Authoritative Provider Directory:</strong> Stores and manages all credentialed surgeons for the selected facility in Supabase (<code>surgeons</code> table).</li>
             <li><strong>Credentialing &amp; Compliance:</strong> Tracks NPI numbers, state medical licenses, credentials (MD/DO/DPM), primary specialty, and subspecialties.</li>
             <li><strong>Facility Affiliations &amp; Privileges:</strong> Links surgeons to facility-specific privileges and active/inactive status used across Scheduling, Block Schedules, and Financial Scorecards.</li>
@@ -485,9 +486,9 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
         <div style={{ background: 'var(--bg-card)', border: '1px solid rgba(37, 99, 235, 0.25)', borderRadius: '10px', padding: '18px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Sparkles size={17} style={{ color: 'var(--color-blue)' }} />
-            <h4 style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)' }}>AI Roster &amp; Credentialing Analysis</h4>
+            <h4 style={{ margin: 0, fontSize: '0.9375rem', fontWeight: 700, color: 'var(--text-primary)' }}>AI Roster &amp; Credentialing Analysis</h4>
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '13.5px', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '0.8438rem', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
             <div>
               <strong style={{ color: 'var(--text-primary)' }}>1. Specialty Concentration:</strong>{' '}
               {topSpecialty
@@ -607,13 +608,6 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
             <Download size={14} /> Download CSV
           </button>
 
-          <button
-            className="btn-header"
-            onClick={() => setShowOverview(true)}
-            style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 'fit-content' }}
-          >
-            <Sparkles size={14} /> Overview &amp; AI Analysis
-          </button>
 
           <button
             className="btn-header btn-primary"

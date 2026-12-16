@@ -24,11 +24,28 @@ import {
   getCashForecastTelemetry,
   approveAndFreezeCashForecast,
   CASH_SCENARIOS,
-  COVENANT_SEVERITY
+  COVENANT_SEVERITY,
+  CASH_BASIS,
+  buildThirteenWeekCashForecast,
+  deriveCollectionLagDays,
+  classifyCovenantSeverity as classifyCovenantSeverityLocal
 } from '../services/cashForecastService';
-import { buildLiveManagementPnlAndCash } from '../services/liveCaseLogAnalyticsService.js';
+import { buildLiveManagementPnlAndCash, getCaseBillingPaymentBreakdown } from '../services/liveCaseLogAnalyticsService.js';
 import { loadFacilityOpexConfig, FacilityBaselineInputsBar } from '../utils/facilityOpexConfig.js';
 import './CashForecastView.css';
+
+const CASH_FORECAST_ASSUMPTION_FIELDS = [
+  { key: 'biweeklyPayroll', label: 'Bi-weekly Payroll ($)' },
+  { key: 'nextPayrollDate', label: 'Next Payroll Date', type: 'date' },
+  { key: 'monthlyRent', label: 'Monthly Rent ($)' },
+  { key: 'monthlyVendorPayments', label: 'Monthly Vendor Payments ($)' },
+  { key: 'monthlyDebtService', label: 'Monthly Debt Service ($)' },
+  { key: 'plannedCapex13w', label: 'Planned Capex ($)' },
+  { key: 'plannedCapexDate', label: 'Capex Date', type: 'date' },
+  { key: 'insuranceCollectionRatePct', label: 'Insurance Collection Rate (%)' },
+  { key: 'patientCollectionRatePct', label: 'Patient Collection Rate (%)' },
+  { key: 'patientCollectionLagDays', label: 'Patient Collection Lag (days)' }
+];
 
 export default function CashForecastView({
   surgeries,
@@ -51,74 +68,129 @@ export default function CashForecastView({
     return buildLiveManagementPnlAndCash(surgeries, surgeons, operatingRooms, opexConfig, activeFacility);
   }, [isLiveMode, surgeries, surgeons, operatingRooms, opexConfig, activeFacility]);
 
-  const { telemetry, matrix } = useMemo(() => {
+  const { telemetry, matrix, forecast: liveForecast = null } = useMemo(() => {
     if (!isLiveMode) {
       return {
         telemetry: getCashForecastTelemetry(activeFacility, 'CF2026_Q4_13W', activeScenario),
         matrix: getCashForecastMatrix(activeFacility, 'CF2026_Q4_13W', activeScenario)
       };
     }
-    const cf = liveBundle?.cashForecast;
-    const receiptScale = activeScenario === CASH_SCENARIOS.PROMPT_PAY ? 1.08 : (activeScenario === CASH_SCENARIOS.SLOW_COLLECTIONS ? 0.88 : 1.0);
-    let running = opexConfig.openingCashBalance || 0;
-    const weeks = (cf?.weeks || []).map((w, idx) => {
-      const dt = new Date(Date.now() + idx * 7 * 86400000).toISOString().slice(0, 10);
-      const totalReceipts = Number((w.totalReceipts * receiptScale).toFixed(2));
-      const beginningCash = Number(running.toFixed(2));
-      const netOperatingCashFlow = Number((totalReceipts - w.totalDisbursements).toFixed(2));
-      const endingCash = Number((beginningCash + netOperatingCashFlow).toFixed(2));
-      running = endingCash;
-      return {
-        ...w,
-        startDate: dt,
-        beginningCash,
-        totalReceipts,
-        netOperatingCashFlow,
-        endingCash,
-        commercial: Number((totalReceipts * 0.65).toFixed(2)),
-        medicare: Number((totalReceipts * 0.30).toFixed(2)),
-        pos: Number((totalReceipts * 0.05).toFixed(2)),
-        patientAr: 0,
-        equipIt: Number(Math.max(0, w.totalDisbursements - w.payroll - w.implants - w.supplies - w.rent - w.debtService).toFixed(2))
-      };
+    // Canonical 13-week direct cash forecast (services/cashForecastService.buildThirteenWeekCashForecast).
+    // Inputs: open AR and payment history (ACTUAL), Facility Baseline Inputs (ASSUMPTION, user-entered),
+    // scheduled cases (FORECAST). Nothing is defaulted to a fictional value.
+    void liveBundle;
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const dow = new Date(`${todayIso}T00:00:00Z`).getUTCDay();
+    const startDate = new Date(Date.parse(`${todayIso}T00:00:00Z`) - ((dow + 6) % 7) * 86400000).toISOString().slice(0, 10);
+    const assumption = (v, source) => (Number(v) > 0 ? { value: Number(v), basis: CASH_BASIS.ASSUMPTION, source } : null);
+    const receivables = [];
+    const paidHistory = [];
+    const scheduledCases = [];
+    (surgeries || []).forEach((s) => {
+      const st = String(s.status || '').toLowerCase();
+      if (st === 'cancelled' || st === 'canceled') return;
+      const b = getCaseBillingPaymentBreakdown(s);
+      if (s.date && s.date >= todayIso && !b.hasRealPaymentData) {
+        scheduledCases.push({
+          date: s.date,
+          expectedInsurance: Number(s.expected_reimbursement) > 0 ? Number(s.expected_reimbursement) : null,
+          expectedPatient: null,
+          variableCost: (Number(s.supplies_cost ?? s.supplies ?? 0) + Number(s.implants_cost ?? s.implants ?? 0)) || null
+        });
+        return;
+      }
+      if (b.insurancePending > 0) receivables.push({ kind: 'INSURANCE', balance: b.insurancePending, serviceDate: s.date });
+      if (b.patientBalance > 0) receivables.push({ kind: 'PATIENT', balance: b.patientBalance, serviceDate: b.statementDate || s.date });
+      if (b.insurancePaid > 0 && (b.remittanceDate || b.paidAt)) paidHistory.push({ serviceDate: s.date, paidDate: String(b.remittanceDate || b.paidAt).slice(0, 10) });
     });
-    const sumW = (k) => weeks.reduce((s, w) => s + Number(w[k] || 0), 0);
-    const lowestW = weeks.reduce((min, w) => (w.endingCash < min.endingCash ? w : min), weeks[0] || { weekCode: 'W01', endingCash: running });
-    const endingCash = weeks.length > 0 ? weeks[weeks.length - 1].endingCash : running;
-    const minCov = opexConfig.minimumCashCovenant || 0;
-    const total13wRec = sumW('totalReceipts');
-    const total13wDisb = sumW('totalDisbursements');
+    const histLag = deriveCollectionLagDays(paidHistory);
+    const scenarioLagShift = activeScenario === CASH_SCENARIOS.PROMPT_PAY ? -7 : (activeScenario === CASH_SCENARIOS.SLOW_COLLECTIONS ? 14 : 0);
+    const forecast = buildThirteenWeekCashForecast({
+      startDate,
+      openingCash: assumption(opexConfig.openingCashBalance, 'Facility Baseline Inputs (no bank feed)'),
+      receivables,
+      collectionTiming: {
+        insuranceLagDays: histLag.value === null ? null : { value: Math.max(0, histLag.value + scenarioLagShift), basis: CASH_BASIS.ACTUAL },
+        patientLagDays: assumption(opexConfig.patientCollectionLagDays, 'Facility Baseline Inputs'),
+        insuranceCollectionRatePct: assumption(opexConfig.insuranceCollectionRatePct, 'Facility Baseline Inputs'),
+        patientCollectionRatePct: assumption(opexConfig.patientCollectionRatePct, 'Facility Baseline Inputs')
+      },
+      scheduledCases,
+      recurring: {
+        payrollBiweekly: { amount: Number(opexConfig.biweeklyPayroll) || null, basis: CASH_BASIS.ASSUMPTION, firstDate: opexConfig.nextPayrollDate || null },
+        rentMonthly: { amount: Number(opexConfig.monthlyRent) || null, basis: CASH_BASIS.ASSUMPTION, dayOfMonth: 1 },
+        fixedOpexMonthly: { amount: Number(opexConfig.monthlyFixedOpex) || null, basis: CASH_BASIS.ASSUMPTION, dayOfMonth: 15 },
+        vendorMonthly: { amount: Number(opexConfig.monthlyVendorPayments) || null, basis: CASH_BASIS.ASSUMPTION, dayOfMonth: 20 },
+        debtMonthly: { amount: Number(opexConfig.monthlyDebtService) || null, basis: CASH_BASIS.ASSUMPTION, dayOfMonth: 10 },
+        capex: Number(opexConfig.plannedCapex13w) > 0 && opexConfig.plannedCapexDate
+          ? [{ date: opexConfig.plannedCapexDate, amount: Number(opexConfig.plannedCapex13w), basis: CASH_BASIS.ASSUMPTION }] : []
+      },
+      minimumCash: assumption(opexConfig.minimumCashCovenant, 'Facility Baseline Inputs')
+    });
+    const weeks = forecast.weeks.map((w) => ({
+      weekNumber: w.weekNumber,
+      weekCode: w.weekCode,
+      weekLabel: `Week ${w.weekNumber}`,
+      startDate: w.startDate,
+      beginningCash: w.openingCash,
+      // Live rows are relabelled in live mode to what they hold
+      commercial: w.inflows.insuranceAr,
+      medicare: w.inflows.insuranceScheduled,
+      pos: w.inflows.patientScheduled,
+      patientAr: w.inflows.patientAr,
+      totalReceipts: w.totalInflows,
+      payroll: w.outflows.payroll,
+      implants: w.outflows.variableClinical,
+      supplies: w.outflows.vendor,
+      rent: w.outflows.rent,
+      equipIt: Number((w.outflows.fixedOpex + w.outflows.capex).toFixed(2)),
+      debtService: w.outflows.debtService,
+      totalDisbursements: w.totalOutflows,
+      netOperatingCashFlow: w.netCashFlow,
+      endingCash: w.closingCash,
+      isPayrollWeek: w.outflows.payroll > 0,
+      isRentWeek: w.outflows.rent > 0,
+      isDebtServiceWeek: w.outflows.debtService > 0,
+      covenantFloor: forecast.minimumCashRequired,
+      headroom: forecast.minimumCashRequired === null ? null : Number((w.closingCash - forecast.minimumCashRequired).toFixed(2)),
+      severity: forecast.minimumCashRequired === null ? null : classifyCovenantSeverityLocal(w.closingCash - forecast.minimumCashRequired),
+      belowMinimum: w.belowMinimum,
+      belowZero: w.belowZero
+    }));
+    const sumW = (k) => Number(weeks.reduce((acc, w) => acc + Number(w[k] || 0), 0).toFixed(2));
     return {
+      forecast,
       matrix: {
         weeks,
         totals: {
-          startingCash: opexConfig.openingCashBalance || 0,
-          endingCash,
+          startingCash: forecast.openingCash,
+          endingCash: forecast.totals.closingCash,
           totalCommercial: sumW('commercial'),
           totalMedicare: sumW('medicare'),
           totalPos: sumW('pos'),
-          totalPatientAr: 0,
-          totalReceipts: total13wRec,
+          totalPatientAr: sumW('patientAr'),
+          totalReceipts: forecast.totals.inflows,
           totalPayroll: sumW('payroll'),
           totalImplants: sumW('implants'),
           totalSupplies: sumW('supplies'),
           totalRent: sumW('rent'),
           totalEquipIt: sumW('equipIt'),
           totalDebtService: sumW('debtService'),
-          totalDisbursements: total13wDisb,
-          netCashFlow: Number((total13wRec - total13wDisb).toFixed(2))
+          totalDisbursements: forecast.totals.outflows,
+          netCashFlow: forecast.totals.netCashFlow
         }
       },
       telemetry: {
-        startingCashBalance: opexConfig.openingCashBalance || 0,
-        projectedEndingCash: endingCash,
-        net13wCashFlow: Number((total13wRec - total13wDisb).toFixed(2)),
-        total13wReceipts: total13wRec,
-        total13wDisbursements: total13wDisb,
-        minimumCashCovenant: minCov,
-        minimumCovenantHeadroom: Number((endingCash - minCov).toFixed(2)),
-        lowestProjectedCashWeek: lowestW.weekCode || 'W01',
-        lowestProjectedCash: lowestW.endingCash ?? running
+        startingCashBalance: forecast.openingCash,
+        projectedEndingCash: forecast.totals.closingCash,
+        net13wCashFlow: forecast.totals.netCashFlow,
+        total13wReceipts: forecast.totals.inflows,
+        total13wDisbursements: forecast.totals.outflows,
+        minimumCashCovenant: forecast.minimumCashRequired,
+        // headroom measured at the lowest projected week, not the ending week
+        minimumCovenantHeadroom: forecast.minimumHeadroom,
+        lowestProjectedCashWeek: forecast.minimumBalance.weekCode,
+        lowestProjectedCash: forecast.minimumBalance.closingCash
       }
     };
   }, [isLiveMode, liveBundle, activeFacility, activeScenario, opexConfig]);
@@ -141,7 +213,7 @@ export default function CashForecastView({
   };
 
   const formatCurrency = (val) => {
-    if (val === undefined || val === null) return '$0';
+    if (val === undefined || val === null) return isLiveMode ? 'Not set' : '$0';
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
       currency: 'USD',
@@ -202,7 +274,32 @@ export default function CashForecastView({
       </div>
 
       {isLiveMode && (
-        <FacilityBaselineInputsBar config={opexConfig} onUpdate={setOpexConfig} facilityId={facilityId} />
+        <FacilityBaselineInputsBar
+          config={opexConfig}
+          onUpdate={setOpexConfig}
+          facilityId={facilityId}
+          title="Facility Baseline Inputs — labelled ASSUMPTIONS for the 13-week forecast (no bank/GL feed connected)"
+          extraFields={CASH_FORECAST_ASSUMPTION_FIELDS}
+        />
+      )}
+
+      {isLiveMode && liveForecast && (
+        <div className="cf-forecast-basis" data-testid="cash-forecast-basis" role="note"
+          style={{ margin: '0 0 16px', padding: '12px 16px', borderRadius: 8, border: '1px solid var(--border-color, #cbd5e1)', background: 'var(--bg-card, #fff)', fontSize: '0.8rem' }}>
+          <strong>{liveForecast.complete ? 'Forecast inputs complete' : 'Partial forecast: required inputs missing'}</strong>
+          {' · '}Basis: open AR and payment history = actual; Facility Baseline Inputs = assumption (user-entered); collections and scheduled-case flows = forecast.
+          {liveForecast.missingInputs.length > 0 && (
+            <div style={{ marginTop: 6, color: '#b45309' }}>Missing: {liveForecast.missingInputs.join(', ')}</div>
+          )}
+          {liveForecast.warnings.map((w) => (
+            <div key={w.code} style={{ marginTop: 4, color: '#b45309' }}>{w.message}{w.amount ? ` (${formatCurrency(w.amount)})` : ''}</div>
+          ))}
+          {liveForecast.shortfalls.length > 0 && (
+            <div style={{ marginTop: 6, color: '#b91c1c', fontWeight: 600 }} data-testid="cash-shortfall-warning">
+              Cash shortfall: {liveForecast.shortfalls.map((x) => `${x.weekCode} (${x.type === 'NEGATIVE_CASH' ? 'negative cash' : 'below minimum'}: ${formatCurrency(x.closingCash)})`).join('; ')}
+            </div>
+          )}
+        </div>
       )}
 
       {/* Executive Liquidity Ribbon */}
@@ -444,7 +541,7 @@ export default function CashForecastView({
                 <>
                   <tr className="cf-data-row">
                     <td className="sticky-col cf-td-label">
-                      <span>Commercial Payer Collections (835 ERA)</span>
+                      <span>{isLiveMode ? 'Insurance collections — open AR (forecast at historical lag)' : 'Commercial Payer Collections (835 ERA)'}</span>
                       <span className="cf-line-code font-mono">REC_COMMERCIAL_835</span>
                     </td>
                     {matrix.weeks.map(w => (
@@ -454,7 +551,7 @@ export default function CashForecastView({
                   </tr>
                   <tr className="cf-data-row">
                     <td className="sticky-col cf-td-label">
-                      <span>Medicare & Medicaid Clean Claim EFT</span>
+                      <span>{isLiveMode ? 'Insurance collections — scheduled cases (forecast)' : 'Medicare & Medicaid Clean Claim EFT'}</span>
                       <span className="cf-line-code font-mono">REC_MEDICARE_EFT</span>
                     </td>
                     {matrix.weeks.map(w => (
@@ -464,7 +561,7 @@ export default function CashForecastView({
                   </tr>
                   <tr className="cf-data-row">
                     <td className="sticky-col cf-td-label">
-                      <span>Point-of-Service (POS) Copays & Deductibles</span>
+                      <span>{isLiveMode ? 'Patient collections — scheduled cases (forecast)' : 'Point-of-Service (POS) Copays & Deductibles'}</span>
                       <span className="cf-line-code font-mono">REC_POS_PATIENT</span>
                     </td>
                     {matrix.weeks.map(w => (
@@ -474,7 +571,7 @@ export default function CashForecastView({
                   </tr>
                   <tr className="cf-data-row">
                     <td className="sticky-col cf-td-label">
-                      <span>Patient AR Portal & Secondary Payments</span>
+                      <span>{isLiveMode ? 'Patient collections — open patient AR (forecast)' : 'Patient AR Portal & Secondary Payments'}</span>
                       <span className="cf-line-code font-mono">REC_PATIENT_AR</span>
                     </td>
                     {matrix.weeks.map(w => (
@@ -509,7 +606,7 @@ export default function CashForecastView({
                 <>
                   <tr className="cf-data-row">
                     <td className="sticky-col cf-td-label">
-                      <span className="font-bold">Bi-Weekly Clinical & Staff Payroll</span>
+                      <span className="font-bold">{isLiveMode ? 'Payroll (assumption)' : 'Bi-Weekly Clinical & Staff Payroll'}</span>
                       <span className="cf-line-code font-mono">DISB_CLINICAL_PAYROLL</span>
                     </td>
                     {matrix.weeks.map(w => (
@@ -521,7 +618,7 @@ export default function CashForecastView({
                   </tr>
                   <tr className="cf-data-row">
                     <td className="sticky-col cf-td-label">
-                      <span>Surgical Implants & Hardware Vendor AP</span>
+                      <span>{isLiveMode ? 'Variable clinical costs — scheduled cases (forecast)' : 'Surgical Implants & Hardware Vendor AP'}</span>
                       <span className="cf-line-code font-mono">DISB_IMPLANT_AP</span>
                     </td>
                     {matrix.weeks.map(w => (
@@ -531,7 +628,7 @@ export default function CashForecastView({
                   </tr>
                   <tr className="cf-data-row">
                     <td className="sticky-col cf-td-label">
-                      <span>Sterile Supplies & Biologics Vendor AP</span>
+                      <span>{isLiveMode ? 'Vendor payments (assumption)' : 'Sterile Supplies & Biologics Vendor AP'}</span>
                       <span className="cf-line-code font-mono">DISB_SUPPLIES_AP</span>
                     </td>
                     {matrix.weeks.map(w => (
@@ -541,7 +638,7 @@ export default function CashForecastView({
                   </tr>
                   <tr className="cf-data-row">
                     <td className="sticky-col cf-td-label">
-                      <span>Facility Operating Lease / Rent (1st of month)</span>
+                      <span>{isLiveMode ? 'Rent (assumption, 1st of month)' : 'Facility Operating Lease / Rent (1st of month)'}</span>
                       <span className="cf-line-code font-mono">DISB_FACILITY_RENT</span>
                     </td>
                     {matrix.weeks.map(w => (
@@ -553,7 +650,7 @@ export default function CashForecastView({
                   </tr>
                   <tr className="cf-data-row">
                     <td className="sticky-col cf-td-label">
-                      <span>Equipment Leases & IT/EHR Subscriptions</span>
+                      <span>{isLiveMode ? 'Fixed OpEx + capex (assumption)' : 'Equipment Leases & IT/EHR Subscriptions'}</span>
                       <span className="cf-line-code font-mono">DISB_EQUIP_IT</span>
                     </td>
                     {matrix.weeks.map(w => (
@@ -563,7 +660,7 @@ export default function CashForecastView({
                   </tr>
                   <tr className="cf-data-row">
                     <td className="sticky-col cf-td-label">
-                      <span>Debt Service Amortization (Principal & Interest)</span>
+                      <span>{isLiveMode ? 'Debt service (assumption)' : 'Debt Service Amortization (Principal & Interest)'}</span>
                       <span className="cf-line-code font-mono">DISB_DEBT_SERVICE</span>
                     </td>
                     {matrix.weeks.map(w => (

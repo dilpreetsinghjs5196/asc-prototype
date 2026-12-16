@@ -528,7 +528,7 @@ function buildAlertsFromContext({
         message: `Estimated case cost (${fmtMoney(costs.totalCost)}) exceeds expected reimbursement (${fmtMoney(costs.expectedRevenue)}) by ${fmtMoney(loss)}.`,
         count: 1,
         amount: loss,
-        targetTab: 'case_financial_ledger',
+        targetTab: 'case_ledger',
         actionLabel: 'Inspect Case Margin'
       })
     );
@@ -781,6 +781,12 @@ export function createRealtimeAgentController({
       ev.eventType || '',
       row.id ?? null,
       row.status ?? null,
+      row.date ?? null,
+      row.start_time ?? null,
+      row.duration_minutes ?? null,
+      row.surgeon_id ?? null,
+      row.operating_room_id ?? null,
+      row.cpt_codes ?? null,
       row.claim_status ?? null,
       row.payment_status ?? null,
       row.hp_cleared ?? null,

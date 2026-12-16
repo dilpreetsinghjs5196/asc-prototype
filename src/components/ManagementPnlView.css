@@ -54,11 +54,11 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background-color: var(--bg-card, #ffffff);
+  background-color: var(--bg-card);
   padding: 1.25rem 1.5rem;
-  border-radius: 10px;
-  border: 1px solid var(--border-color, #e2e8f0);
-  box-shadow: var(--shadow-sm, 0 1px 3px 0 rgba(0, 0, 0, 0.05));
+  border-radius: var(--radius-card, 14px);
+  border: 1px solid var(--border-color);
+  box-shadow: var(--shadow-card);
   gap: 1.5rem;
 }
 
@@ -198,11 +198,11 @@
 }
 
 .metric-card {
-  background-color: var(--bg-card, #ffffff);
+  background-color: var(--bg-card);
   padding: 1.15rem;
-  border-radius: 8px;
-  border: 1px solid var(--border-color, #e2e8f0);
-  box-shadow: var(--shadow-sm, 0 1px 2px 0 rgba(0, 0, 0, 0.04));
+  border-radius: var(--radius-card, 14px);
+  border: 1px solid var(--border-color);
+  box-shadow: var(--shadow-card);
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
@@ -224,7 +224,8 @@
 .card-value {
   font-size: 1.55rem;
   font-weight: 800;
-  color: var(--text-primary, #0f172a);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
   letter-spacing: -0.02em;
 }
 
@@ -244,18 +245,19 @@
   padding: 0.15rem 0.45rem;
   border-radius: 4px;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Margin Decomposition Allocation Card */
 .pnl-allocation-card {
-  background-color: var(--bg-card, #ffffff);
-  border: 1px solid var(--border-color, #e2e8f0);
-  border-radius: 8px;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-card, 14px);
   padding: 1.15rem 1.5rem;
   display: flex;
   flex-direction: column;
   gap: 0.85rem;
-  box-shadow: var(--shadow-sm, 0 1px 2px 0 rgba(0, 0, 0, 0.04));
+  box-shadow: var(--shadow-card);
 }
 
 .allocation-header {
@@ -530,29 +532,34 @@
 
 /* Statement Table */
 .statement-table-wrapper {
-  background-color: var(--bg-card, #ffffff);
-  border: 1px solid var(--border-color, #e2e8f0);
-  border-radius: 8px;
-  overflow: hidden;
-  box-shadow: var(--shadow-sm, 0 1px 2px 0 rgba(0, 0, 0, 0.04));
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-card, 14px);
+  overflow-x: auto;
+  box-shadow: var(--shadow-card);
 }
 
 .statement-table {
   width: 100%;
   border-collapse: collapse;
   font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .statement-table th {
-  background-color: var(--bg-main, #f8fafc);
-  color: var(--text-secondary, #475569);
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background-color: var(--bg-table-head, var(--bg-subtab));
+  color: var(--text-primary);
   font-weight: 700;
   font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   padding: 0.75rem 1rem;
-  border-bottom: 1px solid var(--border-color, #e2e8f0);
+  border-bottom: 1px solid var(--border-color);
   text-align: left;
+  white-space: nowrap;
 }
 
 .statement-table td {
@@ -581,7 +588,7 @@
 }
 
 .pnl-line-row:hover {
-  background-color: var(--bg-main, #f8fafc);
+  background-color: var(--bg-card-hover, var(--bg-hover));
 }
 
 .summary-row {
@@ -1088,9 +1095,9 @@
 
 [data-theme="dark"] .statement-table th,
 .dark .statement-table th {
-  background-color: #0f172a;
-  color: #94a3b8;
-  border-bottom-color: #334155;
+  background-color: var(--bg-table-head, #162235);
+  color: var(--text-primary, #f8fafc);
+  border-bottom-color: var(--border-color, #334155);
 }
 
 [data-theme="dark"] .statement-table td,
@@ -1277,4 +1284,15 @@
 [data-theme="dark"] .text-slate,
 .dark .text-slate {
   color: #94a3b8;
+}
+
+.management-pnl-view .btn-primary:focus-visible,
+.management-pnl-view .btn-secondary:focus-visible,
+.management-pnl-view .btn-freeze:focus-visible,
+.management-pnl-view .btn-close:focus-visible,
+.management-pnl-view .search-clear-btn:focus-visible,
+.management-pnl-view select:focus-visible,
+.management-pnl-view input:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }

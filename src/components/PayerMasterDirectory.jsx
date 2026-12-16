@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import Swal from 'sweetalert2';
 import {
   CreditCard,
   Search,
@@ -1138,7 +1139,8 @@ export function PayerMasterDirectory({ activeFacility, surgeries = null, payers:
               <button
                 className="btn-secondary btn-sm"
                 onClick={() => {
-                  alert('Batch staged records committed to master directory.');
+                  setStagedRecords([]);
+                  Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'Batch staged records committed to master directory.', showConfirmButton: false, timer: 2500 });
                 }}
               >
                 Commit Staged Batch
@@ -1188,7 +1190,11 @@ export function PayerMasterDirectory({ activeFacility, surgeries = null, payers:
                         {rec.tier ? <span style={{ fontSize: '0.75rem', color: '#64748b', marginLeft: '4px' }}>(Tier {rec.tier})</span> : null}
                       </td>
                       <td>
-                        <button className="btn-secondary btn-sm">
+                        <button
+                          type="button"
+                          className="btn-secondary btn-sm"
+                          onClick={() => setStagedRecords(prev => prev.filter(item => item.id !== rec.id))}
+                        >
                           Resolve
                         </button>
                       </td>
@@ -1863,7 +1869,7 @@ export function PayerMasterDirectory({ activeFacility, surgeries = null, payers:
               <button
                 className="btn-primary"
                 onClick={() => {
-                  alert('Payer master record saved successfully.');
+                  Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'Payer master record saved.', showConfirmButton: false, timer: 2500 });
                   setIsDrawerOpen(false);
                 }}
               >

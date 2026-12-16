@@ -3,6 +3,7 @@ import { ENV } from './env.js';
 import { CANONICAL_ASC_MODIFIERS, INCOMPATIBLE_MODIFIER_PAIRS, validateProcedureLineClient } from '../utils/hospitalUtils.js';
 import { deidentifyTextForAI } from '../utils/phiMasking.js';
 import { normalizePrepaymentMethod } from '../utils/patientPrepaymentUtils.js';
+import { assertPaymentConfirmed, newIdempotencyKey } from '../utils/paymentPostingResult.js';
 
 function sanitizePostgrestSearch(value) {
   if (typeof value !== 'string') return '';
@@ -317,6 +318,25 @@ function normalizeSurgeryBillingPatch(billingPatch = {}) {
   return patch;
 }
 
+export const SURGERY_PAGE_SIZE = 1000;
+
+/**
+ * Fetch every page of a PostgREST query. fetchPage(from, to) must return { data, error } and apply a
+ * deterministic ORDER BY. Stops on a short page. Returns { data, error, pages }.
+ */
+export async function fetchAllPages(fetchPage, pageSize = SURGERY_PAGE_SIZE, maxPages = 500) {
+  const rows = [];
+  for (let page = 0; page < maxPages; page += 1) {
+    const from = page * pageSize;
+    const { data, error } = await fetchPage(from, from + pageSize - 1);
+    if (error) return { data: page === 0 ? null : rows, error, pages: page };
+    const batch = data || [];
+    rows.push(...batch);
+    if (batch.length < pageSize) return { data: rows, error: null, pages: page + 1 };
+  }
+  return { data: rows, error: null, pages: maxPages };
+}
+
 const supabaseUrl = ENV.supabaseUrl || '';
 const supabaseAnonKey = ENV.supabaseAnonKey || '';
 
@@ -332,11 +352,19 @@ export const supabase = (supabaseUrl && supabaseAnonKey)
     });
 
 export const db = {
+  lastConnectionError: null,
+  isOfflineFallback: false,
+
   // Ensures Supabase client possesses an authenticated GoTrue JWT session for local demo mode only
   async ensureAuthSession() {
-    if (!ENV.enableDemoAuth) return;
     try {
       const { data } = await supabase.auth.getSession();
+      if (!ENV.enableDemoAuth) {
+        if (!data?.session && typeof localStorage !== 'undefined' && localStorage.getItem('asc_auth_user')) {
+          localStorage.removeItem('asc_auth_user');
+        }
+        return;
+      }
       if (!data?.session) {
         await supabase.auth.signInWithPassword({
           email: 'admin@asc.com',
@@ -511,37 +539,48 @@ export const db = {
   },
 
   // Fetch surgeries, joining surgeon and patient details (Scoped to active tenant facility)
-  async getSurgeries(facilityId = null) {
+  // Options: { startDate, endDate, pageSize }. Server-side facility/date filters with deterministic
+  // ordering (date desc, id desc) and .range() pagination, so facilities with >1,000 cases are not
+  // silently truncated by the PostgREST max-rows ceiling.
+  async getSurgeries(facilityId = null, options = {}) {
     await this.ensureAuthSession();
     const targetFac = facilityId || this.getActiveFacility()?.id;
+    const { startDate = null, endDate = null, pageSize = SURGERY_PAGE_SIZE } = options || {};
+    const applyFilters = (q) => {
+      let out = q.order('date', { ascending: false }).order('id', { ascending: false });
+      if (targetFac) out = out.eq('facility_id', targetFac);
+      if (startDate) out = out.gte('date', startDate);
+      if (endDate) out = out.lte('date', endDate);
+      return out;
+    };
     try {
-      let query = supabase
-        .from('surgeries')
-        .select('*, patients(*), surgeons(*), operating_rooms(*), surgery_procedures(*), surgery_financial_snapshots(*)')
-        .order('date', { ascending: false });
-
-      if (targetFac) {
-        query = query.eq('facility_id', targetFac);
+      const { data, error } = await fetchAllPages(
+        (from, to) => applyFilters(supabase
+          .from('surgeries')
+          .select('*, patients(*), surgeons(*), operating_rooms(*), surgery_procedures(*), surgery_financial_snapshots(*)'))
+          .range(from, to),
+        pageSize
+      );
+      if (!error && data) {
+        this.lastConnectionError = null;
+        this.isOfflineFallback = false;
+        return data.filter(s => this.isActiveSurgeryRow(s));
       }
-
-      const { data, error } = await query;
-      if (!error && data) return data.filter(s => this.isActiveSurgeryRow(s));
     } catch {
       // Ignore join error and proceed to fallback
     }
 
     // Fallback: direct select without requiring foreign keys in schema cache
-    let fallbackQuery = supabase
-      .from('surgeries')
-      .select('*')
-      .order('date', { ascending: false });
-
-    if (targetFac) {
-      fallbackQuery = fallbackQuery.eq('facility_id', targetFac);
+    const { data, error } = await fetchAllPages(
+      (from, to) => applyFilters(supabase.from('surgeries').select('*')).range(from, to),
+      pageSize
+    );
+    if (error) {
+      this.lastConnectionError = error.message || String(error);
+      throw error;
     }
-
-    const { data, error } = await fallbackQuery;
-    if (error) throw error;
+    this.lastConnectionError = null;
+    this.isOfflineFallback = false;
     const activeRows = (data || []).filter(s => this.isActiveSurgeryRow(s));
 
     // Attach patient and surgeon details client-side
@@ -836,16 +875,36 @@ export const db = {
         .from('surgeon_privileges')
         .select('*, cpt_codes(id, code, description, category)')
         .eq('surgeon_id', surgeonId)
-        .order('is_active', { ascending: false });
+        .order('privilege_status', { ascending: true });
       if (targetFac) {
         query = query.eq('facility_id', targetFac);
       }
       const { data, error } = await query;
       if (!error && data) return data;
+      if (error) console.warn('getSurgeonPrivileges warning:', error.message);
     } catch (err) {
       console.warn('getSurgeonPrivileges warning:', err);
     }
     return [];
+  },
+
+  // All surgeons' privileges at a facility; null means they could not be read
+  async getFacilitySurgeonPrivileges(facilityId) {
+    if (!facilityId) return null;
+    const { data, error } = await fetchAllPages(
+      (from, to) => supabase
+        .from('surgeon_privileges')
+        .select('*, cpt_codes(id, code)')
+        .eq('facility_id', facilityId)
+        .order('id')
+        .range(from, to),
+      SURGERY_PAGE_SIZE
+    );
+    if (error) {
+      console.warn('getFacilitySurgeonPrivileges warning:', error.message);
+      return null;
+    }
+    return data;
   },
 
   // Add a procedural privilege
@@ -1076,6 +1135,14 @@ export const db = {
     if (error) {
       if (isRlsPermissionError(error)) throw wrapSurgeryRlsError(error);
       throw error;
+    }
+    // Phase 1C: PostgREST returns 200 with no rows when RLS filters an UPDATE (e.g. a non-admin
+    // role editing a Completed/Billed case under migration 009's policy). Surface it instead of
+    // reporting a save that did not happen.
+    if (Array.isArray(data) && data.length === 0) {
+      const err = new Error('Update not applied: this case is not editable for your role (Completed, Billed or Void cases require a facility administrator) or is outside your facility.');
+      err.code = 'RLS_UPDATE_FILTERED';
+      throw err;
     }
 
     // Phase 31: Auto-freeze financial snapshot when case completes or is billed
@@ -3048,7 +3115,7 @@ export const db = {
             .range(page * pageSize, (page + 1) * pageSize - 1);
             
         if (error) {
-           console.error("Error fetching OT extra costs:", error);
+           console.error("Error fetching OT extra costs:", error?.message || error?.code || error);
            throw error;
         }
 
@@ -3189,7 +3256,12 @@ export const db = {
         .select('*, organizations(id, name)')
         .order('name', { ascending: true });
 
-      if (!error && data && data.length > 0) {
+      if (error) {
+        this.lastConnectionError = error.message || String(error);
+        this.isOfflineFallback = true;
+      } else if (data && data.length > 0) {
+        this.lastConnectionError = null;
+        this.isOfflineFallback = false;
         return data.map(f => ({
           id: f.id,
           name: f.name,
@@ -3210,8 +3282,13 @@ export const db = {
           apply_medicare_mppr: Boolean(f.apply_medicare_mppr),
           created_at: f.created_at || null
         }));
+      } else {
+        this.lastConnectionError = null;
+        this.isOfflineFallback = true;
       }
     } catch (e) {
+      this.lastConnectionError = e?.message || String(e);
+      this.isOfflineFallback = true;
       console.warn('Failed to fetch facilities from DB, using defaults:', e);
     }
     return DEFAULT_FACILITIES;
@@ -5200,6 +5277,39 @@ export const db = {
       console.warn('getEdi835ClaimPayments fallback:', err.message);
       return [];
     }
+  },
+
+  // Phase 1D (WF-1C-01): server-side payment posting. Billers post through these RPCs instead
+  // of updating surgeries directly. Each throws unless the server confirms (ok === true).
+  async postCasePayment({ surgeryId, kind, amount, paymentDate, reference, idempotencyKey, claimId = null,
+    payerName = null, paymentMethod = null, remittanceDate = null, notes = null } = {}) {
+    await this.ensureAuthSession();
+    const { data, error } = await supabase.rpc('fn_post_case_payment', {
+      p_surgery_id: surgeryId, p_kind: kind, p_amount: amount, p_payment_date: paymentDate,
+      p_reference: reference, p_idempotency_key: idempotencyKey || newIdempotencyKey('pay'),
+      p_claim_id: claimId, p_payer_name: payerName, p_payment_method: paymentMethod,
+      p_remittance_date: remittanceDate, p_notes: notes,
+    });
+    return assertPaymentConfirmed(data, error);
+  },
+
+  async requestPaymentCorrection({ surgeryId, requestType, amount, reason, idempotencyKey, targetEntryId = null,
+    adjustmentType = null, refundTarget = null } = {}) {
+    await this.ensureAuthSession();
+    const { data, error } = await supabase.rpc('fn_request_payment_correction', {
+      p_surgery_id: surgeryId, p_request_type: requestType, p_amount: amount, p_reason: reason,
+      p_idempotency_key: idempotencyKey || newIdempotencyKey('corr'), p_target_entry_id: targetEntryId,
+      p_adjustment_type: adjustmentType, p_refund_target: refundTarget,
+    });
+    return assertPaymentConfirmed(data, error);
+  },
+
+  async decidePaymentCorrection(requestId, approve, note = null) {
+    await this.ensureAuthSession();
+    const { data, error } = await supabase.rpc('fn_decide_payment_correction', {
+      p_request_id: requestId, p_approve: Boolean(approve), p_note: note,
+    });
+    return assertPaymentConfirmed(data, error);
   },
 
   async updateSurgeryBillingAndPayment(surgeryId, billingPatch = {}) {

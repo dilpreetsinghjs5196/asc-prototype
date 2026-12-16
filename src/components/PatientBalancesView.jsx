@@ -30,6 +30,7 @@ import {
 } from '../lib/patientBalancesService';
 import { buildLiveRcmViewPayloads } from '../services/liveCaseLogAnalyticsService';
 import { db } from '../lib/supabase';
+import { secureCsvExport, describeExportDenial } from '../utils/secureExport';
 import './PatientBalancesView.css';
 
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
@@ -457,50 +458,38 @@ export default function PatientBalancesView({
   };
 
   // Export CSV
-  const handleExportCSV = () => {
+  const handleExportCSV = async () => {
     const headers = [
-      'Account #',
-      'Claim #',
-      'Patient Name',
-      'MRN',
-      'Guarantor',
-      'Responsibility Type',
-      'Original Amount',
-      'Adjustments',
-      'Paid Amount',
-      'Current Balance',
-      'Aging Days',
-      'Aging Bucket',
-      'Statement Count',
-      'Status',
-      'Payment Plan'
+      'Account #', 'Claim #', 'Patient Name', 'MRN', 'Guarantor', 'Responsibility Type',
+      'Original Amount', 'Adjustments', 'Paid Amount', 'Current Balance', 'Aging Days',
+      'Aging Bucket', 'Statement Count', 'Status', 'Payment Plan'
     ];
     const rows = processedBalances.map(b => [
-      `"${b.balanceControlNumber}"`,
-      `"${b.claimNumber}"`,
-      `"${b.patientName}"`,
-      `"${b.patientMrn}"`,
-      `"${b.guarantorName}"`,
-      `"${b.responsibilityType}"`,
-      b.originalBalanceAmount.toFixed(2),
-      b.adjustmentsAmount.toFixed(2),
-      b.paidAmount.toFixed(2),
-      b.currentBalanceAmount.toFixed(2),
-      b.agingDays,
-      `"${b.agingBucket.label}"`,
-      b.statementCount,
-      `"${b.status}"`,
+      b.balanceControlNumber, b.claimNumber, b.patientName, b.patientMrn, b.guarantorName,
+      b.responsibilityType,
+      Number(b.originalBalanceAmount || 0).toFixed(2), Number(b.adjustmentsAmount || 0).toFixed(2),
+      Number(b.paidAmount || 0).toFixed(2), Number(b.currentBalanceAmount || 0).toFixed(2),
+      b.agingDays, b.agingBucket?.label || '', b.statementCount, b.status,
       b.isPaymentPlan ? `Yes ($${b.paymentPlanMonthlyAmt}/mo)` : 'No'
     ]);
-
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `ASC_Patient_Balances_${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    // Server-authorized, audited, PHI-minimised export (src/utils/secureExport.js).
+    const result = await secureCsvExport({
+      fileName: `ASC_Patient_Balances_${new Date().toISOString().slice(0, 10)}.csv`,
+      headers,
+      rows,
+      exportType: 'csv',
+      tableName: 'rcm_patient_balances',
+      facilityId: activeFacility?.id || null,
+      phiHeaders: ['Patient Name', 'MRN', 'Guarantor'],
+      filters: { search: searchQuery || null, type: typeFilter, aging_bucket: selectedAgingBucket }
+    });
+    if (!result.ok) {
+      setSyncError(describeExportDenial(result.reason));
+    } else if (result.removedColumns.length > 0) {
+      setSyncNotice(`Exported ${result.recordCount} rows. Patient-identifying columns removed: ${result.removedColumns.join(', ')}.`);
+    } else {
+      setSyncNotice(`Exported ${result.recordCount} rows.`);
+    }
   };
 
   return (
@@ -536,7 +525,7 @@ export default function PatientBalancesView({
               className="patient-balances-title"
               style={{
                 color: 'var(--text-primary)',
-                fontSize: '20px',
+                fontSize: '1.25rem',
                 fontWeight: 700,
                 margin: '0 0 4px 0',
                 display: 'block',
@@ -550,7 +539,7 @@ export default function PatientBalancesView({
               className="patient-balances-subtitle"
               style={{
                 color: 'var(--text-secondary)',
-                fontSize: '13px',
+                fontSize: '0.8125rem',
                 margin: 0,
                 display: 'block'
               }}
@@ -585,7 +574,7 @@ export default function PatientBalancesView({
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: '10px',
-            fontSize: '13px'
+            fontSize: '0.8125rem'
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -611,7 +600,7 @@ export default function PatientBalancesView({
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: '10px',
-            fontSize: '13px'
+            fontSize: '0.8125rem'
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -803,7 +792,7 @@ export default function PatientBalancesView({
                       <td style={{ width: '110px' }} className="text-right font-mono text-emerald font-semibold">
                         <div>${item.paidAmount.toFixed(2)}</div>
                         {(item.patientPrepayment || 0) > 0 && (
-                          <div style={{ fontSize: '10px', color: '#0f766e', fontWeight: 700 }}>
+                          <div style={{ fontSize: '0.625rem', color: '#0f766e', fontWeight: 700 }}>
                             Prepay: ${Number(item.patientPrepayment).toFixed(2)}
                           </div>
                         )}

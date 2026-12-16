@@ -1,3 +1,11 @@
+-- RECONCILIATION NOTE (2026-12-12, reporting remediation phase 1B):
+-- Every CREATE POLICY below is now preceded by DROP POLICY IF EXISTS. This file re-creates the
+-- objects of 029-032; on any database where 032 ran, the original file aborted with
+-- 'policy "facility_implant_price_schedules_select" already exists' and rolled back entirely,
+-- breaking clean installs. All 29 policy bodies are byte-identical (whitespace-normalised) to
+-- 029-032, so the guard changes no access-control behaviour. Databases that already recorded
+-- this version never re-run it. Requires approval as a migration reconciliation (see
+-- docs/reporting-remediation-phase1b/MIGRATION_COMPATIBILITY_REPORT.md).
 -- ==============================================================================
 -- CONSOLIDATED MIGRATION: 033_consolidated_implant_phases_54_to_57.sql
 -- DESCRIPTION: All-in-one consolidated migration script for Supabase SQL Editor.
@@ -518,6 +526,7 @@ ALTER TABLE public.implant_sku_distributor_mappings ENABLE ROW LEVEL SECURITY;
 
 -- 7.1 implant_product_families policies
 DROP POLICY IF EXISTS "implant_product_families_select" ON public.implant_product_families;
+DROP POLICY IF EXISTS "implant_product_families_select" ON public.implant_product_families;
 CREATE POLICY "implant_product_families_select" ON public.implant_product_families
     FOR SELECT TO authenticated, anon
     USING (
@@ -526,6 +535,7 @@ CREATE POLICY "implant_product_families_select" ON public.implant_product_famili
         auth.uid() IS NULL
     );
 
+DROP POLICY IF EXISTS "implant_product_families_modify" ON public.implant_product_families;
 DROP POLICY IF EXISTS "implant_product_families_modify" ON public.implant_product_families;
 CREATE POLICY "implant_product_families_modify" ON public.implant_product_families
     FOR ALL TO authenticated, anon
@@ -541,6 +551,7 @@ CREATE POLICY "implant_product_families_modify" ON public.implant_product_famili
 
 -- 7.2 implant_product_skus policies
 DROP POLICY IF EXISTS "implant_product_skus_select" ON public.implant_product_skus;
+DROP POLICY IF EXISTS "implant_product_skus_select" ON public.implant_product_skus;
 CREATE POLICY "implant_product_skus_select" ON public.implant_product_skus
     FOR SELECT TO authenticated, anon
     USING (
@@ -549,6 +560,7 @@ CREATE POLICY "implant_product_skus_select" ON public.implant_product_skus
         auth.uid() IS NULL
     );
 
+DROP POLICY IF EXISTS "implant_product_skus_modify" ON public.implant_product_skus;
 DROP POLICY IF EXISTS "implant_product_skus_modify" ON public.implant_product_skus;
 CREATE POLICY "implant_product_skus_modify" ON public.implant_product_skus
     FOR ALL TO authenticated, anon
@@ -564,6 +576,7 @@ CREATE POLICY "implant_product_skus_modify" ON public.implant_product_skus
 
 -- 7.3 implant_sku_distributor_mappings policies
 DROP POLICY IF EXISTS "implant_sku_distributor_mappings_select" ON public.implant_sku_distributor_mappings;
+DROP POLICY IF EXISTS "implant_sku_distributor_mappings_select" ON public.implant_sku_distributor_mappings;
 CREATE POLICY "implant_sku_distributor_mappings_select" ON public.implant_sku_distributor_mappings
     FOR SELECT TO authenticated, anon
     USING (
@@ -572,6 +585,7 @@ CREATE POLICY "implant_sku_distributor_mappings_select" ON public.implant_sku_di
         auth.uid() IS NULL
     );
 
+DROP POLICY IF EXISTS "implant_sku_distributor_mappings_modify" ON public.implant_sku_distributor_mappings;
 DROP POLICY IF EXISTS "implant_sku_distributor_mappings_modify" ON public.implant_sku_distributor_mappings;
 CREATE POLICY "implant_sku_distributor_mappings_modify" ON public.implant_sku_distributor_mappings
     FOR ALL TO authenticated, anon
@@ -1617,6 +1631,7 @@ ALTER TABLE public.facility_vendor_contract_documents ENABLE ROW LEVEL SECURITY;
 
 -- 8.1 facility_vendor_contracts Policies
 DROP POLICY IF EXISTS "fvc_select_tenant_members" ON public.facility_vendor_contracts;
+DROP POLICY IF EXISTS "fvc_select_tenant_members" ON public.facility_vendor_contracts;
 CREATE POLICY "fvc_select_tenant_members" ON public.facility_vendor_contracts
     FOR SELECT TO authenticated
     USING (
@@ -1624,6 +1639,7 @@ CREATE POLICY "fvc_select_tenant_members" ON public.facility_vendor_contracts
         public.user_has_facility_role(NULL, ARRAY['super_admin'])
     );
 
+DROP POLICY IF EXISTS "fvc_insert_procurement_roles" ON public.facility_vendor_contracts;
 DROP POLICY IF EXISTS "fvc_insert_procurement_roles" ON public.facility_vendor_contracts;
 CREATE POLICY "fvc_insert_procurement_roles" ON public.facility_vendor_contracts
     FOR INSERT TO authenticated
@@ -1633,6 +1649,7 @@ CREATE POLICY "fvc_insert_procurement_roles" ON public.facility_vendor_contracts
         public.user_has_facility_role(NULL, ARRAY['super_admin'])
     );
 
+DROP POLICY IF EXISTS "fvc_update_procurement_roles" ON public.facility_vendor_contracts;
 DROP POLICY IF EXISTS "fvc_update_procurement_roles" ON public.facility_vendor_contracts;
 CREATE POLICY "fvc_update_procurement_roles" ON public.facility_vendor_contracts
     FOR UPDATE TO authenticated
@@ -1648,6 +1665,7 @@ CREATE POLICY "fvc_update_procurement_roles" ON public.facility_vendor_contracts
     );
 
 DROP POLICY IF EXISTS "fvc_delete_admin_drafts_only" ON public.facility_vendor_contracts;
+DROP POLICY IF EXISTS "fvc_delete_admin_drafts_only" ON public.facility_vendor_contracts;
 CREATE POLICY "fvc_delete_admin_drafts_only" ON public.facility_vendor_contracts
     FOR DELETE TO authenticated
     USING (
@@ -1659,6 +1677,7 @@ CREATE POLICY "fvc_delete_admin_drafts_only" ON public.facility_vendor_contracts
 
 -- 8.2 facility_vendor_contract_scopes Policies
 DROP POLICY IF EXISTS "fvcs_select_tenant_members" ON public.facility_vendor_contract_scopes;
+DROP POLICY IF EXISTS "fvcs_select_tenant_members" ON public.facility_vendor_contract_scopes;
 CREATE POLICY "fvcs_select_tenant_members" ON public.facility_vendor_contract_scopes
     FOR SELECT TO authenticated
     USING (
@@ -1666,6 +1685,7 @@ CREATE POLICY "fvcs_select_tenant_members" ON public.facility_vendor_contract_sc
         public.user_has_facility_role(NULL, ARRAY['super_admin'])
     );
 
+DROP POLICY IF EXISTS "fvcs_insert_procurement_roles" ON public.facility_vendor_contract_scopes;
 DROP POLICY IF EXISTS "fvcs_insert_procurement_roles" ON public.facility_vendor_contract_scopes;
 CREATE POLICY "fvcs_insert_procurement_roles" ON public.facility_vendor_contract_scopes
     FOR INSERT TO authenticated
@@ -1675,6 +1695,7 @@ CREATE POLICY "fvcs_insert_procurement_roles" ON public.facility_vendor_contract
         public.user_has_facility_role(NULL, ARRAY['super_admin'])
     );
 
+DROP POLICY IF EXISTS "fvcs_update_procurement_roles" ON public.facility_vendor_contract_scopes;
 DROP POLICY IF EXISTS "fvcs_update_procurement_roles" ON public.facility_vendor_contract_scopes;
 CREATE POLICY "fvcs_update_procurement_roles" ON public.facility_vendor_contract_scopes
     FOR UPDATE TO authenticated
@@ -1690,6 +1711,7 @@ CREATE POLICY "fvcs_update_procurement_roles" ON public.facility_vendor_contract
     );
 
 DROP POLICY IF EXISTS "fvcs_delete_procurement_roles" ON public.facility_vendor_contract_scopes;
+DROP POLICY IF EXISTS "fvcs_delete_procurement_roles" ON public.facility_vendor_contract_scopes;
 CREATE POLICY "fvcs_delete_procurement_roles" ON public.facility_vendor_contract_scopes
     FOR DELETE TO authenticated
     USING (
@@ -1699,6 +1721,7 @@ CREATE POLICY "fvcs_delete_procurement_roles" ON public.facility_vendor_contract
     );
 
 -- 8.3 facility_vendor_contract_documents Policies
+DROP POLICY IF EXISTS "fvcd_select_document_security" ON public.facility_vendor_contract_documents;
 DROP POLICY IF EXISTS "fvcd_select_document_security" ON public.facility_vendor_contract_documents;
 CREATE POLICY "fvcd_select_document_security" ON public.facility_vendor_contract_documents
     FOR SELECT TO authenticated
@@ -1710,6 +1733,7 @@ CREATE POLICY "fvcd_select_document_security" ON public.facility_vendor_contract
     );
 
 DROP POLICY IF EXISTS "fvcd_insert_document_roles" ON public.facility_vendor_contract_documents;
+DROP POLICY IF EXISTS "fvcd_insert_document_roles" ON public.facility_vendor_contract_documents;
 CREATE POLICY "fvcd_insert_document_roles" ON public.facility_vendor_contract_documents
     FOR INSERT TO authenticated
     WITH CHECK (
@@ -1718,6 +1742,7 @@ CREATE POLICY "fvcd_insert_document_roles" ON public.facility_vendor_contract_do
         public.user_has_facility_role(NULL, ARRAY['super_admin'])
     );
 
+DROP POLICY IF EXISTS "fvcd_delete_admin_only" ON public.facility_vendor_contract_documents;
 DROP POLICY IF EXISTS "fvcd_delete_admin_only" ON public.facility_vendor_contract_documents;
 CREATE POLICY "fvcd_delete_admin_only" ON public.facility_vendor_contract_documents
     FOR DELETE TO authenticated
@@ -2372,12 +2397,14 @@ ALTER TABLE public.implant_benchmark_prices ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.facility_implant_price_audits ENABLE ROW LEVEL SECURITY;
 
 -- Price Schedules
+DROP POLICY IF EXISTS "facility_implant_price_schedules_select" ON public.facility_implant_price_schedules;
 CREATE POLICY "facility_implant_price_schedules_select" ON public.facility_implant_price_schedules
     FOR SELECT TO authenticated
     USING (
         facility_id IN (SELECT public.get_auth_user_facilities())
     );
 
+DROP POLICY IF EXISTS "facility_implant_price_schedules_modify" ON public.facility_implant_price_schedules;
 CREATE POLICY "facility_implant_price_schedules_modify" ON public.facility_implant_price_schedules
     FOR ALL TO authenticated
     USING (
@@ -2388,12 +2415,14 @@ CREATE POLICY "facility_implant_price_schedules_modify" ON public.facility_impla
     );
 
 -- SKU Prices
+DROP POLICY IF EXISTS "facility_implant_sku_prices_select" ON public.facility_implant_sku_prices;
 CREATE POLICY "facility_implant_sku_prices_select" ON public.facility_implant_sku_prices
     FOR SELECT TO authenticated
     USING (
         facility_id IN (SELECT public.get_auth_user_facilities())
     );
 
+DROP POLICY IF EXISTS "facility_implant_sku_prices_modify" ON public.facility_implant_sku_prices;
 CREATE POLICY "facility_implant_sku_prices_modify" ON public.facility_implant_sku_prices
     FOR ALL TO authenticated
     USING (
@@ -2404,12 +2433,14 @@ CREATE POLICY "facility_implant_sku_prices_modify" ON public.facility_implant_sk
     );
 
 -- Supplier Invoices
+DROP POLICY IF EXISTS "implant_supplier_invoices_select" ON public.implant_supplier_invoices;
 CREATE POLICY "implant_supplier_invoices_select" ON public.implant_supplier_invoices
     FOR SELECT TO authenticated
     USING (
         facility_id IN (SELECT public.get_auth_user_facilities())
     );
 
+DROP POLICY IF EXISTS "implant_supplier_invoices_modify" ON public.implant_supplier_invoices;
 CREATE POLICY "implant_supplier_invoices_modify" ON public.implant_supplier_invoices
     FOR ALL TO authenticated
     USING (
@@ -2420,12 +2451,14 @@ CREATE POLICY "implant_supplier_invoices_modify" ON public.implant_supplier_invo
     );
 
 -- Invoice Lines
+DROP POLICY IF EXISTS "implant_supplier_invoice_lines_select" ON public.implant_supplier_invoice_lines;
 CREATE POLICY "implant_supplier_invoice_lines_select" ON public.implant_supplier_invoice_lines
     FOR SELECT TO authenticated
     USING (
         facility_id IN (SELECT public.get_auth_user_facilities())
     );
 
+DROP POLICY IF EXISTS "implant_supplier_invoice_lines_modify" ON public.implant_supplier_invoice_lines;
 CREATE POLICY "implant_supplier_invoice_lines_modify" ON public.implant_supplier_invoice_lines
     FOR ALL TO authenticated
     USING (
@@ -2436,12 +2469,14 @@ CREATE POLICY "implant_supplier_invoice_lines_modify" ON public.implant_supplier
     );
 
 -- Cost Allocations
+DROP POLICY IF EXISTS "case_device_cost_allocations_select" ON public.case_device_cost_allocations;
 CREATE POLICY "case_device_cost_allocations_select" ON public.case_device_cost_allocations
     FOR SELECT TO authenticated
     USING (
         facility_id IN (SELECT public.get_auth_user_facilities())
     );
 
+DROP POLICY IF EXISTS "case_device_cost_allocations_modify" ON public.case_device_cost_allocations;
 CREATE POLICY "case_device_cost_allocations_modify" ON public.case_device_cost_allocations
     FOR ALL TO authenticated
     USING (
@@ -2452,6 +2487,7 @@ CREATE POLICY "case_device_cost_allocations_modify" ON public.case_device_cost_a
     );
 
 -- Benchmark Prices (Accessible globally or by facility)
+DROP POLICY IF EXISTS "implant_benchmark_prices_select" ON public.implant_benchmark_prices;
 CREATE POLICY "implant_benchmark_prices_select" ON public.implant_benchmark_prices
     FOR SELECT TO authenticated
     USING (
@@ -2459,6 +2495,7 @@ CREATE POLICY "implant_benchmark_prices_select" ON public.implant_benchmark_pric
     );
 
 -- Price Audits
+DROP POLICY IF EXISTS "facility_implant_price_audits_select" ON public.facility_implant_price_audits;
 CREATE POLICY "facility_implant_price_audits_select" ON public.facility_implant_price_audits
     FOR SELECT TO authenticated
     USING (

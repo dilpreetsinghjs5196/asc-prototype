@@ -4,11 +4,11 @@
    ============================================================================== */
 
 .staffing-view-container {
-  padding: 24px;
+  padding: 1.5rem;
   max-width: 1440px;
   margin: 0 auto;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  color: #0f172a;
+  font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif);
+  color: var(--text-primary);
 }
 
 /* 1. Header */
@@ -16,50 +16,50 @@
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  margin-bottom: 24px;
-  gap: 16px;
+  margin-bottom: 1.5rem;
+  gap: 1rem;
   flex-wrap: wrap;
 }
 
 .staffing-header-title {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 0.875rem;
 }
 
 .staffing-icon-box {
   width: 48px;
   height: 48px;
   border-radius: 10px;
-  background-color: #e0f2fe;
+  background-color: var(--status-info-bg, rgba(2, 132, 199, 0.12));
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid #bae6fd;
+  border: 1px solid var(--status-info-border, rgba(2, 132, 199, 0.28));
 }
 
 .staffing-icon-primary {
-  color: #0284c7;
+  color: var(--color-sky, #0284c7);
 }
 
 .staffing-header-title h1 {
-  font-size: 22px;
+  font-size: 1.375rem;
   font-weight: 700;
-  color: #0f172a;
-  margin: 0 0 4px 0;
+  color: var(--text-primary);
+  margin: 0 0 0.25rem 0;
   letter-spacing: -0.02em;
 }
 
 .staffing-header-title p {
-  font-size: 13px;
-  color: #64748b;
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
   margin: 0;
 }
 
 .staffing-header-actions {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 0.625rem;
   flex-wrap: wrap;
 }
 
@@ -68,20 +68,25 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  padding: 8px 16px;
-  font-size: 13px;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
+  font-size: 0.8125rem;
   font-weight: 600;
-  border-radius: 8px;
+  border-radius: var(--radius-control, 8px);
   cursor: pointer;
   transition: all 0.15s ease-in-out;
   border: 1px solid transparent;
 }
 
+.staffing-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
 .staffing-btn-primary {
-  background-color: #0284c7;
+  background-color: var(--color-sky, #0284c7);
   color: #ffffff;
-  border-color: #0284c7;
+  border-color: var(--color-sky, #0284c7);
 }
 
 .staffing-btn-primary:hover {
@@ -90,133 +95,138 @@
 }
 
 .staffing-btn-secondary {
-  background-color: #f1f5f9;
-  color: #1e293b;
-  border-color: #cbd5e1;
+  background-color: var(--bg-subtab);
+  color: var(--text-primary);
+  border-color: var(--border-color);
 }
 
 .staffing-btn-secondary:hover {
-  background-color: #e2e8f0;
-  color: #0f172a;
+  background-color: var(--bg-card-hover);
 }
 
 /* 2. Operational Ribbon (5 Cards) */
 .staffing-kpi-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 14px;
-  margin-bottom: 24px;
+  gap: 0.875rem;
+  margin-bottom: 1.5rem;
 }
 
 .staffing-kpi-card {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 10px;
-  padding: 16px;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+  background: var(--bg-card);
+  border: 1px solid var(--border-card, var(--border-color));
+  border-radius: var(--radius-card, 10px);
+  padding: 1rem;
+  box-shadow: var(--shadow-card);
 }
 
 .staffing-kpi-label {
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 700;
   text-transform: uppercase;
-  color: #64748b;
+  color: var(--text-muted);
   letter-spacing: 0.05em;
-  margin-bottom: 6px;
+  margin-bottom: 0.375rem;
 }
 
 .staffing-kpi-value {
-  font-size: 24px;
+  font-size: 1.5rem;
   font-weight: 700;
-  color: #0f172a;
+  color: var(--text-primary);
   line-height: 1.2;
+  font-variant-numeric: tabular-nums;
 }
 
 .staffing-kpi-unit {
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 500;
-  color: #64748b;
+  color: var(--text-muted);
 }
 
 .staffing-kpi-subtext {
-  font-size: 12px;
-  color: #64748b;
-  margin-top: 4px;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  margin-top: 0.25rem;
 }
 
 .staffing-text-emerald {
-  color: #059669 !important;
+  color: var(--color-green, #059669) !important;
 }
 
 .staffing-text-amber {
-  color: #d97706 !important;
+  color: var(--color-orange, #d97706) !important;
 }
 
 .staffing-text-sky {
-  color: #0284c7 !important;
+  color: var(--color-sky, #0284c7) !important;
 }
 
 /* 3. Sub-Tab Navigation */
 .staffing-nav-tabs {
   display: flex;
-  gap: 8px;
-  margin-bottom: 20px;
-  border-bottom: 1px solid #e2e8f0;
-  padding-bottom: 8px;
+  gap: 0.5rem;
+  margin-bottom: 1.25rem;
+  border-bottom: 1px solid var(--border-light);
+  padding-bottom: 0.5rem;
 }
 
 .staffing-tab-btn {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 16px;
-  font-size: 13px;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   border-radius: 6px;
   border: none;
   background: transparent;
-  color: #64748b;
+  color: var(--text-secondary);
   cursor: pointer;
   transition: all 0.15s;
 }
 
 .staffing-tab-btn:hover {
-  color: #0f172a;
-  background-color: #f1f5f9;
+  color: var(--text-primary);
+  background-color: var(--bg-hover);
+}
+
+.staffing-tab-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 .staffing-tab-btn.active {
-  background-color: #e0f2fe;
-  color: #0369a1;
+  background-color: var(--status-info-bg, rgba(2, 132, 199, 0.12));
+  color: var(--color-sky, #0284c7);
 }
 
 /* 4. Weekly Staffing Matrix Table */
 .staffing-matrix-card {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 12px;
-  padding: 20px;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
-  margin-bottom: 24px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-card, var(--border-color));
+  border-radius: var(--radius-card, 12px);
+  padding: 1.25rem;
+  box-shadow: var(--shadow-card);
+  margin-bottom: 1.5rem;
 }
 
 .staffing-matrix-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 16px;
+  margin-bottom: 1rem;
 }
 
 .staffing-matrix-header h3 {
-  font-size: 16px;
+  font-size: 1rem;
   font-weight: 700;
-  color: #0f172a;
-  margin: 0 0 4px 0;
+  color: var(--text-primary);
+  margin: 0 0 0.25rem 0;
 }
 
 .staffing-matrix-header p {
-  font-size: 13px;
-  color: #64748b;
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
   margin: 0;
 }
 
@@ -228,19 +238,23 @@
   width: 100%;
   border-collapse: separate;
   border-spacing: 0;
-  font-size: 13px;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .staffing-matrix-table th {
-  background-color: #f8fafc;
-  color: #475569;
+  background-color: var(--bg-table-head, var(--bg-subtab));
+  color: var(--text-secondary);
   font-weight: 700;
-  font-size: 11px;
+  font-size: 0.6875rem;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  padding: 12px 10px;
-  border-bottom: 2px solid #e2e8f0;
+  padding: 0.75rem 0.625rem;
+  border-bottom: 2px solid var(--border-color);
   text-align: center;
+  position: sticky;
+  top: 0;
+  z-index: 2;
 }
 
 .staffing-matrix-table th:first-child {
@@ -248,34 +262,36 @@
 }
 
 .staffing-matrix-table td {
-  padding: 10px 8px;
-  border-bottom: 1px solid #f1f5f9;
+  padding: 0.625rem 0.5rem;
+  border-bottom: 1px solid var(--border-light);
   vertical-align: top;
+  font-variant-numeric: tabular-nums;
 }
 
 .staffing-room-cell {
-  background-color: #ffffff;
-  border-right: 1px solid #e2e8f0;
+  background-color: var(--bg-card);
+  border-right: 1px solid var(--border-light);
   padding-right: 12px !important;
 }
 
 .staffing-room-num {
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: 800;
-  color: #0f172a;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
 }
 
 .staffing-room-name {
-  font-size: 12px;
-  color: #475569;
+  font-size: 0.75rem;
+  color: var(--text-secondary);
   margin: 2px 0 4px 0;
 }
 
 .staffing-suite-badge {
-  font-size: 10px;
+  font-size: 0.625rem;
   font-weight: 600;
-  background-color: #f1f5f9;
-  color: #64748b;
+  background-color: var(--bg-subtab);
+  color: var(--text-muted);
   padding: 2px 6px;
   border-radius: 4px;
   display: inline-block;
@@ -287,17 +303,17 @@
 }
 
 .staffing-shift-card {
-  background-color: #f0fdf4;
-  border: 1px solid #bbf7d0;
+  background-color: var(--status-success-bg, rgba(16, 185, 129, 0.1));
+  border: 1px solid var(--status-success-border, rgba(16, 185, 129, 0.3));
   border-radius: 8px;
-  padding: 8px 10px;
+  padding: 0.5rem 0.625rem;
   position: relative;
   transition: all 0.15s;
 }
 
 .staffing-shift-card:hover {
-  border-color: #86efac;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+  border-color: var(--color-green, #10b981);
+  box-shadow: var(--shadow-sm);
 }
 
 .staffing-shift-top {
@@ -308,24 +324,29 @@
 }
 
 .staffing-shift-hours {
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 700;
   color: #166534;
+  font-variant-numeric: tabular-nums;
 }
 
 .staffing-shift-duration {
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   color: #15803d;
-  background-color: #dcfce7;
+  background-color: rgba(16, 185, 129, 0.18);
   padding: 1px 5px;
   border-radius: 3px;
+  font-variant-numeric: tabular-nums;
 }
 
+[data-theme="dark"] .staffing-shift-hours { color: #6ee7b7; }
+[data-theme="dark"] .staffing-shift-duration { color: #34d399; }
+
 .staffing-shift-name {
-  font-size: 11px;
-  color: #374151;
-  margin-bottom: 6px;
+  font-size: 0.6875rem;
+  color: var(--text-secondary);
+  margin-bottom: 0.375rem;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -335,15 +356,15 @@
   display: flex;
   gap: 4px;
   flex-wrap: wrap;
-  margin-bottom: 6px;
+  margin-bottom: 0.375rem;
 }
 
 .staffing-crew-chip {
-  font-size: 10px;
+  font-size: 0.625rem;
   font-weight: 600;
-  background-color: #ffffff;
-  color: #1e293b;
-  border: 1px solid #cbd5e1;
+  background-color: var(--bg-card);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
   padding: 1px 4px;
   border-radius: 3px;
 }
@@ -352,7 +373,7 @@
   display: flex;
   justify-content: flex-end;
   gap: 4px;
-  opacity: 0.6;
+  opacity: 0.65;
 }
 
 .staffing-shift-card:hover .staffing-shift-actions {
@@ -363,28 +384,33 @@
   background: none;
   border: none;
   cursor: pointer;
-  color: #64748b;
+  color: var(--text-muted);
   padding: 2px;
   border-radius: 3px;
 }
 
 .staffing-icon-btn:hover {
-  color: #0f172a;
+  color: var(--text-primary);
+}
+
+.staffing-icon-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 .staffing-icon-btn.delete:hover {
-  color: #dc2626;
+  color: var(--color-red, #dc2626);
 }
 
 /* Unstaffed Empty State */
 .staffing-unstaffed-btn {
   width: 100%;
   height: 60px;
-  background: #f8fafc;
-  border: 1px dashed #cbd5e1;
+  background: var(--bg-card-subtle, var(--bg-subtab));
+  border: 1px dashed var(--border-color);
   border-radius: 8px;
-  color: #94a3b8;
-  font-size: 11px;
+  color: var(--text-muted);
+  font-size: 0.6875rem;
   font-weight: 500;
   display: flex;
   align-items: center;
@@ -395,220 +421,248 @@
 }
 
 .staffing-unstaffed-btn:hover {
-  background: #f1f5f9;
-  border-color: #94a3b8;
-  color: #475569;
+  background: var(--bg-hover);
+  border-color: var(--text-muted);
+  color: var(--text-primary);
+}
+
+.staffing-unstaffed-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 /* 5. Data Tables (Closures & Exceptions) */
 .staffing-data-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: 0.8125rem;
   text-align: left;
+  font-variant-numeric: tabular-nums;
 }
 
 .staffing-data-table th {
-  background-color: #f8fafc;
-  color: #475569;
+  background-color: var(--bg-table-head, var(--bg-subtab));
+  color: var(--text-secondary);
   font-weight: 700;
-  font-size: 11px;
+  font-size: 0.6875rem;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  padding: 12px 14px;
-  border-bottom: 1px solid #e2e8f0;
+  padding: 0.75rem 0.875rem;
+  border-bottom: 1px solid var(--border-color);
+  position: sticky;
+  top: 0;
+  z-index: 2;
 }
 
 .staffing-data-table td {
-  padding: 12px 14px;
-  border-bottom: 1px solid #f1f5f9;
-  color: #1e293b;
+  padding: 0.75rem 0.875rem;
+  border-bottom: 1px solid var(--border-light);
+  color: var(--text-primary);
   vertical-align: middle;
+  font-variant-numeric: tabular-nums;
 }
 
 .staffing-data-table tr:hover td {
-  background-color: #f8fafc;
+  background-color: var(--bg-hover);
 }
 
 .staffing-date-pill {
-  font-family: monospace;
+  font-family: ui-monospace, SFMono-Regular, monospace;
   font-weight: 700;
-  color: #0f172a;
-  background: #f1f5f9;
+  color: var(--text-primary);
+  background: var(--bg-subtab);
   padding: 2px 6px;
   border-radius: 4px;
+  font-variant-numeric: tabular-nums;
 }
 
 .staffing-closure-type-badge {
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
-  background-color: #fffbeb;
+  background-color: var(--status-warning-bg, rgba(245, 158, 11, 0.12));
   color: #b45309;
-  border: 1px solid #fde68a;
+  border: 1px solid var(--status-warning-border, rgba(245, 158, 11, 0.3));
   padding: 2px 6px;
   border-radius: 4px;
 }
 
 .staffing-badge-all {
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
-  background-color: #e0f2fe;
+  background-color: var(--status-info-bg, rgba(2, 132, 199, 0.12));
   color: #0369a1;
   padding: 2px 6px;
   border-radius: 4px;
 }
 
 .staffing-badge-warning {
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
-  background-color: #fef2f2;
+  background-color: var(--status-danger-bg, rgba(239, 68, 68, 0.12));
   color: #dc2626;
   padding: 2px 6px;
   border-radius: 4px;
 }
 
+[data-theme="dark"] .staffing-closure-type-badge { color: #fbbf24; }
+[data-theme="dark"] .staffing-badge-all { color: #38bdf8; }
+[data-theme="dark"] .staffing-badge-warning { color: #f87171; }
+
 /* 6. MODALS (NAMESPACED & ZERO CSS BLEED) */
 .or-staffing-modal-overlay {
   position: fixed;
   inset: 0;
-  background-color: rgba(15, 23, 42, 0.6);
+  background-color: rgba(15, 23, 42, 0.65);
   backdrop-filter: blur(2px);
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 9999;
-  padding: 16px;
+  padding: 1rem;
 }
 
 .or-staffing-modal-content {
-  background-color: #ffffff !important;
-  color: #0f172a !important;
-  border-radius: 12px;
-  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+  background-color: var(--bg-card);
+  color: var(--text-primary);
+  border-radius: var(--radius-card, 12px);
+  box-shadow: var(--shadow-modal);
   width: 100%;
   max-width: 620px;
   max-height: 90vh;
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
 }
 
 .or-staffing-modal-content.staffing-modal-lg {
   max-width: 860px;
 }
 
-/* Modal Header: Strictly Isolated White Background */
+/* Modal Header: Light-mode isolated header with [data-theme="dark"] override */
 .or-staffing-modal-header {
   background-color: #ffffff !important;
   color: #0f172a !important;
-  padding: 18px 24px;
-  border-bottom: 1px solid #e2e8f0;
+  padding: 1.125rem 1.5rem;
+  border-bottom: 1px solid var(--border-light);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 0.75rem;
+}
+
+[data-theme="dark"] .or-staffing-modal-header {
+  background-color: var(--bg-card) !important;
+  color: var(--text-primary) !important;
+  border-bottom-color: var(--border-color);
 }
 
 .or-staffing-modal-title {
   display: flex;
   align-items: center;
-  gap: 10px;
-  font-size: 17px;
+  gap: 0.625rem;
+  font-size: 1.0625rem;
   font-weight: 700;
-  color: #0f172a !important;
+  color: inherit;
 }
 
 .staffing-modal-icon {
-  color: #0284c7;
+  color: var(--color-sky, #0284c7);
 }
 
 .staffing-modal-icon-amber {
-  color: #f59e0b;
+  color: var(--color-orange, #f59e0b);
 }
 
 .staffing-modal-icon-sky {
-  color: #0284c7;
+  color: var(--color-sky, #0284c7);
 }
 
 .staffing-modal-close {
   background: none;
   border: none;
-  color: #64748b;
+  color: var(--text-muted);
   cursor: pointer;
   padding: 4px;
   border-radius: 4px;
 }
 
 .staffing-modal-close:hover {
-  background-color: #f1f5f9;
-  color: #0f172a;
+  background-color: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.staffing-modal-close:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 .or-staffing-modal-body {
-  padding: 24px;
+  padding: 1.5rem;
   overflow-y: auto;
   flex: 1;
-  background-color: #ffffff;
+  background-color: var(--bg-card);
+  color: var(--text-primary);
 }
 
 .staffing-modal-desc {
-  font-size: 13px;
-  color: #475569;
-  margin: 0 0 18px 0;
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+  margin: 0 0 1.125rem 0;
   line-height: 1.5;
 }
 
 .or-staffing-modal-footer {
-  padding: 16px 24px;
-  background-color: #f8fafc;
-  border-top: 1px solid #e2e8f0;
+  padding: 1rem 1.5rem;
+  background-color: var(--bg-card-subtle, var(--bg-subtab));
+  border-top: 1px solid var(--border-light);
   display: flex;
   justify-content: flex-end;
-  gap: 10px;
+  gap: 0.625rem;
 }
 
 /* Modal Form Controls */
 .staffing-form-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 14px;
-  margin-bottom: 14px;
+  gap: 0.875rem;
+  margin-bottom: 0.875rem;
 }
 
 .staffing-form-grid-3 {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 14px;
-  margin-bottom: 14px;
+  gap: 0.875rem;
+  margin-bottom: 0.875rem;
 }
 
 .staffing-form-group {
-  margin-bottom: 14px;
+  margin-bottom: 0.875rem;
 }
 
 .staffing-form-label {
   display: block;
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
-  color: #334155;
-  margin-bottom: 6px;
+  color: var(--text-secondary);
+  margin-bottom: 0.375rem;
 }
 
 .staffing-form-control {
-  font-size: 13px;
-  color: #0f172a;
-  background-color: #ffffff;
-  border: 1px solid #cbd5e1;
+  font-size: 0.8125rem;
+  color: var(--text-primary);
+  background-color: var(--bg-main);
+  border: 1px solid var(--border-color);
   border-radius: 6px;
-  padding: 8px 12px;
-  transition: border-color 0.15s ease-in-out;
+  padding: 0.5rem 0.75rem;
+  transition: border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
 }
 
-.staffing-form-control:focus {
+.staffing-form-control:focus,
+.staffing-form-control:focus-visible {
   outline: none;
-  border-color: #0284c7;
-  box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.15);
+  border-color: var(--color-sky, #0284c7);
+  box-shadow: var(--focus-ring);
 }
 
 .staffing-input {
@@ -627,27 +681,27 @@
 
 /* 7. Denominator Simulator Elements */
 .staffing-sim-controls {
-  background-color: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background-color: var(--bg-card-subtle, var(--bg-subtab));
+  border: 1px solid var(--border-light);
   border-radius: 10px;
-  padding: 16px;
-  margin-bottom: 20px;
+  padding: 1rem;
+  margin-bottom: 1.25rem;
 }
 
 .staffing-sim-summary-box {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-  gap: 10px;
-  background-color: #f8fafc;
-  border: 1px solid #e2e8f0;
+  gap: 0.625rem;
+  background-color: var(--bg-card-subtle, var(--bg-subtab));
+  border: 1px solid var(--border-light);
   border-radius: 10px;
-  padding: 14px;
-  margin-bottom: 20px;
+  padding: 0.875rem;
+  margin-bottom: 1.25rem;
 }
 
 .staffing-sim-sum-item {
-  border-right: 1px solid #e2e8f0;
-  padding-right: 8px;
+  border-right: 1px solid var(--border-light);
+  padding-right: 0.5rem;
 }
 
 .staffing-sim-sum-item:last-child {
@@ -655,34 +709,34 @@
 }
 
 .staffing-sim-sum-item.primary {
-  background-color: #f0fdf4;
-  border: 1px solid #bbf7d0;
+  background-color: var(--status-success-bg, rgba(16, 185, 129, 0.12));
+  border: 1px solid var(--status-success-border, rgba(16, 185, 129, 0.3));
   border-radius: 8px;
-  padding: 8px 12px;
+  padding: 0.5rem 0.75rem;
 }
 
 .staffing-sum-label {
-  font-size: 10px;
+  font-size: 0.625rem;
   font-weight: 700;
   text-transform: uppercase;
-  color: #64748b;
+  color: var(--text-muted);
   letter-spacing: 0.05em;
   margin-bottom: 4px;
 }
 
 .staffing-sum-val {
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: 800;
-  color: #0f172a;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
 }
 
 .staffing-text-primary {
-  color: #15803d !important;
+  color: var(--color-green, #15803d) !important;
 }
 
 .staffing-sum-sub {
-  font-size: 11px;
-  color: #64748b;
+  font-size: 0.6875rem;
+  color: var(--text-muted);
   margin-top: 2px;
 }
-

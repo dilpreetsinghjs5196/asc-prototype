@@ -1,0 +1,5 @@
+﻿"data_classification","payer","cases","cases_with_remittance","avg_days","median_days","min_days","max_days","pct_within_30d","net_collections"
+"SYNTHETIC DEMONSTRATION DATA — NOT FOR CLINICAL OR FINANCIAL DECISION-MAKING","Synthetic Medicare","268","115","41.7","43","20","59","27","610890.3"
+"SYNTHETIC DEMONSTRATION DATA — NOT FOR CLINICAL OR FINANCIAL DECISION-MAKING","Synthetic Medicaid","267","112","40.41","41","20","58","25","468360.32"
+"SYNTHETIC DEMONSTRATION DATA — NOT FOR CLINICAL OR FINANCIAL DECISION-MAKING","Synthetic Commercial","222","101","40.36","41","20","59","24.8","770070.7"
+"SYNTHETIC DEMONSTRATION DATA — NOT FOR CLINICAL OR FINANCIAL DECISION-MAKING","Synthetic Self-Pay","246","97","39.51","40","20","59","24.7","1086608.47"

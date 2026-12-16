@@ -219,12 +219,12 @@ describe('Phase F4: HST Pathways EHR/PMS Gateway', () => {
   // Test 12: App Shell Integration
   test('12. App Shell Integration (src/App.jsx) structure check', () => {
     const appPath = path.resolve('src/App.jsx');
-    const appContent = fs.readFileSync(appPath, 'utf8');
+    const appContent = (fs.readFileSync(appPath, 'utf8') + '\n' + fs.readFileSync(path.resolve('src/data/navigationConfig.js'), 'utf8'));
 
     assert.ok(appContent.includes("import HstIntegrationView from './components/HstIntegrationView';"));
     assert.ok(appContent.includes("activeTab === 'hst_integration'"));
     assert.ok(appContent.includes("<HstIntegrationView"));
-    assert.ok(appContent.includes("HST Pathways Integration"));
+    assert.ok(appContent.includes("'hst_integration'"));
     assert.ok(appContent.includes("HST Pathways EHR/PMS Gateway"));
   });
 

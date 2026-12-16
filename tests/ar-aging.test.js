@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { resolveSpecPath } from './helpers/specPaths.js';
 import arAgingService, {
   AGING_BUCKETS,
   FINANCIAL_CLASSES,
@@ -236,7 +237,7 @@ describe('Phase 88 — AR Aging, Definitions, Calculations & Work Queues Suite',
     });
 
     test('should verify 88_AR_AGING.md specification exists and has all required sections', () => {
-      const specPath = path.join(rootDir, '..', 'ASCANALYST_All_Modules', 'ASCANALYST_MD_SPECS', 'Phase_08_RCM', '88_AR_AGING.md');
+      const specPath = resolveSpecPath('Phase_08_RCM', '88_AR_AGING.md');
       assert.ok(fs.existsSync(specPath), '88_AR_AGING.md must exist in ASCANALYST_MD_SPECS');
       const spec = fs.readFileSync(specPath, 'utf8');
 

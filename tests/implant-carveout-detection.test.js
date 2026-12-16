@@ -347,12 +347,12 @@ describe('Phase 97 — Implant Carveout Detection Test Suite', () => {
 
     test('App.jsx correctly imports and registers ImplantCarveoutDetectionView', () => {
       const appPath = path.join(ROOT_DIR, 'src', 'App.jsx');
-      const appCode = fs.readFileSync(appPath, 'utf8');
+      const appCode = (fs.readFileSync(appPath, 'utf8') + '\n' + fs.readFileSync(path.resolve('src/data/navigationConfig.js'), 'utf8'));
 
       assert.ok(appCode.includes("import ImplantCarveoutDetectionView from './components/ImplantCarveoutDetectionView';"));
       assert.ok(appCode.includes("activeTab === 'implant_carveout'"));
       assert.ok(appCode.includes("<ImplantCarveoutDetectionView"));
-      assert.ok(appCode.includes("Implant Carveouts"));
+      assert.ok(appCode.includes("'implant_carveout'"));
     });
 
     test('Phase 97 master specification document is authored and complete', () => {

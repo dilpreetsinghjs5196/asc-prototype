@@ -30,6 +30,7 @@ import {
 } from '../lib/patientArRecoveryService';
 import { buildLiveRcmViewPayloads } from '../services/liveCaseLogAnalyticsService';
 import './PatientArRecoveryView.css';
+import { secureLegacyCsvExport } from '../utils/secureExport';
 
 export default function PatientArRecoveryView({
   surgeries = null,
@@ -202,14 +203,8 @@ export default function PatientArRecoveryView({
       c.recovery_action_tier,
       c.case_status
     ]);
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `patient_ar_recovery_${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    // Server-authorized, audited, PHI-minimised export (src/utils/secureExport.js).
+    secureLegacyCsvExport({ fileName: `patient_ar_recovery_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows, tableName: 'PatientArRecoveryView' });
   };
 
   return (

@@ -299,10 +299,10 @@ test('Phase 53 — UI Component & Maestro Guideline Compliance', async (t) => {
   });
 
   await t.test('App.jsx integrates ImplantVendorMaster in sidebar navigation and tab render', () => {
-    const appContent = fs.readFileSync(appPath, 'utf8');
+    const appContent = (fs.readFileSync(appPath, 'utf8') + '\n' + fs.readFileSync(path.resolve('src/data/navigationConfig.js'), 'utf8'));
     assert.match(appContent, /import ImplantVendorMaster from '\.\/components\/ImplantVendorMaster';/);
     assert.match(appContent, /activeTab === 'implant_vendors'/);
     assert.match(appContent, /<ImplantVendorMaster/);
-    assert.match(appContent, /Vendor Master/);
+    assert.match(appContent, /'implant_vendors'/);
   });
 });

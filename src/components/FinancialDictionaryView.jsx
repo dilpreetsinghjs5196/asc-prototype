@@ -177,7 +177,11 @@ export default function FinancialDictionaryView() {
                       <div className="definition-text">{metric.businessDefinition}</div>
                     </td>
                     <td className="action-cell">
-                      <button className="inspect-btn">
+                      <button
+                        type="button"
+                        className="inspect-btn"
+                        onClick={() => setActiveMetric(metric)}
+                      >
                         Inspect <ChevronRight size={14} />
                       </button>
                     </td>

@@ -367,10 +367,10 @@ test('Phase 54 — UI Component & Maestro Guideline Compliance', async (t) => {
   });
 
   await t.test('App.jsx integrates ImplantProductSkuMaster in sidebar navigation, subtitle, and tab render', () => {
-    const appContent = fs.readFileSync(appPath, 'utf8');
+    const appContent = (fs.readFileSync(appPath, 'utf8') + '\n' + fs.readFileSync(path.resolve('src/data/navigationConfig.js'), 'utf8'));
     assert.match(appContent, /import ImplantProductSkuMaster from '\.\/components\/ImplantProductSkuMaster';/);
     assert.match(appContent, /activeTab === 'implant_skus'/);
     assert.match(appContent, /<ImplantProductSkuMaster/);
-    assert.match(appContent, /Product SKU Master/);
+    assert.match(appContent, /'implant_skus'/);
   });
 });

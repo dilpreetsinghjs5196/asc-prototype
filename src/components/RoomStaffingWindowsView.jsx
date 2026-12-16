@@ -1,3 +1,4 @@
+import { describeDataError } from '../utils/describeDataError';
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   Clock,
@@ -96,7 +97,7 @@ export default function RoomStaffingWindowsView({ activeFacility }) {
       setExceptions(exceptionsRes || []);
       setStaffList((staffRes || []).filter(s => !s.status || String(s.status).toLowerCase() === 'active'));
     } catch (err) {
-      console.error('Failed to load Room Staffing Windows data:', err);
+      console.error('Failed to load Room Staffing Windows data:', describeDataError(err));
     } finally {
       setIsLoading(false);
     }
@@ -349,14 +350,6 @@ export default function RoomStaffingWindowsView({ activeFacility }) {
           <button
             type="button"
             className="staffing-btn staffing-btn-secondary"
-            onClick={() => setShowOverview(true)}
-          >
-            <Sparkles size={16} />
-            <span>Overview & AI Analysis</span>
-          </button>
-          <button
-            type="button"
-            className="staffing-btn staffing-btn-secondary"
             onClick={() => setIsSimModalOpen(true)}
           >
             <Sparkles size={16} />
@@ -422,7 +415,7 @@ export default function RoomStaffingWindowsView({ activeFacility }) {
         <div className="staffing-kpi-card" style={{ cursor: 'help' }} title="Peak Operating Day: Weekday with the highest total staffed operating room hours.">
           <div className="staffing-kpi-label">PEAK OPERATING DAY</div>
           <div className="staffing-kpi-value staffing-text-sky">{kpis.peak_day_name}</div>
-          <div className="staffing-kpi-subtext">{kpis.peak_day_hours} Total Staffed Operating Hours</div>
+          <div className="staffing-kpi-subtext">{kpis.peak_day_hours} hrs — Total Staffed Operating Hours</div>
         </div>
       </div>
 
@@ -1053,7 +1046,7 @@ export default function RoomStaffingWindowsView({ activeFacility }) {
               </div>
 
               {/* Room Breakdown Table */}
-              <h4 style={{ fontSize: '13px', fontWeight: '700', margin: '16px 0 8px 0', color: '#0f172a' }}>
+              <h4 style={{ fontSize: '0.8125rem', fontWeight: '700', margin: '16px 0 8px 0', color: '#0f172a' }}>
                 ROOM-BY-ROOM DENOMINATOR BREAKDOWN
               </h4>
 

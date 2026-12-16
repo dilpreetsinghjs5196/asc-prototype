@@ -27,6 +27,7 @@ import unbilledCaseService, {
 } from '../lib/unbilledCaseService';
 import './UnbilledCaseDetectionView.css';
 import { buildLiveRcmViewPayloads } from '../services/liveCaseLogAnalyticsService';
+import { secureLegacyCsvExport } from '../utils/secureExport';
 
 export default function UnbilledCaseDetectionView({
   surgeries = null,
@@ -188,14 +189,8 @@ export default function UnbilledCaseDetectionView({
       c.priority_score
     ]);
 
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `unbilled_cases_audit_${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    // Server-authorized, audited, PHI-minimised export (src/utils/secureExport.js).
+    secureLegacyCsvExport({ fileName: `unbilled_cases_audit_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows, tableName: 'UnbilledCaseDetectionView' });
   };
 
   return (

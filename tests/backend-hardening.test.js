@@ -53,7 +53,9 @@ describe('Non-Destructive Backend Hardening & Data Truth Fixes', () => {
 
   it('supabase.js gates ensureAuthSession, strips gemini_api_key on insert, and sanitizes .or() searches', () => {
     const supaSrc = fs.readFileSync(path.join(ROOT, 'src', 'lib', 'supabase.js'), 'utf8');
-    assert.match(supaSrc, /async ensureAuthSession\(\)\s*\{\s*if \(!ENV\.enableDemoAuth\) return;/);
+    // Without demo auth the function must return before it can reach the demo sign-in.
+    const authFn = supaSrc.slice(supaSrc.indexOf('async ensureAuthSession()'), supaSrc.indexOf("console.warn('ensureAuthSession fallback:'"));
+    assert.match(authFn, /if \(!ENV\.enableDemoAuth\) \{(?:(?!signInWithPassword)[\s\S])*?\n {8}return;\s*\}[\s\S]*signInWithPassword/);
     assert.match(supaSrc, /function sanitizePostgrestSearch\(value\)/);
     assert.equal(supaSrc.includes('.insert([updates])'), false, 'updateSettings must not insert uncleaned updates');
     assert.match(supaSrc, /const deidentifiedDoc = deidentifyTextForAI\(docText\)/);

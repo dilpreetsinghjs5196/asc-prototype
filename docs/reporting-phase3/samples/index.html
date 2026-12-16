@@ -1,0 +1,108 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>ASCANALYST priority report samples</title>
+<style>body{font:14px system-ui,sans-serif;margin:24px;color:#1b2430}h1{font-size:20px}.b{background:#fff4d6;border:1px solid #e0b84a;padding:8px 12px;margin:12px 0}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #d5dbe3;padding:6px 8px;vertical-align:top;text-align:left}th{background:#eef2f7}tr:nth-child(even){background:#fafbfd}</style></head><body>
+<h1>ASCANALYST priority reports: sample files</h1>
+<div class="b"><b>SYNTHETIC DATA.</b> SYNTHETIC DEMONSTRATION DATA — NOT FOR CLINICAL OR FINANCIAL DECISION-MAKING Facility: Synthetic ASC North · as of 2026-12-12 · generated 2026-12-14T12:00:00.000Z.
+These files were produced by the same code the Report Center uses, but outside a browser. No screen screenshots exist yet: the application has not been run against a database in this environment.</div>
+<table><thead><tr><th>ID</th><th>Report</th><th>Navigation path</th><th>Filters</th><th>Samples</th><th>Calculation check</th><th>Required inputs</th><th>Limitations</th></tr></thead><tbody>
+<tr><td><b>PR-01</b></td><td>Daily Administrator Brief</td><td>Sidebar &rsaquo; Report Center &rsaquo; executive_board &rsaquo; Daily Administrator Brief</td>
+<td>facility, operatingRoom, surgeon</td><td><a href="PR-01_Daily_Administrator_Brief.pdf">PDF</a> <a href="PR-01_Daily_Administrator_Brief.xlsx">XLSX</a> <a href="PR-01_Daily_Administrator_Brief.csv">CSV</a></td>
+<td>6/6 columns, 0 fail</td>
+<td>none (case data only)</td><td> Not browser- or staging-verified.</td></tr>
+<tr><td><b>PR-02</b></td><td>Monthly CFO Report</td><td>Sidebar &rsaquo; Report Center &rsaquo; financial_performance &rsaquo; Monthly CFO Report</td>
+<td>facility, comparisonPeriod</td><td><a href="PR-02_Monthly_CFO_Report.pdf">PDF</a> <a href="PR-02_Monthly_CFO_Report.xlsx">XLSX</a> <a href="PR-02_Monthly_CFO_Report.csv">CSV</a></td>
+<td>6/6 columns, 0 fail</td>
+<td>opex (approved)</td><td>actual allowed not captured Not browser- or staging-verified.</td></tr>
+<tr><td><b>PR-03</b></td><td>Detailed Monthly Surgical Case Log</td><td>Sidebar &rsaquo; Report Center &rsaquo; surgical_cases &rsaquo; Detailed Monthly Surgical Case Log</td>
+<td>facility, surgeon, specialty, payer, cptCode, operatingRoom, caseStatus, claimStatus, paymentStatus</td><td><a href="PR-03_Detailed_Monthly_Surgical_Case_Log.pdf">PDF</a> <a href="PR-03_Detailed_Monthly_Surgical_Case_Log.xlsx">XLSX</a> <a href="PR-03_Detailed_Monthly_Surgical_Case_Log.csv">CSV</a></td>
+<td>12/12 columns, 0 fail</td>
+<td>none (case data only)</td><td> Not browser- or staging-verified.</td></tr>
+<tr><td><b>PR-04</b></td><td>Paid vs. Unpaid Cases</td><td>Sidebar &rsaquo; Report Center &rsaquo; revenue_cycle &rsaquo; Paid vs. Unpaid Cases</td>
+<td>facility, payer, surgeon, paymentStatus</td><td><a href="PR-04_Paid_vs_Unpaid_Cases.pdf">PDF</a> <a href="PR-04_Paid_vs_Unpaid_Cases.xlsx">XLSX</a> <a href="PR-04_Paid_vs_Unpaid_Cases.csv">CSV</a></td>
+<td>11/11 columns, 0 fail</td>
+<td>none (case data only)</td><td> Not browser- or staging-verified.</td></tr>
+<tr><td><b>PR-05</b></td><td>Expected vs. Actual Reimbursement</td><td>Sidebar &rsaquo; Report Center &rsaquo; financial_performance &rsaquo; Expected vs. Actual Reimbursement</td>
+<td>facility, payer, surgeon</td><td><a href="PR-05_Expected_vs_Actual_Reimbursement.pdf">PDF</a> <a href="PR-05_Expected_vs_Actual_Reimbursement.xlsx">XLSX</a> <a href="PR-05_Expected_vs_Actual_Reimbursement.csv">CSV</a></td>
+<td>8/8 columns, 0 fail</td>
+<td>none (case data only)</td><td>actual allowed (835) not captured Not browser- or staging-verified.</td></tr>
+<tr><td><b>PR-06</b></td><td>Outstanding Insurance Payments</td><td>Sidebar &rsaquo; Report Center &rsaquo; revenue_cycle &rsaquo; Outstanding Insurance Payments</td>
+<td>facility, payer, claimStatus</td><td><a href="PR-06_Outstanding_Insurance_Payments.pdf">PDF</a> <a href="PR-06_Outstanding_Insurance_Payments.xlsx">XLSX</a> <a href="PR-06_Outstanding_Insurance_Payments.csv">CSV</a></td>
+<td>9/9 columns, 0 fail</td>
+<td>none (case data only)</td><td> Not browser- or staging-verified.</td></tr>
+<tr><td><b>PR-07</b></td><td>Outstanding Patient Balances</td><td>Sidebar &rsaquo; Report Center &rsaquo; revenue_cycle &rsaquo; Outstanding Patient Balances</td>
+<td>facility, payer</td><td><a href="PR-07_Outstanding_Patient_Balances.pdf">PDF</a> <a href="PR-07_Outstanding_Patient_Balances.xlsx">XLSX</a> <a href="PR-07_Outstanding_Patient_Balances.csv">CSV</a></td>
+<td>9/9 columns, 0 fail</td>
+<td>none (case data only)</td><td> Not browser- or staging-verified.</td></tr>
+<tr><td><b>PR-08</b></td><td>Accounts Receivable Aging</td><td>Sidebar &rsaquo; Report Center &rsaquo; revenue_cycle &rsaquo; Accounts Receivable Aging</td>
+<td>facility, payer, agingBuckets</td><td><a href="PR-08_Accounts_Receivable_Aging.pdf">PDF</a> <a href="PR-08_Accounts_Receivable_Aging.xlsx">XLSX</a> <a href="PR-08_Accounts_Receivable_Aging.csv">CSV</a></td>
+<td>8/8 columns, 0 fail</td>
+<td>none (case data only)</td><td> Not browser- or staging-verified.</td></tr>
+<tr><td><b>PR-09</b></td><td>Denied and Rejected Claims</td><td>Sidebar &rsaquo; Report Center &rsaquo; revenue_cycle &rsaquo; Denied and Rejected Claims</td>
+<td>facility, payer, surgeon, claimStatus</td><td><a href="PR-09_Denied_and_Rejected_Claims.pdf">PDF</a> <a href="PR-09_Denied_and_Rejected_Claims.xlsx">XLSX</a> <a href="PR-09_Denied_and_Rejected_Claims.csv">CSV</a></td>
+<td>5/5 columns, 0 fail</td>
+<td>none (case data only)</td><td> Not browser- or staging-verified.</td></tr>
+<tr><td><b>PR-10</b></td><td>Revenue Leakage</td><td>Sidebar &rsaquo; Report Center &rsaquo; revenue_cycle &rsaquo; Revenue Leakage</td>
+<td>facility, surgeon, payer</td><td><a href="PR-10_Revenue_Leakage.pdf">PDF</a> <a href="PR-10_Revenue_Leakage.xlsx">XLSX</a> <a href="PR-10_Revenue_Leakage.csv">CSV</a></td>
+<td>2/2 columns, 0 fail</td>
+<td>none (case data only)</td><td> Not browser- or staging-verified.</td></tr>
+<tr><td><b>PR-11</b></td><td>Insurance Underpayments</td><td>Sidebar &rsaquo; Report Center &rsaquo; insurance_payers &rsaquo; Insurance Underpayments</td>
+<td>facility, payer</td><td><a href="PR-11_Insurance_Underpayments.pdf">PDF</a> <a href="PR-11_Insurance_Underpayments.xlsx">XLSX</a> <a href="PR-11_Insurance_Underpayments.csv">CSV</a></td>
+<td>0/0 columns, 0 fail</td>
+<td>none (case data only)</td><td> Not browser- or staging-verified.</td></tr>
+<tr><td><b>PR-12</b></td><td>Surgeon Productivity</td><td>Sidebar &rsaquo; Report Center &rsaquo; surgeon_performance &rsaquo; Surgeon Productivity</td>
+<td>facility, surgeon, specialty</td><td><a href="PR-12_Surgeon_Productivity.pdf">PDF</a> <a href="PR-12_Surgeon_Productivity.xlsx">XLSX</a> <a href="PR-12_Surgeon_Productivity.csv">CSV</a></td>
+<td>4/4 columns, 0 fail</td>
+<td>none (case data only)</td><td> Not browser- or staging-verified.</td></tr>
+<tr><td><b>PR-13</b></td><td>Surgeon Financial Scorecard</td><td>Sidebar &rsaquo; Report Center &rsaquo; surgeon_performance &rsaquo; Surgeon Financial Scorecard</td>
+<td>facility, surgeon, specialty, payer</td><td><a href="PR-13_Surgeon_Financial_Scorecard.pdf">PDF</a> <a href="PR-13_Surgeon_Financial_Scorecard.xlsx">XLSX</a> <a href="PR-13_Surgeon_Financial_Scorecard.csv">CSV</a></td>
+<td>4/4 columns, 0 fail</td>
+<td>none (case data only)</td><td> Not browser- or staging-verified.</td></tr>
+<tr><td><b>PR-14</b></td><td>Payer Performance Scorecard</td><td>Sidebar &rsaquo; Report Center &rsaquo; insurance_payers &rsaquo; Payer Performance Scorecard</td>
+<td>facility, payer</td><td><a href="PR-14_Payer_Performance_Scorecard.pdf">PDF</a> <a href="PR-14_Payer_Performance_Scorecard.xlsx">XLSX</a> <a href="PR-14_Payer_Performance_Scorecard.csv">CSV</a></td>
+<td>4/4 columns, 0 fail</td>
+<td>none (case data only)</td><td> Not browser- or staging-verified.</td></tr>
+<tr><td><b>PR-15</b></td><td>CPT Economics and Profitability</td><td>Sidebar &rsaquo; Report Center &rsaquo; cpt_economics &rsaquo; CPT Economics and Profitability</td>
+<td>facility, cptCode, payer, surgeon</td><td><a href="PR-15_CPT_Economics_and_Profitability.pdf">PDF</a> <a href="PR-15_CPT_Economics_and_Profitability.xlsx">XLSX</a> <a href="PR-15_CPT_Economics_and_Profitability.csv">CSV</a></td>
+<td>6/6 columns, 0 fail</td>
+<td>none (case data only)</td><td> Not browser- or staging-verified.</td></tr>
+<tr><td><b>PR-16</b></td><td>Implant Cost and Profitability</td><td>Sidebar &rsaquo; Report Center &rsaquo; inventory_implants &rsaquo; Implant Cost and Profitability</td>
+<td>facility, surgeon, specialty</td><td><a href="PR-16_Implant_Cost_and_Profitability.pdf">PDF</a> <a href="PR-16_Implant_Cost_and_Profitability.xlsx">XLSX</a> <a href="PR-16_Implant_Cost_and_Profitability.csv">CSV</a></td>
+<td>4/4 columns, 0 fail</td>
+<td>none (case data only)</td><td> Not browser- or staging-verified.</td></tr>
+<tr><td><b>PR-17</b></td><td>Operating Room Utilization</td><td>Sidebar &rsaquo; Report Center &rsaquo; operating_rooms &rsaquo; Operating Room Utilization</td>
+<td>facility, operatingRoom</td><td><a href="PR-17_Operating_Room_Utilization.pdf">PDF</a> <a href="PR-17_Operating_Room_Utilization.xlsx">XLSX</a> <a href="PR-17_Operating_Room_Utilization.csv">CSV</a></td>
+<td>5/5 columns, 0 fail</td>
+<td>room schedule (fn_ops_schedule) or approved planned hours</td><td>synthetic room schedule in samples Not browser- or staging-verified.</td></tr>
+<tr><td><b>PR-18</b></td><td>OR Block Utilization</td><td>Sidebar &rsaquo; Report Center &rsaquo; operating_rooms &rsaquo; OR Block Utilization</td>
+<td>facility, surgeon, operatingRoom</td><td><a href="PR-18_OR_Block_Utilization.pdf">PDF</a> <a href="PR-18_OR_Block_Utilization.xlsx">XLSX</a> <a href="PR-18_OR_Block_Utilization.csv">CSV</a></td>
+<td>4/4 columns, 0 fail</td>
+<td>block schedule (fn_ops_schedule)</td><td> Not browser- or staging-verified.</td></tr>
+<tr><td><b>PR-19</b></td><td>Management P&amp;L</td><td>Sidebar &rsaquo; Report Center &rsaquo; financial_performance &rsaquo; Management P&amp;L</td>
+<td>facility, comparisonPeriod</td><td><a href="PR-19_Management_P_L.pdf">PDF</a> <a href="PR-19_Management_P_L.xlsx">XLSX</a> <a href="PR-19_Management_P_L.csv">CSV</a></td>
+<td>4/4 columns, 0 fail</td>
+<td>opex (approved)</td><td> Not browser- or staging-verified.</td></tr>
+<tr><td><b>PR-20</b></td><td>Budget vs. Actual</td><td>Sidebar &rsaquo; Report Center &rsaquo; financial_performance &rsaquo; Budget vs. Actual</td>
+<td>facility</td><td><a href="PR-20_Budget_vs_Actual.pdf">PDF</a> <a href="PR-20_Budget_vs_Actual.xlsx">XLSX</a> <a href="PR-20_Budget_vs_Actual.csv">CSV</a></td>
+<td>0/0 columns, 0 fail</td>
+<td>budget (approved)</td><td> Not browser- or staging-verified.</td></tr>
+<tr><td><b>PR-21</b></td><td>Break-Even Analysis</td><td>Sidebar &rsaquo; Report Center &rsaquo; financial_performance &rsaquo; Break-Even Analysis</td>
+<td>facility</td><td><a href="PR-21_Break_Even_Analysis.pdf">PDF</a> <a href="PR-21_Break_Even_Analysis.xlsx">XLSX</a> <a href="PR-21_Break_Even_Analysis.csv">CSV</a></td>
+<td>0/0 columns, 0 fail</td>
+<td>opex (approved)</td><td> Not browser- or staging-verified.</td></tr>
+<tr><td><b>PR-22</b></td><td>Board of Directors Package</td><td>Sidebar &rsaquo; Report Center &rsaquo; executive_board &rsaquo; Board of Directors Package</td>
+<td>facility, comparisonPeriod</td><td><a href="PR-22_Board_of_Directors_Package.pdf">PDF</a> <a href="PR-22_Board_of_Directors_Package.xlsx">XLSX</a> <a href="PR-22_Board_of_Directors_Package.csv">CSV</a></td>
+<td>0/0 columns, 0 fail</td>
+<td>opex, budget (approved)</td><td> Not browser- or staging-verified.</td></tr>
+<tr><td><b>PR-23</b></td><td>13-Week Cash Flow Forecast</td><td>Sidebar &rsaquo; Report Center &rsaquo; forecasting &rsaquo; 13-Week Cash Flow Forecast</td>
+<td>facility, scenario</td><td><a href="PR-23_13_Week_Cash_Flow_Forecast.pdf">PDF</a> <a href="PR-23_13_Week_Cash_Flow_Forecast.xlsx">XLSX</a> <a href="PR-23_13_Week_Cash_Flow_Forecast.csv">CSV</a></td>
+<td>3/3 columns, 0 fail</td>
+<td>cash, collection curves, disbursements (approved)</td><td> Not browser- or staging-verified.</td></tr>
+<tr><td><b>PR-24</b></td><td>Five-Year Financial Pro Forma</td><td>Sidebar &rsaquo; Report Center &rsaquo; forecasting &rsaquo; Five-Year Financial Pro Forma</td>
+<td>facility, scenario</td><td><a href="PR-24_Five_Year_Financial_Pro_Forma.pdf">PDF</a> <a href="PR-24_Five_Year_Financial_Pro_Forma.xlsx">XLSX</a> <a href="PR-24_Five_Year_Financial_Pro_Forma.csv">CSV</a></td>
+<td>0/0 columns, 0 fail</td>
+<td>growth, direct cost, opex growth, capex, NWC, tax, scenario adjustments (approved)</td><td> Not browser- or staging-verified.</td></tr>
+<tr><td><b>PR-25</b></td><td>Company Valuation Report</td><td>Sidebar &rsaquo; Report Center &rsaquo; forecasting &rsaquo; Company Valuation Report</td>
+<td>facility, scenario</td><td><a href="PR-25_Company_Valuation_Report.pdf">PDF</a> <a href="PR-25_Company_Valuation_Report.xlsx">XLSX</a> <a href="PR-25_Company_Valuation_Report.csv">CSV</a></td>
+<td>0/0 columns, 0 fail</td>
+<td>PR-24 inputs + discount rates, terminal, debt, cash (approved)</td><td>synthetic EBITDA negative: values negative by design, multiples suppressed Not browser- or staging-verified.</td></tr>
+</tbody></table></body></html>

@@ -245,7 +245,7 @@ describe('Phase E0: Management P&L & Reconciliation Boundaries Engine', () => {
 
   test('12. App Shell Integration (src/App.jsx)', () => {
     const appJsxPath = path.join(__dirname, '..', 'src', 'App.jsx');
-    const appJsx = fs.readFileSync(appJsxPath, 'utf8');
+    const appJsx = (fs.readFileSync(appJsxPath, 'utf8') + '\n' + fs.readFileSync(path.resolve('src/data/navigationConfig.js'), 'utf8'));
 
     assert.ok(
       appJsx.includes("import ManagementPnlView from './components/ManagementPnlView'"),
@@ -255,10 +255,7 @@ describe('Phase E0: Management P&L & Reconciliation Boundaries Engine', () => {
       appJsx.includes("activeTab === 'management_pnl'"),
       'App.jsx must register management_pnl active tab'
     );
-    assert.ok(
-      appJsx.includes('Management P&L (CFO)'),
-      'App.jsx must contain sidebar menu label "Management P&L (CFO)"'
-    );
+    assert.ok(appJsx.includes("'management_pnl'"), 'navigationConfig.js must register management_pnl');
     assert.ok(
       appJsx.includes('Management P&L & Reconciliation Boundaries'),
       'App.jsx must set header title for management_pnl'

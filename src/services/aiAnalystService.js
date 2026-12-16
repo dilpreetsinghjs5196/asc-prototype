@@ -26,11 +26,14 @@ import {
   buildLiveCaseLedgerAndMargins,
   buildLiveRcmAndLeakage,
   buildLiveOrAndBlockUtilization,
+  buildLiveDataQualityAudit,
   getCaseNetRevenue,
   getCaseVariableCost,
   getCaseDurationMins,
   resolveSurgeonName
 } from './liveCaseLogAnalyticsService.js';
+import { deidentifyTextForAI } from '../utils/phiMasking.js';
+import { validateAiResponse } from './aiHallucinationRulesService.js';
 
 let nodeCrypto = null;
 if (typeof process !== 'undefined' && process.versions && process.versions.node) {
@@ -1084,6 +1087,120 @@ export function processAnalystQuery(query = '', _conversationHistory = [], sessi
     }
   }
 
+  // Intent 8: Surgeon Performance, Volume & Financial Scorecards
+  else if (
+    cleanQuery.includes('surgeon') ||
+    cleanQuery.includes('physician') ||
+    cleanQuery.includes('doctor') ||
+    cleanQuery.includes('provider') ||
+    cleanQuery.includes('scorecard')
+  ) {
+    const toolExec = executeToolCall('getSurgeonIntelligenceSummary', {}, sessionContext);
+    toolCallsInvoked.push({ toolName: 'getSurgeonIntelligenceSummary', params: {} });
+    auditLogs.push(toolExec);
+
+    if (toolExec.status === EXECUTION_STATUSES.SUCCESS) {
+      const list = Array.isArray(toolExec.data) ? toolExec.data : [];
+      const top = [...list].sort((a, b) => (b.netRevenue || b.totalRevenue || 0) - (a.netRevenue || a.totalRevenue || 0)).slice(0, 5);
+      citations.push({ source: isLive ? 'Live Case Logs (Surgeon Intelligence)' : 'Surgeon Intelligence Engine', metric: 'Surgeons Evaluated', value: `${list.length} Surgeons` });
+      responseMarkdown = top.length > 0
+        ? `### ${isLive ? 'Live' : 'Facility'} Surgeon Performance Summary (${list.length} Surgeons)\n\n${top.map(s => `- **${s.surgeonName || s.name || 'Surgeon'}:** ${s.caseCount || s.totalCases || 0} cases | Net Revenue **$${Math.round(s.netRevenue || s.totalRevenue || 0).toLocaleString()}** | Margin **$${Math.round(s.contributionMargin || s.totalMargin || 0).toLocaleString()}**`).join('\n')}`
+        : '### Surgeon Performance Summary\n\nNo surgeon records found in the active facility filter.';
+    } else {
+      responseMarkdown = `Access to surgeon intelligence restricted: ${toolExec.error}`;
+    }
+  }
+
+  // Intent 9: Cancellations, Scheduling, Waitlist & Case Log
+  else if (
+    cleanQuery.includes('cancel') ||
+    cleanQuery.includes('reschedul') ||
+    cleanQuery.includes('waitlist') ||
+    cleanQuery.includes('backfill') ||
+    cleanQuery.includes('schedul') ||
+    cleanQuery.includes('booking') ||
+    cleanQuery.includes('duration') ||
+    cleanQuery.includes('case')
+  ) {
+    const toolExec = executeToolCall('getFacilityExecutiveKpis', {}, sessionContext);
+    toolCallsInvoked.push({ toolName: 'getFacilityExecutiveKpis', params: {} });
+    auditLogs.push(toolExec);
+
+    if (toolExec.status === EXECUTION_STATUSES.SUCCESS) {
+      const raw = Array.isArray(sessionContext?.liveContext?.surgeries) ? sessionContext.liveContext.surgeries : [];
+      const cancelled = raw.filter(s => ['cancelled', 'canceled'].includes(String(s.status || '').toLowerCase()));
+      const scheduled = raw.filter(s => String(s.status || '').toLowerCase() === 'scheduled');
+      const completed = raw.filter(s => ['completed', 'billed'].includes(String(s.status || '').toLowerCase()));
+      const cancelRate = raw.length > 0 ? ((cancelled.length / raw.length) * 100).toFixed(1) : '0.0';
+      citations.push({ source: isLive ? 'Live Surgical Case Log' : 'Scheduling Baseline', metric: 'Cases / Cancelled', value: `${raw.length || toolExec.data.totalBilledClaims} total / ${cancelled.length} cancelled` });
+      responseMarkdown = isLive
+        ? `### Live Surgical Case & Cancellation Summary (${raw.length} Cases)\n\n- **Completed Cases:** **${completed.length}** | **Scheduled Cases:** **${scheduled.length}**\n- **Cancelled Cases:** **${cancelled.length}** (${cancelRate}% cancellation rate vs <5.0% target)\n- **OR & Block Utilization:** **${toolExec.data.orUtilizationSummary?.rawUtilizationPct ?? 0}%** raw across ${toolExec.data.orUtilizationSummary?.activeRoomsCount ?? 0} active OR(s)\n- **Total Procedural Revenue:** **$${(toolExec.data.totalProceduralRevenue || 0).toLocaleString()}**`
+        : `### Surgical Case & Scheduling Summary\n\n- **Evaluated Cases:** **${toolExec.data.totalBilledClaims}** (${toolExec.data.cleanClaimRatePct}% clean rate)\n- **Net Procedural Revenue:** **$${toolExec.data.totalProceduralRevenue.toLocaleString()}**`;
+    } else {
+      responseMarkdown = `Unable to retrieve scheduling summary: ${toolExec.error}`;
+    }
+  }
+
+  // Intent 10: Data Quality, Completeness, SIS/HST & Staffing
+  else if (
+    cleanQuery.includes('data quality') ||
+    cleanQuery.includes('dqi') ||
+    cleanQuery.includes('completeness') ||
+    cleanQuery.includes('missing') ||
+    cleanQuery.includes('exception') ||
+    cleanQuery.includes('duplicate') ||
+    cleanQuery.includes('sis') ||
+    cleanQuery.includes('hst') ||
+    cleanQuery.includes('staff') ||
+    cleanQuery.includes('nurse') ||
+    cleanQuery.includes('anesthesia') ||
+    cleanQuery.includes('crna')
+  ) {
+    const toolExec = executeToolCall('getFacilityExecutiveKpis', {}, sessionContext);
+    toolCallsInvoked.push({ toolName: 'getFacilityExecutiveKpis', params: {} });
+    auditLogs.push(toolExec);
+
+    if (toolExec.status === EXECUTION_STATUSES.SUCCESS) {
+      const dq = isLive ? buildLiveDataQualityAudit(sessionContext.liveContext.surgeries, sessionContext.liveContext.patients || [], sessionContext.liveContext.cptCodes || []) : null;
+      const staffCount = Array.isArray(sessionContext?.liveContext?.staffList) ? sessionContext.liveContext.staffList.length : 0;
+      citations.push({ source: isLive ? 'Live Data Quality & Workforce Audit' : 'Data Quality Framework', metric: 'DQI / Clean Rate', value: `${dq?.compositeDqiScore ?? toolExec.data.cleanClaimRatePct}%` });
+      responseMarkdown = isLive
+        ? `### Live Data Quality, Integration & Workforce Summary\n\n- **Composite Data Quality Index (DQI):** **${dq?.compositeDqiScore ?? toolExec.data.cleanClaimRatePct}%**\n- **Missing CPT Cases:** **${dq?.missingCptCount ?? 0}** | **Missing Cost Cases:** **${dq?.missingCostCount ?? 0}**\n- **Active Clinical Staff Roster:** **${staffCount}** staff member(s)\n- **Unbilled Completed Cases:** **${toolExec.data.billingStatusSummary?.unbilledCasesCount ?? 0}**`
+        : `### Data Quality & Governance Readiness\n\n- **Clean Case Data Rate:** **${toolExec.data.cleanClaimRatePct}%**\n- **Evaluated Cases:** **${toolExec.data.totalBilledClaims}**`;
+    } else {
+      responseMarkdown = `Unable to retrieve data quality summary: ${toolExec.error}`;
+    }
+  }
+
+  // Intent 11: Underpayments, Revenue Leakage, P&L, EBITDA & Cash
+  else if (
+    cleanQuery.includes('underpay') ||
+    cleanQuery.includes('leakage') ||
+    cleanQuery.includes('carve') ||
+    cleanQuery.includes('p&l') ||
+    cleanQuery.includes('pnl') ||
+    cleanQuery.includes('ebitda') ||
+    cleanQuery.includes('cash') ||
+    cleanQuery.includes('forecast') ||
+    cleanQuery.includes('budget') ||
+    cleanQuery.includes('profit') ||
+    cleanQuery.includes('loss')
+  ) {
+    const toolExec = executeToolCall('getBillingAndRemittanceSummary', {}, sessionContext);
+    toolCallsInvoked.push({ toolName: 'getBillingAndRemittanceSummary', params: {} });
+    auditLogs.push(toolExec);
+
+    if (toolExec.status === EXECUTION_STATUSES.SUCCESS) {
+      const b = toolExec.data;
+      citations.push({ source: isLive ? 'Live Revenue Leakage & Financial Ledger' : 'Financial & Leakage Engine', metric: 'Net Revenue / Collected', value: `$${Math.round(b.totalNetRevenue || 0).toLocaleString()} / $${Math.round(b.totalActualCollected || 0).toLocaleString()}` });
+      responseMarkdown = isLive
+        ? `### Live Financial, Leakage & Cash Summary (${b.totalCases} Cases)\n\n- **Net Recognized Revenue:** **$${Math.round(b.totalNetRevenue || 0).toLocaleString()}** (Gross: $${Math.round(b.totalGrossCharges || 0).toLocaleString()})\n- **Actual Cash Collected:** **$${Math.round(b.totalActualCollected || 0).toLocaleString()}** | **Pending AR:** **$${Math.round(b.totalPendingAr || 0).toLocaleString()}**\n- **Underpayment Variances:** **${b.underpaymentsCount || 0}** case(s) | **Unbilled Completed:** **${b.unbilledCasesCount || 0}**`
+        : '### Financial, Leakage & Cash Summary (Offline Mode)\n\nConnect live surgical case logs and approved GL inputs to inspect real-time P&L, EBITDA, cash collections, and underpayment recovery.';
+    } else {
+      responseMarkdown = `Unable to retrieve financial leakage summary: ${toolExec.error}`;
+    }
+  }
+
   // Fallback: Holistic Executive Overview KPI Synthesis
   else {
     const toolExec = executeToolCall('getFacilityExecutiveKpis', {}, sessionContext);
@@ -1217,3 +1334,91 @@ export const SEED_TOOL_AUDIT_LOGS = [
 ];
 
 export const AI_TOOLS_REGISTRY = TOOL_REGISTRY;
+
+/**
+ * Full-capability Ask ASCANALYST orchestrator:
+ * 1. Runs deterministic security sanitization, RBAC, and domain tool execution.
+ * 2. Gathers a grounded multi-domain facility snapshot (Executive, OR/Block, Billing/RCM,
+ *    Surgeons, Payers, CPTs, Vendors) with PHI redacted.
+ * 3. Calls Gemini (`sendMessageToGemini`) to answer any open-ended, comparative,
+ *    or multi-factor user question using ONLY verified tool metrics, validated via `validateAiResponse`.
+ * 4. Seamlessly falls back to the deterministic tool response if Gemini is offline/unavailable.
+ */
+export async function processAnalystQueryWithLLM(
+  query = '',
+  conversationHistory = [],
+  sessionContext = {},
+  llmInvoker = null
+) {
+  const deterministic = processAnalystQuery(query, conversationHistory, sessionContext);
+
+  const wasBlocked = deterministic.auditLogs?.some(
+    (l) => l.toolName === 'SECURITY_GATEWAY_INTERCEPT' || l.status === EXECUTION_STATUSES.PERMISSION_DENIED
+  );
+  if (wasBlocked || !deterministic.toolsInvoked?.length) {
+    return deterministic;
+  }
+
+  try {
+    const execSnapshot = executeToolCall('getFacilityExecutiveKpis', {}, sessionContext);
+    const orSnapshot = executeToolCall('getOrBlockUtilizationSummary', {}, sessionContext);
+    const billingSnapshot = executeToolCall('getBillingAndRemittanceSummary', {}, sessionContext);
+    const surgeonSnapshot = executeToolCall('getSurgeonIntelligenceSummary', {}, sessionContext);
+    const payerSnapshot = executeToolCall('getPayerIntelligenceSummary', {}, sessionContext);
+    const cptSnapshot = executeToolCall('getCptEconomicsProfile', {}, sessionContext);
+
+    const groundedBundle = {
+      facilityName: sessionContext?.liveContext?.activeFacility?.name || 'ASC Facility',
+      executiveKpis: execSnapshot.status === EXECUTION_STATUSES.SUCCESS ? execSnapshot.data : null,
+      orAndBlockUtilization: orSnapshot.status === EXECUTION_STATUSES.SUCCESS ? orSnapshot.data?.facilityCapacitySummary : null,
+      billingAndRemittance: billingSnapshot.status === EXECUTION_STATUSES.SUCCESS ? {
+        totalCases: billingSnapshot.data?.totalCases,
+        totalGrossCharges: billingSnapshot.data?.totalGrossCharges,
+        totalNetRevenue: billingSnapshot.data?.totalNetRevenue,
+        totalActualCollected: billingSnapshot.data?.totalActualCollected,
+        totalPendingAr: billingSnapshot.data?.totalPendingAr,
+        unbilledCasesCount: billingSnapshot.data?.unbilledCasesCount,
+        underpaymentsCount: billingSnapshot.data?.underpaymentsCount
+      } : null,
+      topSurgeons: surgeonSnapshot.status === EXECUTION_STATUSES.SUCCESS && Array.isArray(surgeonSnapshot.data)
+        ? surgeonSnapshot.data.slice(0, 6)
+        : [],
+      topPayers: payerSnapshot.status === EXECUTION_STATUSES.SUCCESS && Array.isArray(payerSnapshot.data)
+        ? payerSnapshot.data.slice(0, 6)
+        : [],
+      topCpts: cptSnapshot.status === EXECUTION_STATUSES.SUCCESS && Array.isArray(cptSnapshot.data)
+        ? cptSnapshot.data.slice(0, 6)
+        : []
+    };
+
+    const prompt = deidentifyTextForAI([
+      'You are Ask ASCANALYST, an expert Ambulatory Surgery Center (ASC) Financial & Operations AI Analyst.',
+      'Answer the user question directly, thoroughly, and in plain English.',
+      'STRICT GROUNDING RULES:',
+      '- Use ONLY the verified facility metrics and deterministic tool output provided below.',
+      '- Do NOT invent patient names, CPT codes, savings, or numbers not present in the context.',
+      '- If a specific data feed (e.g., EDI 835 or approved GL overhead) is missing/not connected, state that clearly.',
+      `\nDeterministic Primary Tool Answer:\n${deterministic.markdownText}`,
+      `\nVerified Facility Snapshot:\n${JSON.stringify(groundedBundle)}`,
+      `\nUser Question: ${query}`
+    ].join('\n'));
+
+    const invokeLlm = llmInvoker || (await import('../lib/gemini.js')).sendMessageToGemini;
+    const llmReply = await invokeLlm(prompt, conversationHistory || [], null);
+    if (typeof llmReply === 'string' && llmReply.trim().length > 20) {
+      const validation = validateAiResponse(llmReply.trim(), {});
+      if (!validation?.blocked) {
+        return {
+          ...deterministic,
+          markdownText: llmReply.trim(),
+          messageText: llmReply.trim(),
+          llmEnhanced: true
+        };
+      }
+    }
+  } catch {
+    // Graceful fallback to deterministic tool answer when Gemini proxy/API key is unavailable
+  }
+
+  return deterministic;
+}

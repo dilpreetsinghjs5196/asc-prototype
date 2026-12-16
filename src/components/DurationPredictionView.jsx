@@ -36,6 +36,7 @@ import {
   filterPredictionModels
 } from '../services/durationPredictionService';
 import { db } from '../lib/supabase';
+import { extractSurgeryCptCodes } from '../agents/agentHelpers';
 import './DurationPredictionView.css';
 
 export default function DurationPredictionView({ surgeries: propSurgeries, activeFacility }) {
@@ -71,9 +72,7 @@ export default function DurationPredictionView({ surgeries: propSurgeries, activ
 
       activeSurgeries.forEach((s, idx) => {
         const surgeonName = s.doctor_name || s.surgeon_name || 'Unassigned Surgeon';
-        const cptCode = Array.isArray(s.cpt_codes) && s.cpt_codes.length > 0
-          ? String(s.cpt_codes[0])
-          : (s.cpt_code || 'GENERAL');
+        const cptCode = extractSurgeryCptCodes(s)[0] || s.cpt_code || 'GENERAL';
         const procName = s.label || s.procedure_name || 'Surgical Procedure';
         const spec = s.specialty || 'GENERAL';
         const dur = Number(s.actual_duration_minutes || s.actual_duration || s.duration_minutes || s.duration || 60);
@@ -127,13 +126,18 @@ export default function DurationPredictionView({ surgeries: propSurgeries, activ
           p75: stats.p75,
           p80: stats.p80,
           p90: stats.p90,
+          p50DurationMinutes: stats.p50,
+          p75DurationMinutes: stats.p75,
+          p80DurationMinutes: stats.p80,
+          p90DurationMinutes: stats.p90,
           p50Minutes: stats.p50,
           p75Minutes: stats.p75,
           p80Minutes: stats.p80,
           p90Minutes: stats.p90,
           meanMinutes: stats.mean,
           stdDevMinutes: stats.stdDev,
-          coefficientOfVariation: stats.mean > 0 ? Number((stats.stdDev / stats.mean).toFixed(3)) : 0
+          coefficientOfVariation: stats.mean > 0 ? Number((stats.stdDev / stats.mean).toFixed(3)) : 0,
+          schedulingInsight: `Live cohort (${g.durations.length} cases): P80=${stats.p80}m, Mean=${stats.mean}m.`
         };
       });
 

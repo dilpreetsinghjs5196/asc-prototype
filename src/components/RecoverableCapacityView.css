@@ -31,7 +31,7 @@
   box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.2);
   z-index: 10000;
   font-weight: 500;
-  font-size: 14px;
+  font-size: 0.875rem;
   animation: slideInRc 0.2s ease-out;
 }
 
@@ -66,7 +66,7 @@
 }
 
 .rc-title {
-  font-size: 22px;
+  font-size: 1.375rem;
   font-weight: 700;
   color: #0f172a;
   margin: 0;
@@ -74,7 +74,7 @@
 }
 
 .rc-subtitle {
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: #64748b;
   margin: 0;
   line-height: 1.5;
@@ -88,7 +88,7 @@
 
 /* Badge Pills */
 .rc-badge-pill {
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   padding: 2px 8px;
   border-radius: 12px;
@@ -174,7 +174,7 @@
 }
 
 .rc-kpi-label {
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
   color: #64748b;
   text-transform: uppercase;
@@ -218,20 +218,20 @@
 }
 
 .rc-kpi-value {
-  font-size: 26px;
+  font-size: 1.625rem;
   font-weight: 700;
   color: #0f172a;
   letter-spacing: -0.02em;
 }
 
 .rc-kpi-unit {
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 500;
   color: #64748b;
 }
 
 .rc-kpi-subtext {
-  font-size: 11px;
+  font-size: 0.6875rem;
   color: #64748b;
   line-height: 1.4;
 }
@@ -254,7 +254,7 @@
   border: none;
   border-bottom: 2px solid transparent;
   color: #64748b;
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.15s ease;
@@ -274,7 +274,7 @@
   color: #334155;
   padding: 1px 7px;
   border-radius: 10px;
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
 }
 
@@ -318,7 +318,7 @@
 .rc-search-input {
   width: 100%;
   padding: 8px 30px 8px 32px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   border: 1px solid #cbd5e1;
   border-radius: 6px;
   outline: none;
@@ -356,14 +356,14 @@
 }
 
 .rc-filter-label {
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 500;
   color: #64748b;
 }
 
 .rc-select {
   padding: 6px 10px;
-  font-size: 12px;
+  font-size: 0.75rem;
   border: 1px solid #cbd5e1;
   border-radius: 6px;
   background-color: #ffffff;
@@ -389,7 +389,7 @@
   width: 100%;
   border-collapse: collapse;
   text-align: left;
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 
 .rc-table thead th {
@@ -427,7 +427,7 @@
 }
 
 .rc-slot-hours {
-  font-size: 11px;
+  font-size: 0.6875rem;
   color: #64748b;
 }
 
@@ -443,7 +443,7 @@
 }
 
 .rc-specialty-tag {
-  font-size: 11px;
+  font-size: 0.6875rem;
   color: #64748b;
   font-weight: 500;
 }
@@ -455,7 +455,7 @@
   padding: 4px 8px;
   background: #f1f5f9;
   border-radius: 6px;
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
   color: #334155;
 }
@@ -472,7 +472,7 @@
 }
 
 .rc-lead-hours {
-  font-size: 11px;
+  font-size: 0.6875rem;
   color: #64748b;
 }
 
@@ -488,21 +488,21 @@
 }
 
 .rc-val-secondary {
-  font-size: 11px;
+  font-size: 0.6875rem;
   color: #64748b;
 }
 
 .rc-val-zero {
   color: #94a3b8;
   font-style: italic;
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 
 .rc-status-pill {
   display: inline-block;
   padding: 3px 8px;
   border-radius: 6px;
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -551,7 +551,7 @@
   gap: 4px;
   padding: 5px 10px;
   border-radius: 5px;
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   border: 1px solid transparent;
   cursor: pointer;
@@ -606,14 +606,14 @@
 }
 
 .rc-empty-title {
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: 600;
   color: #334155;
   margin: 0;
 }
 
 .rc-empty-sub {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: #64748b;
   margin: 0;
 }
@@ -628,14 +628,14 @@
 }
 
 .rc-section-title {
-  font-size: 17px;
+  font-size: 1.0625rem;
   font-weight: 700;
   color: #0f172a;
   margin: 0 0 6px 0;
 }
 
 .rc-section-desc {
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: #64748b;
   margin: 0 0 18px 0;
   line-height: 1.5;
@@ -660,21 +660,21 @@
 }
 
 .rc-decomp-card-tag {
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 700;
   color: #64748b;
   text-transform: uppercase;
 }
 
 .rc-decomp-stat {
-  font-size: 28px;
+  font-size: 1.75rem;
   font-weight: 800;
   color: #0f172a;
   margin: 8px 0 4px 0;
 }
 
 .rc-decomp-note {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: #64748b;
   margin: 0 0 14px 0;
 }
@@ -703,7 +703,7 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  font-size: 12px;
+  font-size: 0.75rem;
   color: #334155;
 }
 
@@ -745,13 +745,13 @@
 }
 
 .rc-path-title {
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 700;
   color: #0f172a;
 }
 
 .rc-path-body {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: #64748b;
   line-height: 1.4;
   margin: 0 0 14px 0;
@@ -773,13 +773,13 @@
 }
 
 .rc-path-num {
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: 700;
   color: #0f172a;
 }
 
 .rc-path-sub {
-  font-size: 10px;
+  font-size: 0.625rem;
   color: #64748b;
 }
 
@@ -790,14 +790,14 @@
 }
 
 .rc-horizon-title {
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: 700;
   color: #0f172a;
   margin: 0 0 4px 0;
 }
 
 .rc-horizon-desc {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: #64748b;
   margin: 0 0 14px 0;
 }
@@ -826,21 +826,21 @@
 }
 
 .rc-horizon-tag {
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 700;
   padding: 2px 6px;
   border-radius: 4px;
 }
 
 .rc-horizon-feasibility {
-  font-size: 10px;
+  font-size: 0.625rem;
   font-weight: 600;
   color: #64748b;
   text-transform: uppercase;
 }
 
 .rc-horizon-text {
-  font-size: 11px;
+  font-size: 0.6875rem;
   color: #475569;
   line-height: 1.4;
   margin: 0 0 10px 0;
@@ -852,7 +852,7 @@
 }
 
 .rc-horizon-rec {
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   color: #0f172a;
 }
@@ -870,12 +870,12 @@
 }
 
 .rc-thresh-code {
-  font-size: 11px;
+  font-size: 0.6875rem;
   color: #64748b;
 }
 
 .rc-rationale-text {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: #475569;
   line-height: 1.4;
 }
@@ -890,14 +890,14 @@
 }
 
 .rc-sim-title {
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 700;
   color: #0f172a;
   margin: 0 0 4px 0;
 }
 
 .rc-sim-desc {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: #64748b;
   margin: 0 0 14px 0;
 }
@@ -916,7 +916,7 @@
 }
 
 .rc-sim-label {
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
   color: #334155;
 }
@@ -926,7 +926,7 @@
   padding: 8px 12px;
   border: 1px solid #cbd5e1;
   border-radius: 6px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
   background-color: #ffffff;
 }
@@ -942,14 +942,14 @@
 }
 
 .rc-sim-summary-label {
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   color: #64748b;
   text-transform: uppercase;
 }
 
 .rc-sim-summary-val {
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 700;
   color: #059669;
 }
@@ -1018,14 +1018,14 @@
 }
 
 .rc-modal-title {
-  font-size: 16px;
+  font-size: 1rem;
   font-weight: 700;
   color: #0f172a;
   margin: 0;
 }
 
 .rc-modal-subtitle {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: #64748b;
 }
 
@@ -1080,7 +1080,7 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 
 .rc-box-emerald {
@@ -1098,7 +1098,7 @@
 .rc-box-label {
   font-weight: 700;
   text-transform: uppercase;
-  font-size: 11px;
+  font-size: 0.6875rem;
   letter-spacing: 0.03em;
 }
 
@@ -1122,7 +1122,7 @@
 }
 
 .rc-label {
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
   color: #334155;
 }
@@ -1133,7 +1133,7 @@
   padding: 8px 12px;
   border: 1px solid #cbd5e1;
   border-radius: 6px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: #0f172a;
   outline: none;
   background-color: #ffffff;
@@ -1153,7 +1153,7 @@
 }
 
 .rc-help-text {
-  font-size: 11px;
+  font-size: 0.6875rem;
   color: #64748b;
 }
 
@@ -1175,14 +1175,14 @@
 }
 
 .rc-details-label {
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   color: #64748b;
   text-transform: uppercase;
 }
 
 .rc-details-value {
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 500;
   color: #0f172a;
 }
@@ -1195,7 +1195,7 @@
   gap: 6px;
   padding: 8px 16px;
   border-radius: 6px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
   border: 1px solid transparent;
   cursor: pointer;

@@ -1,0 +1,3586 @@
+﻿[
+    {
+        "file":  "PR-01_Daily_Administrator_Brief.xlsx",
+        "opened":  true,
+        "sheets":  [
+                       {
+                           "name":  "Executive Summary",
+                           "rows":  18,
+                           "cols":  4,
+                           "freeze":  true,
+                           "splitRow":  5,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Operational Breakdown",
+                           "rows":  10,
+                           "cols":  6,
+                           "freeze":  true,
+                           "splitRow":  7,
+                           "autoFilter":  true,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "$7:$7",
+                           "formulaCount":  5,
+                           "errorCount":  0,
+                           "formulas":  [
+                                            {
+                                                "addr":  "B10",
+                                                "formula":  "=SUBTOTAL(9,B8:B9)",
+                                                "value":  2
+                                            },
+                                            {
+                                                "addr":  "C10",
+                                                "formula":  "=SUBTOTAL(9,C8:C9)",
+                                                "value":  2
+                                            },
+                                            {
+                                                "addr":  "D10",
+                                                "formula":  "=SUBTOTAL(9,D8:D9)",
+                                                "value":  0
+                                            },
+                                            {
+                                                "addr":  "E10",
+                                                "formula":  "=SUBTOTAL(9,E8:E9)",
+                                                "value":  210
+                                            },
+                                            {
+                                                "addr":  "F10",
+                                                "formula":  "=SUBTOTAL(9,F8:F9)",
+                                                "value":  22309.54
+                                            }
+                                        ]
+                       },
+                       {
+                           "name":  "Administrative action items",
+                           "rows":  12,
+                           "cols":  3,
+                           "freeze":  true,
+                           "splitRow":  7,
+                           "autoFilter":  true,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "$7:$7",
+                           "formulaCount":  1,
+                           "errorCount":  0,
+                           "formulas":  [
+                                            {
+                                                "addr":  "B12",
+                                                "formula":  "=SUBTOTAL(9,B8:B11)",
+                                                "value":  110
+                                            }
+                                        ]
+                       },
+                       {
+                           "name":  "KPI Summary",
+                           "rows":  14,
+                           "cols":  5,
+                           "freeze":  true,
+                           "splitRow":  6,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  2,
+                           "printTitleRows":  "$6:$6",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Chart Data",
+                           "rows":  10,
+                           "cols":  4,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Data Quality",
+                           "rows":  7,
+                           "cols":  4,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  2,
+                           "fitWide":  1,
+                           "printTitleRows":  "$6:$6",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Report Information",
+                           "rows":  26,
+                           "cols":  2,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       }
+                   ]
+    },
+    {
+        "file":  "PR-02_Monthly_CFO_Report.xlsx",
+        "opened":  true,
+        "sheets":  [
+                       {
+                           "name":  "Executive Summary",
+                           "rows":  26,
+                           "cols":  4,
+                           "freeze":  true,
+                           "splitRow":  5,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Monthly Trends",
+                           "rows":  15,
+                           "cols":  7,
+                           "freeze":  true,
+                           "splitRow":  7,
+                           "autoFilter":  true,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "$7:$7",
+                           "formulaCount":  6,
+                           "errorCount":  0,
+                           "formulas":  [
+                                            {
+                                                "addr":  "B14",
+                                                "formula":  "=SUBTOTAL(9,B8:B13)",
+                                                "value":  522
+                                            },
+                                            {
+                                                "addr":  "C14",
+                                                "formula":  "=SUBTOTAL(9,C8:C13)",
+                                                "value":  5033057.44
+                                            },
+                                            {
+                                                "addr":  "D14",
+                                                "formula":  "=SUBTOTAL(9,D8:D13)",
+                                                "value":  2901359.71
+                                            },
+                                            {
+                                                "addr":  "E14",
+                                                "formula":  "=SUBTOTAL(9,E8:E13)",
+                                                "value":  1536281.15
+                                            },
+                                            {
+                                                "addr":  "F14",
+                                                "formula":  "=SUBTOTAL(9,F8:F13)",
+                                                "value":  1092658.82
+                                            },
+                                            {
+                                                "addr":  "G14",
+                                                "formula":  "=SUBTOTAL(9,G8:G13)",
+                                                "value":  1885796.6600000001
+                                            }
+                                        ]
+                       },
+                       {
+                           "name":  "Financial Breakdown",
+                           "rows":  11,
+                           "cols":  6,
+                           "freeze":  true,
+                           "splitRow":  7,
+                           "autoFilter":  true,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "$7:$7",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Financial risks",
+                           "rows":  11,
+                           "cols":  3,
+                           "freeze":  true,
+                           "splitRow":  7,
+                           "autoFilter":  true,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "$7:$7",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "KPI Summary",
+                           "rows":  21,
+                           "cols":  5,
+                           "freeze":  true,
+                           "splitRow":  6,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  2,
+                           "printTitleRows":  "$6:$6",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Monthly Trends (2)",
+                           "rows":  14,
+                           "cols":  4,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Data Quality",
+                           "rows":  9,
+                           "cols":  4,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  2,
+                           "fitWide":  1,
+                           "printTitleRows":  "$6:$6",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Report Information",
+                           "rows":  32,
+                           "cols":  2,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       }
+                   ]
+    },
+    {
+        "file":  "PR-03_Detailed_Monthly_Surgical_Case_Log.xlsx",
+        "opened":  true,
+        "sheets":  [
+                       {
+                           "name":  "Executive Summary",
+                           "rows":  15,
+                           "cols":  4,
+                           "freeze":  true,
+                           "splitRow":  5,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Detailed Records",
+                           "rows":  103,
+                           "cols":  23,
+                           "freeze":  true,
+                           "splitRow":  7,
+                           "autoFilter":  true,
+                           "paper":  1,
+                           "orientation":  2,
+                           "fitWide":  3,
+                           "printTitleRows":  "$7:$7",
+                           "formulaCount":  12,
+                           "errorCount":  0,
+                           "formulas":  [
+                                            {
+                                                "addr":  "H102",
+                                                "formula":  "=SUBTOTAL(9,H8:H101)",
+                                                "value":  6390
+                                            },
+                                            {
+                                                "addr":  "I102",
+                                                "formula":  "=SUBTOTAL(9,I8:I101)",
+                                                "value":  4471
+                                            },
+                                            {
+                                                "addr":  "J102",
+                                                "formula":  "=SUBTOTAL(9,J8:J101)",
+                                                "value":  920423.8
+                                            },
+                                            {
+                                                "addr":  "K102",
+                                                "formula":  "=SUBTOTAL(9,K8:K101)",
+                                                "value":  522746.43999999994
+                                            },
+                                            {
+                                                "addr":  "L102",
+                                                "formula":  "=SUBTOTAL(9,L8:L101)",
+                                                "value":  157487.78999999998
+                                            },
+                                            {
+                                                "addr":  "M102",
+                                                "formula":  "=SUBTOTAL(9,M8:M101)",
+                                                "value":  118757.60000000003
+                                            },
+                                            {
+                                                "addr":  "P102",
+                                                "formula":  "=SUBTOTAL(9,P8:P101)",
+                                                "value":  93075.670000000013
+                                            },
+                                            {
+                                                "addr":  "Q102",
+                                                "formula":  "=SUBTOTAL(9,Q8:Q101)",
+                                                "value":  155310.84000000003
+                                            },
+                                            {
+                                                "addr":  "R102",
+                                                "formula":  "=SUBTOTAL(9,R8:R101)",
+                                                "value":  48459.99
+                                            },
+                                            {
+                                                "addr":  "S102",
+                                                "formula":  "=SUBTOTAL(9,S8:S101)",
+                                                "value":  50497.280000000013
+                                            },
+                                            {
+                                                "addr":  "T102",
+                                                "formula":  "=SUBTOTAL(9,T8:T101)",
+                                                "value":  170307.91999999998
+                                            },
+                                            {
+                                                "addr":  "U102",
+                                                "formula":  "=SUBTOTAL(9,U8:U101)",
+                                                "value":  360944.59000000026
+                                            }
+                                        ]
+                       },
+                       {
+                           "name":  "KPI Summary",
+                           "rows":  12,
+                           "cols":  5,
+                           "freeze":  true,
+                           "splitRow":  6,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  2,
+                           "printTitleRows":  "$6:$6",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Data Quality",
+                           "rows":  9,
+                           "cols":  4,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  2,
+                           "fitWide":  1,
+                           "printTitleRows":  "$6:$6",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Report Information",
+                           "rows":  30,
+                           "cols":  2,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       }
+                   ]
+    },
+    {
+        "file":  "PR-04_Paid_vs_Unpaid_Cases.xlsx",
+        "opened":  true,
+        "sheets":  [
+                       {
+                           "name":  "Executive Summary",
+                           "rows":  15,
+                           "cols":  4,
+                           "freeze":  true,
+                           "splitRow":  5,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Cases by payment state",
+                           "rows":  14,
+                           "cols":  5,
+                           "freeze":  true,
+                           "splitRow":  7,
+                           "autoFilter":  true,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "$7:$7",
+                           "formulaCount":  4,
+                           "errorCount":  0,
+                           "formulas":  [
+                                            {
+                                                "addr":  "B13",
+                                                "formula":  "=SUBTOTAL(9,B8:B12)",
+                                                "value":  260
+                                            },
+                                            {
+                                                "addr":  "C13",
+                                                "formula":  "=SUBTOTAL(9,C8:C12)",
+                                                "value":  1425846.15
+                                            },
+                                            {
+                                                "addr":  "D13",
+                                                "formula":  "=SUBTOTAL(9,D8:D12)",
+                                                "value":  710917.49
+                                            },
+                                            {
+                                                "addr":  "E13",
+                                                "formula":  "=SUBTOTAL(9,E8:E12)",
+                                                "value":  714928.66
+                                            }
+                                        ]
+                       },
+                       {
+                           "name":  "Payer Breakdown",
+                           "rows":  12,
+                           "cols":  8,
+                           "freeze":  true,
+                           "splitRow":  7,
+                           "autoFilter":  true,
+                           "paper":  1,
+                           "orientation":  2,
+                           "fitWide":  1,
+                           "printTitleRows":  "$7:$7",
+                           "formulaCount":  7,
+                           "errorCount":  0,
+                           "formulas":  [
+                                            {
+                                                "addr":  "B12",
+                                                "formula":  "=SUBTOTAL(9,B8:B11)",
+                                                "value":  260
+                                            },
+                                            {
+                                                "addr":  "C12",
+                                                "formula":  "=SUBTOTAL(9,C8:C11)",
+                                                "value":  102
+                                            },
+                                            {
+                                                "addr":  "D12",
+                                                "formula":  "=SUBTOTAL(9,D8:D11)",
+                                                "value":  59
+                                            },
+                                            {
+                                                "addr":  "E12",
+                                                "formula":  "=SUBTOTAL(9,E8:E11)",
+                                                "value":  44
+                                            },
+                                            {
+                                                "addr":  "F12",
+                                                "formula":  "=SUBTOTAL(9,F8:F11)",
+                                                "value":  54
+                                            },
+                                            {
+                                                "addr":  "G12",
+                                                "formula":  "=SUBTOTAL(9,G8:G11)",
+                                                "value":  710917.49
+                                            },
+                                            {
+                                                "addr":  "H12",
+                                                "formula":  "=SUBTOTAL(9,H8:H11)",
+                                                "value":  714928.66
+                                            }
+                                        ]
+                       },
+                       {
+                           "name":  "KPI Summary",
+                           "rows":  12,
+                           "cols":  5,
+                           "freeze":  true,
+                           "splitRow":  6,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  2,
+                           "printTitleRows":  "$6:$6",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Chart Data",
+                           "rows":  13,
+                           "cols":  4,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Data Quality",
+                           "rows":  7,
+                           "cols":  4,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  2,
+                           "fitWide":  1,
+                           "printTitleRows":  "$6:$6",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Report Information",
+                           "rows":  27,
+                           "cols":  2,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       }
+                   ]
+    },
+    {
+        "file":  "PR-05_Expected_vs_Actual_Reimbursement.xlsx",
+        "opened":  true,
+        "sheets":  [
+                       {
+                           "name":  "Executive Summary",
+                           "rows":  16,
+                           "cols":  4,
+                           "freeze":  true,
+                           "splitRow":  5,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Payer Breakdown",
+                           "rows":  12,
+                           "cols":  6,
+                           "freeze":  true,
+                           "splitRow":  7,
+                           "autoFilter":  true,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "$7:$7",
+                           "formulaCount":  4,
+                           "errorCount":  0,
+                           "formulas":  [
+                                            {
+                                                "addr":  "B12",
+                                                "formula":  "=SUBTOTAL(9,B8:B11)",
+                                                "value":  693
+                                            },
+                                            {
+                                                "addr":  "C12",
+                                                "formula":  "=SUBTOTAL(9,C8:C11)",
+                                                "value":  4141175.31
+                                            },
+                                            {
+                                                "addr":  "D12",
+                                                "formula":  "=SUBTOTAL(9,D8:D11)",
+                                                "value":  2564430.99
+                                            },
+                                            {
+                                                "addr":  "E12",
+                                                "formula":  "=SUBTOTAL(9,E8:E11)",
+                                                "value":  -1576744.3199999998
+                                            }
+                                        ]
+                       },
+                       {
+                           "name":  "Monthly Trends",
+                           "rows":  18,
+                           "cols":  6,
+                           "freeze":  true,
+                           "splitRow":  7,
+                           "autoFilter":  true,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "$7:$7",
+                           "formulaCount":  4,
+                           "errorCount":  0,
+                           "formulas":  [
+                                            {
+                                                "addr":  "B18",
+                                                "formula":  "=SUBTOTAL(9,B8:B17)",
+                                                "value":  693
+                                            },
+                                            {
+                                                "addr":  "C18",
+                                                "formula":  "=SUBTOTAL(9,C8:C17)",
+                                                "value":  4141175.3100000005
+                                            },
+                                            {
+                                                "addr":  "D18",
+                                                "formula":  "=SUBTOTAL(9,D8:D17)",
+                                                "value":  2564430.9899999993
+                                            },
+                                            {
+                                                "addr":  "E18",
+                                                "formula":  "=SUBTOTAL(9,E8:E17)",
+                                                "value":  -1576744.3199999998
+                                            }
+                                        ]
+                       },
+                       {
+                           "name":  "KPI Summary",
+                           "rows":  12,
+                           "cols":  5,
+                           "freeze":  true,
+                           "splitRow":  6,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  2,
+                           "printTitleRows":  "$6:$6",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Monthly Trends (2)",
+                           "rows":  18,
+                           "cols":  4,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Data Quality",
+                           "rows":  8,
+                           "cols":  4,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  2,
+                           "fitWide":  1,
+                           "printTitleRows":  "$6:$6",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Report Information",
+                           "rows":  26,
+                           "cols":  2,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       }
+                   ]
+    },
+    {
+        "file":  "PR-06_Outstanding_Insurance_Payments.xlsx",
+        "opened":  true,
+        "sheets":  [
+                       {
+                           "name":  "Executive Summary",
+                           "rows":  13,
+                           "cols":  4,
+                           "freeze":  true,
+                           "splitRow":  5,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Detailed Records",
+                           "rows":  11,
+                           "cols":  8,
+                           "freeze":  true,
+                           "splitRow":  7,
+                           "autoFilter":  true,
+                           "paper":  1,
+                           "orientation":  2,
+                           "fitWide":  1,
+                           "printTitleRows":  "$7:$7",
+                           "formulaCount":  7,
+                           "errorCount":  0,
+                           "formulas":  [
+                                            {
+                                                "addr":  "B11",
+                                                "formula":  "=SUBTOTAL(9,B8:B10)",
+                                                "value":  385
+                                            },
+                                            {
+                                                "addr":  "C11",
+                                                "formula":  "=SUBTOTAL(9,C8:C10)",
+                                                "value":  1121754.35
+                                            },
+                                            {
+                                                "addr":  "D11",
+                                                "formula":  "=SUBTOTAL(9,D8:D10)",
+                                                "value":  92076.43
+                                            },
+                                            {
+                                                "addr":  "E11",
+                                                "formula":  "=SUBTOTAL(9,E8:E10)",
+                                                "value":  102962.41
+                                            },
+                                            {
+                                                "addr":  "F11",
+                                                "formula":  "=SUBTOTAL(9,F8:F10)",
+                                                "value":  111612.09999999999
+                                            },
+                                            {
+                                                "addr":  "G11",
+                                                "formula":  "=SUBTOTAL(9,G8:G10)",
+                                                "value":  61900.850000000006
+                                            },
+                                            {
+                                                "addr":  "H11",
+                                                "formula":  "=SUBTOTAL(9,H8:H10)",
+                                                "value":  753202.56
+                                            }
+                                        ]
+                       },
+                       {
+                           "name":  "Outstanding insurance by aging",
+                           "rows":  14,
+                           "cols":  3,
+                           "freeze":  true,
+                           "splitRow":  7,
+                           "autoFilter":  true,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "$7:$7",
+                           "formulaCount":  2,
+                           "errorCount":  0,
+                           "formulas":  [
+                                            {
+                                                "addr":  "B13",
+                                                "formula":  "=SUBTOTAL(9,B8:B12)",
+                                                "value":  385
+                                            },
+                                            {
+                                                "addr":  "C13",
+                                                "formula":  "=SUBTOTAL(9,C8:C12)",
+                                                "value":  1121754.35
+                                            }
+                                        ]
+                       },
+                       {
+                           "name":  "KPI Summary",
+                           "rows":  10,
+                           "cols":  5,
+                           "freeze":  true,
+                           "splitRow":  6,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  2,
+                           "printTitleRows":  "$6:$6",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Chart Data",
+                           "rows":  13,
+                           "cols":  4,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Data Quality",
+                           "rows":  7,
+                           "cols":  4,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  2,
+                           "fitWide":  1,
+                           "printTitleRows":  "$6:$6",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Report Information",
+                           "rows":  25,
+                           "cols":  2,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       }
+                   ]
+    },
+    {
+        "file":  "PR-07_Outstanding_Patient_Balances.xlsx",
+        "opened":  true,
+        "sheets":  [
+                       {
+                           "name":  "Executive Summary",
+                           "rows":  12,
+                           "cols":  4,
+                           "freeze":  true,
+                           "splitRow":  5,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Detailed Records",
+                           "rows":  12,
+                           "cols":  8,
+                           "freeze":  true,
+                           "splitRow":  7,
+                           "autoFilter":  true,
+                           "paper":  1,
+                           "orientation":  2,
+                           "fitWide":  1,
+                           "printTitleRows":  "$7:$7",
+                           "formulaCount":  7,
+                           "errorCount":  0,
+                           "formulas":  [
+                                            {
+                                                "addr":  "B12",
+                                                "formula":  "=SUBTOTAL(9,B8:B11)",
+                                                "value":  509
+                                            },
+                                            {
+                                                "addr":  "C12",
+                                                "formula":  "=SUBTOTAL(9,C8:C11)",
+                                                "value":  1568050.13
+                                            },
+                                            {
+                                                "addr":  "D12",
+                                                "formula":  "=SUBTOTAL(9,D8:D11)",
+                                                "value":  168421.85
+                                            },
+                                            {
+                                                "addr":  "E12",
+                                                "formula":  "=SUBTOTAL(9,E8:E11)",
+                                                "value":  85881.75
+                                            },
+                                            {
+                                                "addr":  "F12",
+                                                "formula":  "=SUBTOTAL(9,F8:F11)",
+                                                "value":  141587.40000000002
+                                            },
+                                            {
+                                                "addr":  "G12",
+                                                "formula":  "=SUBTOTAL(9,G8:G11)",
+                                                "value":  184689.56
+                                            },
+                                            {
+                                                "addr":  "H12",
+                                                "formula":  "=SUBTOTAL(9,H8:H11)",
+                                                "value":  987469.57000000007
+                                            }
+                                        ]
+                       },
+                       {
+                           "name":  "Outstanding patient balance by",
+                           "rows":  14,
+                           "cols":  3,
+                           "freeze":  true,
+                           "splitRow":  7,
+                           "autoFilter":  true,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "$7:$7",
+                           "formulaCount":  2,
+                           "errorCount":  0,
+                           "formulas":  [
+                                            {
+                                                "addr":  "B13",
+                                                "formula":  "=SUBTOTAL(9,B8:B12)",
+                                                "value":  509
+                                            },
+                                            {
+                                                "addr":  "C13",
+                                                "formula":  "=SUBTOTAL(9,C8:C12)",
+                                                "value":  1568050.13
+                                            }
+                                        ]
+                       },
+                       {
+                           "name":  "KPI Summary",
+                           "rows":  9,
+                           "cols":  5,
+                           "freeze":  true,
+                           "splitRow":  6,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  2,
+                           "printTitleRows":  "$6:$6",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Chart Data",
+                           "rows":  13,
+                           "cols":  4,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Data Quality",
+                           "rows":  7,
+                           "cols":  4,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  2,
+                           "fitWide":  1,
+                           "printTitleRows":  "$6:$6",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Report Information",
+                           "rows":  25,
+                           "cols":  2,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       }
+                   ]
+    },
+    {
+        "file":  "PR-08_Accounts_Receivable_Aging.xlsx",
+        "opened":  true,
+        "sheets":  [
+                       {
+                           "name":  "Executive Summary",
+                           "rows":  14,
+                           "cols":  4,
+                           "freeze":  true,
+                           "splitRow":  5,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Detailed Records",
+                           "rows":  12,
+                           "cols":  5,
+                           "freeze":  true,
+                           "splitRow":  7,
+                           "autoFilter":  true,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "$7:$7",
+                           "formulaCount":  4,
+                           "errorCount":  0,
+                           "formulas":  [
+                                            {
+                                                "addr":  "B12",
+                                                "formula":  "=SUBTOTAL(9,B8:B11)",
+                                                "value":  509
+                                            },
+                                            {
+                                                "addr":  "C12",
+                                                "formula":  "=SUBTOTAL(9,C8:C11)",
+                                                "value":  1121754.35
+                                            },
+                                            {
+                                                "addr":  "D12",
+                                                "formula":  "=SUBTOTAL(9,D8:D11)",
+                                                "value":  1568050.13
+                                            },
+                                            {
+                                                "addr":  "E12",
+                                                "formula":  "=SUBTOTAL(9,E8:E11)",
+                                                "value":  2689804.48
+                                            }
+                                        ]
+                       },
+                       {
+                           "name":  "AR aging buckets",
+                           "rows":  13,
+                           "cols":  5,
+                           "freeze":  true,
+                           "splitRow":  7,
+                           "autoFilter":  true,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "$7:$7",
+                           "formulaCount":  4,
+                           "errorCount":  0,
+                           "formulas":  [
+                                            {
+                                                "addr":  "B13",
+                                                "formula":  "=SUBTOTAL(9,B8:B12)",
+                                                "value":  509
+                                            },
+                                            {
+                                                "addr":  "C13",
+                                                "formula":  "=SUBTOTAL(9,C8:C12)",
+                                                "value":  1121754.35
+                                            },
+                                            {
+                                                "addr":  "D13",
+                                                "formula":  "=SUBTOTAL(9,D8:D12)",
+                                                "value":  1568050.13
+                                            },
+                                            {
+                                                "addr":  "E13",
+                                                "formula":  "=SUBTOTAL(9,E8:E12)",
+                                                "value":  2689804.48
+                                            }
+                                        ]
+                       },
+                       {
+                           "name":  "KPI Summary",
+                           "rows":  11,
+                           "cols":  5,
+                           "freeze":  true,
+                           "splitRow":  6,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  2,
+                           "printTitleRows":  "$6:$6",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Chart Data",
+                           "rows":  13,
+                           "cols":  4,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Data Quality",
+                           "rows":  7,
+                           "cols":  4,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  2,
+                           "fitWide":  1,
+                           "printTitleRows":  "$6:$6",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Report Information",
+                           "rows":  25,
+                           "cols":  2,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       }
+                   ]
+    },
+    {
+        "file":  "PR-09_Denied_and_Rejected_Claims.xlsx",
+        "opened":  true,
+        "sheets":  [
+                       {
+                           "name":  "Executive Summary",
+                           "rows":  15,
+                           "cols":  4,
+                           "freeze":  true,
+                           "splitRow":  5,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Claims by status class",
+                           "rows":  12,
+                           "cols":  4,
+                           "freeze":  true,
+                           "splitRow":  7,
+                           "autoFilter":  true,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "$7:$7",
+                           "formulaCount":  3,
+                           "errorCount":  0,
+                           "formulas":  [
+                                            {
+                                                "addr":  "B12",
+                                                "formula":  "=SUBTOTAL(9,B8:B11)",
+                                                "value":  27
+                                            },
+                                            {
+                                                "addr":  "C12",
+                                                "formula":  "=SUBTOTAL(9,C8:C11)",
+                                                "value":  117392.83
+                                            },
+                                            {
+                                                "addr":  "D12",
+                                                "formula":  "=SUBTOTAL(9,D8:D11)",
+                                                "value":  117392.83
+                                            }
+                                        ]
+                       },
+                       {
+                           "name":  "Payer Breakdown",
+                           "rows":  12,
+                           "cols":  4,
+                           "freeze":  true,
+                           "splitRow":  7,
+                           "autoFilter":  true,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "$7:$7",
+                           "formulaCount":  2,
+                           "errorCount":  0,
+                           "formulas":  [
+                                            {
+                                                "addr":  "B12",
+                                                "formula":  "=SUBTOTAL(9,B8:B11)",
+                                                "value":  27
+                                            },
+                                            {
+                                                "addr":  "D12",
+                                                "formula":  "=SUBTOTAL(9,D8:D11)",
+                                                "value":  117392.82999999999
+                                            }
+                                        ]
+                       },
+                       {
+                           "name":  "KPI Summary",
+                           "rows":  12,
+                           "cols":  5,
+                           "freeze":  true,
+                           "splitRow":  6,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  2,
+                           "printTitleRows":  "$6:$6",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Chart Data",
+                           "rows":  12,
+                           "cols":  4,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Data Quality",
+                           "rows":  7,
+                           "cols":  4,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  2,
+                           "fitWide":  1,
+                           "printTitleRows":  "$6:$6",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Report Information",
+                           "rows":  26,
+                           "cols":  2,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       }
+                   ]
+    },
+    {
+        "file":  "PR-10_Revenue_Leakage.xlsx",
+        "opened":  true,
+        "sheets":  [
+                       {
+                           "name":  "Executive Summary",
+                           "rows":  11,
+                           "cols":  4,
+                           "freeze":  true,
+                           "splitRow":  5,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Leakage by class (each case cou",
+                           "rows":  13,
+                           "cols":  3,
+                           "freeze":  true,
+                           "splitRow":  7,
+                           "autoFilter":  true,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "$7:$7",
+                           "formulaCount":  2,
+                           "errorCount":  0,
+                           "formulas":  [
+                                            {
+                                                "addr":  "B13",
+                                                "formula":  "=SUBTOTAL(9,B8:B12)",
+                                                "value":  47
+                                            },
+                                            {
+                                                "addr":  "C13",
+                                                "formula":  "=SUBTOTAL(9,C8:C12)",
+                                                "value":  117392.83
+                                            }
+                                        ]
+                       },
+                       {
+                           "name":  "KPI Summary",
+                           "rows":  8,
+                           "cols":  5,
+                           "freeze":  true,
+                           "splitRow":  6,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  2,
+                           "printTitleRows":  "$6:$6",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Chart Data",
+                           "rows":  13,
+                           "cols":  4,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Data Quality",
+                           "rows":  7,
+                           "cols":  4,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  2,
+                           "fitWide":  1,
+                           "printTitleRows":  "$6:$6",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Report Information",
+                           "rows":  24,
+                           "cols":  2,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       }
+                   ]
+    },
+    {
+        "file":  "PR-11_Insurance_Underpayments.xlsx",
+        "opened":  true,
+        "sheets":  [
+                       {
+                           "name":  "Executive Summary",
+                           "rows":  12,
+                           "cols":  4,
+                           "freeze":  true,
+                           "splitRow":  5,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Payer Breakdown",
+                           "rows":  8,
+                           "cols":  5,
+                           "freeze":  true,
+                           "splitRow":  7,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "$7:$7",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "KPI Summary",
+                           "rows":  9,
+                           "cols":  5,
+                           "freeze":  true,
+                           "splitRow":  6,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  2,
+                           "printTitleRows":  "$6:$6",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Data Quality",
+                           "rows":  7,
+                           "cols":  4,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  2,
+                           "fitWide":  1,
+                           "printTitleRows":  "$6:$6",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Report Information",
+                           "rows":  26,
+                           "cols":  2,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       }
+                   ]
+    },
+    {
+        "file":  "PR-12_Surgeon_Productivity.xlsx",
+        "opened":  true,
+        "sheets":  [
+                       {
+                           "name":  "Executive Summary",
+                           "rows":  12,
+                           "cols":  4,
+                           "freeze":  true,
+                           "splitRow":  5,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Detailed Records",
+                           "rows":  14,
+                           "cols":  7,
+                           "freeze":  true,
+                           "splitRow":  7,
+                           "autoFilter":  true,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "$7:$7",
+                           "formulaCount":  4,
+                           "errorCount":  0,
+                           "formulas":  [
+                                            {
+                                                "addr":  "C14",
+                                                "formula":  "=SUBTOTAL(9,C8:C13)",
+                                                "value":  91
+                                            },
+                                            {
+                                                "addr":  "D14",
+                                                "formula":  "=SUBTOTAL(9,D8:D13)",
+                                                "value":  91
+                                            },
+                                            {
+                                                "addr":  "E14",
+                                                "formula":  "=SUBTOTAL(9,E8:E13)",
+                                                "value":  6406
+                                            },
+                                            {
+                                                "addr":  "F14",
+                                                "formula":  "=SUBTOTAL(9,F8:F13)",
+                                                "value":  1935
+                                            }
+                                        ]
+                       },
+                       {
+                           "name":  "KPI Summary",
+                           "rows":  9,
+                           "cols":  5,
+                           "freeze":  true,
+                           "splitRow":  6,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  2,
+                           "printTitleRows":  "$6:$6",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Chart Data",
+                           "rows":  14,
+                           "cols":  4,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Data Quality",
+                           "rows":  7,
+                           "cols":  4,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  2,
+                           "fitWide":  1,
+                           "printTitleRows":  "$6:$6",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Report Information",
+                           "rows":  24,
+                           "cols":  2,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       }
+                   ]
+    },
+    {
+        "file":  "PR-13_Surgeon_Financial_Scorecard.xlsx",
+        "opened":  true,
+        "sheets":  [
+                       {
+                           "name":  "Executive Summary",
+                           "rows":  12,
+                           "cols":  4,
+                           "freeze":  true,
+                           "splitRow":  5,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Detailed Records",
+                           "rows":  15,
+                           "cols":  7,
+                           "freeze":  true,
+                           "splitRow":  7,
+                           "autoFilter":  true,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "$7:$7",
+                           "formulaCount":  4,
+                           "errorCount":  0,
+                           "formulas":  [
+                                            {
+                                                "addr":  "C14",
+                                                "formula":  "=SUBTOTAL(9,C8:C13)",
+                                                "value":  522746.43999999994
+                                            },
+                                            {
+                                                "addr":  "D14",
+                                                "formula":  "=SUBTOTAL(9,D8:D13)",
+                                                "value":  276245.39
+                                            },
+                                            {
+                                                "addr":  "E14",
+                                                "formula":  "=SUBTOTAL(9,E8:E13)",
+                                                "value":  170307.92000000004
+                                            },
+                                            {
+                                                "addr":  "F14",
+                                                "formula":  "=SUBTOTAL(9,F8:F13)",
+                                                "value":  360944.59
+                                            }
+                                        ]
+                       },
+                       {
+                           "name":  "KPI Summary",
+                           "rows":  9,
+                           "cols":  5,
+                           "freeze":  true,
+                           "splitRow":  6,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  2,
+                           "printTitleRows":  "$6:$6",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Chart Data",
+                           "rows":  14,
+                           "cols":  4,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Data Quality",
+                           "rows":  7,
+                           "cols":  4,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  2,
+                           "fitWide":  1,
+                           "printTitleRows":  "$6:$6",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Report Information",
+                           "rows":  27,
+                           "cols":  2,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       }
+                   ]
+    },
+    {
+        "file":  "PR-14_Payer_Performance_Scorecard.xlsx",
+        "opened":  true,
+        "sheets":  [
+                       {
+                           "name":  "Executive Summary",
+                           "rows":  13,
+                           "cols":  4,
+                           "freeze":  true,
+                           "splitRow":  5,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Detailed Records",
+                           "rows":  13,
+                           "cols":  8,
+                           "freeze":  true,
+                           "splitRow":  7,
+                           "autoFilter":  true,
+                           "paper":  1,
+                           "orientation":  2,
+                           "fitWide":  1,
+                           "printTitleRows":  "$7:$7",
+                           "formulaCount":  4,
+                           "errorCount":  0,
+                           "formulas":  [
+                                            {
+                                                "addr":  "B12",
+                                                "formula":  "=SUBTOTAL(9,B8:B11)",
+                                                "value":  1003
+                                            },
+                                            {
+                                                "addr":  "C12",
+                                                "formula":  "=SUBTOTAL(9,C8:C11)",
+                                                "value":  5625294.2
+                                            },
+                                            {
+                                                "addr":  "D12",
+                                                "formula":  "=SUBTOTAL(9,D8:D11)",
+                                                "value":  2946049.9499999997
+                                            },
+                                            {
+                                                "addr":  "H12",
+                                                "formula":  "=SUBTOTAL(9,H8:H11)",
+                                                "value":  1121754.35
+                                            }
+                                        ]
+                       },
+                       {
+                           "name":  "KPI Summary",
+                           "rows":  10,
+                           "cols":  5,
+                           "freeze":  true,
+                           "splitRow":  6,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  2,
+                           "printTitleRows":  "$6:$6",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Chart Data",
+                           "rows":  12,
+                           "cols":  4,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Data Quality",
+                           "rows":  7,
+                           "cols":  4,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  2,
+                           "fitWide":  1,
+                           "printTitleRows":  "$6:$6",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Report Information",
+                           "rows":  27,
+                           "cols":  2,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       }
+                   ]
+    },
+    {
+        "file":  "PR-15_CPT_Economics_and_Profitability.xlsx",
+        "opened":  true,
+        "sheets":  [
+                       {
+                           "name":  "Executive Summary",
+                           "rows":  12,
+                           "cols":  4,
+                           "freeze":  true,
+                           "splitRow":  5,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Detailed Records",
+                           "rows":  13,
+                           "cols":  9,
+                           "freeze":  true,
+                           "splitRow":  7,
+                           "autoFilter":  true,
+                           "paper":  1,
+                           "orientation":  2,
+                           "fitWide":  1,
+                           "printTitleRows":  "$7:$7",
+                           "formulaCount":  6,
+                           "errorCount":  0,
+                           "formulas":  [
+                                            {
+                                                "addr":  "B12",
+                                                "formula":  "=SUBTOTAL(9,B8:B11)",
+                                                "value":  91
+                                            },
+                                            {
+                                                "addr":  "C12",
+                                                "formula":  "=SUBTOTAL(9,C8:C11)",
+                                                "value":  119
+                                            },
+                                            {
+                                                "addr":  "D12",
+                                                "formula":  "=SUBTOTAL(9,D8:D11)",
+                                                "value":  522746.44000000006
+                                            },
+                                            {
+                                                "addr":  "E12",
+                                                "formula":  "=SUBTOTAL(9,E8:E11)",
+                                                "value":  522746.44000000006
+                                            },
+                                            {
+                                                "addr":  "F12",
+                                                "formula":  "=SUBTOTAL(9,F8:F11)",
+                                                "value":  170307.91999999998
+                                            },
+                                            {
+                                                "addr":  "G12",
+                                                "formula":  "=SUBTOTAL(9,G8:G11)",
+                                                "value":  360944.59
+                                            }
+                                        ]
+                       },
+                       {
+                           "name":  "KPI Summary",
+                           "rows":  9,
+                           "cols":  5,
+                           "freeze":  true,
+                           "splitRow":  6,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  2,
+                           "printTitleRows":  "$6:$6",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Chart Data",
+                           "rows":  12,
+                           "cols":  4,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Data Quality",
+                           "rows":  7,
+                           "cols":  4,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  2,
+                           "fitWide":  1,
+                           "printTitleRows":  "$6:$6",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Report Information",
+                           "rows":  27,
+                           "cols":  2,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       }
+                   ]
+    },
+    {
+        "file":  "PR-16_Implant_Cost_and_Profitability.xlsx",
+        "opened":  true,
+        "sheets":  [
+                       {
+                           "name":  "Executive Summary",
+                           "rows":  13,
+                           "cols":  4,
+                           "freeze":  true,
+                           "splitRow":  5,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Implant cases by surgeon",
+                           "rows":  14,
+                           "cols":  7,
+                           "freeze":  true,
+                           "splitRow":  7,
+                           "autoFilter":  true,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "$7:$7",
+                           "formulaCount":  4,
+                           "errorCount":  0,
+                           "formulas":  [
+                                            {
+                                                "addr":  "B14",
+                                                "formula":  "=SUBTOTAL(9,B8:B13)",
+                                                "value":  77
+                                            },
+                                            {
+                                                "addr":  "C14",
+                                                "formula":  "=SUBTOTAL(9,C8:C13)",
+                                                "value":  204960.46
+                                            },
+                                            {
+                                                "addr":  "E14",
+                                                "formula":  "=SUBTOTAL(9,E8:E13)",
+                                                "value":  378988.14
+                                            },
+                                            {
+                                                "addr":  "G14",
+                                                "formula":  "=SUBTOTAL(9,G8:G13)",
+                                                "value":  96450.74
+                                            }
+                                        ]
+                       },
+                       {
+                           "name":  "KPI Summary",
+                           "rows":  10,
+                           "cols":  5,
+                           "freeze":  true,
+                           "splitRow":  6,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  2,
+                           "printTitleRows":  "$6:$6",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Chart Data",
+                           "rows":  14,
+                           "cols":  4,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Data Quality",
+                           "rows":  8,
+                           "cols":  4,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  2,
+                           "fitWide":  1,
+                           "printTitleRows":  "$6:$6",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Report Information",
+                           "rows":  26,
+                           "cols":  2,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       }
+                   ]
+    },
+    {
+        "file":  "PR-17_Operating_Room_Utilization.xlsx",
+        "opened":  true,
+        "sheets":  [
+                       {
+                           "name":  "Executive Summary",
+                           "rows":  13,
+                           "cols":  4,
+                           "freeze":  true,
+                           "splitRow":  5,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Utilization by room",
+                           "rows":  12,
+                           "cols":  8,
+                           "freeze":  true,
+                           "splitRow":  7,
+                           "autoFilter":  true,
+                           "paper":  1,
+                           "orientation":  2,
+                           "fitWide":  1,
+                           "printTitleRows":  "$7:$7",
+                           "formulaCount":  5,
+                           "errorCount":  0,
+                           "formulas":  [
+                                            {
+                                                "addr":  "B12",
+                                                "formula":  "=SUBTOTAL(9,B8:B11)",
+                                                "value":  91
+                                            },
+                                            {
+                                                "addr":  "D12",
+                                                "formula":  "=SUBTOTAL(9,D8:D11)",
+                                                "value":  6406
+                                            },
+                                            {
+                                                "addr":  "E12",
+                                                "formula":  "=SUBTOTAL(9,E8:E11)",
+                                                "value":  1414
+                                            },
+                                            {
+                                                "addr":  "F12",
+                                                "formula":  "=SUBTOTAL(9,F8:F11)",
+                                                "value":  7820
+                                            },
+                                            {
+                                                "addr":  "G12",
+                                                "formula":  "=SUBTOTAL(9,G8:G11)",
+                                                "value":  72000
+                                            }
+                                        ]
+                       },
+                       {
+                           "name":  "KPI Summary",
+                           "rows":  10,
+                           "cols":  5,
+                           "freeze":  true,
+                           "splitRow":  6,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  2,
+                           "printTitleRows":  "$6:$6",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Chart Data",
+                           "rows":  12,
+                           "cols":  4,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Data Quality",
+                           "rows":  7,
+                           "cols":  4,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  2,
+                           "fitWide":  1,
+                           "printTitleRows":  "$6:$6",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Report Information",
+                           "rows":  24,
+                           "cols":  2,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       }
+                   ]
+    },
+    {
+        "file":  "PR-18_OR_Block_Utilization.xlsx",
+        "opened":  true,
+        "sheets":  [
+                       {
+                           "name":  "Executive Summary",
+                           "rows":  13,
+                           "cols":  4,
+                           "freeze":  true,
+                           "splitRow":  5,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Block utilization by surgeon",
+                           "rows":  14,
+                           "cols":  6,
+                           "freeze":  true,
+                           "splitRow":  7,
+                           "autoFilter":  true,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "$7:$7",
+                           "formulaCount":  4,
+                           "errorCount":  0,
+                           "formulas":  [
+                                            {
+                                                "addr":  "B14",
+                                                "formula":  "=SUBTOTAL(9,B8:B13)",
+                                                "value":  87
+                                            },
+                                            {
+                                                "addr":  "C14",
+                                                "formula":  "=SUBTOTAL(9,C8:C13)",
+                                                "value":  20880
+                                            },
+                                            {
+                                                "addr":  "D14",
+                                                "formula":  "=SUBTOTAL(9,D8:D13)",
+                                                "value":  6406
+                                            },
+                                            {
+                                                "addr":  "E14",
+                                                "formula":  "=SUBTOTAL(9,E8:E13)",
+                                                "value":  14474
+                                            }
+                                        ]
+                       },
+                       {
+                           "name":  "KPI Summary",
+                           "rows":  10,
+                           "cols":  5,
+                           "freeze":  true,
+                           "splitRow":  6,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  2,
+                           "printTitleRows":  "$6:$6",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Chart Data",
+                           "rows":  14,
+                           "cols":  4,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Data Quality",
+                           "rows":  7,
+                           "cols":  4,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  2,
+                           "fitWide":  1,
+                           "printTitleRows":  "$6:$6",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Report Information",
+                           "rows":  24,
+                           "cols":  2,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       }
+                   ]
+    },
+    {
+        "file":  "PR-19_Management_P_L.xlsx",
+        "opened":  true,
+        "sheets":  [
+                       {
+                           "name":  "Executive Summary",
+                           "rows":  14,
+                           "cols":  4,
+                           "freeze":  true,
+                           "splitRow":  5,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Financial Breakdown",
+                           "rows":  19,
+                           "cols":  5,
+                           "freeze":  true,
+                           "splitRow":  7,
+                           "autoFilter":  true,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "$7:$7",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Monthly Trends",
+                           "rows":  20,
+                           "cols":  5,
+                           "freeze":  true,
+                           "splitRow":  7,
+                           "autoFilter":  true,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "$7:$7",
+                           "formulaCount":  4,
+                           "errorCount":  0,
+                           "formulas":  [
+                                            {
+                                                "addr":  "B20",
+                                                "formula":  "=SUBTOTAL(9,B8:B19)",
+                                                "value":  969
+                                            },
+                                            {
+                                                "addr":  "C20",
+                                                "formula":  "=SUBTOTAL(9,C8:C19)",
+                                                "value":  5445696.1499999994
+                                            },
+                                            {
+                                                "addr":  "D20",
+                                                "formula":  "=SUBTOTAL(9,D8:D19)",
+                                                "value":  2053176.6300000001
+                                            },
+                                            {
+                                                "addr":  "E20",
+                                                "formula":  "=SUBTOTAL(9,E8:E19)",
+                                                "value":  3526840.9099999992
+                                            }
+                                        ]
+                       },
+                       {
+                           "name":  "KPI Summary",
+                           "rows":  11,
+                           "cols":  5,
+                           "freeze":  true,
+                           "splitRow":  6,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  2,
+                           "printTitleRows":  "$6:$6",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Monthly Trends (2)",
+                           "rows":  20,
+                           "cols":  4,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Data Quality",
+                           "rows":  7,
+                           "cols":  4,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  2,
+                           "fitWide":  1,
+                           "printTitleRows":  "$6:$6",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Report Information",
+                           "rows":  27,
+                           "cols":  2,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       }
+                   ]
+    },
+    {
+        "file":  "PR-20_Budget_vs_Actual.xlsx",
+        "opened":  true,
+        "sheets":  [
+                       {
+                           "name":  "Executive Summary",
+                           "rows":  12,
+                           "cols":  4,
+                           "freeze":  true,
+                           "splitRow":  5,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Detailed Records",
+                           "rows":  17,
+                           "cols":  7,
+                           "freeze":  true,
+                           "splitRow":  7,
+                           "autoFilter":  true,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "$7:$7",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "KPI Summary",
+                           "rows":  9,
+                           "cols":  5,
+                           "freeze":  true,
+                           "splitRow":  6,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  2,
+                           "printTitleRows":  "$6:$6",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Chart Data",
+                           "rows":  11,
+                           "cols":  4,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Data Quality",
+                           "rows":  7,
+                           "cols":  4,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  2,
+                           "fitWide":  1,
+                           "printTitleRows":  "$6:$6",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Report Information",
+                           "rows":  25,
+                           "cols":  2,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       }
+                   ]
+    },
+    {
+        "file":  "PR-21_Break_Even_Analysis.xlsx",
+        "opened":  true,
+        "sheets":  [
+                       {
+                           "name":  "Executive Summary",
+                           "rows":  13,
+                           "cols":  4,
+                           "freeze":  true,
+                           "splitRow":  5,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Break-even model",
+                           "rows":  16,
+                           "cols":  2,
+                           "freeze":  true,
+                           "splitRow":  7,
+                           "autoFilter":  true,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "$7:$7",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "KPI Summary",
+                           "rows":  10,
+                           "cols":  5,
+                           "freeze":  true,
+                           "splitRow":  6,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  2,
+                           "printTitleRows":  "$6:$6",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Chart Data",
+                           "rows":  13,
+                           "cols":  4,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Data Quality",
+                           "rows":  7,
+                           "cols":  4,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  2,
+                           "fitWide":  1,
+                           "printTitleRows":  "$6:$6",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Report Information",
+                           "rows":  25,
+                           "cols":  2,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       }
+                   ]
+    },
+    {
+        "file":  "PR-22_Board_of_Directors_Package.xlsx",
+        "opened":  true,
+        "sheets":  [
+                       {
+                           "name":  "Executive Summary",
+                           "rows":  18,
+                           "cols":  4,
+                           "freeze":  true,
+                           "splitRow":  5,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Board highlights",
+                           "rows":  17,
+                           "cols":  4,
+                           "freeze":  true,
+                           "splitRow":  7,
+                           "autoFilter":  true,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "$7:$7",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Financial risks",
+                           "rows":  11,
+                           "cols":  3,
+                           "freeze":  true,
+                           "splitRow":  7,
+                           "autoFilter":  true,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "$7:$7",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "KPI Summary",
+                           "rows":  11,
+                           "cols":  5,
+                           "freeze":  true,
+                           "splitRow":  6,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  2,
+                           "printTitleRows":  "$6:$6",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Monthly Trends",
+                           "rows":  14,
+                           "cols":  4,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Data Quality",
+                           "rows":  10,
+                           "cols":  4,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  2,
+                           "fitWide":  1,
+                           "printTitleRows":  "$6:$6",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Report Information",
+                           "rows":  29,
+                           "cols":  2,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       }
+                   ]
+    },
+    {
+        "file":  "PR-23_13_Week_Cash_Flow_Forecast.xlsx",
+        "opened":  true,
+        "sheets":  [
+                       {
+                           "name":  "Executive Summary",
+                           "rows":  12,
+                           "cols":  4,
+                           "freeze":  true,
+                           "splitRow":  5,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "13-week cash projection (PROJEC",
+                           "rows":  22,
+                           "cols":  5,
+                           "freeze":  true,
+                           "splitRow":  7,
+                           "autoFilter":  true,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "$7:$7",
+                           "formulaCount":  3,
+                           "errorCount":  0,
+                           "formulas":  [
+                                            {
+                                                "addr":  "B21",
+                                                "formula":  "=SUBTOTAL(9,B8:B20)",
+                                                "value":  2318347.0700000003
+                                            },
+                                            {
+                                                "addr":  "C21",
+                                                "formula":  "=SUBTOTAL(9,C8:C20)",
+                                                "value":  1235000
+                                            },
+                                            {
+                                                "addr":  "D21",
+                                                "formula":  "=SUBTOTAL(9,D8:D20)",
+                                                "value":  1083347.07
+                                            }
+                                        ]
+                       },
+                       {
+                           "name":  "KPI Summary",
+                           "rows":  9,
+                           "cols":  5,
+                           "freeze":  true,
+                           "splitRow":  6,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  2,
+                           "printTitleRows":  "$6:$6",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Chart Data",
+                           "rows":  21,
+                           "cols":  4,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Data Quality",
+                           "rows":  7,
+                           "cols":  4,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  2,
+                           "fitWide":  1,
+                           "printTitleRows":  "$6:$6",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Report Information",
+                           "rows":  29,
+                           "cols":  2,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       }
+                   ]
+    },
+    {
+        "file":  "PR-24_Five_Year_Financial_Pro_Forma.xlsx",
+        "opened":  true,
+        "sheets":  [
+                       {
+                           "name":  "Executive Summary",
+                           "rows":  13,
+                           "cols":  4,
+                           "freeze":  true,
+                           "splitRow":  5,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Financial Breakdown",
+                           "rows":  14,
+                           "cols":  11,
+                           "freeze":  true,
+                           "splitRow":  7,
+                           "autoFilter":  true,
+                           "paper":  1,
+                           "orientation":  2,
+                           "fitWide":  2,
+                           "printTitleRows":  "$7:$7",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Historical performance (actual,",
+                           "rows":  11,
+                           "cols":  6,
+                           "freeze":  true,
+                           "splitRow":  7,
+                           "autoFilter":  true,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "$7:$7",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Scenarios",
+                           "rows":  11,
+                           "cols":  6,
+                           "freeze":  true,
+                           "splitRow":  7,
+                           "autoFilter":  true,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "$7:$7",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Surgeon revenue forecast (BASE)",
+                           "rows":  14,
+                           "cols":  8,
+                           "freeze":  true,
+                           "splitRow":  7,
+                           "autoFilter":  true,
+                           "paper":  1,
+                           "orientation":  2,
+                           "fitWide":  1,
+                           "printTitleRows":  "$7:$7",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Payer mix",
+                           "rows":  12,
+                           "cols":  5,
+                           "freeze":  true,
+                           "splitRow":  7,
+                           "autoFilter":  true,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "$7:$7",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Annual case volume",
+                           "rows":  11,
+                           "cols":  3,
+                           "freeze":  true,
+                           "splitRow":  7,
+                           "autoFilter":  true,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "$7:$7",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Financing (below free cash flow",
+                           "rows":  10,
+                           "cols":  3,
+                           "freeze":  true,
+                           "splitRow":  7,
+                           "autoFilter":  true,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "$7:$7",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Assumptions and sources",
+                           "rows":  13,
+                           "cols":  4,
+                           "freeze":  true,
+                           "splitRow":  7,
+                           "autoFilter":  true,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "$7:$7",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "KPI Summary",
+                           "rows":  10,
+                           "cols":  5,
+                           "freeze":  true,
+                           "splitRow":  6,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  2,
+                           "printTitleRows":  "$6:$6",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Chart Data",
+                           "rows":  14,
+                           "cols":  4,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Data Quality",
+                           "rows":  7,
+                           "cols":  4,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  2,
+                           "fitWide":  1,
+                           "printTitleRows":  "$6:$6",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Report Information",
+                           "rows":  35,
+                           "cols":  2,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       }
+                   ]
+    },
+    {
+        "file":  "PR-25_Company_Valuation_Report.xlsx",
+        "opened":  true,
+        "sheets":  [
+                       {
+                           "name":  "Executive Summary",
+                           "rows":  15,
+                           "cols":  4,
+                           "freeze":  true,
+                           "splitRow":  5,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Discounted cash flow",
+                           "rows":  10,
+                           "cols":  7,
+                           "freeze":  true,
+                           "splitRow":  7,
+                           "autoFilter":  true,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "$7:$7",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Annual enterprise and equity va",
+                           "rows":  14,
+                           "cols":  6,
+                           "freeze":  true,
+                           "splitRow":  7,
+                           "autoFilter":  true,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "$7:$7",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Enterprise and equity value by",
+                           "rows":  13,
+                           "cols":  4,
+                           "freeze":  true,
+                           "splitRow":  7,
+                           "autoFilter":  true,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "$7:$7",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Enterprise value sensitivity (t",
+                           "rows":  9,
+                           "cols":  4,
+                           "freeze":  true,
+                           "splitRow":  7,
+                           "autoFilter":  true,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "$7:$7",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "EV   EBITDA multiple snapshots",
+                           "rows":  8,
+                           "cols":  4,
+                           "freeze":  true,
+                           "splitRow":  7,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "$7:$7",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "KPI Summary",
+                           "rows":  12,
+                           "cols":  5,
+                           "freeze":  true,
+                           "splitRow":  6,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  2,
+                           "printTitleRows":  "$6:$6",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Chart Data",
+                           "rows":  10,
+                           "cols":  4,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Data Quality",
+                           "rows":  8,
+                           "cols":  4,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  2,
+                           "fitWide":  1,
+                           "printTitleRows":  "$6:$6",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       },
+                       {
+                           "name":  "Report Information",
+                           "rows":  34,
+                           "cols":  2,
+                           "freeze":  false,
+                           "splitRow":  0,
+                           "autoFilter":  false,
+                           "paper":  1,
+                           "orientation":  1,
+                           "fitWide":  1,
+                           "printTitleRows":  "",
+                           "formulaCount":  0,
+                           "errorCount":  0,
+                           "formulas":  [
+
+                                        ]
+                       }
+                   ]
+    }
+]

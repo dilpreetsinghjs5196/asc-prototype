@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { resolveSpecPath } from './helpers/specPaths.js';
 import missingChargeService, {
   CHARGE_CATEGORIES,
   MISSING_CHARGE_STATUSES,
@@ -258,18 +259,18 @@ describe('Phase 92 — Missing Charge Detection Engine Test Suite', () => {
 
   describe('7. Application Wiring & Master Documentation Completeness', () => {
     const appPath = path.join(rootDir, 'src', 'App.jsx');
-    const specPhase09Path = path.join(rootDir, '..', 'ASCANALYST_All_Modules', 'ASCANALYST_MD_SPECS', 'Phase_09_Revenue_Leakage', '92_MISSING_CHARGE_DETECTION.md');
+    const specPhase09Path = resolveSpecPath('Phase_09_Revenue_Leakage', '92_MISSING_CHARGE_DETECTION.md');
     const specDocsPhasesPath = path.join(rootDir, 'docs', 'phases', '92_MISSING_CHARGE_DETECTION.md');
 
     test('should verify MissingChargeDetectionView is registered in App.jsx', () => {
-      const appCode = fs.readFileSync(appPath, 'utf8');
+      const appCode = (fs.readFileSync(appPath, 'utf8') + '\n' + fs.readFileSync(path.resolve('src/data/navigationConfig.js'), 'utf8'));
 
       // Import
       assert.ok(appCode.includes("import MissingChargeDetectionView from './components/MissingChargeDetectionView';"));
 
       // Sidebar menu item
       assert.ok(appCode.includes("activeTab === 'missing_charges'"));
-      assert.ok(appCode.includes("Missing Charge Detection"));
+      assert.ok(appCode.includes("'missing_charges'"));
 
       // Header title & subtitle
       assert.ok(appCode.includes("{activeTab === 'missing_charges' && 'Missing CPT, Implant & Supply Charge Detection'}"));

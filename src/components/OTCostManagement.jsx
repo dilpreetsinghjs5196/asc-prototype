@@ -1,3 +1,4 @@
+import { describeDataError } from '../utils/describeDataError';
 import React, { useState, useEffect } from 'react';
 import * as XLSX from 'xlsx';
 import { db } from '../lib/supabase';
@@ -67,7 +68,7 @@ export default function OTCostManagement({ activeFacility, facilities = [], isSu
         setCurrentPage(1); // Reset to first page on refresh
       }
     } catch (error) {
-      console.error('Error fetching OT extra costs:', error);
+      console.error('Error fetching OT extra costs:', describeDataError(error));
     } finally {
       setIsLoading(false);
     }

@@ -253,11 +253,11 @@ export default function RoleManagement({ activeFacility, facilities = [], isSupe
             width: '46px',
             height: '46px',
             borderRadius: '12px',
-            backgroundColor: 'rgba(99, 102, 241, 0.12)',
+            backgroundColor: 'rgba(13, 148, 136, 0.12)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            color: '#6366f1'
+            color: '#0d9488'
           }}>
             <Shield size={24} />
           </div>
@@ -334,13 +334,13 @@ export default function RoleManagement({ activeFacility, facilities = [], isSupe
                 gap: '8px',
                 padding: '10px 18px',
                 borderRadius: '10px',
-                background: 'linear-gradient(135deg, #6366f1, #4f46e5)',
+                background: 'linear-gradient(135deg, #0d9488, #0284c7)',
                 color: '#fff',
                 border: 'none',
                 fontWeight: '600',
                 fontSize: '0.88rem',
                 cursor: 'pointer',
-                boxShadow: '0 2px 8px rgba(79, 70, 229, 0.25)',
+                boxShadow: '0 2px 8px rgba(13, 148, 136, 0.25)',
                 transition: 'all 0.2s'
               }}
             >
@@ -457,9 +457,9 @@ export default function RoleManagement({ activeFacility, facilities = [], isSupe
                           borderRadius: '8px',
                           fontSize: '0.7rem',
                           fontWeight: '700',
-                          backgroundColor: 'rgba(99, 102, 241, 0.15)',
-                          color: '#6366f1',
-                          border: '1px solid rgba(99, 102, 241, 0.3)'
+                          backgroundColor: 'rgba(13, 148, 136, 0.15)',
+                          color: '#0d9488',
+                          border: '1px solid rgba(13, 148, 136, 0.3)'
                         }}>
                           Facility Custom
                         </span>
@@ -923,7 +923,7 @@ export default function RoleManagement({ activeFacility, facilities = [], isSupe
                 </button>
                 <button
                   type="submit"
-                  style={{ padding: '8px 20px', borderRadius: '8px', border: 'none', background: '#6366f1', color: '#fff', fontWeight: '600', cursor: 'pointer' }}
+                  style={{ padding: '8px 20px', borderRadius: '8px', border: 'none', background: '#0d9488', color: '#fff', fontWeight: '600', cursor: 'pointer' }}
                 >
                   Save Custom Role
                 </button>

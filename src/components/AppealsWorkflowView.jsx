@@ -31,6 +31,7 @@ import {
 import { buildLiveRcmViewPayloads } from '../services/liveCaseLogAnalyticsService';
 import { db } from '../lib/supabase';
 import './AppealsWorkflowView.css';
+import { secureLegacyCsvExport } from '../utils/secureExport';
 
 export default function AppealsWorkflowView({
   surgeries = null,
@@ -294,14 +295,8 @@ export default function AppealsWorkflowView({
       a.daysRemaining !== null ? a.daysRemaining : '',
       `"${a.assignedSpecialist || ''}"`
     ]);
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `ASC_Appeals_Roster_${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    // Server-authorized, audited, PHI-minimised export (src/utils/secureExport.js).
+    secureLegacyCsvExport({ fileName: `ASC_Appeals_Roster_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows, tableName: 'AppealsWorkflowView' });
   };
 
   // Grouped Analytics by Payer & Level
@@ -368,7 +363,7 @@ export default function AppealsWorkflowView({
               className="appeals-title"
               style={{
                 color: 'var(--text-primary)',
-                fontSize: '20px',
+                fontSize: '1.25rem',
                 fontWeight: 700,
                 margin: '0 0 4px 0',
                 display: 'block',
@@ -382,7 +377,7 @@ export default function AppealsWorkflowView({
               className="appeals-subtitle"
               style={{
                 color: 'var(--text-secondary)',
-                fontSize: '13px',
+                fontSize: '0.8125rem',
                 margin: 0,
                 display: 'block'
               }}

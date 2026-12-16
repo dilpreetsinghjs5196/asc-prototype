@@ -1,6 +1,7 @@
 .rpt-container {
   padding: 0;
-  background-color: var(--bg-main, #f8fafc);
+  background-color: var(--bg-main);
+  color: var(--text-primary);
   width: 100%;
   display: flex;
   flex-direction: column;
@@ -11,9 +12,10 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background-color: var(--bg-card, #ffffff);
-  border: 1px solid var(--border-color, #e2e8f0);
-  border-radius: 12px;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-card, 14px);
+  box-shadow: var(--shadow-card);
   padding: 16px 20px;
   gap: 16px;
   flex-wrap: wrap;
@@ -29,25 +31,25 @@
   width: 40px;
   height: 40px;
   border-radius: 10px;
-  background-color: #ecfdf5;
-  color: #059669;
+  background-color: var(--status-success-bg);
+  color: var(--color-teal);
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid #a7f3d0;
+  border: 1px solid var(--status-success-border);
 }
 
 .rpt-header-title h2 {
   margin: 0;
   font-size: 1.08rem;
   font-weight: 700;
-  color: var(--text-primary, #0f172a);
+  color: var(--text-primary);
 }
 
 .rpt-subtitle {
   margin: 2px 0 0 0;
   font-size: 0.8rem;
-  color: var(--text-secondary, #64748b);
+  color: var(--text-secondary);
 }
 
 .rpt-header-actions {
@@ -63,38 +65,56 @@
   background-color: #059669;
   color: #ffffff;
   border: none;
-  border-radius: 8px;
+  border-radius: var(--radius-control, 10px);
   padding: 8px 14px;
   font-size: 0.82rem;
   font-weight: 600;
   cursor: pointer;
+  transition: background-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.rpt-btn-primary:hover {
+  background-color: #047857;
 }
 
 .rpt-btn-secondary {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  background-color: var(--bg-card, #ffffff);
-  color: var(--text-primary, #1e293b);
-  border: 1px solid var(--border-color, #cbd5e1);
-  border-radius: 8px;
+  background-color: var(--bg-card);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-control, 10px);
   padding: 8px 14px;
   font-size: 0.82rem;
   font-weight: 600;
   cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.rpt-btn-secondary:hover {
+  background-color: var(--bg-card-hover, var(--bg-hover));
+  border-color: var(--color-sky);
 }
 
 .rpt-btn-mini {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  border: 1px solid var(--border-color, #cbd5e1);
-  background-color: var(--bg-card, #ffffff);
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-card);
+  color: var(--text-primary);
   border-radius: 6px;
   padding: 4px 8px;
   font-size: 0.74rem;
   font-weight: 600;
   cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.rpt-btn-mini:hover {
+  background-color: var(--bg-card-hover, var(--bg-hover));
+  border-color: var(--color-sky);
 }
 
 .rpt-banner {
@@ -108,15 +128,15 @@
 }
 
 .rpt-banner-success {
-  background-color: #ecfdf5;
+  background-color: var(--status-success-bg);
   color: #065f46;
-  border: 1px solid #a7f3d0;
+  border: 1px solid var(--status-success-border);
 }
 
 .rpt-banner-error {
-  background-color: #fff1f2;
+  background-color: var(--status-danger-bg);
   color: #9f1239;
-  border: 1px solid #fecdd3;
+  border: 1px solid var(--status-danger-border);
 }
 
 .rpt-banner-content {
@@ -130,6 +150,7 @@
   border: none;
   cursor: pointer;
   color: inherit;
+  border-radius: 6px;
 }
 
 .rpt-telemetry-grid {
@@ -139,9 +160,10 @@
 }
 
 .rpt-kpi-card {
-  background-color: var(--bg-card, #ffffff);
-  border: 1px solid var(--border-color, #e2e8f0);
-  border-radius: 12px;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-card, 14px);
+  box-shadow: var(--shadow-card);
   padding: 14px 16px;
 }
 
@@ -151,19 +173,20 @@
   gap: 6px;
   font-size: 0.78rem;
   font-weight: 600;
-  color: var(--text-secondary, #64748b);
+  color: var(--text-secondary);
 }
 
 .rpt-kpi-value {
   font-size: 1.45rem;
   font-weight: 700;
-  color: var(--text-primary, #0f172a);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
   margin: 6px 0 4px 0;
 }
 
 .rpt-kpi-meta {
   font-size: 0.74rem;
-  color: var(--text-secondary, #64748b);
+  color: var(--text-secondary);
 }
 
 .rpt-controls-bar {
@@ -177,10 +200,10 @@
 .rpt-subtabs {
   display: flex;
   gap: 6px;
-  background-color: var(--bg-toggle, #f1f5f9);
+  background-color: var(--bg-subtab);
   padding: 4px;
-  border-radius: 10px;
-  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: var(--radius-control, 10px);
+  border: 1px solid var(--border-color);
 }
 
 .rpt-subtab {
@@ -193,14 +216,20 @@
   border-radius: 7px;
   font-size: 0.8rem;
   font-weight: 600;
-  color: var(--text-secondary, #475569);
+  color: var(--text-secondary);
   cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.rpt-subtab:hover {
+  color: var(--text-primary);
+  background-color: var(--bg-card-hover, var(--bg-hover));
 }
 
 .rpt-subtab.active {
-  background-color: var(--bg-card, #ffffff);
-  color: #0284c7;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+  background-color: var(--bg-card);
+  color: var(--color-sky);
+  box-shadow: var(--shadow-sm);
 }
 
 .rpt-filter-group {
@@ -213,13 +242,18 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  background-color: var(--bg-card, #ffffff);
-  border: 1px solid var(--border-color, #cbd5e1);
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   padding: 0 12px;
   height: 38px;
   box-sizing: border-box;
-  color: var(--text-secondary, #64748b);
+  color: var(--text-secondary);
+}
+
+.rpt-search-box:focus-within {
+  box-shadow: var(--focus-ring);
+  border-color: var(--color-sky);
 }
 
 .rpt-search-box input {
@@ -227,14 +261,14 @@
   outline: none;
   background: transparent;
   font-size: 0.82rem;
-  color: var(--text-primary, #0f172a);
+  color: var(--text-primary);
   min-width: 210px;
 }
 
 .rpt-select {
-  background-color: var(--bg-card, #ffffff);
-  color: var(--text-primary, #0f172a);
-  border: 1px solid var(--border-color, #cbd5e1);
+  background-color: var(--bg-card);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   padding: 0 12px;
   height: 38px;
@@ -268,16 +302,21 @@
 }
 
 .rpt-def-card {
-  background-color: var(--bg-card, #ffffff);
-  border: 1px solid var(--border-color, #e2e8f0);
-  border-radius: 10px;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-control, 10px);
   padding: 12px;
   cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.rpt-def-card:hover {
+  background-color: var(--bg-card-hover, var(--bg-hover));
 }
 
 .rpt-def-card.selected {
-  border-color: #0284c7;
-  box-shadow: 0 0 0 1px #0284c7;
+  border-color: var(--color-sky);
+  box-shadow: 0 0 0 1px var(--color-sky);
 }
 
 .rpt-card-top {
@@ -289,6 +328,7 @@
 
 .rpt-code {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
   font-weight: 700;
   font-size: 0.78rem;
 }
@@ -296,19 +336,22 @@
 .rpt-def-title {
   font-size: 0.84rem;
   font-weight: 600;
+  color: var(--text-primary);
   margin-bottom: 4px;
 }
 
 .rpt-card-meta {
   font-size: 0.74rem;
-  color: var(--text-secondary, #64748b);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
 }
 
 .rpt-detail-pane,
 .rpt-card-panel {
-  background-color: var(--bg-card, #ffffff);
-  border: 1px solid var(--border-color, #e2e8f0);
-  border-radius: 12px;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-card, 14px);
+  box-shadow: var(--shadow-card);
   padding: 18px;
 }
 
@@ -330,12 +373,15 @@
 .rpt-card-panel h3 {
   margin: 0;
   font-size: 1rem;
+  color: var(--text-primary);
 }
 
 .rpt-secret-pill {
   font-size: 0.74rem;
-  background-color: #f8fafc;
-  border: 1px solid #cbd5e1;
+  font-variant-numeric: tabular-nums;
+  background-color: var(--bg-card-subtle, var(--bg-main));
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   padding: 4px 8px;
 }
@@ -368,15 +414,17 @@
 
 .rpt-form-row label {
   font-weight: 600;
-  color: var(--text-secondary, #475569);
+  color: var(--text-secondary);
 }
 
 .rpt-form-row input,
 .rpt-form-row select {
-  border: 1px solid var(--border-color, #cbd5e1);
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   padding: 7px 10px;
   font-size: 0.82rem;
+  background-color: var(--bg-card);
+  color: var(--text-primary);
 }
 
 .rpt-gen-actions {
@@ -394,30 +442,49 @@
   width: 100%;
   border-collapse: collapse;
   font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .rpt-table th,
 .rpt-table td {
   text-align: left;
   padding: 10px 12px;
-  border-bottom: 1px solid var(--border-color, #e2e8f0);
+  border-bottom: 1px solid var(--border-color);
 }
 
 .rpt-table th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
   font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--text-secondary, #64748b);
-  background-color: var(--bg-main, #f8fafc);
+  color: var(--text-secondary);
+  background-color: var(--bg-table-head, var(--bg-subtab));
+  border-bottom: 1px solid var(--border-color);
+  white-space: nowrap;
+}
+
+.rpt-table tbody tr {
+  transition: background-color 0.14s ease;
+}
+
+.rpt-table tbody tr:hover {
+  background-color: var(--bg-card-hover, var(--bg-hover));
 }
 
 .rpt-mono-cell {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
   font-size: 0.74rem;
+  color: var(--text-secondary);
 }
 
 .rpt-badge {
   font-size: 0.7rem;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
   padding: 2px 8px;
   border-radius: 999px;
   display: inline-block;
@@ -448,9 +515,9 @@
 }
 
 .rpt-badge-slate {
-  background-color: #f1f5f9;
-  color: #475569;
-  border: 1px solid #cbd5e1;
+  background-color: var(--bg-subtab);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-color);
 }
 
 .rpt-stack {
@@ -464,12 +531,13 @@
   align-items: center;
   gap: 8px;
   font-size: 0.8rem;
+  color: var(--text-primary);
 }
 
 .rpt-empty-state {
   text-align: center;
   padding: 36px 16px;
-  color: var(--text-secondary, #64748b);
+  color: var(--text-secondary);
 }
 
 .rpt-modal-backdrop {
@@ -483,8 +551,11 @@
 }
 
 .rpt-modal {
-  background-color: var(--bg-card, #ffffff);
-  border-radius: 12px;
+  background-color: var(--bg-card);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-card, 14px);
+  box-shadow: var(--shadow-modal);
   width: 460px;
   max-width: 92vw;
   padding: 20px;
@@ -500,6 +571,7 @@
 .rpt-modal-header h3 {
   margin: 0;
   font-size: 1rem;
+  color: var(--text-primary);
 }
 
 .rpt-modal-body {
@@ -515,30 +587,24 @@
   margin-top: 8px;
 }
 
+.rpt-btn-primary:focus-visible,
+.rpt-btn-secondary:focus-visible,
+.rpt-btn-mini:focus-visible,
+.rpt-subtab:focus-visible,
+.rpt-select:focus-visible,
+.rpt-def-card:focus-visible,
+.rpt-form-row input:focus-visible,
+.rpt-form-row select:focus-visible,
+.rpt-banner-close:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
 /* Dark Theme Contrast & Dropdown Support */
-[data-theme="dark"] .rpt-container {
-  color: #f8fafc;
-}
-
-[data-theme="dark"] .rpt-select,
 [data-theme="dark"] .rpt-select option,
-[data-theme="dark"] .rpt-form-row input,
-[data-theme="dark"] .rpt-form-row select,
-[data-theme="dark"] .rpt-form-row select option,
-[data-theme="dark"] .rpt-btn-mini {
-  background-color: #1e293b;
-  color: #f8fafc;
-  border-color: #334155;
-}
-
-[data-theme="dark"] .rpt-subtabs {
-  background-color: #0f172a;
-  border-color: #334155;
-}
-
-[data-theme="dark"] .rpt-subtab.active {
-  background-color: #1e293b;
-  color: #38bdf8;
+[data-theme="dark"] .rpt-form-row select option {
+  background-color: var(--bg-card);
+  color: var(--text-primary);
 }
 
 [data-theme="dark"] .rpt-contract-box {
@@ -547,12 +613,11 @@
   color: #bae6fd;
 }
 
-[data-theme="dark"] .rpt-secret-pill,
 [data-theme="dark"] .rpt-detail-pane code,
 [data-theme="dark"] .rpt-card-panel code {
-  background-color: #0f172a;
-  border-color: #334155;
-  color: #e2e8f0;
+  background-color: var(--bg-main);
+  border-color: var(--border-color);
+  color: var(--text-primary);
   padding: 2px 6px;
   border-radius: 4px;
 }
@@ -573,4 +638,4 @@
 [data-theme="dark"] .rpt-badge-sky { background-color: rgba(14, 165, 233, 0.18); color: #7dd3fc; border-color: rgba(14, 165, 233, 0.4); }
 [data-theme="dark"] .rpt-badge-amber { background-color: rgba(245, 158, 11, 0.18); color: #fcd34d; border-color: rgba(245, 158, 11, 0.4); }
 [data-theme="dark"] .rpt-badge-rose { background-color: rgba(244, 63, 94, 0.18); color: #fda4af; border-color: rgba(244, 63, 94, 0.4); }
-[data-theme="dark"] .rpt-badge-slate { background-color: #334155; color: #e2e8f0; border-color: #475569; }
+[data-theme="dark"] .rpt-badge-slate { background-color: var(--bg-subtab); color: var(--text-primary); border-color: var(--border-color); }

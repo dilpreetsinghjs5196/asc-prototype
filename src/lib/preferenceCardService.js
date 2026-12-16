@@ -7,6 +7,17 @@
 
 import { supabase, db } from './supabase.js';
 
+// Collision-free local ids. Ids were previously derived from Date.now(), so two drafts created in
+// the same millisecond shared a revision id and approval/submission acted on the wrong revision.
+let localIdSeq = 0;
+function nextLocalId(kind) {
+  localIdSeq += 1;
+  const rand = (globalThis.crypto && typeof globalThis.crypto.randomUUID === 'function')
+    ? globalThis.crypto.randomUUID().replace(/-/g, '').slice(0, 8)
+    : Math.random().toString(16).slice(2, 10);
+  return `00000000-0000-0000-0058-${kind}-${Date.now().toString(16)}-${localIdSeq}-${rand}`;
+}
+
 export const CARD_STATUSES = Object.freeze([
   'draft',
   'pending_approval',
@@ -473,7 +484,7 @@ export const preferenceCardService = {
           .from('surgeon_preference_cards')
           .select(`
             *,
-            surgeon:surgeons(id, first_name, last_name, specialty),
+            surgeon:surgeons(id, firstname, lastname, specialty),
             facility:facilities(id, name),
             revisions:surgeon_preference_card_revisions(
               id, revision_number, status, effective_from, effective_to, change_summary, approved_at
@@ -507,7 +518,7 @@ export const preferenceCardService = {
               facilityId: c.facility_id,
               facilityName: c.facility?.name || 'Enterprise Master',
               surgeonId: c.surgeon_id,
-              surgeonName: c.surgeon ? `Dr. ${c.surgeon.first_name} ${c.surgeon.last_name}` : 'House Card',
+              surgeonName: c.surgeon ? `Dr. ${c.surgeon.firstname ?? c.surgeon.first_name ?? ''} ${c.surgeon.lastname ?? c.surgeon.last_name ?? ''}`.trim() : 'House Card',
               surgeonSpecialty: c.surgeon?.specialty || c.specialty,
               cardCode: c.card_code,
               cardName: c.card_name,
@@ -659,7 +670,7 @@ export const preferenceCardService = {
     }
 
     const newCard = {
-      id: id || `00000000-0000-0000-0058-${Date.now().toString(16).padStart(12, '0')}`,
+      id: id || nextLocalId('card'),
       facilityId,
       facilityName: 'Naples Surgery Center',
       surgeonId: Number(surgeonId),
@@ -679,7 +690,7 @@ export const preferenceCardService = {
       createdAt: '2026-03-01T08:00:00Z',
       revisions: [
         {
-          id: `00000000-0000-0000-0058-rev-${Date.now().toString(16).padStart(8, '0')}`,
+          id: nextLocalId('rev'),
           revisionNumber: 1,
           status: 'draft',
           effectiveFrom: '2026-03-01',
@@ -778,7 +789,7 @@ export const preferenceCardService = {
 
     const clonedCard = {
       ...JSON.parse(JSON.stringify(sourceCard)),
-      id: `00000000-0000-0000-0058-${Date.now().toString(16).padStart(12, '0')}`,
+      id: nextLocalId('card'),
       facilityId: targetFacilityId,
       surgeonId: Number(targetSurgeonId),
       cardCode: `${sourceCard.cardCode}-COPY`,
@@ -786,7 +797,7 @@ export const preferenceCardService = {
       isHouseCard: false,
       revisions: [
         {
-          id: `00000000-0000-0000-0058-rev-${Date.now().toString(16).padStart(8, '0')}`,
+          id: nextLocalId('rev'),
           revisionNumber: 1,
           status: 'draft',
           effectiveFrom: '2026-03-01',
@@ -834,7 +845,7 @@ export const preferenceCardService = {
       const rev = card.revisions.find(r => r.id === revisionId);
       if (rev) {
         const newItem = {
-          id: `00000000-0000-0000-0058-item-${Date.now().toString(16).padStart(6, '0')}`,
+          id: nextLocalId('item'),
           revisionId,
           itemCategory,
           customItemName,
@@ -899,7 +910,7 @@ export const preferenceCardService = {
         const item = rev.items?.find(i => i.id === itemId);
         if (item) {
           const newSub = {
-            id: `00000000-0000-0000-0058-sub-${Date.now().toString(16).padStart(6, '0')}`,
+            id: nextLocalId('sub'),
             preferenceCardItemId: itemId,
             substituteItemName,
             substituteCatalogNumber,
@@ -1161,7 +1172,7 @@ export const preferenceCardService = {
           existingCard.revisions?.[0] ||
           null;
       } else {
-        const newCardId = `00000000-0000-0000-0058-${Date.now().toString(16).padStart(12, '0')}`;
+        const newCardId = nextLocalId('card');
         const newRevId = `00000000-0000-0000-0058-rev-${(Date.now() + inserted).toString(16).padStart(8, '0')}`;
         targetRev = {
           id: newRevId,
@@ -1205,7 +1216,7 @@ export const preferenceCardService = {
 
       if (!targetRev) {
         targetRev = {
-          id: `00000000-0000-0000-0058-rev-${Date.now().toString(16).padStart(8, '0')}`,
+          id: nextLocalId('rev'),
           cardId: existingCard.id,
           facilityId: targetFacilityId,
           revisionNumber: (existingCard.revisions?.length || 0) + 1,
@@ -1244,7 +1255,7 @@ export const preferenceCardService = {
           updated += 1;
         } else {
           targetRev.items.push({
-            id: `00000000-0000-0000-0058-item-${Date.now().toString(16).padStart(6, '0')}-${inserted}`,
+            id: nextLocalId('item'),
             revisionId: targetRev.id,
             itemCategory: category,
             skuId: null,

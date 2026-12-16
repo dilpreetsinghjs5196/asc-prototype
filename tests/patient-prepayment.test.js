@@ -219,7 +219,9 @@ describe('Patient Prepayment Support (Migration 175 & End-to-End Flow)', () => {
     assert.match(ediSrc, /Math\.max\(0,\s*round2\(cpPtResp\s*-\s*curPtPaid\)\)/);
 
     const payAdjSrc = fs.readFileSync(path.join(ROOT, 'src/components/PaymentAdjustmentView.jsx'), 'utf8');
-    assert.match(payAdjSrc, /targetSurg\.patient_prepayment/);
+    // Phase 1D: case cash posts through fn_post_case_payment; prepayment de-duplication
+    // (max(patient_paid, patient_prepayment)) is enforced server-side (migration 180).
+    assert.match(payAdjSrc, /db\.postCasePayment\(/);
 
     const notifSrc = fs.readFileSync(path.join(ROOT, 'src/services/notificationCenterService.js'), 'utf8');
     assert.match(notifSrc, /s\.patient_prepayment/);

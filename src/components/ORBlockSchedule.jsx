@@ -368,15 +368,6 @@ const ORBlockSchedule = ({ activeFacility, facilities = [], isSuperAdmin: propIs
           <div className="or-block-stats">
             <span className="stat-badge">Total Blocks: {allActiveBlocks.length}</span>
             <span className="stat-badge">Daily Pie chart</span>
-            <button
-              type="button"
-              className="stat-badge"
-              onClick={() => setShowOverview(true)}
-              style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px', fontWeight: '600' }}
-            >
-              <Sparkles size={14} />
-              <span>Overview & AI Analysis</span>
-            </button>
           </div>
         </div>
 

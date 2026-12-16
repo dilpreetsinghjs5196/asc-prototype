@@ -383,3 +383,26 @@ const reconciliationService = {
 
 export default reconciliationService;
 
+
+/**
+ * Live-mode reconciliation status. A case is FULLY_RECONCILED only with positive evidence:
+ * an 835/ERA remittance, a contracted expected amount, posted payment, payment equal to expected
+ * (within $0.01) and posted payments that tie to their insurance + patient components.
+ * Missing evidence never resolves to a balanced status.
+ */
+export function deriveLiveReconciliationStatus({ has835Feed, expectedAmount, totalPaidAmount, insurancePaidAmount = 0, patientPaidAmount = 0 } = {}) {
+  const expected = Number(expectedAmount) || 0;
+  const paid = Number(totalPaidAmount) || 0;
+  const components = (Number(insurancePaidAmount) || 0) + (Number(patientPaidAmount) || 0);
+  const missing = [];
+  if (!has835Feed) return { status: 'AWAITING_835_ERA', missingEvidence: ['835_ERA_REMITTANCE'] };
+  if (!(expected > 0)) missing.push('CONTRACTED_EXPECTED_AMOUNT');
+  if (!(paid > 0)) missing.push('POSTED_PAYMENT');
+  if (Math.abs(paid - components) > 0.01) missing.push('PAYMENT_COMPONENT_TIE_OUT');
+  if (expected > 0 && paid > 0) {
+    const gap = Math.round((expected - paid) * 100) / 100;
+    if (gap > 0.01) return { status: 'UNDERPAYMENT_DISCREPANCY', missingEvidence: missing };
+    if (gap < -0.01) return { status: 'OVERPAYMENT_DISCREPANCY', missingEvidence: missing };
+  }
+  return missing.length ? { status: 'PARTIALLY_RECONCILED', missingEvidence: missing } : { status: 'FULLY_RECONCILED', missingEvidence: [] };
+}

@@ -194,14 +194,14 @@
 }
 
 .be-ribbon-card {
-  background-color: var(--bg-card, #ffffff);
-  border: 1px solid var(--border-color, #e2e8f0);
-  border-radius: 10px;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-card, 14px);
   padding: 1.1rem;
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  box-shadow: var(--shadow-card);
 }
 
 .be-card-top {
@@ -221,7 +221,8 @@
 .be-card-value {
   font-size: 1.55rem;
   font-weight: 800;
-  color: var(--text-primary, #0f172a);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
   letter-spacing: -0.02em;
 }
 
@@ -278,11 +279,11 @@
 }
 
 .be-card {
-  background-color: var(--bg-card, #ffffff);
-  border: 1px solid var(--border-color, #e2e8f0);
-  border-radius: 12px;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-card, 14px);
   padding: 1.25rem;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  box-shadow: var(--shadow-card);
 }
 
 .be-card-header {
@@ -355,39 +356,39 @@
 }
 
 .be-svg-axis-label {
-  font-size: 11px;
+  font-size: 0.6875rem;
   fill: #64748b;
   font-family: inherit;
 }
 
 .be-svg-zone-loss {
-  font-size: 10px;
+  font-size: 0.625rem;
   font-weight: 700;
   fill: #dc2626;
   letter-spacing: 0.05em;
 }
 
 .be-svg-zone-profit {
-  font-size: 10px;
+  font-size: 0.625rem;
   font-weight: 700;
   fill: #059669;
   letter-spacing: 0.05em;
 }
 
 .be-svg-line-label {
-  font-size: 10px;
+  font-size: 0.625rem;
   font-weight: 700;
   fill: #d97706;
 }
 
 .be-svg-point-label {
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 700;
   fill: #0f766e;
 }
 
 .be-svg-mos-label {
-  font-size: 10px;
+  font-size: 0.625rem;
   font-weight: 700;
   fill: #059669;
 }
@@ -547,15 +548,19 @@
   width: 100%;
   border-collapse: collapse;
   font-size: 0.84rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .be-th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
   padding: 0.75rem 0.85rem;
-  background-color: var(--bg-table-header, #f8fafc);
-  border-bottom: 2px solid var(--border-color, #e2e8f0);
+  background-color: var(--bg-table-head, var(--bg-subtab));
+  border-bottom: 1px solid var(--border-color);
   font-size: 0.72rem;
   font-weight: 700;
-  color: var(--text-muted, #64748b);
+  color: var(--text-primary);
   text-transform: uppercase;
   letter-spacing: 0.05em;
   white-space: nowrap;
@@ -901,4 +906,11 @@
 [data-theme="dark"] .be-drawer-panel,
 .dark .be-drawer-panel {
   background-color: #0f172a;
+}
+
+.be-container button:focus-visible,
+.be-container select:focus-visible,
+.be-container input:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }

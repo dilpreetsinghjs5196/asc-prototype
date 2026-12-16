@@ -2,10 +2,9 @@
  * ==============================================================================
  * STYLESHEET: CaseImplantUsage.css
  * Phase 59: Ambulatory Surgery Center Case Implant Usage & Barcode Console
- * Maestro Clinical Dark System / Modern High-Density Surgical Intelligence.
+ * Maestro Clinical System / Modern High-Density Surgical Intelligence.
  * Strict Purple Ban: Zero forbidden hue tokens in code or comments.
- * Colors: Slate (#090d16, #0b1120, #0f172a, #1e293b), Sky/Cyan (#0284c7, #38bdf8),
- *         Emerald (#059669, #10b981), Amber (#d97706, #f59e0b), Rose (#e11d48, #f43f5e).
+ * Colors: Slate, Sky/Cyan, Emerald, Amber, Rose.
  * ==============================================================================
  */
 
@@ -17,10 +16,10 @@
   flex-direction: column;
   gap: 1.25rem;
   padding: 1.5rem;
-  background-color: #090d16;
-  color: #f1f5f9;
+  background-color: var(--bg-main);
+  color: var(--text-primary);
   min-height: calc(100vh - 4rem);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif);
   box-sizing: border-box;
   width: 100%;
   max-width: 100%;
@@ -36,12 +35,11 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 1rem;
-  background: linear-gradient(135deg, rgba(15, 23, 42, 0.95) 0%, rgba(11, 17, 32, 0.95) 100%);
-  border: 1px solid #1e293b;
-  border-radius: 0.75rem;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-card, var(--border-color));
+  border-radius: var(--radius-card, 0.75rem);
   padding: 1.25rem 1.5rem;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
-  backdrop-filter: blur(10px);
+  box-shadow: var(--shadow-card);
 }
 
 .ciu-title-group {
@@ -57,18 +55,17 @@
   width: 48px;
   height: 48px;
   border-radius: 0.65rem;
-  background: rgba(2, 132, 199, 0.15);
-  border: 1px solid rgba(2, 132, 199, 0.4);
-  color: #38bdf8;
+  background: rgba(2, 132, 199, 0.12);
+  border: 1px solid rgba(2, 132, 199, 0.35);
+  color: var(--color-sky, #0284c7);
   flex-shrink: 0;
-  box-shadow: 0 0 12px rgba(2, 132, 199, 0.2);
 }
 
 .ciu-case-meta h2 {
   margin: 0;
   font-size: 1.35rem;
   font-weight: 700;
-  color: #f8fafc;
+  color: var(--text-primary);
   display: flex;
   align-items: center;
   gap: 0.65rem;
@@ -78,7 +75,7 @@
 .ciu-case-meta p {
   margin: 0.35rem 0 0 0;
   font-size: 0.85rem;
-  color: #94a3b8;
+  color: var(--text-secondary);
   line-height: 1.4;
 }
 
@@ -91,21 +88,23 @@
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .ciu-status-pill.active {
-  background: rgba(16, 185, 129, 0.18);
-  color: #34d399;
-  border: 1px solid rgba(16, 185, 129, 0.45);
-  box-shadow: 0 0 10px rgba(16, 185, 129, 0.2);
+  background: var(--status-success-bg, rgba(16, 185, 129, 0.14));
+  color: #047857;
+  border: 1px solid var(--status-success-border, rgba(16, 185, 129, 0.4));
 }
 
 .ciu-status-pill.locked {
-  background: rgba(245, 158, 11, 0.18);
-  color: #fbbf24;
-  border: 1px solid rgba(245, 158, 11, 0.45);
-  box-shadow: 0 0 10px rgba(245, 158, 11, 0.2);
+  background: var(--status-warning-bg, rgba(245, 158, 11, 0.14));
+  color: #b45309;
+  border: 1px solid var(--status-warning-border, rgba(245, 158, 11, 0.4));
 }
+
+[data-theme="dark"] .ciu-status-pill.active { color: #34d399; }
+[data-theme="dark"] .ciu-status-pill.locked { color: #fbbf24; }
 
 .ciu-header-actions {
   display: flex;
@@ -115,22 +114,23 @@
 }
 
 .ciu-select-case {
-  background: #0f172a;
-  border: 1px solid #334155;
-  color: #f8fafc;
+  background: var(--bg-main);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
   padding: 0.55rem 0.95rem;
-  border-radius: 0.5rem;
+  border-radius: var(--radius-control, 0.5rem);
   font-size: 0.85rem;
   font-weight: 600;
   cursor: pointer;
   outline: none;
   transition: all 0.2s ease-in-out;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+  box-shadow: var(--shadow-sm);
 }
 
-.ciu-select-case:focus {
-  border-color: #0284c7;
-  box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.3);
+.ciu-select-case:focus,
+.ciu-select-case:focus-visible {
+  border-color: var(--color-sky, #0284c7);
+  box-shadow: var(--focus-ring);
 }
 
 .ciu-btn-lock {
@@ -138,7 +138,7 @@
   align-items: center;
   gap: 0.5rem;
   padding: 0.55rem 1.15rem;
-  border-radius: 0.5rem;
+  border-radius: var(--radius-control, 0.5rem);
   font-size: 0.85rem;
   font-weight: 700;
   cursor: pointer;
@@ -147,27 +147,35 @@
   white-space: nowrap;
 }
 
+.ciu-btn-lock:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
 .ciu-btn-lock.locked {
-  background: rgba(16, 185, 129, 0.15);
-  border-color: rgba(16, 185, 129, 0.5);
-  color: #34d399;
+  background: var(--status-success-bg, rgba(16, 185, 129, 0.14));
+  border-color: var(--status-success-border, rgba(16, 185, 129, 0.45));
+  color: #047857;
 }
 
 .ciu-btn-lock.locked:hover {
-  background: rgba(16, 185, 129, 0.25);
-  border-color: #34d399;
+  background: rgba(16, 185, 129, 0.24);
+  border-color: #10b981;
 }
 
 .ciu-btn-lock.unlocked {
-  background: rgba(245, 158, 11, 0.15);
-  border-color: rgba(245, 158, 11, 0.5);
-  color: #fbbf24;
+  background: var(--status-warning-bg, rgba(245, 158, 11, 0.14));
+  border-color: var(--status-warning-border, rgba(245, 158, 11, 0.45));
+  color: #b45309;
 }
 
 .ciu-btn-lock.unlocked:hover {
-  background: rgba(245, 158, 11, 0.25);
-  border-color: #fbbf24;
+  background: rgba(245, 158, 11, 0.24);
+  border-color: #f59e0b;
 }
+
+[data-theme="dark"] .ciu-btn-lock.locked { color: #34d399; }
+[data-theme="dark"] .ciu-btn-lock.unlocked { color: #fbbf24; }
 
 /* ==============================================================================
    3. CLINICAL ENCOUNTER CONTEXT RIBBON
@@ -177,40 +185,44 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 1.25rem;
-  background: #0d1527;
-  border: 1px solid #1e293b;
-  border-radius: 0.65rem;
+  background: var(--bg-card);
+  border: 1px solid var(--border-card, var(--border-color));
+  border-radius: var(--radius-control, 0.65rem);
   padding: 0.75rem 1.25rem;
   font-size: 0.825rem;
-  color: #94a3b8;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  color: var(--text-secondary);
+  box-shadow: var(--shadow-sm);
 }
 
 .ciu-ribbon-item {
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .ciu-ribbon-item strong {
-  color: #f1f5f9;
+  color: var(--text-primary);
 }
 
 .ciu-cpt-chip {
-  background: rgba(2, 132, 199, 0.15);
-  color: #38bdf8;
-  border: 1px solid rgba(2, 132, 199, 0.4);
+  background: rgba(2, 132, 199, 0.12);
+  color: #0369a1;
+  border: 1px solid rgba(2, 132, 199, 0.35);
   padding: 0.2rem 0.55rem;
   border-radius: 0.375rem;
   font-family: ui-monospace, SFMono-Regular, monospace;
   font-weight: 700;
   font-size: 0.775rem;
+  font-variant-numeric: tabular-nums;
 }
+
+[data-theme="dark"] .ciu-cpt-chip { color: #38bdf8; }
 
 .ciu-ribbon-divider {
   width: 1px;
   height: 18px;
-  background-color: #1e293b;
+  background-color: var(--border-light);
 }
 
 /* ==============================================================================
@@ -236,23 +248,23 @@
 }
 
 .ciu-metric-card {
-  background: linear-gradient(135deg, #0e1726 0%, #0b1120 100%);
-  border: 1px solid #1e293b;
-  border-radius: 0.75rem;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-card, var(--border-color));
+  border-radius: var(--radius-card, 0.75rem);
   padding: 1.15rem 1.25rem;
   display: flex;
   flex-direction: column;
   gap: 0.45rem;
   position: relative;
   overflow: hidden;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+  box-shadow: var(--shadow-card);
   transition: all 0.2s ease-in-out;
 }
 
 .ciu-metric-card:hover {
-  border-color: #334155;
+  border-color: var(--text-muted);
   transform: translateY(-2px);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  box-shadow: var(--shadow-md);
 }
 
 .ciu-metric-card::before {
@@ -264,32 +276,17 @@
   height: 100%;
 }
 
-.ciu-metric-card.blue::before {
-  background-color: #0284c7;
-  box-shadow: 0 0 10px #0284c7;
-}
-
-.ciu-metric-card.emerald::before {
-  background-color: #10b981;
-  box-shadow: 0 0 10px #10b981;
-}
-
-.ciu-metric-card.rose::before {
-  background-color: #f43f5e;
-  box-shadow: 0 0 10px #f43f5e;
-}
-
-.ciu-metric-card.cyan::before {
-  background-color: #38bdf8;
-  box-shadow: 0 0 10px #38bdf8;
-}
+.ciu-metric-card.blue::before { background-color: #0284c7; }
+.ciu-metric-card.emerald::before { background-color: #10b981; }
+.ciu-metric-card.rose::before { background-color: #f43f5e; }
+.ciu-metric-card.cyan::before { background-color: #38bdf8; }
 
 .ciu-metric-title {
   font-size: 0.725rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: #94a3b8;
+  color: var(--text-muted);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -298,7 +295,7 @@
 .ciu-metric-value {
   font-size: 1.85rem;
   font-weight: 800;
-  color: #f8fafc;
+  color: var(--text-primary);
   line-height: 1.15;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
@@ -306,7 +303,7 @@
 
 .ciu-metric-sub {
   font-size: 0.75rem;
-  color: #cbd5e1;
+  color: var(--text-secondary);
   display: flex;
   align-items: center;
   gap: 0.45rem;
@@ -318,13 +315,13 @@
    ============================================================================== */
 .ciu-scan-console {
   padding: 1.25rem 1.5rem;
-  background: linear-gradient(135deg, rgba(14, 23, 38, 0.95) 0%, rgba(11, 17, 32, 0.98) 100%);
+  background-color: var(--bg-card);
   border: 1px solid rgba(2, 132, 199, 0.35);
-  border-radius: 0.75rem;
+  border-radius: var(--radius-card, 0.75rem);
   display: flex;
   flex-direction: column;
   gap: 1rem;
-  box-shadow: 0 4px 20px rgba(2, 132, 199, 0.1);
+  box-shadow: var(--shadow-card);
 }
 
 .ciu-scan-console-header {
@@ -341,18 +338,20 @@
   gap: 0.65rem;
   font-size: 0.95rem;
   font-weight: 700;
-  color: #f8fafc;
+  color: var(--text-primary);
 }
 
 .ciu-scan-standards-badge {
   font-size: 0.725rem;
   font-weight: 600;
-  color: #38bdf8;
+  color: #0369a1;
   background: rgba(2, 132, 199, 0.12);
   border: 1px solid rgba(2, 132, 199, 0.3);
   padding: 0.25rem 0.65rem;
   border-radius: 0.375rem;
 }
+
+[data-theme="dark"] .ciu-scan-standards-badge { color: #38bdf8; }
 
 .ciu-scan-input-wrapper {
   display: flex;
@@ -363,27 +362,28 @@
 
 .ciu-scan-input {
   flex: 1;
-  background: #090d16;
-  border: 1px solid #334155;
-  color: #f8fafc;
+  background: var(--bg-main);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
   padding: 0.75rem 1.15rem 0.75rem 2.75rem;
-  border-radius: 0.5rem;
+  border-radius: var(--radius-control, 0.5rem);
   font-size: 0.9rem;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   outline: none;
   transition: all 0.2s ease-in-out;
 }
 
-.ciu-scan-input:focus {
-  border-color: #0284c7;
-  box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.25);
-  background: #0b1120;
+.ciu-scan-input:focus,
+.ciu-scan-input:focus-visible {
+  border-color: var(--color-sky, #0284c7);
+  box-shadow: var(--focus-ring);
+  background: var(--bg-card);
 }
 
 .ciu-scan-icon-inside {
   position: absolute;
   left: 0.95rem;
-  color: #38bdf8;
+  color: var(--color-sky, #0284c7);
   pointer-events: none;
 }
 
@@ -399,13 +399,13 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: #94a3b8;
+  color: var(--text-muted);
 }
 
 .ciu-quick-btn {
-  background: rgba(30, 41, 59, 0.6);
-  border: 1px solid #334155;
-  color: #cbd5e1;
+  background: var(--bg-subtab);
+  border: 1px solid var(--border-color);
+  color: var(--text-secondary);
   padding: 0.35rem 0.75rem;
   border-radius: 0.375rem;
   font-size: 0.75rem;
@@ -418,10 +418,15 @@
 }
 
 .ciu-quick-btn:hover:not(:disabled) {
-  background: rgba(2, 132, 199, 0.2);
-  border-color: #38bdf8;
-  color: #38bdf8;
+  background: rgba(2, 132, 199, 0.14);
+  border-color: var(--color-sky, #0284c7);
+  color: var(--color-sky, #0284c7);
   transform: translateY(-1px);
+}
+
+.ciu-quick-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 .ciu-quick-btn:disabled {
@@ -434,7 +439,7 @@
   align-items: center;
   gap: 0.75rem;
   padding: 0.65rem 1rem;
-  background: #090d16;
+  background: var(--bg-card-subtle, var(--bg-subtab));
   border-radius: 0.5rem;
   font-size: 0.775rem;
   border: 1px solid rgba(2, 132, 199, 0.3);
@@ -442,41 +447,42 @@
 }
 
 .ciu-decoded-chip {
-  background: rgba(30, 41, 59, 0.7);
-  border: 1px solid #334155;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
   padding: 0.2rem 0.55rem;
   border-radius: 0.35rem;
-  color: #e2e8f0;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
 }
 
 .ciu-decoded-chip strong {
-  color: #f8fafc;
+  color: var(--text-primary);
 }
 
 /* ==============================================================================
    6. BOM TABLE WORKSPACE (ACTUAL DOCUMENTED IMPLANTS)
    ============================================================================== */
 .ciu-workspace-card {
-  background: linear-gradient(135deg, #0e1726 0%, #0b1120 100%);
-  border: 1px solid #1e293b;
-  border-radius: 0.75rem;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-card, var(--border-color));
+  border-radius: var(--radius-card, 0.75rem);
   overflow: hidden;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+  box-shadow: var(--shadow-card);
 }
 
 .ciu-table-header {
   padding: 1rem 1.5rem;
-  border-bottom: 1px solid #1e293b;
+  border-bottom: 1px solid var(--border-light);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: #090d16;
+  background: var(--bg-card-subtle, var(--bg-subtab));
 }
 
 .ciu-table-title {
   font-size: 1rem;
   font-weight: 700;
-  color: #f8fafc;
+  color: var(--text-primary);
   display: flex;
   align-items: center;
   gap: 0.65rem;
@@ -488,29 +494,34 @@
   border-collapse: collapse;
   font-size: 0.85rem;
   text-align: left;
+  font-variant-numeric: tabular-nums;
 }
 
 .ciu-table th {
   padding: 0.85rem 1rem;
-  color: #94a3b8;
+  color: var(--text-secondary);
   font-weight: 700;
   font-size: 0.725rem;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  background: #090d16;
-  border-bottom: 1px solid #1e293b;
+  background: var(--bg-table-head, var(--bg-subtab));
+  border-bottom: 1px solid var(--border-color);
   white-space: nowrap;
+  position: sticky;
+  top: 0;
+  z-index: 2;
 }
 
 .ciu-table td {
   padding: 0.95rem 1rem;
-  border-bottom: 1px solid #162032;
+  border-bottom: 1px solid var(--border-light);
   vertical-align: middle;
-  color: #e2e8f0;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
 }
 
 .ciu-table tr:hover td {
-  background-color: rgba(2, 132, 199, 0.04);
+  background-color: var(--bg-hover);
 }
 
 /* Sourcing Badges */
@@ -526,33 +537,38 @@
 }
 
 .badge-facility-owned {
-  background: rgba(2, 132, 199, 0.18);
-  color: #38bdf8;
-  border: 1px solid rgba(2, 132, 199, 0.4);
+  background: rgba(2, 132, 199, 0.14);
+  color: #0369a1;
+  border: 1px solid rgba(2, 132, 199, 0.35);
 }
 
 .badge-consignment {
-  background: rgba(16, 185, 129, 0.18);
-  color: #34d399;
-  border: 1px solid rgba(16, 185, 129, 0.4);
+  background: rgba(16, 185, 129, 0.14);
+  color: #047857;
+  border: 1px solid rgba(16, 185, 129, 0.35);
 }
 
 .badge-bill-only {
-  background: rgba(245, 158, 11, 0.18);
-  color: #fbbf24;
-  border: 1px solid rgba(245, 158, 11, 0.4);
+  background: rgba(245, 158, 11, 0.14);
+  color: #b45309;
+  border: 1px solid rgba(245, 158, 11, 0.35);
 }
 
 .badge-loaner {
-  background: rgba(56, 189, 248, 0.18);
-  color: #7dd3fc;
-  border: 1px solid rgba(56, 189, 248, 0.4);
+  background: rgba(56, 189, 248, 0.14);
+  color: #0369a1;
+  border: 1px solid rgba(56, 189, 248, 0.35);
 }
 
+[data-theme="dark"] .badge-facility-owned { color: #38bdf8; }
+[data-theme="dark"] .badge-consignment { color: #34d399; }
+[data-theme="dark"] .badge-bill-only { color: #fbbf24; }
+[data-theme="dark"] .badge-loaner { color: #7dd3fc; }
+
 .badge-waste {
-  background: rgba(244, 63, 94, 0.18);
-  color: #fda4af;
-  border: 1px solid rgba(244, 63, 94, 0.45);
+  background: rgba(244, 63, 94, 0.14);
+  color: #be123c;
+  border: 1px solid rgba(244, 63, 94, 0.4);
   font-size: 0.7rem;
   font-weight: 700;
   padding: 0.2rem 0.55rem;
@@ -564,9 +580,16 @@
   transition: all 0.15s ease-in-out;
 }
 
+[data-theme="dark"] .badge-waste { color: #fda4af; }
+
 .badge-waste:hover {
-  background: rgba(244, 63, 94, 0.28);
+  background: rgba(244, 63, 94, 0.25);
   border-color: #f43f5e;
+}
+
+.badge-waste:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 /* Interactive 4-Tier Quantity Pod */
@@ -574,18 +597,18 @@
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  background: #090d16;
+  background: var(--bg-subtab);
   padding: 0.35rem 0.65rem;
   border-radius: 0.5rem;
-  border: 1px solid #1e293b;
+  border: 1px solid var(--border-light);
 }
 
 .ciu-qty-box {
   display: flex;
   flex-direction: column;
   align-items: center;
-  background: #0f172a;
-  border: 1px solid #334155;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
   border-radius: 0.375rem;
   padding: 0.25rem 0.5rem;
   min-width: 52px;
@@ -606,20 +629,20 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: #94a3b8;
+  color: var(--text-muted);
 }
 
 .ciu-qty-val {
   font-size: 0.95rem;
   font-weight: 800;
-  color: #f8fafc;
+  color: var(--text-primary);
   font-variant-numeric: tabular-nums;
 }
 
 .ciu-btn-icon-counter {
-  background: #1e293b;
-  border: 1px solid #334155;
-  color: #f8fafc;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
   width: 20px;
   height: 20px;
   border-radius: 0.25rem;
@@ -638,6 +661,11 @@
   color: #ffffff;
 }
 
+.ciu-btn-icon-counter:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
 .ciu-btn-icon-counter:disabled {
   opacity: 0.35;
   cursor: not-allowed;
@@ -653,21 +681,26 @@
   background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
   color: #ffffff;
   padding: 0.55rem 1.15rem;
-  border-radius: 0.5rem;
+  border-radius: var(--radius-control, 0.5rem);
   font-size: 0.85rem;
   font-weight: 600;
-  border: 1px solid #38bdf8;
+  border: 1px solid #0284c7;
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(2, 132, 199, 0.25);
+  box-shadow: 0 4px 12px rgba(2, 132, 199, 0.22);
   transition: all 0.2s ease-in-out;
   white-space: nowrap;
 }
 
 .ciu-btn-primary:hover:not(:disabled) {
   background: linear-gradient(135deg, #0369a1 0%, #075985 100%);
-  border-color: #7dd3fc;
-  box-shadow: 0 6px 16px rgba(2, 132, 199, 0.35);
+  border-color: #38bdf8;
+  box-shadow: 0 6px 16px rgba(2, 132, 199, 0.32);
   transform: translateY(-1px);
+}
+
+.ciu-btn-primary:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 .ciu-btn-primary:disabled {
@@ -679,22 +712,26 @@
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  background-color: #1e293b;
-  color: #e2e8f0;
+  background-color: var(--bg-card);
+  color: var(--text-primary);
   padding: 0.55rem 1rem;
-  border-radius: 0.5rem;
+  border-radius: var(--radius-control, 0.5rem);
   font-size: 0.85rem;
   font-weight: 500;
-  border: 1px solid #334155;
+  border: 1px solid var(--border-color);
   cursor: pointer;
   transition: all 0.2s ease-in-out;
   white-space: nowrap;
 }
 
 .ciu-btn-secondary:hover:not(:disabled) {
-  background-color: #334155;
-  color: #ffffff;
-  border-color: #475569;
+  background-color: var(--bg-card-hover);
+  border-color: var(--text-muted);
+}
+
+.ciu-btn-secondary:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 .ciu-btn-danger {
@@ -704,7 +741,7 @@
   background: linear-gradient(135deg, #e11d48 0%, #be123c 100%);
   color: #ffffff;
   padding: 0.55rem 1.15rem;
-  border-radius: 0.5rem;
+  border-radius: var(--radius-control, 0.5rem);
   font-size: 0.85rem;
   font-weight: 600;
   border: 1px solid #f43f5e;
@@ -719,14 +756,19 @@
   transform: translateY(-1px);
 }
 
+.ciu-btn-danger:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
 /* ==============================================================================
    8. MODAL DIALOGS (CLINICAL WASTE, AMENDMENTS, RECALL)
    ============================================================================== */
 .ciu-modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(3, 7, 18, 0.85);
-  backdrop-filter: blur(8px);
+  background: rgba(15, 23, 42, 0.75);
+  backdrop-filter: blur(6px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -735,30 +777,30 @@
 }
 
 .ciu-modal-dialog {
-  background: #0f172a;
-  border: 1px solid #1e293b;
-  border-radius: 0.75rem;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-card, 0.75rem);
   width: 100%;
   max-width: 580px;
-  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.75);
+  box-shadow: var(--shadow-modal);
   overflow: hidden;
-  color: #f8fafc;
+  color: var(--text-primary);
 }
 
 .ciu-modal-header {
   padding: 1.15rem 1.5rem;
-  border-bottom: 1px solid #1e293b;
+  border-bottom: 1px solid var(--border-light);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: #090d16;
+  background: var(--bg-card-subtle, var(--bg-subtab));
 }
 
 .ciu-modal-header h3 {
   margin: 0;
   font-size: 1.15rem;
   font-weight: 700;
-  color: #f8fafc;
+  color: var(--text-primary);
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -782,7 +824,7 @@
 .ciu-form-group label {
   font-size: 0.725rem;
   font-weight: 700;
-  color: #94a3b8;
+  color: var(--text-secondary);
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
@@ -790,9 +832,9 @@
 .ciu-form-select,
 .ciu-form-input,
 .ciu-form-textarea {
-  background: #1e293b;
-  border: 1px solid #334155;
-  color: #f8fafc;
+  background: var(--bg-main);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
   padding: 0.55rem 0.85rem;
   border-radius: 0.5rem;
   font-size: 0.875rem;
@@ -802,15 +844,18 @@
 
 .ciu-form-select:focus,
 .ciu-form-input:focus,
-.ciu-form-textarea:focus {
-  border-color: #0284c7;
-  box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.25);
+.ciu-form-textarea:focus,
+.ciu-form-select:focus-visible,
+.ciu-form-input:focus-visible,
+.ciu-form-textarea:focus-visible {
+  border-color: var(--color-sky, #0284c7);
+  box-shadow: var(--focus-ring);
 }
 
 .ciu-modal-footer {
   padding: 1.15rem 1.5rem;
-  border-top: 1px solid #1e293b;
-  background: #090d16;
+  border-top: 1px solid var(--border-light);
+  background: var(--bg-card-subtle, var(--bg-subtab));
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -822,14 +867,14 @@
   margin-top: 1rem;
   max-height: 280px;
   overflow-y: auto;
-  border: 1px solid #1e293b;
+  border: 1px solid var(--border-color);
   border-radius: 0.5rem;
-  background: #090d16;
+  background: var(--bg-main);
 }
 
 .ciu-recall-row {
   padding: 0.75rem 1rem;
-  border-bottom: 1px solid #162032;
+  border-bottom: 1px solid var(--border-light);
   display: flex;
   align-items: center;
   justify-content: space-between;

@@ -195,15 +195,15 @@
 }
 
 .rf-ribbon-card {
-  background-color: var(--bg-card, #ffffff);
-  border: 1px solid var(--border-color, #e2e8f0);
-  border-radius: 10px;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-card, 14px);
   padding: 1.15rem;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   gap: 0.65rem;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  box-shadow: var(--shadow-card);
 }
 
 .rf-card-top {
@@ -223,7 +223,8 @@
 .rf-card-value {
   font-size: 1.55rem;
   font-weight: 800;
-  color: var(--text-primary, #0f172a);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
 }
 
 .rf-card-unit {
@@ -244,6 +245,7 @@
   gap: 0.25rem;
   font-size: 0.75rem;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
   padding: 0.2rem 0.5rem;
   border-radius: 4px;
   width: fit-content;
@@ -541,14 +543,15 @@
 
 .rf-table-wrapper {
   overflow-x: auto;
-  border: 1px solid var(--border-color, #e2e8f0);
-  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-control, 10px);
 }
 
 .rf-table {
   width: 100%;
   border-collapse: collapse;
   font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
   text-align: right;
   min-width: 1350px;
 }
@@ -556,12 +559,20 @@
 .rf-table th,
 .rf-table td {
   padding: 0.65rem 0.75rem;
-  border-bottom: 1px solid var(--border-color, #e2e8f0);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.rf-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background-color: var(--bg-table-head, var(--bg-subtab));
+  color: var(--text-primary);
 }
 
 .rf-table thead tr {
-  background-color: #f8fafc;
-  color: #475569;
+  background-color: var(--bg-table-head, var(--bg-subtab));
+  color: var(--text-primary);
   font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -582,7 +593,7 @@
 }
 
 .rf-table thead .sticky-col {
-  background-color: #f8fafc;
+  background-color: var(--bg-table-head, var(--bg-subtab));
   z-index: 3;
 }
 
@@ -594,19 +605,19 @@
   display: block;
   font-size: 0.76rem;
   font-weight: 700;
-  color: #0f172a;
+  color: var(--text-primary);
 }
 
 .rf-th-qcode {
   display: block;
   font-size: 0.65rem;
-  color: #64748b;
+  color: var(--text-muted, #64748b);
 }
 
 .rf-th-total {
   min-width: 120px;
-  background-color: #f1f5f9;
-  color: #0f172a;
+  background-color: var(--bg-table-head, var(--bg-subtab));
+  color: var(--text-primary);
 }
 
 .rf-section-header-row {
@@ -1133,4 +1144,12 @@
 .dark .rf-drawer-footer {
   background-color: #1e293b;
   border-top-color: #334155;
+}
+
+.rf-container button:focus-visible,
+.rf-container select:focus-visible,
+.rf-container input:focus-visible,
+.rf-container textarea:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }

@@ -294,14 +294,6 @@ export default function OperatingRoomModelView({ activeFacility = null }) {
           <button
             type="button"
             className="or-btn or-btn-secondary"
-            onClick={() => setShowOverview(true)}
-          >
-            <Sparkles size={16} />
-            <span>Overview & AI Analysis</span>
-          </button>
-          <button
-            type="button"
-            className="or-btn or-btn-secondary"
             onClick={() => setIsSimModalOpen(true)}
           >
             <Sparkles size={16} />

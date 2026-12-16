@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { resolveSpecPath } from './helpers/specPaths.js';
 import unbilledCaseService, {
   HOLD_REASONS,
   UNBILLED_STATUSES,
@@ -270,7 +271,7 @@ describe('Phase 91 — Unbilled Case Detection Engine Test Suite', () => {
     });
 
     test('should verify 91_UNBILLED_CASE_DETECTION.md specification exists and has all required sections', () => {
-      const specPath = path.join(rootDir, '..', 'ASCANALYST_All_Modules', 'ASCANALYST_MD_SPECS', 'Phase_09_Revenue_Leakage', '91_UNBILLED_CASE_DETECTION.md');
+      const specPath = resolveSpecPath('Phase_09_Revenue_Leakage', '91_UNBILLED_CASE_DETECTION.md');
       assert.ok(fs.existsSync(specPath), 'Specification file must exist');
       const specContent = fs.readFileSync(specPath, 'utf8');
 

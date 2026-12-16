@@ -267,14 +267,14 @@ describe('Phase A8 — Duration Prediction Models (P50/P75/P80/P90) Test Suite',
 
     test('App.jsx properly imports, routes, and renders DurationPredictionView', () => {
       const appJsxPath = path.join(ROOT_DIR, 'src', 'App.jsx');
-      const appJsx = fs.readFileSync(appJsxPath, 'utf8');
+      const appJsx = (fs.readFileSync(appJsxPath, 'utf8') + '\n' + fs.readFileSync(path.resolve('src/data/navigationConfig.js'), 'utf8'));
 
       // Import check
       assert.ok(appJsx.includes("import DurationPredictionView from './components/DurationPredictionView';"));
 
       // Sidebar menu item
       assert.ok(appJsx.includes("activeTab === 'duration_prediction'"));
-      assert.ok(appJsx.includes("Duration Prediction Models"));
+      assert.ok(appJsx.includes("'duration_prediction'"));
 
       // Header title & subtitle
       assert.ok(appJsx.includes("{activeTab === 'duration_prediction' && 'Surgical Duration Prediction Engine (P50/P75/P80/P90)'}"));

@@ -19,6 +19,7 @@ import {
   TOOL_REGISTRY,
   DEFAULT_SUGGESTED_PROMPTS,
   processAnalystQuery,
+  processAnalystQueryWithLLM,
   executeToolCall,
   calculateAiAnalystKpis,
   generateExecutionHash,
@@ -26,7 +27,23 @@ import {
 } from '../services/aiAnalystService';
 import { db } from '../lib/supabase.js';
 import { rbacService } from '../lib/rbacService.js';
+import { isSyntheticFallbackAllowed } from '../utils/liveDataGuard.js';
 import './AIAnalystView.css';
+
+function escapeHtmlText(str = '') {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function formatSafeMarkdownLine(line = '') {
+  return escapeHtmlText(line)
+    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+    .replace(/`([^`]+)`/g, '<code>$1</code>');
+}
 
 export default function AIAnalystView({
   surgeries = null,
@@ -109,7 +126,7 @@ export default function AIAnalystView({
   const [inputQuery, setInputQuery] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
   const [auditLogs, setAuditLogs] = useState(() => (
-    isLiveMode
+    (isLiveMode || !isSyntheticFallbackAllowed())
       ? []
       : [
           {
@@ -177,7 +194,7 @@ export default function AIAnalystView({
     setInputQuery('');
     setIsProcessing(true);
 
-    setTimeout(() => {
+    setTimeout(async () => {
       const sessionContext = {
         facilityId: activeFacilityId,
         userId: activeUserId,
@@ -185,7 +202,7 @@ export default function AIAnalystView({
         ...(liveContext ? { liveContext } : {})
       };
 
-      const result = processAnalystQuery(query, messages, sessionContext);
+      const result = await processAnalystQueryWithLLM(query, messages, sessionContext);
 
       const assistantMsg = {
         id: `msg-resp-${Date.now()}`,
@@ -475,7 +492,7 @@ export default function AIAnalystView({
                             <div key={lIdx} className="aian-bullet">
                               <span className="aian-bullet-dot">•</span>
                               <span dangerouslySetInnerHTML={{
-                                __html: line.replace('- ', '').replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>').replace(/`([^`]+)`/g, '<code>$1</code>')
+                                __html: formatSafeMarkdownLine(line.replace('- ', ''))
                               }} />
                             </div>
                           );
@@ -488,7 +505,7 @@ export default function AIAnalystView({
                         }
                         return (
                           <p key={lIdx} dangerouslySetInnerHTML={{
-                            __html: line.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>').replace(/`([^`]+)`/g, '<code>$1</code>')
+                            __html: formatSafeMarkdownLine(line)
                           }} />
                         );
                       })}

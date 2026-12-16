@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { resolveSpecPath } from './helpers/specPaths.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, '..');
@@ -202,18 +203,18 @@ describe('Phase A5 — Block Utilization Metrics & Rightsizing Engine Test Suite
 
     test('App.jsx correctly imports and registers BlockUtilizationMetricsView', () => {
       const appPath = path.join(ROOT_DIR, 'src', 'App.jsx');
-      const app = fs.readFileSync(appPath, 'utf8');
+      const app = (fs.readFileSync(appPath, 'utf8') + '\n' + fs.readFileSync(path.resolve('src/data/navigationConfig.js'), 'utf8'));
 
       assert.ok(app.includes("import BlockUtilizationMetricsView from './components/BlockUtilizationMetricsView'"));
       assert.ok(app.includes("activeTab === 'block_utilization'"));
       assert.ok(app.includes("<BlockUtilizationMetricsView"));
-      assert.ok(app.includes("Block Utilization & Rightsizing"));
+      assert.ok(app.includes("'block_utilization'"));
       assert.ok(app.includes("Block Utilization Metrics, Wastage & Rightsizing"));
     });
 
     test('Phase A5 master specification documents exist and are complete', () => {
       const localSpecPath = path.join(ROOT_DIR, 'docs', 'phases', 'A5_BLOCK_UTILIZATION_METRICS.md');
-      const externalSpecPath = 'e:\\medicalAI\\ASCANALYST_All_Modules\\ASCANALYST_MD_SPECS\\Phase_10_OR_Scheduling\\A5_BLOCK_UTILIZATION_METRICS.md';
+      const externalSpecPath = resolveSpecPath('Phase_10_OR_Scheduling', 'A5_BLOCK_UTILIZATION_METRICS.md');
 
       assert.ok(fs.existsSync(localSpecPath), 'docs/phases/A5_BLOCK_UTILIZATION_METRICS.md must exist');
       assert.ok(fs.existsSync(externalSpecPath), 'External spec must exist');

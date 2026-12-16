@@ -6,6 +6,18 @@ import {
     exportDatabaseSql, 
     ALL_EXPORT_TABLES 
 } from '../utils/sqlExporter';
+import {
+    FONT_SCALE_MIN,
+    FONT_SCALE_MAX,
+    FONT_SCALE_STEP,
+    BRIGHTNESS_MIN,
+    BRIGHTNESS_MAX,
+    BRIGHTNESS_STEP,
+    DEFAULT_DISPLAY_PREFS,
+    DISPLAY_PREFS_EVENT,
+    loadDisplayPreferences,
+    saveDisplayPreferences
+} from '../utils/displayPreferences';
 import './Management.css';
 
 const Settings = ({ onUpdate, activeFacility, currentRole, session, onFacilityUpdate }) => {
@@ -41,6 +53,25 @@ const Settings = ({ onUpdate, activeFacility, currentRole, session, onFacilityUp
     const [facilityDetails, setFacilityDetails] = useState(null);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
+    const [displayPrefs, setDisplayPrefs] = useState(() => loadDisplayPreferences());
+
+    useEffect(() => {
+        const handleDisplayPrefsUpdated = (event) => {
+            const next = event?.detail || loadDisplayPreferences();
+            setDisplayPrefs((prev) => (
+                prev.fontScale === next.fontScale && prev.brightness === next.brightness
+                    ? prev
+                    : { fontScale: next.fontScale, brightness: next.brightness }
+            ));
+        };
+        window.addEventListener(DISPLAY_PREFS_EVENT, handleDisplayPrefsUpdated);
+        return () => window.removeEventListener(DISPLAY_PREFS_EVENT, handleDisplayPrefsUpdated);
+    }, []);
+
+    const updateDisplayPreference = (patch) => {
+        const saved = saveDisplayPreferences({ ...displayPrefs, ...patch });
+        setDisplayPrefs(saved);
+    };
 
     const loadSettings = async () => {
         try {
@@ -306,6 +337,7 @@ const Settings = ({ onUpdate, activeFacility, currentRole, session, onFacilityUp
             const { totalRecords, tableStats, tables, totalCatalogTables, filename, skippedTables } = await exportDatabaseSql({
                 scope: 'full',
                 tables: ALL_EXPORT_TABLES,
+                facilityId: db.getActiveFacility()?.id || null,
                 onProgress: (tbl, current, total) => {
                     const el = document.getElementById('swal2-html-progress');
                     if (el) {
@@ -401,18 +433,18 @@ const Settings = ({ onUpdate, activeFacility, currentRole, session, onFacilityUp
                 </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '340px 1fr', gap: '2rem', alignItems: 'start' }}>
+            <div className="settings-main-layout">
 
                 {/* Left Column: Preview Cards */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', minWidth: 0 }}>
                     <div className="setting-section-header" style={{ marginBottom: '1rem' }}>
                         <h3 style={{ fontSize: '1.25rem', color: 'var(--text-primary)', fontWeight: '700' }}>HCFA Preview</h3>
                         <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)' }}>Live preview of claim form box data</p>
                     </div>
 
                     <div style={{ background: 'var(--bg-card)', padding: '1.5rem', borderRadius: '16px', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)', border: '1px solid var(--border-color)', position: 'relative', overflow: 'hidden' }}>
-                        <div style={{ position: 'absolute', top: 0, left: 0, width: '4px', height: '100%', background: '#6366f1' }}></div>
-                        <div style={{ fontSize: '0.75rem', color: '#6366f1', fontWeight: '700', marginBottom: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Box 25 - Federal Tax ID</div>
+                        <div style={{ position: 'absolute', top: 0, left: 0, width: '4px', height: '100%', background: '#0d9488' }}></div>
+                        <div style={{ fontSize: '0.75rem', color: '#0d9488', fontWeight: '700', marginBottom: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Box 25 - Federal Tax ID</div>
                         <div style={{ fontSize: '1.5rem', fontWeight: '700', color: 'var(--text-primary)', fontFamily: 'monospace' }}>{settings.tax_id || 'Not Set'}</div>
                     </div>
 
@@ -449,10 +481,10 @@ const Settings = ({ onUpdate, activeFacility, currentRole, session, onFacilityUp
                     }}>
                         <span style={{ fontSize: '1.5rem' }}>💡</span>
                         <div>
-                            <strong style={{ color: '#38bdf8', fontSize: '0.9rem', display: 'block', marginBottom: '0.25rem' }}>
+                            <strong style={{ color: 'var(--info-color)', fontSize: '0.9rem', display: 'block', marginBottom: '0.25rem' }}>
                                 Auto-Synced Data
                             </strong>
-                            <p style={{ margin: 0, fontSize: '0.8rem', color: '#7dd3fc', lineHeight: '1.5' }}>
+                            <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-secondary)', lineHeight: '1.5' }}>
                                 These settings populate your HCFA-1500 forms. Verify accuracy before generating claims.
                             </p>
                         </div>
@@ -460,7 +492,7 @@ const Settings = ({ onUpdate, activeFacility, currentRole, session, onFacilityUp
                 </div>
 
                 {/* Right Column: Form */}
-                <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
+                <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '2rem', minWidth: 0 }}>
 
                     {/* Section 1: Facility Details */}
                     <div className="setting-content-card" style={{ padding: '2rem' }}>
@@ -500,7 +532,7 @@ const Settings = ({ onUpdate, activeFacility, currentRole, session, onFacilityUp
                                 />
                             </div>
 
-                            <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gap: '1rem' }}>
+                            <div className="settings-address-grid">
                                 <div className="setting-form-group">
                                     <label style={{ fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.5rem', display: 'block' }}>City <span style={{ color: '#ef4444' }}>*</span></label>
                                     <input
@@ -568,7 +600,7 @@ const Settings = ({ onUpdate, activeFacility, currentRole, session, onFacilityUp
                             <h3 style={{ fontSize: '1.125rem', color: 'var(--text-primary)', margin: 0 }}>Billing Identifiers</h3>
                         </div>
 
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
+                        <div className="settings-two-col-grid">
                             <div className="setting-form-group">
                                 <label style={{ fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.5rem', display: 'block' }}>Federal Tax ID (EIN) <span style={{ color: '#ef4444' }}>*</span></label>
                                 <input
@@ -600,7 +632,7 @@ const Settings = ({ onUpdate, activeFacility, currentRole, session, onFacilityUp
                     {/* Section 3: AI Configuration */}
                     <div className="setting-content-card" style={{ padding: '2rem' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1.5rem', paddingBottom: '1rem', borderBottom: '1px solid var(--border-color)' }}>
-                            <div style={{ background: 'rgba(147, 51, 234, 0.1)', padding: '0.5rem', borderRadius: '8px', color: '#9333ea' }}>
+                            <div style={{ background: 'rgba(2, 132, 199, 0.1)', padding: '0.5rem', borderRadius: '8px', color: '#0284c7' }}>
                                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2a10 10 0 1 0 10 10 4 4 0 0 1-5-5 4 4 0 0 1-5-5" /></svg>
                             </div>
                             <h3 style={{ fontSize: '1.125rem', color: 'var(--text-primary)', margin: 0 }}>AI Configuration</h3>
@@ -647,7 +679,7 @@ const Settings = ({ onUpdate, activeFacility, currentRole, session, onFacilityUp
                     </div>
 
                     {/* Section 4: Financial Logic */}
-                    <div className="setting-content-card" style={{ padding: '2rem', border: '2px solid #e2e8f0' }}>
+                    <div className="setting-content-card" style={{ padding: '2rem', border: '2px solid var(--border-color)' }}>
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.25rem', paddingBottom: '1rem', borderBottom: '1px solid var(--border-color)', flexWrap: 'wrap', gap: '0.5rem' }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
                                 <div style={{ background: 'rgba(234, 88, 12, 0.1)', padding: '0.5rem', borderRadius: '8px', color: '#ea580c' }}>
@@ -664,34 +696,12 @@ const Settings = ({ onUpdate, activeFacility, currentRole, session, onFacilityUp
                             {/* Status Badge */}
                             <div>
                                 {settings.apply_medicare_mppr ? (
-                                    <span style={{
-                                        display: 'inline-flex',
-                                        alignItems: 'center',
-                                        gap: '6px',
-                                        fontSize: '0.8rem',
-                                        fontWeight: 600,
-                                        color: '#065f46',
-                                        background: '#ecfdf5',
-                                        border: '1px solid #a7f3d0',
-                                        padding: '4px 12px',
-                                        borderRadius: '9999px'
-                                    }}>
+                                    <span className="settings-status-badge settings-status-badge--enabled">
                                         <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#10b981' }}></span>
                                         Enabled
                                     </span>
                                 ) : (
-                                    <span style={{
-                                        display: 'inline-flex',
-                                        alignItems: 'center',
-                                        gap: '6px',
-                                        fontSize: '0.8rem',
-                                        fontWeight: 600,
-                                        color: '#64748b',
-                                        background: '#f8fafc',
-                                        border: '1px solid #cbd5e1',
-                                        padding: '4px 12px',
-                                        borderRadius: '9999px'
-                                    }}>
+                                    <span className="settings-status-badge settings-status-badge--disabled">
                                         <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#94a3b8' }}></span>
                                         Disabled (Default)
                                     </span>
@@ -701,18 +711,7 @@ const Settings = ({ onUpdate, activeFacility, currentRole, session, onFacilityUp
 
                         {/* Security Banner for Read-Only Roles */}
                         {!canToggleMPPR && (
-                            <div style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '0.75rem',
-                                background: 'rgba(239, 68, 68, 0.08)',
-                                border: '1px solid rgba(239, 68, 68, 0.25)',
-                                color: '#b91c1c',
-                                padding: '0.75rem 1rem',
-                                borderRadius: '8px',
-                                marginBottom: '1.25rem',
-                                fontSize: '0.85rem'
-                            }}>
+                            <div className="settings-readonly-banner">
                                 <span style={{ fontSize: '1.1rem' }}>🔒</span>
                                 <div>
                                     <strong>Read-Only Access:</strong> Only <strong>Super Administrators</strong> and <strong>Facility Administrators</strong> can modify facility financial settings. Your assigned role is <code>{userRole}</code>.
@@ -781,7 +780,7 @@ const Settings = ({ onUpdate, activeFacility, currentRole, session, onFacilityUp
                                 </div>
 
                                 {settings.apply_medicare_mppr && (
-                                    <div style={{ marginTop: '0.75rem', fontSize: '0.8rem', color: '#065f46', background: '#ecfdf5', padding: '0.5rem 0.75rem', borderRadius: '6px', border: '1px solid #a7f3d0', display: 'inline-block' }}>
+                                    <div className="settings-mppr-active-note">
                                         ✅ MPPR Active: Secondary Medicare surgical lines will be billed at 50%.
                                     </div>
                                 )}
@@ -789,9 +788,148 @@ const Settings = ({ onUpdate, activeFacility, currentRole, session, onFacilityUp
                         </label>
                     </div>
 
+                    {/* Display Scale & Brightness */}
+                    <div className="setting-content-card" style={{ padding: '2rem', marginBottom: '1.5rem' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.25rem', paddingBottom: '1rem', borderBottom: '1px solid var(--border-color)', flexWrap: 'wrap', gap: '1rem' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                                <div style={{ background: 'rgba(13, 148, 136, 0.12)', padding: '0.5rem', borderRadius: '8px', color: '#0d9488' }}>
+                                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+                                </div>
+                                <div>
+                                    <h3 style={{ fontSize: '1.125rem', color: 'var(--text-primary)', margin: 0 }}>Display Scale &amp; Brightness</h3>
+                                    <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+                                        Adjust global clinical typography scale ({FONT_SCALE_MIN}%–{FONT_SCALE_MAX}%) and screen brightness ({BRIGHTNESS_MIN}%–{BRIGHTNESS_MAX}%). Saved immediately across themes.
+                                    </p>
+                                </div>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    const reset = saveDisplayPreferences(DEFAULT_DISPLAY_PREFS);
+                                    setDisplayPrefs(reset);
+                                }}
+                                disabled={
+                                    displayPrefs.fontScale === DEFAULT_DISPLAY_PREFS.fontScale &&
+                                    displayPrefs.brightness === DEFAULT_DISPLAY_PREFS.brightness
+                                }
+                                style={{
+                                    background: 'transparent',
+                                    border: '1px solid var(--border-color)',
+                                    color: 'var(--text-secondary)',
+                                    padding: '0.45rem 0.9rem',
+                                    borderRadius: '6px',
+                                    cursor: 'pointer',
+                                    fontSize: '0.82rem',
+                                    fontWeight: 600,
+                                    opacity: displayPrefs.fontScale === DEFAULT_DISPLAY_PREFS.fontScale && displayPrefs.brightness === DEFAULT_DISPLAY_PREFS.brightness ? 0.5 : 1
+                                }}
+                            >
+                                Reset Display Defaults
+                            </button>
+                        </div>
+
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1.5rem' }}>
+                            <div style={{ background: 'var(--bg-main)', padding: '1.25rem', borderRadius: '12px', border: '1px solid var(--border-color)' }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
+                                    <label htmlFor="settings-font-scale-range" style={{ fontWeight: 700, color: 'var(--text-primary)', fontSize: '0.92rem' }}>
+                                        Font Size Scale
+                                    </label>
+                                    <span style={{ fontWeight: 700, color: '#0d9488', fontSize: '0.92rem', fontVariantNumeric: 'tabular-nums' }}>
+                                        {displayPrefs.fontScale}%
+                                    </span>
+                                </div>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                                    <button
+                                        type="button"
+                                        aria-label="Decrease font size scale"
+                                        className="display-stepper-btn"
+                                        style={{ width: '34px', height: '32px', border: '1px solid var(--border-color)' }}
+                                        disabled={displayPrefs.fontScale <= FONT_SCALE_MIN}
+                                        onClick={() => updateDisplayPreference({ fontScale: displayPrefs.fontScale - FONT_SCALE_STEP })}
+                                    >
+                                        A−
+                                    </button>
+                                    <input
+                                        id="settings-font-scale-range"
+                                        type="range"
+                                        min={FONT_SCALE_MIN}
+                                        max={FONT_SCALE_MAX}
+                                        step={FONT_SCALE_STEP}
+                                        value={displayPrefs.fontScale}
+                                        onChange={(e) => updateDisplayPreference({ fontScale: Number(e.target.value) })}
+                                        style={{ flex: 1, accentColor: '#0d9488', cursor: 'pointer' }}
+                                    />
+                                    <button
+                                        type="button"
+                                        aria-label="Increase font size scale"
+                                        className="display-stepper-btn"
+                                        style={{ width: '34px', height: '32px', border: '1px solid var(--border-color)' }}
+                                        disabled={displayPrefs.fontScale >= FONT_SCALE_MAX}
+                                        onClick={() => updateDisplayPreference({ fontScale: displayPrefs.fontScale + FONT_SCALE_STEP })}
+                                    >
+                                        A+
+                                    </button>
+                                </div>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.5rem' }}>
+                                    <span>{FONT_SCALE_MIN}% (Compact)</span>
+                                    <span>100% (Default)</span>
+                                    <span>{FONT_SCALE_MAX}% (Large)</span>
+                                </div>
+                            </div>
+
+                            <div style={{ background: 'var(--bg-main)', padding: '1.25rem', borderRadius: '12px', border: '1px solid var(--border-color)' }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
+                                    <label htmlFor="settings-brightness-range" style={{ fontWeight: 700, color: 'var(--text-primary)', fontSize: '0.92rem' }}>
+                                        Screen Brightness
+                                    </label>
+                                    <span style={{ fontWeight: 700, color: '#0284c7', fontSize: '0.92rem', fontVariantNumeric: 'tabular-nums' }}>
+                                        {displayPrefs.brightness}%
+                                    </span>
+                                </div>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                                    <button
+                                        type="button"
+                                        aria-label="Decrease screen brightness"
+                                        className="display-stepper-btn"
+                                        style={{ width: '34px', height: '32px', border: '1px solid var(--border-color)' }}
+                                        disabled={displayPrefs.brightness <= BRIGHTNESS_MIN}
+                                        onClick={() => updateDisplayPreference({ brightness: displayPrefs.brightness - BRIGHTNESS_STEP })}
+                                    >
+                                        −
+                                    </button>
+                                    <input
+                                        id="settings-brightness-range"
+                                        type="range"
+                                        min={BRIGHTNESS_MIN}
+                                        max={BRIGHTNESS_MAX}
+                                        step={BRIGHTNESS_STEP}
+                                        value={displayPrefs.brightness}
+                                        onChange={(e) => updateDisplayPreference({ brightness: Number(e.target.value) })}
+                                        style={{ flex: 1, accentColor: '#0284c7', cursor: 'pointer' }}
+                                    />
+                                    <button
+                                        type="button"
+                                        aria-label="Increase screen brightness"
+                                        className="display-stepper-btn"
+                                        style={{ width: '34px', height: '32px', border: '1px solid var(--border-color)' }}
+                                        disabled={displayPrefs.brightness >= BRIGHTNESS_MAX}
+                                        onClick={() => updateDisplayPreference({ brightness: displayPrefs.brightness + BRIGHTNESS_STEP })}
+                                    >
+                                        +
+                                    </button>
+                                </div>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.5rem' }}>
+                                    <span>{BRIGHTNESS_MIN}% (Dim)</span>
+                                    <span>100% (Standard)</span>
+                                    <span>{BRIGHTNESS_MAX}% (Vivid)</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
                     {/* Section 5: Theme Configurations */}
                     <div className="setting-content-card" style={{ padding: '2rem' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.5rem', paddingBottom: '1rem', borderBottom: '1px solid var(--border-color)' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.5rem', paddingBottom: '1rem', borderBottom: '1px solid var(--border-color)', flexWrap: 'wrap', gap: '0.75rem' }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
                                 <div style={{ background: 'rgba(59, 130, 246, 0.1)', padding: '0.5rem', borderRadius: '8px', color: '#2563eb' }}>
                                     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/></svg>
@@ -834,13 +972,13 @@ const Settings = ({ onUpdate, activeFacility, currentRole, session, onFacilityUp
                             </div>
                         </div>
 
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '2rem' }}>
+                        <div className="settings-theme-grid">
                             {/* Light Mode Colors */}
-                            <div style={{ background: 'var(--bg-main)', padding: '1.5rem', borderRadius: '12px', border: '1px solid var(--border-color)' }}>
+                            <div style={{ background: 'var(--bg-main)', padding: '1.5rem', borderRadius: '12px', border: '1px solid var(--border-color)', minWidth: 0 }}>
                                 <h4 style={{ margin: '0 0 1rem 0', color: 'var(--text-primary)' }}>Light Mode Settings</h4>
                                 <div className="setting-form-group">
                                     <label style={{ fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.5rem', display: 'block' }}>Sidebar Background Color</label>
-                                    <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
+                                    <div className="settings-color-row">
                                         <input
                                             type="color"
                                             name="light_sidebar_color"
@@ -855,13 +993,13 @@ const Settings = ({ onUpdate, activeFacility, currentRole, session, onFacilityUp
                                             value={settings.light_sidebar_color || '#0f172a'}
                                             onChange={handleChange}
                                             placeholder="#0f172a"
-                                            style={{ height: '48px', fontFamily: 'monospace' }}
+                                            style={{ height: '48px', fontFamily: 'monospace', minWidth: 0 }}
                                         />
                                     </div>
                                 </div>
                                 <div className="setting-form-group" style={{ marginTop: '1rem' }}>
                                     <label style={{ fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.5rem', display: 'block' }}>Main Panel Background Color</label>
-                                    <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
+                                    <div className="settings-color-row">
                                         <input
                                             type="color"
                                             name="light_bg_color"
@@ -876,13 +1014,13 @@ const Settings = ({ onUpdate, activeFacility, currentRole, session, onFacilityUp
                                             value={settings.light_bg_color || '#f8fafc'}
                                             onChange={handleChange}
                                             placeholder="#f8fafc"
-                                            style={{ height: '48px', fontFamily: 'monospace' }}
+                                            style={{ height: '48px', fontFamily: 'monospace', minWidth: 0 }}
                                         />
                                     </div>
                                 </div>
                                 <div className="setting-form-group" style={{ marginTop: '1rem' }}>
                                     <label style={{ fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.5rem', display: 'block' }}>Portal (Card) Background Color</label>
-                                    <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
+                                    <div className="settings-color-row">
                                         <input
                                             type="color"
                                             name="light_portal_color"
@@ -897,13 +1035,13 @@ const Settings = ({ onUpdate, activeFacility, currentRole, session, onFacilityUp
                                             value={settings.light_portal_color || '#ffffff'}
                                             onChange={handleChange}
                                             placeholder="#ffffff"
-                                            style={{ height: '48px', fontFamily: 'monospace' }}
+                                            style={{ height: '48px', fontFamily: 'monospace', minWidth: 0 }}
                                         />
                                     </div>
                                 </div>
                                 <div className="setting-form-group" style={{ marginTop: '1rem' }}>
                                     <label style={{ fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.5rem', display: 'block' }}>Text Color</label>
-                                    <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
+                                    <div className="settings-color-row">
                                         <input
                                             type="color"
                                             name="light_text_color"
@@ -918,13 +1056,13 @@ const Settings = ({ onUpdate, activeFacility, currentRole, session, onFacilityUp
                                             value={settings.light_text_color || '#0f172a'}
                                             onChange={handleChange}
                                             placeholder="#0f172a"
-                                            style={{ height: '48px', fontFamily: 'monospace' }}
+                                            style={{ height: '48px', fontFamily: 'monospace', minWidth: 0 }}
                                         />
                                     </div>
                                 </div>
                                 <div className="setting-form-group" style={{ marginTop: '1rem' }}>
                                     <label style={{ fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.5rem', display: 'block' }}>Label Color</label>
-                                    <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
+                                    <div className="settings-color-row">
                                         <input
                                             type="color"
                                             name="light_label_color"
@@ -939,18 +1077,18 @@ const Settings = ({ onUpdate, activeFacility, currentRole, session, onFacilityUp
                                             value={settings.light_label_color || '#475569'}
                                             onChange={handleChange}
                                             placeholder="#475569"
-                                            style={{ height: '48px', fontFamily: 'monospace' }}
+                                            style={{ height: '48px', fontFamily: 'monospace', minWidth: 0 }}
                                         />
                                     </div>
                                 </div>
                             </div>
 
                             {/* Dark Mode Colors */}
-                            <div style={{ background: 'var(--bg-main)', padding: '1.5rem', borderRadius: '12px', border: '1px solid var(--border-color)' }}>
+                            <div style={{ background: 'var(--bg-main)', padding: '1.5rem', borderRadius: '12px', border: '1px solid var(--border-color)', minWidth: 0 }}>
                                 <h4 style={{ margin: '0 0 1rem 0', color: 'var(--text-primary)' }}>Dark Mode Settings</h4>
                                 <div className="setting-form-group">
                                     <label style={{ fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.5rem', display: 'block' }}>Sidebar Background Color</label>
-                                    <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
+                                    <div className="settings-color-row">
                                         <input
                                             type="color"
                                             name="dark_sidebar_color"
@@ -965,13 +1103,13 @@ const Settings = ({ onUpdate, activeFacility, currentRole, session, onFacilityUp
                                             value={settings.dark_sidebar_color || '#090e17'}
                                             onChange={handleChange}
                                             placeholder="#090e17"
-                                            style={{ height: '48px', fontFamily: 'monospace' }}
+                                            style={{ height: '48px', fontFamily: 'monospace', minWidth: 0 }}
                                         />
                                     </div>
                                 </div>
                                 <div className="setting-form-group" style={{ marginTop: '1rem' }}>
                                     <label style={{ fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.5rem', display: 'block' }}>Main Panel Background Color</label>
-                                    <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
+                                    <div className="settings-color-row">
                                         <input
                                             type="color"
                                             name="dark_bg_color"
@@ -986,13 +1124,13 @@ const Settings = ({ onUpdate, activeFacility, currentRole, session, onFacilityUp
                                             value={settings.dark_bg_color || '#0f172a'}
                                             onChange={handleChange}
                                             placeholder="#0f172a"
-                                            style={{ height: '48px', fontFamily: 'monospace' }}
+                                            style={{ height: '48px', fontFamily: 'monospace', minWidth: 0 }}
                                         />
                                     </div>
                                 </div>
                                 <div className="setting-form-group" style={{ marginTop: '1rem' }}>
                                     <label style={{ fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.5rem', display: 'block' }}>Portal (Card) Background Color</label>
-                                    <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
+                                    <div className="settings-color-row">
                                         <input
                                             type="color"
                                             name="dark_portal_color"
@@ -1007,13 +1145,13 @@ const Settings = ({ onUpdate, activeFacility, currentRole, session, onFacilityUp
                                             value={settings.dark_portal_color || '#1e293b'}
                                             onChange={handleChange}
                                             placeholder="#1e293b"
-                                            style={{ height: '48px', fontFamily: 'monospace' }}
+                                            style={{ height: '48px', fontFamily: 'monospace', minWidth: 0 }}
                                         />
                                     </div>
                                 </div>
                                 <div className="setting-form-group" style={{ marginTop: '1rem' }}>
                                     <label style={{ fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.5rem', display: 'block' }}>Text Color</label>
-                                    <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
+                                    <div className="settings-color-row">
                                         <input
                                             type="color"
                                             name="dark_text_color"
@@ -1028,13 +1166,13 @@ const Settings = ({ onUpdate, activeFacility, currentRole, session, onFacilityUp
                                             value={settings.dark_text_color || '#f8fafc'}
                                             onChange={handleChange}
                                             placeholder="#f8fafc"
-                                            style={{ height: '48px', fontFamily: 'monospace' }}
+                                            style={{ height: '48px', fontFamily: 'monospace', minWidth: 0 }}
                                         />
                                     </div>
                                 </div>
                                 <div className="setting-form-group" style={{ marginTop: '1rem' }}>
                                     <label style={{ fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.5rem', display: 'block' }}>Label Color</label>
-                                    <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
+                                    <div className="settings-color-row">
                                         <input
                                             type="color"
                                             name="dark_label_color"
@@ -1049,7 +1187,7 @@ const Settings = ({ onUpdate, activeFacility, currentRole, session, onFacilityUp
                                             value={settings.dark_label_color || '#94a3b8'}
                                             onChange={handleChange}
                                             placeholder="#94a3b8"
-                                            style={{ height: '48px', fontFamily: 'monospace' }}
+                                            style={{ height: '48px', fontFamily: 'monospace', minWidth: 0 }}
                                         />
                                     </div>
                                 </div>

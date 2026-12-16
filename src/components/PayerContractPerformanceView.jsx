@@ -35,6 +35,7 @@ import {
   calculateFacilityContractKpis
 } from '../services/payerContractPerformanceService';
 import { buildLivePayerContractPerformance } from '../services/liveCaseLogAnalyticsService';
+import { resolveLiveOrEmpty } from '../utils/liveDataGuard';
 import './PayerContractPerformanceView.css';
 
 export default function PayerContractPerformanceView({
@@ -56,7 +57,7 @@ export default function PayerContractPerformanceView({
     if (isLiveMode) {
       return buildLivePayerContractPerformance(surgeries, propPayers, payerContracts, cptCodes);
     }
-    return SEED_PAYER_CONTRACT_PERFORMANCE;
+    return resolveLiveOrEmpty([], SEED_PAYER_CONTRACT_PERFORMANCE);
   }, [isLiveMode, surgeries, propPayers, payerContracts, cptCodes]);
 
   const showToast = (msg) => {

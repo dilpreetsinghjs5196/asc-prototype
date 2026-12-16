@@ -32,6 +32,7 @@ import {
   calculateFacilityPayerKpis
 } from '../services/payerIntelligenceService';
 import { buildLivePayerMetrics } from '../services/liveCaseLogAnalyticsService';
+import { resolveLiveOrEmpty } from '../utils/liveDataGuard';
 import './PayerIntelligenceView.css';
 
 export default function PayerIntelligenceView({
@@ -52,7 +53,7 @@ export default function PayerIntelligenceView({
     if (isLiveMode) {
       return buildLivePayerMetrics(surgeries, propPayers, payerContracts);
     }
-    return SEED_PAYER_INTELLIGENCE_METRICS;
+    return resolveLiveOrEmpty([], SEED_PAYER_INTELLIGENCE_METRICS);
   }, [isLiveMode, surgeries, propPayers, payerContracts]);
 
   const hasAny835Feed = useMemo(() => {

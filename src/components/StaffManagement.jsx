@@ -1,3 +1,4 @@
+import { describeDataError } from '../utils/describeDataError';
 import React, { useState, useEffect, useMemo } from 'react';
 import { db } from '../lib/supabase';
 import {
@@ -168,7 +169,7 @@ const StaffManagement = ({ activeFacility, facilities = [], isSuperAdmin: propIs
       const timeOffData = await db.getStaffTimeOff(targetFac);
       setTimeOffList(timeOffData || []);
     } catch (err) {
-      console.error('Error fetching staff workforce data:', err);
+      console.error('Error fetching staff workforce data:', describeDataError(err));
       Swal.fire('Error', `Failed to load staff workforce data: ${err.message}`, 'error');
     } finally {
       setLoading(false);
@@ -577,30 +578,30 @@ const StaffManagement = ({ activeFacility, facilities = [], isSuperAdmin: propIs
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))', gap: '14px' }}>
           <div style={{ background: 'var(--bg-subtab)', border: '1px solid var(--border-card)', borderRadius: '10px', padding: '16px' }}>
-            <div style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>Total Workforce</div>
-            <div style={{ fontSize: '24px', fontWeight: 700, color: 'var(--text-primary)', marginTop: '4px' }}>{totalStaff}</div>
-            <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px' }}>{activeStaff} Active staff members</div>
+            <div style={{ fontSize: '0.6875rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>Total Workforce</div>
+            <div style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--text-primary)', marginTop: '4px' }}>{totalStaff}</div>
+            <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '4px' }}>{activeStaff} Active staff members</div>
           </div>
           <div style={{ background: 'var(--bg-subtab)', border: '1px solid var(--border-card)', borderRadius: '10px', padding: '16px' }}>
-            <div style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>Licensing &amp; Credentials</div>
-            <div style={{ fontSize: '24px', fontWeight: 700, color: expiringCredentialsCount > 0 ? 'var(--color-orange)' : 'var(--color-green)', marginTop: '4px' }}>{credCount}</div>
-            <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px' }}>{expiringCredentialsCount} expiring within 60 days</div>
+            <div style={{ fontSize: '0.6875rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>Licensing &amp; Credentials</div>
+            <div style={{ fontSize: '1.5rem', fontWeight: 700, color: expiringCredentialsCount > 0 ? 'var(--color-orange)' : 'var(--color-green)', marginTop: '4px' }}>{credCount}</div>
+            <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '4px' }}>{expiringCredentialsCount} expiring within 60 days</div>
           </div>
           <div style={{ background: 'var(--bg-subtab)', border: '1px solid var(--border-card)', borderRadius: '10px', padding: '16px' }}>
-            <div style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>Availability &amp; Time-Off</div>
-            <div style={{ fontSize: '24px', fontWeight: 700, color: 'var(--color-blue)', marginTop: '4px' }}>{timeOffCount}</div>
-            <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px' }}>Scheduled leave requests</div>
+            <div style={{ fontSize: '0.6875rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>Availability &amp; Time-Off</div>
+            <div style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--color-blue)', marginTop: '4px' }}>{timeOffCount}</div>
+            <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '4px' }}>Scheduled leave requests</div>
           </div>
           <div style={{ background: 'var(--bg-subtab)', border: '1px solid var(--border-card)', borderRadius: '10px', padding: '16px' }}>
-            <div style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>Largest Department</div>
-            <div style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-primary)', marginTop: '6px' }}>{topDept ? topDept[0] : 'N/A'}</div>
-            <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px' }}>{topDept ? `${topDept[1]} staff members` : 'No data'}</div>
+            <div style={{ fontSize: '0.6875rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>Largest Department</div>
+            <div style={{ fontSize: '1.125rem', fontWeight: 700, color: 'var(--text-primary)', marginTop: '6px' }}>{topDept ? topDept[0] : 'N/A'}</div>
+            <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '4px' }}>{topDept ? `${topDept[1]} staff members` : 'No data'}</div>
           </div>
         </div>
 
         <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-card)', borderRadius: '10px', padding: '18px' }}>
-          <h4 style={{ margin: '0 0 10px 0', fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)' }}>How Workforce Management Works</h4>
-          <ul style={{ margin: 0, paddingLeft: '18px', color: 'var(--text-secondary)', fontSize: '13.5px', lineHeight: 1.7 }}>
+          <h4 style={{ margin: '0 0 10px 0', fontSize: '0.9375rem', fontWeight: 700, color: 'var(--text-primary)' }}>How Workforce Management Works</h4>
+          <ul style={{ margin: 0, paddingLeft: '18px', color: 'var(--text-secondary)', fontSize: '0.8438rem', lineHeight: 1.7 }}>
             <li><strong>Workforce Directory:</strong> Manages RNs, Scrub Techs, Anesthesia Providers, and Administrative staff in Supabase (<code>staff</code> table), including pay rates and benefits.</li>
             <li><strong>Licensing &amp; Credentials:</strong> Tracks nursing/medical licenses, BLS/ACLS/PALS, DEA, and expiration dates with 60-day renewal alerts.</li>
             <li><strong>Availability &amp; Time-Off:</strong> Coordinates staff leave and shift coverage across OR rooms and Room Staffing Windows.</li>
@@ -610,9 +611,9 @@ const StaffManagement = ({ activeFacility, facilities = [], isSuperAdmin: propIs
         <div style={{ background: 'var(--bg-card)', border: '1px solid rgba(37, 99, 235, 0.25)', borderRadius: '10px', padding: '18px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
             <Sparkles size={17} style={{ color: 'var(--color-blue)' }} />
-            <h4 style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)' }}>AI Workforce &amp; Compliance Analysis</h4>
+            <h4 style={{ margin: 0, fontSize: '0.9375rem', fontWeight: 700, color: 'var(--text-primary)' }}>AI Workforce &amp; Compliance Analysis</h4>
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '13.5px', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '0.8438rem', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
             <div>
               <strong style={{ color: 'var(--text-primary)' }}>1. Staffing Readiness:</strong>{' '}
               {activeStaff} of {totalStaff} staff members are Active{topDept ? `, with ${topDept[0]} (${topDept[1]}) as the largest group` : ''}.
@@ -676,13 +677,6 @@ const StaffManagement = ({ activeFacility, facilities = [], isSuperAdmin: propIs
             <Download size={14} /> Export CSV
           </button>
 
-          <button
-            className="btn-header"
-            onClick={() => setShowOverview(true)}
-            style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 'fit-content' }}
-          >
-            <Sparkles size={14} /> Overview &amp; AI Analysis
-          </button>
 
           <button
             className="btn-header btn-primary"

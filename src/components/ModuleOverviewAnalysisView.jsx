@@ -15,7 +15,9 @@ import {
   Target,
   Activity,
   Loader2,
-  BookOpen
+  BookOpen,
+  X,
+  Calculator
 } from 'lucide-react';
 import { analyzeModule, buildGeminiDeepDivePrompt } from '../services/moduleAnalysis/index.js';
 import { sendMessageToGemini } from '../lib/gemini.js';
@@ -51,6 +53,101 @@ function buildMarkdownBrief(analysis, geminiText) {
   ].join('\n');
 }
 
+function buildPointDrilldown(item, kind, analysis) {
+  const calc = item?.calculation || {};
+  if (kind === 'rootCause') {
+    const defaultInputs = [
+      { label: 'Affected Cases', value: String(item.count ?? 0) },
+      { label: 'Share of Scope', value: `${item.sharePct ?? 0}%` },
+      { label: 'Estimated Dollar Impact', value: `$${Number(item.dollarImpact || 0).toLocaleString('en-US')}` },
+      { label: 'Severity', value: String(item.severity || 'medium').toUpperCase() },
+      { label: 'Facility Scope', value: `${analysis.activeCaseCount} active / ${analysis.totalCaseCount} total cases (${analysis.facilityName})` }
+    ];
+    return {
+      kindLabel: 'Root-Cause Driver',
+      title: item.driver,
+      severity: item.severity || 'medium',
+      headlineMetric: `$${Number(item.dollarImpact || 0).toLocaleString('en-US')} impact`,
+      whatItIs: calc.whatItIs || item.detail || `${item.driver} driver identified within ${analysis.title}.`,
+      formula: calc.formula || `Share % = (${item.count ?? 0} affected cases / active scope); Impact = $${Number(item.dollarImpact || 0).toLocaleString('en-US')}`,
+      dataSource: calc.dataSource || `${analysis.title} — ${analysis.facilityName} live dataset`,
+      inputs: Array.isArray(calc.inputs) && calc.inputs.length > 0 ? calc.inputs : defaultInputs
+    };
+  }
+
+  const defaultOutlierInputs = [
+    { label: 'Entity', value: item.entity },
+    { label: 'Metric', value: item.metric },
+    { label: 'Observed Value', value: String(item.value ?? '—') },
+    { label: 'Target / Benchmark', value: String(item.benchmark ?? '—') },
+    ...(item.impact ? [{ label: 'Scope / Impact', value: item.impact }] : []),
+    ...(item.note ? [{ label: 'Context Note', value: item.note }] : []),
+    { label: 'Facility Scope', value: `${analysis.activeCaseCount} active / ${analysis.totalCaseCount} total cases (${analysis.facilityName})` }
+  ];
+  return {
+    kindLabel: 'Outlier & Anomaly',
+    title: `${item.entity} — ${item.metric}`,
+    severity: item.severity || 'medium',
+    headlineMetric: `${item.value} (Target: ${item.benchmark})`,
+    whatItIs: calc.whatItIs || item.note || `${item.entity} flagged for ${item.metric} (${item.value}) compared to target (${item.benchmark}).`,
+    formula: calc.formula || `${item.metric} computed across ${item.impact || `${analysis.activeCaseCount} active cases`} vs. benchmark (${item.benchmark}).`,
+    dataSource: calc.dataSource || `${analysis.title} — ${analysis.facilityName} live dataset`,
+    inputs: Array.isArray(calc.inputs) && calc.inputs.length > 0 ? calc.inputs : defaultOutlierInputs
+  };
+}
+
+function getAffectedCasesForPoint(point, rawSurgeries, activeCases) {
+  const title = String(point?.title || '').toLowerCase();
+  if (/turnover/.test(title)) {
+    return activeCases.filter((c) => Number(c.turnover_time ?? 20) > 25);
+  }
+  if (/cancel/.test(title)) {
+    return rawSurgeries.filter((s) => {
+      const st = String(s.status || '').toLowerCase();
+      return st === 'cancelled' || st === 'canceled' || s.marginType === 'cancelled';
+    });
+  }
+  if (/negative-margin|low-margin/.test(title)) {
+    return activeCases.filter((c) => {
+      const rev = Number(c.revenue ?? c.expected_reimbursement ?? 0);
+      const cost =
+        Number(c.supplies ?? c.supplies_cost ?? 0) +
+        Number(c.implants ?? c.implants_cost ?? 0) +
+        Number(c.labor ?? c.actual_labor_cost ?? 0) +
+        Number(c.roomCost ?? c.actual_room_cost ?? 0);
+      const margin = c.margin !== undefined && c.margin !== null ? Number(c.margin) : rev - cost;
+      return margin < 0;
+    });
+  }
+  if (/implant/.test(title)) {
+    const highImp = activeCases.filter((c) => {
+      const rev = Number(c.revenue ?? c.expected_reimbursement ?? 0);
+      const imp = Number(c.implants ?? c.implants_cost ?? 0);
+      return rev > 0 && imp / rev > 0.35;
+    });
+    return highImp.length > 0
+      ? highImp
+      : activeCases.filter((c) => Number(c.implants ?? c.implants_cost ?? 0) > 0 || Number(c.supplies ?? c.supplies_cost ?? 0) > 0);
+  }
+  if (/missing cpt|coding/.test(title)) {
+    return activeCases.filter((c) => !c.cpt_codes && !c.code);
+  }
+  if (/dr\.\s|surgeon/i.test(title)) {
+    const docName = String(point?.title || '').split('—')[0].trim().toLowerCase();
+    const byDoc = activeCases.filter((c) => String(c.doctor || c.doctor_name || '').toLowerCase().includes(docName));
+    if (byDoc.length > 0) return byDoc;
+  }
+  if (/^cpt\s+/i.test(title)) {
+    const cpt = String(point?.title || '').split('—')[0].replace(/^cpt\s+/i, '').trim().toLowerCase();
+    const byCpt = activeCases.filter((c) => {
+      const raw = String(c.code || c.cpt_codes || '').toLowerCase();
+      return cpt === 'unmapped' ? (!c.code && !c.cpt_codes) : raw.includes(cpt);
+    });
+    if (byCpt.length > 0) return byCpt;
+  }
+  return activeCases;
+}
+
 function StatusIcon({ tone, size = 18 }) {
   if (tone === 'emerald') return <CheckCircle2 size={size} className="moa-text-emerald" />;
   if (tone === 'red') return <ShieldAlert size={size} className="moa-text-red" />;
@@ -70,12 +167,43 @@ export default function ModuleOverviewAnalysisView({
   const [geminiLoading, setGeminiLoading] = useState(false);
   const [geminiError, setGeminiError] = useState('');
   const [copiedNotice, setCopiedNotice] = useState(false);
+  const [selectedPoint, setSelectedPoint] = useState(null);
+  const [casesModalState, setCasesModalState] = useState(null);
+  const [activeCaseSearch, setActiveCaseSearch] = useState('');
+
+  const rawSurgeries = useMemo(() => (
+    Array.isArray(appContext?.filteredSurgeries)
+      ? appContext.filteredSurgeries
+      : (Array.isArray(appContext?.surgeries) ? appContext.surgeries : [])
+  ), [appContext?.filteredSurgeries, appContext?.surgeries]);
+
+  const activeCases = useMemo(() => (
+    rawSurgeries.filter((s) => {
+      const st = String(s.status || '').toLowerCase();
+      return st !== 'cancelled' && st !== 'canceled' && s.marginType !== 'cancelled' && st !== 'void';
+    })
+  ), [rawSurgeries]);
 
   useEffect(() => {
     setGeminiInsight('');
     setGeminiError('');
     setGeminiLoading(false);
+    setSelectedPoint(null);
+    setCasesModalState(null);
+    setActiveCaseSearch('');
   }, [tabId, appContext?.activeFacility?.id]);
+
+  useEffect(() => {
+    if (!selectedPoint && !casesModalState) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        if (casesModalState) setCasesModalState(null);
+        else setSelectedPoint(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectedPoint, casesModalState]);
 
   if (!analysis) {
     return (
@@ -203,7 +331,22 @@ export default function ModuleOverviewAnalysisView({
               <StatusIcon tone={scoreTone} size={14} />
               <span>{analysis.healthStatus?.label}</span>
             </span>
-            <span className="moa-case-scope">{analysis.activeCaseCount} active / {analysis.totalCaseCount} total cases</span>
+            <button
+              type="button"
+              className="moa-case-scope moa-case-scope-btn"
+              onClick={() => {
+                setActiveCaseSearch('');
+                setCasesModalState({
+                  kicker: 'Active Surgical Scope',
+                  title: `Active Cases — ${appContext?.activeFacility?.name || 'Naples Surgery Center'}`,
+                  cases: activeCases
+                });
+              }}
+              title="Click to inspect active cases in scope"
+            >
+              <span>{analysis.activeCaseCount} active / {analysis.totalCaseCount} total cases</span>
+              <span className="moa-scope-link">View →</span>
+            </button>
           </div>
         </div>
 
@@ -273,7 +416,12 @@ export default function ModuleOverviewAnalysisView({
           </div>
           <div className="moa-driver-list">
             {(analysis.rootCauses || []).map((rc, idx) => (
-              <div key={idx} className="moa-driver-item">
+              <button
+                key={idx}
+                type="button"
+                className="moa-driver-item moa-clickable-item"
+                onClick={() => setSelectedPoint(buildPointDrilldown(rc, 'rootCause', analysis))}
+              >
                 <div className="moa-driver-top">
                   <span className="moa-driver-name">{rc.driver}</span>
                   <span className={`moa-sev-badge moa-sev-${rc.severity}`}>{rc.severity.toUpperCase()}</span>
@@ -291,8 +439,14 @@ export default function ModuleOverviewAnalysisView({
                     style={{ width: `${Math.min(100, Math.max(4, rc.sharePct))}%` }}
                   />
                 </div>
-                <p className="moa-driver-detail">{rc.detail}</p>
-              </div>
+                <div className="moa-item-bottom-row">
+                  <p className="moa-driver-detail">{rc.detail}</p>
+                  <span className="moa-drill-cue">
+                    <Calculator size={12} aria-hidden="true" />
+                    <span>How it's calculated</span>
+                  </span>
+                </div>
+              </button>
             ))}
           </div>
         </div>
@@ -307,7 +461,12 @@ export default function ModuleOverviewAnalysisView({
           </div>
           <div className="moa-outlier-list">
             {(analysis.outliersAndAnomalies || []).map((out, idx) => (
-              <div key={idx} className="moa-outlier-item">
+              <button
+                key={idx}
+                type="button"
+                className="moa-outlier-item moa-clickable-item"
+                onClick={() => setSelectedPoint(buildPointDrilldown(out, 'outlier', analysis))}
+              >
                 <div className="moa-outlier-top">
                   <div>
                     <div className="moa-outlier-entity">{out.entity}</div>
@@ -318,13 +477,17 @@ export default function ModuleOverviewAnalysisView({
                     <span className="moa-outlier-bench">Target: {out.benchmark}</span>
                   </div>
                 </div>
-                {(out.impact || out.note) && (
+                <div className="moa-item-bottom-row">
                   <div className="moa-outlier-footer">
                     {out.impact && <span className="moa-impact-chip">{out.impact}</span>}
                     {out.note && <span className="moa-outlier-note">{out.note}</span>}
                   </div>
-                )}
-              </div>
+                  <span className="moa-drill-cue">
+                    <Calculator size={12} aria-hidden="true" />
+                    <span>How it's calculated</span>
+                  </span>
+                </div>
+              </button>
             ))}
           </div>
         </div>
@@ -434,6 +597,224 @@ export default function ModuleOverviewAnalysisView({
           ))}
         </ul>
       </div>
+
+      {/* Root Cause & Outlier Calculation Modal */}
+      {selectedPoint && (
+        <div
+          className="moa-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="moa-drill-modal-title"
+          onClick={() => setSelectedPoint(null)}
+        >
+          <div className="moa-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="moa-modal-header">
+              <div>
+                <div className="moa-modal-kicker">
+                  <span>{selectedPoint.kindLabel}</span>
+                  <span className={`moa-sev-badge moa-sev-${selectedPoint.severity}`}>
+                    {String(selectedPoint.severity).toUpperCase()}
+                  </span>
+                </div>
+                <h3 id="moa-drill-modal-title" className="moa-modal-title">
+                  {selectedPoint.title}
+                </h3>
+                <div className="moa-modal-headline">{selectedPoint.headlineMetric}</div>
+              </div>
+              <button
+                type="button"
+                className="moa-modal-close"
+                aria-label="Close calculation details"
+                onClick={() => setSelectedPoint(null)}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="moa-modal-body">
+              <div className="moa-modal-section">
+                <div className="moa-modal-section-label">What This Point Means</div>
+                <p className="moa-modal-text">{selectedPoint.whatItIs}</p>
+              </div>
+
+              <div className="moa-modal-section">
+                <div className="moa-modal-section-label">Calculation Formula</div>
+                <div className="moa-formula-box">{selectedPoint.formula}</div>
+              </div>
+
+              <div className="moa-modal-section">
+                <div className="moa-modal-section-label">Live Input Breakdown</div>
+                <div className="moa-inputs-grid">
+                  {selectedPoint.inputs.map((inp, idx) => {
+                    const isScopeCell = /facility scope|active cases/i.test(inp.label || '');
+                    const isAffectedCell = /affected cases|high-implant cases|negative-margin cases|cases missing cpt|^cases$/i.test(inp.label || '');
+                    if (isScopeCell) {
+                      return (
+                        <button
+                          key={idx}
+                          type="button"
+                          className="moa-input-cell moa-input-cell-clickable"
+                          onClick={() => {
+                            setActiveCaseSearch('');
+                            setCasesModalState({
+                              kicker: 'Active Surgical Scope',
+                              title: `Active Cases — ${appContext?.activeFacility?.name || 'Naples Surgery Center'}`,
+                              cases: activeCases
+                            });
+                          }}
+                          title="Click to view active cases"
+                        >
+                          <span className="moa-input-label">{inp.label}</span>
+                          <span className="moa-input-value">{inp.value}</span>
+                          <span className="moa-input-action">View {analysis.activeCaseCount} active cases →</span>
+                        </button>
+                      );
+                    }
+                    if (isAffectedCell) {
+                      const matchedCases = getAffectedCasesForPoint(selectedPoint, rawSurgeries, activeCases);
+                      return (
+                        <button
+                          key={idx}
+                          type="button"
+                          className="moa-input-cell moa-input-cell-clickable"
+                          onClick={() => {
+                            setActiveCaseSearch('');
+                            setCasesModalState({
+                              kicker: 'Affected Cases Breakdown',
+                              title: `${selectedPoint.title} — Affected Cases`,
+                              cases: matchedCases
+                            });
+                          }}
+                          title="Click to view affected cases"
+                        >
+                          <span className="moa-input-label">{inp.label}</span>
+                          <span className="moa-input-value">{inp.value}</span>
+                          <span className="moa-input-action">View {matchedCases.length} affected case{matchedCases.length === 1 ? '' : 's'} →</span>
+                        </button>
+                      );
+                    }
+                    return (
+                      <div key={idx} className="moa-input-cell">
+                        <span className="moa-input-label">{inp.label}</span>
+                        <span className="moa-input-value">{inp.value}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="moa-modal-section">
+                <div className="moa-modal-section-label">Data Source</div>
+                <div className="moa-source-pill">{selectedPoint.dataSource}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Active / Affected Cases Scope Modal */}
+      {casesModalState && (
+        <div
+          className="moa-modal-backdrop moa-modal-backdrop-top"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="moa-active-cases-title"
+          onClick={() => setCasesModalState(null)}
+        >
+          <div className="moa-modal moa-modal-wide" onClick={(e) => e.stopPropagation()}>
+            <div className="moa-modal-header">
+              <div>
+                <div className="moa-modal-kicker">
+                  <span>{casesModalState.kicker}</span>
+                  <span className="moa-sev-badge moa-sev-low">{casesModalState.cases.length} CASES</span>
+                </div>
+                <h3 id="moa-active-cases-title" className="moa-modal-title">
+                  {casesModalState.title}
+                </h3>
+              </div>
+              <button
+                type="button"
+                className="moa-modal-close"
+                aria-label="Close cases list"
+                onClick={() => setCasesModalState(null)}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="moa-modal-body">
+              <div className="moa-cases-toolbar">
+                <input
+                  type="search"
+                  className="moa-cases-search"
+                  value={activeCaseSearch}
+                  onChange={(e) => setActiveCaseSearch(e.target.value)}
+                  placeholder="Filter by surgeon, OR, CPT, date, or status..."
+                  aria-label="Filter cases"
+                />
+                <span className="moa-muted-tag">
+                  Showing {casesModalState.cases.filter((c) => {
+                    const q = activeCaseSearch.trim().toLowerCase();
+                    if (!q) return true;
+                    const text = [c.date, c.or, c.or_room, c.doctor, c.doctor_name, c.cpt_codes, c.code, c.status].join(' ').toLowerCase();
+                    return text.includes(q);
+                  }).length} of {casesModalState.cases.length} cases
+                </span>
+              </div>
+
+              <div className="moa-table-wrap moa-cases-table-wrap">
+                <table className="moa-table">
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th>OR</th>
+                      <th>Surgeon</th>
+                      <th>CPT</th>
+                      <th>Duration</th>
+                      <th>Turnover</th>
+                      <th>Status</th>
+                      <th>Revenue</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {casesModalState.cases.length === 0 ? (
+                      <tr>
+                        <td colSpan={8} style={{ textAlign: 'center', padding: '1.5rem', color: 'var(--text-secondary)' }}>
+                          No matching cases in the current filter window.
+                        </td>
+                      </tr>
+                    ) : (
+                      casesModalState.cases
+                        .filter((c) => {
+                          const q = activeCaseSearch.trim().toLowerCase();
+                          if (!q) return true;
+                          const text = [c.date, c.or, c.or_room, c.doctor, c.doctor_name, c.cpt_codes, c.code, c.status].join(' ').toLowerCase();
+                          return text.includes(q);
+                        })
+                        .map((c, i) => {
+                          const rawCpt = c.code || (Array.isArray(c.cpt_codes) ? c.cpt_codes[0] : String(c.cpt_codes || '').replace(/[\[\]"']/g, '').split(',')[0]) || 'Unmapped';
+                          const rev = Number(c.revenue ?? c.expected_reimbursement ?? 0);
+                          return (
+                            <tr key={c.id || i}>
+                              <td>{c.date || '—'}</td>
+                              <td>{c.or || (c.or_room ? `OR ${c.or_room}` : 'OR 1')}</td>
+                              <td className="moa-td-strong">{c.doctor || c.doctor_name || 'Unassigned'}</td>
+                              <td>{rawCpt}</td>
+                              <td>{Number(c.actual_duration_minutes || c.duration_minutes || 0)}m</td>
+                              <td>{Number(c.turnover_time ?? 20)}m</td>
+                              <td>{String(c.status || 'Active').toUpperCase()}</td>
+                              <td>${Math.round(rev).toLocaleString('en-US')}</td>
+                            </tr>
+                          );
+                        })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

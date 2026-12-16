@@ -36,7 +36,7 @@
   left: 0;
   right: 0;
   height: 4px;
-  background: linear-gradient(90deg, #3b82f6, #10b981, #6366f1);
+  background: linear-gradient(90deg, #0d9488, #0284c7, #2563eb);
 }
 
 .profile-overview-left {
@@ -415,4 +415,11 @@
   height: 1px;
   background: var(--border-color, rgba(255, 255, 255, 0.08));
   margin: 4px 6px;
+}
+
+.profile-save-btn:focus-visible,
+.header-account-btn:focus-visible,
+.dropdown-item:focus-visible {
+  outline: 2px solid var(--color-blue, #3b82f6);
+  outline-offset: 2px;
 }

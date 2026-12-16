@@ -231,7 +231,7 @@ export default function RoiValueReportView({
             <span className="roi-kpi-label">NET SOFTWARE ROI</span>
             <Percent size={16} className="roi-kpi-icon emerald" />
           </div>
-          <div className="roi-kpi-value text-emerald">+{telemetry.netRoiPercent}%</div>
+          <div className={`roi-kpi-value ${Number(telemetry.netRoiPercent) >= 0 ? 'text-emerald' : 'text-crimson'}`}>{Number(telemetry.netRoiPercent) > 0 ? '+' : ''}{telemetry.netRoiPercent}%</div>
           <div className="roi-kpi-subtext">
             <span>Net Return on Investment</span>
             <span className="roi-delta-positive">{telemetry.roiMultiplier}x Multiple</span>

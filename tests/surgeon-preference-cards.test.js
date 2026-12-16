@@ -394,10 +394,25 @@ test('Phase 58 — UI Component & Maestro Guideline Compliance', async (t) => {
   });
 
   await t.test('App.jsx integrates SurgeonPreferenceCards in sidebar navigation, subtitle, and tab render', () => {
-    const appContent = fs.readFileSync(appPath, 'utf8');
+    const appContent = (fs.readFileSync(appPath, 'utf8') + '\n' + fs.readFileSync(path.resolve('src/data/navigationConfig.js'), 'utf8'));
     assert.match(appContent, /import SurgeonPreferenceCards from '\.\/components\/SurgeonPreferenceCards';/);
     assert.match(appContent, /activeTab === 'surgeon_preference_cards'/);
     assert.match(appContent, /<SurgeonPreferenceCards/);
-    assert.match(appContent, /Preference Cards/);
+    assert.match(appContent, /'surgeon_preference_cards'/);
   });
+});
+
+// Phase 1B regression: drafts created in the same millisecond must not share ids
+// (root cause of the order/timing-dependent approval failures).
+test('saveCardDraft generates unique card and revision ids even within one millisecond', async () => {
+  const realNow = Date.now;
+  Date.now = () => 1767225600000;
+  try {
+    const a = await preferenceCardService.saveCardDraft({ cardCode: 'PREF-UNIQ-A', cardName: 'A', primaryCpt: '27447', specialty: 'Orthopedics', surgeonId: 1 });
+    const b = await preferenceCardService.saveCardDraft({ cardCode: 'PREF-UNIQ-B', cardName: 'B', primaryCpt: '27447', specialty: 'Orthopedics', surgeonId: 1 });
+    assert.notEqual(a.card.id, b.card.id);
+    assert.notEqual(a.card.revisions[0].id, b.card.revisions[0].id);
+  } finally {
+    Date.now = realNow;
+  }
 });

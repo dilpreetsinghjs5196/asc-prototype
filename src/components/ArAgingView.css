@@ -21,9 +21,9 @@
   margin-bottom: 16px;
   padding: 16px 20px;
   background: var(--bg-card) !important;
-  border: 1px solid var(--border-card);
-  border-radius: 12px;
-  box-shadow: var(--shadow-sm);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-card, 14px);
+  box-shadow: var(--shadow-card);
   flex-wrap: wrap;
   gap: 16px;
 }
@@ -47,7 +47,7 @@
 
 .ar-aging-title {
   color: var(--text-primary) !important;
-  font-size: 20px;
+  font-size: 1.25rem;
   font-weight: 700;
   margin: 0 0 4px 0;
   display: block;
@@ -56,7 +56,7 @@
 
 .ar-aging-subtitle {
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: 0.8125rem;
   margin: 0;
   display: block;
 }
@@ -79,7 +79,7 @@
 .ar-basis-btn {
   padding: 6px 12px;
   border-radius: 6px;
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
   border: none;
   background: transparent;
@@ -104,8 +104,8 @@
   align-items: center;
   gap: 8px;
   padding: 8px 14px;
-  border-radius: 6px;
-  font-size: 13px;
+  border-radius: var(--radius-control, 10px);
+  font-size: 0.8125rem;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.15s ease;
@@ -158,8 +158,9 @@
 
 .ar-kpi-card {
   background: var(--bg-card);
-  border: 1px solid var(--border-card);
-  border-radius: 10px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-card, 14px);
+  box-shadow: var(--shadow-card);
   padding: 12px 14px;
   display: flex;
   flex-direction: column;
@@ -174,7 +175,7 @@
 }
 
 .ar-kpi-label {
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -182,15 +183,16 @@
 }
 
 .ar-kpi-number {
-  font-size: 20px;
+  font-size: 1.25rem;
   font-weight: 800;
   font-family: monospace;
+  font-variant-numeric: tabular-nums;
   margin-bottom: 4px;
 }
 
 .ar-kpi-subtext {
-  font-size: 11px;
-  color: #64748b;
+  font-size: 0.6875rem;
+  color: var(--text-muted, #64748b);
   display: flex;
   align-items: center;
   gap: 6px;
@@ -218,7 +220,7 @@
   border: none;
   border-radius: 6px;
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.15s ease;
@@ -260,7 +262,7 @@
   background: transparent;
   border: none;
   color: var(--text-primary);
-  font-size: 13px;
+  font-size: 0.8125rem;
   outline: none;
   width: 100%;
 }
@@ -271,7 +273,7 @@
   border-radius: 8px;
   padding: 7px 12px;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 500;
   outline: none;
   cursor: pointer;
@@ -302,7 +304,7 @@
 
 .ar-bucket-card:hover {
   border-color: rgba(56, 189, 248, 0.4);
-  background: var(--bg-card);
+  background: var(--bg-card-hover, var(--bg-hover));
 }
 
 .ar-bucket-card.active {
@@ -311,7 +313,7 @@
 }
 
 .ar-bucket-title {
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 700;
   text-transform: uppercase;
   color: var(--text-secondary);
@@ -319,14 +321,16 @@
 }
 
 .ar-bucket-dollars {
-  font-size: 16px;
+  font-size: 1rem;
   font-weight: 800;
   font-family: monospace;
+  font-variant-numeric: tabular-nums;
 }
 
 .ar-bucket-meta {
-  font-size: 11px;
-  color: #64748b;
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted, #64748b);
   margin-top: 4px;
   display: flex;
   justify-content: space-between;
@@ -339,45 +343,50 @@
   overflow-x: auto;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
-  border-radius: 8px;
-  border: 1px solid var(--border-card);
+  border-radius: var(--radius-control, 10px);
+  border: 1px solid var(--border-color);
   background: var(--bg-card);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+  box-shadow: var(--shadow-card);
 }
 
 .ar-table {
   width: 100%;
   border-collapse: collapse;
   min-width: 1100px;
-  font-size: 13px;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
   text-align: left;
 }
 
 .ar-table th {
-  background: var(--bg-card);
-  color: var(--text-secondary);
+  background: var(--bg-table-head, var(--bg-subtab));
+  color: var(--text-primary);
   font-weight: 700;
   text-transform: uppercase;
-  font-size: 11px;
+  font-size: 0.6875rem;
   letter-spacing: 0.06em;
   padding: 12px 14px;
   border-bottom: 1px solid var(--border-color);
   white-space: nowrap;
   position: sticky;
   top: 0;
-  z-index: 10;
+  z-index: 2;
 }
 
 .ar-table td {
   padding: 12px 14px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: var(--text-secondary);
   border-bottom: 1px solid var(--border-card);
   vertical-align: middle;
 }
 
+.ar-table tbody tr {
+  transition: background-color 0.14s ease;
+}
+
 .ar-table tbody tr:hover {
-  background: rgba(56, 189, 248, 0.05);
+  background: var(--bg-card-hover, var(--bg-hover));
 }
 
 /* Status & Bucket Badges */
@@ -387,8 +396,9 @@
   gap: 4px;
   padding: 3px 8px;
   border-radius: 4px;
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
   border: 1px solid transparent;
   white-space: nowrap;
 }
@@ -400,25 +410,44 @@
   border-radius: 4px;
   font-weight: 800;
   font-family: monospace;
-  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.75rem;
 }
 
 .priority-high {
-  background: rgba(244, 63, 94, 0.2);
-  color: #fda4af;
-  border: 1px solid #f43f5e;
+  background: rgba(244, 63, 94, 0.14);
+  color: #be123c;
+  border: 1px solid rgba(244, 63, 94, 0.35);
 }
 
 .priority-medium {
-  background: rgba(245, 158, 11, 0.2);
-  color: #fcd34d;
-  border: 1px solid #f59e0b;
+  background: rgba(245, 158, 11, 0.14);
+  color: #b45309;
+  border: 1px solid rgba(245, 158, 11, 0.35);
 }
 
 .priority-low {
+  background: rgba(16, 185, 129, 0.14);
+  color: #047857;
+  border: 1px solid rgba(16, 185, 129, 0.35);
+}
+
+[data-theme="dark"] .priority-high {
+  background: rgba(244, 63, 94, 0.2);
+  color: #fda4af;
+  border-color: #f43f5e;
+}
+
+[data-theme="dark"] .priority-medium {
+  background: rgba(245, 158, 11, 0.2);
+  color: #fcd34d;
+  border-color: #f59e0b;
+}
+
+[data-theme="dark"] .priority-low {
   background: rgba(16, 185, 129, 0.2);
   color: #6ee7b7;
-  border: 1px solid #10b981;
+  border-color: #10b981;
 }
 
 /* 7. Modal Dialogs */
@@ -436,10 +465,10 @@
 .ar-modal-card {
   background: var(--bg-card);
   border: 1px solid var(--border-color);
-  border-radius: 12px;
+  border-radius: var(--radius-card, 14px);
   width: 95%;
   max-width: 560px;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
+  box-shadow: var(--shadow-modal);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -455,7 +484,7 @@
 
 .ar-modal-title {
   color: var(--text-primary);
-  font-size: 16px;
+  font-size: 1rem;
   font-weight: 700;
   margin: 0;
 }
@@ -478,7 +507,7 @@
 
 .ar-form-label {
   display: block;
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
   margin-bottom: 6px;
   color: var(--text-secondary);
@@ -492,7 +521,7 @@
   border-radius: 6px;
   color: var(--text-primary);
   padding: 8px 12px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   outline: none;
   width: 100%;
   box-sizing: border-box;
@@ -502,6 +531,18 @@
 .ar-form-select:focus,
 .ar-form-textarea:focus {
   border-color: #0284c7;
+}
+
+.ar-basis-btn:focus-visible,
+.ar-btn:focus-visible,
+.ar-nav-tab:focus-visible,
+.ar-select:focus-visible,
+.ar-bucket-card:focus-visible,
+.ar-form-input:focus-visible,
+.ar-form-select:focus-visible,
+.ar-form-textarea:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 /* Palette utility text colors */

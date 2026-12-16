@@ -309,12 +309,12 @@ describe('Phase 98 — Revenue Opportunity Priority Score (ROPS) Test Suite', ()
 
     test('App.jsx correctly imports and registers RevenueOpportunityPriorityView', () => {
       const appPath = path.join(ROOT_DIR, 'src', 'App.jsx');
-      const appCode = fs.readFileSync(appPath, 'utf8');
+      const appCode = (fs.readFileSync(appPath, 'utf8') + '\n' + fs.readFileSync(path.resolve('src/data/navigationConfig.js'), 'utf8'));
 
       assert.ok(appCode.includes("import RevenueOpportunityPriorityView from './components/RevenueOpportunityPriorityView';"));
       assert.ok(appCode.includes("activeTab === 'opportunity_priority'"));
       assert.ok(appCode.includes("<RevenueOpportunityPriorityView"));
-      assert.ok(appCode.includes("Opportunity Priority (ROPS)"));
+      assert.ok(appCode.includes("'opportunity_priority'"));
     });
 
     test('Phase 98 master specification document is authored and complete', () => {

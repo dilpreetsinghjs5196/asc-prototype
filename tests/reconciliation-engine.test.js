@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { resolveSpecPath } from './helpers/specPaths.js';
 import reconciliationService, {
   RECONCILIATION_STATUSES,
   DISCREPANCY_TYPES,
@@ -218,7 +219,7 @@ describe('Phase 89 — Claim/Remittance/Payment Reconciliation Engine Suite', ()
     });
 
     test('should verify 89_RECONCILIATION_ENGINE.md specification exists and has all required sections', () => {
-      const specPath = path.join(rootDir, '..', 'ASCANALYST_All_Modules', 'ASCANALYST_MD_SPECS', 'Phase_08_RCM', '89_RECONCILIATION_ENGINE.md');
+      const specPath = resolveSpecPath('Phase_08_RCM', '89_RECONCILIATION_ENGINE.md');
       assert.ok(fs.existsSync(specPath), '89_RECONCILIATION_ENGINE.md must exist in ASCANALYST_MD_SPECS');
       const spec = fs.readFileSync(specPath, 'utf8');
 
@@ -249,3 +250,19 @@ describe('Phase 89 — Claim/Remittance/Payment Reconciliation Engine Suite', ()
 
 });
 
+
+// Phase 1B: live reconciliation status requires evidence (no default-to-balanced).
+test('live reconciliation status never defaults to balanced without evidence', async () => {
+  const { deriveLiveReconciliationStatus } = await import('../src/lib/reconciliationService.js');
+  assert.equal(deriveLiveReconciliationStatus({ has835Feed: false, expectedAmount: 1000, totalPaidAmount: 1000, insurancePaidAmount: 1000 }).status, 'AWAITING_835_ERA');
+  const noExpected = deriveLiveReconciliationStatus({ has835Feed: true, expectedAmount: 0, totalPaidAmount: 0 });
+  assert.equal(noExpected.status, 'PARTIALLY_RECONCILED');
+  assert.deepEqual(noExpected.missingEvidence, ['CONTRACTED_EXPECTED_AMOUNT', 'POSTED_PAYMENT']);
+  assert.equal(deriveLiveReconciliationStatus({ has835Feed: true, expectedAmount: 1000, totalPaidAmount: 0 }).status, 'PARTIALLY_RECONCILED');
+  assert.equal(deriveLiveReconciliationStatus({ has835Feed: true, expectedAmount: 1000, totalPaidAmount: 800, insurancePaidAmount: 800 }).status, 'UNDERPAYMENT_DISCREPANCY');
+  assert.equal(deriveLiveReconciliationStatus({ has835Feed: true, expectedAmount: 1000, totalPaidAmount: 1200, insurancePaidAmount: 1200 }).status, 'OVERPAYMENT_DISCREPANCY');
+  assert.equal(deriveLiveReconciliationStatus({ has835Feed: true, expectedAmount: 1000, totalPaidAmount: 1000, insurancePaidAmount: 700 }).status, 'PARTIALLY_RECONCILED');
+  assert.equal(deriveLiveReconciliationStatus({ has835Feed: true, expectedAmount: 1000, totalPaidAmount: 1000, insurancePaidAmount: 800, patientPaidAmount: 200 }).status, 'FULLY_RECONCILED');
+  const src = fs.readFileSync(new URL('../src/components/ReconciliationEngineView.jsx', import.meta.url), 'utf8');
+  assert.ok(!src.includes("'BALANCED' : 'UNDERPAYMENT_DISCREPANCY'"));
+});

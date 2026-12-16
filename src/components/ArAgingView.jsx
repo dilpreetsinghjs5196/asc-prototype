@@ -22,6 +22,7 @@ import {
 } from '../lib/arAgingService';
 import { buildLiveRcmViewPayloads } from '../services/liveCaseLogAnalyticsService';
 import './ArAgingView.css';
+import { secureLegacyCsvExport } from '../utils/secureExport';
 
 export default function ArAgingView({
   surgeries = null,
@@ -181,15 +182,8 @@ export default function ArAgingView({
         `"${srcLabel}"`
       ];
     });
-    const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.setAttribute('download', `ar_aging_ledger_${agingBasis.toLowerCase()}_${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    // Server-authorized, audited, PHI-minimised export (src/utils/secureExport.js).
+    secureLegacyCsvExport({ fileName: `ar_aging_ledger_${agingBasis.toLowerCase()}_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows, tableName: 'ArAgingView' });
   };
 
   // Filtered Claims for Aging Matrix
@@ -311,7 +305,7 @@ export default function ArAgingView({
               className="ar-aging-title"
               style={{
                 color: 'var(--text-primary)',
-                fontSize: '20px',
+                fontSize: '1.25rem',
                 fontWeight: 700,
                 margin: '0 0 4px 0',
                 display: 'block',
@@ -325,7 +319,7 @@ export default function ArAgingView({
               className="ar-aging-subtitle"
               style={{
                 color: 'var(--text-secondary)',
-                fontSize: '13px',
+                fontSize: '0.8125rem',
                 margin: 0,
                 display: 'flex',
                 alignItems: 'center',
@@ -394,7 +388,7 @@ export default function ArAgingView({
           </div>
           <div className="ar-kpi-subtext" style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
             <span>{kpis.totalClaimsCount} Active open claims in AR</span>
-            <span style={{ fontSize: '11px' }}>
+            <span style={{ fontSize: '0.6875rem' }}>
               Ins Pending: <strong>${splitBreakdown.totalInsurancePending.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong> • Pt Resp: <strong>${splitBreakdown.totalPatientBalance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
             </span>
           </div>
@@ -423,7 +417,7 @@ export default function ArAgingView({
             <Clock size={18} className="text-sky" />
           </div>
           <div className="ar-kpi-number text-[var(--text-primary)]">
-            {kpis.daysSalesOutstanding} <span style={{ fontSize: '14px', fontWeight: 500, color: 'var(--text-secondary)' }}>Days</span>
+            {kpis.daysSalesOutstanding} <span style={{ fontSize: '0.875rem', fontWeight: 500, color: 'var(--text-secondary)' }}>Days</span>
           </div>
           <div className="ar-kpi-subtext">
             <span className="ar-badge bg-sky-950/40 text-sky-600 border-sky-800">
@@ -552,7 +546,7 @@ export default function ArAgingView({
               {selectedBucketFilter !== 'ALL' && (
                 <button
                   className="ar-btn ar-btn-secondary"
-                  style={{ padding: '6px 10px', fontSize: '11px' }}
+                  style={{ padding: '6px 10px', fontSize: '0.6875rem' }}
                   onClick={() => setSelectedBucketFilter('ALL')}
                 >
                   Reset Bucket Filter ({selectedBucketFilter}) ✕
@@ -658,7 +652,7 @@ export default function ArAgingView({
                         <td>
                           <button
                             className="ar-btn ar-btn-secondary"
-                            style={{ padding: '4px 8px', fontSize: '11px' }}
+                            style={{ padding: '4px 8px', fontSize: '0.6875rem' }}
                             onClick={() => setTouchModalClaim(claim)}
                           >
                             <PhoneCall size={12} />
@@ -777,7 +771,7 @@ export default function ArAgingView({
                         <td>
                           <button
                             className="ar-btn ar-btn-emerald"
-                            style={{ padding: '6px 12px', fontSize: '12px' }}
+                            style={{ padding: '6px 12px', fontSize: '0.75rem' }}
                             onClick={() => setTouchModalClaim(claim)}
                           >
                             <PhoneCall size={13} />

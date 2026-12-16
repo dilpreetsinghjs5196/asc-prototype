@@ -1,3 +1,4 @@
+import { describeDataError } from '../utils/describeDataError';
 import React, { useState, useEffect } from 'react';
 import { supabase, db } from '../lib/supabase';
 import { Search, Edit, Trash2, Save, Plus, Building2 } from 'lucide-react';
@@ -43,7 +44,7 @@ export default function InstructionPanel({ activeFacility, facilities = [], isSu
       const data = await db.getChatbotQuestions(targetFac);
       setQuestions(data || []);
     } catch (error) {
-      console.error('Error fetching questions:', error);
+      console.error('Error fetching questions:', describeDataError(error));
       // Fallback for UI if DB fails, or just set empty
       setQuestions([]);
     } finally {

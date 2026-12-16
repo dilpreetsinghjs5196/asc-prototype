@@ -122,7 +122,11 @@ test('matchGlossaryTermFromText accurately matches module headings/acronyms with
   assert.equal(matchGlossaryTermFromText('Avg Release Lead Time')?.key, 'Release Lead Time');
 
   // Strict uppercase acronym checks prevent matching everyday words
-  assert.equal(matchGlossaryTermFromText('cm margin variance'), null);
+  // Phase 1B: a 'Variance' glossary entry exists, so this phrase legitimately resolves to it.
+  // The requirement is that lowercase 'cm' never resolves to the CM acronym.
+  assert.notEqual(matchGlossaryTermFromText('cm margin variance')?.key, 'CM');
+  assert.equal(matchGlossaryTermFromText('per cm'), null);
+  assert.equal(matchGlossaryTermFromText('per CM')?.key, 'CM');
   assert.equal(matchGlossaryTermFromText('or room schedule'), null);
   assert.equal(matchGlossaryTermFromText('ar balance'), null);
   assert.equal(matchGlossaryTermFromText('Total AR > 90 Days')?.key, 'AR');
@@ -286,7 +290,10 @@ test('Maestro Zero-Purple & regression checks hold across new and modified modul
   }
 
   const commandCenterSrc = fs.readFileSync(path.join(ROOT, 'src/components/CommandCenter.jsx'), 'utf8');
-  assert.ok(commandCenterSrc.includes('new Date(now)'), 'CommandCenter Week filter must derive from filterDate (now)');
+  assert.ok(
+    commandCenterSrc.includes('isDateInFilter') && commandCenterSrc.includes('filterDate'),
+    'CommandCenter filter must use isDateInFilter with filterDate'
+  );
   assert.equal(/onTabChange\(['"]ai['"]\)/.test(commandCenterSrc), false, 'Dead ai route remains in CommandCenter.jsx');
 
   const appSrc = fs.readFileSync(path.join(ROOT, 'src/App.jsx'), 'utf8');

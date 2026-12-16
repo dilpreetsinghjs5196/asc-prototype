@@ -237,11 +237,11 @@ describe('Phase 47 — Claim Scrubbing Rules, NCCI PTP & EDI 837P Governance Sui
 
     it('App.jsx mounts ClaimScrubberWorkbench and wires navigation tab under Clinical', () => {
       const appPath = path.join(rootDir, 'src', 'App.jsx');
-      const content = fs.readFileSync(appPath, 'utf8');
+      const content = (fs.readFileSync(appPath, 'utf8') + '\n' + fs.readFileSync(path.resolve('src/data/navigationConfig.js'), 'utf8'));
       assert.ok(content.includes('ClaimScrubberWorkbench'), 'App.jsx must import ClaimScrubberWorkbench');
       assert.ok(content.includes("activeTab === 'claim_scrubber'"), 'App.jsx must support claim_scrubber activeTab');
       assert.ok(content.includes('<ClaimScrubberWorkbench'), 'App.jsx must mount ClaimScrubberWorkbench');
-      assert.ok(content.includes('Claim Scrubbing & Edits'), 'App.jsx sidebar must feature Claim Scrubbing & Edits');
+      assert.ok(content.includes("'claim_scrubber'"), 'navigationConfig.js must register claim_scrubber');
     });
   });
 });

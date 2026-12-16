@@ -8,6 +8,8 @@
  * ==============================================================================
  */
 
+import { filterSurgeriesByHorizon } from '../utils/timeframeFilter.js';
+
 export const PAYER_CATEGORIES = {
   COMMERCIAL: { key: 'COMMERCIAL', label: 'Commercial PPO/HMO', color: '#0284c7' },
   MEDICARE: { key: 'MEDICARE', label: 'Medicare ASC', color: '#059669' },
@@ -144,34 +146,6 @@ function normalizeSurgeonKey(name) {
     .trim();
 }
 
-function filterSurgeriesByHorizon(surgeries, timeHorizon) {
-  if (!Array.isArray(surgeries) || surgeries.length === 0) return [];
-  if (!timeHorizon || timeHorizon === 'ALL') return surgeries;
-
-  const now = new Date();
-  const currentYear = now.getFullYear();
-
-  if (timeHorizon === 'YTD') {
-    return surgeries.filter((s) => {
-      if (!s.date) return false;
-      const d = new Date(s.date);
-      return !Number.isNaN(d.getTime()) && d.getFullYear() === currentYear;
-    });
-  }
-
-  const daysMap = { '30D': 30, '90D': 90, '180D': 180, '365D': 365 };
-  const days = daysMap[timeHorizon] || 90;
-  const msWindow = days * 24 * 60 * 60 * 1000;
-  const nowMs = now.getTime();
-
-  return surgeries.filter((s) => {
-    if (!s.date) return false;
-    const d = new Date(s.date);
-    if (Number.isNaN(d.getTime())) return false;
-    return Math.abs(d.getTime() - nowMs) <= msWindow;
-  });
-}
-
 function parseCptList(rawCpt) {
   if (Array.isArray(rawCpt)) return rawCpt.map(String).filter(Boolean);
   if (typeof rawCpt === 'string' && rawCpt.trim()) {
@@ -209,7 +183,7 @@ export function buildSurgeonFinancialScorecards({
   cptCodes = [],
   timeHorizon = '365D',
 } = {}) {
-  const scopedSurgeries = filterSurgeriesByHorizon(surgeries, timeHorizon);
+  const scopedSurgeries = filterSurgeriesByHorizon(surgeries, timeHorizon, 365);
   const activeSurgeons = (surgeons || []).filter(
     (s) => !s.status || String(s.status).toLowerCase() === 'active'
   );

@@ -419,3 +419,220 @@ export function approveAndFreezeCashForecast(forecastId, approvedBy = '00000000-
     telemetry
   };
 }
+
+// =============================================================================================
+// Canonical 13-week direct cash forecast (Phase 1B)
+// ---------------------------------------------------------------------------------------------
+// Every line carries a basis:
+//   ACTUAL     - from recorded data (open AR balances, recorded payment history)
+//   ASSUMPTION - entered by an authorized user (Facility Baseline Inputs), labelled as such
+//   FORECAST   - computed from ACTUAL/ASSUMPTION inputs (timing of AR collections, scheduled cases)
+// Missing inputs are never invented: the line is reported in `missingInputs` and contributes 0,
+// and `complete` is false so the UI can say the forecast is partial.
+// =============================================================================================
+export const CASH_BASIS = Object.freeze({ ACTUAL: 'ACTUAL', ASSUMPTION: 'ASSUMPTION', FORECAST: 'FORECAST' });
+
+const r2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
+const DAY_MS = 86400000;
+const parseIso = (d) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d || ''));
+  return m ? Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null;
+};
+const toIso = (ms) => new Date(ms).toISOString().slice(0, 10);
+const num = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+
+/** Median days from date of service to recorded payment, from paid cases only. */
+export function deriveCollectionLagDays(paidCases = []) {
+  const lags = (paidCases || [])
+    .map((c) => {
+      const a = parseIso(c.serviceDate);
+      const b = parseIso(c.paidDate);
+      return a !== null && b !== null && b >= a ? Math.round((b - a) / DAY_MS) : null;
+    })
+    .filter((x) => x !== null)
+    .sort((x, y) => x - y);
+  if (!lags.length) return { value: null, basis: null, sampleSize: 0 };
+  return { value: lags[Math.floor(lags.length / 2)], basis: CASH_BASIS.ACTUAL, sampleSize: lags.length };
+}
+
+/**
+ * @param {object} p
+ * @param {string} p.startDate              ISO date of week 1 day 1
+ * @param {{value:number,basis:string,source?:string}|null} p.openingCash
+ * @param {Array<{kind:'INSURANCE'|'PATIENT', balance:number, serviceDate?:string, expectedDate?:string}>} p.receivables  open AR (ACTUAL)
+ * @param {{insuranceLagDays?:{value:number,basis:string}, patientLagDays?:{value:number,basis:string},
+ *          insuranceCollectionRatePct?:{value:number,basis:string}, patientCollectionRatePct?:{value:number,basis:string}}} p.collectionTiming
+ * @param {Array<{date:string, expectedInsurance?:number, expectedPatient?:number, variableCost?:number}>} p.scheduledCases
+ * @param {object} p.recurring  { payrollBiweekly:{amount,basis,firstDate?}, rentMonthly, fixedOpexMonthly, vendorMonthly, debtMonthly: {amount,basis,dayOfMonth?} , capex:[{date,amount,basis}] }
+ * @param {{value:number,basis:string}|null} p.minimumCash
+ */
+export function buildThirteenWeekCashForecast(p = {}) {
+  const start = parseIso(p.startDate);
+  if (start === null) throw new Error('startDate (YYYY-MM-DD) is required');
+  const end = start + 13 * 7 * DAY_MS; // exclusive
+  const weekIndex = (ms) => (ms >= start && ms < end ? Math.floor((ms - start) / (7 * DAY_MS)) : -1);
+  const missingInputs = [];
+  const warnings = [];
+  const ct = p.collectionTiming || {};
+  const rec = p.recurring || {};
+
+  const weeks = Array.from({ length: 13 }, (_, i) => ({
+    weekNumber: i + 1,
+    weekCode: `W${String(i + 1).padStart(2, '0')}`,
+    startDate: toIso(start + i * 7 * DAY_MS),
+    endDate: toIso(start + (i * 7 + 6) * DAY_MS),
+    inflows: { insuranceAr: 0, patientAr: 0, insuranceScheduled: 0, patientScheduled: 0 },
+    outflows: { payroll: 0, rent: 0, fixedOpex: 0, variableClinical: 0, vendor: 0, debtService: 0, capex: 0 },
+  }));
+  const lineBasis = {};
+  const setBasis = (line, basis) => { if (basis && !lineBasis[line]) lineBasis[line] = basis; };
+
+  // ---- opening cash
+  const opening = num(p.openingCash?.value);
+  if (opening === null) missingInputs.push('OPENING_CASH');
+  setBasis('openingCash', p.openingCash?.basis || null);
+
+  // ---- receivables (open AR) -> collections
+  const insRate = num(ct.insuranceCollectionRatePct?.value);
+  const patRate = num(ct.patientCollectionRatePct?.value);
+  const insLag = num(ct.insuranceLagDays?.value);
+  const patLag = num(ct.patientLagDays?.value);
+  if (insRate === null) missingInputs.push('INSURANCE_COLLECTION_RATE');
+  if (patRate === null) missingInputs.push('PATIENT_COLLECTION_RATE');
+  if (insLag === null) missingInputs.push('INSURANCE_COLLECTION_TIMING');
+  if (patLag === null) missingInputs.push('PATIENT_COLLECTION_TIMING');
+
+  let arOutsideHorizon = 0;
+  let arUnscheduled = 0;
+  let arPastDue = 0;
+  (p.receivables || []).forEach((r) => {
+    const bal = num(r.balance);
+    if (!(bal > 0)) return;
+    const isIns = r.kind !== 'PATIENT';
+    const rate = isIns ? insRate : patRate;
+    const lag = isIns ? insLag : patLag;
+    if (rate === null) { arUnscheduled += bal; return; }
+    let due = parseIso(r.expectedDate);
+    if (due === null && lag !== null && parseIso(r.serviceDate) !== null) due = parseIso(r.serviceDate) + lag * DAY_MS;
+    if (due === null) { arUnscheduled += bal; return; }
+    if (due < start) { arPastDue += bal; due = start; } // past expected date: earliest collectible week, flagged
+    const w = weekIndex(due);
+    const amount = bal * (rate / 100);
+    if (w < 0) { arOutsideHorizon += amount; return; }
+    weeks[w].inflows[isIns ? 'insuranceAr' : 'patientAr'] += amount;
+  });
+  setBasis('insuranceAr', CASH_BASIS.FORECAST);
+  setBasis('patientAr', CASH_BASIS.FORECAST);
+  if (arPastDue > 0) warnings.push({ code: 'AR_PAST_EXPECTED_DATE', amount: r2(arPastDue), message: 'Open AR already past its expected collection date is placed in week 1 at the collection rate; review collectibility.' });
+  if (arUnscheduled > 0) warnings.push({ code: 'AR_NOT_SCHEDULED', amount: r2(arUnscheduled), message: 'Open AR without collection timing or rate is excluded from inflows.' });
+
+  // ---- scheduled future cases -> receipts after lag; variable cost on date of service
+  (p.scheduledCases || []).forEach((c) => {
+    const dos = parseIso(c.date);
+    if (dos === null) return;
+    const wCost = weekIndex(dos);
+    const vc = num(c.variableCost);
+    if (wCost >= 0 && vc !== null) weeks[wCost].outflows.variableClinical += vc;
+    const ins = num(c.expectedInsurance);
+    if (ins !== null && insLag !== null && insRate !== null) {
+      const w = weekIndex(dos + insLag * DAY_MS);
+      if (w >= 0) weeks[w].inflows.insuranceScheduled += ins * (insRate / 100);
+    }
+    const pat = num(c.expectedPatient);
+    if (pat !== null && patRate !== null) {
+      const w = weekIndex(dos + (patLag ?? 0) * DAY_MS);
+      if (w >= 0) weeks[w].inflows.patientScheduled += pat * (patRate / 100);
+    }
+  });
+  setBasis('insuranceScheduled', CASH_BASIS.FORECAST);
+  setBasis('patientScheduled', CASH_BASIS.FORECAST);
+  setBasis('variableClinical', CASH_BASIS.FORECAST);
+
+  // ---- recurring disbursements
+  const monthly = (key, line, code) => {
+    const item = rec[key];
+    const amt = num(item?.amount);
+    if (amt === null || amt <= 0) { missingInputs.push(code); return; }
+    setBasis(line, item.basis || CASH_BASIS.ASSUMPTION);
+    const day = Math.min(28, Math.max(1, Number(item.dayOfMonth) || 1));
+    const s = new Date(start);
+    for (let y = s.getUTCFullYear(), m = s.getUTCMonth(), k = 0; k < 5; k += 1, m += 1) {
+      const ms = Date.UTC(y, m, day);
+      const w = weekIndex(ms);
+      if (w >= 0) weeks[w].outflows[line] += amt;
+    }
+  };
+  monthly('rentMonthly', 'rent', 'RENT');
+  monthly('fixedOpexMonthly', 'fixedOpex', 'FIXED_OPEX');
+  monthly('vendorMonthly', 'vendor', 'VENDOR_PAYMENTS');
+  monthly('debtMonthly', 'debtService', 'DEBT_SERVICE');
+
+  const pay = rec.payrollBiweekly;
+  const payAmt = num(pay?.amount);
+  if (payAmt === null || payAmt <= 0) missingInputs.push('PAYROLL');
+  else {
+    setBasis('payroll', pay.basis || CASH_BASIS.ASSUMPTION);
+    let first = parseIso(pay.firstDate);
+    if (first === null) { first = start + 4 * DAY_MS; warnings.push({ code: 'PAYROLL_DATE_ASSUMED', message: 'First payroll date not set; payroll placed every other week starting week 1.' }); }
+    while (first > start) first -= 14 * DAY_MS;
+    for (let ms = first; ms < end; ms += 14 * DAY_MS) {
+      const w = weekIndex(ms);
+      if (w >= 0) weeks[w].outflows.payroll += payAmt;
+    }
+  }
+
+  (rec.capex || []).forEach((c) => {
+    const w = weekIndex(parseIso(c.date));
+    const amt = num(c.amount);
+    if (w >= 0 && amt !== null) { weeks[w].outflows.capex += amt; setBasis('capex', c.basis || CASH_BASIS.ASSUMPTION); }
+  });
+  if (!(rec.capex || []).length) setBasis('capex', null);
+
+  // ---- roll forward
+  const floor = num(p.minimumCash?.value);
+  let running = opening ?? 0;
+  let minWeek = null;
+  weeks.forEach((w) => {
+    Object.keys(w.inflows).forEach((k) => { w.inflows[k] = r2(w.inflows[k]); });
+    Object.keys(w.outflows).forEach((k) => { w.outflows[k] = r2(w.outflows[k]); });
+    w.totalInflows = r2(Object.values(w.inflows).reduce((a, v) => a + v, 0));
+    w.totalOutflows = r2(Object.values(w.outflows).reduce((a, v) => a + v, 0));
+    w.openingCash = r2(running);
+    w.netCashFlow = r2(w.totalInflows - w.totalOutflows);
+    w.closingCash = r2(running + w.netCashFlow);
+    running = w.closingCash;
+    w.belowZero = w.closingCash < 0;
+    w.belowMinimum = floor !== null && w.closingCash < floor;
+    if (!minWeek || w.closingCash < minWeek.closingCash) minWeek = w;
+  });
+
+  const shortfalls = weeks.filter((w) => w.belowZero || w.belowMinimum).map((w) => ({
+    weekCode: w.weekCode,
+    startDate: w.startDate,
+    closingCash: w.closingCash,
+    type: w.belowZero ? 'NEGATIVE_CASH' : 'BELOW_MINIMUM_BALANCE',
+    shortfallAmount: r2((w.belowZero ? 0 : floor) - w.closingCash),
+  }));
+
+  return {
+    startDate: toIso(start),
+    endDate: toIso(end - DAY_MS),
+    openingCash: opening,
+    weeks,
+    totals: {
+      inflows: r2(weeks.reduce((a, w) => a + w.totalInflows, 0)),
+      outflows: r2(weeks.reduce((a, w) => a + w.totalOutflows, 0)),
+      netCashFlow: r2(weeks.reduce((a, w) => a + w.netCashFlow, 0)),
+      closingCash: weeks[12].closingCash,
+    },
+    minimumBalance: { weekCode: minWeek.weekCode, startDate: minWeek.startDate, closingCash: minWeek.closingCash },
+    minimumCashRequired: floor,
+    minimumHeadroom: floor === null ? null : r2(minWeek.closingCash - floor),
+    shortfalls,
+    lineBasis,
+    missingInputs,
+    warnings,
+    arOutsideHorizon: r2(arOutsideHorizon),
+    complete: missingInputs.length === 0,
+  };
+}

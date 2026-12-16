@@ -15,10 +15,8 @@ import {
 import './Chatbot.css';
 
 const SUPPORTED_LANGUAGES = [
-  { code: 'pa-IN', name: 'Punjabi (ਪੰਜਾਬੀ / Panjabi)' },
-  { code: 'hi-IN', name: 'Hindi / Hinglish (हिंदी)' },
-  { code: 'en-IN', name: 'English (India/Global)' },
-  { code: 'es-ES', name: 'Spanish (Español)' },
+  { code: 'en-US', name: 'English (United States)' },
+  { code: 'es-US', name: 'Spanish (Español — US)' },
   { code: 'fr-FR', name: 'French (Français)' },
   { code: 'de-DE', name: 'German (Deutsch)' }
 ];
@@ -26,12 +24,15 @@ const SUPPORTED_LANGUAGES = [
 const Chatbot = () => {
   const [isOpen, setIsOpen] = useState(false);
   const [activeTab, setActiveTab] = useState('text'); // 'text' | 'live'
-  const [selectedLang, setSelectedLang] = useState(() => localStorage.getItem('asc_ai_lang') || 'en-IN');
+  const [selectedLang, setSelectedLang] = useState(() => {
+    const saved = localStorage.getItem('asc_ai_lang');
+    return SUPPORTED_LANGUAGES.some((l) => l.code === saved) ? saved : 'en-US';
+  });
   const [messages, setMessages] = useState([
     {
       id: 1,
       type: 'bot',
-      text: 'Hello! I am your Multilingual ASC Operations Assistant. You can speak or write to me in Punjabi, Hindi, English, or any selected language. I provide real-time guidance on operating room schedules, CPT surgical billing codes, procedure durations, and operational center metrics under strict HIPAA zero-PHI privacy safeguards. How can I assist you today?',
+      text: 'Hello! I am your Multilingual ASC Operations Assistant. You can speak or write to me in English (US), Spanish, or any selected language. I provide real-time guidance on operating room schedules, CPT surgical billing codes, procedure durations, and operational center metrics under strict HIPAA zero-PHI privacy safeguards. How can I assist you today?',
       time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     }
   ]);
@@ -183,7 +184,7 @@ const Chatbot = () => {
     };
   }, []);
 
-  // Robust Text-to-Speech Engine with Smart Fallbacks for Regional Languages (Punjabi / Hindi / Hinglish)
+  // Robust Text-to-Speech Engine with US English Fallback
   const speakMessage = (text, targetLang, onEnd) => {
     if (!('speechSynthesis' in window) || !isSoundOn) {
       if (onEnd) setTimeout(onEnd, 3000);
@@ -197,16 +198,14 @@ const Chatbot = () => {
     const voices = window.speechSynthesis.getVoices();
     const langPrefix = targetLang.split('-')[0].toLowerCase();
 
-    // 1. Check for exact language or language prefix voice (e.g. Punjabi pa-IN)
+    // 1. Check for exact language or language prefix voice (e.g. en-US, es-US)
     let selectedVoice = voices.find(v => v.lang.toLowerCase().includes(targetLang.toLowerCase())) ||
                         voices.find(v => v.lang.toLowerCase().startsWith(langPrefix));
 
-    // 2. SMART INDIAN DIALECT FALLBACK: On many Windows PCs, Punjabi ('pa-IN') voices are not installed. Fallback to Hindi ('hi-IN') or Indian English ('en-IN') so it reads Romanized Punjabi & Hinglish fluently!
-    if (!selectedVoice && (targetLang === 'pa-IN' || targetLang === 'hi-IN' || targetLang === 'en-IN')) {
-      selectedVoice = voices.find(v => v.lang.toLowerCase().includes('hi-in')) ||
-                      voices.find(v => v.lang.toLowerCase().includes('en-in')) ||
-                      voices.find(v => v.lang.toLowerCase().includes('hi')) ||
-                      voices.find(v => v.lang.toLowerCase().includes('en'));
+    // 2. US English fallback when a specific regional voice is not installed
+    if (!selectedVoice) {
+      selectedVoice = voices.find(v => v.lang.toLowerCase().includes('en-us')) ||
+                      voices.find(v => v.lang.toLowerCase().startsWith('en'));
     }
 
     // 3. Global fallback so it NEVER stays silent
@@ -380,8 +379,8 @@ const Chatbot = () => {
       `You have real-time access to structured facility rollups and de-identified case records below.\n\n` +
       `CRITICAL MULTILINGUAL INSTRUCTION FOR SPEECH & TEXT:\n` +
       `1. The user's interface is set to: "${selectedLangObj.name}" (${selectedLang}).\n` +
-      `2. Detect the exact language/dialect of the user's input (Punjabi, Hindi, Hinglish, English, etc.) and answer directly in THAT EXACT SAME LANGUAGE!\n` +
-      `3. SPEECH PRONUNCIATION REQUIREMENT: When replying in Punjabi or Hindi, ALWAYS provide clear conversational Romanized script (e.g. Romanized Punjabi / Pinglish like 'Hanjii, ajh diyan 5 surgeries scheduled ne...' or Hinglish / simple style) so standard voice audio synthesizers can speak your answer aloud naturally without failing on unreadable characters!\n` +
+      `2. Detect the exact language of the user's input (English, Spanish, French, German, etc.) and answer directly in THAT EXACT SAME LANGUAGE!\n` +
+      `3. SPEECH PRONUNCIATION REQUIREMENT: Provide clear, natural conversational phrasing without unreadable symbols so standard US voice synthesizers can speak your answer aloud naturally.\n` +
       `4. Provide exact answers using only the verified ASC operational database below. Keep answers conversational, natural, and highly professional.`
     );
 
@@ -987,7 +986,7 @@ Privacy Safeguard (HIPAA § 164.514): Individual patient Protected Health Inform
                 </div>
 
                 <div className="live-transcript-box">
-                  {liveTranscript || "Click Start Conversation below to speak in Punjabi, Hindi, English, or any selected language!"}
+                  {liveTranscript || "Click Start Conversation below to speak in English (US), Spanish, or any selected language!"}
                 </div>
               </div>
 

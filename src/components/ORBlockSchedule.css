@@ -1,5 +1,5 @@
 .or-block-container {
-  padding: 20px 30px;
+  padding: 1.25rem 1.875rem;
   background-color: var(--bg-main);
   color: var(--text-primary);
   min-height: 100vh;
@@ -10,40 +10,52 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 24px;
+  margin-bottom: 1.5rem;
 }
 
 .or-block-title-section h1 {
   margin: 0;
-  font-size: 28px;
+  font-size: 1.75rem;
   font-weight: 700;
   color: var(--text-primary);
-  margin-bottom: 8px;
+  margin-bottom: 0.5rem;
 }
 
 .or-block-stats {
   display: flex;
-  gap: 16px;
+  gap: 1rem;
   align-items: center;
 }
 
 .stat-badge {
-  padding: 6px 12px;
+  padding: 0.375rem 0.75rem;
   border: 1px solid var(--border-color);
-  border-radius: 20px;
-  font-size: 13px;
+  border-radius: 9999px;
+  font-size: 0.8125rem;
   font-weight: 600;
   color: var(--text-secondary);
   background-color: var(--bg-card);
   cursor: pointer;
+  font-variant-numeric: tabular-nums;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.stat-badge:hover {
+  background-color: var(--bg-card-hover);
+  color: var(--text-primary);
+}
+
+.stat-badge:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 .month-navigator {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 1rem;
   border: 1px solid var(--border-color);
-  border-radius: 24px;
+  border-radius: 9999px;
   padding: 4px 6px;
   background-color: var(--bg-card);
 }
@@ -59,6 +71,7 @@
   justify-content: center;
   cursor: pointer;
   color: var(--text-secondary);
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .nav-btn:hover {
@@ -66,32 +79,45 @@
   color: var(--text-primary);
 }
 
+.nav-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
 .month-label {
-  font-size: 16px;
+  font-size: 1rem;
   font-weight: 600;
   min-width: 100px;
   text-align: center;
   color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
 }
 
 .or-schedule-table {
   width: 100%;
   border: 1px solid var(--border-color);
-  border-radius: 8px;
+  border-radius: var(--radius-card, 10px);
   overflow-x: auto;
-  background-color: var(--bg-main);
+  background-color: var(--bg-card);
+  box-shadow: var(--shadow-card);
 }
 
 .table-header {
   display: grid;
   grid-template-columns: 100px 1fr;
-  background-color: var(--bg-card);
+  background-color: var(--bg-table-head, var(--bg-subtab));
   border-bottom: 1px solid var(--border-color);
+  position: sticky;
+  top: 0;
+  z-index: 2;
 }
 
 .th-cell {
-  padding: 16px;
+  padding: 1rem;
   font-weight: 700;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
   color: var(--text-secondary);
   text-align: center;
 }
@@ -101,12 +127,12 @@
 }
 
 .day-title {
-  padding: 16px 20px;
-  background-color: var(--bg-card);
+  padding: 1rem 1.25rem;
+  background-color: var(--bg-card-subtle, var(--bg-subtab));
   font-weight: 800;
   color: var(--text-primary);
-  font-size: 15px;
-  letter-spacing: 1px;
+  font-size: 0.9375rem;
+  letter-spacing: 0.06em;
   border-bottom: 1px solid var(--border-color);
 }
 
@@ -120,7 +146,7 @@
 }
 
 .week-row:hover {
-  background-color: var(--bg-card-hover);
+  background-color: var(--bg-hover);
 }
 
 .week-row:last-child {
@@ -128,38 +154,41 @@
 }
 
 .date-cell {
-  padding: 16px;
+  padding: 1rem;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   border-right: 1px solid var(--border-color);
   color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
 }
 
 .date-month {
-  font-size: 11px;
+  font-size: 0.6875rem;
   text-transform: uppercase;
   font-weight: 600;
 }
 
 .date-day {
-  font-size: 20px;
+  font-size: 1.25rem;
   font-weight: 700;
   color: var(--text-primary);
   margin: 2px 0;
+  font-variant-numeric: tabular-nums;
 }
 
 .date-week {
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .blocks-cell {
-  padding: 12px 14px;
+  padding: 0.75rem 0.875rem;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 0.5rem;
   border-right: 1px solid var(--border-color);
 }
 
@@ -172,7 +201,7 @@
   border: 1px solid rgba(239, 68, 68, 0.22);
   border-left: 3px solid var(--color-red, #ef4444);
   border-radius: 6px;
-  padding: 12px 16px;
+  padding: 0.75rem 1rem;
   display: flex;
   flex-direction: column;
 }
@@ -185,29 +214,26 @@
 
 .or-block-container .blocks-cell .block-card .surgeon-name {
   font-weight: 700;
-  color: var(--text-primary, #0f172a);
-  font-size: 14px;
-  margin-bottom: 4px;
-}
-
-[data-theme="dark"] .or-block-container .blocks-cell .block-card .surgeon-name {
-  color: var(--text-primary, #f8fafc);
+  color: var(--text-primary);
+  font-size: 0.875rem;
+  margin-bottom: 0.25rem;
 }
 
 .or-block-container .blocks-cell .block-card .block-time {
-  font-size: 12px;
-  color: var(--text-secondary, #475569);
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
 }
 
 [data-theme="dark"] .or-block-container .blocks-cell .block-card .block-time {
-  color: var(--text-secondary, #cbd5e1);
+  color: var(--text-secondary);
 }
 
 .empty-block-state {
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: var(--text-muted);
   font-style: italic;
-  padding: 8px 0;
+  padding: 0.5rem 0;
 }
 
 /* Modal Styles */
@@ -217,7 +243,7 @@
   left: 0;
   width: 100vw;
   height: 100vh;
-  background-color: rgba(0, 0, 0, 0.6);
+  background-color: rgba(15, 23, 42, 0.6);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -229,9 +255,9 @@
   background-color: var(--bg-card);
   width: 100%;
   max-width: 600px;
-  border-radius: 12px;
-  box-shadow: var(--shadow-lg);
-  padding: 24px 32px;
+  border-radius: var(--radius-card, 12px);
+  box-shadow: var(--shadow-modal);
+  padding: 1.5rem 2rem;
   border: 1px solid var(--border-color);
   border-top: 4px solid var(--color-blue);
   animation: modalFadeIn 0.2s ease-out forwards;
@@ -246,12 +272,12 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 24px;
+  margin-bottom: 1.5rem;
 }
 
 .or-modal-header h2 {
   margin: 0;
-  font-size: 22px;
+  font-size: 1.375rem;
   font-weight: 700;
   color: var(--text-primary);
 }
@@ -275,12 +301,17 @@
   color: var(--text-primary);
 }
 
+.close-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
 /* Modal List View */
 .modal-block-list {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  margin-bottom: 24px;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
 }
 
 .modal-block-item {
@@ -290,7 +321,7 @@
   background-color: rgba(239, 68, 68, 0.1);
   border-left: 3px solid var(--color-red);
   border-radius: 6px;
-  padding: 16px;
+  padding: 1rem;
 }
 
 .modal-block-info {
@@ -302,18 +333,18 @@
 .modal-surgeon-name {
   font-weight: 700;
   color: var(--text-primary);
-  font-size: 15px;
+  font-size: 0.9375rem;
 }
 
 .modal-block-type {
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: var(--text-secondary);
   font-style: italic;
 }
 
 .modal-block-actions {
   display: flex;
-  gap: 8px;
+  gap: 0.5rem;
 }
 
 .icon-btn {
@@ -322,6 +353,7 @@
   color: var(--text-secondary);
   cursor: pointer;
   padding: 4px;
+  border-radius: 4px;
   transition: color 0.2s;
 }
 
@@ -329,64 +361,75 @@
   color: var(--color-red);
 }
 
+.icon-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
 .no-blocks-msg {
   text-align: center;
   color: var(--text-muted);
-  margin-bottom: 24px;
+  margin-bottom: 1.5rem;
   font-style: italic;
 }
 
 .add-block-dashed-btn {
   width: 100%;
-  padding: 16px;
+  padding: 1rem;
   background-color: rgba(59, 130, 246, 0.05);
   border: 1.5px dashed var(--color-blue);
   border-radius: 8px;
   color: var(--color-blue);
   font-weight: 600;
-  font-size: 15px;
+  font-size: 0.9375rem;
   cursor: pointer;
   transition: background-color 0.2s;
-  margin-bottom: 32px;
+  margin-bottom: 2rem;
 }
 
 .add-block-dashed-btn:hover {
   background-color: rgba(59, 130, 246, 0.15);
 }
 
+.add-block-dashed-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
 /* Form View */
 .or-modal-body-form {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 1.25rem;
 }
 
 .form-group {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 0.5rem;
 }
 
 .form-group label {
   font-weight: 600;
-  font-size: 14px;
+  font-size: 0.875rem;
   color: var(--text-secondary);
 }
 
 .form-control {
-  padding: 12px;
+  padding: 0.75rem;
   background-color: var(--bg-main);
   border: 1px solid var(--border-color);
   border-radius: 6px;
-  font-size: 15px;
+  font-size: 0.9375rem;
   color: var(--text-primary);
   width: 100%;
 }
 
-.form-control:focus {
+.form-control:focus,
+.form-control:focus-visible {
   outline: none;
   border-color: var(--color-blue);
-  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+  box-shadow: var(--focus-ring);
 }
 
 /* Fix option styling for dropdown in dark mode */
@@ -395,31 +438,32 @@
   color: var(--text-primary);
 }
 
-/* Time inputs icon color invert in dark mode */
-input[type="time"]::-webkit-calendar-picker-indicator {
+/* Time inputs icon color invert in dark mode only */
+[data-theme="dark"] input[type="time"]::-webkit-calendar-picker-indicator {
   filter: invert(0.8);
 }
 
 .form-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 16px;
+  gap: 1rem;
 }
 
 .modal-footer-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 16px;
-  margin-top: 16px;
+  gap: 1rem;
+  margin-top: 1rem;
 }
 
 .btn-back {
-  padding: 10px 20px;
+  padding: 0.625rem 1.25rem;
   background-color: var(--bg-main);
   border: 1px solid var(--border-color);
   border-radius: 6px;
   color: var(--text-secondary);
   font-weight: 600;
+  font-size: 0.875rem;
   cursor: pointer;
   transition: all 0.2s;
 }
@@ -429,17 +473,28 @@ input[type="time"]::-webkit-calendar-picker-indicator {
   color: var(--text-primary);
 }
 
+.btn-back:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
 .btn-primary {
-  padding: 10px 24px;
+  padding: 0.625rem 1.5rem;
   background-color: var(--color-blue);
   border: none;
   border-radius: 6px;
   color: #ffffff;
   font-weight: 600;
+  font-size: 0.875rem;
   cursor: pointer;
   transition: background-color 0.2s;
 }
 
 .btn-primary:hover {
-  background-color: #2563eb;
+  background-color: #1d4ed8;
+}
+
+.btn-primary:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }

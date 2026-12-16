@@ -43,7 +43,7 @@ export default function CaseLogScheduler({ surgeonsList = [], surgeries = null }
   
   const [config, setConfig] = useState({
     activeORs: 1,
-    dailyMinutes: 480,
+    dailyMinutes: 540,
     targetUtilization: 80,
     maxSurgeonDays: 2,
     overtimeAllowed: false,
@@ -564,14 +564,6 @@ export default function CaseLogScheduler({ surgeonsList = [], surgeries = null }
   return (
     <div className="caselog-scheduler-container">
       <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '12px' }}>
-        <button
-          className="btn-add"
-          onClick={() => setShowOverview(true)}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: '600' }}
-        >
-          <Sparkles size={15} />
-          <span>Overview & AI Analysis</span>
-        </button>
       </div>
       
       {/* Stepper */}

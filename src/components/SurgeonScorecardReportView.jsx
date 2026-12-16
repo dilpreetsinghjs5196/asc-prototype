@@ -55,7 +55,7 @@ export default function SurgeonScorecardReportView({
   const isLiveMode = Array.isArray(surgeries);
   const liveReports = useMemo(() => (
     isLiveMode
-      ? buildLiveReportViewPayloads(surgeries, surgeonsList, operatingRooms, orBlockSchedule, payers, cptCodes, staffList, loadFacilityOpexConfig(), activeFacility)
+      ? buildLiveReportViewPayloads(surgeries, surgeonsList, operatingRooms, orBlockSchedule, payers, cptCodes, staffList, loadFacilityOpexConfig(activeFacility?.id), activeFacility)
       : null
   ), [isLiveMode, surgeries, surgeonsList, operatingRooms, orBlockSchedule, payers, cptCodes, staffList, activeFacility]);
   const facilityId = useMemo(() => normalizeFacilityId(activeFacility), [activeFacility]);
@@ -420,8 +420,8 @@ export default function SurgeonScorecardReportView({
                       <td>{c.preference_card_variance_pct > 0 ? `+${c.preference_card_variance_pct}%` : `${c.preference_card_variance_pct}%`}</td>
                       <td className="ssr-code">{Number(c.composite_score).toFixed(1)}</td>
                       <td>
-                        <span className={`ssr-badge ${TIER_BADGE_CLASS[c.performance_tier] || 'ssr-badge-sky'}`}>
-                          {c.performance_tier.replace(/_/g, ' ')}
+                        <span className={`ssr-badge ${TIER_BADGE_CLASS[c.performance_tier || c.tier] || 'ssr-badge-sky'}`}>
+                          {String(c.performance_tier || c.tier || 'ABOVE_BENCHMARK').replace(/_/g, ' ')}
                         </span>
                       </td>
                     </tr>

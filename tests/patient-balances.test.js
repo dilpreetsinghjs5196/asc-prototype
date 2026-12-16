@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { resolveSpecPath } from './helpers/specPaths.js';
 import patientBalancesService, {
   RESPONSIBILITY_TYPES,
   BALANCE_STATUSES,
@@ -265,7 +266,7 @@ describe('Phase 87 — Patient Balances, Aging & Collections Engine Suite', () =
     });
 
     test('should verify 87_PATIENT_BALANCES.md specification exists and has all required sections', () => {
-      const specPath = path.join(rootDir, '..', 'ASCANALYST_All_Modules', 'ASCANALYST_MD_SPECS', 'Phase_08_RCM', '87_PATIENT_BALANCES.md');
+      const specPath = resolveSpecPath('Phase_08_RCM', '87_PATIENT_BALANCES.md');
       assert.ok(fs.existsSync(specPath), '87_PATIENT_BALANCES.md must exist in ASCANALYST_MD_SPECS');
       const spec = fs.readFileSync(specPath, 'utf8');
 

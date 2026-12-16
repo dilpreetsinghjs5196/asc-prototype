@@ -16,6 +16,10 @@ dist-ssr
 .env
 .env.*
 !.env.example
+!.env.test.example
+!.env.development.example
+!.env.staging.example
+!.env.production.example
 *.env
 *.pem
 *.key
@@ -34,3 +38,8 @@ secrets/
 *.sln
 *.sw?
 supabase/.temp/
+
+# Staged Supabase CLI workdir for the synthetic test backend (generated)
+.supabase-test/
+# Generated synthetic seed (regenerate: node scripts/test-backend/generate-synthetic-seed.mjs)
+supabase/seed/synthetic_seed.sql

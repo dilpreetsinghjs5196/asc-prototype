@@ -2,6 +2,7 @@ import React, { useState, useId, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { HelpCircle } from 'lucide-react';
 import { lookupGlossaryTerm } from '../data/ascGlossary';
+import { getMetricDefinition } from '../utils/metricDefinitionRegistry';
 import './TermTooltip.css';
 
 /**
@@ -23,11 +24,14 @@ export default function TermTooltip({
   const triggerRef = useRef(null);
   const tooltipId = useId();
   const glossaryEntry = lookupGlossaryTerm(term);
+  const metricDef = getMetricDefinition(term);
 
-  const resolvedTitle = glossaryEntry?.title || term;
-  const resolvedDef = definition || glossaryEntry?.definition;
-  const resolvedFormula = formula || glossaryEntry?.formula;
-  const resolvedBench = benchmark || glossaryEntry?.benchmark;
+  const resolvedTitle = glossaryEntry?.title || metricDef?.term || term;
+  const resolvedDef = definition || metricDef?.plainEnglishMeaning || glossaryEntry?.definition;
+  const resolvedFormula = formula || metricDef?.calculationFormula || glossaryEntry?.formula;
+  const resolvedBench = benchmark || metricDef?.benchmarkOrTarget || glossaryEntry?.benchmark;
+  const resolvedDataSource = metricDef?.dataSource;
+  const resolvedLimitations = metricDef?.limitations;
 
   const updatePosition = useCallback(() => {
     if (!triggerRef.current || typeof window === 'undefined') return;
@@ -88,6 +92,16 @@ export default function TermTooltip({
             <strong>Benchmark:</strong> {resolvedBench}
           </div>
         )}
+        {resolvedDataSource && (
+          <div className="asc-term-popover-source">
+            <strong>Source:</strong> {resolvedDataSource}
+          </div>
+        )}
+        {resolvedLimitations && (
+          <div className="asc-term-popover-limitations">
+            <strong>Limitations:</strong> {resolvedLimitations}
+          </div>
+        )}
       </div>,
       document.body
     )
@@ -99,7 +113,7 @@ export default function TermTooltip({
       onMouseEnter={show}
       onMouseLeave={hide}
       onClick={(e) => {
-        if (e.target.closest?.('.asc-term-icon')) {
+        if (e.target.closest?.('.asc-term-trigger')) {
           e.stopPropagation();
           if (open) {
             hide();
@@ -111,8 +125,9 @@ export default function TermTooltip({
     >
       <span
         ref={triggerRef}
-        role="note"
+        role="button"
         tabIndex={0}
+        aria-expanded={open}
         aria-describedby={open ? tooltipId : undefined}
         className="asc-term-trigger"
         onFocus={show}
@@ -121,6 +136,11 @@ export default function TermTooltip({
           if (e.key === 'Escape') {
             e.stopPropagation();
             hide();
+          } else if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            e.stopPropagation();
+            if (open) hide();
+            else show();
           }
         }}
       >

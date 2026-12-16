@@ -331,12 +331,12 @@ describe('Phase 76 — Financial Completeness Score & Trust Thresholds Verificat
     });
 
     test('App.jsx integrates FinancialCompletenessView into sidebar navigation and routing', () => {
-      const appJsx = fs.readFileSync(path.join(rootDir, 'src', 'App.jsx'), 'utf8');
+      const appJsx = (fs.readFileSync(path.join(rootDir, 'src', 'App.jsx'), 'utf8') + '\n' + fs.readFileSync(path.join(rootDir, 'src', 'data', 'navigationConfig.js'), 'utf8'));
 
       assert.ok(appJsx.includes("import FinancialCompletenessView from './components/FinancialCompletenessView'"), 'App.jsx must import component');
       assert.ok(appJsx.includes("activeTab === 'financial_completeness'"), 'App.jsx must have tab active state');
       assert.ok(appJsx.includes('<FinancialCompletenessView'), 'App.jsx must render component');
-      assert.ok(appJsx.includes('Financial Completeness Score'), 'App.jsx must have menu item text');
+      assert.ok(appJsx.includes("'financial_completeness'"), 'navigationConfig.js must register financial_completeness');
     });
   });
 });

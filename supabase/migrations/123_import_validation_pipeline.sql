@@ -1,3 +1,8 @@
+-- RECONCILIATION NOTE (2026-12-12, reporting remediation phase 1B):
+-- import_pipeline_batches.status widened VARCHAR(24) -> VARCHAR(32). The file's own seed and CHECK use
+-- 'COMPLETED_WITH_EXCEPTIONS' (25 chars), so the original always failed and rolled back.
+-- Production returns 404 for import_pipeline_batches (never applied), so no deployed history changes.
+-- 177_import_pipeline_status_width.sql widens the column on any database where it exists at 24.
 -- ==============================================================================
 -- Migration: 123_import_validation_pipeline.sql
 -- Description: Phase F1 Import Validation Pipeline
@@ -19,7 +24,7 @@ CREATE TABLE IF NOT EXISTS public.import_pipeline_batches (
     current_stage VARCHAR(24) NOT NULL DEFAULT 'IMPORT' CHECK (
         current_stage IN ('IMPORT', 'VALIDATE', 'NORMALIZE', 'MATCH', 'EXCEPTION', 'COMMIT', 'COMPLETED', 'FAILED')
     ),
-    status VARCHAR(24) NOT NULL DEFAULT 'PROCESSING' CHECK (
+    status VARCHAR(32) NOT NULL DEFAULT 'PROCESSING' CHECK (
         status IN ('QUEUED', 'PROCESSING', 'COMPLETED', 'COMPLETED_WITH_EXCEPTIONS', 'FAILED', 'CANCELLED')
     ),
     records_staged INT NOT NULL DEFAULT 0,
@@ -229,6 +234,18 @@ ON CONFLICT (rule_code) DO UPDATE SET
     failure_message = EXCLUDED.failure_message;
 
 -- Seed Pipeline Batch
+-- RECONCILIATION GUARD (phase 1C): when a previous non-transactional run of the original file
+-- created the table at VARCHAR(24) and then failed on this seed, CREATE TABLE IF NOT EXISTS above
+-- skips the corrected definition. Widen in place so a retry of this file succeeds. No-op otherwise.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM information_schema.columns
+             WHERE table_schema = 'public' AND table_name = 'import_pipeline_batches'
+               AND column_name = 'status' AND character_maximum_length < 32) THEN
+    ALTER TABLE public.import_pipeline_batches ALTER COLUMN status TYPE VARCHAR(32);
+  END IF;
+END $$;
+
 INSERT INTO public.import_pipeline_batches (
     id, facility_id, batch_code, source_connector_code, source_connector_name,
     current_stage, status, records_staged, records_validated, records_normalized,

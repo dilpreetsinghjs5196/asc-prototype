@@ -1,3 +1,4 @@
+import { describeDataError } from '../utils/describeDataError';
 import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import {
   Users,
@@ -23,16 +24,25 @@ import {
   calculateFacilitySurgeonKpis,
   detectSurgeonAlerts
 } from '../services/surgeonIntelligenceService';
+import { buildSurgeonPattern, MIN_PATTERN_CASES } from '../services/surgeonPatternService';
+import { formatMinutesTo24h } from '../agents/agentHelpers';
 import { db } from '../lib/supabase';
+import { isDateInFilter } from '../utils/timeframeFilter';
 import './SurgeonIntelligenceView.css';
 
 export default function SurgeonIntelligenceView({
   surgeons: propSurgeons = [],
   surgeries: propSurgeries = [],
+  historySurgeries = null,
   orBlocks: propOrBlocks = [],
+  globalTimeframe,
+  filterDate = null,
+  selectedWeek = null,
+  periodLabel = null,
   activeFacility = null,
   onNavigateTab = null
 }) {
+  const hasGlobalFilter = globalTimeframe !== undefined;
   const tabsNavRef = useRef(null);
   const [activeTab, setActiveTab] = useState('grid'); // 'grid', 'radar', 'alerts'
   const [liveSurgeons, setLiveSurgeons] = useState(propSurgeons);
@@ -40,7 +50,7 @@ export default function SurgeonIntelligenceView({
   const [liveOrBlocks, setLiveOrBlocks] = useState(propOrBlocks);
   const [selectedTier, setSelectedTier] = useState('ALL');
   const [selectedSpecialty, setSelectedSpecialty] = useState('ALL');
-  const [timeHorizon, setTimeHorizon] = useState('365D'); // '30D', '90D', '180D', '365D', 'YTD'
+  const [timeHorizon, setTimeHorizon] = useState('ALL'); // 'ALL', '30D', '90D', '180D', '365D', 'YTD'
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedSurgeon, setSelectedSurgeon] = useState(null);
   const [toastMessage, setToastMessage] = useState(null);
@@ -55,35 +65,59 @@ export default function SurgeonIntelligenceView({
     setLiveSurgeries(propSurgeries);
   }, [propSurgeries]);
 
+  useEffect(() => {
+    setLiveOrBlocks(propOrBlocks);
+  }, [propOrBlocks]);
+
   const syncTelemetry = useCallback(async (showFeedback = false) => {
     const facId = activeFacility?.id || db.getActiveFacility()?.id;
     try {
       const [srg, surg, blks] = await Promise.all([
         db.getSurgeons(facId),
-        db.getSurgeries(facId),
+        (!hasGlobalFilter || showFeedback) ? db.getSurgeries(facId) : Promise.resolve(null),
         db.getORBlockSchedule(facId)
       ]);
       if (showFeedback) {
         if (Array.isArray(srg)) setLiveSurgeons(srg);
-        if (Array.isArray(surg)) setLiveSurgeries(surg);
+        let syncedCaseCount = liveSurgeries.length;
+        if (Array.isArray(surg)) {
+          const scopedSurgeries = hasGlobalFilter
+            ? surg.filter((s) => isDateInFilter(s.date, filterDate, globalTimeframe, selectedWeek))
+            : surg;
+          setLiveSurgeries(scopedSurgeries);
+          syncedCaseCount = scopedSurgeries.length;
+        }
         if (Array.isArray(blks)) setLiveOrBlocks(blks);
-        setToastMessage(`Synced ${srg?.length || 0} active surgeons and ${surg?.length || 0} surgery case logs.`);
+        setToastMessage(`Synced ${srg?.length || 0} active surgeons and ${syncedCaseCount} surgery case logs.`);
         setTimeout(() => setToastMessage(null), 4000);
       } else {
         if (!propSurgeons?.length && Array.isArray(srg)) setLiveSurgeons(srg);
-        if (!propSurgeries?.length && Array.isArray(surg)) setLiveSurgeries(surg);
+        if (!hasGlobalFilter && !propSurgeries?.length && Array.isArray(surg)) setLiveSurgeries(surg);
         if (!propOrBlocks?.length && Array.isArray(blks)) setLiveOrBlocks(blks);
       }
     } catch (err) {
-      console.error('SurgeonIntelligenceView sync error:', err);
+      console.error('SurgeonIntelligenceView sync error:', describeDataError(err));
     }
-  }, [activeFacility?.id, propSurgeons?.length, propSurgeries?.length, propOrBlocks?.length]);
+  }, [
+    activeFacility?.id,
+    propSurgeons?.length,
+    propSurgeries?.length,
+    propOrBlocks?.length,
+    hasGlobalFilter,
+    filterDate,
+    globalTimeframe,
+    selectedWeek,
+    liveSurgeries.length
+  ]);
 
   useEffect(() => {
-    if (!propSurgeons?.length || !propSurgeries?.length || !propOrBlocks?.length) {
+    const needsSurgeons = !propSurgeons?.length;
+    const needsOrBlocks = !propOrBlocks?.length;
+    const needsSurgeries = !hasGlobalFilter && !propSurgeries?.length;
+    if (needsSurgeons || needsOrBlocks || needsSurgeries) {
       syncTelemetry(false);
     }
-  }, [activeFacility?.id, propSurgeons?.length, propSurgeries?.length, propOrBlocks?.length, syncTelemetry]);
+  }, [activeFacility?.id, propSurgeons?.length, propSurgeries?.length, propOrBlocks?.length, hasGlobalFilter, syncTelemetry]);
 
   const profiles = useMemo(() => {
     return buildSurgeonIntelligenceProfiles({
@@ -93,6 +127,13 @@ export default function SurgeonIntelligenceView({
       timeHorizon
     });
   }, [liveSurgeons, liveSurgeries, liveOrBlocks, timeHorizon]);
+
+  // Learned from the surgeon's full history, not just the period selected on screen
+  const selectedPattern = useMemo(() => {
+    if (!selectedSurgeon) return null;
+    const surgeon = liveSurgeons.find((s) => String(s.id) === String(selectedSurgeon.id));
+    return surgeon ? buildSurgeonPattern({ surgeon, surgeries: historySurgeries || liveSurgeries }) : null;
+  }, [selectedSurgeon, liveSurgeons, historySurgeries, liveSurgeries]);
 
   const showToast = (msg) => {
     setToastMessage(msg);
@@ -267,7 +308,7 @@ export default function SurgeonIntelligenceView({
           </div>
           <div className="si-kpi-card">
             <div className="si-kpi-label">AVG COMPOSITE SCORE</div>
-            <div className="si-kpi-value">{avgComposite} <span style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>/ 100</span></div>
+            <div className="si-kpi-value">{avgComposite} <span style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>/ 100</span></div>
             <div className="si-kpi-sub">5-pillar weighted benchmark</div>
           </div>
           <div className="si-kpi-card">
@@ -283,8 +324,8 @@ export default function SurgeonIntelligenceView({
         </div>
 
         <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-card)', borderRadius: '10px', padding: '18px', marginBottom: '16px' }}>
-          <h4 style={{ margin: '0 0 10px 0', fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)' }}>How Surgeon Intelligence Works</h4>
-          <ul style={{ margin: 0, paddingLeft: '18px', color: 'var(--text-secondary)', fontSize: '13.5px', lineHeight: 1.7 }}>
+          <h4 style={{ margin: '0 0 10px 0', fontSize: '0.9375rem', fontWeight: 700, color: 'var(--text-primary)' }}>How Surgeon Intelligence Works</h4>
+          <ul style={{ margin: 0, paddingLeft: '18px', color: 'var(--text-secondary)', fontSize: '0.8438rem', lineHeight: 1.7 }}>
             <li><strong>5-Pillar Composite Scoring:</strong> Evaluates each surgeon across Financial Yield, Operational Efficiency (On-Time Starts &amp; Turnover), Block Fidelity, Quality/Cancellations, and Supply Variance.</li>
             <li><strong>Live Telemetry Sync:</strong> Aggregates real-time data from <code>surgeons</code>, <code>surgeries</code>, and <code>or_block_schedule</code> for the active facility.</li>
             <li><strong>Churn &amp; Risk Detection:</strong> Flags surgeons with &gt;20% volume or block utilization drops for proactive retention outreach.</li>
@@ -295,9 +336,9 @@ export default function SurgeonIntelligenceView({
         <div style={{ background: 'var(--bg-card)', border: '1px solid rgba(37, 99, 235, 0.25)', borderRadius: '10px', padding: '18px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
             <Sparkles size={17} style={{ color: 'var(--color-blue)' }} />
-            <h4 style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)' }}>AI Performance &amp; Retention Analysis</h4>
+            <h4 style={{ margin: 0, fontSize: '0.9375rem', fontWeight: 700, color: 'var(--text-primary)' }}>AI Performance &amp; Retention Analysis</h4>
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '13.5px', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '0.8438rem', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
             <div>
               <strong style={{ color: 'var(--text-primary)' }}>1. Composite Benchmark:</strong>{' '}
               Facility average composite score is <strong>{avgComposite}/100</strong> across {totalSurgeons} active surgeons, led by <strong>{topName}</strong> at <strong>${Number(topMarginHr).toLocaleString()}/OR-hr</strong>.
@@ -335,19 +376,17 @@ export default function SurgeonIntelligenceView({
             <h1 className="si-title">Surgeon Operational & Financial Intelligence</h1>
             <span className="si-badge-pill si-badge-blue">Module 11 • Phase B0</span>
             <span className="si-badge-pill si-badge-emerald">Live Telemetry Active</span>
+            {periodLabel && (
+              <span className="si-badge-pill si-badge-amber" title="Active global timeframe filter">
+                {periodLabel}
+              </span>
+            )}
           </div>
           <p className="si-subtitle">
             Authoritative multi-dimensional intelligence synthesis combining contribution margins per OR-hour, P80 incision duration variance, on-time starts, block fidelity, and supply waste.
           </p>
         </div>
         <div className="si-header-actions">
-          <button
-            className="si-btn si-btn-outline"
-            onClick={() => setShowOverview(true)}
-          >
-            <Sparkles size={15} />
-            <span>Overview &amp; AI Analysis</span>
-          </button>
           <button
             className="si-btn si-btn-outline"
             onClick={() => {
@@ -572,14 +611,16 @@ export default function SurgeonIntelligenceView({
 
           <div className="si-filter-group">
             <span className="si-filter-label">Horizon:</span>
-            <div className="si-time-pills">
-              {['30D', '90D', '180D', '365D', 'YTD'].map(h => (
+            <div className="si-time-pills" role="group" aria-label="Select surgeon intelligence horizon">
+              {['ALL', '30D', '90D', '180D', '365D', 'YTD'].map(h => (
                 <button
                   key={h}
+                  type="button"
                   className={`si-time-pill ${timeHorizon === h ? 'active' : ''}`}
+                  aria-pressed={timeHorizon === h}
                   onClick={() => setTimeHorizon(h)}
                 >
-                  {h}
+                  {h === 'ALL' ? 'Global Filter' : h}
                 </button>
               ))}
             </div>
@@ -994,6 +1035,42 @@ export default function SurgeonIntelligenceView({
                   <div className="si-mp-detail">Avg Supply Cost: ${selectedSurgeon.avgSupplyCostPerCase?.toLocaleString()}</div>
                 </div>
               </div>
+
+              {selectedPattern && (
+                <div className="si-modal-pillars-grid" style={{ marginTop: '12px' }}>
+                  <div className="si-mpillar-card">
+                    <span className="si-mp-title">Usual Schedule</span>
+                    <div className="si-mp-score">
+                      {selectedPattern.usualStart != null
+                        ? `${formatMinutesTo24h(selectedPattern.usualStart)}–${formatMinutesTo24h(selectedPattern.usualEnd)} starts`
+                        : 'No start times'}
+                    </div>
+                    <div className="si-mp-detail">Days: {selectedPattern.usualDays.join(', ') || 'None yet'}</div>
+                    {selectedPattern.morningShare != null && (
+                      <div className="si-mp-detail">Morning starts: {Math.round(selectedPattern.morningShare * 100)}%</div>
+                    )}
+                    <div className="si-mp-detail">
+                      Based on {selectedPattern.caseCount} past cases
+                      {!selectedPattern.hasEnoughHistory && ` (alerts need ${MIN_PATTERN_CASES})`}
+                    </div>
+                  </div>
+                  <div className="si-mpillar-card">
+                    <span className="si-mp-title">Daily Volume</span>
+                    <div className="si-mp-score">{selectedPattern.avgCasesPerDay} cases / day</div>
+                    <div className="si-mp-detail">Busiest day: {selectedPattern.maxCasesPerDay} cases</div>
+                    <div className="si-mp-detail">Days operated: {selectedPattern.daysWorked}</div>
+                  </div>
+                  <div className="si-mpillar-card">
+                    <span className="si-mp-title">Procedures Performed ({selectedPattern.procedures.length})</span>
+                    {selectedPattern.procedures.slice(0, 8).map((p) => (
+                      <div className="si-mp-detail" key={p.code}>
+                        CPT {p.code}: {p.cases} cases
+                        {p.medianMinutes != null && `, typically ${p.medianMinutes}m (${p.timedCases} timed)`}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               <div className="si-modal-rec-box">
                 <span className="si-mrec-title">Strategic Action Recommendation:</span>

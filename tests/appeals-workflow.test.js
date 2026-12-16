@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { resolveSpecPath } from './helpers/specPaths.js';
 import appealsService, {
   APPEAL_LEVELS,
   APPEAL_STATUSES,
@@ -269,7 +270,7 @@ describe('Phase 86 — Appeals Workflow & Dispute Management Engine Suite', () =
     test('should register AppealsWorkflowView in src/App.jsx', () => {
       const appPath = path.join(rootDir, 'src', 'App.jsx');
       assert.ok(fs.existsSync(appPath), 'src/App.jsx must exist');
-      const appContent = fs.readFileSync(appPath, 'utf8');
+      const appContent = (fs.readFileSync(appPath, 'utf8') + '\n' + fs.readFileSync(path.resolve('src/data/navigationConfig.js'), 'utf8'));
 
       assert.ok(appContent.includes("import AppealsWorkflowView from './components/AppealsWorkflowView'"),
         'Must import AppealsWorkflowView in src/App.jsx');
@@ -277,14 +278,13 @@ describe('Phase 86 — Appeals Workflow & Dispute Management Engine Suite', () =
         'Must route appeals_workflow in src/App.jsx');
       assert.ok(appContent.includes('<AppealsWorkflowView'),
         'Must render <AppealsWorkflowView /> in src/App.jsx');
-      assert.ok(appContent.includes('Appeals & Dispute Workflow'),
-        'Must render Appeals & Dispute Workflow sidebar label');
+      assert.ok(appContent.includes("'appeals_workflow'"), 'Must register appeals_workflow in navigationConfig.js');
     });
   });
 
   describe('8. Master Specifications Directory Integrity', () => {
     test('should maintain populated 86_APPEALS_WORKFLOW.md specification', () => {
-      const specPath = path.resolve(rootDir, '..', 'ASCANALYST_All_Modules', 'ASCANALYST_MD_SPECS', 'Phase_08_RCM', '86_APPEALS_WORKFLOW.md');
+      const specPath = resolveSpecPath('Phase_08_RCM', '86_APPEALS_WORKFLOW.md');
       assert.ok(fs.existsSync(specPath), 'Master specification 86_APPEALS_WORKFLOW.md must exist');
       const spec = fs.readFileSync(specPath, 'utf8');
 

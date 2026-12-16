@@ -30,6 +30,7 @@ import {
   DENIAL_CATEGORIES
 } from '../lib/denialPrioritizationService';
 import './DenialRecoveryPrioritizationView.css';
+import { secureLegacyCsvExport } from '../utils/secureExport';
 
 export default function DenialRecoveryPrioritizationView({ surgeries = null, activeFacility = null }) {
   const isLiveMode = Array.isArray(surgeries);
@@ -158,14 +159,8 @@ export default function DenialRecoveryPrioritizationView({ surgeries = null, act
       p.priority_tier,
       p.queue_status
     ]);
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `denial_recovery_priorities_${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    // Server-authorized, audited, PHI-minimised export (src/utils/secureExport.js).
+    secureLegacyCsvExport({ fileName: `denial_recovery_priorities_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows, tableName: 'DenialRecoveryPrioritizationView' });
   };
 
   return (

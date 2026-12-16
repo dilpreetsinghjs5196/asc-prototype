@@ -48,8 +48,10 @@ export function buildLiveDashboardInsights({
   filteredSurgeries = [],
   executiveOverviewMetrics = {},
   timeframe = 'Month',
+  periodLabel = null,
   includeAdvancedCosts = false
 }) {
+  const activePeriod = periodLabel || timeframe;
   const cancelled = filteredSurgeries.filter(
     (s) => String(s.status || '').toLowerCase() === 'cancelled'
   );
@@ -133,9 +135,9 @@ export function buildLiveDashboardInsights({
       title: 'Optimize OR Block & Open Pool',
       impact: 'High Impact',
       impactTone: 'high',
-      description: `${roomList.length || 1} active suite(s) logged ${filteredSurgeries.length} cases (${timeframe}). Reallocating unbooked OR windows can capture backfill volume.`,
+      description: `${roomList.length || 1} active suite(s) logged ${filteredSurgeries.length} cases (${activePeriod}). Reallocating unbooked OR windows can capture backfill volume.`,
       estImpact: `${formatCurrency(Math.max(0, Math.round(avgMarginPerCase * Math.max(2, Math.round(filteredSurgeries.length * 0.05)))))} potential`,
-      actionTab: 'block_metrics'
+      actionTab: 'block_utilization'
     },
     {
       id: 'rec_supply_cost',
@@ -159,7 +161,7 @@ export function buildLiveDashboardInsights({
       impactTone: cancelledCount > 0 || highTurnoverRooms.length > 0 ? 'high' : 'med',
       description: highTurnoverRooms.length > 0
         ? `${highTurnoverRooms.length} OR(s) averaged >25 min turnover vs. 20 min ASC target.`
-        : `${cancelledCount} cancelled case(s) in ${timeframe} represent ${formatCurrency(totalCancelledRevenue)} recoverable backlog.`,
+        : `${cancelledCount} cancelled case(s) in ${activePeriod} represent ${formatCurrency(totalCancelledRevenue)} recoverable backlog.`,
       estImpact: `${formatCurrency(Math.round(totalCancelledRevenue > 0 ? totalCancelledRevenue : highTurnoverRooms.length * 3200))} recovery`,
       actionTab: highTurnoverRooms.length > 0 ? 'or' : 'cancellations'
     }
@@ -180,12 +182,14 @@ export function buildCommandCenterMetricPayload({
   key,
   kpis = {},
   timeframe = 'Month',
+  periodLabel = null,
   includeAdvancedCosts = false,
   filteredSurgeries = [],
   orUtilTrend = [],
   surgeonPerf = [],
   caseProfitability = []
 }) {
+  const activePeriod = periodLabel || timeframe;
   const caseCount = filteredSurgeries.length;
   const totalMins = Math.round(kpis.totalDurationMins || 0);
   const availMins = Math.round(kpis.totalAvailableMins || 0);
@@ -202,7 +206,7 @@ export function buildCommandCenterMetricPayload({
       label: `${c.procedure_name || c.specialty || 'Surgical Case'} — ${c.doctor_name || c.doctor || 'Surgeon'}`,
       meta: `${c.date || 'No date'} • ${c.or || 'OR 1'} • ${Math.round(getCaseDurationMins(c))} mins`,
       value: formatCurrency(getCaseRev(c)),
-      tabTarget: 'cases'
+      tabTarget: 'scheduler'
     }));
 
   const topCasesByMargin = [...filteredSurgeries]
@@ -213,20 +217,20 @@ export function buildCommandCenterMetricPayload({
       label: `${c.procedure_name || c.specialty || 'Surgical Case'} — ${c.doctor_name || c.doctor || 'Surgeon'}`,
       meta: `${c.date || 'No date'} • ${Math.round(dur)} mins • Cost ${formatCurrency(getCaseCostVal(c, includeAdvancedCosts))}`,
       value: `${formatSignedCurrency(margin)} net`,
-      tabTarget: 'profitability'
+      tabTarget: 'cpt_economics'
     }));
 
   switch (key) {
     case 'or_util': {
       const actRooms = kpis.activeRoomCount || 1;
       const suiteDays = kpis.activeRoomDaysCount || 0;
-      const avgMinsPerDay = kpis.avgDailyRoomMins || 480;
+      const avgMinsPerDay = kpis.avgDailyRoomMins || 540;
       const activeNamesLabel = Array.isArray(kpis.activeRoomNames) && kpis.activeRoomNames.length > 0
         ? kpis.activeRoomNames.join(', ')
         : `${actRooms} active OR(s)`;
       return {
         id: 'or_util',
-        category: `Executive Dashboard KPI (${timeframe})`,
+        category: `Executive Dashboard KPI (${activePeriod})`,
         title: 'Operating Room Utilization',
         value: `${kpis.orUtil || 0}%`,
         subtitle: `Benchmark Target: ≥ 75% • ${caseCount} cases in window`,
@@ -256,7 +260,7 @@ export function buildCommandCenterMetricPayload({
             tabTarget: 'or'
           })),
         assumptions: [
-          `Filtered to "${timeframe}" window across active suites (${activeNamesLabel}, ${caseCount} cases).`,
+          `Filtered to "${activePeriod}" window across active suites (${activeNamesLabel}, ${caseCount} cases).`,
           'Uses actual_duration_minutes when recorded, falling back to scheduled duration_minutes (or 60 min default).',
           'Closed/inactive ORs with 0 cases and 0 scheduled blocks in the window contribute 0 staffed minutes to the denominator.'
         ],
@@ -270,7 +274,7 @@ export function buildCommandCenterMetricPayload({
       const profCaseCount = kpis.profitableCaseCount || 0;
       return {
         id: 'profitable_util',
-        category: `Executive Dashboard KPI (${timeframe})`,
+        category: `Executive Dashboard KPI (${activePeriod})`,
         title: 'Profitable OR Utilization',
         value: `${profPct}%`,
         subtitle: `${profCaseCount} of ${caseCount} cases generated positive margin`,
@@ -280,7 +284,7 @@ export function buildCommandCenterMetricPayload({
         formula: '(Minutes from Cases Where Net Revenue > Case Cost ÷ Available OR Minutes) × 100',
         steps: [
           { label: 'Profitable Case Minutes', value: `${profMins.toLocaleString()} mins`, detail: `${profCaseCount} positive-margin cases` },
-          { label: 'Available OR Minutes', value: `${availMins.toLocaleString()} mins`, detail: `Prime-time room capacity (${timeframe})` },
+          { label: 'Available OR Minutes', value: `${availMins.toLocaleString()} mins`, detail: `Prime-time room capacity (${activePeriod})` },
           { label: 'Non-Profitable / Unused Gap', value: `${Math.max(0, 100 - profPct)}%`, detail: `${Math.max(0, caseCount - profCaseCount)} break-even/loss cases` }
         ],
         breakdownTitle: 'Top Margin-Contributing Cases',
@@ -289,7 +293,7 @@ export function buildCommandCenterMetricPayload({
           costScope,
           'A case is counted as profitable whenever Net Reimbursement exceeds total assigned case cost.'
         ],
-        actionTab: 'profitability',
+        actionTab: 'cpt_economics',
         actionLabel: 'Open Case Profitability Analysis'
       };
     }
@@ -297,7 +301,7 @@ export function buildCommandCenterMetricPayload({
     case 'rev_per_hour':
       return {
         id: 'rev_per_hour',
-        category: `Executive Dashboard KPI (${timeframe})`,
+        category: `Executive Dashboard KPI (${activePeriod})`,
         title: 'Revenue per OR Hour',
         value: formatCurrency(kpis.revPerHour || 0),
         subtitle: `${formatCurrency(kpis.totalRevenue || 0)} across ${totalHours} OR hrs`,
@@ -316,17 +320,17 @@ export function buildCommandCenterMetricPayload({
           'Pro-bono cases contribute $0 revenue while retaining operative minutes in denominator.',
           'Revenue uses logged net revenue or (expected_reimbursement − write_off).'
         ],
-        actionTab: 'cases',
+        actionTab: 'scheduler',
         actionLabel: 'Inspect Surgical Case Logs'
       };
 
     case 'margin_per_hour':
       return {
         id: 'margin_per_hour',
-        category: `Executive Dashboard KPI (${timeframe})`,
+        category: `Executive Dashboard KPI (${activePeriod})`,
         title: 'Net Margin per OR Hour',
         value: formatSignedCurrency(kpis.marginPerHour || 0),
-        subtitle: `${formatSignedCurrency(kpis.ebitda || 0)} net EBITDA (${kpis.ebitdaPercent || '0.0'}% margin)`,
+        subtitle: `${formatSignedCurrency(kpis.ebitda || 0)} case contribution margin (${kpis.ebitdaPercent || '0.0'}% of net revenue; excludes facility OpEx, not EBITDA)`,
         status: (kpis.marginPerHour || 0) >= 750 ? 'good' : (kpis.marginPerHour || 0) >= 0 ? 'warn' : 'bad',
         statusLabel: (kpis.marginPerHour || 0) >= 750 ? 'High Margin Yield' : (kpis.marginPerHour || 0) >= 0 ? 'Tight Spread' : 'Negative Spread',
         definition: ASC_TERM_GLOSSARY['Net Margin per OR Hour'].definition,
@@ -334,7 +338,7 @@ export function buildCommandCenterMetricPayload({
         steps: [
           { label: 'Total Net Revenue', value: formatCurrency(kpis.totalRevenue || 0), detail: `${caseCount} filtered cases` },
           { label: 'Total Case Costs', value: formatCurrency(kpis.totalCosts || 0), detail: costScope },
-          { label: 'Operating Profit (EBITDA Proxy)', value: formatSignedCurrency(kpis.ebitda || 0), detail: `${kpis.ebitdaPercent || '0.0'}% of net revenue over ${totalHours} OR hrs` }
+          { label: 'Case Contribution Margin (not EBITDA)', value: formatSignedCurrency(kpis.ebitda || 0), detail: `${kpis.ebitdaPercent || '0.0'}% of net revenue over ${totalHours} OR hrs` }
         ],
         breakdownTitle: 'Top Net-Margin Surgeons / Cases',
         breakdownRows: topCasesByMargin,
@@ -342,14 +346,14 @@ export function buildCommandCenterMetricPayload({
           costScope,
           'Toggle "Include Labor & Room Overhead" in the global header to compare direct contribution vs. fully-loaded margin.'
         ],
-        actionTab: 'profitability',
+        actionTab: 'cpt_economics',
         actionLabel: 'Open Profitability Breakdown'
       };
 
     case 'avg_turnover':
       return {
         id: 'avg_turnover',
-        category: `Executive Dashboard KPI (${timeframe})`,
+        category: `Executive Dashboard KPI (${activePeriod})`,
         title: 'Average OR Turnover Time',
         value: `${kpis.avgTurnover || 0} min`,
         subtitle: `Measured across ${kpis.turnoverCount || 0} turnovers • Target ≤ 25 min`,
@@ -409,12 +413,12 @@ export function buildCommandCenterMetricPayload({
           label: m.name,
           meta: `Profitable Utilization: ${m.profUtil}%`,
           value: `${m.util}% Total Util`,
-          tabTarget: 'or_util_metrics'
+          tabTarget: 'or_utilization'
         })),
         assumptions: [
           'Assumes standard 2-room × 8-hour × 20-day monthly prime capacity (19,200 minutes/month).'
         ],
-        actionTab: 'or_util_metrics',
+        actionTab: 'or_utilization',
         actionLabel: 'Open OR Utilization Metrics'
       };
 
@@ -422,7 +426,7 @@ export function buildCommandCenterMetricPayload({
       return {
         id: 'surgeon_perf_chart',
         category: 'Executive Dashboard Chart',
-        title: `Top Surgeon Performance (${timeframe})`,
+        title: `Top Surgeon Performance (${activePeriod})`,
         value: surgeonPerf[0] ? formatSignedCurrency(surgeonPerf[0].netMargin) : '$0',
         subtitle: surgeonPerf[0] ? `Leader: ${surgeonPerf[0].name}` : 'No surgeon cases in period',
         status: 'good',
@@ -450,7 +454,7 @@ export function buildCommandCenterMetricPayload({
       return {
         id: 'case_profitability_chart',
         category: 'Executive Dashboard Chart',
-        title: `Case Profitability Distribution (${timeframe})`,
+        title: `Case Profitability Distribution (${activePeriod})`,
         value: `${totalBucketCases} cases`,
         subtitle: 'Segmented into Highly Profitable, Profitable, Break-even, and Unprofitable tiers',
         status: 'neutral',
@@ -466,10 +470,10 @@ export function buildCommandCenterMetricPayload({
           label: b.name,
           meta: `${totalBucketCases > 0 ? Math.round((b.value / totalBucketCases) * 100) : 0}% of filtered volume`,
           value: `${b.value} cases`,
-          tabTarget: 'profitability'
+          tabTarget: 'cpt_economics'
         })),
         assumptions: [costScope],
-        actionTab: 'profitability',
+        actionTab: 'cpt_economics',
         actionLabel: 'Open Case Profitability Tiers'
       };
     }
@@ -488,10 +492,12 @@ export function buildExecutiveSummaryMetricPayload({
   executiveOverviewMetrics = {},
   filteredSurgeries = [],
   timeframe = 'Month',
+  periodLabel = null,
   includeAdvancedCosts = false,
   liveInsights = null,
   facilityRow = null
 }) {
+  const activePeriod = periodLabel || timeframe;
   const m = executiveOverviewMetrics;
   const caseCount = m.totalCases || filteredSurgeries.length || 0;
   const costScope = includeAdvancedCosts
@@ -502,7 +508,7 @@ export function buildExecutiveSummaryMetricPayload({
     case 'net_revenue':
       return {
         id: 'net_revenue',
-        category: `Executive Summary Financial KPI (${timeframe})`,
+        category: `Executive Summary Financial KPI (${activePeriod})`,
         title: 'Net Revenue',
         value: formatCurrency(m.netRevenue || 0),
         subtitle: `${caseCount} surgical cases logged • Avg ${caseCount > 0 ? formatCurrency((m.netRevenue || 0) / caseCount) : '$0'} / case`,
@@ -511,7 +517,7 @@ export function buildExecutiveSummaryMetricPayload({
         definition: ASC_TERM_GLOSSARY['Net Revenue'].definition,
         formula: 'Sum of (Expected Reimbursement − Contractual Write-Off) across all non-pro-bono cases',
         steps: [
-          { label: 'Total Cases Included', value: `${caseCount} cases`, detail: `Active timeframe: ${timeframe}` },
+          { label: 'Total Cases Included', value: `${caseCount} cases`, detail: `Active timeframe: ${activePeriod}` },
           { label: 'Average Revenue / Case', value: caseCount > 0 ? formatCurrency((m.netRevenue || 0) / caseCount) : '$0', detail: 'Net Revenue ÷ Total Cases' },
           { label: 'Leading Specialty', value: m.topSpecialty ? m.topSpecialty.name : 'N/A', detail: m.topSpecialty ? formatCurrency(m.topSpecialty.revenue) : '' }
         ],
@@ -520,21 +526,21 @@ export function buildExecutiveSummaryMetricPayload({
           label: sp.name,
           meta: `${sp.value} cases (${sp.percentage}% of volume)`,
           value: formatCurrency(sp.revenue),
-          tabTarget: 'cases'
+          tabTarget: 'scheduler'
         })),
         assumptions: [
           'Pro-bono flagged cases contribute $0 to net revenue.',
           'Write-offs are subtracted when explicit net revenue is not supplied.'
         ],
-        actionTab: 'cases',
+        actionTab: 'scheduler',
         actionLabel: 'Review Surgical Case Log'
       };
 
     case 'operating_margin':
       return {
         id: 'operating_margin',
-        category: `Executive Summary Financial KPI (${timeframe})`,
-        title: 'Operating Margin (EBITDA / NOI Proxy)',
+        category: `Executive Summary Financial KPI (${activePeriod})`,
+        title: 'Case Contribution Margin (excludes facility OpEx — not EBITDA)',
         value: formatCurrency(m.operatingMargin || 0),
         subtitle: `Operating Margin Ratio: ${m.ebitdaPct || 0}%`,
         status: Number(m.ebitdaPct || 0) >= 22 ? 'good' : Number(m.ebitdaPct || 0) >= 10 ? 'warn' : 'bad',
@@ -544,7 +550,7 @@ export function buildExecutiveSummaryMetricPayload({
         steps: [
           { label: 'Net Revenue', value: formatCurrency(m.netRevenue || 0), detail: 'Facility reimbursement across filtered cases' },
           { label: 'Total Case Costs', value: formatCurrency(m.totalDirectCost || 0), detail: `${m.costRatioPct || 0}% cost-to-revenue ratio` },
-          { label: 'Operating Margin ($)', value: formatSignedCurrency(m.operatingMargin || 0), detail: `${m.ebitdaPct || 0}% EBITDA margin ratio` }
+          { label: 'Operating Margin ($)', value: formatSignedCurrency(m.operatingMargin || 0), detail: `${m.ebitdaPct || 0}% contribution margin ratio` }
         ],
         breakdownTitle: 'Cost Categories Deducted',
         breakdownRows: (m.dynamicSupplyBreakdown || []).map((c) => ({
@@ -554,7 +560,7 @@ export function buildExecutiveSummaryMetricPayload({
           tabTarget: 'supply'
         })),
         assumptions: [costScope],
-        actionTab: 'financial_reconcile',
+        actionTab: 'reconciliation_engine',
         actionLabel: 'Open Financial Reconciliation'
       };
 
@@ -562,7 +568,7 @@ export function buildExecutiveSummaryMetricPayload({
       const profRate = caseCount > 0 ? Math.round(((m.profitableCases || 0) / caseCount) * 100) : 0;
       return {
         id: 'avg_contribution',
-        category: `Executive Summary Financial KPI (${timeframe})`,
+        category: `Executive Summary Financial KPI (${activePeriod})`,
         title: 'Avg Contribution Margin per Case',
         value: formatSignedCurrency(m.avgContribution || 0),
         subtitle: `${profRate}% Profitable Rate (${m.profitableCases || 0} of ${caseCount} cases)`,
@@ -580,10 +586,10 @@ export function buildExecutiveSummaryMetricPayload({
           label: sp.name,
           meta: `${sp.value} cases • Avg ${sp.value > 0 ? formatSignedCurrency(sp.margin / sp.value) : '$0'}/case`,
           value: formatSignedCurrency(sp.margin),
-          tabTarget: 'profitability'
+          tabTarget: 'cpt_economics'
         })),
         assumptions: [costScope],
-        actionTab: 'profitability',
+        actionTab: 'cpt_economics',
         actionLabel: 'Inspect Per-Case Profitability'
       };
     }
@@ -608,10 +614,10 @@ export function buildExecutiveSummaryMetricPayload({
           label: w.name,
           meta: `Costs ${formatCurrency(w.cost)}`,
           value: `${formatCurrency(w.revenue)} rev / ${formatSignedCurrency(w.margin)} net`,
-          tabTarget: 'financial_reconcile'
+          tabTarget: 'reconciliation_engine'
         })),
-        assumptions: [costScope, `Bucketed across ${caseCount} cases in "${timeframe}" window.`],
-        actionTab: 'financial_reconcile',
+        assumptions: [costScope, `Bucketed across ${caseCount} cases in "${activePeriod}" window.`],
+        actionTab: 'reconciliation_engine',
         actionLabel: 'Open Financial Statement Breakdown'
       };
 
@@ -635,10 +641,10 @@ export function buildExecutiveSummaryMetricPayload({
           label: `${sp.name} (${sp.percentage}%)`,
           meta: `Revenue ${formatCurrency(sp.revenue)} • Margin ${formatSignedCurrency(sp.margin)}`,
           value: `${sp.value} cases`,
-          tabTarget: 'cases'
+          tabTarget: 'scheduler'
         })),
-        assumptions: [`Derived directly from live cases in "${timeframe}" window.`],
-        actionTab: 'surgeon_scorecards',
+        assumptions: [`Derived directly from live cases in "${activePeriod}" window.`],
+        actionTab: 'surgeon_financial_scorecard',
         actionLabel: 'Open Specialty & Surgeon Scorecards'
       };
 
@@ -670,7 +676,7 @@ export function buildExecutiveSummaryMetricPayload({
     case 'supply_cost_mtd':
       return {
         id: 'supply_cost_mtd',
-        category: `Executive Dashboard Card (${timeframe})`,
+        category: `Executive Dashboard Card (${activePeriod})`,
         title: 'Supply & Direct Spend Breakdown',
         value: formatCurrency(m.totalDirectCost || 0),
         subtitle: `${m.costRatioPct || 0}% of net revenue (${caseCount} cases)`,
@@ -696,10 +702,10 @@ export function buildExecutiveSummaryMetricPayload({
       };
 
     case 'cancellation_impact': {
-      const ci = liveInsights || buildLiveDashboardInsights({ filteredSurgeries, executiveOverviewMetrics: m, timeframe, includeAdvancedCosts });
+      const ci = liveInsights || buildLiveDashboardInsights({ filteredSurgeries, executiveOverviewMetrics: m, timeframe, periodLabel: activePeriod, includeAdvancedCosts });
       return {
         id: 'cancellation_impact',
-        category: `Executive Dashboard Card (${timeframe})`,
+        category: `Executive Dashboard Card (${activePeriod})`,
         title: 'Cancellation Impact & Root-Cause Breakdown',
         value: `${ci.cancelledCount} Cancelled`,
         subtitle: `Est. Lost Revenue Impact: ${formatCurrency(ci.totalCancelledRevenue)}`,
@@ -715,7 +721,7 @@ export function buildExecutiveSummaryMetricPayload({
         breakdownTitle: 'Root-Cause Breakdown (Live)',
         breakdownRows: ci.cancellationRows.map((r) => ({
           label: `${r.name} (${r.pct}%)`,
-          meta: `${r.count} cancelled case(s) in ${timeframe}`,
+          meta: `${r.count} cancelled case(s) in ${activePeriod}`,
           value: formatCurrency(r.revenue),
           tabTarget: 'cancellations'
         })),
@@ -730,10 +736,10 @@ export function buildExecutiveSummaryMetricPayload({
 
     case 'ai_recommendations':
     case 'executive_insights': {
-      const ci = liveInsights || buildLiveDashboardInsights({ filteredSurgeries, executiveOverviewMetrics: m, timeframe, includeAdvancedCosts });
+      const ci = liveInsights || buildLiveDashboardInsights({ filteredSurgeries, executiveOverviewMetrics: m, timeframe, periodLabel: activePeriod, includeAdvancedCosts });
       return {
         id: key,
-        category: `AI Executive Briefing (${timeframe})`,
+        category: `AI Executive Briefing (${activePeriod})`,
         title: 'Live AI Prescriptive Insights & Opportunity Sizing',
         value: `${formatCurrency(m.operatingMargin || 0)} Net Margin`,
         subtitle: `Synthesized across ${caseCount} cases & ${(m.specialtyDist || []).length} specialties`,
@@ -753,7 +759,7 @@ export function buildExecutiveSummaryMetricPayload({
           value: rec.estImpact,
           tabTarget: rec.actionTab
         })),
-        assumptions: [costScope, `Evaluated across live "${timeframe}" filtered dataset.`],
+        assumptions: [costScope, `Evaluated across live "${activePeriod}" filtered dataset.`],
         actionTab: 'ai_ops_analyst',
         actionLabel: 'Open Full AI Operations Analyst'
       };

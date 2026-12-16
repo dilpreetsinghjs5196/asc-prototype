@@ -1,0 +1,1255 @@
+{
+  "url": "http://localhost:5173/report-preview.html",
+  "headerSnippet": "➕ ASC Analyst SYNTHETIC PREVIEW 📊 REPORTING 📄 Report Center PREVIEW USER Fiona Finance (synthetic) · finance Carl CFO (synthetic) · cfo Ada Facility Admin (synthetic) · facility_admin Sam Scheduler ",
+  "totalTested": 124,
+  "renderedOk": 124,
+  "failures": [],
+  "permissionSimulation": {
+    "switched": true,
+    "deniedMsg": false
+  },
+  "consoleErrors": [],
+  "exceptions": [],
+  "results": [
+    {
+      "reportId": "PR-01",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Daily Administrator Brief",
+      "kpis": 9,
+      "tables": 2,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-02",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Monthly CFO Report",
+      "kpis": 16,
+      "tables": 3,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-03",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Detailed Monthly Surgical Case Log",
+      "kpis": 7,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-04",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Paid vs. Unpaid Cases",
+      "kpis": 7,
+      "tables": 2,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-05",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Expected vs. Actual Reimbursement",
+      "kpis": 7,
+      "tables": 2,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-06",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Outstanding Insurance Payments",
+      "kpis": 4,
+      "tables": 2,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-07",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Outstanding Patient Balances",
+      "kpis": 3,
+      "tables": 2,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-08",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Accounts Receivable Aging",
+      "kpis": 5,
+      "tables": 2,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-09",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Denied and Rejected Claims",
+      "kpis": 7,
+      "tables": 2,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-10",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Revenue Leakage",
+      "kpis": 2,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-11",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Insurance Underpayments",
+      "kpis": 4,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-12",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Surgeon Productivity",
+      "kpis": 3,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-13",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Surgeon Financial Scorecard",
+      "kpis": 3,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-14",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Payer Performance Scorecard",
+      "kpis": 5,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-15",
+      "found": true,
+      "previewBtn": true,
+      "h3": "CPT Economics and Profitability",
+      "kpis": 3,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-16",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Implant Cost and Profitability",
+      "kpis": 5,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-17",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Operating Room Utilization",
+      "kpis": 4,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-18",
+      "found": true,
+      "previewBtn": true,
+      "h3": "OR Block Utilization",
+      "kpis": 4,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-19",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Management P&L",
+      "kpis": 6,
+      "tables": 2,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-20",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Budget vs. Actual",
+      "kpis": 3,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-21",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Break-Even Analysis",
+      "kpis": 4,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-22",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Board of Directors Package",
+      "kpis": 6,
+      "tables": 2,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-23",
+      "found": true,
+      "previewBtn": true,
+      "h3": "13-Week Cash Flow Forecast",
+      "kpis": 3,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-24",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Five-Year Financial Pro Forma",
+      "kpis": 4,
+      "tables": 8,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-25",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Company Valuation Report",
+      "kpis": 7,
+      "tables": 5,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-26",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Appeals and Resubmission Tracking",
+      "kpis": 6,
+      "tables": 2,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-27",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Block Utilization by Specialty",
+      "kpis": 4,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-28",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Monthly Surgeon Production",
+      "kpis": 4,
+      "tables": 2,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-29",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Payer Payment Turnaround Time",
+      "kpis": 5,
+      "tables": 2,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-30",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Payer Profitability",
+      "kpis": 5,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-31",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Reimbursement Variance Analysis",
+      "kpis": 6,
+      "tables": 2,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-32",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Implant Cost per Case",
+      "kpis": 4,
+      "tables": 2,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-33",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Implant Profit Margin",
+      "kpis": 6,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-34",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Facility Financial Health Report",
+      "kpis": 6,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-35",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Financial Risk Report",
+      "kpis": 5,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-36",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Cash Runway Analysis",
+      "kpis": 5,
+      "tables": 2,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-37",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Daily Revenue Report",
+      "kpis": 5,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-38",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Monthly Revenue Report",
+      "kpis": 5,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-39",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Revenue by Surgeon",
+      "kpis": 4,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-40",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Revenue by Specialty",
+      "kpis": 4,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-41",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Revenue by Facility",
+      "kpis": 4,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-42",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Actual vs. Projected Revenue",
+      "kpis": 4,
+      "tables": 2,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-43",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Gross Charges vs. Net Collections",
+      "kpis": 5,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-44",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Expected Reimbursement Report",
+      "kpis": 4,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-45",
+      "found": true,
+      "previewBtn": true,
+      "h3": "EBITDA Report",
+      "kpis": 7,
+      "tables": 2,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-46",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Contribution Margin per Case",
+      "kpis": 5,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-47",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Cost per Surgical Case",
+      "kpis": 3,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-48",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Financial Variance Report",
+      "kpis": 3,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-49",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Revenue Forecasting",
+      "kpis": 1,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-50",
+      "found": true,
+      "previewBtn": true,
+      "h3": "EBITDA Forecasting",
+      "kpis": 1,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-51",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Rejected Claims",
+      "kpis": 3,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-52",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Denial Rate by Payer",
+      "kpis": 3,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-53",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Days in Accounts Receivable",
+      "kpis": 2,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-54",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Clean Claim Rate",
+      "kpis": 4,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-55",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Net Collection Rate",
+      "kpis": 4,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-56",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Insurance Payment Reconciliation",
+      "kpis": 4,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-57",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Expected vs. Actual Reimbursement by CPT",
+      "kpis": 5,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-58",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Aging Buckets (0–30 to 120+ Days)",
+      "kpis": 4,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-59",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Average Allowed Amount",
+      "kpis": 3,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-60",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Case Profitability",
+      "kpis": 5,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-61",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Cases Missing Procedure Codes",
+      "kpis": 3,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-62",
+      "found": true,
+      "previewBtn": true,
+      "h3": "First-Case On-Time Start Rate",
+      "kpis": 4,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-63",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Scheduled vs. Actual Case Duration",
+      "kpis": 5,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-64",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Unused Surgical Capacity",
+      "kpis": 5,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-65",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Surgeon Revenue",
+      "kpis": 4,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-66",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Surgeon Profitability",
+      "kpis": 3,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-67",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Average Reimbursement per Case",
+      "kpis": 3,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-68",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Implant Cost by Surgeon",
+      "kpis": 2,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-69",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Implant Cost by Procedure",
+      "kpis": 2,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-70",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Vendor Price Comparison",
+      "kpis": 3,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-71",
+      "found": true,
+      "previewBtn": true,
+      "h3": "CEO Executive Dashboard",
+      "kpis": 7,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-72",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Key Performance Indicator Scorecard",
+      "kpis": 7,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-73",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Timezone Consistency",
+      "kpis": 3,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-74",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Weekly Revenue Report",
+      "kpis": 5,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-75",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Quarterly Financial Report",
+      "kpis": 16,
+      "tables": 3,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-76",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Annual Financial Report",
+      "kpis": 16,
+      "tables": 3,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-77",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Year-to-Date Financial Report",
+      "kpis": 16,
+      "tables": 3,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-78",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Revenue by Insurance Payer",
+      "kpis": 4,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-79",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Overpayment Report",
+      "kpis": 3,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-80",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Days to Payment",
+      "kpis": 5,
+      "tables": 2,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-81",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Gross Collection Rate",
+      "kpis": 5,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-82",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Claim Submission Report",
+      "kpis": 3,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-83",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Claim Status Report",
+      "kpis": 3,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-84",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Unsubmitted Claims",
+      "kpis": 3,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-85",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Denial Rate by Surgeon",
+      "kpis": 3,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-86",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Medicare vs. Commercial Payer Comparison",
+      "kpis": 3,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-87",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Contractual Adjustment Analysis",
+      "kpis": 4,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-88",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Payer Denial Trends",
+      "kpis": 3,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-89",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Payer Contract Comparison",
+      "kpis": 3,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-90",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Completed Cases",
+      "kpis": 1,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-91",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Cancelled Cases",
+      "kpis": 2,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-92",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Case Cancellation Reasons",
+      "kpis": 2,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-93",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Cases by Specialty",
+      "kpis": 2,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-94",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Cases by CPT Code",
+      "kpis": 2,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-95",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Cases by Insurance Payer",
+      "kpis": 2,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-96",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Cases by Operating Room",
+      "kpis": 2,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-97",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Case Duration",
+      "kpis": 2,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-98",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Average Surgical Time",
+      "kpis": 2,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-99",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Cases Requiring Reconciliation",
+      "kpis": 3,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-100",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Unique Patient vs. Total Case Counts",
+      "kpis": 4,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-101",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Procedure Mix",
+      "kpis": 2,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-102",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Payer Mix",
+      "kpis": 2,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-103",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Cancellation Rate",
+      "kpis": 3,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-104",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Surgeon Growth Trends",
+      "kpis": 2,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-105",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Cases per Operating Day",
+      "kpis": 3,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-106",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Average Room Turnover Time",
+      "kpis": 2,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-107",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Operating Room Revenue per Hour",
+      "kpis": 4,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-108",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Profit per Operating Room Hour",
+      "kpis": 4,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-109",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Implant Utilization",
+      "kpis": 3,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-110",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Supply Cost per Case",
+      "kpis": 4,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-111",
+      "found": true,
+      "previewBtn": true,
+      "h3": "High-Cost Procedure Cases",
+      "kpis": 2,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-112",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Missing Implant Cost Data",
+      "kpis": 2,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-113",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Growth Trends Report",
+      "kpis": 2,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-114",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Clinical-Issue Cancellations",
+      "kpis": 3,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-115",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Clinical Documentation Completeness",
+      "kpis": 4,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-116",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Unmapped CPT Codes",
+      "kpis": 3,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-117",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Unmapped Insurance Payers",
+      "kpis": 3,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-118",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Unmapped Surgeons",
+      "kpis": 3,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-119",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Missing Procedure Information",
+      "kpis": 3,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-120",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Missing Reimbursement Information",
+      "kpis": 3,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-121",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Missing Payment Records",
+      "kpis": 3,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-122",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Missing Implant Data",
+      "kpis": 3,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-123",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Historical Import Coverage",
+      "kpis": 2,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    },
+    {
+      "reportId": "PR-124",
+      "found": true,
+      "previewBtn": true,
+      "h3": "Data Quality Score",
+      "kpis": 2,
+      "tables": 1,
+      "hasMethod": true,
+      "hasError": false
+    }
+  ]
+}

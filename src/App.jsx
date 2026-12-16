@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { legacyCaseRevenue, todayIso } from './utils/financialMetricEngine.js';
 import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
 import { db, DEFAULT_FACILITIES } from './lib/supabase';
@@ -134,6 +135,8 @@ import ReportingArchitectureView from './components/ReportingArchitectureView';
 import DailyAdminBriefView from './components/DailyAdminBriefView';
 import WeeklyRevenueLeakageReportView from './components/WeeklyRevenueLeakageReportView';
 import MonthlyCfoReportView from './components/MonthlyCfoReportView';
+import ReportCenterView from './components/ReportCenterView';
+import { ENV as REPORT_ENV } from './lib/env.js';
 import SurgeonScorecardReportView from './components/SurgeonScorecardReportView';
 import PayerScorecardReportView from './components/PayerScorecardReportView';
 import CptEconomicsReportView from './components/CptEconomicsReportView';
@@ -166,12 +169,14 @@ import ModuleOverviewAnalysisView from './components/ModuleOverviewAnalysisView'
 import TermTooltip from './components/TermTooltip';
 import MetricCalculationModal from './components/MetricCalculationModal';
 import GlobalGlossaryTooltipManager from './components/GlobalGlossaryTooltipManager';
+import ExportStatusToast from './components/ExportStatusToast';
 import SidebarMenuSearch from './components/SidebarMenuSearch';
 import NotificationCenter from './components/NotificationCenter';
 import {
   createRealtimeAgentController,
   runFacilityReadinessScan
 } from './services/realtimeAgentRunner';
+import { createSurgeonScheduleAgent } from './agents/surgeon/SurgeonScheduleAgent';
 import { isModuleAnalysisEligible } from './services/moduleAnalysis/index.js';
 import {
   buildLiveCaseLedgerAndMargins,
@@ -186,7 +191,42 @@ import {
   buildDynamicSupplySummary,
   formatCurrency
 } from './utils/executiveKpiBreakdowns';
+import {
+  parseLocalCalendarDate,
+  getWeekBucketsForMonth,
+  getWeekOfMonth,
+  getEffectiveWeekOfMonth,
+  getWeekOfMonthRange,
+  isDateInFilter,
+  formatTimeFilterPeriodLabel,
+  getTimeframeDateWindow,
+  formatLocalIsoDate
+} from './utils/timeframeFilter';
+import {
+  FONT_SCALE_MIN,
+  FONT_SCALE_MAX,
+  FONT_SCALE_STEP,
+  BRIGHTNESS_MIN,
+  BRIGHTNESS_MAX,
+  BRIGHTNESS_STEP,
+  DEFAULT_DISPLAY_PREFS,
+  DISPLAY_PREFS_EVENT,
+  loadDisplayPreferences,
+  saveDisplayPreferences,
+  applyDisplayPreferencesToDocument
+} from './utils/displayPreferences';
 import { rbacService, CANONICAL_ROLES } from './lib/rbacService';
+import {
+  NAVIGATION_GROUPS,
+  CLEAN_MODE_NAV,
+  CLEAN_MODE_QUICK_TOOLS,
+  resolveTabId,
+  getBreadcrumbForTab,
+  canRoleSeeNavItem,
+  getWorkspaceForTab
+} from './data/navigationConfig';
+import { WorkspaceFilterProvider, useWorkspaceFilters } from './context/WorkspaceFilterContext';
+import WorkspaceTabBar from './components/WorkspaceTabBar';
 import Swal from 'sweetalert2';
 import { useInactivityTimeout } from './hooks/useInactivityTimeout';
 import {
@@ -204,9 +244,7 @@ import {
   Cell
 } from 'recharts';
 import {
-  Mic,
   LayoutDashboard,
-  Clock,
   Stethoscope,
   TrendingUp,
   Package,
@@ -215,53 +253,53 @@ import {
   DollarSign,
   Receipt,
   Settings,
-  Sliders,
   CheckCircle,
   Search,
-  XCircle,
-  UserCheck,
   Users,
   Shield,
-  ShieldCheck,
-  ClipboardCheck,
-  Lock,
   ShieldAlert,
   CalendarDays,
-  Bot,
   Activity,
   Sun,
   Moon,
-  Brain,
-  Upload,
   LogOut,
   User,
   Building2,
   ChevronDown,
   CheckCircle2,
-  Layers,
-  FileText,
-  GitFork,
-  ClipboardList,
-  Cpu,
-  Scale,
-  CreditCard,
-  BookOpen,
-  FileCheck,
-  FileCheck2,
   FileSpreadsheet,
-  History,
-  ArrowRightLeft,
-  Award,
-  Zap,
-  Target,
-  Server,
-  Workflow,
-  Code2,
-  Send,
-  Landmark,
   Database,
-  Calculator
+  Calculator,
+  FileBarChart,
+  ChevronRight
 } from 'lucide-react';
+
+const NAV_GROUP_ICONS = {
+  LayoutDashboard,
+  CalendarDays,
+  Users,
+  Activity,
+  DollarSign,
+  Receipt,
+  FileSpreadsheet,
+  Sparkles,
+  FileBarChart,
+  Database,
+  Settings
+};
+
+const CLEAN_MODE_ICONS = {
+  layout: LayoutDashboard,
+  calendar: CalendarDays,
+  users: Users,
+  sliders: FileSpreadsheet,
+  dollar: DollarSign,
+  bot: Settings,
+  file: FileSpreadsheet,
+  clock: Activity,
+  shield: Receipt,
+  bar: FileBarChart
+};
 
 // ==========================================
 // MTD COMMAND CENTER MOCK DATA
@@ -279,7 +317,7 @@ const MOCK_SUPPLY_BREAKDOWN = [
   { name: 'Implants', value: 129185, percentage: 39, color: 'var(--color-blue)' },
   { name: 'Medical Supplies', value: 92145, percentage: 28, color: 'var(--color-green)' },
   { name: 'Pharmaceuticals', value: 49420, percentage: 15, color: '#0284c7' },
-  { name: 'Sutures & Disposables', value: 32970, percentage: 10, color: 'var(--color-pink)' },
+  { name: 'Sutures & Disposables', value: 32970, percentage: 10, color: 'var(--color-teal, #0d9488)' },
   { name: 'Other', value: 26985, percentage: 8, color: 'var(--color-red)' }
 ];
 
@@ -447,8 +485,8 @@ function SurgeonProfilePage({ surgeonName, onBack, activeProfileTab, setActivePr
       </div>
 
       {/* Header Info Card */}
-      <div className="surgeon-profile-header-card" style={{ display: 'grid', gridTemplateColumns: '320px 1fr', gap: '24px', backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '12px', padding: '24px' }}>
-        <div style={{ display: 'flex', gap: '16px', borderRight: '1px solid var(--border-light)', paddingRight: '24px' }}>
+      <div className="surgeon-profile-header-card">
+        <div className="surgeon-profile-identity">
           <div style={{
             width: '80px',
             height: '80px',
@@ -470,7 +508,7 @@ function SurgeonProfilePage({ surgeonName, onBack, activeProfileTab, setActivePr
         </div>
 
         {/* Small KPIs right side */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '16px', alignItems: 'center' }}>
+        <div className="surgeon-profile-kpi-row">
           <div className="profile-mini-kpi" style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
             <span style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.5px', fontWeight: '600' }}>Cases Done</span>
             <span style={{ fontSize: '1.4rem', fontWeight: '700', color: 'var(--text-primary)' }}>{surg.metrics.cases}</span>
@@ -507,20 +545,20 @@ function SurgeonProfilePage({ surgeonName, onBack, activeProfileTab, setActivePr
             SUB-TAB: OVERVIEW
             ========================================== */}
         {activeProfileTab === 'overview' && (
-          <div className="dashboard-grid" style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr', gap: '20px' }}>
+          <div className="dashboard-grid split-grid-12-08">
 
             {/* Historical trend chart */}
             <div className="dashboard-card" style={{ display: 'flex', flexDirection: 'column' }}>
               <div className="card-header">
                 <h3 className="card-title">Cases &amp; Margin Trend (Jan - Dec)</h3>
               </div>
-              <div style={{ width: '100%', height: '260px', marginTop: '10px' }}>
-                <ResponsiveContainer width="100%" height="100%">
+              <div style={{ width: '100%', height: '260px', minHeight: '260px', minWidth: 0, marginTop: '10px' }}>
+                <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={240}>
                   <LineChart data={surg.caseHistory} margin={{ top: 10, right: 10, left: -20, bottom: 5 }}>
                     <XAxis dataKey="name" stroke="#5e6c84" fontSize={10} tickLine={false} />
                     <YAxis yAxisId="left" stroke="var(--color-blue)" fontSize={10} tickLine={false} />
                     <YAxis yAxisId="right" orientation="right" stroke="var(--color-green)" fontSize={10} tickLine={false} />
-                    <Tooltip contentStyle={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)', boxShadow: '0 2px 8px rgba(0,0,0,0.08)', fontSize: '11px', color: 'var(--text-primary)' }} />
+                    <Tooltip contentStyle={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)', boxShadow: '0 2px 8px rgba(0,0,0,0.08)', fontSize: '0.6875rem', color: 'var(--text-primary)' }} />
                     <Legend />
                     <Line yAxisId="left" type="monotone" dataKey="cases" stroke="var(--color-blue)" strokeWidth={2.5} name="Cases Done" dot={{ r: 4 }} />
                     <Line yAxisId="right" type="monotone" dataKey="margin" stroke="var(--color-green)" strokeWidth={2.5} name="Net Margin ($)" dot={{ r: 4 }} />
@@ -595,7 +633,7 @@ function SurgeonProfilePage({ surgeonName, onBack, activeProfileTab, setActivePr
             SUB-TAB: FINANCIALS & CPTS
             ========================================== */}
         {activeProfileTab === 'financials' && (
-          <div className="dashboard-grid" style={{ display: 'grid', gridTemplateColumns: '0.8fr 1.2fr', gap: '20px' }}>
+          <div className="dashboard-grid split-grid-08-12">
 
             {/* Financial Ledger card */}
             <div className="dashboard-card" style={{ display: 'flex', flexDirection: 'column' }}>
@@ -674,15 +712,15 @@ function SurgeonProfilePage({ surgeonName, onBack, activeProfileTab, setActivePr
             SUB-TAB: PAYER MIX
             ========================================== */}
         {activeProfileTab === 'payer' && (
-          <div className="dashboard-grid" style={{ display: 'grid', gridTemplateColumns: '0.9fr 1.1fr', gap: '20px' }}>
+          <div className="dashboard-grid split-grid-09-11">
 
             {/* Payer Pie Chart */}
             <div className="dashboard-card" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
               <div className="card-header" style={{ width: '100%' }}>
                 <h3 className="card-title">Payer Mix Case Share</h3>
               </div>
-              <div style={{ position: 'relative', width: '100%', height: '160px', marginTop: '10px' }}>
-                <ResponsiveContainer width="100%" height="100%">
+              <div style={{ position: 'relative', width: '100%', height: '160px', minHeight: '160px', minWidth: 0, marginTop: '10px' }}>
+                <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={150}>
                   <PieChart>
                     <Pie
                       data={surg.payerMix}
@@ -753,7 +791,7 @@ function SurgeonProfilePage({ surgeonName, onBack, activeProfileTab, setActivePr
             SUB-TAB: OR BLOCKS & CANCELLATIONS
             ========================================== */}
         {activeProfileTab === 'schedule' && (
-          <div className="dashboard-grid" style={{ display: 'grid', gridTemplateColumns: '0.85fr 1.15fr', gap: '20px' }}>
+          <div className="dashboard-grid split-grid-09-11">
 
             {/* Block utilization */}
             <div className="dashboard-card" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
@@ -864,7 +902,7 @@ function SurgeonProfilePage({ surgeonName, onBack, activeProfileTab, setActivePr
                 <button
                   className="btn-header btn-primary"
                   style={{ alignSelf: 'center', padding: '4px 12px', fontSize: '0.75rem' }}
-                  onClick={() => alert(`Recommendation applied: ${insight.title}`)}
+                  onClick={() => Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: `Recommendation applied: ${insight.title}`, showConfirmButton: false, timer: 2500 })}
                 >
                   Apply Recommendation
                 </button>
@@ -883,7 +921,7 @@ const _MOCK_SPECIALTY_DIST = [
   { name: 'Ophthalmology', value: 450, percentage: 29, revenue: 327780, margin: 215630, color: 'var(--color-green)' },
   { name: 'Spine Surgery', value: 180, percentage: 12, revenue: 531200, margin: 157850, color: '#0d9488' },
   { name: 'General Surgery', value: 240, percentage: 16, revenue: 418300, margin: 142910, color: 'var(--color-orange)' },
-  { name: 'Gynecology', value: 84, percentage: 5, revenue: 141020, margin: 85230, color: 'var(--color-pink)' }
+  { name: 'Gynecology', value: 84, percentage: 5, revenue: 141020, margin: 85230, color: 'var(--color-sky, #0284c7)' }
 ];
 
 
@@ -911,15 +949,33 @@ const MOCK_OR_TURNOVER_EFF_PIE = [
   { name: 'Standard (20-30m)', value: 30, percentage: 30, color: 'var(--color-blue)' },
   { name: 'Excessive (>30m)', value: 15, percentage: 15, color: 'var(--color-red)' }
 ];
-const CustomDateInput = React.forwardRef(({ value, onClick }, ref) => (
-  <div onClick={onClick} ref={ref} style={{ display: 'flex', alignItems: 'center', background: 'none', border: 'none', outline: 'none', color: 'var(--text-primary)', cursor: 'pointer' }}>
-    <span style={{ marginRight: '10px' }}>{value}</span>
+const CustomDateInput = React.forwardRef(({ value, onClick, weekBadge }, ref) => (
+  <button
+    type="button"
+    onClick={onClick}
+    ref={ref}
+    aria-label={weekBadge ? `Selected date ${value}, ${weekBadge}` : `Selected date ${value}`}
+    style={{
+      display: 'flex',
+      alignItems: 'center',
+      background: 'none',
+      border: 'none',
+      outline: 'none',
+      color: 'var(--text-primary)',
+      cursor: 'pointer',
+      fontSize: 'inherit',
+      fontWeight: 'inherit',
+      padding: 0
+    }}
+  >
+    <span style={{ marginRight: '10px' }}>{weekBadge ? `${value} · ${weekBadge}` : value}</span>
     <CalendarDays size={16} />
-  </div>
+  </button>
 ));
 CustomDateInput.displayName = 'CustomDateInput';
 
-export default function App() {
+function AppShell() {
+  const { updateFilters: updateWorkspaceFilters } = useWorkspaceFilters();
   const [authUser, setAuthUser] = useState(() => db.getSession());
   const userRole = rbacService.normalizeRole(authUser?.role);
   const isSuperAdmin = userRole === 'super_admin';
@@ -979,8 +1035,29 @@ export default function App() {
   const [facilities, setFacilities] = useState(DEFAULT_FACILITIES);
   const [activeFacility, setActiveFacility] = useState(() => db.getActiveFacility());
   const [facilityDropdownOpen, setFacilityDropdownOpen] = useState(false);
+  const [sidebarFacilityOpen, setSidebarFacilityOpen] = useState(false);
+  const [cleanMode, setCleanMode] = useState(() => {
+    try {
+      return localStorage.getItem('asc_admin_clean_mode') !== 'false';
+    } catch {
+      return true;
+    }
+  });
   const facilityMenuRef = React.useRef(null);
+  const sidebarFacilityRef = React.useRef(null);
   const sidebarNavRef = React.useRef(null);
+
+  const toggleCleanMode = () => {
+    setCleanMode((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('asc_admin_clean_mode', String(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
   const [lastSisSyncReceipt, setLastSisSyncReceipt] = useState(null);
 
   useEffect(() => {
@@ -1002,6 +1079,32 @@ export default function App() {
     loadFacilities();
   }, [authUser]);
 
+  const [displayPrefs, setDisplayPrefs] = useState(() => loadDisplayPreferences());
+  const [displayMenuOpen, setDisplayMenuOpen] = useState(false);
+  const displayMenuRef = React.useRef(null);
+
+  useEffect(() => {
+    applyDisplayPreferencesToDocument(displayPrefs);
+  }, [displayPrefs]);
+
+  useEffect(() => {
+    const handleDisplayPrefsUpdated = (event) => {
+      const next = event?.detail || loadDisplayPreferences();
+      setDisplayPrefs((prev) => (
+        prev.fontScale === next.fontScale && prev.brightness === next.brightness
+          ? prev
+          : { fontScale: next.fontScale, brightness: next.brightness }
+      ));
+    };
+    window.addEventListener(DISPLAY_PREFS_EVENT, handleDisplayPrefsUpdated);
+    return () => window.removeEventListener(DISPLAY_PREFS_EVENT, handleDisplayPrefsUpdated);
+  }, []);
+
+  const updateDisplayPrefs = (patch) => {
+    const saved = saveDisplayPreferences({ ...displayPrefs, ...patch });
+    setDisplayPrefs(saved);
+  };
+
   useEffect(() => {
     const handleClickOutside = (e) => {
       if (accountMenuRef.current && !accountMenuRef.current.contains(e.target)) {
@@ -1010,20 +1113,66 @@ export default function App() {
       if (facilityMenuRef.current && !facilityMenuRef.current.contains(e.target)) {
         setFacilityDropdownOpen(false);
       }
+      if (displayMenuRef.current && !displayMenuRef.current.contains(e.target)) {
+        setDisplayMenuOpen(false);
+      }
     };
-    if (accountMenuOpen || facilityDropdownOpen) {
+    if (accountMenuOpen || facilityDropdownOpen || displayMenuOpen) {
       document.addEventListener('mousedown', handleClickOutside);
     }
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
     };
-  }, [accountMenuOpen, facilityDropdownOpen]);
+  }, [accountMenuOpen, facilityDropdownOpen, displayMenuOpen]);
 
   const [activeTab, setActiveTab] = useState('dashboard');
+  const [expandedNavGroups, setExpandedNavGroups] = useState(() => ({
+    executive_command_center: true
+  }));
+
+  const resolvedActiveTab = resolveTabId(activeTab);
+  const activeBreadcrumb = React.useMemo(
+    () => getBreadcrumbForTab(resolvedActiveTab),
+    [resolvedActiveTab]
+  );
+
+  useEffect(() => {
+    const resolved = resolveTabId(activeTab);
+    if (resolved !== activeTab) {
+      setActiveTab(resolved);
+      return;
+    }
+    const crumb = getBreadcrumbForTab(resolved);
+    if (crumb?.groupId) {
+      setExpandedNavGroups((prev) =>
+        prev[crumb.groupId] ? prev : { ...prev, [crumb.groupId]: true }
+      );
+    }
+  }, [activeTab]);
+
+  const handleNavSelect = (tabId) => {
+    const resolved = resolveTabId(tabId);
+    if (resolved === 'report_center') {
+      setActiveTab('report_center');
+    } else {
+      setActiveTab(resolved);
+    }
+    setSelectedSurgeon(null);
+    const crumb = getBreadcrumbForTab(resolved);
+    if (crumb?.groupId) {
+      setExpandedNavGroups((prev) => ({ ...prev, [crumb.groupId]: true }));
+    }
+  };
+
+  const toggleNavGroup = (groupId) => {
+    setExpandedNavGroups((prev) => ({ ...prev, [groupId]: !prev[groupId] }));
+  };
   const [dashboardSubTab, setDashboardSubTab] = useState('overview');
-  const [timeFilter, setTimeFilter] = useState('All');
+  const [timeFilter, setTimeFilter] = useState('Month');
   const [filterDate, setFilterDate] = useState(() => new Date());
+  const [selectedWeek, setSelectedWeek] = useState(() => getWeekOfMonth(new Date()) || 1);
   const [surgeries, setSurgeries] = useState(INITIAL_SURGERIES);
+  const [dbFallbackNotice, setDbFallbackNotice] = useState(null);
   const [cptCodesList, setCptCodesList] = useState([]);
   const [surgeonsList, setSurgeonsList] = useState([]);
   const [operatingRoomsList, setOperatingRoomsList] = useState([]);
@@ -1086,48 +1235,58 @@ export default function App() {
     return () => window.removeEventListener('theme-updated', handleThemeUpdated);
   }, [theme]);
 
-  const isDateInFilter = React.useCallback((surgDateStr, fDate, tFilter) => {
-    if (tFilter === 'All') return true;
-    if (!fDate) return true;
-    if (!surgDateStr) return false;
-    const datePart = String(surgDateStr).trim().slice(0, 10);
-    const isoMatch = datePart.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
-    let surgDate;
-    if (isoMatch) {
-      surgDate = new Date(Number(isoMatch[1]), Number(isoMatch[2]) - 1, Number(isoMatch[3]));
-    } else {
-      surgDate = new Date(`${datePart}T12:00:00`);
+  const activeWeek = React.useMemo(
+    () => getEffectiveWeekOfMonth(filterDate, selectedWeek),
+    [filterDate, selectedWeek]
+  );
+
+  const monthWeekBuckets = React.useMemo(
+    () => getWeekBucketsForMonth(filterDate),
+    [filterDate]
+  );
+
+  const activeWeekRange = React.useMemo(
+    () => getWeekOfMonthRange(filterDate, activeWeek),
+    [filterDate, activeWeek]
+  );
+
+  const periodLabel = React.useMemo(
+    () => formatTimeFilterPeriodLabel(timeFilter, filterDate, activeWeek),
+    [timeFilter, filterDate, activeWeek]
+  );
+
+  const timeframeDateWindow = React.useMemo(
+    () => getTimeframeDateWindow(timeFilter, filterDate, activeWeek),
+    [timeFilter, filterDate, activeWeek]
+  );
+
+  const handleTimeFilterChange = React.useCallback((nextFilter) => {
+    setTimeFilter(nextFilter);
+    if (nextFilter === 'Week') {
+      const nextWeek = getEffectiveWeekOfMonth(filterDate, selectedWeek || getWeekOfMonth(filterDate) || 1);
+      setSelectedWeek(nextWeek);
     }
+  }, [filterDate, selectedWeek]);
 
-    if (isNaN(surgDate)) return false;
-
-    if (tFilter === 'Day') {
-      return surgDate.getFullYear() === fDate.getFullYear() &&
-        surgDate.getMonth() === fDate.getMonth() &&
-        surgDate.getDate() === fDate.getDate();
-    } else if (tFilter === 'Month') {
-      return surgDate.getFullYear() === fDate.getFullYear() &&
-        surgDate.getMonth() === fDate.getMonth();
-    } else if (tFilter === 'Year') {
-      return surgDate.getFullYear() === fDate.getFullYear();
-    } else if (tFilter === 'Week') {
-      const startOfWeek = new Date(fDate);
-      startOfWeek.setHours(0, 0, 0, 0);
-      // Ensure startOfWeek is Monday
-      const day = startOfWeek.getDay();
-      const diff = startOfWeek.getDate() - day + (day === 0 ? -6 : 1);
-      startOfWeek.setDate(diff);
-
-      const endOfWeek = new Date(startOfWeek);
-      endOfWeek.setDate(startOfWeek.getDate() + 6);
-      endOfWeek.setHours(23, 59, 59, 999);
-
-      return surgDate >= startOfWeek && surgDate <= endOfWeek;
+  const handleDatePickerMonthChange = React.useCallback((newMonthDate) => {
+    if (!newMonthDate || Number.isNaN(newMonthDate.getTime())) return;
+    if (timeFilter === 'Week') {
+      const nextWeek = getEffectiveWeekOfMonth(newMonthDate, selectedWeek);
+      const nextRange = getWeekOfMonthRange(newMonthDate, nextWeek);
+      setSelectedWeek(nextWeek);
+      setFilterDate(nextRange.startDate);
+    } else if (timeFilter === 'Month') {
+      setFilterDate(new Date(newMonthDate.getFullYear(), newMonthDate.getMonth(), 1));
+    } else if (timeFilter === 'Day') {
+      const daysInTargetMonth = new Date(newMonthDate.getFullYear(), newMonthDate.getMonth() + 1, 0).getDate();
+      setFilterDate(new Date(newMonthDate.getFullYear(), newMonthDate.getMonth(), Math.min(filterDate.getDate(), daysInTargetMonth)));
     }
-    return true;
-  }, []);
+  }, [timeFilter, selectedWeek, filterDate]);
 
-  const filteredSurgeries = React.useMemo(() => surgeries.filter(s => isDateInFilter(s.date, filterDate, timeFilter)), [surgeries, filterDate, timeFilter, isDateInFilter]);
+  const filteredSurgeries = React.useMemo(
+    () => surgeries.filter((s) => isDateInFilter(s.date, filterDate, timeFilter, activeWeek)),
+    [surgeries, filterDate, timeFilter, activeWeek]
+  );
 
   const orPerformanceMetrics = React.useMemo(() => {
     let totalTurnover = 0;
@@ -1243,7 +1402,9 @@ export default function App() {
       orBlockSchedule: orBlockScheduleList,
       blockDefinitions: orBlockDefinitionsList,
       roomStaffingWindows: roomStaffingWindowsList,
-      surgeonsList
+      surgeonsList,
+      windowStartDate: timeframeDateWindow.windowStartDate,
+      windowEndDate: timeframeDateWindow.windowEndDate
     });
 
     const activeRoomSnapMap = new Map(
@@ -1269,7 +1430,7 @@ export default function App() {
           const data = roomUtilization[or];
           const snap = activeRoomSnapMap.get(or.toLowerCase());
           const distinctDays = Math.max(1, data.days.size);
-          const totalAvail = snap?.staffed_minutes > 0 ? snap.staffed_minutes : (distinctDays * 480);
+          const totalAvail = snap?.staffed_minutes > 0 ? snap.staffed_minutes : (distinctDays * 540);
           let pct = Math.min(100, Math.round((data.used / totalAvail) * 100));
           return {
             room: or,
@@ -1301,7 +1462,7 @@ export default function App() {
     Object.values(roomUtilization).forEach(r => totalUsedAll += r.used);
     const totalAvailAll = Math.max(
       1,
-      utilBundle.facilityCapacitySummary.totalStaffedMinutes || (Math.max(datesSet.size, 1) * 480 * Math.max(Object.keys(roomUtilization).length, 1))
+      utilBundle.facilityCapacitySummary.totalStaffedMinutes || (Math.max(datesSet.size, 1) * 540 * Math.max(Object.keys(roomUtilization).length, 1))
     );
     const utilizedPct = Math.min(85, Math.round((totalUsedAll / totalAvailAll) * 100)) || 65;
     const releasedPct = Math.min(25, Math.round((cancelledMinutes / totalAvailAll) * 100)) || 18;
@@ -1346,12 +1507,44 @@ export default function App() {
 
     const specialtyAgg = {};
     const facilityAgg = {};
-    const weeksAgg = [
-      { name: 'Week 1', revenue: 0, cost: 0, margin: 0 },
-      { name: 'Week 2', revenue: 0, cost: 0, margin: 0 },
-      { name: 'Week 3', revenue: 0, cost: 0, margin: 0 },
-      { name: 'Week 4', revenue: 0, cost: 0, margin: 0 }
-    ];
+    const DAY_SHORT_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const useDailyWeekBuckets = timeFilter === 'Week' && activeWeekRange;
+    const useCalendarWeekBuckets = timeFilter === 'Month';
+    const useDayRoomBuckets = timeFilter === 'Day';
+    const dayRoomAggMap = new Map();
+    const dailyWeekBuckets = [];
+    if (useDailyWeekBuckets) {
+      const y = filterDate.getFullYear();
+      const m = filterDate.getMonth();
+      for (let day = activeWeekRange.startDay; day <= activeWeekRange.endDay; day += 1) {
+        const dow = new Date(y, m, day).getDay();
+        dailyWeekBuckets.push({
+          day,
+          name: `${DAY_SHORT_NAMES[dow]} ${day}`,
+          revenue: 0,
+          cost: 0,
+          margin: 0
+        });
+      }
+    }
+    const calendarWeekBuckets = useCalendarWeekBuckets ? getWeekBucketsForMonth(filterDate) : [];
+    const weeksAgg = useDailyWeekBuckets
+      ? dailyWeekBuckets
+      : useCalendarWeekBuckets
+        ? calendarWeekBuckets.map((b) => ({
+            name: `${b.label} (${b.shortRange})`,
+            revenue: 0,
+            cost: 0,
+            margin: 0
+          }))
+        : useDayRoomBuckets
+          ? []
+          : [
+              { name: 'Week 1', revenue: 0, cost: 0, margin: 0 },
+              { name: 'Week 2', revenue: 0, cost: 0, margin: 0 },
+              { name: 'Week 3', revenue: 0, cost: 0, margin: 0 },
+              { name: 'Week 4', revenue: 0, cost: 0, margin: 0 }
+            ];
 
     if (!filteredSurgeries || filteredSurgeries.length === 0) {
       return {
@@ -1365,14 +1558,21 @@ export default function App() {
       };
     }
 
-    filteredSurgeries.forEach((surg, idx) => {
-      // Basic aggregations
-      const rawRev = Number(surg.revenue !== undefined ? surg.revenue : (surg.expected_reimbursement || 0));
-      const writeOff = Number(surg.write_off || 0);
-      const rev = surg.revenue !== undefined ? surg.revenue : (surg.is_probono ? 0 : Math.max(0, rawRev - writeOff));
+    const orderedSurgeries = (useDailyWeekBuckets || useCalendarWeekBuckets)
+      ? filteredSurgeries
+      : [...filteredSurgeries].sort((a, b) => {
+          const ta = parseLocalCalendarDate(a.date)?.getTime() || 0;
+          const tb = parseLocalCalendarDate(b.date)?.getTime() || 0;
+          return ta - tb;
+        });
+
+    orderedSurgeries.forEach((surg, idx) => {
+      // Basic aggregations. Cancelled cases contribute no revenue/cost to financial KPIs.
+      const isCancelledCase = String(surg.status || '').toLowerCase() === 'cancelled';
+      const rev = isCancelledCase ? 0 : (surg.revenue !== undefined ? Number(surg.revenue) || 0 : legacyCaseRevenue(surg));
       const directCost = Number(surg.supplies || surg.supplies_cost || 0) + Number(surg.implants || surg.implants_cost || 0) + Number(surg.medications_cost || 0) + Number(surg.tray_cost || 0);
       const overheadCost = Number(surg.labor || surg.actual_labor_cost || 0) + Number(surg.roomCost || surg.actual_room_cost || 0);
-      const cost = directCost + (includeAdvancedCosts ? overheadCost : 0);
+      const cost = isCancelledCase ? 0 : directCost + (includeAdvancedCosts ? overheadCost : 0);
       const marg = rev - cost;
       const isCancelled = surg.status?.toLowerCase() === 'cancelled';
 
@@ -1380,13 +1580,45 @@ export default function App() {
       operatingMargin += marg;
       totalDirectCost += cost;
 
-      // Weekly Financials Trend (Arbitrary grouping if time span varies, or sorting chronologically)
-      // We will assign cases dynamically to 4 sequential time buckets to maintain the chart shape
-      const bucketIdx = Math.floor((idx / filteredSurgeries.length) * 4);
-      const weekBucket = Math.min(3, bucketIdx);
-      weeksAgg[weekBucket].revenue += rev;
-      weeksAgg[weekBucket].cost += cost;
-      weeksAgg[weekBucket].margin += marg;
+      if (useDailyWeekBuckets) {
+        const sDate = parseLocalCalendarDate(surg.date);
+        const day = sDate ? sDate.getDate() : null;
+        const bucketIdx = day !== null
+          ? weeksAgg.findIndex((d) => d.day === day)
+          : -1;
+        if (bucketIdx >= 0) {
+          weeksAgg[bucketIdx].revenue += rev;
+          weeksAgg[bucketIdx].cost += cost;
+          weeksAgg[bucketIdx].margin += marg;
+        }
+      } else if (useCalendarWeekBuckets) {
+        const sDate = parseLocalCalendarDate(surg.date);
+        const day = sDate ? sDate.getDate() : null;
+        const bucketIdx = day !== null
+          ? calendarWeekBuckets.findIndex((b) => day >= b.startDay && day <= b.endDay)
+          : -1;
+        if (bucketIdx >= 0) {
+          weeksAgg[bucketIdx].revenue += rev;
+          weeksAgg[bucketIdx].cost += cost;
+          weeksAgg[bucketIdx].margin += marg;
+        }
+      } else if (useDayRoomBuckets) {
+        const roomLabel = String(surg.or || surg.or_room || 'OR 1').trim();
+        if (!dayRoomAggMap.has(roomLabel)) {
+          dayRoomAggMap.set(roomLabel, { name: roomLabel, revenue: 0, cost: 0, margin: 0 });
+        }
+        const entry = dayRoomAggMap.get(roomLabel);
+        entry.revenue += rev;
+        entry.cost += cost;
+        entry.margin += marg;
+      } else {
+        // Chronological 4-bucket aggregation for Year/All spans
+        const bucketIdx = Math.floor((idx / orderedSurgeries.length) * 4);
+        const weekBucket = Math.min(3, bucketIdx);
+        weeksAgg[weekBucket].revenue += rev;
+        weeksAgg[weekBucket].cost += cost;
+        weeksAgg[weekBucket].margin += marg;
+      }
 
       // Specialty Case Distribution
       const spec = surg.specialty || 'General Surgery';
@@ -1486,12 +1718,14 @@ export default function App() {
       totalCases: filteredSurgeries.length,
       topSpecialty,
       topFacility,
-      dynamicSupplyBreakdown: dynamicSupplyBreakdown.length > 0 ? dynamicSupplyBreakdown : MOCK_SUPPLY_BREAKDOWN,
-      financialsTrend: weeksAgg,
+      dynamicSupplyBreakdown: dynamicSupplyBreakdown.length > 0 ? dynamicSupplyBreakdown : [],
+      financialsTrend: useDayRoomBuckets
+        ? Array.from(dayRoomAggMap.values()).sort((a, b) => a.name.localeCompare(b.name))
+        : weeksAgg,
       specialtyDist: specialtyDistArray,
       facilityComparative: facilityCompArray
     };
-  }, [filteredSurgeries, includeAdvancedCosts]);
+  }, [filteredSurgeries, includeAdvancedCosts, timeFilter, filterDate, activeWeekRange]);
 
   const [selectedCase, setSelectedCase] = useState(null);
   const [selectedSurgeon, setSelectedSurgeon] = useState(null);
@@ -1509,9 +1743,10 @@ export default function App() {
       filteredSurgeries,
       executiveOverviewMetrics,
       timeframe: timeFilter,
+      periodLabel,
       includeAdvancedCosts
     }),
-    [filteredSurgeries, executiveOverviewMetrics, timeFilter, includeAdvancedCosts]
+    [filteredSurgeries, executiveOverviewMetrics, timeFilter, periodLabel, includeAdvancedCosts]
   );
 
   const selectedExecMetricPayload = React.useMemo(() => {
@@ -1522,6 +1757,7 @@ export default function App() {
       executiveOverviewMetrics,
       filteredSurgeries,
       timeframe: timeFilter,
+      periodLabel,
       includeAdvancedCosts,
       liveInsights: liveDashboardInsights
     });
@@ -1530,6 +1766,7 @@ export default function App() {
     executiveOverviewMetrics,
     filteredSurgeries,
     timeFilter,
+    periodLabel,
     includeAdvancedCosts,
     liveDashboardInsights
   ]);
@@ -1573,7 +1810,7 @@ export default function App() {
   // Loading and Database States
   const [loading, setLoading] = useState(true);
   const [surgeonsDetails, setSurgeonsDetails] = useState({});
-  const [patients, setPatients] = useState(MOCK_PATIENTS);
+  const [patients, setPatients] = useState([]);
   const [cptSearchQuery, setCptSearchQuery] = useState('');
 
   // Master Data List States (live Supabase tables)
@@ -1582,6 +1819,12 @@ export default function App() {
   const [staffList, setStaffList] = useState([]);
   const [auditLogsList, setAuditLogsList] = useState([]);
   const [realtimeAgentAlerts, setRealtimeAgentAlerts] = useState([]);
+  const [surgeonScheduleAlerts, setSurgeonScheduleAlerts] = useState([]);
+  const surgeonScheduleAgentRef = React.useRef(null);
+  const notificationAlerts = React.useMemo(
+    () => [...surgeonScheduleAlerts, ...realtimeAgentAlerts],
+    [surgeonScheduleAlerts, realtimeAgentAlerts]
+  );
   const [realtimeStatus, setRealtimeStatus] = useState(null);
 
   const liveSystemContext = React.useMemo(() => ({
@@ -1617,6 +1860,28 @@ export default function App() {
     auditLogsList
   ]);
 
+  // Surgeon schedule agent: watches upcoming cases for anything outside a surgeon's usual pattern
+  useEffect(() => {
+    setSurgeonScheduleAlerts([]);
+    if (!authUser || !activeFacility?.id) return undefined;
+    const facilityId = activeFacility.id;
+    const agent = createSurgeonScheduleAgent({
+      onAlerts: setSurgeonScheduleAlerts,
+      fetchUpcoming: (startDate, endDate) => db.getSurgeries(facilityId, { startDate, endDate }),
+      fetchPrivileges: () => db.getFacilitySurgeonPrivileges(facilityId)
+    });
+    surgeonScheduleAgentRef.current = agent;
+    return () => {
+      agent.dispose();
+      surgeonScheduleAgentRef.current = null;
+    };
+  }, [authUser, activeFacility?.id]);
+
+  useEffect(() => {
+    if (loading) return;
+    surgeonScheduleAgentRef.current?.setData({ surgeries, surgeons: surgeonsList });
+  }, [authUser, activeFacility?.id, loading, surgeries, surgeonsList]);
+
   const liveSystemContextRef = React.useRef(liveSystemContext);
   useEffect(() => {
     liveSystemContextRef.current = liveSystemContext;
@@ -1644,7 +1909,9 @@ export default function App() {
       : null;
 
     const dispatchRealtimeEvent = (evt) => {
-      if (cancelled || !controller) return;
+      if (cancelled) return;
+      surgeonScheduleAgentRef.current?.handleEvent(evt);
+      if (!controller) return;
       if (typeof controller.enqueueEvent === 'function') controller.enqueueEvent(evt);
       else if (typeof controller.handleEvent === 'function') controller.handleEvent(evt);
     };
@@ -1704,7 +1971,7 @@ export default function App() {
   const [cptTableData, setCptTableData] = useState([]);
 
   const [_surgeonPerf, setSurgeonPerf] = useState([]);
-  const [supplyBreakdown] = useState(MOCK_SUPPLY_BREAKDOWN);
+  const [supplyBreakdown] = useState([]);
 
   // ASC Analyst Modal State
   const [showAscAnalyst, setShowAscAnalyst] = useState(false);
@@ -1719,7 +1986,7 @@ export default function App() {
     cptCodesList,
     cptTableData,
     waitlist: (filteredSurgeries || []).filter(s => String(s.status || '').toLowerCase() === 'scheduled'),
-    supplyBreakdown,
+    supplyBreakdown: executiveOverviewMetrics?.dynamicSupplyBreakdown || supplyBreakdown,
     orPerformanceMetrics,
     financialMetrics: executiveOverviewMetrics
   }), [
@@ -1876,7 +2143,8 @@ export default function App() {
         ] = await Promise.all([
           db.getSurgeons(currentFacId),
           db.getSurgeries(currentFacId),
-          db.getPatients(currentFacId),
+          // Minimum-necessary: roles without PHI access hydrate from the server-masked view.
+          db.getPatients(currentFacId, { useMaskedView: !canViewPHI }),
           db.getCPTCodes(currentFacId),
           db.getOperatingRooms ? db.getOperatingRooms(currentFacId).catch(() => []) : Promise.resolve([]),
           db.getORBlockSchedule ? db.getORBlockSchedule(currentFacId).catch(() => []) : Promise.resolve([]),
@@ -1892,6 +2160,10 @@ export default function App() {
         // Only if Naples (primary facility) returns 0 due to an unmigrated or unreachable DB, use mock fallbacks
         if (isNaples && (loadedSurgeons || []).length === 0 && (loadedSurgeries || []).length === 0 && (loadedPatients || []).length === 0) {
           console.warn("Database loaded but returned empty or incomplete data for primary facility. Using mock fallbacks.");
+          setDbFallbackNotice({
+            targetUrl: REPORT_ENV.supabaseUrl || 'unconfigured',
+            reason: 'Primary facility returned empty or incomplete data; showing built-in fallback dataset.'
+          });
           setLoading(false);
           return;
         }
@@ -1930,9 +2202,9 @@ export default function App() {
         // 1. Process surgeries list
         const mappedSurgeries = loadedSurgeries.map(surg => {
           const doctorName = formatDoctorName(surg.surgeons) || surg.doctor_name || 'Unknown Surgeon';
-          const rawReimb = Number(surg.expected_reimbursement || 0);
           const writeOff = Number(surg.write_off || 0);
-          const revenue = surg.is_probono ? 0 : Math.max(0, rawReimb - writeOff);
+          // Canonical engine: no double deduction of contractual write-offs; cancelled/pro bono = 0.
+          const revenue = legacyCaseRevenue(surg);
           const supplies = Number(surg.supplies_cost || 0);
           const implants = Number(surg.implants_cost || 0);
           const labor = Number(surg.actual_labor_cost || 0);
@@ -2086,6 +2358,7 @@ export default function App() {
         });
 
         // Group billing and mix calculations by surgeon
+        const surgeonActiveDates = {};
         mappedSurgeries.forEach(surg => {
           const doc = surg.doctor;
           if (!surgeonsDetailsObj[doc]) {
@@ -2167,6 +2440,10 @@ export default function App() {
           pmItem.revenue = Math.round(pmItem.revenue + Number(surg.revenue || 0));
           pmItem.margin = Math.round(pmItem.margin + Number(surg.margin || 0));
 
+          if (surg.date) {
+            if (!surgeonActiveDates[doc]) surgeonActiveDates[doc] = new Set();
+            surgeonActiveDates[doc].add(String(surg.date).trim().slice(0, 10));
+          }
           // update 12-month case history actual
           let monthIdx = -1;
           if (surg.date) {
@@ -2196,6 +2473,21 @@ export default function App() {
         const totalSuppliesGlobal = mappedSurgeries.reduce((sum, s) => sum + Math.max(0, Number(s.supplies || 0) + Number(s.implants || 0) + Number(s.medications_cost || 0) + Number(s.tray_cost || 0)), 0);
         const avgSupplyGlobal = mappedSurgeries.length > 0 ? totalSuppliesGlobal / mappedSurgeries.length : 1;
 
+        const surgeonUtilBundle = buildLiveOrAndBlockUtilization({
+          surgeries: mappedSurgeries,
+          operatingRooms: loadedRooms || [],
+          orBlockSchedule: loadedBlocks || [],
+          blockDefinitions: loadedBlockDefs || [],
+          roomStaffingWindows: loadedStaffingWindows || [],
+          surgeonsList: loadedSurgeons || []
+        });
+        const surgeonLedgerMap = new Map(
+          (surgeonUtilBundle?.surgeonLedgers || []).map(l => [
+            String(l.surgeon_name || l.owner_name || '').trim().toLowerCase(),
+            l
+          ])
+        );
+
         // Finish average metric calculations
         Object.keys(surgeonsDetailsObj).forEach(name => {
           const sd = surgeonsDetailsObj[name];
@@ -2204,11 +2496,30 @@ export default function App() {
             sd.metrics.avgMargin = Math.round(sd.metrics.netMargin / sd.metrics.cases);
             sd.metrics.avgTurnover = Math.round(sd.metrics.totalTurnover / sd.metrics.cases);
             sd.metrics.actualOrHours = Number((sd.metrics.totalDurationSum / 60).toFixed(1));
-            sd.metrics.allocatedBlockHours = Math.max(sd.metrics.actualOrHours, Math.round(sd.metrics.actualOrHours / 0.85));
-            sd.metrics.unusedBlockHours = Math.max(0, Number((sd.metrics.allocatedBlockHours - sd.metrics.actualOrHours).toFixed(1)));
-            sd.metrics.utilization = sd.metrics.allocatedBlockHours > 0
-              ? Math.min(100, Math.round((sd.metrics.actualOrHours / sd.metrics.allocatedBlockHours) * 100))
-              : 0;
+            const ledger = surgeonLedgerMap.get(String(name).trim().toLowerCase());
+            if (ledger && ledger.allocation_mode === 'BLOCK_HOLDER' && Number(ledger.allocated_minutes) > 0) {
+              const netAllocatedMins = Math.max(
+                0,
+                Number(ledger.allocated_minutes || 0) - Number(ledger.on_time_released_minutes || 0)
+              );
+              sd.metrics.allocatedBlockHours = Number((netAllocatedMins / 60).toFixed(1));
+              sd.metrics.unusedBlockHours = Number((Number(ledger.unused_block_minutes || 0) / 60).toFixed(1));
+              sd.metrics.utilization = Math.min(
+                100,
+                Math.round(Number(ledger.adjusted_utilization_pct ?? ledger.raw_utilization_pct ?? 0))
+              );
+            } else {
+              const activeDaysCount = Math.max(1, surgeonActiveDates[name]?.size || 0);
+              const capacityHours = Math.max(
+                sd.metrics.actualOrHours,
+                Number(((activeDaysCount * 540) / 60).toFixed(1))
+              );
+              sd.metrics.allocatedBlockHours = capacityHours;
+              sd.metrics.unusedBlockHours = Math.max(0, Number((capacityHours - sd.metrics.actualOrHours).toFixed(1)));
+              sd.metrics.utilization = capacityHours > 0
+                ? Math.min(100, Math.round((sd.metrics.actualOrHours / capacityHours) * 100))
+                : 0;
+            }
 
             const surgeonAvgSupply = sd.metrics.totalSupplies / sd.metrics.cases;
             const variancePct = ((surgeonAvgSupply - avgSupplyGlobal) / avgSupplyGlobal) * 100;
@@ -2330,9 +2641,14 @@ export default function App() {
         });
         setCptTableData(prev => cptTableMapped.length > 0 ? cptTableMapped : prev);
 
+        setDbFallbackNotice(null);
         setLoading(false);
       } catch (err) {
         console.error("Error connecting or querying Supabase database:", err);
+        setDbFallbackNotice({
+          targetUrl: REPORT_ENV.supabaseUrl || 'unconfigured',
+          reason: err?.message || 'Unable to reach Supabase database; showing built-in fallback dataset.'
+        });
         setLoading(false); // fallback to mock data on error
       }
     }
@@ -2345,9 +2661,8 @@ export default function App() {
     setSurgeries(prev => prev.map(s => {
       if (String(s.id) !== String(surgeryId)) return s;
       const merged = { ...s, ...updatedFields };
-      const rawReimb = Number(merged.expected_reimbursement || 0);
       const writeOff = Number(merged.write_off || 0);
-      const revenue = merged.is_probono ? 0 : Math.max(0, rawReimb - writeOff);
+      const revenue = legacyCaseRevenue(merged);
       const supplies = Number(merged.supplies_cost || 0);
       const implants = Number(merged.implants_cost || 0);
       const labor = Number(merged.actual_labor_cost || 0);
@@ -2591,1215 +2906,204 @@ export default function App() {
           ========================================== */}
       <aside className="sidebar">
         <div className="sidebar-logo">
-          <div className="logo-icon">➕</div>
+          <div className="logo-icon">+</div>
           <div className="logo-text">
-            <span className="logo-title">ASC Analyst</span>
-            <span className="logo-subtitle">Platform</span>
+            <span className="logo-title">ASC Command Center</span>
+            <span className="logo-subtitle">Operational &amp; Financial Suite</span>
           </div>
         </div>
 
-        <SidebarMenuSearch
-          navRef={sidebarNavRef}
-          activeTab={activeTab}
-          roleKey={authUser?.role || ''}
-        />
+        {/* Sidebar Facility Switcher Card */}
+        <div className="sidebar-facility-wrap" ref={sidebarFacilityRef}>
+          <button
+            type="button"
+            className="sidebar-facility-card"
+            aria-expanded={sidebarFacilityOpen}
+            aria-label="Switch Surgical Facility"
+            onClick={() => setSidebarFacilityOpen((prev) => !prev)}
+          >
+            <div className="sidebar-facility-left">
+              <div className="sidebar-facility-avatar">
+                {getInitials(authUser?.name || 'Admin')}
+              </div>
+              <div className="sidebar-facility-text">
+                <span className="sidebar-facility-name">{activeFacility?.name || 'Naples Surgery Center'}</span>
+                <span className="sidebar-facility-role">
+                  {authUser?.name || 'Admin'} — {CANONICAL_ROLES.find(r => r.slug === rbacService.normalizeRole(authUser?.role))?.name || 'ASC Administrator'}
+                </span>
+              </div>
+            </div>
+            <ChevronDown size={14} style={{ opacity: 0.75, flexShrink: 0 }} />
+          </button>
 
-        <nav className="sidebar-menu" ref={sidebarNavRef}>
-          <div className="sidebar-section-header" style={{ paddingTop: '4px' }}>
-            🏠 Dashboard
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'dashboard' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('dashboard'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><LayoutDashboard size={16} /></div>
-            Executive Dashboard
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'overview' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('overview'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><TrendingUp size={16} /></div>
-            Executive Summary
-          </div>
-
-          <div className="sidebar-section-divider"></div>
-
-          <div className="sidebar-section-header">
-            📅 Scheduling
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'scheduler' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('scheduler'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><CalendarDays size={16} /></div>
-            Surgical Case Log
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'caselog_scheduling' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('caselog_scheduling'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><CalendarDays size={16} /></div>
-            Case logs Scheduling
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'or_block_schedule' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('or_block_schedule'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><CalendarDays size={16} /></div>
-            OR Daily Block Calendar
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'cancellations' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('cancellations'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><XCircle size={16} /></div>
-            Case Cancellations
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'or_model' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('or_model'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Building2 size={16} /></div>
-            Operating Room Master
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'room_staffing' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('room_staffing'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Clock size={16} /></div>
-            Room Staffing Windows
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'block_schedule' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('block_schedule'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><CalendarDays size={16} /></div>
-            Block Schedule Master
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'block_releases' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('block_releases'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><ArrowRightLeft size={16} /></div>
-            Block Releases & Open Pool
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'or_utilization' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('or_utilization'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Activity size={16} /></div>
-            OR Utilization & Benchmarking
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'block_utilization' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('block_utilization'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Award size={16} /></div>
-            Block Utilization & Rightsizing
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'booking_accuracy' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('booking_accuracy'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Sliders size={16} /></div>
-            Booking Accuracy & Bias
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'turnover_metrics' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('turnover_metrics'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Clock size={16} /></div>
-            Turnover Metrics & Delays
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'duration_prediction' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('duration_prediction'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Activity size={16} /></div>
-            Duration Prediction Models
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'recoverable_capacity' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('recoverable_capacity'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Zap size={16} /></div>
-            Recoverable Capacity &amp; Yield
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'next_best_case' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('next_best_case'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Award size={16} /></div>
-            Next Best Case Matcher
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'cp_sat_optimizer' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('cp_sat_optimizer'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Cpu size={16} /></div>
-            CP-SAT Schedule Optimizer
-          </div>
-
-          <div className="sidebar-section-divider"></div>
-
-          <div className="sidebar-section-header">
-            👥 Patients
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'patients' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('patients'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Users size={16} /></div>
-            Patient Registry
-          </div>
-
-          <div className="sidebar-section-divider"></div>
-
-          <div className="sidebar-section-header">
-            🏢 Operating Rooms
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'or' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('or'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Clock size={16} /></div>
-            Operating Room Performance
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'ot_cost_manage' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('ot_cost_manage'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><DollarSign size={16} /></div>
-            Operating Room Costs
-          </div>
-
-          <div className="sidebar-section-divider"></div>
-
-          <div className="sidebar-section-header">
-            👨‍⚕️ Providers
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'surgeons_manage' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('surgeons_manage'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><UserCheck size={16} /></div>
-            Surgeon Management
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'surgeon_intelligence' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('surgeon_intelligence'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Award size={16} /></div>
-            Surgeon Intelligence
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'surgeon_financial_scorecard' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('surgeon_financial_scorecard'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><DollarSign size={16} /></div>
-            Surgeon Financial Scorecard
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'surgeon_implant_variance' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('surgeon_implant_variance'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Package size={16} /></div>
-            Surgeon Implant Variance
-          </div>
-          <div
-            className={`menu-item ${(activeTab === 'surgeons' || selectedSurgeon) ? 'active' : ''}`}
-            onClick={() => { setActiveTab('surgeons'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><UserCheck size={16} /></div>
-            Surgeon Performance
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'staff_manage' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('staff_manage'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Users size={16} /></div>
-            Nurses & Staff Management
-          </div>
-
-          <div className="sidebar-section-divider"></div>
-
-          <div className="sidebar-section-header">
-            🏥 Clinical
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'cpt_manage' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('cpt_manage'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Sliders size={16} /></div>
-            CPT Codes Management
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'medicare_rates' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('medicare_rates'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Scale size={16} /></div>
-            Medicare ASC Rates
-          </div>
-          <div
-            className={`menu-item ${(activeTab === 'payer_master' || activeTab === 'payer') && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('payer_master'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><CreditCard size={16} /></div>
-            Payer & Plan Master
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'payer_intelligence' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('payer_intelligence'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><TrendingUp size={16} /></div>
-            Payer Intelligence
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'payer_contract_performance' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('payer_contract_performance'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><FileCheck size={16} /></div>
-            Contract Performance
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'cpt_intelligence' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('cpt_intelligence'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Activity size={16} /></div>
-            CPT Intelligence
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'cpt_economics' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('cpt_economics'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><DollarSign size={16} /></div>
-            CPT Economics
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'cpt_denial_payment' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('cpt_denial_payment'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><AlertTriangle size={16} /></div>
-            Denial & Payment Performance
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'vendor_cost_comparison' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('vendor_cost_comparison'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Scale size={16} /></div>
-            Vendor Cost Comparison
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'implant_taxonomy' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('implant_taxonomy'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Layers size={16} /></div>
-            Implant Taxonomy
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'cpt_implant_matrix' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('cpt_implant_matrix'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><GitFork size={16} /></div>
-            CPT-to-Implant Matrix
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'implant_vendors' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('implant_vendors'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Building2 size={16} /></div>
-            Vendor Master
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'implant_skus' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('implant_skus'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Package size={16} /></div>
-            Product SKU Master
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'vendor_component_mappings' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('vendor_component_mappings'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Layers size={16} /></div>
-            Supplier Matrix
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'facility_vendor_contracts' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('facility_vendor_contracts'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><FileText size={16} /></div>
-            Vendor Contracts
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'facility_implant_pricing' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('facility_implant_pricing'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><DollarSign size={16} /></div>
-            Implant Pricing & Costs
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'surgeon_preference_cards' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('surgeon_preference_cards'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><ClipboardList size={16} /></div>
-            Preference Cards
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'case_implant_usage' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('case_implant_usage'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Cpu size={16} /></div>
-            Case Implant Usage
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'claim_scrubber' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('claim_scrubber'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Shield size={16} /></div>
-            Claim Scrubbing & Edits
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'upload_code_files' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('upload_code_files'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Upload size={16} /></div>
-            Upload new Code Files
-          </div>
-
-          <div className="sidebar-section-divider"></div>
-
-          <div className="sidebar-section-header">
-            📊 Analytics
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'business_analysis' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('business_analysis'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Activity size={16} /></div>
-            Full Business Analysis
-          </div>
-
-          <div className="sidebar-section-divider"></div>
-
-          <div className="sidebar-section-header">
-            🤖 AI Center
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'ai_analyst' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('ai_analyst'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Sparkles size={16} /></div>
-            AI Analyst (Tool-Gated)
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'ai_tool_gateway' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('ai_tool_gateway'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Cpu size={16} /></div>
-            AI Tool Gateway
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'ai_permissions' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('ai_permissions'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><ShieldCheck size={16} /></div>
-            AI Permissions
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'ai_tool_definitions' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('ai_tool_definitions'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Code2 size={16} /></div>
-            AI Tool Definitions
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'ai_evidence_citations' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('ai_evidence_citations'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><FileCheck size={16} /></div>
-            AI Evidence & Citations
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'ai_hallucination_rules' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('ai_hallucination_rules'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><ShieldAlert size={16} /></div>
-            AI Hallucination Rules
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'ai_human_approval' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('ai_human_approval'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><UserCheck size={16} /></div>
-            AI Human Approval
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'ai_voice_architecture' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('ai_voice_architecture'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Mic size={16} /></div>
-            AI Voice Architecture
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'ai_benchmark_evaluation' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('ai_benchmark_evaluation'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Award size={16} /></div>
-            AI Benchmark & Evaluation
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'next_best_financial_action' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('next_best_financial_action'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><TrendingUp size={16} /></div>
-            Next Best Action (NBFA)
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'recommendation_priority_model' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('recommendation_priority_model'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Scale size={16} /></div>
-            Recommendation Priority Model
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'recommendation_evidence' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('recommendation_evidence'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><FileCheck2 size={16} /></div>
-            Recommendation Evidence
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'recommendation_approvals' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('recommendation_approvals'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><UserCheck size={16} /></div>
-            Human Approval Workflow
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'decision_ledger' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('decision_ledger'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><History size={16} /></div>
-            Decision Ledger & Outcomes
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'recommendation_outcomes' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('recommendation_outcomes'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Award size={16} /></div>
-            Outcome Tracking & Attribution
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'realized_value' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('realized_value'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><DollarSign size={16} /></div>
-            Realized Value & ROI
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'ai_ops_analyst' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('ai_ops_analyst'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Sparkles size={16} /></div>
-            AI Insights
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'instruction' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('instruction'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Bot size={16} /></div>
-            Instruction Panel
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'ai_agent' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('ai_agent'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Brain size={16} /></div>
-            AI Agent
-          </div>
-
-          <div className="sidebar-section-divider"></div>
-
-          <div className="sidebar-section-header">
-            ⚙️ Administration
-          </div>
-          {['super_admin', 'org_admin'].includes(userRole) && (
-            <div
-              className={`menu-item ${activeTab === 'facility_management' && !selectedSurgeon ? 'active' : ''}`}
-              onClick={() => { setActiveTab('facility_management'); setSelectedSurgeon(null); }}
-            >
-              <div className="menu-item-icon"><Building2 size={16} /></div>
-              Facility Management
+          {sidebarFacilityOpen && (
+            <div className="sidebar-facility-menu" role="listbox" aria-label="Facility options">
+              {facilities.map((fac) => {
+                const isSelected = fac.id === activeFacility?.id;
+                return (
+                  <button
+                    type="button"
+                    key={fac.id}
+                    className={`sidebar-facility-opt ${isSelected ? 'selected' : ''}`}
+                    onClick={() => {
+                      setActiveFacility(fac);
+                      db.setActiveFacility(fac);
+                      setSidebarFacilityOpen(false);
+                    }}
+                  >
+                    <span>{fac.name}</span>
+                    {isSelected && <CheckCircle2 size={14} />}
+                  </button>
+                );
+              })}
             </div>
           )}
-          <div
-            className={`menu-item ${activeTab === 'user_management' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('user_management'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Users size={16} /></div>
-            User Accounts
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'role_management' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('role_management'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Shield size={16} /></div>
-            Roles & Permissions
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'audit_logs' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('audit_logs'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Activity size={16} /></div>
-            Audit Logs
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'settings' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('settings'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Settings size={16} /></div>
-            System Settings
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'financial_dictionary' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('financial_dictionary'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><BookOpen size={16} /></div>
-            Financial Data Dictionary
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'case_ledger' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('case_ledger'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><FileText size={16} /></div>
-            Case Financial Ledger
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'case_cost_model' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('case_cost_model'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Layers size={16} /></div>
-            Case Cost Model
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'facility_financial_settings' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('facility_financial_settings'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Building2 size={16} /></div>
-            Facility Financial Settings
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'contribution_margin_engine' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('contribution_margin_engine'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><TrendingUp size={16} /></div>
-            Contribution Margin Engine
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'contribution_per_or_hour' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('contribution_per_or_hour'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Clock size={16} /></div>
-            Contribution Per OR Hour
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'financial_completeness' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('financial_completeness'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><ShieldCheck size={16} /></div>
-            Financial Completeness Score
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'calculation_versioning' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('calculation_versioning'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Lock size={16} /></div>
-            Calculation Versioning & Freeze
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'management_pnl' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('management_pnl'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><FileSpreadsheet size={16} /></div>
-            Management P&L (CFO)
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'budget_variance' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('budget_variance'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Scale size={16} /></div>
-            Budget vs. Actual (BvA)
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'rolling_forecast' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('rolling_forecast'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><TrendingUp size={16} /></div>
-            Rolling Forecast (CFO)
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'cash_forecast' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('cash_forecast'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><DollarSign size={16} /></div>
-            13-Week Cash (CFO)
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'break_even' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('break_even'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Target size={16} /></div>
-            Break-Even (CFO)
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'scenario_modeling' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('scenario_modeling'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Sliders size={16} /></div>
-            Scenario Modeling (CFO)
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'board_reporting' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('board_reporting'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Award size={16} /></div>
-            Board Reporting (CFO)
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'roi_value_report' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('roi_value_report'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><TrendingUp size={16} /></div>
-            ROI & Value Report (CFO)
-          </div>
+        </div>
 
-          <div className="sidebar-section-divider" style={{ marginTop: '16px', marginBottom: '8px' }}></div>
-          <div className="sidebar-section-header" style={{ padding: '4px 16px', fontSize: '11px', fontWeight: '700', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-            Revenue Cycle (RCM)
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'claims_model' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('claims_model'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><FileText size={16} /></div>
-            Claims Management & Lifecycle
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'edi_837_ingestion' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('edi_837_ingestion'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Upload size={16} /></div>
-            837 Ingestion & Case Matching
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'edi_835_remittance' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('edi_835_remittance'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Receipt size={16} /></div>
-            835 Remittance & Adjudication
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'payment_adjustments' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('payment_adjustments'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><CreditCard size={16} /></div>
-            Payments & Cash Posting
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'carc_rarc_model' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('carc_rarc_model'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Shield size={16} /></div>
-            CARC/RARC Denial Intelligence
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'denials_model' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('denials_model'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><ShieldAlert size={16} /></div>
-            Denials & Appeals Engine
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'appeals_workflow' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('appeals_workflow'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Scale size={16} /></div>
-            Appeals & Dispute Workflow
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'patient_balances' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('patient_balances'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><UserCheck size={16} /></div>
-            Patient Balances & Collections
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'ar_aging' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('ar_aging'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><TrendingUp size={16} /></div>
-            AR Aging & Work Queues
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'reconciliation_engine' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('reconciliation_engine'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><CheckCircle size={16} /></div>
-            Reconciliation & Variances
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'revenue_leakage' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('revenue_leakage'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><AlertTriangle size={16} /></div>
-            Revenue Leakage Engine
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'unbilled_cases' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('unbilled_cases'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Clock size={16} /></div>
-            Unbilled Case Detection
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'missing_charges' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('missing_charges'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Search size={16} /></div>
-            Missing Charge Detection
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'underpayments' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('underpayments'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><DollarSign size={16} /></div>
-            Underpayment Detection
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'variance_validation' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('variance_validation'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><FileCheck size={16} /></div>
-            Variance Validation
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'recovery_cases' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('recovery_cases'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><History size={16} /></div>
-            Recovery Evidence & Timeline
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'payer_patterns' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('payer_patterns'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><GitFork size={16} /></div>
-            Payer Underpayment Patterns
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'denial_prioritization' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('denial_prioritization'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Scale size={16} /></div>
-            Denial Prioritization
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'missing_secondary' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('missing_secondary'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><ShieldCheck size={16} /></div>
-            Missing Secondary Payment
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'patient_ar_recovery' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('patient_ar_recovery'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Users size={16} /></div>
-            Patient AR Recovery
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'implant_carveout' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('implant_carveout'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Cpu size={16} /></div>
-            Implant Carveouts
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'opportunity_priority' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('opportunity_priority'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><TrendingUp size={16} /></div>
-            Opportunity Priority (ROPS)
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'recovery_workqueue' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('recovery_workqueue'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><ClipboardList size={16} /></div>
-            Recovery Workqueue
-          </div>
+        {!cleanMode && (
+          <SidebarMenuSearch
+            navRef={sidebarNavRef}
+            activeTab={activeTab}
+            roleKey={authUser?.role || ''}
+          />
+        )}
 
-          <div className="sidebar-section-divider" style={{ marginTop: '16px', marginBottom: '8px' }}></div>
-          <div className="sidebar-section-header" style={{ padding: '4px 16px', fontSize: '11px', fontWeight: '700', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-            Enterprise Integrations (Phase 15)
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'integration_framework' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('integration_framework'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Server size={16} /></div>
-            Integration Framework
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'import_validation' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('import_validation'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Workflow size={16} /></div>
-            Import Validation Pipeline
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'excel_csv_import' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('excel_csv_import'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><FileSpreadsheet size={16} /></div>
-            Excel / CSV Import
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'sis_integration' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('sis_integration'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Server size={16} /></div>
-            SIS Integration
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'hst_integration' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('hst_integration'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Server size={16} /></div>
-            HST Pathways Integration
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'clearinghouse_integration' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('clearinghouse_integration'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Send size={16} /></div>
-            Clearinghouse EDI
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'accounting_integration' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('accounting_integration'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Landmark size={16} /></div>
-            Accounting & GL
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'payroll_integration' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('payroll_integration'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Users size={16} /></div>
-            Payroll & Clinical Labor
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'inventory_integration' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('inventory_integration'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Package size={16} /></div>
-            Inventory & Materials
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'vendor_invoice_import' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('vendor_invoice_import'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Receipt size={16} /></div>
-            Vendor Invoice Import
-          </div>
+        <nav className="sidebar-menu" ref={sidebarNavRef}>
+          {cleanMode ? (
+            <>
+              <div className="clean-nav-list">
+                {CLEAN_MODE_NAV.map((item) => {
+                  const IconComp = CLEAN_MODE_ICONS[item.icon] || LayoutDashboard;
+                  const isItemActive =
+                    !selectedSurgeon &&
+                    (resolvedActiveTab === item.tabId ||
+                      (Array.isArray(item.subTabs) && item.subTabs.includes(resolvedActiveTab)));
+                  const subLabel =
+                    item.id === 'clean_or_schedule' && surgeries.length > 0
+                      ? `${surgeries.length} Logged Cases`
+                      : item.id === 'clean_surgeons' && surgeonsList.length > 0
+                        ? `${surgeonsList.length} Active Surgeons`
+                        : null;
+                  return (
+                    <button
+                      type="button"
+                      key={item.id}
+                      className={`clean-nav-item ${isItemActive ? 'active' : ''}`}
+                      aria-current={isItemActive ? 'page' : undefined}
+                      onClick={() => handleNavSelect(item.tabId)}
+                    >
+                      <IconComp size={16} style={{ marginTop: '2px', flexShrink: 0 }} aria-hidden="true" />
+                      <div className="clean-nav-text">
+                        <span className="clean-nav-label">{item.label}</span>
+                        {subLabel && <span className="clean-nav-sub">{subLabel}</span>}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
 
-          <div className="sidebar-section-divider" style={{ marginTop: '16px', marginBottom: '8px' }}></div>
-          <div className="sidebar-section-header" style={{ padding: '4px 16px', fontSize: '11px', fontWeight: '700', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-            Data Quality Governance (Phase 16)
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'data_quality_framework' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('data_quality_framework'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><ShieldCheck size={16} /></div>
-            Data Quality Framework
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'case_completeness_score' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('case_completeness_score'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><FileCheck2 size={16} /></div>
-            Case Completeness Score
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'dq_financial_completeness' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('dq_financial_completeness'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Scale size={16} /></div>
-            Financial Completeness Gate
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'import_exception_queue' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('import_exception_queue'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><ClipboardList size={16} /></div>
-            Import Exception Queue
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'duplicate_matching_rules' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('duplicate_matching_rules'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><GitFork size={16} /></div>
-            Duplicate & Matching Rules
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'source_provenance' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('source_provenance'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><History size={16} /></div>
-            Source Provenance Lineage
-          </div>
+              <div className="sidebar-quick-tools">
+                <div className="sidebar-quick-title">Quick Tools</div>
+                {CLEAN_MODE_QUICK_TOOLS.map((qt) => {
+                  const QtIcon = CLEAN_MODE_ICONS[qt.icon] || FileSpreadsheet;
+                  const isQtActive = resolvedActiveTab === qt.tabId;
+                  return (
+                    <button
+                      type="button"
+                      key={qt.tabId}
+                      className={`sidebar-quick-btn ${isQtActive ? 'active' : ''}`}
+                      onClick={() => handleNavSelect(qt.tabId)}
+                    >
+                      <QtIcon size={14} aria-hidden="true" />
+                      <span>{qt.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          ) : (
+            NAVIGATION_GROUPS.map((group) => {
+              const visibleItems = group.items.filter((item) =>
+                canRoleSeeNavItem(authUser?.role, item, group)
+              );
+              if (visibleItems.length === 0) return null;
+              const GroupIcon = NAV_GROUP_ICONS[group.icon] || LayoutDashboard;
+              const isExpanded = Boolean(expandedNavGroups[group.id]);
+              const hasActiveItem = visibleItems.some(
+                (item) =>
+                  resolvedActiveTab === item.tabId ||
+                  (Array.isArray(item.subTabs) && item.subTabs.includes(resolvedActiveTab))
+              );
 
-          <div className="sidebar-section-divider" style={{ marginTop: '16px', marginBottom: '8px' }}></div>
-          <div className="sidebar-section-header" style={{ padding: '4px 16px', fontSize: '11px', fontWeight: '700', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-            Enterprise Reporting (Phase 17)
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'reporting_architecture' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('reporting_architecture'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><FileSpreadsheet size={16} /></div>
-            Reporting Architecture
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'daily_admin_brief' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('daily_admin_brief'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><CalendarDays size={16} /></div>
-            Daily Admin Brief
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'weekly_revenue_leakage_report' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('weekly_revenue_leakage_report'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><TrendingUp size={16} /></div>
-            Weekly Leakage Report
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'monthly_cfo_report' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('monthly_cfo_report'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Landmark size={16} /></div>
-            Monthly CFO Report
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'surgeon_scorecard_report' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('surgeon_scorecard_report'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Award size={16} /></div>
-            Surgeon Scorecard
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'payer_scorecard_report' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('payer_scorecard_report'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Scale size={16} /></div>
-            Payer Scorecard
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'cpt_economics_report' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('cpt_economics_report'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Layers size={16} /></div>
-            CPT Economics Report
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'or_block_report' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('or_block_report'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><CalendarDays size={16} /></div>
-            OR Block Report
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'denial_ar_report' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('denial_ar_report'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><ShieldAlert size={16} /></div>
-            Denial & AR Report
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'board_package_report' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('board_package_report'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><BookOpen size={16} /></div>
-            Board Package
-          </div>
+              return (
+                <div key={group.id} className="sidebar-nav-group">
+                  <button
+                    type="button"
+                    className={`sidebar-section-header sidebar-group-toggle ${hasActiveItem ? 'has-active' : ''}`}
+                    aria-expanded={isExpanded}
+                    aria-controls={`nav-group-${group.id}`}
+                    onClick={() => toggleNavGroup(group.id)}
+                  >
+                    <span className="sidebar-group-title">
+                      <GroupIcon size={14} aria-hidden="true" />
+                      <span>{group.label}</span>
+                    </span>
+                    <ChevronDown
+                      size={14}
+                      className={`sidebar-group-chevron ${isExpanded ? 'expanded' : ''}`}
+                      aria-hidden="true"
+                    />
+                  </button>
+                  <div
+                    id={`nav-group-${group.id}`}
+                    className={`sidebar-group-items ${isExpanded ? 'expanded' : 'collapsed'}`}
+                  >
+                    {visibleItems.map((item) => {
+                      const isItemActive =
+                        !selectedSurgeon &&
+                        (resolvedActiveTab === item.tabId ||
+                          (Array.isArray(item.subTabs) && item.subTabs.includes(resolvedActiveTab)));
+                      return (
+                        <button
+                          type="button"
+                          key={item.tabId}
+                          className={`menu-item ${isItemActive ? 'active' : ''}`}
+                          aria-current={isItemActive ? 'page' : undefined}
+                          onClick={() => handleNavSelect(item.tabId)}
+                        >
+                          <span className="menu-item-label">{item.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })
+          )}
 
-          <div className="sidebar-section-divider" style={{ marginTop: '16px', marginBottom: '8px' }}></div>
-          <div className="sidebar-section-header" style={{ padding: '4px 16px', fontSize: '11px', fontWeight: '700', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-            QA &amp; Production (Phase 18)
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'master_qa_plan' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('master_qa_plan'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><FileCheck2 size={16} /></div>
-            Master QA Plan
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'golden_dataset' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('golden_dataset'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Database size={16} /></div>
-            Golden Dataset
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'financial_test_cases' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('financial_test_cases'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Scale size={16} /></div>
-            Financial Test Cases
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'payer_contract_test_cases' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('payer_contract_test_cases'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><FileText size={16} /></div>
-            Payer Contract Test Cases
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'rls_tenant_isolation' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('rls_tenant_isolation'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><ShieldAlert size={16} /></div>
-            RLS & Tenant Isolation
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'rcm_test_cases' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('rcm_test_cases'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Receipt size={16} /></div>
-            RCM Test Cases
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'import_test_cases' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('import_test_cases'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Upload size={16} /></div>
-            Import Test Cases
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'ai_test_cases' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('ai_test_cases'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Brain size={16} /></div>
-            AI Test Cases
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'scheduling_optimizer_tests' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('scheduling_optimizer_tests'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Cpu size={16} /></div>
-            Optimizer Tests
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'performance_test_plan' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('performance_test_plan'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Activity size={16} /></div>
-            Performance Tests
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'uat_plan' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('uat_plan'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><FileCheck2 size={16} /></div>
-            UAT Plan
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'security_test_plan' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('security_test_plan'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><ShieldAlert size={16} /></div>
-            Security Test Plan
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'release_checklist' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('release_checklist'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Award size={16} /></div>
-            Release Checklist
-          </div>
+          <div className="sidebar-section-divider" style={{ marginTop: '12px', marginBottom: '8px' }}></div>
 
-          <div className="sidebar-section-label">OPERATIONS (PHASE 19)</div>
-          <div
-            className={`menu-item ${activeTab === 'customer_onboarding' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('customer_onboarding'); setSelectedSurgeon(null); }}
+          {/* Admin View: Clean Mode Toggle */}
+          <button
+            type="button"
+            className="sidebar-clean-toggle"
+            role="switch"
+            aria-checked={cleanMode}
+            onClick={toggleCleanMode}
+            title="Switch between Clean Mode (6 core workspaces) and Full Enterprise Sidebar (11 groups)"
           >
-            <div className="menu-item-icon"><ClipboardList size={16} /></div>
-            Customer Onboarding
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'facility_configuration' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('facility_configuration'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Building2 size={16} /></div>
-            Facility Config (J1)
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'data_migration_checklist' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('data_migration_checklist'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><ArrowRightLeft size={16} /></div>
-            Data Migration (J2)
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'user_and_role_setup' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('user_and_role_setup'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><Users size={16} /></div>
-            User &amp; Role Setup (J3)
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'support_incident_process' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('support_incident_process'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><History size={16} /></div>
-            Support &amp; Incidents (J4)
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'backup_disaster_recovery' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('backup_disaster_recovery'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><ShieldCheck size={16} /></div>
-            Backup &amp; DR (J5)
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'change_management' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('change_management'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><ClipboardCheck size={16} /></div>
-            Change Management (J6)
-          </div>
-          <div
-            className={`menu-item ${activeTab === 'customer_success_roi' && !selectedSurgeon ? 'active' : ''}`}
-            onClick={() => { setActiveTab('customer_success_roi'); setSelectedSurgeon(null); }}
-          >
-            <div className="menu-item-icon"><TrendingUp size={16} /></div>
-            Customer Success &amp; ROI (J7)
-          </div>
-
-          <div className="sidebar-section-divider" style={{ marginTop: '16px', marginBottom: '8px' }}></div>
+            <span>Admin View: Clean Mode</span>
+            <span className={`sidebar-switch-pill ${cleanMode ? 'on' : ''}`}>
+              <span className="sidebar-switch-knob" />
+            </span>
+          </button>
 
           {/* Theme Switcher inside Sidebar */}
           <div
             onClick={() => setTheme(prev => prev === 'light' ? 'dark' : 'light')}
             style={{
-              margin: '6px 16px 16px 16px',
-              padding: '10px 14px',
+              margin: '4px 16px 14px 16px',
+              padding: '9px 14px',
               borderRadius: '8px',
               backgroundColor: 'rgba(255, 255, 255, 0.06)',
               border: '1px solid rgba(255, 255, 255, 0.1)',
@@ -3808,17 +3112,17 @@ export default function App() {
               alignItems: 'center',
               justifyContent: 'space-between',
               cursor: 'pointer',
-              fontSize: '0.85rem',
+              fontSize: '0.82rem',
               fontWeight: '600',
               transition: 'all 0.2s ease'
             }}
             title="Switch Design Scheme"
           >
             <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              {theme === 'dark' ? <Moon size={16} style={{ color: '#60a5fa' }} /> : <Sun size={16} style={{ color: '#fbbf24' }} />}
+              {theme === 'dark' ? <Moon size={16} style={{ color: '#2dd4bf' }} /> : <Sun size={16} style={{ color: '#fbbf24' }} />}
               {theme === 'dark' ? 'Dark Theme' : 'Light Theme'}
             </span>
-            <span style={{ fontSize: '0.75rem', padding: '2px 8px', backgroundColor: theme === 'dark' ? '#1e3a8a' : '#2563eb', borderRadius: '12px', color: '#fff' }}>
+            <span style={{ fontSize: '0.72rem', padding: '2px 8px', backgroundColor: '#0d9488', borderRadius: '12px', color: '#fff' }}>
               Switch
             </span>
           </div>
@@ -3870,8 +3174,21 @@ export default function App() {
           ========================================== */}
       <main className="main-content">
         <header className="main-header">
-          <div className="header-title-area">
-            <h1 className="header-title">
+          <div className="header-top-row">
+            <div className="header-title-area">
+              {(selectedSurgeon || activeBreadcrumb) && (
+                <nav className="app-breadcrumb" aria-label="Breadcrumb">
+                  <span className="app-breadcrumb-group">
+                    {selectedSurgeon ? 'Surgeons & Workforce' : activeBreadcrumb.groupLabel}
+                  </span>
+                  <ChevronRight size={12} className="app-breadcrumb-sep" aria-hidden="true" />
+                  <span className="app-breadcrumb-page">
+                    {selectedSurgeon ? `Surgeon Profile: ${selectedSurgeon}` : activeBreadcrumb.itemLabel}
+                  </span>
+                </nav>
+              )}
+              <div className="header-title-row">
+                <h1 className="header-title">
               {selectedSurgeon ? `Surgeon Profile: ${selectedSurgeon}` : (
                 <>
                   {activeTab === 'dashboard' && 'ASC Command Center'}
@@ -3958,6 +3275,7 @@ export default function App() {
                   {activeTab === 'daily_admin_brief' && 'Daily Administrator Operational & Financial Brief'}
                   {activeTab === 'weekly_revenue_leakage_report' && 'Weekly Revenue Leakage & Prioritized Recovery Report'}
                   {activeTab === 'monthly_cfo_report' && 'Monthly CFO Financial & Operational Report'}
+                  {activeTab === 'report_center' && 'Report Center'}
                   {activeTab === 'surgeon_scorecard_report' && 'Surgeon Performance Scorecard & Peer Benchmarking'}
                   {activeTab === 'payer_scorecard_report' && 'Payer Reimbursement & Contract Scorecard'}
                   {activeTab === 'cpt_economics_report' && 'CPT Reimbursement, Cost, Margin & OR Duration Report'}
@@ -4032,8 +3350,22 @@ export default function App() {
                   {activeTab === 'audit_logs' && 'Compliance Audit Trail & Provenance'}
                 </>
               )}
-            </h1>
-            <span className="header-subtitle">
+                </h1>
+                {!selectedSurgeon && (
+                  <span
+                    className="header-truth-badge"
+                    title={tabDataTruthBadge.title}
+                    style={{
+                      background: tabDataTruthBadge.bg,
+                      color: tabDataTruthBadge.color,
+                      border: `1px solid ${tabDataTruthBadge.border}`
+                    }}
+                  >
+                    {tabDataTruthBadge.label}
+                  </span>
+                )}
+              </div>
+              <span className="header-subtitle">
               {selectedSurgeon ? '360° clinical operational, preference cards, payer mix, and margin analysis dashboard' : (
                 <>
                   {activeTab === 'dashboard' && 'Real-time operational and financial intelligence for ambulatory surgery centers'}
@@ -4115,6 +3447,7 @@ export default function App() {
                   {activeTab === 'reporting_architecture' && 'Unified H1–H9 report catalog, normalized filters, DQ trust-gate watermarking, automated cron delivery schedules & RBAC access audit'}
                   {activeTab === 'daily_admin_brief' && 'Morning 06:00 AM OR suite pulse, FCOTS delays, pre-bill documentation holds, projected day contribution margin & signed morning huddle'}
                   {activeTab === 'weekly_revenue_leakage_report' && 'Monday 07:00 AM leakage synthesis across unbilled cases, underpayments & carveouts ranked deterministically by expected net recovery'}
+                  {activeTab === 'report_center' && '25 priority report templates with PDF, Excel, CSV and print exports, server-authorized and audited'}
                   {activeTab === 'monthly_cfo_report' && 'GAAP-reconciled P&L waterfall, cash roll-forward bridge, material variance commentary, G2 trust gates & dual-key Controller/CFO close sign-off'}
                   {activeTab === 'surgeon_scorecard_report' && 'Conserved 4-pillar composite scoring, specialty peer benchmarks, CPT implant discipline & role-aware peer privacy'}
                   {activeTab === 'payer_scorecard_report' && 'Conserved 4-pillar payer grading, contract yield compliance, adjudication velocity, carve-out recovery & renewal radar'}
@@ -4197,34 +3530,214 @@ export default function App() {
                   {activeTab === 'case_implant_usage' && 'Authoritative actual implant consumption, 4-tier quantity balancing, UDI tracing, and waste attribution'}
                 </>
               )}
-            </span>
-            {!selectedSurgeon && (
-              <span
-                title={tabDataTruthBadge.title}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '5px',
-                  marginLeft: '10px',
-                  padding: '2px 8px',
-                  borderRadius: '999px',
-                  fontSize: '0.68rem',
-                  fontWeight: 700,
-                  background: tabDataTruthBadge.bg,
-                  color: tabDataTruthBadge.color,
-                  border: `1px solid ${tabDataTruthBadge.border}`,
-                  verticalAlign: 'middle'
-                }}
-              >
-                {tabDataTruthBadge.label}
               </span>
-            )}
+            </div>
+
+            <div className="header-utility-bar">
+              {/* Compact Display Scale & Brightness Control (Available on every page) */}
+              <div className="header-display-control" ref={displayMenuRef}>
+                <button
+                  type="button"
+                  className="header-display-btn"
+                  aria-expanded={displayMenuOpen}
+                  aria-haspopup="dialog"
+                  aria-label="Display font size and brightness controls"
+                  title="Adjust font size and screen brightness"
+                  onClick={() => setDisplayMenuOpen((prev) => !prev)}
+                >
+                  <span style={{ fontWeight: 700, letterSpacing: '-0.02em' }}>A±</span>
+                  <Sun size={14} aria-hidden="true" />
+                </button>
+
+                {displayMenuOpen && (
+                  <div className="header-display-popover" role="dialog" aria-label="Display Preferences">
+                    <div className="header-display-popover-header">
+                      <span className="header-display-popover-title">Display Preferences</span>
+                      <button
+                        type="button"
+                        className="header-display-reset-btn"
+                        disabled={
+                          displayPrefs.fontScale === DEFAULT_DISPLAY_PREFS.fontScale &&
+                          displayPrefs.brightness === DEFAULT_DISPLAY_PREFS.brightness
+                        }
+                        onClick={() => {
+                          const reset = saveDisplayPreferences(DEFAULT_DISPLAY_PREFS);
+                          setDisplayPrefs(reset);
+                        }}
+                      >
+                        Reset
+                      </button>
+                    </div>
+
+                    <div className="display-stepper-row">
+                      <div className="display-stepper-label-row">
+                        <span>Font Size</span>
+                        <span className="display-stepper-value">{displayPrefs.fontScale}%</span>
+                      </div>
+                      <div className="display-stepper-controls">
+                        <button
+                          type="button"
+                          className="display-stepper-btn"
+                          aria-label="Decrease font size"
+                          disabled={displayPrefs.fontScale <= FONT_SCALE_MIN}
+                          onClick={() => updateDisplayPrefs({ fontScale: displayPrefs.fontScale - FONT_SCALE_STEP })}
+                        >
+                          −
+                        </button>
+                        <span className="display-stepper-meter">{FONT_SCALE_MIN}% – {FONT_SCALE_MAX}%</span>
+                        <button
+                          type="button"
+                          className="display-stepper-btn"
+                          aria-label="Increase font size"
+                          disabled={displayPrefs.fontScale >= FONT_SCALE_MAX}
+                          onClick={() => updateDisplayPrefs({ fontScale: displayPrefs.fontScale + FONT_SCALE_STEP })}
+                        >
+                          +
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="display-stepper-row">
+                      <div className="display-stepper-label-row">
+                        <span>Brightness</span>
+                        <span className="display-stepper-value">{displayPrefs.brightness}%</span>
+                      </div>
+                      <div className="display-stepper-controls">
+                        <button
+                          type="button"
+                          className="display-stepper-btn"
+                          aria-label="Decrease brightness"
+                          disabled={displayPrefs.brightness <= BRIGHTNESS_MIN}
+                          onClick={() => updateDisplayPrefs({ brightness: displayPrefs.brightness - BRIGHTNESS_STEP })}
+                        >
+                          −
+                        </button>
+                        <span className="display-stepper-meter">{BRIGHTNESS_MIN}% – {BRIGHTNESS_MAX}%</span>
+                        <button
+                          type="button"
+                          className="display-stepper-btn"
+                          aria-label="Increase brightness"
+                          disabled={displayPrefs.brightness >= BRIGHTNESS_MAX}
+                          onClick={() => updateDisplayPrefs({ brightness: displayPrefs.brightness + BRIGHTNESS_STEP })}
+                        >
+                          +
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <button
+                type="button"
+                className="header-theme-btn"
+                aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+                aria-pressed={theme === 'dark'}
+                title={theme === 'dark' ? 'Switch to Light Theme' : 'Switch to Dark Theme'}
+                onClick={() => setTheme(prev => prev === 'light' ? 'dark' : 'light')}
+              >
+                {theme === 'dark' ? <Moon size={14} aria-hidden="true" /> : <Sun size={14} aria-hidden="true" />}
+              </button>
+
+              {/* Right-side Notification Center (Live Billing, 835, Patient AR & Sync Alerts) */}
+              <NotificationCenter
+                surgeries={filteredSurgeries}
+                activeFacility={activeFacility}
+                lastSyncReceipt={lastSisSyncReceipt}
+                realtimeAgentAlerts={notificationAlerts}
+                realtimeStatus={realtimeStatus}
+                onNavigateTab={(tab) => {
+                  setActiveTab(tab);
+                  setSelectedSurgeon(null);
+                }}
+              />
+
+              {/* Header Compact Account Avatar & Dropdown */}
+              <div className="header-account-container" ref={accountMenuRef}>
+                <button
+                  type="button"
+                  className="header-account-btn"
+                  aria-expanded={accountMenuOpen}
+                  aria-haspopup="menu"
+                  aria-label="Account and credentials menu"
+                  onClick={() => setAccountMenuOpen(prev => !prev)}
+                  title="Account & Credentials"
+                >
+                  {getInitials(authUser?.name || 'Admin')}
+                </button>
+
+                {accountMenuOpen && (
+                  <div className="header-account-dropdown" role="menu">
+                    <div className="dropdown-user-header">
+                      <div className="dropdown-avatar">
+                        {getInitials(authUser?.name || 'Admin')}
+                      </div>
+                      <div className="dropdown-user-info">
+                        <span className="dropdown-user-name">{authUser?.name || 'Admin Director'}</span>
+                        <span className="dropdown-user-role">
+                          {CANONICAL_ROLES.find(r => r.slug === rbacService.normalizeRole(authUser?.role))?.name || (authUser?.role ? String(authUser.role).toUpperCase() : 'Authorized User')}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="dropdown-menu-items">
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="dropdown-item"
+                        onClick={() => {
+                          setActiveTab('profile');
+                          setSelectedSurgeon(null);
+                          setAccountMenuOpen(false);
+                        }}
+                      >
+                        <User size={15} style={{ color: '#0d9488' }} />
+                        <span>My Profile & Credentials</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="dropdown-item"
+                        onClick={() => {
+                          setActiveTab('settings');
+                          setSelectedSurgeon(null);
+                          setAccountMenuOpen(false);
+                        }}
+                      >
+                        <Settings size={15} style={{ color: '#10b981' }} />
+                        <span>System Settings</span>
+                      </button>
+
+                      <div className="dropdown-divider"></div>
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="dropdown-item dropdown-item-danger"
+                        onClick={() => {
+                          handleLogout();
+                          setAccountMenuOpen(false);
+                        }}
+                      >
+                        <LogOut size={15} />
+                        <span>Log Out</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
 
-          <div className="header-actions" style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <div className="header-actions">
             {/* Multi-Facility Switcher Dropdown */}
             <div className="header-facility-container" ref={facilityMenuRef} style={{ position: 'relative' }}>
               <button
+                type="button"
+                aria-expanded={facilityDropdownOpen}
+                aria-haspopup="listbox"
+                aria-label="Switch Surgical Facility"
                 onClick={() => setFacilityDropdownOpen(prev => !prev)}
                 style={{
                   display: 'flex',
@@ -4233,19 +3746,19 @@ export default function App() {
                   background: theme === 'dark' ? 'var(--bg-card)' : 'var(--bg-toggle, #f1f5f9)',
                   border: '1px solid var(--border-color)',
                   color: 'var(--text-primary)',
-                  padding: '7px 15px',
-                  borderRadius: '20px',
+                  padding: '6px 14px',
+                  borderRadius: '10px',
                   cursor: 'pointer',
-                  fontSize: '0.85rem',
+                  fontSize: '0.82rem',
                   fontWeight: '600',
                   transition: 'all 0.2s ease',
-                  boxShadow: '0 2px 5px rgba(0,0,0,0.05)',
+                  boxShadow: '0 1px 2px rgba(15, 23, 42, 0.05)',
                   outline: 'none',
                   flexShrink: 0
                 }}
                 title="Switch Surgical Facility"
               >
-                <Building2 size={15} style={{ color: 'var(--color-blue, #3b82f6)' }} />
+                <Building2 size={15} style={{ color: 'var(--color-teal, #0d9488)' }} />
                 <span>{activeFacility?.name || 'Naples Surgery Center'}</span>
                 <ChevronDown size={14} style={{ opacity: 0.7 }} />
               </button>
@@ -4254,12 +3767,12 @@ export default function App() {
                 <div style={{
                   position: 'absolute',
                   top: 'calc(100% + 8px)',
-                  right: 0,
+                  left: 0,
                   width: '280px',
                   backgroundColor: 'var(--bg-card, #1e293b)',
                   border: '1px solid var(--border-color)',
                   borderRadius: '12px',
-                  boxShadow: '0 10px 25px rgba(0,0,0,0.2)',
+                  boxShadow: '0 10px 25px rgba(15, 23, 42, 0.16)',
                   zIndex: 1000,
                   padding: '8px',
                   display: 'flex',
@@ -4273,6 +3786,7 @@ export default function App() {
                     const isSelected = fac.id === activeFacility?.id;
                     return (
                       <button
+                        type="button"
                         key={fac.id}
                         onClick={() => {
                           setActiveFacility(fac);
@@ -4286,8 +3800,8 @@ export default function App() {
                           padding: '10px 12px',
                           borderRadius: '8px',
                           border: 'none',
-                          background: isSelected ? 'rgba(59, 130, 246, 0.15)' : 'transparent',
-                          color: isSelected ? 'var(--color-blue, #3b82f6)' : 'var(--text-primary)',
+                          background: isSelected ? 'rgba(13, 148, 136, 0.12)' : 'transparent',
+                          color: isSelected ? 'var(--color-teal, #0d9488)' : 'var(--text-primary)',
                           fontWeight: isSelected ? '700' : '500',
                           cursor: 'pointer',
                           textAlign: 'left',
@@ -4299,7 +3813,7 @@ export default function App() {
                           <div>{fac.name}</div>
                           {fac.address && <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', marginTop: '2px' }}>{fac.address}</div>}
                         </div>
-                        {isSelected && <CheckCircle2 size={16} style={{ color: 'var(--color-blue, #3b82f6)' }} />}
+                        {isSelected && <CheckCircle2 size={16} style={{ color: 'var(--color-teal, #0d9488)' }} />}
                       </button>
                     );
                   })}
@@ -4317,7 +3831,7 @@ export default function App() {
                   alignItems: 'center',
                   gap: '6px',
                   fontWeight: '700',
-                  padding: '7px 14px',
+                  padding: '6px 13px',
                   borderRadius: '8px',
                   border: overviewAnalysisTab === activeTab ? '1px solid #0f766e' : '1px solid rgba(13, 148, 136, 0.35)',
                   backgroundColor: overviewAnalysisTab === activeTab ? '#0d9488' : 'rgba(13, 148, 136, 0.1)',
@@ -4337,28 +3851,23 @@ export default function App() {
               <>
 
                 {/* Toggle Group */}
-                <div style={{
-                  display: 'flex',
-                  backgroundColor: 'var(--bg-toggle, #f1f5f9)',
-                  borderRadius: '8px',
-                  padding: '4px',
-                  alignItems: 'center',
-                  border: '1px solid var(--border-light)'
-                }}>
+                <div className="timeframe-toggle-group">
                   {['Day', 'Week', 'Month', 'Year', 'All'].map(filter => (
                     <button
                       key={filter}
-                      onClick={() => setTimeFilter(filter)}
+                      type="button"
+                      onClick={() => handleTimeFilterChange(filter)}
+                      aria-pressed={timeFilter === filter}
                       style={{
                         border: 'none',
                         background: timeFilter === filter ? 'var(--bg-toggle-btn, #fff)' : 'transparent',
-                        color: timeFilter === filter ? (theme === 'dark' ? '#ffffff' : 'var(--color-blue, #3b82f6)') : 'var(--text-muted, #64748b)',
-                        padding: '6px 14px',
+                        color: timeFilter === filter ? (theme === 'dark' ? '#ffffff' : 'var(--color-teal, #0d9488)') : 'var(--text-muted, #64748b)',
+                        padding: '5px 10px',
                         borderRadius: '6px',
-                        fontSize: '0.85rem',
+                        fontSize: '0.8rem',
                         fontWeight: timeFilter === filter ? '700' : '500',
                         cursor: 'pointer',
-                        boxShadow: timeFilter === filter ? '0 1px 3px rgba(0,0,0,0.15)' : 'none',
+                        boxShadow: timeFilter === filter ? '0 1px 3px rgba(15, 23, 42, 0.12)' : 'none',
                         transition: 'all 0.2s',
                         outline: 'none'
                       }}
@@ -4368,119 +3877,180 @@ export default function App() {
                   ))}
                 </div>
 
-                {/* Date Selector */}
+                {/* Date Selector & Calendar-Row Week Pills */}
                 {timeFilter !== 'All' && (
-                  <div style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    backgroundColor: 'var(--bg-toggle, #f1f5f9)',
-                    borderRadius: '8px',
-                    padding: '6px 14px',
-                    gap: '8px',
-                    color: 'var(--text-primary, #334155)',
-                    fontSize: '0.85rem',
-                    fontWeight: '600',
-                    border: '1px solid var(--border-color, #e2e8f0)',
-                    cursor: 'pointer'
-                  }}>
-                    <span style={{ display: 'flex', alignItems: 'center', marginRight: '10px' }}>📅</span>
-                    <DatePicker
-                      selected={filterDate}
-                      onChange={(date) => setFilterDate(date)}
-                      filterDate={timeFilter === 'Week' ? (date) => date.getDay() === 1 : undefined}
-                      showMonthYearPicker={timeFilter === 'Month'}
-                      showYearPicker={timeFilter === 'Year'}
-                      dateFormat={timeFilter === 'Month' ? 'MM/yyyy' : timeFilter === 'Year' ? 'yyyy' : 'MM/dd/yyyy'}
-                      customInput={<CustomDateInput />}
-                      popperPlacement="bottom-end"
-                    />
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                    <div style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      backgroundColor: 'var(--bg-toggle, #f1f5f9)',
+                      borderRadius: '8px',
+                      padding: '6px 14px',
+                      gap: '8px',
+                      color: 'var(--text-primary, #334155)',
+                      fontSize: '0.85rem',
+                      fontWeight: '600',
+                      border: '1px solid var(--border-color, #e2e8f0)',
+                      cursor: 'pointer'
+                    }}>
+                      <DatePicker
+                        selected={filterDate}
+                        onChange={(date) => {
+                          if (!date || Number.isNaN(date.getTime())) return;
+                          setFilterDate(date);
+                          setSelectedWeek(getWeekOfMonth(date) || 1);
+                        }}
+                        onMonthChange={handleDatePickerMonthChange}
+                        calendarStartDay={1}
+                        dayClassName={
+                          timeFilter === 'Week'
+                            ? (date) => (
+                                date.getFullYear() === filterDate.getFullYear() &&
+                                date.getMonth() === filterDate.getMonth() &&
+                                date.getDate() >= activeWeekRange.startDay &&
+                                date.getDate() <= activeWeekRange.endDay
+                                  ? 'calendar-week-highlight'
+                                  : undefined
+                              )
+                            : undefined
+                        }
+                        showMonthYearPicker={timeFilter === 'Month'}
+                        showYearPicker={timeFilter === 'Year'}
+                        dateFormat={timeFilter === 'Month' ? 'MM/yyyy' : timeFilter === 'Year' ? 'yyyy' : 'MM/dd/yyyy'}
+                        customInput={<CustomDateInput weekBadge={timeFilter === 'Week' ? `W${activeWeek}` : null} />}
+                        popperPlacement="bottom-end"
+                        popperClassName="asc-datepicker-popper"
+                      />
+                    </div>
+
+                    {timeFilter === 'Week' && (
+                      <div className="week-pill-strip" role="group" aria-label="Select calendar week of month">
+                        {monthWeekBuckets.map((bucket) => {
+                          const isActiveWeek = bucket.week === activeWeek;
+                          return (
+                            <button
+                              key={bucket.week}
+                              type="button"
+                              className={`week-pill-btn ${isActiveWeek ? 'active' : ''}`}
+                              aria-pressed={isActiveWeek}
+                              title={`${bucket.fullLabel} (${bucket.shortRange})`}
+                              onClick={() => {
+                                setSelectedWeek(bucket.week);
+                                setFilterDate(bucket.startDate);
+                              }}
+                            >
+                              {bucket.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
                 )}
               </>
             )}
-
-            {/* Right-side Notification Center (Live Billing, 835, Patient AR & Sync Alerts) */}
-            <NotificationCenter
-              surgeries={filteredSurgeries}
-              activeFacility={activeFacility}
-              lastSyncReceipt={lastSisSyncReceipt}
-              realtimeAgentAlerts={realtimeAgentAlerts}
-              realtimeStatus={realtimeStatus}
-              onNavigateTab={(tab) => {
-                setActiveTab(tab);
-                setSelectedSurgeon(null);
-              }}
-            />
-
-            {/* Header Compact Account Avatar & Dropdown */}
-            <div className="header-account-container" ref={accountMenuRef}>
-              <button
-                className="header-account-btn"
-                onClick={() => setAccountMenuOpen(prev => !prev)}
-                title="Account & Credentials"
-              >
-                {getInitials(authUser?.name || 'Admin')}
-              </button>
-
-              {accountMenuOpen && (
-                <div className="header-account-dropdown">
-                  <div className="dropdown-user-header">
-                    <div className="dropdown-avatar">
-                      {getInitials(authUser?.name || 'Admin')}
-                    </div>
-                    <div className="dropdown-user-info">
-                      <span className="dropdown-user-name">{authUser?.name || 'Admin Director'}</span>
-                      <span className="dropdown-user-role">
-                        {CANONICAL_ROLES.find(r => r.slug === rbacService.normalizeRole(authUser?.role))?.name || (authUser?.role ? String(authUser.role).toUpperCase() : 'Authorized User')}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="dropdown-menu-items">
-                    <button
-                      className="dropdown-item"
-                      onClick={() => {
-                        setActiveTab('profile');
-                        setSelectedSurgeon(null);
-                        setAccountMenuOpen(false);
-                      }}
-                    >
-                      <User size={15} style={{ color: '#3b82f6' }} />
-                      <span>My Profile & Credentials</span>
-                    </button>
-
-                    <button
-                      className="dropdown-item"
-                      onClick={() => {
-                        setActiveTab('settings');
-                        setSelectedSurgeon(null);
-                        setAccountMenuOpen(false);
-                      }}
-                    >
-                      <Settings size={15} style={{ color: '#10b981' }} />
-                      <span>System Settings</span>
-                    </button>
-
-                    <div className="dropdown-divider"></div>
-
-                    <button
-                      className="dropdown-item dropdown-item-danger"
-                      onClick={() => {
-                        handleLogout();
-                        setAccountMenuOpen(false);
-                      }}
-                    >
-                      <LogOut size={15} />
-                      <span>Log Out</span>
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
           </div>
         </header>
 
         <section className="page-body">
+          {dbFallbackNotice && (
+            <div
+              role="alert"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '12px',
+                padding: '10px 16px',
+                marginBottom: '14px',
+                borderRadius: '8px',
+                border: '1px solid var(--status-warning-border, #fcd34d)',
+                borderLeft: '3px solid var(--warning-color, #d97706)',
+                backgroundColor: 'var(--status-warning-bg, #fffbeb)',
+                color: 'var(--text-primary, #0f172a)',
+                fontSize: '0.82rem',
+                lineHeight: 1.45
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                <AlertTriangle size={16} style={{ color: 'var(--warning-color, #d97706)', flexShrink: 0 }} aria-hidden="true" />
+                <div>
+                  <strong>Live Supabase data unavailable — showing fallback sample data.</strong>{' '}
+                  <span style={{ color: 'var(--text-secondary, #475569)' }}>
+                    Target: <code>{dbFallbackNotice.targetUrl}</code> · Reason: {dbFallbackNotice.reason}
+                  </span>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDbFallbackNotice(null)}
+                aria-label="Dismiss database fallback notice"
+                style={{
+                  background: 'transparent',
+                  border: '1px solid var(--status-warning-border, #fcd34d)',
+                  color: 'var(--text-secondary, #475569)',
+                  borderRadius: '6px',
+                  padding: '3px 8px',
+                  fontSize: '0.75rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  flexShrink: 0
+                }}
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
+          {timeFilter === 'Day' && (() => {
+            const selectedIso = formatLocalIsoDate(filterDate);
+            const currentIso = todayIso();
+            if (!selectedIso || selectedIso <= currentIso) return null;
+            const scheduledCount = (filteredSurgeries || []).filter(
+              (s) => String(s.status || '').toLowerCase() === 'scheduled'
+            ).length;
+            return (
+              <div
+                role="status"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '12px',
+                  padding: '10px 16px',
+                  marginBottom: '14px',
+                  borderRadius: '8px',
+                  border: '1px solid rgba(14, 116, 144, 0.25)',
+                  borderLeft: '3px solid #0e7490',
+                  backgroundColor: 'rgba(14, 116, 144, 0.08)',
+                  color: 'var(--text-primary, #0f172a)',
+                  fontSize: '0.82rem',
+                  lineHeight: 1.45
+                }}
+              >
+                <div>
+                  <strong>Future Scheduled Date ({periodLabel}):</strong>{' '}
+                  {filteredSurgeries.length === 0
+                    ? 'No surgical cases are scheduled on this future date.'
+                    : `${scheduledCount} scheduled case(s) (${filteredSurgeries.length} total). Realized collections, billed claims, and actual OR durations remain $0 / pending until surgeries are performed.`}
+                </div>
+              </div>
+            );
+          })()}
+          {!selectedSurgeon && (() => {
+            const activeWorkspace = getWorkspaceForTab(activeTab);
+            return activeWorkspace ? (
+              <WorkspaceTabBar
+                workspace={activeWorkspace}
+                activeTab={activeTab}
+                onSelectTab={(tabId) => {
+                  if (activeFacility?.id) {
+                    updateWorkspaceFilters({ facilityId: activeFacility.id });
+                  }
+                  handleNavSelect(tabId);
+                }}
+              />
+            ) : null;
+          })()}
           {selectedSurgeon ? (
             <SurgeonProfilePage
               surgeonName={selectedSurgeon}
@@ -4541,6 +4111,10 @@ export default function App() {
                     onTabChange={setActiveTab}
                     timeframe={timeFilter}
                     filterDate={filterDate}
+                    selectedWeek={activeWeek}
+                    periodLabel={periodLabel}
+                    windowStartDate={timeframeDateWindow.windowStartDate}
+                    windowEndDate={timeframeDateWindow.windowEndDate}
                     includeAdvancedCosts={includeAdvancedCosts}
                   />
 
@@ -4558,13 +4132,13 @@ export default function App() {
                         onKeyDown={(e) => handleExecCardKeyDown(e, 'supply_cost_mtd')}
                       >
                         <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <h3 className="card-title"><TermTooltip term="Case Cost Ratio" align="left">Supply Cost Analysis ({timeFilter})</TermTooltip></h3>
+                          <h3 className="card-title"><TermTooltip term="Case Cost Ratio" align="left">Supply Cost Analysis ({periodLabel})</TermTooltip></h3>
                           <span className="kpi-click-hint" style={{ marginTop: 0 }}><Calculator size={11} /> Breakdown</span>
                         </div>
 
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.4fr', gap: '8px', height: '200px', alignItems: 'center' }}>
-                          <div style={{ position: 'relative', width: '100%', height: '130px' }}>
-                            <ResponsiveContainer width="100%" height="100%">
+                        <div className="split-grid-1-14">
+                          <div style={{ position: 'relative', width: '100%', height: '130px', minHeight: '130px', minWidth: 0 }}>
+                            <ResponsiveContainer width="100%" height={130} minWidth={0}>
                               <PieChart>
                                 <Pie
                                   data={executiveOverviewMetrics.dynamicSupplyBreakdown || supplyBreakdown}
@@ -4670,14 +4244,14 @@ export default function App() {
                         onKeyDown={(e) => handleExecCardKeyDown(e, 'cancellation_impact')}
                       >
                         <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <h3 className="card-title"><TermTooltip term="Cancellation Rate" align="right">Cancellation Impact ({timeFilter})</TermTooltip></h3>
+                          <h3 className="card-title"><TermTooltip term="Cancellation Rate" align="right">Cancellation Impact ({periodLabel})</TermTooltip></h3>
                           <span className="kpi-click-hint" style={{ marginTop: 0 }}><Calculator size={11} /> Breakdown</span>
                         </div>
 
                         <div className="cancel-recovery-header">
                           <div className="cancel-stat-box">
                             <span className="cancel-stat-num">{liveDashboardInsights.cancelledCount}</span>
-                            <span className="cancel-stat-label">Cancelled Cases ({timeFilter})</span>
+                            <span className="cancel-stat-label">Cancelled Cases ({periodLabel})</span>
                             <span className="cancel-stat-comparison">Out of {filteredSurgeries.length} filtered cases</span>
                           </div>
                           <div className="cancel-stat-box">
@@ -4863,7 +4437,7 @@ export default function App() {
                   </div>
 
                   {/* Grid Section: Weekly Financial Trends vs Specialty Splits */}
-                  <div className="dashboard-grid" style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr', gap: '20px' }}>
+                  <div className="dashboard-grid split-grid-12-08">
 
                     {/* Financial Trends combination chart */}
                     <div
@@ -4879,14 +4453,14 @@ export default function App() {
                         <h3 className="card-title">Weekly Financial Performance</h3>
                         <span className="kpi-click-hint" style={{ marginTop: 0 }}><Calculator size={11} /> Breakdown</span>
                       </div>
-                      <div style={{ width: '100%', height: '240px', marginTop: '10px' }}>
-                        <ResponsiveContainer width="100%" height="100%">
+                      <div style={{ width: '100%', height: '240px', minHeight: '240px', minWidth: 0, marginTop: '10px' }}>
+                        <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={220}>
                           <BarChart data={executiveOverviewMetrics.financialsTrend} margin={{ top: 10, right: 5, left: -20, bottom: 5 }}>
                             <XAxis dataKey="name" stroke="#5e6c84" fontSize={10} tickLine={false} />
                             <YAxis domain={[0, (dataMax) => Math.ceil((Number(dataMax) || 10000) * 1.15 / 50000) * 50000]} allowDataOverflow={true} stroke="#5e6c84" fontSize={10} tickLine={false} />
-                            <Tooltip contentStyle={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)', boxShadow: '0 2px 8px rgba(0,0,0,0.08)', fontSize: '11px', color: 'var(--text-primary)' }} />
+                            <Tooltip contentStyle={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)', boxShadow: '0 2px 8px rgba(0,0,0,0.08)', fontSize: '0.6875rem', color: 'var(--text-primary)' }} />
                             <Legend />
-                            <Bar dataKey="revenue" fill="var(--color-blue)" name="Gross Revenue" radius={[4, 4, 0, 0]} />
+                            <Bar dataKey="revenue" fill="var(--color-blue)" name="Net Revenue (Expected)" radius={[4, 4, 0, 0]} />
                             <Bar dataKey="cost" fill="var(--color-grey)" name="Operating Costs" radius={[4, 4, 0, 0]} />
                           </BarChart>
                         </ResponsiveContainer>
@@ -4907,9 +4481,9 @@ export default function App() {
                         <span className="kpi-click-hint" style={{ marginTop: 0 }}><Calculator size={11} /> Breakdown</span>
                       </div>
 
-                      <div style={{ display: 'grid', gridTemplateColumns: '1.1fr 1.3fr', gap: '8px', height: '240px', alignItems: 'center' }}>
-                        <div style={{ position: 'relative', width: '100%', height: '140px' }}>
-                          <ResponsiveContainer width="100%" height="100%">
+                      <div className="split-grid-11-13" style={{ minHeight: '240px' }}>
+                        <div style={{ position: 'relative', width: '100%', height: '140px', minHeight: '140px', minWidth: 0 }}>
+                          <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={130}>
                             <PieChart>
                               <Pie
                                 data={executiveOverviewMetrics.specialtyDist}
@@ -4966,6 +4540,7 @@ export default function App() {
                       borderRadius: '8px',
                       padding: '16px 20px',
                       display: 'flex',
+                      flexWrap: 'wrap',
                       alignItems: 'center',
                       justifyContent: 'space-between',
                       gap: '16px'
@@ -4981,7 +4556,7 @@ export default function App() {
                           <span className="kpi-click-hint" style={{ marginTop: 0 }}><Calculator size={11} /> Click to inspect math</span>
                         </h4>
                         <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', margin: '4px 0 0 0', lineHeight: '1.4' }}>
-                          1. <strong>Top Specialty Performance:</strong> {executiveOverviewMetrics.topSpecialty ? `${executiveOverviewMetrics.topSpecialty.name} leads volume with ${executiveOverviewMetrics.topSpecialty.value} completed cases generating ${executiveOverviewMetrics.topSpecialty.revenue.toLocaleString('en-US', { style: 'currency', currency: 'USD' })} in gross billing.` : 'No specialty data available.'}<br />
+                          1. <strong>Top Specialty Performance:</strong> {executiveOverviewMetrics.topSpecialty ? `${executiveOverviewMetrics.topSpecialty.name} leads volume with ${executiveOverviewMetrics.topSpecialty.value} completed cases generating ${executiveOverviewMetrics.topSpecialty.revenue.toLocaleString('en-US', { style: 'currency', currency: 'USD' })} in expected net revenue.` : 'No specialty data available.'}<br />
                           2. <strong>Facility Scorecard Highlight:</strong> {executiveOverviewMetrics.topFacility ? `${executiveOverviewMetrics.topFacility.name} is operating at ${executiveOverviewMetrics.topFacility.util}% capacity with a net financial margin contribution of ${executiveOverviewMetrics.topFacility.netMargin.toLocaleString('en-US', { style: 'currency', currency: 'USD' })}.` : 'No facility data available.'}<br />
                           3. <strong>Operational Cost Efficiency:</strong> Total recorded case expenditure across all logs stands at {executiveOverviewMetrics.totalDirectCost.toLocaleString('en-US', { style: 'currency', currency: 'USD' })} ({executiveOverviewMetrics.costRatioPct}% of gross revenue), with an average per-case net contribution of {executiveOverviewMetrics.avgContribution.toLocaleString('en-US', { style: 'currency', currency: 'USD' })}.
                         </p>
@@ -5002,7 +4577,7 @@ export default function App() {
                   {/* Facility Comparative Scoreboard table */}
                   <div className="dashboard-card">
                     <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-                      <h3 className="card-title">ASC Facility Scorecard</h3>
+                      <h3 className="card-title">Operating Room Scorecard</h3>
                       <span className="card-subtitle-note">Click any row to inspect calculation • Updated {new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
                     </div>
 
@@ -5014,7 +4589,7 @@ export default function App() {
                             <th>Completed Cases</th>
                             <th><TermTooltip term="OR Utilization">OR Utilization %</TermTooltip></th>
                             <th><TermTooltip term="Profitable Utilization">Profitable Util %</TermTooltip></th>
-                            <th>Gross Revenue</th>
+                            <th>Net Revenue (Expected)</th>
                             <th>Direct Cost</th>
                             <th>Net Margin</th>
                             <th>Cancellations</th>
@@ -5054,16 +4629,16 @@ export default function App() {
               ========================================== */}
               {(activeTab === 'or' || (activeTab === 'dashboard' && dashboardSubTab === 'or')) && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                  <div className="kpi-row" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
+                  <div className="kpi-row kpi-row-4">
                     <div className="kpi-card">
                       <span className="kpi-label">Average Turnover Time</span>
                       <span className="kpi-value">{orPerformanceMetrics.avgTurnover} mins</span>
                       <span className="kpi-trend positive">↗ Across {orPerformanceMetrics.turnoverCount} logged turnovers</span>
                     </div>
                     <div className="kpi-card">
-                      <span className="kpi-label">Unused Block Time</span>
+                      <span className="kpi-label">Unused OR Time</span>
                       <span className="kpi-value">{orPerformanceMetrics.leakageHrs} hrs</span>
-                      <span className="kpi-trend negative">↘ Calculated operational leakage</span>
+                      <span className="kpi-trend negative">↘ Active-OR-day 540m basis ({orPerformanceMetrics.operatingDaysCount} days)</span>
                     </div>
                     <div className="kpi-card">
                       <span className="kpi-label">Scheduling Gaps (&gt;30m)</span>
@@ -5077,7 +4652,7 @@ export default function App() {
                     </div>
                   </div>
 
-                  <div className="dashboard-grid" style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr', gap: '20px' }}>
+                  <div className="dashboard-grid split-grid-12-08">
                     <div className="dashboard-card">
                       <div className="card-header">
                         <h3 className="card-title">Room Utilization % by OR</h3>
@@ -5129,13 +4704,13 @@ export default function App() {
                       <div className="card-header">
                         <h3 className="card-title">Root Cause Analysis</h3>
                       </div>
-                      <div style={{ display: 'grid', gridTemplateColumns: '1.1fr 1.3fr', gap: '8px', height: '200px', alignItems: 'center' }}>
-                        <div style={{ position: 'relative', width: '100%', height: '130px' }}>
-                          <ResponsiveContainer width="100%" height="100%">
+                      <div className="split-grid-11-13">
+                        <div style={{ position: 'relative', width: '100%', height: '130px', minHeight: '130px', minWidth: 0 }}>
+                          <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={120}>
                             <PieChart>
-                              <Tooltip contentStyle={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)', boxShadow: '0 2px 8px rgba(0,0,0,0.08)', fontSize: '10px', color: 'var(--text-primary)' }} />
+                              <Tooltip contentStyle={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)', boxShadow: '0 2px 8px rgba(0,0,0,0.08)', fontSize: '0.625rem', color: 'var(--text-primary)' }} />
                               <Pie
-                                data={orPerformanceMetrics.rootCausesPie || MOCK_OR_ROOT_CAUSES_PIE}
+                                data={orPerformanceMetrics.rootCausesPie || []}
                                 cx="50%"
                                 cy="50%"
                                 innerRadius={40}
@@ -5143,7 +4718,7 @@ export default function App() {
                                 paddingAngle={2}
                                 dataKey="value"
                               >
-                                {(orPerformanceMetrics.rootCausesPie || MOCK_OR_ROOT_CAUSES_PIE).map((entry, index) => (
+                                {(orPerformanceMetrics.rootCausesPie || []).map((entry, index) => (
                                   <Cell key={`cell-${index}`} fill={entry.color} />
                                 ))}
                               </Pie>
@@ -5156,7 +4731,7 @@ export default function App() {
                         </div>
 
                         <div className="donut-legend-container">
-                          {(orPerformanceMetrics.rootCausesPie || MOCK_OR_ROOT_CAUSES_PIE).map((item, idx) => (
+                          {(orPerformanceMetrics.rootCausesPie || []).map((item, idx) => (
                             <div className="donut-legend-item" key={idx}>
                               <div className="donut-legend-label">
                                 <div className="donut-legend-color" style={{ backgroundColor: item.color }} />
@@ -5176,13 +4751,13 @@ export default function App() {
                       <div className="card-header">
                         <h3 className="card-title">OR Block Allocations</h3>
                       </div>
-                      <div style={{ display: 'grid', gridTemplateColumns: '1.1fr 1.3fr', gap: '8px', height: '200px', alignItems: 'center' }}>
-                        <div style={{ position: 'relative', width: '100%', height: '130px' }}>
-                          <ResponsiveContainer width="100%" height="100%">
+                      <div className="split-grid-11-13">
+                        <div style={{ position: 'relative', width: '100%', height: '130px', minHeight: '130px', minWidth: 0 }}>
+                          <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={120}>
                             <PieChart>
-                              <Tooltip contentStyle={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)', boxShadow: '0 2px 8px rgba(0,0,0,0.08)', fontSize: '10px', color: 'var(--text-primary)' }} />
+                              <Tooltip contentStyle={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)', boxShadow: '0 2px 8px rgba(0,0,0,0.08)', fontSize: '0.625rem', color: 'var(--text-primary)' }} />
                               <Pie
-                                data={orPerformanceMetrics.blockAllocPie || MOCK_OR_BLOCK_ALLOC_PIE}
+                                data={orPerformanceMetrics.blockAllocPie || []}
                                 cx="50%"
                                 cy="50%"
                                 innerRadius={40}
@@ -5190,7 +4765,7 @@ export default function App() {
                                 paddingAngle={2}
                                 dataKey="value"
                               >
-                                {(orPerformanceMetrics.blockAllocPie || MOCK_OR_BLOCK_ALLOC_PIE).map((entry, index) => (
+                                {(orPerformanceMetrics.blockAllocPie || []).map((entry, index) => (
                                   <Cell key={`cell-${index}`} fill={entry.color} />
                                 ))}
                               </Pie>
@@ -5203,7 +4778,7 @@ export default function App() {
                         </div>
 
                         <div className="donut-legend-container">
-                          {(orPerformanceMetrics.blockAllocPie || MOCK_OR_BLOCK_ALLOC_PIE).map((item, idx) => (
+                          {(orPerformanceMetrics.blockAllocPie || []).map((item, idx) => (
                             <div className="donut-legend-item" key={idx}>
                               <div className="donut-legend-label">
                                 <div className="donut-legend-color" style={{ backgroundColor: item.color }} />
@@ -5223,13 +4798,13 @@ export default function App() {
                       <div className="card-header">
                         <h3 className="card-title">Turnover Time Distribution</h3>
                       </div>
-                      <div style={{ display: 'grid', gridTemplateColumns: '1.1fr 1.3fr', gap: '8px', height: '200px', alignItems: 'center' }}>
-                        <div style={{ position: 'relative', width: '100%', height: '130px' }}>
-                          <ResponsiveContainer width="100%" height="100%">
+                      <div className="split-grid-11-13">
+                        <div style={{ position: 'relative', width: '100%', height: '130px', minHeight: '130px', minWidth: 0 }}>
+                          <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={120}>
                             <PieChart>
-                              <Tooltip contentStyle={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)', boxShadow: '0 2px 8px rgba(0,0,0,0.08)', fontSize: '10px', color: 'var(--text-primary)' }} />
+                              <Tooltip contentStyle={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)', boxShadow: '0 2px 8px rgba(0,0,0,0.08)', fontSize: '0.625rem', color: 'var(--text-primary)' }} />
                               <Pie
-                                data={orPerformanceMetrics.turnoverEffPie || MOCK_OR_TURNOVER_EFF_PIE}
+                                data={orPerformanceMetrics.turnoverEffPie || []}
                                 cx="50%"
                                 cy="50%"
                                 innerRadius={40}
@@ -5237,7 +4812,7 @@ export default function App() {
                                 paddingAngle={2}
                                 dataKey="value"
                               >
-                                {(orPerformanceMetrics.turnoverEffPie || MOCK_OR_TURNOVER_EFF_PIE).map((entry, index) => (
+                                {(orPerformanceMetrics.turnoverEffPie || []).map((entry, index) => (
                                   <Cell key={`cell-${index}`} fill={entry.color} />
                                 ))}
                               </Pie>
@@ -5250,7 +4825,7 @@ export default function App() {
                         </div>
 
                         <div className="donut-legend-container">
-                          {(orPerformanceMetrics.turnoverEffPie || MOCK_OR_TURNOVER_EFF_PIE).map((item, idx) => (
+                          {(orPerformanceMetrics.turnoverEffPie || []).map((item, idx) => (
                             <div className="donut-legend-item" key={idx}>
                               <div className="donut-legend-label">
                                 <div className="donut-legend-color" style={{ backgroundColor: item.color }} />
@@ -5314,30 +4889,30 @@ export default function App() {
                             <>
                               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))', gap: '14px' }}>
                                 <div style={{ background: 'var(--bg-subtab)', border: '1px solid var(--border-card)', borderRadius: '10px', padding: '16px' }}>
-                                  <div style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>Active Surgeons</div>
-                                  <div style={{ fontSize: '24px', fontWeight: 700, color: 'var(--text-primary)', marginTop: '4px' }}>{list.length}</div>
-                                  <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px' }}>{totalCases} total cases done</div>
+                                  <div style={{ fontSize: '0.6875rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>Active Surgeons</div>
+                                  <div style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--text-primary)', marginTop: '4px' }}>{list.length}</div>
+                                  <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '4px' }}>{totalCases} total cases done</div>
                                 </div>
                                 <div style={{ background: 'var(--bg-subtab)', border: '1px solid var(--border-card)', borderRadius: '10px', padding: '16px' }}>
-                                  <div style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>Total Revenue</div>
-                                  <div style={{ fontSize: '24px', fontWeight: 700, color: 'var(--color-blue)', marginTop: '4px' }}>${totalRev.toLocaleString('en-US')}</div>
-                                  <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px' }}>Gross facility surgical revenue</div>
+                                  <div style={{ fontSize: '0.6875rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>Total Revenue</div>
+                                  <div style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--color-blue)', marginTop: '4px' }}>${totalRev.toLocaleString('en-US')}</div>
+                                  <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '4px' }}>Gross facility surgical revenue</div>
                                 </div>
                                 <div style={{ background: 'var(--bg-subtab)', border: '1px solid var(--border-card)', borderRadius: '10px', padding: '16px' }}>
-                                  <div style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>Net Margin Contribution</div>
-                                  <div style={{ fontSize: '24px', fontWeight: 700, color: 'var(--color-green)', marginTop: '4px' }}>${totalMargin.toLocaleString('en-US')}</div>
-                                  <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px' }}>Net of supply costs</div>
+                                  <div style={{ fontSize: '0.6875rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>Net Margin Contribution</div>
+                                  <div style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--color-green)', marginTop: '4px' }}>${totalMargin.toLocaleString('en-US')}</div>
+                                  <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '4px' }}>Net of supply costs</div>
                                 </div>
                                 <div style={{ background: 'var(--bg-subtab)', border: '1px solid var(--border-card)', borderRadius: '10px', padding: '16px' }}>
-                                  <div style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>Avg Turnover Time</div>
-                                  <div style={{ fontSize: '24px', fontWeight: 700, color: avgTurnover > 20 ? 'var(--color-orange)' : 'var(--color-green)', marginTop: '4px' }}>{avgTurnover} mins</div>
-                                  <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px' }}>Target: ≤ 20 mins</div>
+                                  <div style={{ fontSize: '0.6875rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>Avg Turnover Time</div>
+                                  <div style={{ fontSize: '1.5rem', fontWeight: 700, color: avgTurnover > 20 ? 'var(--color-orange)' : 'var(--color-green)', marginTop: '4px' }}>{avgTurnover} mins</div>
+                                  <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '4px' }}>Target: ≤ 20 mins</div>
                                 </div>
                               </div>
 
                               <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-card)', borderRadius: '10px', padding: '18px' }}>
-                                <h4 style={{ margin: '0 0 10px 0', fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)' }}>How Surgeon Performance Works</h4>
-                                <ul style={{ margin: 0, paddingLeft: '18px', color: 'var(--text-secondary)', fontSize: '13.5px', lineHeight: 1.7 }}>
+                                <h4 style={{ margin: '0 0 10px 0', fontSize: '0.9375rem', fontWeight: 700, color: 'var(--text-primary)' }}>How Surgeon Performance Works</h4>
+                                <ul style={{ margin: 0, paddingLeft: '18px', color: 'var(--text-secondary)', fontSize: '0.8438rem', lineHeight: 1.7 }}>
                                   <li><strong>Efficiency &amp; Financial Rollup:</strong> Aggregates each surgeon&apos;s completed/scheduled cases, average procedure duration, room turnover time, revenue, supplies, and net margin contribution.</li>
                                   <li><strong>Surgeon 360° Profile Drilldown:</strong> Clicking any surgeon row opens their full profile (Overview, Financials &amp; CPTs, Payer Mix, Supply Card Audit, OR Blocks).</li>
                                   <li><strong>Reporting &amp; Export:</strong> Supports one-click CSV download and browser print reporting.</li>
@@ -5345,8 +4920,8 @@ export default function App() {
                               </div>
 
                               <div style={{ background: 'var(--bg-card)', border: '1px solid rgba(37, 99, 235, 0.25)', borderRadius: '10px', padding: '18px' }}>
-                                <h4 style={{ margin: '0 0 10px 0', fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)' }}>AI Efficiency &amp; Margin Analysis</h4>
-                                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '13.5px', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+                                <h4 style={{ margin: '0 0 10px 0', fontSize: '0.9375rem', fontWeight: 700, color: 'var(--text-primary)' }}>AI Efficiency &amp; Margin Analysis</h4>
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '0.8438rem', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
                                   <div>
                                     <strong style={{ color: 'var(--text-primary)' }}>1. Top Margin Leader:</strong>{' '}
                                     {topMarg
@@ -5370,13 +4945,6 @@ export default function App() {
                         <div className="card-header">
                           <h3 className="card-title">Surgeon Efficiency & Financial Contribution</h3>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                            <button
-                              type="button"
-                              className="btn-header"
-                              onClick={() => setShowPerformanceOverview(true)}
-                            >
-                              Overview &amp; AI Analysis
-                            </button>
                             <button
                               type="button"
                               className="btn-header"
@@ -5515,7 +5083,7 @@ export default function App() {
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
                     <div className="dashboard-card">
                       <div className="card-header">
-                        <h3 className="card-title">Facility Financial Analytics ({timeFilter})</h3>
+                        <h3 className="card-title">Facility Financial Analytics ({periodLabel})</h3>
                         <div style={{ display: 'flex', gap: '8px' }}>
                           <button type="button" className="btn-header" onClick={() => setActiveTab('case_ledger')}>Open Case Ledger</button>
                           <button type="button" className="btn-header" onClick={() => setActiveTab('management_pnl')}>Open Management P&amp;L</button>
@@ -5535,7 +5103,7 @@ export default function App() {
                         </div>
                         <div style={{ padding: '12px', border: '1px solid var(--border-light)', borderRadius: '8px' }}>
                           <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Direct Clinical Cost</div>
-                          <div style={{ fontSize: '1.2rem', fontWeight: 700 }}>${Math.round(fin.totalDirectCost || 0).toLocaleString()}</div>
+                          <div style={{ fontSize: '1.2rem', fontWeight: 700 }}>${Math.round(fin.totalDirectCosts ?? fin.totalDirectCost ?? 0).toLocaleString()}</div>
                         </div>
                         <div style={{ padding: '12px', border: '1px solid var(--border-light)', borderRadius: '8px' }}>
                           <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Contribution Margin</div>
@@ -5555,7 +5123,7 @@ export default function App() {
                 return (
                   <div className="dashboard-card">
                     <div className="card-header">
-                      <h3 className="card-title">Ambulatory Surgery Code Financial Base ({timeFilter})</h3>
+                      <h3 className="card-title">Ambulatory Surgery Code Financial Base ({periodLabel})</h3>
                       <div style={{ display: 'flex', gap: '10px' }}>
                         <div style={{ position: 'relative' }}>
                           <Search size={14} style={{ position: 'absolute', left: '10px', top: '10px', color: 'var(--text-muted)' }} />
@@ -5585,14 +5153,14 @@ export default function App() {
                             <th>Labor Cost</th>
                             <th>Implants / Supplies</th>
                             <th><TermTooltip term="Contribution Margin">Contrib. Margin</TermTooltip></th>
-                            <th><TermTooltip term="EBITDA">EBITDA %</TermTooltip></th>
+                            <th><TermTooltip term="Contribution Margin">Contrib. Margin %</TermTooltip></th>
                           </tr>
                         </thead>
                         <tbody>
                           {liveCptRows.length === 0 ? (
                             <tr>
                               <td colSpan={10} style={{ textAlign: 'center', color: 'var(--text-secondary)', padding: '20px' }}>
-                                No CPT case logs recorded for {timeFilter}. Switch filter to Month or All to inspect all procedures.
+                                No CPT case logs recorded for {periodLabel}. Switch filter to Month or All to inspect all procedures.
                               </td>
                             </tr>
                           ) : liveCptRows.map(cpt => (
@@ -5641,9 +5209,9 @@ export default function App() {
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
 
                     {/* Live Supply KPI insights */}
-                    <div className="kpi-row" style={{ gridTemplateColumns: '1fr 1fr 1fr' }}>
+                    <div className="kpi-row kpi-row-3">
                       <div className="kpi-card">
-                        <span className="kpi-label">Total Recorded Direct Supply &amp; Implant Spend ({timeFilter})</span>
+                        <span className="kpi-label">Total Recorded Direct Supply &amp; Implant Spend ({periodLabel})</span>
                         <span className="kpi-value" style={{ color: '#0d9488' }}>{formatCurrency(supplySummary.totalSpend)}</span>
                         <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
                           Across {supplySummary.caseCount} active cases (${supplySummary.avgPerCase.toLocaleString()}/case)
@@ -5668,7 +5236,7 @@ export default function App() {
                     {/* Live Specialty & Surgeon Supply Spend Breakdown */}
                     <div className="dashboard-card">
                       <div className="card-header">
-                        <h3 className="card-title"><Package size={16} /> Live Supply &amp; Implant Spend Breakdown ({timeFilter})</h3>
+                        <h3 className="card-title"><Package size={16} /> Live Supply &amp; Implant Spend Breakdown ({periodLabel})</h3>
                         <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
                           Meds ${supplySummary.medsTotal.toLocaleString()} • Trays ${supplySummary.traysTotal.toLocaleString()}
                         </span>
@@ -5676,10 +5244,10 @@ export default function App() {
 
                       {supplySummary.caseCount === 0 ? (
                         <div style={{ padding: '24px', textAlign: 'center', color: 'var(--text-secondary)' }}>
-                          No supply cases logged for {timeFilter}. Switch filter to Month or All to inspect facility spend.
+                          No supply cases logged for {periodLabel}. Switch filter to Month or All to inspect facility spend.
                         </div>
                       ) : (
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.2fr', gap: '20px' }}>
+                        <div className="split-grid-1-12">
                           <div>
                             <h4 style={{ fontSize: '0.85rem', color: 'var(--text-primary)', marginBottom: '10px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Spend by Specialty</h4>
                             <div className="custom-table-container" style={{ border: '1px solid var(--border-color)', borderRadius: '6px' }}>
@@ -5722,7 +5290,7 @@ export default function App() {
                                   {supplySummary.bySurgeon.slice(0, 12).map(surg => (
                                     <tr
                                       key={surg.name}
-                                      onClick={() => { setSelectedSurgeon(surg.name); setProfileTab('supply'); }}
+                                      onClick={() => { setSelectedSurgeon(surg.name); setProfileTab('financials'); }}
                                       style={{ cursor: 'pointer' }}
                                       className="clickable-row"
                                     >
@@ -5828,7 +5396,7 @@ export default function App() {
 
                 return (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                    <div className="kpi-row" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
+                    <div className="kpi-row kpi-row-4">
                       <div className="kpi-card" style={{ cursor: 'help' }} title="Cancellation Rate: Percentage of total scheduled surgical cases that were cancelled (facility target: < 5.0%).">
                         <span className="kpi-label">Cancellation Rate</span>
                         <span className="kpi-value" style={{ color: cancelledCount > 0 ? 'var(--color-red)' : 'var(--color-green)' }}>{cancelRate}%</span>
@@ -5875,8 +5443,10 @@ export default function App() {
                         borderRadius: '12px',
                         padding: '16px 20px',
                         display: 'flex',
+                        flexWrap: 'wrap',
                         alignItems: 'center',
                         justifyContent: 'space-between',
+                        gap: '12px',
                         marginBottom: '10px'
                       }}
                     >
@@ -5896,15 +5466,7 @@ export default function App() {
                         </div>
                       </div>
 
-                      <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                        <button
-                          className="btn-header"
-                          onClick={() => setShowCancellationsOverview(true)}
-                          style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: '600' }}
-                        >
-                          <Sparkles size={14} />
-                          Overview & AI Analysis
-                        </button>
+                      <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
                         <button
                           className="btn-header btn-primary"
                           onClick={() => setShowAutoSuggest(!showAutoSuggest)}
@@ -5966,7 +5528,7 @@ export default function App() {
                       </div>
                     )}
 
-                    <div className="dashboard-grid" style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr', gap: '20px' }}>
+                    <div className="dashboard-grid split-grid-12-08">
                       <div className="dashboard-card">
                         <div className="card-header">
                           <h3 className="card-title">Cancelled Surgeries Log ({cancelledCount})</h3>
@@ -6078,7 +5640,7 @@ export default function App() {
               {activeTab === 'reports' && (
                 <div className="dashboard-card">
                   <div className="card-header">
-                    <h3 className="card-title">Reports &amp; Analytics ({timeFilter})</h3>
+                    <h3 className="card-title">Reports &amp; Analytics ({periodLabel})</h3>
                     <div style={{ display: 'flex', gap: '8px' }}>
                       <button type="button" className="btn-header" onClick={() => setActiveTab('daily_admin_brief')}>Daily Admin Brief</button>
                       <button type="button" className="btn-header" onClick={() => setActiveTab('monthly_cfo_report')}>Monthly CFO Report</button>
@@ -6096,7 +5658,7 @@ export default function App() {
               {activeTab === 'data' && (
                 <div className="dashboard-card">
                   <div className="card-header">
-                    <h3 className="card-title">Live Data Explorer ({timeFilter})</h3>
+                    <h3 className="card-title">Live Data Explorer ({periodLabel})</h3>
                     <button type="button" className="btn-header" onClick={() => setActiveTab('case_ledger')}>Open Full Case Ledger</button>
                   </div>
                   <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
@@ -6583,6 +6145,8 @@ export default function App() {
                   blockDefinitions={orBlockDefinitionsList}
                   roomStaffingWindows={roomStaffingWindowsList}
                   surgeonsList={surgeonsList}
+                  windowStartDate={timeframeDateWindow.windowStartDate}
+                  windowEndDate={timeframeDateWindow.windowEndDate}
                   activeFacility={activeFacility}
                 />
               )}
@@ -6598,6 +6162,8 @@ export default function App() {
                   blockDefinitions={orBlockDefinitionsList}
                   roomStaffingWindows={roomStaffingWindowsList}
                   surgeonsList={surgeonsList}
+                  windowStartDate={timeframeDateWindow.windowStartDate}
+                  windowEndDate={timeframeDateWindow.windowEndDate}
                   activeFacility={activeFacility}
                 />
               )}
@@ -6656,6 +6222,12 @@ export default function App() {
                 <SurgeonIntelligenceView
                   surgeons={surgeonsList}
                   surgeries={filteredSurgeries}
+                  historySurgeries={surgeries}
+                  orBlocks={orBlockScheduleList}
+                  globalTimeframe={timeFilter}
+                  filterDate={filterDate}
+                  selectedWeek={activeWeek}
+                  periodLabel={periodLabel}
                   activeFacility={activeFacility}
                   onNavigateTab={(tab) => { setActiveTab(tab); setSelectedSurgeon(null); }}
                 />
@@ -6669,6 +6241,11 @@ export default function App() {
                   surgeons={surgeonsList}
                   surgeries={filteredSurgeries}
                   cptCodes={cptCodesList}
+                  orBlocks={orBlockScheduleList}
+                  globalTimeframe={timeFilter}
+                  filterDate={filterDate}
+                  selectedWeek={activeWeek}
+                  periodLabel={periodLabel}
                   activeFacility={activeFacility}
                   onNavigateTab={(tab) => { setActiveTab(tab); setSelectedSurgeon(null); }}
                 />
@@ -6682,6 +6259,11 @@ export default function App() {
                   surgeons={surgeonsList}
                   surgeries={filteredSurgeries}
                   cptCodes={cptCodesList}
+                  orBlocks={orBlockScheduleList}
+                  globalTimeframe={timeFilter}
+                  filterDate={filterDate}
+                  selectedWeek={activeWeek}
+                  periodLabel={periodLabel}
                   activeFacility={activeFacility}
                 />
               )}
@@ -7297,6 +6879,14 @@ export default function App() {
               {/* ==========================================
               TAB: MONTHLY CFO REPORT (PHASE H3 - MODULE 17 REPORTING)
               ========================================== */}
+              {activeTab === 'report_center' && (
+                <ReportCenterView
+                  activeFacility={activeFacility}
+                  surgeries={surgeries}
+                  userRole={userRole}
+                  enabled={Boolean(REPORT_ENV?.enableReportCenter)}
+                />
+              )}
               {activeTab === 'monthly_cfo_report' && (
                 <MonthlyCfoReportView
                   activeFacility={activeFacility}
@@ -7705,6 +7295,7 @@ export default function App() {
                   surgeons={surgeonsList}
                   cptCodes={cptCodesList}
                   surgeries={filteredSurgeries}
+                  historySurgeries={surgeries}
                   activeFacility={activeFacility}
                   facilities={facilities}
                   isSuperAdmin={isSuperAdmin}
@@ -8023,6 +7614,7 @@ export default function App() {
       />
 
       <GlobalGlossaryTooltipManager activeTab={activeTab} />
+      <ExportStatusToast />
 
       <Chatbot />
 
@@ -8063,5 +7655,13 @@ export default function App() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <WorkspaceFilterProvider>
+      <AppShell />
+    </WorkspaceFilterProvider>
   );
 }

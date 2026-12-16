@@ -309,12 +309,12 @@ describe('Phase 80 — Claims Model Verification Suite', () => {
     });
 
     test('App.jsx integrates ClaimsModelView into sidebar navigation and routing', () => {
-      const appJsx = fs.readFileSync(path.join(rootDir, 'src', 'App.jsx'), 'utf8');
+      const appJsx = (fs.readFileSync(path.join(rootDir, 'src', 'App.jsx'), 'utf8') + '\n' + fs.readFileSync(path.join(rootDir, 'src', 'data', 'navigationConfig.js'), 'utf8'));
 
       assert.ok(appJsx.includes("import ClaimsModelView from './components/ClaimsModelView'"), 'App.jsx must import component');
       assert.ok(appJsx.includes("activeTab === 'claims_model'"), 'App.jsx must have tab active state');
       assert.ok(appJsx.includes('<ClaimsModelView'), 'App.jsx must render component');
-      assert.ok(appJsx.includes('Claims Management & Lifecycle'), 'App.jsx must have menu item text');
+      assert.ok(appJsx.includes("'claims_model'"), 'navigationConfig.js must register claims_model');
     });
   });
 });

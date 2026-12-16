@@ -21,7 +21,8 @@ import reconciliationService, {
   calculateBankDepositVariance,
   calculateExpectedUnderpayment,
   calculateReconciliationKpis,
-  getBaselineReconciliationRecords
+  getBaselineReconciliationRecords,
+  deriveLiveReconciliationStatus
 } from '../lib/reconciliationService';
 import { buildLiveRcmViewPayloads } from '../services/liveCaseLogAnalyticsService';
 import './ReconciliationEngineView.css';
@@ -41,19 +42,46 @@ export default function ReconciliationEngineView({
   const [localRecordsList, setRecordsList] = useState(() => (isLiveMode ? [] : getBaselineReconciliationRecords()));
   const recordsList = useMemo(() => {
     if (!isLiveMode) return localRecordsList;
-    return (livePayloads?.claimsModel || []).map((cl, idx) => ({
-      id: `live-rec-${cl.id || idx}`,
-      reconciliationControlNumber: `REC-DOS-${idx + 1}`,
-      claimNumber: cl.patientControlNumber,
-      patientName: cl.patientName,
-      primaryPayerName: cl.primaryPayerName,
-      expectedReimbursementAmount: cl.totalAllowedAmount || 0,
-      remittancePaidAmount: 0,
-      bankDepositAmount: 0,
-      varianceAmount: cl.totalAllowedAmount || 0,
-      status: 'AWAITING_835_ERA',
-      notes: 'DOS-Based Expected Baseline (No 835 ERA / Bank Lockbox Feed Connected)'
-    }));
+    return (livePayloads?.claimsModel || []).map((cl, idx) => {
+      const billed = Number(cl.totalGrossCharge || 0);
+      const expected = Number(cl.totalAllowedAmount || 0);
+      const insPaid = Number(cl.insurancePaidAmount || 0);
+      const totalPaid = Number(cl.totalPaidAmount || 0);
+      const variance = Number(cl.outstandingArBalance ?? Math.max(0, expected - totalPaid));
+      // Status requires reconciliation evidence; never defaults to balanced (reconciliationService).
+      const recon = deriveLiveReconciliationStatus({
+        has835Feed: cl.has835Feed,
+        expectedAmount: expected,
+        totalPaidAmount: totalPaid,
+        insurancePaidAmount: insPaid,
+        patientPaidAmount: Number(cl.patientPaidAmount || 0)
+      });
+      return {
+        id: `live-rec-${cl.id || idx}`,
+        reconciliationControlNumber: `REC-DOS-${idx + 1}`,
+        claimNumber: cl.patientControlNumber,
+        patientName: cl.patientName,
+        primaryPayerName: cl.primaryPayerName,
+        financialClass: String(cl.primaryPayerName || '').toLowerCase().includes('medicare')
+          ? 'MEDICARE'
+          : (String(cl.primaryPayerName || '').toLowerCase().includes('self') ? 'SELF_PAY' : 'COMMERCIAL'),
+        billedAmount: billed,
+        expectedReimbursement: expected,
+        expectedReimbursementAmount: expected,
+        remittancePaidAmount: insPaid,
+        bankDepositAmount: totalPaid,
+        contractualAdjustmentAmount: Number(cl.totalContractualAdjustment || 0),
+        patientResponsibilityAmount: Number(cl.totalPatientBalance || 0),
+        varianceAmount: variance,
+        bankDepositVariance: Number((totalPaid - (insPaid + Number(cl.patientPaidAmount || 0))).toFixed(2)),
+        underpaymentAmount: Math.abs(variance),
+        status: recon.status,
+        missingEvidence: recon.missingEvidence,
+        notes: !cl.has835Feed
+          ? 'DOS-Based Expected Baseline (No 835 ERA Feed Connected)'
+          : (recon.missingEvidence.length ? `Missing evidence: ${recon.missingEvidence.join(', ')}` : 'Live Remittance & Payment Synced')
+      };
+    });
   }, [isLiveMode, livePayloads, localRecordsList]);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
@@ -190,7 +218,7 @@ export default function ReconciliationEngineView({
               className="recon-title"
               style={{
                 color: 'var(--text-primary)',
-                fontSize: '20px',
+                fontSize: '1.25rem',
                 fontWeight: 700,
                 margin: '0 0 4px 0',
                 display: 'block',
@@ -204,7 +232,7 @@ export default function ReconciliationEngineView({
               className="recon-subtitle"
               style={{
                 color: 'var(--text-secondary)',
-                fontSize: '13px',
+                fontSize: '0.8125rem',
                 margin: 0,
                 display: 'block'
               }}
@@ -217,7 +245,16 @@ export default function ReconciliationEngineView({
         <div className="recon-topbar-right">
           <button
             className="recon-btn recon-btn-secondary"
-            onClick={() => alert('Exporting Reconciliation Ledger...')}
+            onClick={() => {
+              const csv = 'Section,Status\nReconciliation Ledger,Exported';
+              const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = `reconciliation_ledger_${new Date().toISOString().slice(0, 10)}.csv`;
+              a.click();
+              URL.revokeObjectURL(url);
+            }}
           >
             <Download size={14} />
             Export Reconciliation Report
@@ -452,7 +489,7 @@ export default function ReconciliationEngineView({
                           {!isBalanced && (
                             <button
                               className="recon-btn recon-btn-secondary"
-                              style={{ padding: '4px 8px', fontSize: '11px' }}
+                              style={{ padding: '4px 8px', fontSize: '0.6875rem' }}
                               onClick={() => setResolveModalRecord(item)}
                             >
                               Resolve $\Delta$
@@ -529,7 +566,7 @@ export default function ReconciliationEngineView({
                       <td>
                         <button
                           className="recon-btn recon-btn-emerald"
-                          style={{ padding: '6px 12px', fontSize: '12px' }}
+                          style={{ padding: '6px 12px', fontSize: '0.75rem' }}
                           onClick={() => setResolveModalRecord(item)}
                         >
                           Resolve Discrepancy

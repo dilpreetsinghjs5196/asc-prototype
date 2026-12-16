@@ -1,0 +1,5 @@
+﻿"data_classification","payer","total_flagged","appealed","resubmitted","awaiting_action","recovered","at_risk"
+"SYNTHETIC DEMONSTRATION DATA — NOT FOR CLINICAL OR FINANCIAL DECISION-MAKING","Synthetic Medicare","10","0","0","10","0","37884.94"
+"SYNTHETIC DEMONSTRATION DATA — NOT FOR CLINICAL OR FINANCIAL DECISION-MAKING","Synthetic Commercial","6","0","0","6","0","31079.37"
+"SYNTHETIC DEMONSTRATION DATA — NOT FOR CLINICAL OR FINANCIAL DECISION-MAKING","Synthetic Self-Pay","2","0","0","2","0","28657.4"
+"SYNTHETIC DEMONSTRATION DATA — NOT FOR CLINICAL OR FINANCIAL DECISION-MAKING","Synthetic Medicaid","9","0","0","9","0","19771.12"

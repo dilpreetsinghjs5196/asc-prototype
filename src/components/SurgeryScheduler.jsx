@@ -11,12 +11,21 @@ import ModuleOverviewAnalysisView from './ModuleOverviewAnalysisView';
 import { validateProcedureLineClient, computeEndTime } from '../utils/hospitalUtils';
 import ORBlockSchedule from './ORBlockSchedule';
 import { findBlockScheduleWarnings } from '../utils/blockScheduleGuard';
+import {
+    buildSurgeonPattern,
+    evaluateCaseAgainstPattern,
+    isCaseForSurgeon,
+    localIsoDate,
+    suggestDurationFromPattern
+} from '../services/surgeonPatternService';
+import { extractSurgeryCptCodes, isCancelledSurgery, parseTimeToMinutes } from '../agents/agentHelpers';
 import CaseTimelineModal from './CaseTimelineModal';
 import CodingAssistantModal from './CodingAssistantModal';
 import PrebillCompletenessModal from './PrebillCompletenessModal';
 import SearchableSelect from './SearchableSelect';
 import TermTooltip from './TermTooltip';
 import { getCaseBillingPaymentBreakdown } from '../services/liveCaseLogAnalyticsService';
+import { secureCsvExport, describeExportDenial } from '../utils/secureExport';
 import {
     PREPAYMENT_METHOD_OPTIONS,
     reconcilePrepaymentWithBilling
@@ -100,11 +109,17 @@ const calculateCosmeticFees = (durationMinutes) => {
     };
 };
 
+const findSurgeonByFormName = (surgeons, doctorName) => surgeons.find(s =>
+    s.name === doctorName ||
+    `${s.lastname} ${s.firstname}`.trim() === doctorName.replace(/^Dr\.\s*/i, '').trim()
+);
+
 const SurgeryScheduler = ({
     patients = [],
     surgeons = [],
     cptCodes = [],
     surgeries = [],
+    historySurgeries = surgeries,
     activeFacility,
     facilities = [],
     isSuperAdmin: propIsSuperAdmin,
@@ -117,6 +132,7 @@ const SurgeryScheduler = ({
     const [showSchedule, setShowSchedule] = useState(false);
     const [showOverview, setShowOverview] = useState(false);
     const [editingSurgery, setEditingSurgery] = useState(null);
+    const [exportMessage, setExportMessage] = useState(null);
     const [expandedMonths, setExpandedMonths] = useState(new Set());
     const [monthPages, setMonthPages] = useState({});
     const [cptSearchQuery, setCptSearchQuery] = useState('');
@@ -329,6 +345,31 @@ const SurgeryScheduler = ({
 
         return [...withBlock, ...withoutBlock];
     }, [surgeons, availableSurgeons]);
+
+    // Typical time for the selected procedures, from this surgeon's own completed cases
+    const surgeonDurationHint = useMemo(() => {
+        if (!isFormOpen || !formData.doctorName || formData.selectedCptCodes.length === 0) return null;
+        const surgeon = findSurgeonByFormName(surgeons, formData.doctorName);
+        if (!surgeon) return null;
+        const suggestion = suggestDurationFromPattern(
+            buildSurgeonPattern({ surgeon, surgeries: historySurgeries, excludeSurgeryId: editingSurgery?.id }),
+            formData.selectedCptCodes
+        );
+        // Round up to the 15-minute steps the duration list offers
+        return suggestion ? { ...suggestion, bookMinutes: Math.min(600, Math.ceil(suggestion.minutes / 15) * 15) } : null;
+    }, [isFormOpen, formData.doctorName, formData.selectedCptCodes, surgeons, historySurgeries, editingSurgery?.id]);
+
+    const applyDuration = (nextDuration) => {
+        setFormData(prev => ({
+            ...prev,
+            durationMinutes: nextDuration,
+            ...(!actualTimingManuallyEdited ? {
+                actualStartTime: prev.actualStartTime || prev.startTime,
+                actualDurationMinutes: nextDuration,
+                actualEndTime: computeEndTime(prev.actualStartTime || prev.startTime, nextDuration)
+            } : {})
+        }));
+    };
 
     // Pagination state used above
 
@@ -966,7 +1007,7 @@ const SurgeryScheduler = ({
             return;
         }
 
-        const selectedSurgeonObj = surgeons.find(s => s.name === formData.doctorName || `${s.lastname} ${s.firstname}`.trim() === formData.doctorName.replace(/^Dr\.\s*/i, '').trim());
+        const selectedSurgeonObj = findSurgeonByFormName(surgeons, formData.doctorName);
 
         // Construct tray cost notes fallback format
         let noteText = '';
@@ -980,26 +1021,41 @@ const SurgeryScheduler = ({
             (formData.paymentModel === 'Self_Pay' && parseFloat(formData.cosmeticFacilityFee || 0) > 0)
         );
 
-        // Expected Reimbursement logic
+        // Expected Reimbursement logic.
+        // Gross charge (billed) and expected reimbursement (allowable) are tracked separately:
+        // gross charge must never be saved as expected reimbursement (see FINANCIAL_METRIC_DICTIONARY).
         let reimbursementSum = 0;
+        let grossChargeSum = 0;
+        let linesMissingAllowable = 0;
+        const hasAllowableRate = (cpt) => [cpt.wage_adjusted_rate, cpt.contracted_reimbursement, cpt.reimbursement]
+            .some((v) => v !== null && v !== undefined && v !== '');
         if (useCosmeticOverride) {
             reimbursementSum = parseFloat(formData.cosmeticFacilityFee || 0);
+            grossChargeSum = reimbursementSum;
             noteText += (noteText ? '; ' : '') + `Fixed Facility Fee Case - Facility: $${reimbursementSum.toLocaleString()}, Anesthesia: $${parseFloat(formData.cosmeticAnesthesiaFee || 0).toLocaleString()}`;
         } else if (formData.procedureLines && formData.procedureLines.length > 0) {
             formData.procedureLines.forEach(line => {
                 const cpt = cptCodes.find(c => String(c.code) === String(line.cpt_code || line.code));
                 if (cpt) {
-                    const units = parseFloat(line.units || 1);
-                    reimbursementSum += parseFloat(cpt.gross_charge || 0) * (Number.isFinite(units) && units > 0 ? units : 1);
+                    const rawUnits = parseFloat(line.units || 1);
+                    const units = Number.isFinite(rawUnits) && rawUnits > 0 ? rawUnits : 1;
+                    grossChargeSum += parseFloat(cpt.gross_charge || 0) * units;
+                    if (!hasAllowableRate(cpt)) linesMissingAllowable += 1;
+                    reimbursementSum += parseFloat(cpt.wage_adjusted_rate ?? cpt.contracted_reimbursement ?? cpt.reimbursement ?? 0) * units;
                 }
             });
         } else {
             formData.selectedCptCodes.forEach(code => {
                 const cpt = cptCodes.find(c => String(c.code) === String(code));
                 if (cpt) {
-                    reimbursementSum += parseFloat(cpt.gross_charge || 0);
+                    grossChargeSum += parseFloat(cpt.gross_charge || 0);
+                    if (!hasAllowableRate(cpt)) linesMissingAllowable += 1;
+                    reimbursementSum += parseFloat(cpt.wage_adjusted_rate ?? cpt.contracted_reimbursement ?? cpt.reimbursement ?? 0);
                 }
             });
+        }
+        if (linesMissingAllowable > 0) {
+            noteText += (noteText ? '; ' : '') + `Expected reimbursement unavailable for ${linesMissingAllowable} CPT line(s): no contracted/allowable rate`;
         }
 
         // Room Cost & Labor Cost are now directly mapped from the user-entered CPT expense values
@@ -1124,6 +1180,11 @@ const SurgeryScheduler = ({
             actual_room_cost: parseFloat(roomCost),
             actual_labor_cost: parseFloat(laborCost),
             expected_reimbursement: parseFloat(reimbursementSum),
+            // Only seed billed_amount from CPT gross charges when no billed amount was recorded yet;
+            // never overwrite a value entered through billing/claim workflows.
+            ...((editingSurgery?.billed_amount == null || editingSurgery?.billed_amount === '') && grossChargeSum > 0
+                ? { billed_amount: parseFloat(grossChargeSum) }
+                : {}),
             write_off: parseFloat(formData.writeOff || 0),
             is_probono: formData.paymentModel === 'Pro_Bono' || formData.isProbono,
             ...prepaymentPatch,
@@ -1156,8 +1217,11 @@ const SurgeryScheduler = ({
             String(editingSurgery.doctor_name || '') !== String(formData.doctorName || '') ||
             String(editingSurgery.start_time || '').slice(0, 5) !== String(formData.startTime || '').slice(0, 5) ||
             String(editingSurgery.operating_room_id || '') !== String(surgeryData.operating_room_id || '');
-        if (selectedSurgeonObj && formData.date && scheduleSlotChanged) {
-            const blockWarnings = findBlockScheduleWarnings({
+        const bookedCodes = (formData.selectedCptCodes || []).map(String);
+        const proceduresChanged = !editingSurgery ||
+            [...extractSurgeryCptCodes(editingSurgery)].sort().join() !== [...new Set(bookedCodes)].sort().join();
+        if (selectedSurgeonObj && formData.date && (scheduleSlotChanged || proceduresChanged)) {
+            const blockWarnings = !scheduleSlotChanged ? [] : findBlockScheduleWarnings({
                 blocks: orBlocks,
                 date: formData.date,
                 startTime: formData.startTime,
@@ -1167,10 +1231,34 @@ const SurgeryScheduler = ({
                 roomId: surgeryData.operating_room_id,
                 roomLabel: formData.orRoom
             });
+
+            // Surgeon pattern guard: compare with the surgeon's usual hours, days and procedures
+            if (formData.date >= localIsoDate()) {
+                const sameDayCases = historySurgeries.filter(s =>
+                    isCaseForSurgeon(s, selectedSurgeonObj) && !isCancelledSurgery(s) &&
+                    String(s.date || '').slice(0, 10) === formData.date &&
+                    String(s.id) !== String(editingSurgery?.id)
+                ).length;
+                blockWarnings.push(...evaluateCaseAgainstPattern({
+                    surgery: { date: formData.date, start_time: formData.startTime, cpt_codes: bookedCodes },
+                    pattern: buildSurgeonPattern({
+                        surgeon: selectedSurgeonObj,
+                        surgeries: historySurgeries,
+                        excludeSurgeryId: editingSurgery?.id
+                    }),
+                    casesThatDay: sameDayCases + 1,
+                    privileges: await db.getSurgeonPrivileges(selectedSurgeonObj.id, surgeryData.facility_id),
+                    previousSlot: editingSurgery ? {
+                        date: String(editingSurgery.date || '').slice(0, 10),
+                        start: parseTimeToMinutes(editingSurgery.start_time)
+                    } : null
+                }));
+            }
+
             if (blockWarnings.length > 0) {
                 const esc = (t) => String(t).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
                 const proceed = await Swal.fire({
-                    title: 'Block Schedule Warning',
+                    title: 'Schedule Warning',
                     html: `${blockWarnings.map(w => `<p style="text-align:left;margin:6px 0;">• ${esc(w.message)}</p>`).join('')}<br/>Do you want to schedule this case anyway?`,
                     icon: 'warning',
                     showCancelButton: true,
@@ -2137,19 +2225,6 @@ const SurgeryScheduler = ({
                 <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
                     <button
                         className="btn-add"
-                        onClick={() => setShowOverview(true)}
-                        style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '6px',
-                            fontWeight: '600'
-                        }}
-                    >
-                        <Sparkles size={15} />
-                        <span>Overview & AI Analysis</span>
-                    </button>
-                    <button
-                        className="btn-add"
                         onClick={() => setShowSchedule(!showSchedule)}
                         style={{
                             backgroundColor: showSchedule ? 'rgba(59, 130, 246, 0.12)' : 'var(--bg-card, #ffffff)',
@@ -2365,18 +2440,7 @@ const SurgeryScheduler = ({
                                         className="form-input"
                                         required
                                         value={formData.durationMinutes}
-                                        onChange={(e) => {
-                                            const nextDuration = parseInt(e.target.value, 10) || 0;
-                                            setFormData(prev => ({
-                                                ...prev,
-                                                durationMinutes: nextDuration,
-                                                ...(!actualTimingManuallyEdited ? {
-                                                    actualStartTime: prev.actualStartTime || prev.startTime,
-                                                    actualDurationMinutes: nextDuration,
-                                                    actualEndTime: computeEndTime(prev.actualStartTime || prev.startTime, nextDuration)
-                                                } : {})
-                                            }));
-                                        }}
+                                        onChange={(e) => applyDuration(parseInt(e.target.value, 10) || 0)}
                                     >
                                         {Array.from({ length: 40 }, (_, i) => (i + 1) * 15).map(mins => {
                                             const hours = mins / 60;
@@ -2387,6 +2451,20 @@ const SurgeryScheduler = ({
                                             );
                                         })}
                                     </select>
+                                    {surgeonDurationHint && (
+                                        <div style={{ marginTop: '6px', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                                            This surgeon typically takes {surgeonDurationHint.minutes} min ({surgeonDurationHint.sampleSize} completed cases).
+                                            {Number(formData.durationMinutes) !== surgeonDurationHint.bookMinutes && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => applyDuration(surgeonDurationHint.bookMinutes)}
+                                                    style={{ marginLeft: '6px', background: 'none', border: 'none', padding: 0, color: 'var(--color-blue)', fontWeight: 600, cursor: 'pointer' }}
+                                                >
+                                                    Use {surgeonDurationHint.bookMinutes} min
+                                                </button>
+                                            )}
+                                        </div>
+                                    )}
                                 </div>
 
                                 <div className="form-group">
@@ -2575,14 +2653,14 @@ const SurgeryScheduler = ({
                                                     fontSize: '0.74rem',
                                                     fontWeight: '600',
                                                     borderRadius: '6px',
-                                                    background: 'linear-gradient(135deg, rgba(59, 130, 246, 0.2), rgba(139, 92, 246, 0.2))',
-                                                    border: '1px solid rgba(139, 92, 246, 0.4)',
-                                                    color: '#93c5fd',
+                                                    background: 'linear-gradient(135deg, rgba(13, 148, 136, 0.18), rgba(2, 132, 199, 0.18))',
+                                                    border: '1px solid rgba(13, 148, 136, 0.38)',
+                                                    color: '#38bdf8',
                                                     cursor: 'pointer'
                                                 }}
                                                 title="Launch AI CPT Coding Assistant to extract recommended codes from notes"
                                             >
-                                                <Wand2 size={13} style={{ color: '#a78bfa' }} />
+                                                <Wand2 size={13} style={{ color: '#14b8a6' }} />
                                                 <span>AI Coding Assistant</span>
                                             </button>
                                         </div>
@@ -2774,14 +2852,14 @@ const SurgeryScheduler = ({
                                                 fontSize: '0.72rem',
                                                 fontWeight: '600',
                                                 borderRadius: '6px',
-                                                background: 'linear-gradient(135deg, rgba(59, 130, 246, 0.2), rgba(139, 92, 246, 0.2))',
-                                                border: '1px solid rgba(139, 92, 246, 0.4)',
-                                                color: '#93c5fd',
+                                                background: 'linear-gradient(135deg, rgba(13, 148, 136, 0.18), rgba(2, 132, 199, 0.18))',
+                                                border: '1px solid rgba(13, 148, 136, 0.38)',
+                                                color: '#38bdf8',
                                                 cursor: 'pointer'
                                             }}
                                             title="Analyze clinical notes with AI Coding Assistant"
                                         >
-                                            <Wand2 size={12} style={{ color: '#a78bfa' }} />
+                                            <Wand2 size={12} style={{ color: '#14b8a6' }} />
                                             <span>AI Assist</span>
                                         </button>
                                         {uniqueSelectedCodes.length > 0 && (
@@ -3007,8 +3085,8 @@ const SurgeryScheduler = ({
                                                                     style={{
                                                                         fontSize: '0.65rem',
                                                                         fontWeight: '700',
-                                                                        color: '#c084fc',
-                                                                        background: 'rgba(168, 85, 247, 0.15)',
+                                                                        color: '#0284c7',
+                                                                        background: 'rgba(2, 132, 199, 0.15)',
                                                                         padding: '1px 5px',
                                                                         borderRadius: '4px'
                                                                     }}
@@ -3722,8 +3800,8 @@ const SurgeryScheduler = ({
                                     marginTop: '24px',
                                     padding: '20px',
                                     borderRadius: '12px',
-                                    background: formData.isProbono ? '#fdf2f8' : (useCosmeticSummary ? '#eff6ff' : 'rgba(16, 185, 129, 0.05)'),
-                                    border: `2px solid ${formData.isProbono ? '#db2777' : (useCosmeticSummary ? '#3b82f6' : 'var(--success-color)')}`,
+                                    background: formData.isProbono ? 'rgba(13, 148, 136, 0.08)' : (useCosmeticSummary ? 'rgba(37, 99, 235, 0.08)' : 'rgba(16, 185, 129, 0.05)'),
+                                    border: `2px solid ${formData.isProbono ? '#0d9488' : (useCosmeticSummary ? '#3b82f6' : 'var(--success-color)')}`,
                                     position: 'relative'
                                 }}>
                                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '20px' }}>
@@ -3731,7 +3809,7 @@ const SurgeryScheduler = ({
                                             {!useCosmeticSummary && !formData.isProbono && (
                                                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--success-color)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 3v18h18" /><path d="M18 17V9" /><path d="M13 17V5" /><path d="M8 17v-3" /></svg>
                                             )}
-                                            <h3 style={{ margin: 0, fontSize: '1.1rem', color: formData.isProbono ? '#9d174d' : (useCosmeticSummary ? '#1e40af' : 'var(--text-color)'), fontWeight: '700' }}>
+                                            <h3 style={{ margin: 0, fontSize: '1.1rem', color: formData.isProbono ? '#0d9488' : (useCosmeticSummary ? '#2563eb' : 'var(--text-color)'), fontWeight: '700' }}>
                                                 {formData.isProbono ? '💗 Pro-Bono Case Summary' : (useCosmeticSummary ? '💰 Cosmetic Fee Breakdown' : 'Financial Projection')}
                                             </h3>
                                         </div>
@@ -4038,7 +4116,7 @@ const SurgeryScheduler = ({
                                             <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
                                                 <button
                                                     type="button"
-                                                    onClick={(e) => {
+                                                    onClick={async (e) => {
                                                         e.stopPropagation();
                                                         const headers = [
                                                             'Patient MRN', 'Date', 'Time', 'Surgeon', 'CPT Code(s)',
@@ -4110,7 +4188,7 @@ const SurgeryScheduler = ({
                                                                 Number(billing.patientBalance || 0),
                                                                 billing.remittanceDate || '',
                                                                 Array.isArray(billing.carcCodes) ? billing.carcCodes.join('; ') : ''
-                                                            ].map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',');
+                                                            ];
                                                         });
                                                         const totalRow = [
                                                             `TOTAL (${filteredMonthSurgeries.length} cases)`,
@@ -4132,15 +4210,23 @@ const SurgeryScheduler = ({
                                                             totalPatBalSum,
                                                             '',
                                                             ''
-                                                        ].map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',');
-                                                        const csvContent = [headers.join(','), ...rows, totalRow].join('\n');
-                                                        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-                                                        const url = URL.createObjectURL(blob);
-                                                        const link = document.createElement('a');
-                                                        link.href = url;
-                                                        link.download = `surgical_cases_${monthKey}.csv`;
-                                                        link.click();
-                                                        URL.revokeObjectURL(url);
+                                                        ];
+                                                        // Server-authorized, audited, PHI-minimised export (src/utils/secureExport.js).
+                                                        const exportResult = await secureCsvExport({
+                                                            fileName: `surgical_cases_${monthKey}.csv`,
+                                                            headers,
+                                                            rows: [...rows, totalRow],
+                                                            exportType: 'csv',
+                                                            tableName: 'surgeries',
+                                                            facilityId: activeFacility?.id || db.getActiveFacility()?.id || null,
+                                                            phiHeaders: ['Patient MRN'],
+                                                            filters: { month: monthKey }
+                                                        });
+                                                        setExportMessage(exportResult.ok
+                                                            ? (exportResult.removedColumns.length > 0
+                                                                ? `Exported ${exportResult.recordCount - 1} cases; removed: ${exportResult.removedColumns.join(', ')}`
+                                                                : `Exported ${exportResult.recordCount - 1} cases`)
+                                                            : describeExportDenial(exportResult.reason));
                                                     }}
                                                     style={{
                                                         display: 'inline-flex',
@@ -4159,6 +4245,7 @@ const SurgeryScheduler = ({
                                                 >
                                                     Download CSV
                                                 </button>
+                                                {exportMessage && (<span role="status" data-testid="case-export-status" style={{ fontSize: '0.75rem', color: 'var(--text-secondary, #475569)' }}>{exportMessage}</span>)}
                                                 {/* Month Search Bar */}
                                                 <div
                                                     onClick={(e) => e.stopPropagation()}
@@ -4277,7 +4364,7 @@ const SurgeryScheduler = ({
                                                                     <td style={{ fontFamily: 'monospace', textAlign: 'right', fontWeight: '500', color: 'var(--text-secondary)' }}>{formatCurrency(trayCost)}</td>
                                                                     <td style={{ fontWeight: '700', color: '#059669', fontFamily: 'monospace', textAlign: 'right' }}>
                                                                         {s.is_probono ? (
-                                                                            <span style={{ backgroundColor: '#db2777', color: '#fff', padding: '2px 8px', borderRadius: '12px', fontSize: '0.7rem', fontWeight: 'bold' }}>Pro-Bono</span>
+                                                                            <span style={{ backgroundColor: '#0d9488', color: '#fff', padding: '2px 8px', borderRadius: '12px', fontSize: '0.7rem', fontWeight: 'bold' }}>Pro-Bono</span>
                                                                         ) : formatCurrency(fullTotal)}
                                                                     </td>
                                                                     <td style={{ textAlign: 'center' }}>

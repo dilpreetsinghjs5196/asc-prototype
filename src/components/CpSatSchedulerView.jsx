@@ -37,6 +37,7 @@ import {
   SEED_CP_SAT_CANDIDATE_CASES
 } from '../services/cpSatSchedulerService';
 import { buildLiveCpSatInputs } from '../services/liveCaseLogAnalyticsService';
+import { resolveLiveOrEmpty } from '../utils/liveDataGuard';
 import './CpSatSchedulerView.css';
 
 export default function CpSatSchedulerView({
@@ -84,7 +85,7 @@ export default function CpSatSchedulerView({
   }, [isLiveMode, surgeries, operatingRooms, orBlockSchedule, selectedDateOverride, availableLiveDates]);
 
   const roomsConfig = isLiveMode ? liveInputs.roomsConfig : OPERATING_ROOMS_CONFIG;
-  const candidateCases = isLiveMode ? liveInputs.candidateCases : SEED_CP_SAT_CANDIDATE_CASES;
+  const candidateCases = isLiveMode ? liveInputs.candidateCases : resolveLiveOrEmpty([], SEED_CP_SAT_CANDIDATE_CASES);
   const selectedDate = isLiveMode ? liveInputs.effectiveDate : (selectedDateOverride || '2026-11-18');
 
   // Run CP-SAT Solver whenever strategy, candidate cases, rooms, or date changes

@@ -8,6 +8,8 @@
  * ==============================================================================
  */
 
+import { filterSurgeriesByHorizon } from '../utils/timeframeFilter.js';
+
 export const PERFORMANCE_TIERS = {
   PINNACLE: {
     key: 'PINNACLE',
@@ -401,34 +403,6 @@ function normalizeSurgeonKey(name) {
     .trim();
 }
 
-function filterSurgeriesByHorizon(surgeries, timeHorizon) {
-  if (!Array.isArray(surgeries) || surgeries.length === 0) return [];
-  if (!timeHorizon || timeHorizon === 'ALL') return surgeries;
-
-  const now = new Date();
-  const currentYear = now.getFullYear();
-
-  if (timeHorizon === 'YTD') {
-    return surgeries.filter((s) => {
-      if (!s.date) return false;
-      const d = new Date(s.date);
-      return !Number.isNaN(d.getTime()) && d.getFullYear() === currentYear;
-    });
-  }
-
-  const daysMap = { '30D': 30, '90D': 90, '180D': 180, '365D': 365 };
-  const days = daysMap[timeHorizon] || 90;
-  const msWindow = days * 24 * 60 * 60 * 1000;
-  const nowMs = now.getTime();
-
-  return surgeries.filter((s) => {
-    if (!s.date) return false;
-    const d = new Date(s.date);
-    if (Number.isNaN(d.getTime())) return false;
-    return Math.abs(d.getTime() - nowMs) <= msWindow;
-  });
-}
-
 /**
  * Build live Surgeon Intelligence Profiles deterministically from DB surgeons + surgeries
  */
@@ -438,7 +412,7 @@ export function buildSurgeonIntelligenceProfiles({
   orBlocks = [],
   timeHorizon = '90D',
 } = {}) {
-  const scopedSurgeries = filterSurgeriesByHorizon(surgeries, timeHorizon);
+  const scopedSurgeries = filterSurgeriesByHorizon(surgeries, timeHorizon, 90);
   const activeSurgeons = (surgeons || []).filter(
     (s) => !s.status || String(s.status).toLowerCase() === 'active'
   );
@@ -552,18 +526,17 @@ export function buildSurgeonIntelligenceProfiles({
     const surgeonBlocks = (orBlocks || []).filter(
       (b) => b.surgeon_id != null && String(b.surgeon_id) === String(surgeon.id)
     );
-    const allocatedBlockHours =
+    const totalAllocatedMins =
       surgeonBlocks.length > 0
         ? Math.max(
-            1,
-            Math.round(
-              surgeonBlocks.reduce((acc, b) => acc + Number(b.allocated_minutes || 480), 0) / 60
-            )
+            60,
+            surgeonBlocks.reduce((acc, b) => acc + Number(b.allocated_minutes || 540), 0)
           )
-        : Math.max(1, Math.round(totalOrMinutes / 60 / 0.85) || 0);
+        : Math.max(60, Math.round(totalOrMinutes / 0.85) || 0);
+    const allocatedBlockHours = Number((totalAllocatedMins / 60).toFixed(2));
     const blockUtilizationPct =
-      totalOrMinutes > 0 && allocatedBlockHours > 0
-        ? Math.min(100, Math.round(((totalOrMinutes / 60) / allocatedBlockHours) * 100))
+      totalOrMinutes > 0 && totalAllocatedMins > 0
+        ? Math.min(100, Math.round((totalOrMinutes / totalAllocatedMins) * 100))
         : 0;
 
     const lateCancellationRate =

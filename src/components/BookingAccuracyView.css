@@ -31,7 +31,7 @@
   box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.2);
   z-index: 10000;
   font-weight: 500;
-  font-size: 14px;
+  font-size: 0.875rem;
   animation: slideInBacc 0.2s ease-out;
 }
 
@@ -66,7 +66,7 @@
 }
 
 .bacc-title {
-  font-size: 22px;
+  font-size: 1.375rem;
   font-weight: 700;
   color: #0f172a;
   margin: 0;
@@ -74,7 +74,7 @@
 }
 
 .bacc-subtitle {
-  font-size: 13.5px;
+  font-size: 0.8438rem;
   color: #475569;
   line-height: 1.5;
   margin: 0;
@@ -111,7 +111,7 @@
 }
 
 .bacc-kpi-label {
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -146,21 +146,21 @@
 }
 
 .bacc-kpi-value {
-  font-size: 24px;
+  font-size: 1.5rem;
   font-weight: 700;
   color: #0f172a;
   letter-spacing: -0.02em;
 }
 
 .bacc-kpi-footer {
-  font-size: 11.5px;
+  font-size: 0.7188rem;
   color: #64748b;
   line-height: 1.35;
 }
 
 /* Pills & Badges */
 .bacc-pill {
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   padding: 2px 8px;
   border-radius: 9999px;
@@ -190,7 +190,7 @@
 .bacc-badge {
   display: inline-flex;
   align-items: center;
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   padding: 3px 8px;
   border-radius: 4px;
@@ -235,7 +235,7 @@
   padding: 3px 8px;
   border-radius: 4px;
   font-weight: 700;
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 
 .tag-emerald {
@@ -254,7 +254,7 @@
 }
 
 .bacc-variance-pct {
-  font-size: 10px;
+  font-size: 0.625rem;
   font-weight: 500;
   opacity: 0.85;
 }
@@ -276,7 +276,7 @@
   border: none;
   border-bottom: 2px solid transparent;
   margin-bottom: -2px;
-  font-size: 13.5px;
+  font-size: 0.8438rem;
   font-weight: 600;
   color: #64748b;
   cursor: pointer;
@@ -296,7 +296,7 @@
 }
 
 .bacc-subtab-badge {
-  font-size: 11px;
+  font-size: 0.6875rem;
   padding: 1px 6px;
   background: #e2e8f0;
   color: #334155;
@@ -325,7 +325,7 @@
   border: 1px solid #bfdbfe;
   border-radius: 8px;
   color: #1e3a8a;
-  font-size: 13px;
+  font-size: 0.8125rem;
   line-height: 1.45;
 }
 
@@ -337,7 +337,7 @@
 
 .bacc-alert-content strong {
   display: block;
-  font-size: 13.5px;
+  font-size: 0.8438rem;
   margin-bottom: 4px;
   color: #1e40af;
 }
@@ -377,7 +377,7 @@
   width: 100%;
   box-sizing: border-box;
   padding: 7px 28px 7px 32px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   border: 1px solid #cbd5e1;
   border-radius: 6px;
   color: #0f172a;
@@ -407,14 +407,14 @@
 }
 
 .bacc-filter-label {
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
   color: #64748b;
 }
 
 .bacc-select {
   padding: 6px 10px;
-  font-size: 12.5px;
+  font-size: 0.7813rem;
   border: 1px solid #cbd5e1;
   border-radius: 6px;
   background: #ffffff;
@@ -445,21 +445,21 @@
 }
 
 .bacc-card-title {
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: 700;
   color: #0f172a;
   margin: 0;
 }
 
 .bacc-card-hint {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: #64748b;
   display: block;
   margin-top: 2px;
 }
 
 .bacc-table-count {
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
   color: #64748b;
 }
@@ -472,7 +472,7 @@
 .bacc-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: 0.8125rem;
   text-align: left;
 }
 
@@ -480,7 +480,7 @@
   background: #f8fafc;
   color: #475569;
   font-weight: 600;
-  font-size: 11.5px;
+  font-size: 0.7188rem;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   padding: 10px 14px;
@@ -504,13 +504,13 @@
 }
 
 .bacc-cell-sub {
-  font-size: 11.5px;
+  font-size: 0.7188rem;
   color: #64748b;
   margin-top: 2px;
 }
 
 .bacc-cell-proc {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: #334155;
   max-width: 240px;
   white-space: nowrap;
@@ -520,7 +520,7 @@
 }
 
 .bacc-room-badge {
-  font-size: 11.5px;
+  font-size: 0.7188rem;
   font-weight: 600;
   color: #1e293b;
   background: #f1f5f9;
@@ -531,7 +531,7 @@
 }
 
 .bacc-cpt-pill {
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 700;
   background: #e0f2fe;
   color: #0369a1;
@@ -541,7 +541,7 @@
 }
 
 .bacc-tag-subtle {
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   color: #475569;
   background: #f1f5f9;
@@ -550,7 +550,7 @@
 }
 
 .bacc-action-tag {
-  font-size: 11.5px;
+  font-size: 0.7188rem;
   font-weight: 600;
   padding: 3px 8px;
   border-radius: 4px;
@@ -558,7 +558,7 @@
 }
 
 .bacc-rec-text {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: #334155;
   max-width: 320px;
   line-height: 1.35;
@@ -572,7 +572,7 @@
 
 .bacc-empty-cell p {
   margin: 8px 0 0;
-  font-size: 13.5px;
+  font-size: 0.8438rem;
 }
 
 /* Buttons */
@@ -581,7 +581,7 @@
   align-items: center;
   gap: 6px;
   padding: 8px 14px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
   border-radius: 6px;
   cursor: pointer;
@@ -591,7 +591,7 @@
 
 .bacc-btn-xs {
   padding: 4px 10px;
-  font-size: 11.5px;
+  font-size: 0.7188rem;
 }
 
 .bacc-btn-primary {
@@ -677,7 +677,7 @@
 }
 
 .bacc-modal-title {
-  font-size: 16px;
+  font-size: 1rem;
   font-weight: 700;
   color: #0f172a;
   margin: 0;
@@ -729,7 +729,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 
 .bacc-summary-label {
@@ -747,7 +747,7 @@
 }
 
 .bacc-form-label {
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
   color: #334155;
 }
@@ -757,7 +757,7 @@
   width: 100%;
   box-sizing: border-box;
   padding: 8px 12px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   border: 1px solid #cbd5e1;
   border-radius: 6px;
   color: #0f172a;
@@ -771,7 +771,7 @@
 }
 
 .bacc-form-hint {
-  font-size: 11.5px;
+  font-size: 0.7188rem;
   color: #64748b;
   line-height: 1.35;
 }

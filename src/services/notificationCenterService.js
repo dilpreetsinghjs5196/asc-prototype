@@ -5,6 +5,7 @@ export const NOTIFICATION_CATEGORIES = {
   BILLING_AR: 'BILLING_AR',
   CLAIMS_835: 'CLAIMS_835',
   PATIENT_BALANCES: 'PATIENT_BALANCES',
+  SURGEON_SCHEDULE: 'SURGEON_SCHEDULE',
   DATA_QUALITY: 'DATA_QUALITY',
   SYSTEM_SYNC: 'SYSTEM_SYNC'
 };
@@ -203,7 +204,7 @@ export function buildLiveSystemNotifications({
       message: `Contractual adjustment is higher than gross charge on ${formatCasePreview(writeOffAnomalies)}, forcing $0.00 Contract Allowable.`,
       count: writeOffAnomalies.length,
       amount: 0,
-      targetTab: 'case_financial_ledger',
+      targetTab: 'case_ledger',
       actionLabel: 'Inspect Case Ledger'
     });
   }

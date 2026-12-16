@@ -99,12 +99,20 @@ export default function AIEvidenceCitationsView({ activeFacility = 'fac-naples-0
           citationCode: code,
           title: `Case #${s.id ?? idx + 1} (${cpts[0] || 'SURG'}) — ${surgeon}`,
           sourceType: EVIDENCE_SOURCE_TYPES.OPERATIVE_NOTE || 'OPERATIVE_CASE_LOG',
-          verificationStatus: VERIFICATION_STATUSES.VERIFIED,
-          confidenceScore: 98,
+          // Live rows are direct reads of the case record; no citation verification has run,
+          // so they are UNVERIFIED with no confidence score or hash (previously claimed
+          // VERIFIED / 98% / a synthetic sha256 string).
+          verificationStatus: VERIFICATION_STATUSES.UNVERIFIED,
+          confidenceScore: null,
           sourceTable: 'surgeries',
           sourceRecordId: String(s.id ?? idx + 1),
+          sourceRecordKey: `surgeries#${s.id ?? idx + 1}`,
+          statementContext: `Expected net revenue for case ${s.id ?? idx + 1} read from the live case record`,
+          fieldPath: 'surgeries.expectedNetRevenue',
+          claimedValue: net,
+          calculationFormula: 'getCaseNetRevenue(case) via financialMetricEngine',
           excerpt: `DOS ${s.date || 'N/A'} • Expected Net Revenue $${net.toLocaleString()} • CPT ${(cpts.join(', ') || 'Unassigned')}`,
-          verificationHash: `sha256-live-case-${s.id ?? idx + 1}`
+          verificationHash: null
         };
       }).filter((c) => {
         if (q && !`${c.title} ${c.excerpt} ${c.citationCode}`.toLowerCase().includes(q)) return false;
@@ -320,8 +328,8 @@ export default function AIEvidenceCitationsView({ activeFacility = 'fac-naples-0
                       </span>
                       <code className="citation-code-badge">{citation.citationCode}</code>
                     </div>
-                    <span className={`status-pill ${isDrifted ? 'pill-warn' : 'pill-success'}`}>
-                      {isDrifted ? 'Data Drift' : 'Verified'}
+                    <span className={`status-pill ${isDrifted || citation.verificationStatus !== VERIFICATION_STATUSES.VERIFIED ? 'pill-warn' : 'pill-success'}`}>
+                      {isDrifted ? 'Data Drift' : (citation.verificationStatus === VERIFICATION_STATUSES.VERIFIED ? 'Verified' : 'Unverified')}
                     </span>
                   </div>
 
@@ -344,15 +352,15 @@ export default function AIEvidenceCitationsView({ activeFacility = 'fac-naples-0
                       <span className="cell-label">Claimed Value</span>
                       <span className="cell-val text-blue">
                         {typeof citation.claimedValue === 'number'
-                          ? (citation.claimedValue > 50 && citation.claimedValue < 50000 && !citation.fieldPath.includes('Minutes') && !citation.fieldPath.includes('Pct') && !citation.fieldPath.includes('Score')
+                          ? (citation.claimedValue > 50 && citation.claimedValue < 50000 && !String(citation.fieldPath || '').includes('Minutes') && !String(citation.fieldPath || '').includes('Pct') && !String(citation.fieldPath || '').includes('Score')
                             ? `$${citation.claimedValue.toLocaleString('en-US', { minimumFractionDigits: 2 })}`
                             : citation.claimedValue)
-                          : String(citation.claimedValue)}
+                          : (citation.claimedValue === undefined || citation.claimedValue === null ? 'Not recorded' : String(citation.claimedValue))}
                       </span>
                     </div>
                     <div className="meta-cell">
                       <span className="cell-label">Confidence</span>
-                      <span className="cell-val text-emerald">{citation.confidenceScore}%</span>
+                      <span className="cell-val text-emerald">{Number.isFinite(citation.confidenceScore) ? `${citation.confidenceScore}%` : 'Not scored'}</span>
                     </div>
                   </div>
 

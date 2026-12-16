@@ -21,10 +21,11 @@ import {
   parseSisCompleteRawPayload,
   decryptAscAnalystEncryptedPayload,
   computeSisStagingDiff,
-  buildAlignmentAuditCsv,
+  buildAlignmentAuditTable,
   commitApprovedSisSync
 } from '../services/sisChromeExtractorService';
 import './SisChromeExtractorPanel.css';
+import { secureLegacyCsvExport } from '../utils/secureExport';
 
 const STAGED_STORAGE_KEY = 'asc_sis_staged_payload';
 
@@ -447,14 +448,15 @@ export default function SisChromeExtractorPanel({ facilityId, onSyncCommitted })
 
   const handleExportAuditCsv = () => {
     if (!stagedDiff) return;
-    const csv = buildAlignmentAuditCsv(stagedDiff);
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `sis-case-alignment-audit-${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    const { headers, rows } = buildAlignmentAuditTable(stagedDiff);
+    // Field diffs can contain any changed SIS field (including patient identifiers): treated as PHI.
+    secureLegacyCsvExport({
+      fileName: `sis-case-alignment-audit-${new Date().toISOString().slice(0, 10)}.csv`,
+      headers,
+      rows,
+      tableName: 'sis_case_alignment_audit',
+      phiHeaders: ['Field Diffs'],
+    });
   };
 
   const handleApproveSync = async () => {

@@ -14,8 +14,11 @@ import {
   calculatePotentialSavings,
   calculateSterileWaste,
   calculateFacilityImplantKpis,
-  SEED_SURGEON_IMPLANT_VARIANCES
+  SEED_SURGEON_IMPLANT_VARIANCES as PRODUCTION_SEED_SURGEON_IMPLANT_VARIANCES
 } from '../src/services/surgeonImplantVarianceService.js';
+
+// Synthetic fixture (former fictional seed). Production seed is intentionally empty: see TEST_FAILURE_RESOLUTION.md.
+import { SEED_SURGEON_IMPLANT_VARIANCES } from './fixtures/surgeonImplantVariances.fixture.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -266,4 +269,9 @@ describe('Phase B2 — Surgeon Implant Variance Test Suite', () => {
       );
     });
   });
+});
+
+import { test as nodeTest } from 'node:test';
+nodeTest('production SEED_SURGEON_IMPLANT_VARIANCES stays empty (live mode must not show demo data)', () => {
+  assert.deepEqual(PRODUCTION_SEED_SURGEON_IMPLANT_VARIANCES, []);
 });

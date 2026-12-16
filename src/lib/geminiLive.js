@@ -1,4 +1,5 @@
 import { getSettingsAndKey } from './gemini';
+import { deidentifyTextForAI } from '../utils/phiMasking.js';
 
 // Verified Google AI Studio Multimodal Live streaming endpoints on v1beta (Free Tier compatible)
 const LIVE_CONFIGS = [
@@ -120,7 +121,8 @@ export class GeminiLiveSession {
   async connect(systemInstructionOrContext = "", retryAttempt = false) {
     try {
       if (!retryAttempt) {
-        this.fullDatabaseContext = systemInstructionOrContext;
+        // PHI hygiene: never send identifiable patient data over the browser AI WebSocket.
+        this.fullDatabaseContext = deidentifyTextForAI(String(systemInstructionOrContext || ''));
         this.retryCount = 0;
         this.connectionLogs = [];
         this.onStatusChange('Connecting to Live Voice AI...');

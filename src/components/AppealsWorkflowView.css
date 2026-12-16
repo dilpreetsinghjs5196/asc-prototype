@@ -22,9 +22,9 @@
   margin-bottom: 16px;
   padding: 16px 20px;
   background: var(--bg-card) !important;
-  border: 1px solid var(--border-card);
-  border-radius: 12px;
-  box-shadow: var(--shadow-sm);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-card, 14px);
+  box-shadow: var(--shadow-card);
   flex-wrap: wrap;
   gap: 16px;
 }
@@ -49,7 +49,7 @@
 }
 
 .appeals-title {
-  font-size: 20px !important;
+  font-size: 1.25rem !important;
   font-weight: 700 !important;
   color: var(--text-primary) !important;
   margin: 0 0 4px 0 !important;
@@ -61,7 +61,7 @@
 }
 
 .appeals-subtitle {
-  font-size: 13px !important;
+  font-size: 0.8125rem !important;
   color: var(--text-secondary) !important;
   margin: 0 !important;
   display: block !important;
@@ -80,8 +80,8 @@
   align-items: center;
   gap: 6px;
   padding: 8px 14px;
-  border-radius: 8px;
-  font-size: 12px;
+  border-radius: var(--radius-control, 10px);
+  font-size: 0.75rem;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.15s ease;
@@ -125,13 +125,13 @@
 
 .appeals-kpi-card {
   background: var(--bg-card);
-  border: 1px solid var(--border-card);
-  border-radius: 10px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-card, 14px);
   padding: 12px 14px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-card);
 }
 
 .kpi-header {
@@ -142,7 +142,7 @@
 }
 
 .kpi-label {
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -150,15 +150,16 @@
 }
 
 .kpi-number {
-  font-size: 20px;
+  font-size: 1.25rem;
   font-weight: 800;
   font-family: monospace;
+  font-variant-numeric: tabular-nums;
   margin-bottom: 4px;
 }
 
 .kpi-subtext {
-  font-size: 11px;
-  color: #64748b;
+  font-size: 0.6875rem;
+  color: var(--text-muted, #64748b);
 }
 
 /* 3. Navigation Tabs */
@@ -188,7 +189,7 @@
   border-radius: 6px;
   border-bottom: 2px solid transparent;
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.15s ease;
@@ -209,10 +210,10 @@
 /* 4. Content Section & Toolbar */
 .appeals-content-section {
   background: var(--bg-card);
-  border: 1px solid var(--border-card);
-  border-radius: 12px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-card, 14px);
   overflow: hidden;
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-card);
 }
 
 .appeals-toolbar {
@@ -245,7 +246,7 @@
   background: transparent;
   border: 1px solid var(--border-color);
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   padding: 5px 10px;
   border-radius: 6px;
@@ -291,7 +292,7 @@
   border: none;
   outline: none;
   color: var(--text-primary);
-  font-size: 12px;
+  font-size: 0.75rem;
   width: 100%;
 }
 
@@ -334,7 +335,8 @@
   table-layout: fixed;
   border-collapse: separate;
   border-spacing: 0;
-  font-size: 12.5px;
+  font-size: 0.78125rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .appeals-table tbody tr {
@@ -347,20 +349,20 @@
 }
 
 .appeals-table thead th {
-  background: var(--bg-card) !important;
+  background: var(--bg-table-head, var(--bg-subtab)) !important;
   padding: 12px 14px !important;
-  color: var(--text-secondary) !important;
-  font-size: 11px !important;
+  color: var(--text-primary) !important;
+  font-size: 0.6875rem !important;
   font-weight: 700 !important;
   text-transform: uppercase !important;
   letter-spacing: 0.05em !important;
   text-align: left;
-  border-bottom: 2px solid rgba(56, 189, 248, 0.3) !important;
+  border-bottom: 1px solid var(--border-color) !important;
   white-space: nowrap;
   position: sticky;
   top: 0;
-  z-index: 10;
-  box-shadow: 0 1px 0 var(--border-card);
+  z-index: 2;
+  box-shadow: 0 1px 0 var(--border-color);
 }
 
 .appeals-row {
@@ -371,7 +373,7 @@
 
 .appeals-row:hover,
 .appeals-table tbody tr:hover {
-  background-color: var(--bg-card-hover) !important;
+  background-color: var(--bg-card-hover, var(--bg-hover)) !important;
 }
 
 .appeals-table td {
@@ -379,7 +381,7 @@
   vertical-align: middle;
   color: var(--text-secondary) !important;
   border-bottom: 1px solid var(--border-card);
-  font-size: 12.5px !important;
+  font-size: 0.78125rem !important;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -391,7 +393,8 @@
   padding: 10px 16px;
   background: var(--bg-main);
   border-top: 1px solid var(--border-card);
-  font-size: 12px;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
   color: var(--text-secondary);
   flex-wrap: wrap;
   gap: 8px;
@@ -402,8 +405,9 @@
   align-items: center;
   padding: 2px 7px;
   border-radius: 4px;
-  font-size: 10.5px;
+  font-size: 0.65625rem;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
   text-transform: uppercase;
   letter-spacing: 0.03em;
   border: 1px solid transparent;
@@ -419,7 +423,7 @@
   background: rgba(56, 189, 248, 0.12);
   border: 1px solid rgba(56, 189, 248, 0.25);
   color: #0284c7;
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.15s ease;
@@ -435,7 +439,7 @@
   padding: 48px 16px;
   text-align: center;
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 
 /* 6. Evidence Packet Grid */
@@ -534,10 +538,10 @@
 .appeals-modal-card {
   background: var(--bg-card);
   border: 1px solid var(--border-color);
-  border-radius: 12px;
+  border-radius: var(--radius-card, 14px);
   width: 100%;
   max-width: 580px;
-  box-shadow: var(--shadow-lg);
+  box-shadow: var(--shadow-modal);
   overflow: hidden;
   color: var(--text-primary);
 }
@@ -553,7 +557,7 @@
 
 .appeals-modal-title {
   margin: 0;
-  font-size: 16px;
+  font-size: 1rem;
   font-weight: 700;
   color: var(--text-primary);
 }
@@ -583,7 +587,7 @@
 }
 
 .appeals-form-label {
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
   color: var(--text-secondary);
 }
@@ -596,7 +600,7 @@
   border-radius: 6px;
   color: var(--text-primary);
   padding: 8px 12px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   outline: none;
 }
 
@@ -604,6 +608,18 @@
 .appeals-form-select:focus,
 .appeals-form-textarea:focus {
   border-color: #0284c7;
+}
+
+.rcm-btn:focus-visible,
+.appeals-nav-tab:focus-visible,
+.filter-pill:focus-visible,
+.table-action-btn:focus-visible,
+.appeal-picker-item:focus-visible,
+.appeals-form-input:focus-visible,
+.appeals-form-select:focus-visible,
+.appeals-form-textarea:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 /* Palette utility text colors */

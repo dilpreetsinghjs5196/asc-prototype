@@ -9,29 +9,15 @@ export default function CPTAgentTestRunner({ surgeries, cptCodes }) {
   const [result, setResult] = useState(null);
   const [isRunning, setIsRunning] = useState(false);
 
-  const MOCK_SPECIALTIES = {
-    'Dr. Malinoski Kelly': 'Orthopedics',
-    'Kelly Malinoski': 'Orthopedics',
-    'Dr. Shell Masouras Troy': 'General Surgery',
-    'Dr. Arcos George': 'Orthopedics',
-    'Dr. Basile Andrea': 'Gastroenterology',
-    'Dr. Bonett Andrew': 'Orthopedics',
-    'Dr. Burchhardt Daniela': 'Otolaryngology',
-    'Dr. Burmiester Cliff': 'Otolaryngology',
-    'Dr. McGee Christie': 'Gastroenterology',
-    'Dr. Prysi Mark': 'General Surgery',
-    'Dr. Walsh Mark': 'General Surgery'
-  };
-
-  // Extract unique surgeons and their specialties
+  // Extract unique surgeons and their specialties strictly from live/passed records
   const surgeonSpecialties = {};
   const uniqueSurgeons = ['All', ...new Set(surgeries.map(s => {
     const name = s.surgeons ? `${s.surgeons.firstname} ${s.surgeons.lastname}`.trim() : (s.doctorName || s.surgeon_name || s.doctor_name);
     if (name) {
       if (s.surgeons && s.surgeons.specialty) {
         surgeonSpecialties[name] = s.surgeons.specialty;
-      } else if (MOCK_SPECIALTIES[name]) {
-        surgeonSpecialties[name] = MOCK_SPECIALTIES[name];
+      } else if (s.specialty) {
+        surgeonSpecialties[name] = s.specialty;
       }
     }
     return name;

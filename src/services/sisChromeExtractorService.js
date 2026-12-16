@@ -1,3 +1,8 @@
+import { todayIso as todayIsoInZone } from '../utils/financialMetricEngine.js';
+// Facility timezone for SIS date interpretation. Naples Surgery Center: America/New_York (verified
+// facilities.timezone). Callers with a different facility should call setSisFacilityTimeZone().
+let SIS_FACILITY_TIMEZONE = 'America/New_York';
+export function setSisFacilityTimeZone(tz) { if (tz) SIS_FACILITY_TIMEZONE = String(tz); }
 import { computeSisProvenanceSeal } from './sisIntegrationService.js';
 import { normalizePrepaymentMethod } from '../utils/patientPrepaymentUtils.js';
 
@@ -31,11 +36,51 @@ const parseCurrencyNumber = (v) => {
   return Number.isNaN(n) ? null : n;
 };
 
-const parseIntMinutes = (v) => {
+export function parseDurationToMinutes(v, unitHint = null) {
   if (v === null || v === undefined || v === '') return null;
-  if (typeof v === 'number' && !Number.isNaN(v)) return Math.round(v);
-  const match = String(v).match(/\d+/);
-  return match ? parseInt(match[0], 10) : null;
+  if (typeof v === 'number') {
+    if (Number.isNaN(v)) return null;
+    return unitHint === 'hours' ? Math.round(v * 60) : Math.round(v);
+  }
+  const s = String(v).trim();
+  if (!s) return null;
+
+  // 1. Explicit hours (+ optional minutes), e.g. "1 hr 30 min", "1.5 hrs", "2h 15m", "2 hours"
+  const hmMatch = s.match(
+    /(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|h)(?![a-z])(?:\s*(?:,|and)?\s*(\d+(?:\.\d+)?)\s*(?:minutes?|mins?|m)(?![a-z]))?/i
+  );
+  if (hmMatch) {
+    const hrs = Number(hmMatch[1]);
+    const mins = hmMatch[2] ? Number(hmMatch[2]) : 0;
+    return Math.round(hrs * 60 + mins);
+  }
+
+  // 2. Colon-delimited elapsed duration, e.g. "01:30" or "1:45:00"
+  const colonMatch = s.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+  if (colonMatch) {
+    return Math.round(
+      Number(colonMatch[1]) * 60 + Number(colonMatch[2]) + Number(colonMatch[3] || 0) / 60
+    );
+  }
+
+  // 3. Explicit minutes, e.g. "75 min", "90 mins", "45m"
+  const minMatch = s.match(/(\d+(?:\.\d+)?)\s*(?:minutes?|mins?|m)(?![a-z])/i);
+  if (minMatch) return Math.round(Number(minMatch[1]));
+
+  // 4. Unitless number: respect header unitHint ('hours' vs default minutes)
+  const numMatch = s.match(/\d+(?:\.\d+)?/);
+  if (!numMatch) return null;
+  const num = Number(numMatch[0]);
+  return unitHint === 'hours' ? Math.round(num * 60) : Math.round(num);
+}
+
+const parseIntMinutes = (v, unitHint = null) => parseDurationToMinutes(v, unitHint);
+
+const inferDurationUnitHint = (headerKey) => {
+  const k = lower(headerKey);
+  if (!k) return null;
+  if (/\b(?:hours?|hrs?|hr)\b/.test(k) && !/\b(?:minutes?|mins?|min)\b/.test(k)) return 'hours';
+  return null;
 };
 
 const parseOptionalBoolean = (v) => {
@@ -79,7 +124,8 @@ const normalizeDateISO = (raw) => {
   }
   const d = new Date(s);
   if (!Number.isNaN(d.getTime())) {
-    return d.toISOString().slice(0, 10);
+    // Interpret in the facility timezone (not UTC, not the browser) to avoid evening day-shift.
+    return todayIsoInZone(SIS_FACILITY_TIMEZONE, d);
   }
   return null;
 };
@@ -102,8 +148,19 @@ const calcMinutesDiff = (startHHMM, endHHMM) => {
   if (!startHHMM || !endHHMM) return null;
   const [sh, sm] = startHHMM.split(':').map(Number);
   const [eh, em] = endHHMM.split(':').map(Number);
-  const diff = (eh * 60 + em) - (sh * 60 + sm);
-  return diff > 0 ? diff : null;
+  const startM = sh * 60 + sm;
+  const endM = eh * 60 + em;
+  const diff = endM - startM;
+  if (diff > 0) return diff;
+  if (sh >= 18 && eh < 6) return diff + 1440;
+  return null;
+};
+
+const addMinutesToHHMM = (hhmm, mins) => {
+  if (!hhmm || !Number.isFinite(mins) || mins <= 0) return null;
+  const [h, m] = hhmm.split(':').map(Number);
+  const total = ((h * 60 + m + Math.round(mins)) % 1440 + 1440) % 1440;
+  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
 };
 
 const stripCredentialTokens = (name) =>
@@ -377,7 +434,7 @@ function parseHtmlTablesFromString(htmlText) {
 
 const escapeRegExp = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-function getFieldValue(row, aliases, excludeSubstrings = []) {
+function getFieldEntry(row, aliases, excludeSubstrings = []) {
   const entries = Object.entries(row || {}).filter(([k]) => {
     const kl = lower(k);
     return !excludeSubstrings.some((ex) => kl.includes(ex));
@@ -386,7 +443,7 @@ function getFieldValue(row, aliases, excludeSubstrings = []) {
   // Pass 1: exact normalized key match
   for (const alias of aliases) {
     const found = entries.find(([k]) => lower(k).replace(/[_-]+/g, ' ') === alias);
-    if (found && norm(found[1])) return norm(found[1]);
+    if (found && norm(found[1])) return { key: found[0], value: norm(found[1]) };
   }
 
   // Pass 2: word-boundary or long-substring match (avoids 'prior' matching 'or')
@@ -396,10 +453,14 @@ function getFieldValue(row, aliases, excludeSubstrings = []) {
       const kl = lower(k).replace(/[_-]+/g, ' ');
       return boundary.test(kl) || (alias.length >= 4 && kl.includes(alias));
     });
-    if (found && norm(found[1])) return norm(found[1]);
+    if (found && norm(found[1])) return { key: found[0], value: norm(found[1]) };
   }
 
-  return '';
+  return { key: '', value: '' };
+}
+
+function getFieldValue(row, aliases, excludeSubstrings = []) {
+  return getFieldEntry(row, aliases, excludeSubstrings).value;
 }
 
 function normalizeCaseRecord(raw = {}, idx = 0) {
@@ -567,11 +628,13 @@ function parseCaseTableRow(row, idx) {
   const actualEndTime = normalizeTimeHHMM(
     getFieldValue(row, ['actual end', 'wheels out', 'out of room', 'close'])
   );
+  const durEntry = getFieldEntry(row, ['scheduled duration', 'sched dur', 'duration', 'dur', 'mins', 'minutes'], ['actual']);
   const dur =
-    parseIntMinutes(getFieldValue(row, ['scheduled duration', 'sched dur', 'duration', 'dur', 'mins', 'minutes'], ['actual'])) ??
+    parseIntMinutes(durEntry.value, inferDurationUnitHint(durEntry.key)) ??
     calcMinutesDiff(startTime, schedEndTime);
+  const actualDurEntry = getFieldEntry(row, ['actual duration', 'actual dur', 'actual mins', 'actual minutes']);
   const actualDur =
-    parseIntMinutes(getFieldValue(row, ['actual duration', 'actual dur', 'actual mins', 'actual minutes'])) ??
+    parseIntMinutes(actualDurEntry.value, inferDurationUnitHint(actualDurEntry.key)) ??
     calcMinutesDiff(actualStartTime, actualEndTime);
 
   return normalizeCaseRecord(
@@ -757,13 +820,20 @@ function classifyTableIntoDatasets(headers = [], rows = [], options = {}) {
     }
 
     if (isBlock) {
-      const timeRange = getFieldValue(row, ['time', 'window', 'hours', 'block time']);
+      const timeEntry = getFieldEntry(row, ['time', 'window', 'hours', 'block time']);
+      const timeRange = timeEntry.value;
       let start = normalizeTimeHHMM(getFieldValue(row, ['start', 'from', 'begin']));
       let end = normalizeTimeHHMM(getFieldValue(row, ['end', 'to', 'stop', 'until']));
       if ((!start || !end) && timeRange.includes('-')) {
         const [rawS, rawE] = timeRange.split('-');
         start = start || normalizeTimeHHMM(rawS);
         end = end || normalizeTimeHHMM(rawE);
+      } else if ((!start || !end) && timeRange && !timeRange.includes(':')) {
+        const blockMins = parseDurationToMinutes(timeRange, inferDurationUnitHint(timeEntry.key) || 'hours');
+        if (blockMins && blockMins > 0 && blockMins <= 720) {
+          start = start || '07:30';
+          end = end || addMinutesToHHMM(start, blockMins);
+        }
       }
       const dateStr = normalizeDateISO(getFieldValue(row, ['date', 'dos']));
       const rawDay = getFieldValue(row, ['day', 'weekday']) || dateStr;
@@ -1002,6 +1072,9 @@ function mapV65UnifiedRecordIntoDatasets(parsedObj, out, scopeConfig) {
             id: `v65-case-${recIdx + 1}`,
             caseNumber: rec.caseId || rec.sourceCaseId || '',
             date: rec.scheduleDate || rec.dayISO || '',
+            orRoom: details.orRoom || rec.orRoom || rec.room || '',
+            startTime: details.startTime || rec.startTime || null,
+            durationMinutes: details.durationMinutes ?? rec.durationMinutes ?? details.durationRaw ?? null,
             patientName: inv?.patientName || details.patientName || rec.patientName || titleParts.patient,
             mrn: rec.mrn || inv?.mrn || '',
             procedureName: details.procedure || rec.procedure || rec.procedureSummary || titleParts.procedure,
@@ -1953,7 +2026,7 @@ const csvEscape = (val) => {
 /**
  * Exports a clean audit CSV of bidirectional case alignment without raw PHI beyond case metadata.
  */
-export function buildAlignmentAuditCsv(diff = {}) {
+export function buildAlignmentAuditTable(diff = {}) {
   const headers = [
     'Alignment Status',
     'Sync Action',
@@ -1988,19 +2061,22 @@ export function buildAlignmentAuditCsv(diff = {}) {
       row.matchedExistingId ?? '',
       diffSummary,
       gapsSummary
-    ]
-      .map(csvEscape)
-      .join(',');
+    ];
   });
 
-  return [headers.map(csvEscape).join(','), ...rows].join('\n');
+  return { headers, rows };
+}
+
+export function buildAlignmentAuditCsv(diff = {}) {
+  const { headers, rows } = buildAlignmentAuditTable(diff);
+  return [headers.map(csvEscape).join(','), ...rows.map((r) => r.map(csvEscape).join(','))].join('\n');
 }
 
 function buildCaseInsertPayload(item, facilityId) {
   const c = item.raw || {};
   const payload = {
     facility_id: facilityId,
-    date: c.date || new Date().toISOString().slice(0, 10),
+    date: c.date || todayIsoInZone(SIS_FACILITY_TIMEZONE),
     or_room: item.resolvedRoom?.room_name || normalizeOrLabel(c.orRoom) || 'OR 1',
     operating_room_id: item.resolvedRoom?.id ?? null,
     doctor_name: c.surgeonName || 'Attending Surgeon',
@@ -2209,7 +2285,7 @@ export async function commitApprovedSisSync({
       const b = item.raw;
       if (item.existingTargetTable === 'or_block_schedule' || b.date) {
         const schedPayload = {
-          date: b.date || new Date().toISOString().slice(0, 10),
+          date: b.date || todayIsoInZone(SIS_FACILITY_TIMEZONE),
           room_name: item.resolvedRoom?.room_name || b.roomName || 'OR 1',
           provider_name: b.ownerName,
           start_time: b.startTime,

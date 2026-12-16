@@ -321,7 +321,7 @@ export default function SurgeonPortal({ surgeon, onLogout, theme, setTheme }) {
             <div className="surgeon-kpi-sub">vs facility baseline 24 mins</div>
           </div>
 
-          <div className="surgeon-kpi-card" style={{ '--kpi-accent': '#8b5cf6' }}>
+          <div className="surgeon-kpi-card" style={{ '--kpi-accent': '#0d9488' }}>
             <div className="surgeon-kpi-header">
               <span className="surgeon-kpi-label">Personal Net Margin</span>
               <div className="surgeon-kpi-icon"><Award size={16} /></div>

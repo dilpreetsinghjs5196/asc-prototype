@@ -1,10 +1,17 @@
 import React, { useMemo, useState } from 'react';
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, BarChart, Bar, PieChart, Pie, Cell } from 'recharts';
-import { DollarSign, Clock, TrendingUp, Search, Sparkles, ArrowRight, Calculator } from 'lucide-react';
+import { DollarSign, Clock, TrendingUp, Search, Sparkles, ArrowRight, Calculator, ChevronLeft, ChevronRight } from 'lucide-react';
 import TermTooltip from './TermTooltip';
 import MetricCalculationModal from './MetricCalculationModal';
 import { buildCommandCenterMetricPayload } from '../utils/executiveKpiBreakdowns';
 import { buildLiveOrAndBlockUtilization } from '../services/liveCaseLogAnalyticsService';
+import {
+  isDateInFilter,
+  getAvailableDayCountForTimeframe,
+  formatTimeFilterPeriodLabel,
+  getTimeframeDateWindow
+} from '../utils/timeframeFilter';
+import './CommandCenter.css';
 
 const COLORS = ['#10b981', '#3b82f6', '#f59e0b', '#ef4444']; // Highly Profitable, Profitable, Break-even, Unprofitable
 
@@ -21,6 +28,10 @@ export default function CommandCenter({
   onSubTabChange,
   timeframe = 'Month',
   filterDate = new Date(),
+  selectedWeek = null,
+  periodLabel = null,
+  windowStartDate = null,
+  windowEndDate = null,
   includeAdvancedCosts = false
 }) {
   const [internalSubTab, setInternalSubTab] = useState('overview');
@@ -35,46 +46,16 @@ export default function CommandCenter({
     }
   };
 
-  // Filter surgeries based on timeframe and selected date using local calendar parsing
-  const filteredSurgeries = useMemo(() => {
-    if (timeframe === 'All') return surgeries;
+  const displayPeriod = useMemo(
+    () => periodLabel || formatTimeFilterPeriodLabel(timeframe, filterDate, selectedWeek),
+    [periodLabel, timeframe, filterDate, selectedWeek]
+  );
 
-    const now = filterDate ? new Date(filterDate) : new Date();
-    return surgeries.filter(s => {
-      if (!s.date) return false;
-      const datePart = String(s.date).trim().slice(0, 10);
-      const isoMatch = datePart.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
-      const sDate = isoMatch
-        ? new Date(Number(isoMatch[1]), Number(isoMatch[2]) - 1, Number(isoMatch[3]))
-        : new Date(`${datePart}T12:00:00`);
-      if (isNaN(sDate.getTime())) return false;
-
-      if (timeframe === 'Day') {
-        return sDate.getFullYear() === now.getFullYear()
-          && sDate.getMonth() === now.getMonth()
-          && sDate.getDate() === now.getDate();
-      }
-      if (timeframe === 'Week') {
-        const startOfWeek = new Date(now);
-        startOfWeek.setHours(0, 0, 0, 0);
-        const day = startOfWeek.getDay();
-        const diff = startOfWeek.getDate() - day + (day === 0 ? -6 : 1);
-        startOfWeek.setDate(diff);
-
-        const endOfWeek = new Date(startOfWeek);
-        endOfWeek.setDate(startOfWeek.getDate() + 6);
-        endOfWeek.setHours(23, 59, 59, 999);
-        return sDate >= startOfWeek && sDate <= endOfWeek;
-      }
-      if (timeframe === 'Month') {
-        return sDate.getMonth() === now.getMonth() && sDate.getFullYear() === now.getFullYear();
-      }
-      if (timeframe === 'Year') {
-        return sDate.getFullYear() === now.getFullYear();
-      }
-      return true;
-    });
-  }, [surgeries, timeframe, filterDate]);
+  // Filter surgeries based on timeframe, selected date, and calendar-row week
+  const filteredSurgeries = useMemo(
+    () => surgeries.filter((s) => isDateInFilter(s.date, filterDate, timeframe, selectedWeek)),
+    [surgeries, timeframe, filterDate, selectedWeek]
+  );
 
   // Helper to accurately derive total costs per case from real-time surgery log data
   const getCaseCost = (s, includeOverhead) => {
@@ -112,15 +93,15 @@ export default function CommandCenter({
     const parseBlockMins = (blk) => {
       if (Number(blk?.allocated_minutes) > 0) return Number(blk.allocated_minutes);
       if (Number(blk?.duration_minutes) > 0) return Number(blk.duration_minutes);
-      if (!blk?.start_time || !blk?.end_time) return 480;
+      if (!blk?.start_time || !blk?.end_time) return 540;
       const [sh, sm] = String(blk.start_time).split(':').map(Number);
       const [eh, em] = String(blk.end_time).split(':').map(Number);
-      if ([sh, sm, eh, em].some(Number.isNaN)) return 480;
+      if ([sh, sm, eh, em].some(Number.isNaN)) return 540;
       const diff = (eh * 60 + em) - (sh * 60 + sm);
-      return diff > 0 ? diff : 480;
+      return diff > 0 ? diff : 540;
     };
 
-    let dailyMins = 8 * 60;
+    let dailyMins = 540;
     const blocks = (orBlockSchedule || []).filter(Boolean);
     if (blocks.length > 0) {
       const hasRoomOrDate = blocks.some(b => b.room_name || b.operating_room_id || b.date);
@@ -150,6 +131,13 @@ export default function CommandCenter({
     return { activeRoomCount: roomCount, avgDailyRoomMins: dailyMins };
   }, [operatingRooms, orBlockSchedule, surgeries]);
 
+  const effectiveWindow = useMemo(() => {
+    if (windowStartDate || windowEndDate) {
+      return { windowStartDate, windowEndDate };
+    }
+    return getTimeframeDateWindow(timeframe, filterDate, selectedWeek);
+  }, [windowStartDate, windowEndDate, timeframe, filterDate, selectedWeek]);
+
   // Canonical capacity & utilization derived from active OR suites, actual operating dates, and variable block/staffing hours
   const liveCapacity = useMemo(() => {
     return buildLiveOrAndBlockUtilization({
@@ -158,9 +146,11 @@ export default function CommandCenter({
       orBlockSchedule,
       blockDefinitions,
       roomStaffingWindows,
-      surgeonsList
+      surgeonsList,
+      windowStartDate: effectiveWindow.windowStartDate,
+      windowEndDate: effectiveWindow.windowEndDate
     });
-  }, [filteredSurgeries, operatingRooms, orBlockSchedule, blockDefinitions, roomStaffingWindows, surgeonsList]);
+  }, [filteredSurgeries, operatingRooms, orBlockSchedule, blockDefinitions, roomStaffingWindows, surgeonsList, effectiveWindow.windowStartDate, effectiveWindow.windowEndDate]);
 
   // Calculate KPIs
   const kpis = useMemo(() => {
@@ -173,9 +163,13 @@ export default function CommandCenter({
     const cap = liveCapacity.facilityCapacitySummary;
     const totalAvailableMins = cap.totalStaffedMinutes > 0
       ? cap.totalStaffedMinutes
-      : (activeRoomCount * avgDailyRoomMins * (timeframe === 'Day' ? 1 : timeframe === 'Week' ? 5 : timeframe === 'Month' ? 20 : 250));
+      : (filteredSurgeries.length > 0
+        ? activeRoomCount * avgDailyRoomMins * getAvailableDayCountForTimeframe(timeframe, filterDate, selectedWeek)
+        : 0);
 
     filteredSurgeries.forEach(s => {
+      // Cancelled cases are excluded from financial KPIs (still counted in cancellation views).
+      if (String(s.status || '').toLowerCase() === 'cancelled') return;
       const revenue = getCaseRevenue(s);
       const totalSurgCost = getCaseCost(s, includeAdvancedCosts);
 
@@ -200,6 +194,8 @@ export default function CommandCenter({
     let profitableMins = 0;
     let profitableCaseCount = 0;
     filteredSurgeries.forEach(s => {
+      // Cancelled cases are excluded from financial KPIs (still counted in cancellation views).
+      if (String(s.status || '').toLowerCase() === 'cancelled') return;
       const revenue = getCaseRevenue(s);
       const totalSurgCost = getCaseCost(s, includeAdvancedCosts);
       if (revenue > totalSurgCost) {
@@ -238,7 +234,7 @@ export default function CommandCenter({
       totalTurnoverMins,
       turnoverCount
     };
-  }, [filteredSurgeries, timeframe, includeAdvancedCosts, liveCapacity, activeRoomCount, avgDailyRoomMins]);
+  }, [filteredSurgeries, timeframe, filterDate, selectedWeek, includeAdvancedCosts, liveCapacity, activeRoomCount, avgDailyRoomMins]);
 
   // Surgeon Performance Data
   const surgeonPerf = useMemo(() => {
@@ -266,6 +262,8 @@ export default function CommandCenter({
     let unprofitable = 0;
 
     filteredSurgeries.forEach(s => {
+      // Cancelled cases are excluded from financial KPIs (still counted in cancellation views).
+      if (String(s.status || '').toLowerCase() === 'cancelled') return;
       const revenue = getCaseRevenue(s);
       const totalSurgCost = getCaseCost(s, includeAdvancedCosts);
 
@@ -285,15 +283,17 @@ export default function CommandCenter({
     ];
   }, [filteredSurgeries, includeAdvancedCosts]);
 
+  const [orTrendOffset, setOrTrendOffset] = useState(0);
+
   // OR Utilization Trend (Monthly — scoped per month to rooms & operating days actually active in that month)
-  const orUtilTrend = useMemo(() => {
+  const allOrUtilMonths = useMemo(() => {
     const trendMap = {};
     surgeries.forEach(s => {
       if (!s.date) return;
       const isoMonth = String(s.date).trim().slice(0, 7);
       if (!/^\d{4}-\d{2}$/.test(isoMonth)) return;
       const d = new Date(`${isoMonth}-01T12:00:00`);
-      const monthLabel = d.toLocaleString('default', { month: 'short' });
+      const monthLabel = `${d.toLocaleString('default', { month: 'short' })} '${isoMonth.slice(2, 4)}`;
 
       if (!trendMap[isoMonth]) {
         trendMap[isoMonth] = { isoMonth, name: monthLabel, cases: [], totalMins: 0, profMins: 0 };
@@ -312,8 +312,7 @@ export default function CommandCenter({
     });
 
     const sortedMonths = Object.values(trendMap)
-      .sort((a, b) => a.isoMonth.localeCompare(b.isoMonth))
-      .slice(-6);
+      .sort((a, b) => a.isoMonth.localeCompare(b.isoMonth));
 
     return sortedMonths.map(m => {
       const mCap = buildLiveOrAndBlockUtilization({
@@ -324,14 +323,38 @@ export default function CommandCenter({
         roomStaffingWindows,
         surgeonsList
       });
-      const monthlyAvailable = mCap.facilityCapacitySummary.totalStaffedMinutes || (activeRoomCount * avgDailyRoomMins * 20);
+      const monthlyAvailable = mCap.facilityCapacitySummary.totalStaffedMinutes || 0;
       return {
+        isoMonth: m.isoMonth,
         name: m.name,
         util: monthlyAvailable > 0 ? Math.round((m.totalMins / monthlyAvailable) * 100) : 0,
         profUtil: monthlyAvailable > 0 ? Math.round((m.profMins / monthlyAvailable) * 100) : 0
       };
     });
-  }, [surgeries, includeAdvancedCosts, operatingRooms, orBlockSchedule, blockDefinitions, roomStaffingWindows, surgeonsList, activeRoomCount, avgDailyRoomMins]);
+  }, [surgeries, includeAdvancedCosts, operatingRooms, orBlockSchedule, blockDefinitions, roomStaffingWindows, surgeonsList]);
+
+  const orTrendWindow = useMemo(() => {
+    const total = allOrUtilMonths.length;
+    if (total === 0) {
+      return { items: [], canPrev: false, canNext: false, rangeLabel: '' };
+    }
+    const windowSize = 6;
+    const minEnd = Math.min(windowSize, total);
+    const endIdx = Math.max(minEnd, total - orTrendOffset * windowSize);
+    const startIdx = Math.max(0, endIdx - windowSize);
+    const items = allOrUtilMonths.slice(startIdx, endIdx);
+    const rangeLabel = items.length > 1
+      ? `${items[0].name} – ${items[items.length - 1].name}`
+      : (items[0]?.name || '');
+    return {
+      items,
+      canPrev: startIdx > 0,
+      canNext: orTrendOffset > 0 && endIdx < total,
+      rangeLabel
+    };
+  }, [allOrUtilMonths, orTrendOffset]);
+
+  const orUtilTrend = orTrendWindow.items;
 
   // Subtab aggregations for inline OR, Surgeon, Patient, and Cancellation views
   const orSuiteStats = useMemo(() => {
@@ -416,6 +439,7 @@ export default function CommandCenter({
       key: selectedMetricKey,
       kpis,
       timeframe,
+      periodLabel: displayPeriod,
       includeAdvancedCosts,
       filteredSurgeries,
       orUtilTrend,
@@ -426,6 +450,7 @@ export default function CommandCenter({
     selectedMetricKey,
     kpis,
     timeframe,
+    displayPeriod,
     includeAdvancedCosts,
     filteredSurgeries,
     orUtilTrend,
@@ -457,7 +482,7 @@ export default function CommandCenter({
             <div className="kpi-icon-container blue"><Clock size={12} /></div>
           </div>
           <span className="kpi-value">{kpis.orUtil}%</span>
-          <span className="kpi-click-hint"><Calculator size={11} /> Click to see calculation</span>
+          <span className="kpi-click-hint"><Calculator size={11} /> Unused OR: {(kpis.totalUnusedOrMins / 60).toFixed(1)}h ({Math.round(kpis.totalUnusedOrMins)}m) · Click to see calculation</span>
           <div className="sparkline-container">
             <svg viewBox="0 0 100 30" width="100%" height="100%" preserveAspectRatio="none">
               <path d="M0,25 Q15,10 30,22 T60,8 T90,12 T100,5" fill="none" stroke="var(--color-blue)" strokeWidth="2" />
@@ -575,16 +600,47 @@ export default function CommandCenter({
           onClick={() => setSelectedMetricKey('or_util_trend')}
           onKeyDown={(e) => handleCardKeyDown(e, 'or_util_trend')}
         >
-          <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <h3 className="card-title">OR Utilization (Last 6 Months)</h3>
-            <span className="kpi-click-hint" style={{ marginTop: 0 }}><Calculator size={11} /> Breakdown</span>
+          <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <div>
+              <h3 className="card-title">OR Utilization (6 Months)</h3>
+              {orTrendWindow.rangeLabel && (
+                <div className="or-trend-range-sub">{orTrendWindow.rangeLabel}</div>
+              )}
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <div className="or-trend-nav" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+                <button
+                  type="button"
+                  className="or-trend-nav-btn"
+                  aria-label="Previous 6 months"
+                  disabled={!orTrendWindow.canPrev}
+                  onClick={() => setOrTrendOffset((prev) => prev + 1)}
+                  title="Previous 6 months"
+                >
+                  <ChevronLeft size={13} />
+                  <span>Prev 6M</span>
+                </button>
+                <button
+                  type="button"
+                  className="or-trend-nav-btn"
+                  aria-label="Next 6 months"
+                  disabled={!orTrendWindow.canNext}
+                  onClick={() => setOrTrendOffset((prev) => Math.max(0, prev - 1))}
+                  title="Next 6 months"
+                >
+                  <span>Next 6M</span>
+                  <ChevronRight size={13} />
+                </button>
+              </div>
+              <span className="kpi-click-hint" style={{ marginTop: 0 }}><Calculator size={11} /> Breakdown</span>
+            </div>
           </div>
-          <div style={{ width: '100%', height: '220px' }}>
-            <ResponsiveContainer width="100%" height="100%">
+          <div style={{ width: '100%', height: '220px', minHeight: '220px', minWidth: 0 }}>
+            <ResponsiveContainer width="100%" height={220} minWidth={0}>
               <LineChart data={orUtilTrend} margin={{ top: 5, right: 5, left: -25, bottom: 5 }}>
                 <XAxis dataKey="name" stroke="var(--text-muted)" fontSize={10} tickLine={false} />
                 <YAxis stroke="var(--text-muted)" fontSize={10} domain={[0, 100]} tickLine={false} />
-                <Tooltip contentStyle={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)', fontSize: '11px', color: 'var(--text-primary)', borderRadius: '8px', boxShadow: 'var(--shadow-card)' }} />
+                <Tooltip contentStyle={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)', fontSize: '0.6875rem', color: 'var(--text-primary)', borderRadius: '8px', boxShadow: 'var(--shadow-card)' }} />
                 <Line type="monotone" dataKey="util" stroke="var(--color-blue)" strokeWidth={2.5} name="OR Utilization %" dot={{ r: 4 }} />
                 <Line type="monotone" dataKey="profUtil" stroke="var(--color-green)" strokeWidth={2} name="Profitable Utilization %" dot={{ r: 3 }} />
               </LineChart>
@@ -605,12 +661,12 @@ export default function CommandCenter({
             <h3 className="card-title">Top Surgeon Performance (Net Margin)</h3>
             <span className="kpi-click-hint" style={{ marginTop: 0 }}><Calculator size={11} /> Breakdown</span>
           </div>
-          <div style={{ width: '100%', height: '220px' }}>
-            <ResponsiveContainer width="100%" height="100%">
+          <div style={{ width: '100%', height: '220px', minHeight: '220px', minWidth: 0 }}>
+            <ResponsiveContainer width="100%" height={220} minWidth={0}>
               <BarChart data={surgeonPerf} layout="vertical" margin={{ top: 5, right: 15, left: 20, bottom: 5 }}>
                 <XAxis type="number" stroke="var(--text-muted)" fontSize={10} tickLine={false} />
                 <YAxis dataKey="name" type="category" stroke="var(--text-muted)" fontSize={11} fontWeight={500} width={135} tickLine={false} tickFormatter={(str) => { const safe = String(str || ''); return safe.length > 18 ? `${safe.substring(0, 16)}...` : safe; }} />
-                <Tooltip contentStyle={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)', fontSize: '11px', color: 'var(--text-primary)', borderRadius: '8px', boxShadow: 'var(--shadow-card)' }} formatter={(value) => value >= 0 ? `$${Math.round(value).toLocaleString()}` : `-$${Math.abs(Math.round(value)).toLocaleString()}`} labelFormatter={(label) => label} />
+                <Tooltip contentStyle={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)', fontSize: '0.6875rem', color: 'var(--text-primary)', borderRadius: '8px', boxShadow: 'var(--shadow-card)' }} formatter={(value) => value >= 0 ? `$${Math.round(value).toLocaleString()}` : `-$${Math.abs(Math.round(value)).toLocaleString()}`} labelFormatter={(label) => label} />
                 <Bar
                   dataKey="netMargin"
                   fill="var(--color-blue)"
@@ -636,33 +692,35 @@ export default function CommandCenter({
             <h3 className="card-title">Case Profitability Analysis</h3>
             <span className="kpi-click-hint" style={{ marginTop: 0 }}><Calculator size={11} /> Breakdown</span>
           </div>
-          <div style={{ width: '100%', height: '220px', display: 'flex', alignItems: 'center' }}>
-            <ResponsiveContainer width="44%" height="100%">
-              <PieChart>
-                <Pie
-                  data={caseProfitability}
-                  cx="50%"
-                  cy="50%"
-                  innerRadius={36}
-                  outerRadius={58}
-                  paddingAngle={4}
-                  dataKey="value"
-                  labelLine={false}
-                  label={renderCustomizedLabel}
-                >
-                  {caseProfitability.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                  ))}
-                </Pie>
-                <Tooltip contentStyle={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)', fontSize: '11px', color: 'var(--text-primary)', borderRadius: '8px', boxShadow: 'var(--shadow-card)' }} />
-              </PieChart>
-            </ResponsiveContainer>
-            <div className="custom-legend" style={{ width: '56%', fontSize: '10.5px', paddingLeft: '4px', paddingRight: '12px' }}>
+          <div className="cc-profitability-body">
+            <div className="cc-profitability-chart" style={{ minHeight: '160px', minWidth: 0 }}>
+              <ResponsiveContainer width="100%" height={220} minWidth={0}>
+                <PieChart>
+                  <Pie
+                    data={caseProfitability}
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={36}
+                    outerRadius={58}
+                    paddingAngle={4}
+                    dataKey="value"
+                    labelLine={false}
+                    label={renderCustomizedLabel}
+                  >
+                    {caseProfitability.map((entry, index) => (
+                      <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                    ))}
+                  </Pie>
+                  <Tooltip contentStyle={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)', fontSize: '0.6875rem', color: 'var(--text-primary)', borderRadius: '8px', boxShadow: 'var(--shadow-card)' }} />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+            <div className="custom-legend">
               {caseProfitability.map((entry, index) => (
-                <div key={index} className="legend-item" style={{ display: 'flex', alignItems: 'center', marginBottom: '6px', backgroundColor: 'var(--bg-subtab)', padding: '5px 8px', borderRadius: '6px', border: '1px solid var(--border-light)', whiteSpace: 'nowrap' }}>
-                  <div className="legend-color" style={{ width: '8px', height: '8px', backgroundColor: COLORS[index], borderRadius: '50%', marginRight: '6px', flexShrink: 0 }}></div>
-                  <div className="legend-text" style={{ color: 'var(--text-primary)', fontWeight: '600', flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', marginRight: '6px' }}>{entry.name}</div>
-                  <div className="legend-value" style={{ color: 'var(--text-primary)', fontWeight: '700', flexShrink: 0 }}>{entry.value}</div>
+                <div key={index} className="legend-item">
+                  <div className="legend-color" style={{ backgroundColor: COLORS[index % COLORS.length] }}></div>
+                  <div className="legend-text" title={entry.name}>{entry.name}</div>
+                  <div className="legend-value">{entry.value}</div>
                 </div>
               ))}
             </div>
@@ -675,7 +733,7 @@ export default function CommandCenter({
       {!onSubTabChange && activeSubTab === 'or' && (
         <div className="dashboard-card" style={{ marginBottom: '20px' }}>
           <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-            <h3 className="card-title">OR Suite Utilization &amp; Room Yield ({timeframe})</h3>
+            <h3 className="card-title">OR Suite Utilization &amp; Room Yield ({displayPeriod})</h3>
             {onTabChange && (
               <button type="button" className="card-link" style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }} onClick={() => onTabChange('or')}>
                 Open Full OR Analytics <ArrowRight size={13} />
@@ -719,7 +777,7 @@ export default function CommandCenter({
       {!onSubTabChange && activeSubTab === 'surgeons' && (
         <div className="dashboard-card" style={{ marginBottom: '20px' }}>
           <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-            <h3 className="card-title">Surgeon Financial &amp; Volume Leaderboard ({timeframe})</h3>
+            <h3 className="card-title">Surgeon Financial &amp; Volume Leaderboard ({displayPeriod})</h3>
             {onTabChange && (
               <button type="button" className="card-link" style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }} onClick={() => onTabChange('surgeons')}>
                 Open Full Surgeon Performance <ArrowRight size={13} />
@@ -819,7 +877,7 @@ export default function CommandCenter({
       {!onSubTabChange && activeSubTab === 'cancellations' && (
         <div className="dashboard-card" style={{ marginBottom: '20px' }}>
           <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-            <h3 className="card-title">Case Cancellations ({cancelledCases.length} in {timeframe})</h3>
+            <h3 className="card-title">Case Cancellations ({cancelledCases.length} in {displayPeriod})</h3>
             {onTabChange && (
               <button type="button" className="card-link" style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }} onClick={() => onTabChange('cancellations')}>
                 Open Full Cancellation Analytics <ArrowRight size={13} />
@@ -862,7 +920,7 @@ export default function CommandCenter({
         <div className="dashboard-card" style={{ marginBottom: '20px' }}>
           <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
             <h3 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <Sparkles size={15} className="text-blue" /> AI Operational &amp; Financial Insights ({timeframe})
+              <Sparkles size={15} className="text-blue" /> AI Operational &amp; Financial Insights ({displayPeriod})
             </h3>
             {onTabChange && (
               <button type="button" className="card-link" style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }} onClick={() => onTabChange('ai_ops_analyst')}>

@@ -31,7 +31,7 @@
   box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.2);
   z-index: 10000;
   font-weight: 500;
-  font-size: 14px;
+  font-size: 0.875rem;
   animation: slideInCps 0.2s ease-out;
 }
 
@@ -66,7 +66,7 @@
 }
 
 .cps-title {
-  font-size: 22px;
+  font-size: 1.375rem;
   font-weight: 700;
   color: #0f172a;
   margin: 0;
@@ -74,7 +74,7 @@
 }
 
 .cps-subtitle {
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: #64748b;
   margin: 0;
   line-height: 1.5;
@@ -88,7 +88,7 @@
 
 /* Badge Pills */
 .cps-badge-pill {
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   padding: 2px 8px;
   border-radius: 12px;
@@ -176,7 +176,7 @@
 }
 
 .cps-kpi-label {
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
   color: #64748b;
   text-transform: uppercase;
@@ -220,20 +220,20 @@
 }
 
 .cps-kpi-value {
-  font-size: 26px;
+  font-size: 1.625rem;
   font-weight: 700;
   color: #0f172a;
   letter-spacing: -0.02em;
 }
 
 .cps-kpi-unit {
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 500;
   color: #64748b;
 }
 
 .cps-kpi-subtext {
-  font-size: 11px;
+  font-size: 0.6875rem;
   color: #64748b;
   line-height: 1.4;
 }
@@ -259,7 +259,7 @@
 }
 
 .cps-strategy-tag {
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 700;
   text-transform: uppercase;
   color: #2563eb;
@@ -267,7 +267,7 @@
 }
 
 .cps-strategy-desc {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: #475569;
 }
 
@@ -306,7 +306,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 700;
 }
 
@@ -328,7 +328,7 @@
   border: none;
   border-bottom: 2px solid transparent;
   color: #64748b;
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.15s ease;
@@ -348,7 +348,7 @@
   color: #334155;
   padding: 1px 7px;
   border-radius: 10px;
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
 }
 
@@ -394,13 +394,13 @@
 }
 
 .cps-room-name {
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: 700;
   color: #0f172a;
 }
 
 .cps-room-spec-tag {
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   color: #475569;
   background-color: #f1f5f9;
@@ -411,7 +411,7 @@
 .cps-room-meta {
   display: flex;
   gap: 16px;
-  font-size: 12px;
+  font-size: 0.75rem;
   color: #64748b;
   font-weight: 500;
 }
@@ -425,7 +425,7 @@
 .cps-empty-track {
   padding: 24px;
   text-align: center;
-  font-size: 12px;
+  font-size: 0.75rem;
   color: #94a3b8;
   width: 100%;
 }
@@ -458,7 +458,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 700;
   color: #0f172a;
 }
@@ -473,13 +473,13 @@
 }
 
 .cps-case-patient {
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 700;
   color: #0f172a;
 }
 
 .cps-case-proc {
-  font-size: 11px;
+  font-size: 0.6875rem;
   color: #475569;
   white-space: nowrap;
   overflow: hidden;
@@ -493,7 +493,7 @@
   margin-top: 4px;
   padding-top: 4px;
   border-top: 1px solid #e2e8f0;
-  font-size: 11px;
+  font-size: 0.6875rem;
 }
 
 .cps-case-surgeon {
@@ -507,7 +507,7 @@
 }
 
 .cps-overtime-badge {
-  font-size: 10px;
+  font-size: 0.625rem;
   font-weight: 700;
   color: #b45309;
   background-color: #fef3c7;
@@ -527,14 +527,14 @@
 }
 
 .cps-section-title {
-  font-size: 17px;
+  font-size: 1.0625rem;
   font-weight: 700;
   color: #0f172a;
   margin: 0 0 6px 0;
 }
 
 .cps-section-desc {
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: #64748b;
   margin: 0 0 18px 0;
   line-height: 1.5;
@@ -565,13 +565,13 @@
 }
 
 .cps-inv-title {
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 700;
   color: #0f172a;
 }
 
 .cps-inv-body {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: #64748b;
   line-height: 1.4;
   margin: 0 0 12px 0;
@@ -581,7 +581,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
   color: #0f172a;
   background: #ffffff;
@@ -599,7 +599,7 @@
 }
 
 .cps-obj-title {
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 700;
   color: #0f172a;
   margin: 0 0 12px 0;
@@ -618,14 +618,14 @@
 }
 
 .cps-obj-key {
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   color: #64748b;
   text-transform: uppercase;
 }
 
 .cps-obj-val {
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: 700;
   color: #0f172a;
 }
@@ -643,7 +643,7 @@
   width: 100%;
   border-collapse: collapse;
   text-align: left;
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 
 .cps-table thead th {
@@ -680,7 +680,7 @@
 }
 
 .cps-cpt-tag {
-  font-size: 11px;
+  font-size: 0.6875rem;
   color: #64748b;
 }
 
@@ -707,14 +707,14 @@
 }
 
 .cps-empty-title {
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: 600;
   color: #334155;
   margin: 0;
 }
 
 .cps-empty-sub {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: #64748b;
   margin: 0;
 }
@@ -783,14 +783,14 @@
 }
 
 .cps-modal-title {
-  font-size: 16px;
+  font-size: 1rem;
   font-weight: 700;
   color: #0f172a;
   margin: 0;
 }
 
 .cps-modal-subtitle {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: #64748b;
 }
 
@@ -845,7 +845,7 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 
 .cps-box-emerald {
@@ -857,7 +857,7 @@
 .cps-box-label {
   font-weight: 700;
   text-transform: uppercase;
-  font-size: 11px;
+  font-size: 0.6875rem;
   letter-spacing: 0.03em;
 }
 
@@ -875,7 +875,7 @@
 }
 
 .cps-label {
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
   color: #334155;
 }
@@ -886,7 +886,7 @@
   padding: 8px 12px;
   border: 1px solid #cbd5e1;
   border-radius: 6px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: #0f172a;
   outline: none;
   background-color: #ffffff;
@@ -907,7 +907,7 @@
   gap: 6px;
   padding: 8px 16px;
   border-radius: 6px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
   border: 1px solid transparent;
   cursor: pointer;

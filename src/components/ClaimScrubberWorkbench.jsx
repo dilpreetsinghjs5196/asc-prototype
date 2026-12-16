@@ -8,6 +8,7 @@ import { db } from '../lib/supabase';
 import { rbacService } from '../lib/rbacService';
 import ReimbursementInspectorModal from './ReimbursementInspectorModal';
 import { buildLiveRcmAndLeakage, getCaseCptCodes, resolveCasePayerName, resolveSurgeonName } from '../services/liveCaseLogAnalyticsService';
+import { isSyntheticFallbackAllowed, resolveLiveOrEmpty } from '../utils/liveDataGuard';
 
 const SAMPLE_CLAIMS = [
   {
@@ -225,7 +226,7 @@ export default function ClaimScrubberWorkbench({ activeFacility, surgeries = nul
             };
           });
         } else {
-          data = SAMPLE_CLAIMS;
+          data = resolveLiveOrEmpty([], SAMPLE_CLAIMS);
         }
         if (statusFilter !== 'ALL') {
           data = data.filter(c => c.scrub_status === statusFilter);
@@ -242,7 +243,7 @@ export default function ClaimScrubberWorkbench({ activeFacility, surgeries = nul
       }
     } catch (err) {
       console.error('Failed to load claims list:', err);
-      let fallbackList = isLiveMode ? [] : SAMPLE_CLAIMS;
+      let fallbackList = isLiveMode ? [] : resolveLiveOrEmpty([], SAMPLE_CLAIMS);
       if (statusFilter !== 'ALL') {
         fallbackList = fallbackList.filter(c => c.scrub_status === statusFilter);
       }
@@ -269,14 +270,14 @@ export default function ClaimScrubberWorkbench({ activeFacility, surgeries = nul
         db.getClaimScrubEdits(claimId).catch(() => [])
       ]);
 
-      const sampleMatch = SAMPLE_CLAIMS.find(s => s.id === claimId);
+      const sampleMatch = isSyntheticFallbackAllowed() ? SAMPLE_CLAIMS.find(s => s.id === claimId) : null;
 
       setClaimLines((lines && lines.length > 0) ? lines : (sampleMatch?.lines || []));
       setFindings((fList && fList.length > 0) ? fList : (sampleMatch?.findings || []));
       setProposedEdits((eList && eList.length > 0) ? eList : (sampleMatch?.proposedEdits || []));
     } catch (err) {
       console.error('Failed to load claim details:', err);
-      const sampleMatch = SAMPLE_CLAIMS.find(s => s.id === claimId);
+      const sampleMatch = isSyntheticFallbackAllowed() ? SAMPLE_CLAIMS.find(s => s.id === claimId) : null;
       if (sampleMatch) {
         setClaimLines(sampleMatch.lines || []);
         setFindings(sampleMatch.findings || []);
@@ -560,7 +561,7 @@ export default function ClaimScrubberWorkbench({ activeFacility, surgeries = nul
 
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem' }}>
                       <span style={{ color: '#2563eb', fontWeight: '600' }}>{c.payers?.name || 'Commercial Payer'}</span>
-                      <span style={{ fontWeight: '700', color: '#059669' }}>${parseFloat(c.total_gross_charge || 0).toLocaleString()}</span>
+                      <span style={{ fontWeight: '700', color: '#059669', fontVariantNumeric: 'tabular-nums' }}>${parseFloat(c.total_gross_charge || 0).toLocaleString()}</span>
                     </div>
                   </div>
                 );
@@ -674,7 +675,7 @@ export default function ClaimScrubberWorkbench({ activeFacility, surgeries = nul
                 </div>
                 <div>
                   <span style={{ fontSize: '0.7rem', color: 'var(--text-muted, #64748b)', textTransform: 'uppercase' }}>Gross Charge</span>
-                  <div style={{ fontWeight: '700', fontSize: '0.85rem', color: '#059669' }}>
+                  <div style={{ fontWeight: '700', fontSize: '0.85rem', color: '#059669', fontVariantNumeric: 'tabular-nums' }}>
                     ${parseFloat(selectedClaim.total_gross_charge || 0).toFixed(2)}
                   </div>
                 </div>
@@ -729,7 +730,7 @@ export default function ClaimScrubberWorkbench({ activeFacility, surgeries = nul
                 <FileText size={16} style={{ color: '#2563eb' }} />
                 Itemized Service Lines ({claimLines.length})
               </h4>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.8rem' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.8rem', fontVariantNumeric: 'tabular-nums' }}>
                 <thead>
                   <tr style={{ borderBottom: '1px solid var(--border-color, #cbd5e1)', color: 'var(--text-muted, #64748b)', textAlign: 'left' }}>
                     <th style={{ padding: '8px 10px' }}>Line</th>
@@ -926,14 +927,14 @@ export default function ClaimScrubberWorkbench({ activeFacility, surgeries = nul
           display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px'
         }} onClick={() => setEdiModalOpen(false)}>
           <div style={{
-            width: '750px', maxWidth: '95vw', maxHeight: '85vh', backgroundColor: 'var(--bg-card, #1e293b)',
-            border: '1px solid var(--border-color, #334155)', borderRadius: '12px', padding: '22px', display: 'flex', flexDirection: 'column'
+            width: '750px', maxWidth: '95vw', maxHeight: '85vh', backgroundColor: 'var(--bg-card, #ffffff)',
+            border: '1px solid var(--border-color, #cbd5e1)', borderRadius: '12px', padding: '22px', display: 'flex', flexDirection: 'column'
           }} onClick={e => e.stopPropagation()}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-              <div style={{ fontSize: '1.1rem', fontWeight: '800', color: '#60a5fa', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <div style={{ fontSize: '1.1rem', fontWeight: '800', color: '#0284c7', display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <Download size={18} /> HIPAA 5010 837P EDI Stream Preview
               </div>
-              <button onClick={() => setEdiModalOpen(false)} style={{ background: 'transparent', border: 'none', color: '#94a3b8', cursor: 'pointer' }}>
+              <button onClick={() => setEdiModalOpen(false)} style={{ background: 'transparent', border: 'none', color: 'var(--text-secondary, #64748b)', cursor: 'pointer' }}>
                 <X size={18} />
               </button>
             </div>
@@ -943,7 +944,7 @@ export default function ClaimScrubberWorkbench({ activeFacility, surgeries = nul
               value={ediContent}
               style={{
                 flex: 1, minHeight: '350px', fontFamily: 'monospace', fontSize: '0.8rem', padding: '12px',
-                borderRadius: '8px', backgroundColor: 'rgba(0, 0, 0, 0.5)', border: '1px solid var(--border-color, #334155)',
+                borderRadius: '8px', backgroundColor: '#0f172a', border: '1px solid var(--border-color, #334155)',
                 color: '#34d399', resize: 'none', outline: 'none'
               }}
             />

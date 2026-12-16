@@ -230,7 +230,7 @@ export default function LoginPage({ onLogin, theme, setTheme }) {
             <button
               type="button"
               className="btn-secondary btn-sm"
-              style={{ fontSize: '0.75rem', padding: '5px 10px', borderRadius: '6px', cursor: 'pointer', border: '1px solid rgba(168, 85, 247, 0.3)', background: 'rgba(168, 85, 247, 0.08)', color: '#c084fc' }}
+              style={{ fontSize: '0.75rem', padding: '5px 10px', borderRadius: '6px', cursor: 'pointer', border: '1px solid rgba(13, 148, 136, 0.35)', background: 'rgba(13, 148, 136, 0.1)', color: '#14b8a6' }}
               onClick={() => {
                 setRole('surgeon');
                 setEmail('surgeon@hospital.com');
