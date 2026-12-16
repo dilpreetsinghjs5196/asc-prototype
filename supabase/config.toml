@@ -1,4 +1,4 @@
-# Supabase CLI config for the ISOLATED, SYNTHETIC test backend (local Docker stack).
+# Supabase CLI config for the ISOLATED, SYNTHETIC hosted test backend.
 # Use via scripts/test-backend/setup-local.* which stages a CLI-compatible copy in .supabase-test/.
 project_id = "ascanalyst-synthetic-test"
 

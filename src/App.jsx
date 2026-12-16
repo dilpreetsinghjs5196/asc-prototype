@@ -4157,7 +4157,7 @@ function AppShell() {
                             </ResponsiveContainer>
                             <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', textAlign: 'center' }}>
                               <div style={{ fontSize: '0.85rem', fontWeight: '700', color: 'var(--text-primary)' }}>
-                                {executiveOverviewMetrics.totalDirectCost > 1000 ? '$' + (executiveOverviewMetrics.totalDirectCost / 1000).toFixed(1) + 'k' : '$' + executiveOverviewMetrics.totalDirectCost.toLocaleString()}
+                                {executiveOverviewMetrics.totalDirectCost > 1000 ? '$' + (executiveOverviewMetrics.totalDirectCost / 1000).toFixed(1) + 'k' : '$' + Number(executiveOverviewMetrics.totalDirectCost ?? 0).toLocaleString()}
                               </div>
                               <div style={{ fontSize: '0.55rem', color: 'var(--text-secondary)' }}>Total Cost</div>
                             </div>
@@ -4324,14 +4324,14 @@ function AppShell() {
                             <tr key={sum.location}>
                               <td style={{ fontWeight: '600' }}>{sum.location}</td>
                               <td>{sum.cases}</td>
-                              <td>${sum.rev.toLocaleString()}</td>
-                              <td>${sum.cost.toLocaleString()}</td>
-                              <td style={{ color: 'var(--color-green)', fontWeight: '600' }}>${sum.margin.toLocaleString()}</td>
+                              <td>${Number(sum.rev ?? 0).toLocaleString()}</td>
+                              <td>${Number(sum.cost ?? 0).toLocaleString()}</td>
+                              <td style={{ color: 'var(--color-green)', fontWeight: '600' }}>${Number(sum.margin ?? 0).toLocaleString()}</td>
                               <td>{sum.marginPct}%</td>
                               <td>{sum.util}%</td>
                               <td>{sum.profUtil}%</td>
-                              <td>${sum.revHour.toLocaleString()}</td>
-                              <td>${sum.marginHour.toLocaleString()}</td>
+                              <td>${Number(sum.revHour ?? 0).toLocaleString()}</td>
+                              <td>${Number(sum.marginHour ?? 0).toLocaleString()}</td>
                               <td><span style={{ color: 'var(--color-green)' }}>▲</span></td>
                             </tr>
                           ))}
@@ -4375,7 +4375,7 @@ function AppShell() {
                         <span className="kpi-label"><TermTooltip term="Net Revenue" align="left">Net Revenue</TermTooltip></span>
                         <div className="kpi-icon-container blue"><DollarSign size={12} /></div>
                       </div>
-                      <span className="kpi-value">{executiveOverviewMetrics.netRevenue.toLocaleString('en-US', { style: 'currency', currency: 'USD' })}</span>
+                      <span className="kpi-value">{Number(executiveOverviewMetrics.netRevenue ?? 0).toLocaleString('en-US', { style: 'currency', currency: 'USD' })}</span>
                       <div className="kpi-trend positive">
                         Real-time <span className="kpi-trend-change">{executiveOverviewMetrics.totalCases} cases logged</span>
                       </div>
@@ -4399,7 +4399,7 @@ function AppShell() {
                         <span className="kpi-label"><TermTooltip term="Operating Margin">Operating Margin</TermTooltip></span>
                         <div className="kpi-icon-container green"><TrendingUp size={12} /></div>
                       </div>
-                      <span className="kpi-value">{executiveOverviewMetrics.operatingMargin.toLocaleString('en-US', { style: 'currency', currency: 'USD' })}</span>
+                      <span className="kpi-value">{Number(executiveOverviewMetrics.operatingMargin ?? 0).toLocaleString('en-US', { style: 'currency', currency: 'USD' })}</span>
                       <div className="kpi-trend positive">
                         Margin Ratio <span className="kpi-trend-change">{(executiveOverviewMetrics.ebitdaPct)}%</span>
                       </div>
@@ -4423,7 +4423,7 @@ function AppShell() {
                         <span className="kpi-label"><TermTooltip term="Avg Contribution / Case" align="right">Avg Contribution / Case</TermTooltip></span>
                         <div className="kpi-icon-container blue"><Stethoscope size={12} /></div>
                       </div>
-                      <span className="kpi-value">{executiveOverviewMetrics.avgContribution.toLocaleString('en-US', { style: 'currency', currency: 'USD' })}</span>
+                      <span className="kpi-value">{Number(executiveOverviewMetrics.avgContribution ?? 0).toLocaleString('en-US', { style: 'currency', currency: 'USD' })}</span>
                       <div className="kpi-trend positive">
                         Profitable Rate <span className="kpi-trend-change">{executiveOverviewMetrics.totalCases > 0 ? Math.round((executiveOverviewMetrics.profitableCases / executiveOverviewMetrics.totalCases) * 100) : 0}% ({executiveOverviewMetrics.profitableCases} cases)</span>
                       </div>
@@ -4556,9 +4556,9 @@ function AppShell() {
                           <span className="kpi-click-hint" style={{ marginTop: 0 }}><Calculator size={11} /> Click to inspect math</span>
                         </h4>
                         <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', margin: '4px 0 0 0', lineHeight: '1.4' }}>
-                          1. <strong>Top Specialty Performance:</strong> {executiveOverviewMetrics.topSpecialty ? `${executiveOverviewMetrics.topSpecialty.name} leads volume with ${executiveOverviewMetrics.topSpecialty.value} completed cases generating ${executiveOverviewMetrics.topSpecialty.revenue.toLocaleString('en-US', { style: 'currency', currency: 'USD' })} in expected net revenue.` : 'No specialty data available.'}<br />
-                          2. <strong>Facility Scorecard Highlight:</strong> {executiveOverviewMetrics.topFacility ? `${executiveOverviewMetrics.topFacility.name} is operating at ${executiveOverviewMetrics.topFacility.util}% capacity with a net financial margin contribution of ${executiveOverviewMetrics.topFacility.netMargin.toLocaleString('en-US', { style: 'currency', currency: 'USD' })}.` : 'No facility data available.'}<br />
-                          3. <strong>Operational Cost Efficiency:</strong> Total recorded case expenditure across all logs stands at {executiveOverviewMetrics.totalDirectCost.toLocaleString('en-US', { style: 'currency', currency: 'USD' })} ({executiveOverviewMetrics.costRatioPct}% of gross revenue), with an average per-case net contribution of {executiveOverviewMetrics.avgContribution.toLocaleString('en-US', { style: 'currency', currency: 'USD' })}.
+                          1. <strong>Top Specialty Performance:</strong> {executiveOverviewMetrics.topSpecialty ? `${executiveOverviewMetrics.topSpecialty.name} leads volume with ${executiveOverviewMetrics.topSpecialty.value} completed cases generating ${Number(executiveOverviewMetrics.topSpecialty.revenue ?? 0).toLocaleString('en-US', { style: 'currency', currency: 'USD' })} in expected net revenue.` : 'No specialty data available.'}<br />
+                          2. <strong>Facility Scorecard Highlight:</strong> {executiveOverviewMetrics.topFacility ? `${executiveOverviewMetrics.topFacility.name} is operating at ${executiveOverviewMetrics.topFacility.util}% capacity with a net financial margin contribution of ${Number(executiveOverviewMetrics.topFacility.netMargin ?? 0).toLocaleString('en-US', { style: 'currency', currency: 'USD' })}.` : 'No facility data available.'}<br />
+                          3. <strong>Operational Cost Efficiency:</strong> Total recorded case expenditure across all logs stands at {Number(executiveOverviewMetrics.totalDirectCost ?? 0).toLocaleString('en-US', { style: 'currency', currency: 'USD' })} ({executiveOverviewMetrics.costRatioPct}% of gross revenue), with an average per-case net contribution of {Number(executiveOverviewMetrics.avgContribution ?? 0).toLocaleString('en-US', { style: 'currency', currency: 'USD' })}.
                         </p>
                       </div>
                     </div>
@@ -4610,9 +4610,9 @@ function AppShell() {
                               <td>{facility.cases}</td>
                               <td>{facility.util}%</td>
                               <td>{facility.profitUtil}%</td>
-                              <td>{facility.revenue.toLocaleString('en-US', { style: 'currency', currency: 'USD' })}</td>
-                              <td>{facility.directCost.toLocaleString('en-US', { style: 'currency', currency: 'USD' })}</td>
-                              <td style={{ color: 'var(--color-green)', fontWeight: '600' }}>{facility.netMargin.toLocaleString('en-US', { style: 'currency', currency: 'USD' })}</td>
+                              <td>{Number(facility.revenue ?? 0).toLocaleString('en-US', { style: 'currency', currency: 'USD' })}</td>
+                              <td>{Number(facility.directCost ?? 0).toLocaleString('en-US', { style: 'currency', currency: 'USD' })}</td>
+                              <td style={{ color: 'var(--color-green)', fontWeight: '600' }}>{Number(facility.netMargin ?? 0).toLocaleString('en-US', { style: 'currency', currency: 'USD' })}</td>
                               <td style={{ color: facility.cancellations > 4 ? 'var(--color-red)' : 'var(--text-primary)' }}>{facility.cancellations} cases</td>
                             </tr>
                           ))}
@@ -5169,11 +5169,11 @@ function AppShell() {
                               <td>{cpt.desc}</td>
                               <td>{cpt.time} mins</td>
                               <td>{cpt.turn} mins</td>
-                              <td>${cpt.fee.toLocaleString()}</td>
-                              <td>${cpt.med.toLocaleString()}</td>
-                              <td>${cpt.labor.toLocaleString()}</td>
-                              <td>${cpt.supply.toLocaleString()}</td>
-                              <td style={{ color: 'var(--color-green)', fontWeight: '700' }}>${cpt.margin.toLocaleString()}</td>
+                              <td>${Number(cpt.fee ?? 0).toLocaleString()}</td>
+                              <td>${Number(cpt.med ?? 0).toLocaleString()}</td>
+                              <td>${Number(cpt.labor ?? 0).toLocaleString()}</td>
+                              <td>${Number(cpt.supply ?? 0).toLocaleString()}</td>
+                              <td style={{ color: 'var(--color-green)', fontWeight: '700' }}>${Number(cpt.margin ?? 0).toLocaleString()}</td>
                               <td style={{ fontWeight: '600' }}>{cpt.pct}%</td>
                             </tr>
                           ))}
@@ -5214,7 +5214,7 @@ function AppShell() {
                         <span className="kpi-label">Total Recorded Direct Supply &amp; Implant Spend ({periodLabel})</span>
                         <span className="kpi-value" style={{ color: '#0d9488' }}>{formatCurrency(supplySummary.totalSpend)}</span>
                         <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-                          Across {supplySummary.caseCount} active cases (${supplySummary.avgPerCase.toLocaleString()}/case)
+                          Across {supplySummary.caseCount} active cases (${Number(supplySummary.avgPerCase ?? 0).toLocaleString()}/case)
                         </span>
                       </div>
                       <div className="kpi-card">
@@ -5223,7 +5223,7 @@ function AppShell() {
                           {supplySummary.costRatioPct}%
                         </span>
                         <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-                          Implants ${supplySummary.implantsTotal.toLocaleString()} • Supplies ${supplySummary.suppliesTotal.toLocaleString()}
+                          Implants ${Number(supplySummary.implantsTotal ?? 0).toLocaleString()} • Supplies ${Number(supplySummary.suppliesTotal ?? 0).toLocaleString()}
                         </span>
                       </div>
                       <div className="kpi-card">
@@ -5238,7 +5238,7 @@ function AppShell() {
                       <div className="card-header">
                         <h3 className="card-title"><Package size={16} /> Live Supply &amp; Implant Spend Breakdown ({periodLabel})</h3>
                         <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                          Meds ${supplySummary.medsTotal.toLocaleString()} • Trays ${supplySummary.traysTotal.toLocaleString()}
+                          Meds ${Number(supplySummary.medsTotal ?? 0).toLocaleString()} • Trays ${Number(supplySummary.traysTotal ?? 0).toLocaleString()}
                         </span>
                       </div>
 
@@ -5507,10 +5507,10 @@ function AppShell() {
                                   </td>
                                   <td>{wc.surgeon}</td>
                                   <td>{wc.duration} mins</td>
-                                  <td>${wc.rev.toLocaleString()}</td>
-                                  <td>${wc.supplies.toLocaleString()}</td>
-                                  <td>${wc.implants.toLocaleString()}</td>
-                                  <td style={{ color: 'var(--color-green)', fontWeight: '700' }}>${wc.margin.toLocaleString()}</td>
+                                  <td>${Number(wc.rev ?? 0).toLocaleString()}</td>
+                                  <td>${Number(wc.supplies ?? 0).toLocaleString()}</td>
+                                  <td>${Number(wc.implants ?? 0).toLocaleString()}</td>
+                                  <td style={{ color: 'var(--color-green)', fontWeight: '700' }}>${Number(wc.margin ?? 0).toLocaleString()}</td>
                                   <td>
                                     <button
                                       className="btn-header btn-primary"
@@ -7555,33 +7555,33 @@ function AppShell() {
 
               <div className="cost-row">
                 <span>Total Facility Revenue</span>
-                <span style={{ fontWeight: '600' }}>${selectedCase.revenue.toLocaleString()}</span>
+                <span style={{ fontWeight: '600' }}>${Number(selectedCase.revenue ?? 0).toLocaleString()}</span>
               </div>
 
               <div className="cost-row">
                 <span>Supply Costs (preference card)</span>
-                <span style={{ color: 'var(--color-red)' }}>-${selectedCase.supplies.toLocaleString()}</span>
+                <span style={{ color: 'var(--color-red)' }}>-${Number(selectedCase.supplies ?? 0).toLocaleString()}</span>
               </div>
 
               <div className="cost-row">
                 <span>Implant Costs</span>
-                <span style={{ color: 'var(--color-red)' }}>-${selectedCase.implants.toLocaleString()}</span>
+                <span style={{ color: 'var(--color-red)' }}>-${Number(selectedCase.implants ?? 0).toLocaleString()}</span>
               </div>
 
               <div className="cost-row">
                 <span>OR Labor Costs (staff)</span>
-                <span style={{ color: 'var(--color-red)' }}>-${selectedCase.labor.toLocaleString()}</span>
+                <span style={{ color: 'var(--color-red)' }}>-${Number(selectedCase.labor ?? 0).toLocaleString()}</span>
               </div>
 
               <div className="cost-row" style={{ borderBottom: '1px solid var(--border-color)' }}>
                 <span>OR Room Fixed Cost allocation</span>
-                <span style={{ color: 'var(--color-red)' }}>-${selectedCase.roomCost.toLocaleString()}</span>
+                <span style={{ color: 'var(--color-red)' }}>-${Number(selectedCase.roomCost ?? 0).toLocaleString()}</span>
               </div>
 
               <div className="cost-row total">
                 <span>Contribution Margin</span>
                 <span style={{ color: 'var(--color-green)' }}>
-                  +${selectedCase.margin.toLocaleString()} ({Math.round((selectedCase.margin / selectedCase.revenue) * 100)}%)
+                  +${Number(selectedCase.margin ?? 0).toLocaleString()} ({Math.round((selectedCase.margin / selectedCase.revenue) * 100)}%)
                 </span>
               </div>
 
