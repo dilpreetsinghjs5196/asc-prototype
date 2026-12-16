@@ -200,4 +200,24 @@ describe('In-Depth Module Overview & AI Analysis Suite', () => {
       assert.equal(purplePattern.test(content), false, `Prohibited purple/indigo token found in ${rel}`);
     }
   });
+
+  it('produces tab-specific theses/KPIs across same-group modules and removes duplicate inline Overview buttons', () => {
+    const pairs = [
+      ['or_utilization', 'turnover_metrics'],
+      ['cash_forecast', 'break_even'],
+      ['management_pnl', 'case_ledger'],
+      ['cpt_economics', 'vendor_cost_comparison'],
+      ['denials_model', 'ar_aging'],
+      ['surgeon_financial_scorecard', 'staff_manage']
+    ];
+    for (const [tabA, tabB] of pairs) {
+      const a = analyzeModule(tabA, SAMPLE_CONTEXT);
+      const b = analyzeModule(tabB, SAMPLE_CONTEXT);
+      assert.notEqual(a.executiveThesis, b.executiveThesis, `Expected distinct thesis for ${tabA} vs ${tabB}`);
+    }
+
+    const appSource = fs.readFileSync(path.join(ROOT, 'src', 'App.jsx'), 'utf8');
+    assert.equal(appSource.includes('setShowPerformanceOverview(true)'), false, 'Duplicate inline Surgeon Overview button must be removed');
+    assert.equal(appSource.includes('setShowCancellationsOverview(true)'), false, 'Duplicate inline Cancellations Overview button must be removed');
+  });
 });

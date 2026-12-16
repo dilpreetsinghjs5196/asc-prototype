@@ -151,7 +151,7 @@ export function analyzeAiGovernance(tabId, meta, snap) {
     subtitle: meta.subtitle,
     healthScore: score,
     healthStatus: getHealthStatus(score),
-    executiveThesis: `AI governance and decision intelligence for ${snap.facilityName} currently show ${groundingPct}% deterministic source-data grounding across ${snap.activeCount} active cases and surface ${formatMoney(addressableValue)} in addressable operational value across ${highImpactActions} active anomaly signal(s). Routing these through tool-gated evidence and dual-key approval protects both HIPAA compliance and realized ROI.`,
+    executiveThesis: `${meta.title} at ${snap.facilityName}: ${groundingPct}% deterministic source-data grounding across ${snap.activeCount} active cases with ${formatMoney(addressableValue)} in addressable value across ${highImpactActions} active operational signal(s).`,
     kpis,
     rootCauses,
     outliersAndAnomalies: outliers,

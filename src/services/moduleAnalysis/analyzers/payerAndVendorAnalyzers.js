@@ -24,13 +24,40 @@ export function analyzePayerAndVendor(tabId, meta, snap) {
     - (snap.marginPct < 38 ? (38 - snap.marginPct) * 0.9 : 0)
   ));
 
-  const kpis = [
-    buildKpi({ label: 'Avg Net Reimb / Case', value: formatMoney(avgReimbPerCase), target: '>= $3,200', status: avgReimbPerCase >= 3000 ? 'emerald' : 'amber' }),
-    buildKpi({ label: 'Active CPT Portfolio', value: String(snap.cptStats.length || snap.cptRows.length), target: `${highMarginCpts} profitable`, status: 'blue' }),
-    buildKpi({ label: 'Est. Contract Leakage', value: formatMoney(estUnderpaymentLeak), target: '< 1.5% rev', status: estUnderpaymentLeak > 5000 ? 'amber' : 'emerald' }),
-    buildKpi({ label: 'Vendor Construct Spread', value: formatMoney(estVendorSpread), target: '< 5% spend', status: estVendorSpread > 3000 ? 'amber' : 'emerald' }),
-    buildKpi({ label: 'Negative-Margin CPTs', value: String(negCpts.length), target: '0', status: negCpts.length === 0 ? 'emerald' : 'red' })
-  ];
+  const isCptFocus = tabId.startsWith('cpt_');
+  const isVendorFocus = tabId.includes('vendor') || tabId.includes('implant');
+  const isPayerFocus = tabId.includes('payer') || tabId === 'medicare_rates';
+
+  let kpis;
+  let executiveThesis;
+  if (isCptFocus) {
+    kpis = [
+      buildKpi({ label: 'Active CPT Portfolio', value: String(snap.cptStats.length || snap.cptRows.length), target: `${highMarginCpts} profitable`, status: 'blue' }),
+      buildKpi({ label: 'Negative-Margin CPTs', value: String(negCpts.length), target: '0', status: negCpts.length === 0 ? 'emerald' : 'red' }),
+      buildKpi({ label: 'Avg Net Reimb / Case', value: formatMoney(avgReimbPerCase), target: '>= $3,200', status: avgReimbPerCase >= 3000 ? 'emerald' : 'amber' }),
+      buildKpi({ label: 'Contribution Margin %', value: `${snap.marginPct}%`, target: '>= 42.0%', status: snap.marginPct >= 40 ? 'emerald' : 'amber' }),
+      buildKpi({ label: 'Yield / OR Hour', value: formatMoney(snap.marginPerOrHour), target: '>= $1,250/hr', status: snap.marginPerOrHour >= 1250 ? 'emerald' : 'amber' })
+    ];
+    executiveThesis = `${meta.title} at ${snap.facilityName}: ${snap.cptStats.length || snap.cptRows.length} active CPT procedure(s) evaluated (${highMarginCpts} profitable, ${negCpts.length} negative-margin) yielding ${formatMoney(avgReimbPerCase)} avg net reimbursement and ${formatMoney(snap.marginPerOrHour)}/OR-hr.`;
+  } else if (isVendorFocus) {
+    kpis = [
+      buildKpi({ label: 'Total Implant Spend', value: formatMoney(snap.totalImplants), target: '<= 18% rev', status: 'blue' }),
+      buildKpi({ label: 'Supply + Implant Spend', value: formatMoney(snap.totalSupplies + snap.totalImplants), target: `${snap.supplyRatioPct}% rev`, status: snap.supplyRatioPct <= 32 ? 'emerald' : 'amber' }),
+      buildKpi({ label: 'Vendor Construct Spread', value: formatMoney(estVendorSpread), target: '< 5% spend', status: estVendorSpread > 3000 ? 'amber' : 'emerald' }),
+      buildKpi({ label: 'High-Implant Outliers', value: String(snap.highImplantCount), target: '0', status: snap.highImplantCount === 0 ? 'emerald' : 'amber' }),
+      buildKpi({ label: 'Active Cases Sampled', value: String(snap.activeCount), target: 'Construct traced', status: 'teal' })
+    ];
+    executiveThesis = `${meta.title} at ${snap.facilityName}: Implant spend totals ${formatMoney(snap.totalImplants)} (${snap.highImplantCount} high-cost outlier case(s)) with an estimated ${formatMoney(estVendorSpread)} cross-vendor pricing variance opportunity.`;
+  } else {
+    kpis = [
+      buildKpi({ label: 'Avg Net Reimb / Case', value: formatMoney(avgReimbPerCase), target: '>= $3,200', status: avgReimbPerCase >= 3000 ? 'emerald' : 'amber' }),
+      buildKpi({ label: 'Est. Contract Leakage', value: formatMoney(estUnderpaymentLeak), target: '< 1.5% rev', status: estUnderpaymentLeak > 5000 ? 'amber' : 'emerald' }),
+      buildKpi({ label: 'Net Patient Revenue', value: formatMoney(snap.totalRevenue), target: 'All payers', status: 'blue' }),
+      buildKpi({ label: 'Active CPT Portfolio', value: String(snap.cptStats.length || snap.cptRows.length), target: `${highMarginCpts} profitable`, status: 'teal' }),
+      buildKpi({ label: 'Negative-Margin CPTs', value: String(negCpts.length), target: '0', status: negCpts.length === 0 ? 'emerald' : 'red' })
+    ];
+    executiveThesis = `${meta.title} at ${snap.facilityName}: ${isPayerFocus ? 'Payer portfolio' : 'Contract & vendor mix'} averages ${formatMoney(avgReimbPerCase)} net reimbursement per case across ${snap.activeCount} cases, with ~${formatMoney(estUnderpaymentLeak)} estimated contractual underpayment leakage.`;
+  }
 
   const rootCauses = [
     buildRootCause({
@@ -139,7 +166,7 @@ export function analyzePayerAndVendor(tabId, meta, snap) {
     subtitle: meta.subtitle,
     healthScore: score,
     healthStatus: getHealthStatus(score),
-    executiveThesis: `At ${snap.facilityName}, average net reimbursement is ${formatMoney(avgReimbPerCase)} per case across ${snap.cptStats.length || snap.cptRows.length} active procedures (${negCpts.length} negative-margin). Estimated payer contract leakage (${formatMoney(estUnderpaymentLeak)}) and cross-vendor implant spread (${formatMoney(estVendorSpread)}) total ${formatMoney(estUnderpaymentLeak + estVendorSpread)} in actionable contract and sourcing upside.`,
+    executiveThesis,
     kpis,
     rootCauses,
     outliersAndAnomalies: outliers,

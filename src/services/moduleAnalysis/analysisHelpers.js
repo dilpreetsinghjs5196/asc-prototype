@@ -2,6 +2,12 @@
  * Shared deterministic helpers for In-Depth Module Overview & AI Analysis.
  * Pure browser-safe ES module (zero Node-only imports).
  */
+import {
+  buildLiveOrAndBlockUtilization,
+  buildLiveManagementPnlAndCash,
+  buildLiveRcmViewPayloads,
+  buildLiveDataQualityAudit
+} from '../liveCaseLogAnalyticsService.js';
 
 export const EXCLUDED_UTILITY_TABS = new Set([
   'profile',
@@ -210,8 +216,22 @@ export function extractFacilitySnapshot(appContext = {}) {
     .filter((w) => Number(w.margin || 0) > 0)
     .reduce((acc, w) => acc + Number(w.margin || 0), 0);
 
+  let liveOrBlock = null;
+  let livePnl = null;
+  let liveRcm = null;
+  let liveDq = null;
+  try { liveOrBlock = buildLiveOrAndBlockUtilization(rawSurgeries); } catch { /* safe fallback */ }
+  try { livePnl = buildLiveManagementPnlAndCash(rawSurgeries); } catch { /* safe fallback */ }
+  try { liveRcm = buildLiveRcmViewPayloads(rawSurgeries); } catch { /* safe fallback */ }
+  try { liveDq = buildLiveDataQualityAudit(rawSurgeries); } catch { /* safe fallback */ }
+
   return {
     facilityName,
+    liveOrBlock,
+    livePnl,
+    liveRcm,
+    liveDq,
+    approvedFixedOverhead: Number(appContext.approvedFixedOverhead ?? livePnl?.fixedOverhead ?? 0),
     rawSurgeries,
     allSurgeries,
     active,

@@ -4708,13 +4708,6 @@ function AppShell() {
                             <button
                               type="button"
                               className="btn-header"
-                              onClick={() => setShowPerformanceOverview(true)}
-                            >
-                              Overview &amp; AI Analysis
-                            </button>
-                            <button
-                              type="button"
-                              className="btn-header"
                               onClick={() => {
                                 const headers = [
                                   'Surgeon',
@@ -5234,14 +5227,6 @@ function AppShell() {
                       </div>
 
                       <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
-                        <button
-                          className="btn-header"
-                          onClick={() => setShowCancellationsOverview(true)}
-                          style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: '600' }}
-                        >
-                          <Sparkles size={14} />
-                          Overview & AI Analysis
-                        </button>
                         <button
                           className="btn-header btn-primary"
                           onClick={() => setShowAutoSuggest(!showAutoSuggest)}

@@ -18,6 +18,9 @@ export function analyzeClinicalAndProvider(tabId, meta, snap) {
     'surgeon_preference_cards', 'case_implant_usage'
   ].includes(tabId);
 
+  const isStaffFocus = tabId === 'staff_manage' || tabId === 'room_staffing';
+  const isSurgeonScorecard = tabId === 'surgeon_financial_scorecard' || tabId === 'surgeon_scorecard_report';
+  const isSurgeonProfile = tabId === 'surgeon_intelligence' || tabId === 'surgeons' || tabId === 'surgeons_manage';
   const isPatientOrCoding = ['patients', 'cpt', 'cpt_manage', 'medicare_rates', 'claim_scrubber', 'upload_code_files'].includes(tabId);
 
   const totalDirectSupply = snap.totalSupplies + snap.totalImplants;
@@ -176,7 +179,15 @@ export function analyzeClinicalAndProvider(tabId, meta, snap) {
     subtitle: meta.subtitle,
     healthScore: score,
     healthStatus: getHealthStatus(score),
-    executiveThesis: `Across ${snap.activeCount} active cases, ${snap.surgeons.length || snap.surgeonStats.length} surgeons, and ${snap.patients.length} patients at ${snap.facilityName}, direct supply and implant spend totals ${formatMoney(totalDirectSupply)} (${snap.supplyRatioPct}% of revenue). ${snap.highImplantCount} high-implant outlier case(s) and ${snap.missingCptCount} uncoded case(s) represent ${formatMoney(estWasteLeak)} in immediate standardization and charge-capture opportunity.`,
+    executiveThesis: isStaffFocus
+      ? `${meta.title} at ${snap.facilityName}: ${snap.staff.length} clinical staff member(s) supporting ${snap.activeCount} active surgical cases (${formatMoney(snap.totalLabor)} direct case labor).`
+      : isSurgeonScorecard
+      ? `${meta.title} at ${snap.facilityName}: ${snap.surgeonStats.length || snap.surgeons.length} active surgeon(s) generated ${formatMoney(snap.totalRevenue)} net revenue and ${formatMoney(snap.totalMargin)} contribution margin (${snap.marginPct}% yield).`
+      : isSurgeonProfile
+      ? `${meta.title} at ${snap.facilityName}: Tracking ${snap.surgeons.length || snap.surgeonStats.length} surgeon(s) across ${snap.activeCount} cases (avg turnover ${snap.avgTurnover} min, ${snap.marginPct}% net yield).`
+      : isPatientOrCoding
+      ? `${meta.title} at ${snap.facilityName}: ${snap.patients.length} registered patient(s) and ${Math.max(snap.cptCodes.length, snap.cptRows.length)} CPT code(s); ${snap.missingCptCount} case(s) missing CPT coding and ${patientsMissingInsurance} patient(s) missing payer linkage.`
+      : `${meta.title} at ${snap.facilityName}: Direct supply and implant spend totals ${formatMoney(totalDirectSupply)} (${snap.supplyRatioPct}% of revenue, avg ${formatMoney(avgSupplyPerCase)}/case) with ${snap.highImplantCount} high-implant outlier(s) and ~${formatMoney(estWasteLeak)} standardization upside.`,
     kpis,
     rootCauses,
     outliersAndAnomalies: outliers,
