@@ -2972,7 +2972,7 @@ function AppShell() {
           {cleanMode ? (
             <>
               <div className="clean-nav-list">
-                {CLEAN_MODE_NAV.map((item) => {
+                {CLEAN_MODE_NAV.filter((item) => canRoleSeeNavItem(authUser?.role, item, null)).map((item) => {
                   const IconComp = CLEAN_MODE_ICONS[item.icon] || LayoutDashboard;
                   const isItemActive =
                     !selectedSurgeon &&
