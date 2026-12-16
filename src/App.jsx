@@ -219,8 +219,11 @@ import {
   NAVIGATION_GROUPS,
   resolveTabId,
   getBreadcrumbForTab,
-  canRoleSeeNavItem
+  canRoleSeeNavItem,
+  getWorkspaceForTab
 } from './data/navigationConfig';
+import { WorkspaceFilterProvider, useWorkspaceFilters } from './context/WorkspaceFilterContext';
+import WorkspaceTabBar from './components/WorkspaceTabBar';
 import Swal from 'sweetalert2';
 import { useInactivityTimeout } from './hooks/useInactivityTimeout';
 import {
@@ -955,7 +958,8 @@ const CustomDateInput = React.forwardRef(({ value, onClick, weekBadge }, ref) =>
 ));
 CustomDateInput.displayName = 'CustomDateInput';
 
-export default function App() {
+function AppShell() {
+  const { updateFilters: updateWorkspaceFilters } = useWorkspaceFilters();
   const [authUser, setAuthUser] = useState(() => db.getSession());
   const userRole = rbacService.normalizeRole(authUser?.role);
   const isSuperAdmin = userRole === 'super_admin';
@@ -3792,6 +3796,21 @@ export default function App() {
               </button>
             </div>
           )}
+          {!selectedSurgeon && (() => {
+            const activeWorkspace = getWorkspaceForTab(activeTab);
+            return activeWorkspace ? (
+              <WorkspaceTabBar
+                workspace={activeWorkspace}
+                activeTab={activeTab}
+                onSelectTab={(tabId) => {
+                  if (typeof currentFacility !== 'undefined') {
+                    updateWorkspaceFilters({ facilityId: currentFacility || 'all' });
+                  }
+                  handleNavSelect(tabId);
+                }}
+              />
+            ) : null;
+          })()}
           {selectedSurgeon ? (
             <SurgeonProfilePage
               surgeonName={selectedSurgeon}
@@ -7411,5 +7430,13 @@ export default function App() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <WorkspaceFilterProvider>
+      <AppShell />
+    </WorkspaceFilterProvider>
   );
 }

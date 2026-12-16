@@ -8,6 +8,7 @@ import { db } from '../lib/supabase';
 import { rbacService } from '../lib/rbacService';
 import ReimbursementInspectorModal from './ReimbursementInspectorModal';
 import { buildLiveRcmAndLeakage, getCaseCptCodes, resolveCasePayerName, resolveSurgeonName } from '../services/liveCaseLogAnalyticsService';
+import { isSyntheticFallbackAllowed, resolveLiveOrEmpty } from '../utils/liveDataGuard';
 
 const SAMPLE_CLAIMS = [
   {
@@ -225,7 +226,7 @@ export default function ClaimScrubberWorkbench({ activeFacility, surgeries = nul
             };
           });
         } else {
-          data = SAMPLE_CLAIMS;
+          data = resolveLiveOrEmpty([], SAMPLE_CLAIMS);
         }
         if (statusFilter !== 'ALL') {
           data = data.filter(c => c.scrub_status === statusFilter);
@@ -242,7 +243,7 @@ export default function ClaimScrubberWorkbench({ activeFacility, surgeries = nul
       }
     } catch (err) {
       console.error('Failed to load claims list:', err);
-      let fallbackList = isLiveMode ? [] : SAMPLE_CLAIMS;
+      let fallbackList = isLiveMode ? [] : resolveLiveOrEmpty([], SAMPLE_CLAIMS);
       if (statusFilter !== 'ALL') {
         fallbackList = fallbackList.filter(c => c.scrub_status === statusFilter);
       }
@@ -269,14 +270,14 @@ export default function ClaimScrubberWorkbench({ activeFacility, surgeries = nul
         db.getClaimScrubEdits(claimId).catch(() => [])
       ]);
 
-      const sampleMatch = SAMPLE_CLAIMS.find(s => s.id === claimId);
+      const sampleMatch = isSyntheticFallbackAllowed() ? SAMPLE_CLAIMS.find(s => s.id === claimId) : null;
 
       setClaimLines((lines && lines.length > 0) ? lines : (sampleMatch?.lines || []));
       setFindings((fList && fList.length > 0) ? fList : (sampleMatch?.findings || []));
       setProposedEdits((eList && eList.length > 0) ? eList : (sampleMatch?.proposedEdits || []));
     } catch (err) {
       console.error('Failed to load claim details:', err);
-      const sampleMatch = SAMPLE_CLAIMS.find(s => s.id === claimId);
+      const sampleMatch = isSyntheticFallbackAllowed() ? SAMPLE_CLAIMS.find(s => s.id === claimId) : null;
       if (sampleMatch) {
         setClaimLines(sampleMatch.lines || []);
         setFindings(sampleMatch.findings || []);
