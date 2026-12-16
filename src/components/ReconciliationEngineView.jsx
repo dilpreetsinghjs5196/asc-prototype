@@ -218,7 +218,7 @@ export default function ReconciliationEngineView({
               className="recon-title"
               style={{
                 color: 'var(--text-primary)',
-                fontSize: '20px',
+                fontSize: '1.25rem',
                 fontWeight: 700,
                 margin: '0 0 4px 0',
                 display: 'block',
@@ -232,7 +232,7 @@ export default function ReconciliationEngineView({
               className="recon-subtitle"
               style={{
                 color: 'var(--text-secondary)',
-                fontSize: '13px',
+                fontSize: '0.8125rem',
                 margin: 0,
                 display: 'block'
               }}
@@ -489,7 +489,7 @@ export default function ReconciliationEngineView({
                           {!isBalanced && (
                             <button
                               className="recon-btn recon-btn-secondary"
-                              style={{ padding: '4px 8px', fontSize: '11px' }}
+                              style={{ padding: '4px 8px', fontSize: '0.6875rem' }}
                               onClick={() => setResolveModalRecord(item)}
                             >
                               Resolve $\Delta$
@@ -566,7 +566,7 @@ export default function ReconciliationEngineView({
                       <td>
                         <button
                           className="recon-btn recon-btn-emerald"
-                          style={{ padding: '6px 12px', fontSize: '12px' }}
+                          style={{ padding: '6px 12px', fontSize: '0.75rem' }}
                           onClick={() => setResolveModalRecord(item)}
                         >
                           Resolve Discrepancy

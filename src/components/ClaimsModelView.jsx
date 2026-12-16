@@ -336,7 +336,7 @@ export default function ClaimsModelView({
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: '10px',
-            fontSize: '13px'
+            fontSize: '0.8125rem'
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -362,7 +362,7 @@ export default function ClaimsModelView({
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: '10px',
-            fontSize: '13px'
+            fontSize: '0.8125rem'
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -729,7 +729,7 @@ export default function ClaimsModelView({
                             <select
                               aria-label={`Update status for ${c.patientControlNumber}`}
                               className="claims-select"
-                              style={{ fontSize: '11px', padding: '4px 6px', minWidth: '92px' }}
+                              style={{ fontSize: '0.6875rem', padding: '4px 6px', minWidth: '92px' }}
                               value=""
                               disabled={isUpdating}
                               onChange={(e) => {
@@ -1037,7 +1037,7 @@ export default function ClaimsModelView({
 
                     {isLiveMode && selectedClaim.surgeryId && (
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', marginTop: '12px', padding: '10px 12px', borderRadius: '8px', border: '1px solid var(--border-card)', background: 'var(--bg-main)' }}>
-                        <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginRight: '4px' }}>
+                        <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)', marginRight: '4px' }}>
                           Claim Workflow Actions:
                         </span>
                         <button
@@ -1045,7 +1045,7 @@ export default function ClaimsModelView({
                           disabled={isUpdating}
                           onClick={() => handleClaimStatusUpdate(selectedClaim, 'SUBMITTED')}
                           className="action-btn export-btn"
-                          style={{ padding: '5px 10px', fontSize: '12px' }}
+                          style={{ padding: '5px 10px', fontSize: '0.75rem' }}
                         >
                           <Send size={12} />
                           <span>Mark Submitted</span>
@@ -1055,7 +1055,7 @@ export default function ClaimsModelView({
                           disabled={isUpdating}
                           onClick={() => handleClaimStatusUpdate(selectedClaim, 'ON_HOLD')}
                           className="action-btn modal-btn"
-                          style={{ padding: '5px 10px', fontSize: '12px' }}
+                          style={{ padding: '5px 10px', fontSize: '0.75rem' }}
                         >
                           <ShieldAlert size={12} />
                           <span>Hold</span>
@@ -1065,7 +1065,7 @@ export default function ClaimsModelView({
                           disabled={isUpdating}
                           onClick={() => handleClaimStatusUpdate(selectedClaim, 'APPEALED')}
                           className="action-btn modal-btn"
-                          style={{ padding: '5px 10px', fontSize: '12px' }}
+                          style={{ padding: '5px 10px', fontSize: '0.75rem' }}
                         >
                           <RefreshCw size={12} />
                           <span>Mark Appealed</span>

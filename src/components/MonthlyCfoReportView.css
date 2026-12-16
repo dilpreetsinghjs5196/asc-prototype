@@ -81,13 +81,13 @@
 .mcr-card-panel h3 { margin: 0 0 14px 0; font-size: 0.98rem; color: var(--text-primary); }
 
 .mcr-table-wrap { overflow-x: auto; }
-.mcr-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+.mcr-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
 .mcr-table th, .mcr-table td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border-color); }
 .mcr-table th {
   position: sticky;
   top: 0;
   z-index: 2;
-  font-size: 0.74rem;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;

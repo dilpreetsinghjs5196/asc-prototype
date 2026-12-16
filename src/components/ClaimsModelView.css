@@ -43,7 +43,7 @@
 }
 
 .claims-title {
-  font-size: 20px;
+  font-size: 1.25rem;
   font-weight: 700;
   color: var(--text-primary);
   margin: 0 0 4px 0;
@@ -51,7 +51,7 @@
 }
 
 .claims-subtitle {
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: var(--text-secondary);
   margin: 0;
 }
@@ -69,7 +69,7 @@
   gap: 8px;
   padding: 8px 16px;
   border-radius: 8px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.15s ease;
@@ -119,7 +119,7 @@
 }
 
 .kpi-label {
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
   color: var(--text-secondary);
   text-transform: uppercase;
@@ -134,7 +134,7 @@
 }
 
 .kpi-value {
-  font-size: 26px;
+  font-size: 1.625rem;
   font-weight: 700;
   color: var(--text-primary);
   letter-spacing: -0.02em;
@@ -145,7 +145,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 11px;
+  font-size: 0.6875rem;
 }
 
 .kpi-subtext {
@@ -155,7 +155,7 @@
 .kpi-badge {
   padding: 2px 8px;
   border-radius: 4px;
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   display: inline-block;
   white-space: nowrap;
@@ -209,7 +209,7 @@
 }
 
 .pipeline-title {
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 700;
   color: var(--text-primary);
   text-transform: uppercase;
@@ -217,7 +217,7 @@
 }
 
 .pipeline-sub {
-  font-size: 11px;
+  font-size: 0.6875rem;
   color: #64748b;
 }
 
@@ -248,13 +248,13 @@
 }
 
 .stage-name {
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   color: var(--text-secondary);
 }
 
 .stage-count {
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 700;
   color: var(--text-primary);
   background: var(--bg-subtab);
@@ -281,7 +281,7 @@
 .fill-rose { background: #fb7185; }
 
 .stage-amt {
-  font-size: 12px;
+  font-size: 0.75rem;
   font-family: monospace;
   font-weight: 700;
   color: var(--text-primary);
@@ -312,7 +312,7 @@
   gap: 8px;
   padding: 8px 16px;
   border-radius: 8px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
   background: var(--bg-card);
   color: var(--text-secondary);
@@ -379,7 +379,7 @@
   color: var(--text-primary);
   padding: 8px 34px 8px 36px;
   border-radius: 7px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   outline: none;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
   box-sizing: border-box;
@@ -392,7 +392,7 @@
 
 .claims-search-input::placeholder {
   color: #64748b;
-  font-size: 12.5px;
+  font-size: 0.7813rem;
 }
 
 .claims-clear-btn {
@@ -420,7 +420,7 @@
 }
 
 .claims-dropdown-filter .filter-label {
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   color: var(--text-secondary);
   text-transform: uppercase;
@@ -433,7 +433,7 @@
   color: var(--text-primary);
   padding: 7px 12px;
   border-radius: 7px;
-  font-size: 12.5px;
+  font-size: 0.7813rem;
   outline: none;
   cursor: pointer;
   transition: border-color 0.15s ease;
@@ -449,7 +449,7 @@
   color: #fb7185;
   padding: 6px 12px;
   border-radius: 6px;
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.15s ease;
@@ -467,7 +467,7 @@
 }
 
 .results-badge {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--text-secondary);
   background: var(--bg-main);
   border: 1px solid var(--border-card);
@@ -489,7 +489,7 @@
   width: 100%;
   min-width: 1100px;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: 0.85rem;
   text-align: left;
 }
 
@@ -497,7 +497,7 @@
   background: var(--bg-card-hover);
   color: var(--text-secondary);
   font-weight: 600;
-  font-size: 11px;
+  font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   padding: 12px 14px;
@@ -525,7 +525,7 @@
   text-align: center;
   padding: 48px !important;
   color: #64748b;
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 
 .text-truncate {
@@ -543,7 +543,7 @@
   gap: 6px !important;
   padding: 6px 14px !important;
   border-radius: 6px !important;
-  font-size: 12px !important;
+  font-size: 0.75rem !important;
   font-weight: 600 !important;
   background: rgba(56, 189, 248, 0.14) !important;
   color: #0284c7 !important;
@@ -577,7 +577,7 @@
   padding: 1px 5px;
   border-radius: 4px;
   font-family: monospace;
-  font-size: 11px;
+  font-size: 0.6875rem;
 }
 
 .role-tag {
@@ -586,14 +586,14 @@
   border: 1px solid rgba(56, 189, 248, 0.25);
   padding: 2px 8px;
   border-radius: 4px;
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
 }
 
 .yield-pill {
   padding: 3px 8px;
   border-radius: 4px;
-  font-size: 11.5px;
+  font-size: 0.7188rem;
   font-weight: 700;
 }
 
@@ -659,14 +659,14 @@
 }
 
 .modal-title {
-  font-size: 16px;
+  font-size: 1rem;
   font-weight: 700;
   color: var(--text-primary);
   margin: 0;
 }
 
 .modal-subtitle {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--text-secondary);
   margin: 2px 0 0 0;
 }
@@ -708,14 +708,14 @@
 }
 
 .meta-label {
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   color: #64748b;
   text-transform: uppercase;
 }
 
 .meta-val {
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 
 .claim-financial-strip {
@@ -741,18 +741,18 @@
 }
 
 .fin-lbl {
-  font-size: 10.5px;
+  font-size: 0.6563rem;
   font-weight: 600;
   color: var(--text-secondary);
   text-transform: uppercase;
 }
 
 .fin-num {
-  font-size: 15px;
+  font-size: 0.9375rem;
 }
 
 .section-title {
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 700;
   color: var(--text-primary);
   text-transform: uppercase;

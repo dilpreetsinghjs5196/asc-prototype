@@ -26,6 +26,7 @@ test('Completing all configurable synthetic inputs updates readiness and promote
     budgetByMonth: { '2026-11': { revenue: 300000 }, '2026-10': { revenue: 295000 }, '2026-09': { revenue: 290000 } },
     cashFlow13: { openingCash: 450000 },
     debt: { principal: 1000000, balance: 850000 },
+    capexByMonth: { '2026-11': 12000, '2026-10': 0, '2026-09': 5000 },
     proForma: { revenueGrowthPct: 5, waccPct: 10 },
   };
   const fullOpsConfig = {
@@ -37,6 +38,7 @@ test('Completing all configurable synthetic inputs updates readiness and promote
     { input_key: 'BUDGET_MONTHLY', status: 'APPROVED' },
     { input_key: 'CASH_BANK_BALANCE', status: 'APPROVED' },
     { input_key: 'DEBT_SCHEDULE', status: 'APPROVED' },
+    { input_key: 'CAPEX_ACTUAL', status: 'APPROVED' },
     { input_key: 'PROFORMA_ASSUMPTIONS', status: 'APPROVED' },
   ];
 

@@ -692,7 +692,7 @@ export default function PaymentAdjustmentView({
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: '10px',
-            fontSize: '13px'
+            fontSize: '0.8125rem'
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -718,7 +718,7 @@ export default function PaymentAdjustmentView({
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: '10px',
-            fontSize: '13px'
+            fontSize: '0.8125rem'
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -904,15 +904,15 @@ export default function PaymentAdjustmentView({
                     <tr key={tx.id}>
                       <td>
                         <div style={{ fontWeight: 600, color: '#0284c7', fontFamily: 'monospace' }}>{tx.id}</div>
-                        <div style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>{tx.transactionDate}</div>
+                        <div style={{ fontSize: '0.6875rem', color: 'var(--text-secondary)' }}>{tx.transactionDate}</div>
                       </td>
                       <td>
                         <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{tx.claimControlNumber}</div>
-                        <div style={{ fontSize: '11px', color: '#64748b' }}>Batch: {tx.batchId}</div>
+                        <div style={{ fontSize: '0.6875rem', color: '#64748b' }}>Batch: {tx.batchId}</div>
                       </td>
                       <td>
                         <div style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{tx.patientName}</div>
-                        <div style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>{tx.patientMrn}</div>
+                        <div style={{ fontSize: '0.6875rem', color: 'var(--text-secondary)' }}>{tx.patientMrn}</div>
                       </td>
                       <td>
                         <span className={`rcm-payments-badge ${typeCfg.badgeClass}`}>
@@ -1094,9 +1094,9 @@ export default function PaymentAdjustmentView({
                         </span>
                       </td>
                       <td>
-                        <div style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>By: {r.requestedBy}</div>
+                        <div style={{ fontSize: '0.6875rem', color: 'var(--text-secondary)' }}>By: {r.requestedBy}</div>
                         {r.approvedBy && (
-                          <div style={{ fontSize: '11px', color: '#059669' }}>Appr: {r.approvedBy}</div>
+                          <div style={{ fontSize: '0.6875rem', color: '#059669' }}>Appr: {r.approvedBy}</div>
                         )}
                       </td>
                       <td style={{ textAlign: 'center' }}>
@@ -1184,7 +1184,7 @@ export default function PaymentAdjustmentView({
                       <button
                         type="button"
                         className="rcm-payments-btn rcm-payments-btn-primary"
-                        style={{ padding: '4px 10px', fontSize: '11px' }}
+                        style={{ padding: '4px 10px', fontSize: '0.6875rem' }}
                         onClick={() => openPostModalForCase(null, b.id)}
                       >
                         <PlusCircle size={12} />
@@ -1633,7 +1633,7 @@ export default function PaymentAdjustmentView({
                 </div>
               </div>
 
-              <div style={{ background: 'var(--bg-main)', padding: '12px', borderRadius: '8px', fontSize: '13px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <div style={{ background: 'var(--bg-main)', padding: '12px', borderRadius: '8px', fontSize: '0.8125rem', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                 <div><strong>Refund ID:</strong> <span style={{ fontFamily: 'monospace' }}>{selectedRefundForApproval.id}</span></div>
                 <div><strong>Type:</strong> {selectedRefundForApproval.type}</div>
                 <div><strong>Reason:</strong> {selectedRefundForApproval.reasonCode}</div>
@@ -1686,7 +1686,7 @@ export default function PaymentAdjustmentView({
                 background: 'var(--bg-main)',
                 padding: '16px',
                 borderRadius: '8px',
-                fontSize: '12px',
+                fontSize: '0.75rem',
                 fontFamily: 'monospace',
                 color: '#0284c7',
                 overflowX: 'auto',

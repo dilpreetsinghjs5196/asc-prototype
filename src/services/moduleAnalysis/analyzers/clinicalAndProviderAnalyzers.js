@@ -63,7 +63,21 @@ export function analyzeClinicalAndProvider(tabId, meta, snap) {
       sharePct: clamp(snap.supplyRatioPct, 5, 95),
       dollarImpact: estWasteLeak || Math.round(totalDirectSupply * 0.08),
       severity: snap.supplyRatioPct > 32 ? 'high' : 'medium',
-      detail: `${snap.highImplantCount} case(s) had implant costs exceeding 35% of case reimbursement.`
+      detail: `${snap.highImplantCount} case(s) had implant costs exceeding 35% of case reimbursement.`,
+      calculation: {
+        whatItIs: 'Measures the share of surgical revenue consumed by direct supply and implant costs, flagging cases where implants alone exceed 35% of reimbursement.',
+        formula: 'Supply Ratio % = ((Total Supplies + Total Implants) / Total Revenue) × 100; High-Implant Flag = (Implant Cost / Case Revenue) > 35%',
+        dataSource: 'surgical_cases (supplies_cost, implants_cost, revenue)',
+        inputs: [
+          { label: 'Active Cases', value: String(snap.activeCount) },
+          { label: 'High-Implant Cases (>35% rev)', value: String(snap.highImplantCount) },
+          { label: 'Total Supplies', value: formatMoney(snap.totalSupplies) },
+          { label: 'Total Implants', value: formatMoney(snap.totalImplants) },
+          { label: 'Total Revenue', value: formatMoney(snap.totalRevenue) },
+          { label: 'Supply + Implant % of Rev', value: `${snap.supplyRatioPct}%` },
+          { label: 'Estimated Leakage Impact', value: formatMoney(estWasteLeak || Math.round(totalDirectSupply * 0.08)) }
+        ]
+      }
     }),
     buildRootCause({
       driver: isPatientOrCoding ? 'Coding / Demographics / Fee Schedule Gaps' : 'Preference Card OPEN-vs-HOLD Over-Staging',
@@ -73,7 +87,30 @@ export function analyzeClinicalAndProvider(tabId, meta, snap) {
       severity: (snap.missingCptCount + patientsMissingInsurance) > 0 ? 'high' : 'medium',
       detail: isPatientOrCoding
         ? `${snap.missingCptCount} cases without CPTs; ${patientsMissingInsurance} patient(s) missing payer details.`
-        : 'Excess disposable opening without HOLD-tier staging drives avoidable sterile waste.'
+        : 'Excess disposable opening without HOLD-tier staging drives avoidable sterile waste.',
+      calculation: isPatientOrCoding
+        ? {
+            whatItIs: 'Identifies cases missing CPT codes, patient records missing insurance details, and unpriced fee-schedule codes.',
+            formula: 'Impact = (Missing CPT Cases × $1,400) + (Unpriced CPTs × $650)',
+            dataSource: 'surgical_cases, patients, cpt_codes',
+            inputs: [
+              { label: 'Cases Missing CPT', value: String(snap.missingCptCount) },
+              { label: 'Patients Missing Insurance', value: String(patientsMissingInsurance) },
+              { label: 'Unpriced CPTs', value: String(unpricedCpts) },
+              { label: 'Estimated Revenue at Risk', value: formatMoney(snap.missingCptCount * 1400 + unpricedCpts * 650) }
+            ]
+          }
+        : {
+            whatItIs: 'Estimates avoidable sterile waste when conditional supplies are opened up-front (OPEN tier) instead of staged in sterile core (HOLD tier).',
+            formula: 'Est. Cases = max(1, round(Active Cases × 8%)); Est. Impact = round(Total Supplies × 7%)',
+            dataSource: 'surgical_cases (supplies_cost)',
+            inputs: [
+              { label: 'Active Cases', value: String(snap.activeCount) },
+              { label: 'Estimated Affected Cases (8%)', value: String(Math.max(1, Math.round(snap.activeCount * 0.08))) },
+              { label: 'Total Supplies Spend', value: formatMoney(snap.totalSupplies) },
+              { label: 'Estimated 7% Waste Impact', value: formatMoney(Math.round(snap.totalSupplies * 0.07)) }
+            ]
+          }
     }),
     buildRootCause({
       driver: 'Low-Margin / Negative-Margin Case Mix',
@@ -81,7 +118,18 @@ export function analyzeClinicalAndProvider(tabId, meta, snap) {
       sharePct: (snap.negativeMarginCount / Math.max(1, snap.activeCount)) * 100,
       dollarImpact: snap.negativeMarginCount * 900,
       severity: snap.negativeMarginCount > 0 ? 'high' : 'low',
-      detail: `${snap.negativeMarginCount} case(s) closed below break-even after direct supply, implant, and room cost.`
+      detail: `${snap.negativeMarginCount} case(s) closed below break-even after direct supply, implant, and room cost.`,
+      calculation: {
+        whatItIs: 'Counts active surgical cases where net margin closed below $0 after subtracting direct supplies, implants, labor, and room cost.',
+        formula: 'Share % = (Negative-Margin Cases / Active Cases) × 100; Est. Impact = Negative-Margin Cases × $900',
+        dataSource: 'surgical_cases (margin, revenue, supplies_cost, implants_cost, labor_cost, room_cost)',
+        inputs: [
+          { label: 'Negative-Margin Cases', value: String(snap.negativeMarginCount) },
+          { label: 'Active Cases', value: String(snap.activeCount) },
+          { label: 'Share of Active Cases', value: `${roundTo((snap.negativeMarginCount / Math.max(1, snap.activeCount)) * 100, 1)}%` },
+          { label: 'Estimated Impact ($900/case)', value: formatMoney(snap.negativeMarginCount * 900) }
+        ]
+      }
     })
   ];
 
@@ -95,18 +143,46 @@ export function analyzeClinicalAndProvider(tabId, meta, snap) {
       benchmark: formatMoney(avgSupplyPerCase),
       impact: `${highestCostSurgeon.cases} cases`,
       severity: perCase > avgSupplyPerCase * 1.25 ? 'high' : 'medium',
-      note: `Total margin ${formatMoney(highestCostSurgeon.margin)}`
+      note: `Total margin ${formatMoney(highestCostSurgeon.margin)}`,
+      calculation: {
+        whatItIs: 'Flags the surgeon with the highest average combined supply + implant spend per case compared against the facility average direct cost per case.',
+        formula: '(Surgeon Total Supplies + Surgeon Total Implants) / Surgeon Case Count',
+        dataSource: 'surgical_cases grouped by doctor_name',
+        inputs: [
+          { label: 'Surgeon', value: highestCostSurgeon.doctor },
+          { label: 'Cases', value: String(highestCostSurgeon.cases) },
+          { label: 'Total Supplies', value: formatMoney(highestCostSurgeon.supplies) },
+          { label: 'Total Implants', value: formatMoney(highestCostSurgeon.implants) },
+          { label: 'Direct Cost / Case', value: formatMoney(perCase) },
+          { label: 'Facility Avg / Case', value: formatMoney(avgSupplyPerCase) },
+          { label: 'Surgeon Total Margin', value: formatMoney(highestCostSurgeon.margin) }
+        ]
+      }
     }));
   }
   if (lowestMarginCpt) {
+    const avgCptMargin = lowestMarginCpt.margin / Math.max(1, lowestMarginCpt.cases);
     outliers.push(buildOutlier({
       entity: `CPT ${lowestMarginCpt.code}`,
       metric: 'Lowest Avg Margin CPT',
-      value: formatMoney(lowestMarginCpt.margin / Math.max(1, lowestMarginCpt.cases)),
+      value: formatMoney(avgCptMargin),
       benchmark: '> $1,200/case',
       impact: `${lowestMarginCpt.cases} cases`,
       severity: lowestMarginCpt.margin < 0 ? 'high' : 'medium',
-      note: `Implant spend ${formatMoney(lowestMarginCpt.implants)}`
+      note: `Implant spend ${formatMoney(lowestMarginCpt.implants)}`,
+      calculation: {
+        whatItIs: 'Identifies the primary CPT procedure group with the lowest average net margin per case against the > $1,200/case facility target.',
+        formula: 'CPT Total Net Margin / CPT Case Count',
+        dataSource: 'surgical_cases grouped by primary CPT code',
+        inputs: [
+          { label: 'CPT Code', value: lowestMarginCpt.code },
+          { label: 'Cases', value: String(lowestMarginCpt.cases) },
+          { label: 'CPT Total Revenue', value: formatMoney(lowestMarginCpt.rev) },
+          { label: 'CPT Total Margin', value: formatMoney(lowestMarginCpt.margin) },
+          { label: 'Avg Margin / Case', value: formatMoney(avgCptMargin) },
+          { label: 'Implant Spend', value: formatMoney(lowestMarginCpt.implants) }
+        ]
+      }
     }));
   }
   if (topMarginCpt) {
@@ -117,7 +193,19 @@ export function analyzeClinicalAndProvider(tabId, meta, snap) {
       benchmark: `${topMarginCpt.cases} cases`,
       impact: `${roundTo(topMarginCpt.mins / 60, 1)} OR hrs`,
       severity: 'low',
-      note: 'Benchmark growth procedure for prime-time allocation'
+      note: 'Benchmark growth procedure for prime-time allocation',
+      calculation: {
+        whatItIs: 'Highlights the CPT procedure group generating the highest cumulative net margin across the selected period.',
+        formula: 'Sum of Net Margin across all active cases in this CPT group',
+        dataSource: 'surgical_cases grouped by primary CPT code',
+        inputs: [
+          { label: 'CPT Code', value: topMarginCpt.code },
+          { label: 'Cases', value: String(topMarginCpt.cases) },
+          { label: 'Total OR Hours', value: `${roundTo(topMarginCpt.mins / 60, 1)} hrs` },
+          { label: 'CPT Total Revenue', value: formatMoney(topMarginCpt.rev) },
+          { label: 'CPT Total Margin', value: formatMoney(topMarginCpt.margin) }
+        ]
+      }
     }));
   }
 

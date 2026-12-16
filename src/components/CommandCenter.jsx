@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, BarChart, Bar, PieChart, Pie, Cell } from 'recharts';
-import { DollarSign, Clock, TrendingUp, Search, Sparkles, ArrowRight, Calculator } from 'lucide-react';
+import { DollarSign, Clock, TrendingUp, Search, Sparkles, ArrowRight, Calculator, ChevronLeft, ChevronRight } from 'lucide-react';
 import TermTooltip from './TermTooltip';
 import MetricCalculationModal from './MetricCalculationModal';
 import { buildCommandCenterMetricPayload } from '../utils/executiveKpiBreakdowns';
@@ -283,15 +283,17 @@ export default function CommandCenter({
     ];
   }, [filteredSurgeries, includeAdvancedCosts]);
 
+  const [orTrendOffset, setOrTrendOffset] = useState(0);
+
   // OR Utilization Trend (Monthly — scoped per month to rooms & operating days actually active in that month)
-  const orUtilTrend = useMemo(() => {
+  const allOrUtilMonths = useMemo(() => {
     const trendMap = {};
     surgeries.forEach(s => {
       if (!s.date) return;
       const isoMonth = String(s.date).trim().slice(0, 7);
       if (!/^\d{4}-\d{2}$/.test(isoMonth)) return;
       const d = new Date(`${isoMonth}-01T12:00:00`);
-      const monthLabel = d.toLocaleString('default', { month: 'short' });
+      const monthLabel = `${d.toLocaleString('default', { month: 'short' })} '${isoMonth.slice(2, 4)}`;
 
       if (!trendMap[isoMonth]) {
         trendMap[isoMonth] = { isoMonth, name: monthLabel, cases: [], totalMins: 0, profMins: 0 };
@@ -310,8 +312,7 @@ export default function CommandCenter({
     });
 
     const sortedMonths = Object.values(trendMap)
-      .sort((a, b) => a.isoMonth.localeCompare(b.isoMonth))
-      .slice(-6);
+      .sort((a, b) => a.isoMonth.localeCompare(b.isoMonth));
 
     return sortedMonths.map(m => {
       const mCap = buildLiveOrAndBlockUtilization({
@@ -324,12 +325,36 @@ export default function CommandCenter({
       });
       const monthlyAvailable = mCap.facilityCapacitySummary.totalStaffedMinutes || 0;
       return {
+        isoMonth: m.isoMonth,
         name: m.name,
         util: monthlyAvailable > 0 ? Math.round((m.totalMins / monthlyAvailable) * 100) : 0,
         profUtil: monthlyAvailable > 0 ? Math.round((m.profMins / monthlyAvailable) * 100) : 0
       };
     });
   }, [surgeries, includeAdvancedCosts, operatingRooms, orBlockSchedule, blockDefinitions, roomStaffingWindows, surgeonsList]);
+
+  const orTrendWindow = useMemo(() => {
+    const total = allOrUtilMonths.length;
+    if (total === 0) {
+      return { items: [], canPrev: false, canNext: false, rangeLabel: '' };
+    }
+    const windowSize = 6;
+    const minEnd = Math.min(windowSize, total);
+    const endIdx = Math.max(minEnd, total - orTrendOffset * windowSize);
+    const startIdx = Math.max(0, endIdx - windowSize);
+    const items = allOrUtilMonths.slice(startIdx, endIdx);
+    const rangeLabel = items.length > 1
+      ? `${items[0].name} – ${items[items.length - 1].name}`
+      : (items[0]?.name || '');
+    return {
+      items,
+      canPrev: startIdx > 0,
+      canNext: orTrendOffset > 0 && endIdx < total,
+      rangeLabel
+    };
+  }, [allOrUtilMonths, orTrendOffset]);
+
+  const orUtilTrend = orTrendWindow.items;
 
   // Subtab aggregations for inline OR, Surgeon, Patient, and Cancellation views
   const orSuiteStats = useMemo(() => {
@@ -575,16 +600,47 @@ export default function CommandCenter({
           onClick={() => setSelectedMetricKey('or_util_trend')}
           onKeyDown={(e) => handleCardKeyDown(e, 'or_util_trend')}
         >
-          <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <h3 className="card-title">OR Utilization (Last 6 Months)</h3>
-            <span className="kpi-click-hint" style={{ marginTop: 0 }}><Calculator size={11} /> Breakdown</span>
+          <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <div>
+              <h3 className="card-title">OR Utilization (6 Months)</h3>
+              {orTrendWindow.rangeLabel && (
+                <div className="or-trend-range-sub">{orTrendWindow.rangeLabel}</div>
+              )}
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <div className="or-trend-nav" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+                <button
+                  type="button"
+                  className="or-trend-nav-btn"
+                  aria-label="Previous 6 months"
+                  disabled={!orTrendWindow.canPrev}
+                  onClick={() => setOrTrendOffset((prev) => prev + 1)}
+                  title="Previous 6 months"
+                >
+                  <ChevronLeft size={13} />
+                  <span>Prev 6M</span>
+                </button>
+                <button
+                  type="button"
+                  className="or-trend-nav-btn"
+                  aria-label="Next 6 months"
+                  disabled={!orTrendWindow.canNext}
+                  onClick={() => setOrTrendOffset((prev) => Math.max(0, prev - 1))}
+                  title="Next 6 months"
+                >
+                  <span>Next 6M</span>
+                  <ChevronRight size={13} />
+                </button>
+              </div>
+              <span className="kpi-click-hint" style={{ marginTop: 0 }}><Calculator size={11} /> Breakdown</span>
+            </div>
           </div>
           <div style={{ width: '100%', height: '220px', minHeight: '220px', minWidth: 0 }}>
             <ResponsiveContainer width="100%" height={220} minWidth={0}>
               <LineChart data={orUtilTrend} margin={{ top: 5, right: 5, left: -25, bottom: 5 }}>
                 <XAxis dataKey="name" stroke="var(--text-muted)" fontSize={10} tickLine={false} />
                 <YAxis stroke="var(--text-muted)" fontSize={10} domain={[0, 100]} tickLine={false} />
-                <Tooltip contentStyle={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)', fontSize: '11px', color: 'var(--text-primary)', borderRadius: '8px', boxShadow: 'var(--shadow-card)' }} />
+                <Tooltip contentStyle={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)', fontSize: '0.6875rem', color: 'var(--text-primary)', borderRadius: '8px', boxShadow: 'var(--shadow-card)' }} />
                 <Line type="monotone" dataKey="util" stroke="var(--color-blue)" strokeWidth={2.5} name="OR Utilization %" dot={{ r: 4 }} />
                 <Line type="monotone" dataKey="profUtil" stroke="var(--color-green)" strokeWidth={2} name="Profitable Utilization %" dot={{ r: 3 }} />
               </LineChart>
@@ -610,7 +666,7 @@ export default function CommandCenter({
               <BarChart data={surgeonPerf} layout="vertical" margin={{ top: 5, right: 15, left: 20, bottom: 5 }}>
                 <XAxis type="number" stroke="var(--text-muted)" fontSize={10} tickLine={false} />
                 <YAxis dataKey="name" type="category" stroke="var(--text-muted)" fontSize={11} fontWeight={500} width={135} tickLine={false} tickFormatter={(str) => { const safe = String(str || ''); return safe.length > 18 ? `${safe.substring(0, 16)}...` : safe; }} />
-                <Tooltip contentStyle={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)', fontSize: '11px', color: 'var(--text-primary)', borderRadius: '8px', boxShadow: 'var(--shadow-card)' }} formatter={(value) => value >= 0 ? `$${Math.round(value).toLocaleString()}` : `-$${Math.abs(Math.round(value)).toLocaleString()}`} labelFormatter={(label) => label} />
+                <Tooltip contentStyle={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)', fontSize: '0.6875rem', color: 'var(--text-primary)', borderRadius: '8px', boxShadow: 'var(--shadow-card)' }} formatter={(value) => value >= 0 ? `$${Math.round(value).toLocaleString()}` : `-$${Math.abs(Math.round(value)).toLocaleString()}`} labelFormatter={(label) => label} />
                 <Bar
                   dataKey="netMargin"
                   fill="var(--color-blue)"
@@ -655,7 +711,7 @@ export default function CommandCenter({
                       <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                     ))}
                   </Pie>
-                  <Tooltip contentStyle={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)', fontSize: '11px', color: 'var(--text-primary)', borderRadius: '8px', boxShadow: 'var(--shadow-card)' }} />
+                  <Tooltip contentStyle={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)', fontSize: '0.6875rem', color: 'var(--text-primary)', borderRadius: '8px', boxShadow: 'var(--shadow-card)' }} />
                 </PieChart>
               </ResponsiveContainer>
             </div>

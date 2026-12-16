@@ -225,8 +225,8 @@ export default function SurgeonImplantVarianceView({
         </div>
 
         <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-card)', borderRadius: '10px', padding: '18px', marginBottom: '16px' }}>
-          <h4 style={{ margin: '0 0 10px 0', fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)' }}>How Surgeon Implant Variance Works</h4>
-          <ul style={{ margin: 0, paddingLeft: '18px', color: 'var(--text-secondary)', fontSize: '13.5px', lineHeight: 1.7 }}>
+          <h4 style={{ margin: '0 0 10px 0', fontSize: '0.9375rem', fontWeight: 700, color: 'var(--text-primary)' }}>How Surgeon Implant Variance Works</h4>
+          <ul style={{ margin: 0, paddingLeft: '18px', color: 'var(--text-secondary)', fontSize: '0.8438rem', lineHeight: 1.7 }}>
             <li><strong>CPT-Level Benchmarking:</strong> Compares each surgeon&apos;s average implant/device cost per CPT against peer median and GPO contract baselines.</li>
             <li><strong>Outlier &amp; Excess Spend Detection:</strong> Flags high-variance cases where construct choices exceed peer or contracted pricing.</li>
             <li><strong>Sterile Waste Auditing:</strong> Tracks opened-unused preference card hold items against the &lt;3.0% facility benchmark.</li>
@@ -237,9 +237,9 @@ export default function SurgeonImplantVarianceView({
         <div style={{ background: 'var(--bg-card)', border: '1px solid rgba(37, 99, 235, 0.25)', borderRadius: '10px', padding: '18px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
             <Sparkles size={17} style={{ color: 'var(--color-blue)' }} />
-            <h4 style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)' }}>AI Sourcing &amp; Cost Standardization Analysis</h4>
+            <h4 style={{ margin: 0, fontSize: '0.9375rem', fontWeight: 700, color: 'var(--text-primary)' }}>AI Sourcing &amp; Cost Standardization Analysis</h4>
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '13.5px', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '0.8438rem', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
             <div>
               <strong style={{ color: 'var(--text-primary)' }}>1. Spend &amp; Variance Summary:</strong>{' '}
               Across {totalProcs} evaluated procedures (${(totalSpend / 1000).toFixed(1)}k total implant spend), excess spend over peer median is <strong>${excessSpend.toLocaleString()}</strong> with <strong>{outliersCount}</strong> high-variance outlier{outliersCount === 1 ? '' : 's'}.

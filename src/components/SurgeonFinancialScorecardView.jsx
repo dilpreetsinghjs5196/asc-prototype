@@ -239,8 +239,8 @@ export default function SurgeonFinancialScorecardView({
         </div>
 
         <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-card)', borderRadius: '10px', padding: '18px', marginBottom: '16px' }}>
-          <h4 style={{ margin: '0 0 10px 0', fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)' }}>How Surgeon Financial Scorecard Works</h4>
-          <ul style={{ margin: 0, paddingLeft: '18px', color: 'var(--text-secondary)', fontSize: '13.5px', lineHeight: 1.7 }}>
+          <h4 style={{ margin: '0 0 10px 0', fontSize: '0.9375rem', fontWeight: 700, color: 'var(--text-primary)' }}>How Surgeon Financial Scorecard Works</h4>
+          <ul style={{ margin: 0, paddingLeft: '18px', color: 'var(--text-secondary)', fontSize: '0.8438rem', lineHeight: 1.7 }}>
             <li><strong>Procedural Economics:</strong> Correlates each surgeon&apos;s operative OR minutes with gross billed charges, net collections, and direct surgical costs.</li>
             <li><strong>Contribution Margin / OR-Hour:</strong> Measures true profitability per hour of OR capacity against the facility benchmark ($1,800/OR-hr).</li>
             <li><strong>Collection Realization:</strong> Tracks net-to-gross cash realization (%) to highlight payer mix or underpayment gaps.</li>
@@ -251,9 +251,9 @@ export default function SurgeonFinancialScorecardView({
         <div style={{ background: 'var(--bg-card)', border: '1px solid rgba(37, 99, 235, 0.25)', borderRadius: '10px', padding: '18px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
             <Sparkles size={17} style={{ color: 'var(--color-blue)' }} />
-            <h4 style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)' }}>AI Financial Yield &amp; Margin Analysis</h4>
+            <h4 style={{ margin: 0, fontSize: '0.9375rem', fontWeight: 700, color: 'var(--text-primary)' }}>AI Financial Yield &amp; Margin Analysis</h4>
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '13.5px', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '0.8438rem', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
             <div>
               <strong style={{ color: 'var(--text-primary)' }}>1. Top Margin Contributor:</strong>{' '}
               {topSurgeon

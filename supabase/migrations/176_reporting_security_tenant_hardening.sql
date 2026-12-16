@@ -24,6 +24,24 @@
 
 BEGIN;
 
+-- Lockout guard: stop before changing anything if user accounts exist but nobody could administer.
+DO $$
+DECLARE
+    v_without INTEGER;
+BEGIN
+    IF EXISTS (SELECT 1 FROM auth.users) AND NOT EXISTS (
+        SELECT 1 FROM public.facility_memberships
+        WHERE is_active = TRUE AND role IN ('super_admin', 'org_admin', 'facility_admin')
+    ) THEN
+        RAISE EXCEPTION '176 stopped: no active administrator in facility_memberships. Add one, then re-run.';
+    END IF;
+    SELECT COUNT(*) INTO v_without FROM auth.users u
+    WHERE NOT EXISTS (SELECT 1 FROM public.facility_memberships m WHERE m.user_id = u.id AND m.is_active = TRUE);
+    IF v_without > 0 THEN
+        RAISE WARNING '176: % user account(s) have no active facility membership and will see no facility data', v_without;
+    END IF;
+END $$;
+
 -- 0. Backup store for replaced policies (service-role only)
 CREATE TABLE IF NOT EXISTS public.security_policy_backup_176 (
     id BIGSERIAL PRIMARY KEY,

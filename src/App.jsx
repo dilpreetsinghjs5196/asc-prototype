@@ -218,6 +218,8 @@ import {
 import { rbacService, CANONICAL_ROLES } from './lib/rbacService';
 import {
   NAVIGATION_GROUPS,
+  CLEAN_MODE_NAV,
+  CLEAN_MODE_QUICK_TOOLS,
   resolveTabId,
   getBreadcrumbForTab,
   canRoleSeeNavItem,
@@ -284,6 +286,19 @@ const NAV_GROUP_ICONS = {
   FileBarChart,
   Database,
   Settings
+};
+
+const CLEAN_MODE_ICONS = {
+  layout: LayoutDashboard,
+  calendar: CalendarDays,
+  users: Users,
+  sliders: FileSpreadsheet,
+  dollar: DollarSign,
+  bot: Settings,
+  file: FileSpreadsheet,
+  clock: Activity,
+  shield: Receipt,
+  bar: FileBarChart
 };
 
 // ==========================================
@@ -543,7 +558,7 @@ function SurgeonProfilePage({ surgeonName, onBack, activeProfileTab, setActivePr
                     <XAxis dataKey="name" stroke="#5e6c84" fontSize={10} tickLine={false} />
                     <YAxis yAxisId="left" stroke="var(--color-blue)" fontSize={10} tickLine={false} />
                     <YAxis yAxisId="right" orientation="right" stroke="var(--color-green)" fontSize={10} tickLine={false} />
-                    <Tooltip contentStyle={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)', boxShadow: '0 2px 8px rgba(0,0,0,0.08)', fontSize: '11px', color: 'var(--text-primary)' }} />
+                    <Tooltip contentStyle={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)', boxShadow: '0 2px 8px rgba(0,0,0,0.08)', fontSize: '0.6875rem', color: 'var(--text-primary)' }} />
                     <Legend />
                     <Line yAxisId="left" type="monotone" dataKey="cases" stroke="var(--color-blue)" strokeWidth={2.5} name="Cases Done" dot={{ r: 4 }} />
                     <Line yAxisId="right" type="monotone" dataKey="margin" stroke="var(--color-green)" strokeWidth={2.5} name="Net Margin ($)" dot={{ r: 4 }} />
@@ -1020,8 +1035,29 @@ function AppShell() {
   const [facilities, setFacilities] = useState(DEFAULT_FACILITIES);
   const [activeFacility, setActiveFacility] = useState(() => db.getActiveFacility());
   const [facilityDropdownOpen, setFacilityDropdownOpen] = useState(false);
+  const [sidebarFacilityOpen, setSidebarFacilityOpen] = useState(false);
+  const [cleanMode, setCleanMode] = useState(() => {
+    try {
+      return localStorage.getItem('asc_admin_clean_mode') !== 'false';
+    } catch {
+      return true;
+    }
+  });
   const facilityMenuRef = React.useRef(null);
+  const sidebarFacilityRef = React.useRef(null);
   const sidebarNavRef = React.useRef(null);
+
+  const toggleCleanMode = () => {
+    setCleanMode((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('asc_admin_clean_mode', String(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
   const [lastSisSyncReceipt, setLastSisSyncReceipt] = useState(null);
 
   useEffect(() => {
@@ -1132,7 +1168,7 @@ function AppShell() {
     setExpandedNavGroups((prev) => ({ ...prev, [groupId]: !prev[groupId] }));
   };
   const [dashboardSubTab, setDashboardSubTab] = useState('overview');
-  const [timeFilter, setTimeFilter] = useState('All');
+  const [timeFilter, setTimeFilter] = useState('Month');
   const [filterDate, setFilterDate] = useState(() => new Date());
   const [selectedWeek, setSelectedWeek] = useState(() => getWeekOfMonth(new Date()) || 1);
   const [surgeries, setSurgeries] = useState(INITIAL_SURGERIES);
@@ -2870,86 +2906,204 @@ function AppShell() {
           ========================================== */}
       <aside className="sidebar">
         <div className="sidebar-logo">
-          <div className="logo-icon">➕</div>
+          <div className="logo-icon">+</div>
           <div className="logo-text">
-            <span className="logo-title">ASC Analyst</span>
-            <span className="logo-subtitle">Platform</span>
+            <span className="logo-title">ASC Command Center</span>
+            <span className="logo-subtitle">Operational &amp; Financial Suite</span>
           </div>
         </div>
 
-        <SidebarMenuSearch
-          navRef={sidebarNavRef}
-          activeTab={activeTab}
-          roleKey={authUser?.role || ''}
-        />
+        {/* Sidebar Facility Switcher Card */}
+        <div className="sidebar-facility-wrap" ref={sidebarFacilityRef}>
+          <button
+            type="button"
+            className="sidebar-facility-card"
+            aria-expanded={sidebarFacilityOpen}
+            aria-label="Switch Surgical Facility"
+            onClick={() => setSidebarFacilityOpen((prev) => !prev)}
+          >
+            <div className="sidebar-facility-left">
+              <div className="sidebar-facility-avatar">
+                {getInitials(authUser?.name || 'Admin')}
+              </div>
+              <div className="sidebar-facility-text">
+                <span className="sidebar-facility-name">{activeFacility?.name || 'Naples Surgery Center'}</span>
+                <span className="sidebar-facility-role">
+                  {authUser?.name || 'Admin'} — {CANONICAL_ROLES.find(r => r.slug === rbacService.normalizeRole(authUser?.role))?.name || 'ASC Administrator'}
+                </span>
+              </div>
+            </div>
+            <ChevronDown size={14} style={{ opacity: 0.75, flexShrink: 0 }} />
+          </button>
+
+          {sidebarFacilityOpen && (
+            <div className="sidebar-facility-menu" role="listbox" aria-label="Facility options">
+              {facilities.map((fac) => {
+                const isSelected = fac.id === activeFacility?.id;
+                return (
+                  <button
+                    type="button"
+                    key={fac.id}
+                    className={`sidebar-facility-opt ${isSelected ? 'selected' : ''}`}
+                    onClick={() => {
+                      setActiveFacility(fac);
+                      db.setActiveFacility(fac);
+                      setSidebarFacilityOpen(false);
+                    }}
+                  >
+                    <span>{fac.name}</span>
+                    {isSelected && <CheckCircle2 size={14} />}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {!cleanMode && (
+          <SidebarMenuSearch
+            navRef={sidebarNavRef}
+            activeTab={activeTab}
+            roleKey={authUser?.role || ''}
+          />
+        )}
 
         <nav className="sidebar-menu" ref={sidebarNavRef}>
-          {NAVIGATION_GROUPS.map((group) => {
-            const visibleItems = group.items.filter((item) =>
-              canRoleSeeNavItem(authUser?.role, item, group)
-            );
-            if (visibleItems.length === 0) return null;
-            const GroupIcon = NAV_GROUP_ICONS[group.icon] || LayoutDashboard;
-            const isExpanded = Boolean(expandedNavGroups[group.id]);
-            const hasActiveItem = visibleItems.some(
-              (item) =>
-                resolvedActiveTab === item.tabId ||
-                (Array.isArray(item.subTabs) && item.subTabs.includes(resolvedActiveTab))
-            );
-
-            return (
-              <div key={group.id} className="sidebar-nav-group">
-                <button
-                  type="button"
-                  className={`sidebar-section-header sidebar-group-toggle ${hasActiveItem ? 'has-active' : ''}`}
-                  aria-expanded={isExpanded}
-                  aria-controls={`nav-group-${group.id}`}
-                  onClick={() => toggleNavGroup(group.id)}
-                >
-                  <span className="sidebar-group-title">
-                    <GroupIcon size={14} aria-hidden="true" />
-                    <span>{group.label}</span>
-                  </span>
-                  <ChevronDown
-                    size={14}
-                    className={`sidebar-group-chevron ${isExpanded ? 'expanded' : ''}`}
-                    aria-hidden="true"
-                  />
-                </button>
-                <div
-                  id={`nav-group-${group.id}`}
-                  className={`sidebar-group-items ${isExpanded ? 'expanded' : 'collapsed'}`}
-                >
-                  {visibleItems.map((item) => {
-                    const isItemActive =
-                      !selectedSurgeon &&
-                      (resolvedActiveTab === item.tabId ||
-                        (Array.isArray(item.subTabs) && item.subTabs.includes(resolvedActiveTab)));
-                    return (
-                      <button
-                        type="button"
-                        key={item.tabId}
-                        className={`menu-item ${isItemActive ? 'active' : ''}`}
-                        aria-current={isItemActive ? 'page' : undefined}
-                        onClick={() => handleNavSelect(item.tabId)}
-                      >
-                        <span className="menu-item-label">{item.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
+          {cleanMode ? (
+            <>
+              <div className="clean-nav-list">
+                {CLEAN_MODE_NAV.map((item) => {
+                  const IconComp = CLEAN_MODE_ICONS[item.icon] || LayoutDashboard;
+                  const isItemActive =
+                    !selectedSurgeon &&
+                    (resolvedActiveTab === item.tabId ||
+                      (Array.isArray(item.subTabs) && item.subTabs.includes(resolvedActiveTab)));
+                  const subLabel =
+                    item.id === 'clean_or_schedule' && surgeries.length > 0
+                      ? `${surgeries.length} Logged Cases`
+                      : item.id === 'clean_surgeons' && surgeonsList.length > 0
+                        ? `${surgeonsList.length} Active Surgeons`
+                        : null;
+                  return (
+                    <button
+                      type="button"
+                      key={item.id}
+                      className={`clean-nav-item ${isItemActive ? 'active' : ''}`}
+                      aria-current={isItemActive ? 'page' : undefined}
+                      onClick={() => handleNavSelect(item.tabId)}
+                    >
+                      <IconComp size={16} style={{ marginTop: '2px', flexShrink: 0 }} aria-hidden="true" />
+                      <div className="clean-nav-text">
+                        <span className="clean-nav-label">{item.label}</span>
+                        {subLabel && <span className="clean-nav-sub">{subLabel}</span>}
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
-            );
-          })}
 
-          <div className="sidebar-section-divider" style={{ marginTop: '16px', marginBottom: '8px' }}></div>
+              <div className="sidebar-quick-tools">
+                <div className="sidebar-quick-title">Quick Tools</div>
+                {CLEAN_MODE_QUICK_TOOLS.map((qt) => {
+                  const QtIcon = CLEAN_MODE_ICONS[qt.icon] || FileSpreadsheet;
+                  const isQtActive = resolvedActiveTab === qt.tabId;
+                  return (
+                    <button
+                      type="button"
+                      key={qt.tabId}
+                      className={`sidebar-quick-btn ${isQtActive ? 'active' : ''}`}
+                      onClick={() => handleNavSelect(qt.tabId)}
+                    >
+                      <QtIcon size={14} aria-hidden="true" />
+                      <span>{qt.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          ) : (
+            NAVIGATION_GROUPS.map((group) => {
+              const visibleItems = group.items.filter((item) =>
+                canRoleSeeNavItem(authUser?.role, item, group)
+              );
+              if (visibleItems.length === 0) return null;
+              const GroupIcon = NAV_GROUP_ICONS[group.icon] || LayoutDashboard;
+              const isExpanded = Boolean(expandedNavGroups[group.id]);
+              const hasActiveItem = visibleItems.some(
+                (item) =>
+                  resolvedActiveTab === item.tabId ||
+                  (Array.isArray(item.subTabs) && item.subTabs.includes(resolvedActiveTab))
+              );
+
+              return (
+                <div key={group.id} className="sidebar-nav-group">
+                  <button
+                    type="button"
+                    className={`sidebar-section-header sidebar-group-toggle ${hasActiveItem ? 'has-active' : ''}`}
+                    aria-expanded={isExpanded}
+                    aria-controls={`nav-group-${group.id}`}
+                    onClick={() => toggleNavGroup(group.id)}
+                  >
+                    <span className="sidebar-group-title">
+                      <GroupIcon size={14} aria-hidden="true" />
+                      <span>{group.label}</span>
+                    </span>
+                    <ChevronDown
+                      size={14}
+                      className={`sidebar-group-chevron ${isExpanded ? 'expanded' : ''}`}
+                      aria-hidden="true"
+                    />
+                  </button>
+                  <div
+                    id={`nav-group-${group.id}`}
+                    className={`sidebar-group-items ${isExpanded ? 'expanded' : 'collapsed'}`}
+                  >
+                    {visibleItems.map((item) => {
+                      const isItemActive =
+                        !selectedSurgeon &&
+                        (resolvedActiveTab === item.tabId ||
+                          (Array.isArray(item.subTabs) && item.subTabs.includes(resolvedActiveTab)));
+                      return (
+                        <button
+                          type="button"
+                          key={item.tabId}
+                          className={`menu-item ${isItemActive ? 'active' : ''}`}
+                          aria-current={isItemActive ? 'page' : undefined}
+                          onClick={() => handleNavSelect(item.tabId)}
+                        >
+                          <span className="menu-item-label">{item.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })
+          )}
+
+          <div className="sidebar-section-divider" style={{ marginTop: '12px', marginBottom: '8px' }}></div>
+
+          {/* Admin View: Clean Mode Toggle */}
+          <button
+            type="button"
+            className="sidebar-clean-toggle"
+            role="switch"
+            aria-checked={cleanMode}
+            onClick={toggleCleanMode}
+            title="Switch between Clean Mode (6 core workspaces) and Full Enterprise Sidebar (11 groups)"
+          >
+            <span>Admin View: Clean Mode</span>
+            <span className={`sidebar-switch-pill ${cleanMode ? 'on' : ''}`}>
+              <span className="sidebar-switch-knob" />
+            </span>
+          </button>
 
           {/* Theme Switcher inside Sidebar */}
           <div
             onClick={() => setTheme(prev => prev === 'light' ? 'dark' : 'light')}
             style={{
-              margin: '6px 16px 16px 16px',
-              padding: '10px 14px',
+              margin: '4px 16px 14px 16px',
+              padding: '9px 14px',
               borderRadius: '8px',
               backgroundColor: 'rgba(255, 255, 255, 0.06)',
               border: '1px solid rgba(255, 255, 255, 0.1)',
@@ -2958,17 +3112,17 @@ function AppShell() {
               alignItems: 'center',
               justifyContent: 'space-between',
               cursor: 'pointer',
-              fontSize: '0.85rem',
+              fontSize: '0.82rem',
               fontWeight: '600',
               transition: 'all 0.2s ease'
             }}
             title="Switch Design Scheme"
           >
             <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              {theme === 'dark' ? <Moon size={16} style={{ color: '#60a5fa' }} /> : <Sun size={16} style={{ color: '#fbbf24' }} />}
+              {theme === 'dark' ? <Moon size={16} style={{ color: '#2dd4bf' }} /> : <Sun size={16} style={{ color: '#fbbf24' }} />}
               {theme === 'dark' ? 'Dark Theme' : 'Light Theme'}
             </span>
-            <span style={{ fontSize: '0.75rem', padding: '2px 8px', backgroundColor: theme === 'dark' ? '#1e3a8a' : '#2563eb', borderRadius: '12px', color: '#fff' }}>
+            <span style={{ fontSize: '0.72rem', padding: '2px 8px', backgroundColor: '#0d9488', borderRadius: '12px', color: '#fff' }}>
               Switch
             </span>
           </div>
@@ -4304,7 +4458,7 @@ function AppShell() {
                           <BarChart data={executiveOverviewMetrics.financialsTrend} margin={{ top: 10, right: 5, left: -20, bottom: 5 }}>
                             <XAxis dataKey="name" stroke="#5e6c84" fontSize={10} tickLine={false} />
                             <YAxis domain={[0, (dataMax) => Math.ceil((Number(dataMax) || 10000) * 1.15 / 50000) * 50000]} allowDataOverflow={true} stroke="#5e6c84" fontSize={10} tickLine={false} />
-                            <Tooltip contentStyle={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)', boxShadow: '0 2px 8px rgba(0,0,0,0.08)', fontSize: '11px', color: 'var(--text-primary)' }} />
+                            <Tooltip contentStyle={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)', boxShadow: '0 2px 8px rgba(0,0,0,0.08)', fontSize: '0.6875rem', color: 'var(--text-primary)' }} />
                             <Legend />
                             <Bar dataKey="revenue" fill="var(--color-blue)" name="Net Revenue (Expected)" radius={[4, 4, 0, 0]} />
                             <Bar dataKey="cost" fill="var(--color-grey)" name="Operating Costs" radius={[4, 4, 0, 0]} />
@@ -4554,7 +4708,7 @@ function AppShell() {
                         <div style={{ position: 'relative', width: '100%', height: '130px', minHeight: '130px', minWidth: 0 }}>
                           <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={120}>
                             <PieChart>
-                              <Tooltip contentStyle={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)', boxShadow: '0 2px 8px rgba(0,0,0,0.08)', fontSize: '10px', color: 'var(--text-primary)' }} />
+                              <Tooltip contentStyle={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)', boxShadow: '0 2px 8px rgba(0,0,0,0.08)', fontSize: '0.625rem', color: 'var(--text-primary)' }} />
                               <Pie
                                 data={orPerformanceMetrics.rootCausesPie || []}
                                 cx="50%"
@@ -4601,7 +4755,7 @@ function AppShell() {
                         <div style={{ position: 'relative', width: '100%', height: '130px', minHeight: '130px', minWidth: 0 }}>
                           <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={120}>
                             <PieChart>
-                              <Tooltip contentStyle={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)', boxShadow: '0 2px 8px rgba(0,0,0,0.08)', fontSize: '10px', color: 'var(--text-primary)' }} />
+                              <Tooltip contentStyle={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)', boxShadow: '0 2px 8px rgba(0,0,0,0.08)', fontSize: '0.625rem', color: 'var(--text-primary)' }} />
                               <Pie
                                 data={orPerformanceMetrics.blockAllocPie || []}
                                 cx="50%"
@@ -4648,7 +4802,7 @@ function AppShell() {
                         <div style={{ position: 'relative', width: '100%', height: '130px', minHeight: '130px', minWidth: 0 }}>
                           <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={120}>
                             <PieChart>
-                              <Tooltip contentStyle={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)', boxShadow: '0 2px 8px rgba(0,0,0,0.08)', fontSize: '10px', color: 'var(--text-primary)' }} />
+                              <Tooltip contentStyle={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)', boxShadow: '0 2px 8px rgba(0,0,0,0.08)', fontSize: '0.625rem', color: 'var(--text-primary)' }} />
                               <Pie
                                 data={orPerformanceMetrics.turnoverEffPie || []}
                                 cx="50%"
@@ -4735,30 +4889,30 @@ function AppShell() {
                             <>
                               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))', gap: '14px' }}>
                                 <div style={{ background: 'var(--bg-subtab)', border: '1px solid var(--border-card)', borderRadius: '10px', padding: '16px' }}>
-                                  <div style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>Active Surgeons</div>
-                                  <div style={{ fontSize: '24px', fontWeight: 700, color: 'var(--text-primary)', marginTop: '4px' }}>{list.length}</div>
-                                  <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px' }}>{totalCases} total cases done</div>
+                                  <div style={{ fontSize: '0.6875rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>Active Surgeons</div>
+                                  <div style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--text-primary)', marginTop: '4px' }}>{list.length}</div>
+                                  <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '4px' }}>{totalCases} total cases done</div>
                                 </div>
                                 <div style={{ background: 'var(--bg-subtab)', border: '1px solid var(--border-card)', borderRadius: '10px', padding: '16px' }}>
-                                  <div style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>Total Revenue</div>
-                                  <div style={{ fontSize: '24px', fontWeight: 700, color: 'var(--color-blue)', marginTop: '4px' }}>${totalRev.toLocaleString('en-US')}</div>
-                                  <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px' }}>Gross facility surgical revenue</div>
+                                  <div style={{ fontSize: '0.6875rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>Total Revenue</div>
+                                  <div style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--color-blue)', marginTop: '4px' }}>${totalRev.toLocaleString('en-US')}</div>
+                                  <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '4px' }}>Gross facility surgical revenue</div>
                                 </div>
                                 <div style={{ background: 'var(--bg-subtab)', border: '1px solid var(--border-card)', borderRadius: '10px', padding: '16px' }}>
-                                  <div style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>Net Margin Contribution</div>
-                                  <div style={{ fontSize: '24px', fontWeight: 700, color: 'var(--color-green)', marginTop: '4px' }}>${totalMargin.toLocaleString('en-US')}</div>
-                                  <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px' }}>Net of supply costs</div>
+                                  <div style={{ fontSize: '0.6875rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>Net Margin Contribution</div>
+                                  <div style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--color-green)', marginTop: '4px' }}>${totalMargin.toLocaleString('en-US')}</div>
+                                  <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '4px' }}>Net of supply costs</div>
                                 </div>
                                 <div style={{ background: 'var(--bg-subtab)', border: '1px solid var(--border-card)', borderRadius: '10px', padding: '16px' }}>
-                                  <div style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>Avg Turnover Time</div>
-                                  <div style={{ fontSize: '24px', fontWeight: 700, color: avgTurnover > 20 ? 'var(--color-orange)' : 'var(--color-green)', marginTop: '4px' }}>{avgTurnover} mins</div>
-                                  <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px' }}>Target: ≤ 20 mins</div>
+                                  <div style={{ fontSize: '0.6875rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>Avg Turnover Time</div>
+                                  <div style={{ fontSize: '1.5rem', fontWeight: 700, color: avgTurnover > 20 ? 'var(--color-orange)' : 'var(--color-green)', marginTop: '4px' }}>{avgTurnover} mins</div>
+                                  <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '4px' }}>Target: ≤ 20 mins</div>
                                 </div>
                               </div>
 
                               <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-card)', borderRadius: '10px', padding: '18px' }}>
-                                <h4 style={{ margin: '0 0 10px 0', fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)' }}>How Surgeon Performance Works</h4>
-                                <ul style={{ margin: 0, paddingLeft: '18px', color: 'var(--text-secondary)', fontSize: '13.5px', lineHeight: 1.7 }}>
+                                <h4 style={{ margin: '0 0 10px 0', fontSize: '0.9375rem', fontWeight: 700, color: 'var(--text-primary)' }}>How Surgeon Performance Works</h4>
+                                <ul style={{ margin: 0, paddingLeft: '18px', color: 'var(--text-secondary)', fontSize: '0.8438rem', lineHeight: 1.7 }}>
                                   <li><strong>Efficiency &amp; Financial Rollup:</strong> Aggregates each surgeon&apos;s completed/scheduled cases, average procedure duration, room turnover time, revenue, supplies, and net margin contribution.</li>
                                   <li><strong>Surgeon 360° Profile Drilldown:</strong> Clicking any surgeon row opens their full profile (Overview, Financials &amp; CPTs, Payer Mix, Supply Card Audit, OR Blocks).</li>
                                   <li><strong>Reporting &amp; Export:</strong> Supports one-click CSV download and browser print reporting.</li>
@@ -4766,8 +4920,8 @@ function AppShell() {
                               </div>
 
                               <div style={{ background: 'var(--bg-card)', border: '1px solid rgba(37, 99, 235, 0.25)', borderRadius: '10px', padding: '18px' }}>
-                                <h4 style={{ margin: '0 0 10px 0', fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)' }}>AI Efficiency &amp; Margin Analysis</h4>
-                                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '13.5px', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+                                <h4 style={{ margin: '0 0 10px 0', fontSize: '0.9375rem', fontWeight: 700, color: 'var(--text-primary)' }}>AI Efficiency &amp; Margin Analysis</h4>
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '0.8438rem', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
                                   <div>
                                     <strong style={{ color: 'var(--text-primary)' }}>1. Top Margin Leader:</strong>{' '}
                                     {topMarg

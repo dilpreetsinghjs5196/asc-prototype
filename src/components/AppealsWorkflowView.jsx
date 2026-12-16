@@ -363,7 +363,7 @@ export default function AppealsWorkflowView({
               className="appeals-title"
               style={{
                 color: 'var(--text-primary)',
-                fontSize: '20px',
+                fontSize: '1.25rem',
                 fontWeight: 700,
                 margin: '0 0 4px 0',
                 display: 'block',
@@ -377,7 +377,7 @@ export default function AppealsWorkflowView({
               className="appeals-subtitle"
               style={{
                 color: 'var(--text-secondary)',
-                fontSize: '13px',
+                fontSize: '0.8125rem',
                 margin: 0,
                 display: 'block'
               }}

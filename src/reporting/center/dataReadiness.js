@@ -43,6 +43,13 @@ const REQUIREMENT_SPECS = [
     lineageMatch: (l) => /CASH/i.test(l.input_key || l.key || ''),
   },
   {
+    key: 'capex', group: 'financial_statements', label: 'Capital expenditure',
+    matchNeedles: ['capital expenditure'],
+    checkConfig: (finConfig) => Boolean(finConfig?.capexByMonth && Object.keys(finConfig.capexByMonth).length > 0),
+    checkPeriods: (finConfig, periods) => periods.filter((m) => !(m in (finConfig?.capexByMonth || {}))),
+    lineageMatch: (l) => /CAPEX_ACTUAL/i.test(l.input_key || l.key || ''),
+  },
+  {
     key: 'debt', group: 'debt_schedules', label: 'Debt schedule & service',
     matchNeedles: ['debt schedule', 'loan agreements'],
     checkConfig: (finConfig) => Boolean(finConfig?.debt && (finConfig.debt.principal != null || finConfig.debt.balance != null)),

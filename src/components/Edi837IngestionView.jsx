@@ -422,11 +422,11 @@ export default function Edi837IngestionView({
                     <tr key={b.id}>
                       <td>
                         <div style={{ fontWeight: 600, color: '#0284c7', fontFamily: 'monospace' }}>{b.batchNumber}</div>
-                        <div style={{ fontSize: '11px', color: '#64748b' }}>{new Date(b.ingestedAt).toLocaleString()}</div>
+                        <div style={{ fontSize: '0.6875rem', color: '#64748b' }}>{new Date(b.ingestedAt).toLocaleString()}</div>
                       </td>
                       <td>
                         <div style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{b.fileName}</div>
-                        <div style={{ fontSize: '11px', color: '#64748b', fontFamily: 'monospace' }}>
+                        <div style={{ fontSize: '0.6875rem', color: '#64748b', fontFamily: 'monospace' }}>
                           SHA: {b.fileHashSha256.slice(0, 16)}...
                         </div>
                       </td>
@@ -434,8 +434,8 @@ export default function Edi837IngestionView({
                         <span className="edi837-badge edi837-badge-sky">{b.formatType}</span>
                       </td>
                       <td>
-                        <div style={{ fontSize: '12.5px', color: 'var(--text-secondary)' }}>{b.submitterIdentifier}</div>
-                        <div style={{ fontSize: '11px', color: '#64748b' }}>➔ {b.receiverIdentifier}</div>
+                        <div style={{ fontSize: '0.7813rem', color: 'var(--text-secondary)' }}>{b.submitterIdentifier}</div>
+                        <div style={{ fontSize: '0.6875rem', color: '#64748b' }}>➔ {b.receiverIdentifier}</div>
                       </td>
                       <td style={{ textAlign: 'center', fontWeight: 600 }}>{b.totalClaimsCount}</td>
                       <td style={{ textAlign: 'center', fontWeight: 600, color: '#059669' }}>{b.matchedClaimsCount}</td>
@@ -500,16 +500,16 @@ export default function Edi837IngestionView({
                     <tr key={c.id}>
                       <td>
                         <div style={{ fontWeight: 600, color: '#0284c7', fontFamily: 'monospace' }}>{c.patientControlNumber}</div>
-                        <div style={{ fontSize: '11px', color: '#64748b' }}>Batch: {c.batchId}</div>
+                        <div style={{ fontSize: '0.6875rem', color: '#64748b' }}>Batch: {c.batchId}</div>
                       </td>
                       <td>
                         <div style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{c.patientName}</div>
-                        <div style={{ fontSize: '11px', color: '#64748b', fontFamily: 'monospace' }}>ID: {c.subscriberMemberId}</div>
+                        <div style={{ fontSize: '0.6875rem', color: '#64748b', fontFamily: 'monospace' }}>ID: {c.subscriberMemberId}</div>
                       </td>
                       <td>{c.dateOfService}</td>
                       <td>
-                        <div style={{ fontSize: '12.5px', color: 'var(--text-secondary)' }}>{c.primaryPayerName}</div>
-                        <div style={{ fontSize: '11px', color: '#64748b' }}>NPI: {c.billingProviderNpi}</div>
+                        <div style={{ fontSize: '0.7813rem', color: 'var(--text-secondary)' }}>{c.primaryPayerName}</div>
+                        <div style={{ fontSize: '0.6875rem', color: '#64748b' }}>NPI: {c.billingProviderNpi}</div>
                       </td>
                       <td style={{ textAlign: 'right', fontWeight: 600, fontFamily: 'monospace' }}>
                         ${c.totalBilledCharge.toLocaleString('en-US', { minimumFractionDigits: 2 })}
@@ -528,10 +528,10 @@ export default function Edi837IngestionView({
                         {c.matchedSurgeryId ? (
                           <div>
                             <span style={{ color: '#059669', fontWeight: 600 }}>Case #{c.matchedSurgeryId}</span>
-                            <div style={{ fontSize: '11px', color: '#64748b' }}>Verified in OR Log</div>
+                            <div style={{ fontSize: '0.6875rem', color: '#64748b' }}>Verified in OR Log</div>
                           </div>
                         ) : (
-                          <span style={{ color: '#fb7185', fontSize: '12px', fontWeight: 500 }}>No Surgery Link</span>
+                          <span style={{ color: '#fb7185', fontSize: '0.75rem', fontWeight: 500 }}>No Surgery Link</span>
                         )}
                       </td>
                       <td style={{ textAlign: 'center' }}>
@@ -576,10 +576,10 @@ export default function Edi837IngestionView({
                   <tr key={exc.id}>
                     <td>
                       <div style={{ fontWeight: 600, color: '#0284c7', fontFamily: 'monospace' }}>{exc.patientControlNumber}</div>
-                      <div style={{ fontSize: '12px', color: 'var(--text-primary)' }}>{exc.patientName}</div>
+                      <div style={{ fontSize: '0.75rem', color: 'var(--text-primary)' }}>{exc.patientName}</div>
                     </td>
                     <td>
-                      <div style={{ fontFamily: 'monospace', fontSize: '12px' }}>{exc.batchNumber}</div>
+                      <div style={{ fontFamily: 'monospace', fontSize: '0.75rem' }}>{exc.batchNumber}</div>
                     </td>
                     <td>
                       <span className={`edi837-badge ${exc.severity === 'FATAL' ? 'edi837-badge-rose' : 'edi837-badge-amber'}`}>
@@ -587,7 +587,7 @@ export default function Edi837IngestionView({
                       </span>
                     </td>
                     <td>
-                      <div style={{ fontSize: '12.5px', color: 'var(--text-secondary)' }}>{exc.errorMessage}</div>
+                      <div style={{ fontSize: '0.7813rem', color: 'var(--text-secondary)' }}>{exc.errorMessage}</div>
                     </td>
                     <td style={{ textAlign: 'right', fontWeight: 600, fontFamily: 'monospace', color: '#d97706' }}>
                       ${exc.totalBilledCharge.toLocaleString('en-US', { minimumFractionDigits: 2 })}
@@ -604,7 +604,7 @@ export default function Edi837IngestionView({
                           <span>Remediate</span>
                         </button>
                       ) : (
-                        <span style={{ fontSize: '11px', color: '#059669' }}>{exc.resolutionAction}</span>
+                        <span style={{ fontSize: '0.6875rem', color: '#059669' }}>{exc.resolutionAction}</span>
                       )}
                     </td>
                   </tr>
@@ -619,31 +619,31 @@ export default function Edi837IngestionView({
       {activeTab === 'inspector' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
           <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-card)', borderRadius: '10px', padding: '20px' }}>
-            <h3 style={{ margin: '0 0 10px 0', fontSize: '15px', color: '#0284c7' }}>
+            <h3 style={{ margin: '0 0 10px 0', fontSize: '0.9375rem', color: '#0284c7' }}>
               WEDI SNIP Validation Governance Levels (1–4)
             </h3>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '12px', marginTop: '14px' }}>
               <div style={{ background: 'var(--bg-main)', padding: '12px', borderRadius: '8px', borderLeft: '3px solid #34d399' }}>
-                <div style={{ fontWeight: 600, fontSize: '12px', color: '#059669' }}>SNIP Level 1: Syntax & Delimiters</div>
-                <div style={{ fontSize: '11px', color: 'var(--text-secondary)', marginTop: '4px' }}>ISA, GS, ST, SE envelope checks and mandatory delimiter structure.</div>
+                <div style={{ fontWeight: 600, fontSize: '0.75rem', color: '#059669' }}>SNIP Level 1: Syntax & Delimiters</div>
+                <div style={{ fontSize: '0.6875rem', color: 'var(--text-secondary)', marginTop: '4px' }}>ISA, GS, ST, SE envelope checks and mandatory delimiter structure.</div>
               </div>
               <div style={{ background: 'var(--bg-main)', padding: '12px', borderRadius: '8px', borderLeft: '3px solid #38bdf8' }}>
-                <div style={{ fontWeight: 600, fontSize: '12px', color: '#0284c7' }}>SNIP Level 2: HIPAA Requirements</div>
-                <div style={{ fontSize: '11px', color: 'var(--text-secondary)', marginTop: '4px' }}>Valid 10-digit NPIs, Place of Service = 24 (ASC), claim frequency codes.</div>
+                <div style={{ fontWeight: 600, fontSize: '0.75rem', color: '#0284c7' }}>SNIP Level 2: HIPAA Requirements</div>
+                <div style={{ fontSize: '0.6875rem', color: 'var(--text-secondary)', marginTop: '4px' }}>Valid 10-digit NPIs, Place of Service = 24 (ASC), claim frequency codes.</div>
               </div>
               <div style={{ background: 'var(--bg-main)', padding: '12px', borderRadius: '8px', borderLeft: '3px solid #fbbf24' }}>
-                <div style={{ fontWeight: 600, fontSize: '12px', color: '#d97706' }}>SNIP Level 3: Mathematical Balance</div>
-                <div style={{ fontSize: '11px', color: 'var(--text-secondary)', marginTop: '4px' }}>CLM02 total billed sum strictly equals the sum of itemized line charges.</div>
+                <div style={{ fontWeight: 600, fontSize: '0.75rem', color: '#d97706' }}>SNIP Level 3: Mathematical Balance</div>
+                <div style={{ fontSize: '0.6875rem', color: 'var(--text-secondary)', marginTop: '4px' }}>CLM02 total billed sum strictly equals the sum of itemized line charges.</div>
               </div>
               <div style={{ background: 'var(--bg-main)', padding: '12px', borderRadius: '8px', borderLeft: '3px solid #94a3b8' }}>
-                <div style={{ fontWeight: 600, fontSize: '12px', color: 'var(--text-secondary)' }}>SNIP Level 4: Situational Rules</div>
-                <div style={{ fontSize: '11px', color: 'var(--text-secondary)', marginTop: '4px' }}>Institutional 837I revenue codes must be valid 4-digit numeric series.</div>
+                <div style={{ fontWeight: 600, fontSize: '0.75rem', color: 'var(--text-secondary)' }}>SNIP Level 4: Situational Rules</div>
+                <div style={{ fontSize: '0.6875rem', color: 'var(--text-secondary)', marginTop: '4px' }}>Institutional 837I revenue codes must be valid 4-digit numeric series.</div>
               </div>
             </div>
           </div>
 
           <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-card)', borderRadius: '10px', padding: '20px' }}>
-            <h4 style={{ margin: '0 0 12px 0', fontSize: '14px', color: 'var(--text-primary)' }}>
+            <h4 style={{ margin: '0 0 12px 0', fontSize: '0.875rem', color: 'var(--text-primary)' }}>
               Sample 837I Electronic Transmission Raw Segment Stream
             </h4>
             <pre className="edi837-code-block">
@@ -662,7 +662,7 @@ export default function Edi837IngestionView({
               <button onClick={() => setSelectedBatch(null)} className="edi837-modal-close"><X size={18} /></button>
             </div>
             <div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '14px', fontSize: '13px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '14px', fontSize: '0.8125rem' }}>
                 <div><strong>File:</strong> {selectedBatch.fileName}</div>
                 <div><strong>Format:</strong> {selectedBatch.formatType}</div>
                 <div><strong>Submitter:</strong> {selectedBatch.submitterIdentifier}</div>
@@ -670,7 +670,7 @@ export default function Edi837IngestionView({
                 <div><strong>Total Claims:</strong> {selectedBatch.totalClaimsCount}</div>
                 <div><strong>Total Billed:</strong> ${selectedBatch.totalBilledCharge.toLocaleString()}</div>
               </div>
-              <h4 style={{ margin: '18px 0 8px 0', fontSize: '13px', color: '#0284c7' }}>Raw ANSI X12 Envelope:</h4>
+              <h4 style={{ margin: '18px 0 8px 0', fontSize: '0.8125rem', color: '#0284c7' }}>Raw ANSI X12 Envelope:</h4>
               <pre className="edi837-code-block">{selectedBatch.rawPayloadPreview}</pre>
             </div>
           </div>
@@ -685,7 +685,7 @@ export default function Edi837IngestionView({
               <h3 className="edi837-modal-title">Staged Claim Audit: {selectedClaim.patientControlNumber}</h3>
               <button onClick={() => setSelectedClaim(null)} className="edi837-modal-close"><X size={18} /></button>
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', fontSize: '13px' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', fontSize: '0.8125rem' }}>
               <div><strong>Patient:</strong> {selectedClaim.patientName} (DOB: {selectedClaim.patientDob || 'N/A'})</div>
               <div><strong>Subscriber Member ID:</strong> {selectedClaim.subscriberMemberId}</div>
               <div><strong>Primary Payer:</strong> {selectedClaim.primaryPayerName}</div>
@@ -693,7 +693,7 @@ export default function Edi837IngestionView({
               <div><strong>Total Billed Charge:</strong> ${selectedClaim.totalBilledCharge.toLocaleString()}</div>
               <div><strong>SNIP Validation:</strong> <span style={{ color: '#059669', fontWeight: 600 }}>{selectedClaim.snipValidationStatus}</span></div>
 
-              <h4 style={{ margin: '14px 0 6px 0', fontSize: '13px', color: '#0284c7' }}>Itemized Service Lines:</h4>
+              <h4 style={{ margin: '14px 0 6px 0', fontSize: '0.8125rem', color: '#0284c7' }}>Itemized Service Lines:</h4>
               <div className="table-responsive">
                 <table className="edi837-table">
                   <thead>
@@ -731,7 +731,7 @@ export default function Edi837IngestionView({
               <h3 className="edi837-modal-title">Exception Remediation: {selectedException.patientControlNumber}</h3>
               <button onClick={() => setSelectedException(null)} className="edi837-modal-close"><X size={18} /></button>
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', fontSize: '13px' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', fontSize: '0.8125rem' }}>
               <div style={{ background: 'rgba(251, 113, 133, 0.1)', border: '1px solid rgba(251, 113, 133, 0.3)', borderRadius: '8px', padding: '12px' }}>
                 <div style={{ color: '#fb7185', fontWeight: 600 }}>{selectedException.exceptionType}</div>
                 <div style={{ color: 'var(--text-secondary)', marginTop: '4px' }}>{selectedException.errorMessage}</div>

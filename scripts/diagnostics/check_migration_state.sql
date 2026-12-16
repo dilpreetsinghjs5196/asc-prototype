@@ -69,6 +69,9 @@ checks(sort, item, what, ok) AS (
   UNION ALL SELECT 189, '189', 'report ids PR-125 to PR-130', (SELECT ids @> ARRAY(SELECT generate_series(125,130)) FROM report_ids)
   UNION ALL SELECT 190, '190', 'report ids PR-131 to PR-166', (SELECT ids @> ARRAY(SELECT generate_series(131,166)) FROM report_ids)
   UNION ALL SELECT 191, '191', 'enterprise_feature_flags', to_regclass('public.enterprise_feature_flags') IS NOT NULL
+  UNION ALL SELECT 192, '192', 'report ids PR-167 to PR-172', (SELECT ids @> ARRAY(SELECT generate_series(167,172)) FROM report_ids)
+  UNION ALL SELECT 193, '193', 'fn_is_active_org_member', EXISTS (SELECT 1 FROM fn WHERE proname = 'fn_is_active_org_member')
+  UNION ALL SELECT 194, '194', 'fn_validate_facility_timezone', EXISTS (SELECT 1 FROM fn WHERE proname = 'fn_validate_facility_timezone')
 )
 SELECT c.item, c.what AS checked_for,
        CASE WHEN c.ok THEN 'APPLIED' ELSE 'MISSING' END AS status,

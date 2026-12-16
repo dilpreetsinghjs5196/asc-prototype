@@ -60,6 +60,9 @@ import {
   rescheduledCases, surgeonRevenueForecast, surgeonProductionVsTarget,
   vendorExpenditure, inventoryConsumption, actualVsEstimatedSupplyCosts, investorPerformanceReport,
 } from './providers/wave5Batch.js';
+import {
+  pendingClaims, claimDenialReasons, payerContractPerformance, debtServiceCoverage, capitalExpenditure,
+} from './providers/wave6Batch.js';
 
 export const PROVIDERS = {
   dailyAdminBrief, monthlyCfo, monthlyCaseLog, paidVsUnpaid, expectedVsActual, reimbursementVariance,
@@ -98,6 +101,7 @@ export const PROVIDERS = {
   extractionCompleteness, missingRecordsReport, duplicateRecordsReport, sisExtractionAudit,
   rescheduledCases, surgeonRevenueForecast, surgeonProductionVsTarget,
   vendorExpenditure, inventoryConsumption, actualVsEstimatedSupplyCosts, investorPerformanceReport,
+  pendingClaims, claimDenialReasons, payerContractPerformance, debtServiceCoverage, capitalExpenditure,
 };
 
 export const hasProvider = (reportId) => Boolean(PROVIDERS[getReportById(reportId)?.datasetProvider]);

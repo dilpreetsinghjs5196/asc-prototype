@@ -32,6 +32,20 @@
 
 BEGIN;
 
+-- Guard: one unrecognized facility time zone would make this view fail for its readers.
+DO $$
+DECLARE
+    f RECORD;
+BEGIN
+    FOR f IN SELECT id, timezone FROM public.facilities WHERE COALESCE(timezone, '') <> '' LOOP
+        BEGIN
+            PERFORM NOW() AT TIME ZONE f.timezone;
+        EXCEPTION WHEN invalid_parameter_value THEN
+            RAISE EXCEPTION '179 stopped: facility % has unrecognized time zone "%". Correct it, then re-run.', f.id, f.timezone;
+        END;
+    END LOOP;
+END $$;
+
 DROP VIEW IF EXISTS public.v_surgeon_performance_summary;
 
 CREATE VIEW public.v_surgeon_performance_summary

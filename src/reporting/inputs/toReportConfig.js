@@ -89,6 +89,21 @@ export function toReportConfig(rows, { asOf }) {
   if (Object.keys(adj).length) v.scenarioAdjustmentsPct = adj;
   if (Object.keys(v).length) config.valuation = { ...v, source: 'APPROVED_INPUT' };
 
+  const loans = of('DEBT_SCHEDULE').map((r) => r.value_json).filter(Boolean);
+  if (loans.length) {
+    const principals = loans.map((l) => l.principal).filter((p) => p !== null && p !== undefined && Number.isFinite(Number(p)));
+    config.debt = {
+      principal: principals.length ? Math.round(principals.reduce((a, p) => a + Number(p), 0) * 100) / 100 : null,
+      payments: loans.flatMap((l) => (Array.isArray(l.payments) ? l.payments : [])),
+    };
+  }
+  const capex = {};
+  of('CAPEX_ACTUAL').filter((r) => r.period_start).forEach((r) => {
+    const m = mk(r.period_start);
+    capex[m] = Math.round(((capex[m] || 0) + num(r)) * 100) / 100;
+  });
+  if (Object.keys(capex).length) config.capexByMonth = capex;
+
   const ops = {};
   [['OPS_PLANNED_ROOM_HOURS_PER_DAY', 'plannedRoomHoursPerDay'], ['OPS_PLANNED_OPERATING_DAYS_PER_WEEK', 'plannedOperatingDaysPerWeek'],
     ['OPS_PRIME_TIME_START_HOUR', 'primeTimeStartHour'], ['OPS_PRIME_TIME_END_HOUR', 'primeTimeEndHour'], ['OPS_MAX_CASES_PER_ROOM_DAY', 'maxCasesPerRoomDay']]

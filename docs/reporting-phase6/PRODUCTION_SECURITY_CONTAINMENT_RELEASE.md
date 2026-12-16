@@ -4,13 +4,16 @@
 
 ## 1. Minimum Security Containment Migrations
 Apply **only** the security-hardening & tenant-isolation migrations (do not bundle unrelated feature flags):
-1. `176_reporting_security_tenant_hardening.sql` (revokes `anon` table/view/function privileges, enforces facility RLS)
-2. `177_reconcile_033_123.sql` (idempotent schema/column reconciliation)
-3. `178_phi_export_minimum_necessary.sql` (PHI role gating)
-4. `179_reporting_views_security_invoker.sql` (`security_invoker = true` on reporting views)
+1. `176_reporting_security_tenant_hardening.sql` (removes open policies and `anon` function execution, enforces facility RLS, sets `security_invoker` on all views)
+2. `177_import_pipeline_status_width.sql` (wider import status column)
+3. `178_export_authorization.sql` (export permission check)
+4. `179_surgeon_performance_engine_alignment.sql` (corrected surgeon view; **surgeon revenue figures can change**)
 5. `180_case_payment_posting.sql` (server-only payment ledger RPCs)
 6. `181_report_center.sql` & `182_reporting_table_lockdown.sql` (report access catalogue & export audit lockdown)
-7. `184_operational_settings_authority.sql` (operational write-role restriction)
+7. `183_facility_financial_inputs.sql` (required by 184)
+8. `184_operational_settings_authority.sql` (operational write-role restriction)
+
+Before applying, run `scripts/diagnostics/preflight_migration_risk.sql` (read-only) and resolve every `STOP` row.
 
 ## 2. Pre-Deployment Backup & Migration-History Checks
 1. **Backup:** Take a full `pg_dump --format=custom` backup and verify Supabase Point-in-Time Recovery (PITR) snapshot timestamp before any DDL.

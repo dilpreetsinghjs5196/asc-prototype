@@ -52,19 +52,20 @@ export function buildKpi({ label, value, target = '', delta = '', status = 'neut
   return { label, value, target, delta, status, hint };
 }
 
-export function buildRootCause({ driver, count = 0, sharePct = 0, dollarImpact = 0, severity = 'medium', detail = '' }) {
+export function buildRootCause({ driver, count = 0, sharePct = 0, dollarImpact = 0, severity = 'medium', detail = '', calculation = null }) {
   return {
     driver,
     count: Number(count) || 0,
     sharePct: roundTo(clamp(sharePct, 0, 100), 1),
     dollarImpact: Math.round(Number(dollarImpact) || 0),
     severity,
-    detail
+    detail,
+    calculation
   };
 }
 
-export function buildOutlier({ entity, metric, value, benchmark, impact = '', severity = 'medium', note = '' }) {
-  return { entity, metric, value, benchmark, impact, severity, note };
+export function buildOutlier({ entity, metric, value, benchmark, impact = '', severity = 'medium', note = '', calculation = null }) {
+  return { entity, metric, value, benchmark, impact, severity, note, calculation };
 }
 
 export function buildBenchmark({ metric, current, facilityTarget, industryBenchmark, gapLabel = '', status = 'neutral' }) {
@@ -161,7 +162,25 @@ export function extractFacilitySnapshot(appContext = {}) {
     const turn = Number(s.turnover_time ?? 20);
     const room = String(s.or || s.or_room || 'OR 1').trim();
     const doc = String(s.doctor || s.doctor_name || 'Unassigned Surgeon').trim();
-    const code = String(s.code || (s.cpt_codes ? String(s.cpt_codes).split(',')[0] : '') || 'Unmapped').trim();
+    let rawCpt = s.code || '';
+    if (!rawCpt && s.cpt_codes) {
+      if (Array.isArray(s.cpt_codes)) {
+        rawCpt = s.cpt_codes[0] || '';
+      } else {
+        const str = String(s.cpt_codes).trim();
+        if (str.startsWith('[')) {
+          try {
+            const parsed = JSON.parse(str);
+            rawCpt = Array.isArray(parsed) ? (parsed[0] || '') : str;
+          } catch {
+            rawCpt = str.replace(/[\[\]"']/g, '').split(',')[0] || '';
+          }
+        } else {
+          rawCpt = str.split(',')[0] || '';
+        }
+      }
+    }
+    const code = String(rawCpt || 'Unmapped').replace(/[\[\]"']/g, '').trim() || 'Unmapped';
 
     totalRevenue += rev;
     totalSupplies += sup;

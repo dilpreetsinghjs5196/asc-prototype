@@ -1046,7 +1046,7 @@ export default function RoomStaffingWindowsView({ activeFacility }) {
               </div>
 
               {/* Room Breakdown Table */}
-              <h4 style={{ fontSize: '13px', fontWeight: '700', margin: '16px 0 8px 0', color: '#0f172a' }}>
+              <h4 style={{ fontSize: '0.8125rem', fontWeight: '700', margin: '16px 0 8px 0', color: '#0f172a' }}>
                 ROOM-BY-ROOM DENOMINATOR BREAKDOWN
               </h4>
 

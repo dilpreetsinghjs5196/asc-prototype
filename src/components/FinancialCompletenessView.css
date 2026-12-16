@@ -44,7 +44,7 @@
 }
 
 .completeness-title {
-  font-size: 20px;
+  font-size: 1.25rem;
   font-weight: 700;
   color: var(--text-primary);
   margin: 0 0 4px 0;
@@ -52,7 +52,7 @@
 }
 
 .completeness-subtitle {
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: var(--text-secondary);
   margin: 0;
 }
@@ -70,7 +70,7 @@
   gap: 8px;
   padding: 8px 16px;
   border-radius: 8px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.15s ease;
@@ -120,7 +120,7 @@
 }
 
 .kpi-label {
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
   color: var(--text-secondary);
   text-transform: uppercase;
@@ -135,7 +135,7 @@
 }
 
 .kpi-value {
-  font-size: 26px;
+  font-size: 1.625rem;
   font-weight: 700;
   color: var(--text-primary);
   letter-spacing: -0.02em;
@@ -143,7 +143,7 @@
 }
 
 .kpi-unit {
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: #64748b;
   font-weight: 500;
 }
@@ -183,7 +183,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 11px;
+  font-size: 0.6875rem;
 }
 
 .kpi-subtext {
@@ -193,7 +193,7 @@
 .kpi-badge {
   padding: 2px 6px;
   border-radius: 4px;
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
 }
 
@@ -254,7 +254,7 @@
   gap: 8px;
   padding: 8px 14px;
   border-radius: 6px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
   background: transparent;
   color: var(--text-secondary);
@@ -299,7 +299,7 @@
   color: var(--text-primary);
   padding: 7px 32px 7px 34px;
   border-radius: 6px;
-  font-size: 12px;
+  font-size: 0.75rem;
   width: 230px;
   outline: none;
 }
@@ -324,7 +324,7 @@
 }
 
 .filter-label {
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   color: #64748b;
   text-transform: uppercase;
@@ -336,7 +336,7 @@
   color: var(--text-primary);
   padding: 6px 10px;
   border-radius: 6px;
-  font-size: 12px;
+  font-size: 0.75rem;
   outline: none;
   cursor: pointer;
 }
@@ -359,7 +359,7 @@
   width: 100%;
   min-width: 1100px;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: 0.8125rem;
   text-align: left;
 }
 
@@ -370,7 +370,7 @@
 
 .completeness-table th {
   padding: 12px 14px;
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   color: var(--text-secondary);
   text-transform: uppercase;
@@ -411,7 +411,7 @@
 }
 
 .patient-mrn {
-  font-size: 11px;
+  font-size: 0.6875rem;
   color: #64748b;
   font-family: monospace;
 }
@@ -427,7 +427,7 @@
 
 .cpt-badge {
   display: inline-block;
-  font-size: 10px;
+  font-size: 0.625rem;
   font-weight: 600;
   padding: 2px 6px;
   border-radius: 4px;
@@ -444,13 +444,13 @@
 }
 
 .specialty-sub {
-  font-size: 11px;
+  font-size: 0.6875rem;
   color: #64748b;
 }
 
 .payer-pill {
   display: inline-block;
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   padding: 3px 8px;
   border-radius: 6px;
@@ -461,7 +461,7 @@
 
 .specialty-pill {
   display: inline-block;
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   padding: 3px 8px;
   border-radius: 6px;
@@ -472,7 +472,7 @@
 
 .score-badge {
   display: inline-block;
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 700;
   padding: 3px 8px;
   border-radius: 6px;
@@ -480,7 +480,7 @@
 
 .tier-badge {
   display: inline-block;
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   padding: 3px 8px;
   border-radius: 6px;
@@ -488,7 +488,7 @@
 }
 
 .large-badge {
-  font-size: 13px;
+  font-size: 0.8125rem;
   padding: 4px 10px;
 }
 
@@ -496,7 +496,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   padding: 3px 8px;
   border-radius: 6px;
@@ -516,7 +516,7 @@
 
 .gaps-pill {
   display: inline-block;
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   padding: 2px 8px;
   border-radius: 9999px;
@@ -536,7 +536,7 @@
 
 .severity-pill {
   display: inline-block;
-  font-size: 10px;
+  font-size: 0.625rem;
   font-weight: 700;
   padding: 2px 6px;
   border-radius: 4px;
@@ -544,7 +544,7 @@
 
 .dimension-pill {
   display: inline-block;
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 500;
   padding: 2px 6px;
   border-radius: 4px;
@@ -558,7 +558,7 @@
   color: #059669;
   padding: 4px 10px;
   border-radius: 6px;
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.15s ease;
@@ -600,14 +600,14 @@
 }
 
 .empty-title {
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: 600;
   color: var(--text-secondary);
   margin: 0 0 6px 0;
 }
 
 .empty-subtitle {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: #64748b;
   margin: 0;
 }
@@ -651,7 +651,7 @@
 }
 
 .modal-title {
-  font-size: 16px;
+  font-size: 1rem;
   font-weight: 700;
   color: var(--text-primary);
   margin: 0;
@@ -684,21 +684,21 @@
 }
 
 .sum-label {
-  font-size: 10px;
+  font-size: 0.625rem;
   font-weight: 600;
   color: #64748b;
   text-transform: uppercase;
 }
 
 .sum-val {
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
   color: var(--text-primary);
   margin: 2px 0;
 }
 
 .sum-sub {
-  font-size: 11px;
+  font-size: 0.6875rem;
   color: var(--text-secondary);
 }
 
@@ -720,13 +720,13 @@
 }
 
 .banner-score-val {
-  font-size: 32px;
+  font-size: 2rem;
   font-weight: 700;
   color: #059669;
 }
 
 .banner-score-sub {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--text-secondary);
 }
 
@@ -752,13 +752,13 @@
 }
 
 .dim-label {
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   color: var(--text-secondary);
 }
 
 .dim-score {
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 700;
   color: #0284c7;
 }
@@ -777,7 +777,7 @@
 }
 
 .audit-section-heading {
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
   color: var(--text-secondary);
@@ -794,7 +794,7 @@
   border-radius: 8px;
   padding: 12px 16px;
   color: #059669;
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 500;
 }
 
@@ -819,18 +819,18 @@
 }
 
 .gap-title {
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
   color: var(--text-secondary);
 }
 
 .gap-sub {
-  font-size: 10px;
+  font-size: 0.625rem;
   color: #64748b;
 }
 
 .gap-deduction {
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 700;
   color: #fb7185;
 }
@@ -848,7 +848,7 @@
   color: var(--text-primary);
   padding: 8px 16px;
   border-radius: 6px;
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
   cursor: pointer;
 }

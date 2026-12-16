@@ -308,7 +308,7 @@ export default function SurgeonIntelligenceView({
           </div>
           <div className="si-kpi-card">
             <div className="si-kpi-label">AVG COMPOSITE SCORE</div>
-            <div className="si-kpi-value">{avgComposite} <span style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>/ 100</span></div>
+            <div className="si-kpi-value">{avgComposite} <span style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>/ 100</span></div>
             <div className="si-kpi-sub">5-pillar weighted benchmark</div>
           </div>
           <div className="si-kpi-card">
@@ -324,8 +324,8 @@ export default function SurgeonIntelligenceView({
         </div>
 
         <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-card)', borderRadius: '10px', padding: '18px', marginBottom: '16px' }}>
-          <h4 style={{ margin: '0 0 10px 0', fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)' }}>How Surgeon Intelligence Works</h4>
-          <ul style={{ margin: 0, paddingLeft: '18px', color: 'var(--text-secondary)', fontSize: '13.5px', lineHeight: 1.7 }}>
+          <h4 style={{ margin: '0 0 10px 0', fontSize: '0.9375rem', fontWeight: 700, color: 'var(--text-primary)' }}>How Surgeon Intelligence Works</h4>
+          <ul style={{ margin: 0, paddingLeft: '18px', color: 'var(--text-secondary)', fontSize: '0.8438rem', lineHeight: 1.7 }}>
             <li><strong>5-Pillar Composite Scoring:</strong> Evaluates each surgeon across Financial Yield, Operational Efficiency (On-Time Starts &amp; Turnover), Block Fidelity, Quality/Cancellations, and Supply Variance.</li>
             <li><strong>Live Telemetry Sync:</strong> Aggregates real-time data from <code>surgeons</code>, <code>surgeries</code>, and <code>or_block_schedule</code> for the active facility.</li>
             <li><strong>Churn &amp; Risk Detection:</strong> Flags surgeons with &gt;20% volume or block utilization drops for proactive retention outreach.</li>
@@ -336,9 +336,9 @@ export default function SurgeonIntelligenceView({
         <div style={{ background: 'var(--bg-card)', border: '1px solid rgba(37, 99, 235, 0.25)', borderRadius: '10px', padding: '18px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
             <Sparkles size={17} style={{ color: 'var(--color-blue)' }} />
-            <h4 style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)' }}>AI Performance &amp; Retention Analysis</h4>
+            <h4 style={{ margin: 0, fontSize: '0.9375rem', fontWeight: 700, color: 'var(--text-primary)' }}>AI Performance &amp; Retention Analysis</h4>
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '13.5px', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '0.8438rem', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
             <div>
               <strong style={{ color: 'var(--text-primary)' }}>1. Composite Benchmark:</strong>{' '}
               Facility average composite score is <strong>{avgComposite}/100</strong> across {totalSurgeons} active surgeons, led by <strong>{topName}</strong> at <strong>${Number(topMarginHr).toLocaleString()}/OR-hr</strong>.

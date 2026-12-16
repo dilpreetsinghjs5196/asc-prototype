@@ -351,7 +351,7 @@ export default function CaseFinancialLedgerView({ surgeries, cptCodes = [], acti
                 ...getCaseStatusPillStyle(summary.claimStatus),
                 padding: '3px 9px',
                 borderRadius: '999px',
-                fontSize: '11px',
+                fontSize: '0.6875rem',
                 fontWeight: 700
               }}
             >
@@ -362,7 +362,7 @@ export default function CaseFinancialLedgerView({ surgeries, cptCodes = [], acti
                 ...getCaseStatusPillStyle(summary.paymentStatus),
                 padding: '3px 9px',
                 borderRadius: '999px',
-                fontSize: '11px',
+                fontSize: '0.6875rem',
                 fontWeight: 700
               }}
             >
@@ -379,7 +379,7 @@ export default function CaseFinancialLedgerView({ surgeries, cptCodes = [], acti
               Remittance / CARC Codes
             </TermTooltip>
           </span>
-          <span className="meta-val" style={{ fontSize: '12.5px' }}>
+          <span className="meta-val" style={{ fontSize: '0.7813rem' }}>
             {summary.remittanceDate ? (
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                 <Calendar size={12} className="text-sky" /> {summary.remittanceDate}

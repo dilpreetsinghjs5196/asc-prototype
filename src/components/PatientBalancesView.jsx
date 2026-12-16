@@ -525,7 +525,7 @@ export default function PatientBalancesView({
               className="patient-balances-title"
               style={{
                 color: 'var(--text-primary)',
-                fontSize: '20px',
+                fontSize: '1.25rem',
                 fontWeight: 700,
                 margin: '0 0 4px 0',
                 display: 'block',
@@ -539,7 +539,7 @@ export default function PatientBalancesView({
               className="patient-balances-subtitle"
               style={{
                 color: 'var(--text-secondary)',
-                fontSize: '13px',
+                fontSize: '0.8125rem',
                 margin: 0,
                 display: 'block'
               }}
@@ -574,7 +574,7 @@ export default function PatientBalancesView({
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: '10px',
-            fontSize: '13px'
+            fontSize: '0.8125rem'
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -600,7 +600,7 @@ export default function PatientBalancesView({
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: '10px',
-            fontSize: '13px'
+            fontSize: '0.8125rem'
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -792,7 +792,7 @@ export default function PatientBalancesView({
                       <td style={{ width: '110px' }} className="text-right font-mono text-emerald font-semibold">
                         <div>${item.paidAmount.toFixed(2)}</div>
                         {(item.patientPrepayment || 0) > 0 && (
-                          <div style={{ fontSize: '10px', color: '#0f766e', fontWeight: 700 }}>
+                          <div style={{ fontSize: '0.625rem', color: '#0f766e', fontWeight: 700 }}>
                             Prepay: ${Number(item.patientPrepayment).toFixed(2)}
                           </div>
                         )}

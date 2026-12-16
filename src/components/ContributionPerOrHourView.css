@@ -44,7 +44,7 @@
 }
 
 .or-yield-title {
-  font-size: 20px;
+  font-size: 1.25rem;
   font-weight: 700;
   color: var(--text-primary);
   margin: 0 0 4px 0;
@@ -52,7 +52,7 @@
 }
 
 .or-yield-subtitle {
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: var(--text-secondary);
   margin: 0;
 }
@@ -75,7 +75,7 @@
 }
 
 .hurdle-label {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--text-secondary);
   font-weight: 600;
   text-transform: uppercase;
@@ -89,7 +89,7 @@
 }
 
 .currency-prefix {
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: #0284c7;
   font-weight: 600;
 }
@@ -99,7 +99,7 @@
   border: none;
   color: #0284c7;
   font-weight: 700;
-  font-size: 14px;
+  font-size: 0.875rem;
   width: 75px;
   outline: none;
   font-family: monospace;
@@ -111,7 +111,7 @@
   gap: 8px;
   padding: 8px 16px;
   border-radius: 8px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.15s ease;
@@ -161,7 +161,7 @@
 }
 
 .kpi-label {
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
   color: var(--text-secondary);
   text-transform: uppercase;
@@ -176,7 +176,7 @@
 }
 
 .kpi-value {
-  font-size: 26px;
+  font-size: 1.625rem;
   font-weight: 700;
   color: var(--text-primary);
   letter-spacing: -0.02em;
@@ -184,7 +184,7 @@
 }
 
 .kpi-unit {
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: #64748b;
   font-weight: 500;
 }
@@ -193,7 +193,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 11px;
+  font-size: 0.6875rem;
 }
 
 .kpi-subtext {
@@ -203,7 +203,7 @@
 .kpi-badge {
   padding: 2px 6px;
   border-radius: 4px;
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
 }
 
@@ -264,7 +264,7 @@
   gap: 8px;
   padding: 8px 14px;
   border-radius: 6px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
   background: transparent;
   color: var(--text-secondary);
@@ -309,7 +309,7 @@
   color: var(--text-primary);
   padding: 7px 32px 7px 34px;
   border-radius: 6px;
-  font-size: 12px;
+  font-size: 0.75rem;
   width: 230px;
   outline: none;
 }
@@ -334,7 +334,7 @@
 }
 
 .filter-label {
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   color: #64748b;
   text-transform: uppercase;
@@ -346,7 +346,7 @@
   color: var(--text-primary);
   padding: 6px 10px;
   border-radius: 6px;
-  font-size: 12px;
+  font-size: 0.75rem;
   outline: none;
   cursor: pointer;
 }
@@ -369,7 +369,7 @@
   width: 100%;
   min-width: 1100px;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: 0.8125rem;
   text-align: left;
 }
 
@@ -380,7 +380,7 @@
 
 .yield-table th {
   padding: 12px 14px;
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   color: var(--text-secondary);
   text-transform: uppercase;
@@ -421,7 +421,7 @@
 }
 
 .patient-mrn {
-  font-size: 11px;
+  font-size: 0.6875rem;
   color: #64748b;
   font-family: monospace;
 }
@@ -437,7 +437,7 @@
 
 .cpt-badge {
   display: inline-block;
-  font-size: 10px;
+  font-size: 0.625rem;
   font-weight: 600;
   padding: 2px 6px;
   border-radius: 4px;
@@ -454,13 +454,13 @@
 }
 
 .specialty-sub {
-  font-size: 11px;
+  font-size: 0.6875rem;
   color: #64748b;
 }
 
 .room-pill {
   display: inline-block;
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   padding: 3px 8px;
   border-radius: 6px;
@@ -470,13 +470,13 @@
 }
 
 .large-pill {
-  font-size: 12px;
+  font-size: 0.75rem;
   padding: 4px 10px;
 }
 
 .specialty-pill {
   display: inline-block;
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   padding: 3px 8px;
   border-radius: 6px;
@@ -487,18 +487,18 @@
 
 .yield-highlight {
   font-weight: 700;
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 
 .minute-subtext {
-  font-size: 10px;
+  font-size: 0.625rem;
   color: #64748b;
   font-family: monospace;
 }
 
 .index-pill {
   display: inline-block;
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 700;
   padding: 2px 8px;
   border-radius: 9999px;
@@ -506,7 +506,7 @@
 
 .tier-badge {
   display: inline-block;
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   padding: 3px 8px;
   border-radius: 6px;
@@ -544,14 +544,14 @@
 }
 
 .empty-title {
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: 600;
   color: var(--text-secondary);
   margin: 0 0 6px 0;
 }
 
 .empty-subtitle {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: #64748b;
   margin: 0;
 }
@@ -595,7 +595,7 @@
 }
 
 .modal-title {
-  font-size: 16px;
+  font-size: 1rem;
   font-weight: 700;
   color: var(--text-primary);
   margin: 0;
@@ -628,26 +628,26 @@
 }
 
 .sum-label {
-  font-size: 10px;
+  font-size: 0.625rem;
   font-weight: 600;
   color: #64748b;
   text-transform: uppercase;
 }
 
 .sum-val {
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
   color: var(--text-primary);
   margin: 2px 0;
 }
 
 .sum-sub {
-  font-size: 11px;
+  font-size: 0.6875rem;
   color: var(--text-secondary);
 }
 
 .audit-section-heading {
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
   color: var(--text-secondary);
@@ -677,7 +677,7 @@
 }
 
 .step-num {
-  font-size: 10px;
+  font-size: 0.625rem;
   font-weight: 700;
   text-transform: uppercase;
   background: var(--bg-card-hover);
@@ -692,21 +692,21 @@
 }
 
 .step-title {
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
   color: var(--text-secondary);
   margin-bottom: 2px;
 }
 
 .step-formula {
-  font-size: 11px;
+  font-size: 0.6875rem;
   color: var(--text-secondary);
   font-family: monospace;
   margin-bottom: 4px;
 }
 
 .step-result {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--text-primary);
   font-family: monospace;
 }
@@ -732,7 +732,7 @@
   color: var(--text-primary);
   padding: 8px 16px;
   border-radius: 6px;
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
   cursor: pointer;
 }

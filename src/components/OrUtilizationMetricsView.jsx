@@ -44,6 +44,8 @@ export default function OrUtilizationMetricsView({
   const [surgeonSnapshots, setSurgeonSnapshots] = useState([]);
   const [toastMessage, setToastMessage] = useState(null);
   const [showOverview, setShowOverview] = useState(false);
+  const [selectedRoom, setSelectedRoom] = useState(null);
+  const [dailyOrFilter, setDailyOrFilter] = useState('ALL');
 
   const loadData = useCallback(async () => {
     try {
@@ -377,7 +379,20 @@ export default function OrUtilizationMetricsView({
                       const idleHrs = (r.unutilized_staffed_minutes / 60).toFixed(1);
 
                       return (
-                        <tr key={r.id}>
+                        <tr
+                          key={r.id}
+                          className="or-util-row-clickable"
+                          tabIndex={0}
+                          role="button"
+                          aria-label={`Inspect ${r.room_name} utilization breakdown`}
+                          onClick={() => setSelectedRoom(r)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              setSelectedRoom(r);
+                            }
+                          }}
+                        >
                           <td>
                             <div className="room-cell-box">
                               <span className="badge-room">{r.room_number}</span>
@@ -442,6 +457,7 @@ export default function OrUtilizationMetricsView({
                               {r.overtime_minutes > 0 && (
                                 <span className="overtime-badge">+{r.overtime_minutes}m OT</span>
                               )}
+                              <span className="or-row-inspect-cue">Details →</span>
                             </div>
                           </td>
                         </tr>
@@ -455,84 +471,165 @@ export default function OrUtilizationMetricsView({
         </div>
       )}
 
-      {/* VIEW 1B: DAILY UNUSED OR TIME (DATE x SUITE) */}
-      {activeSubTab === 'daily_or' && (
-        <div className="util-tab-content">
-          <div className="table-card">
-            <div className="table-header-info">
-              <Clock size={18} className="text-amber" />
-              <h3>Daily Unused OR Time Breakdown (Active Suite-Days Only)</h3>
-              <span className="table-hint">
-                Rooms with zero cases and zero scheduled blocks on a given day or month are excluded (0.0 hrs staffed), so OR-1-only months are never diluted by inactive OR suites.
-              </span>
-            </div>
+      {/* VIEW 1B: DAILY UNUSED OR TIME (OR-WISE BREAKDOWN) */}
+      {activeSubTab === 'daily_or' && (() => {
+        const roomGroupsMap = new Map();
+        (dailyRoomBreakdown || []).forEach((d) => {
+          const key = String(d.room_number || d.room_name || 'OR');
+          if (!roomGroupsMap.has(key)) {
+            roomGroupsMap.set(key, {
+              key,
+              room_number: d.room_number,
+              room_name: d.room_name,
+              days: [],
+              staffedMins: 0,
+              inRoomMins: 0,
+              turnoverMins: 0,
+              usedMins: 0,
+              unusedMins: 0,
+              cases: 0
+            });
+          }
+          const g = roomGroupsMap.get(key);
+          g.days.push(d);
+          g.staffedMins += Number(d.staffed_minutes || 0);
+          g.inRoomMins += Number(d.in_room_case_minutes || 0);
+          g.turnoverMins += Number(d.turnover_minutes || 0);
+          g.usedMins += Number(d.used_total_minutes || 0);
+          g.unusedMins += Number(d.unused_or_minutes || 0);
+          g.cases += Number(d.case_count || 0);
+        });
+        const roomGroups = Array.from(roomGroupsMap.values()).sort((a, b) =>
+          String(a.room_number).localeCompare(String(b.room_number), undefined, { numeric: true })
+        );
+        const visibleGroups = dailyOrFilter === 'ALL'
+          ? roomGroups
+          : roomGroups.filter((g) => g.key === dailyOrFilter);
 
-            <div className="table-responsive">
-              <table className="or-util-table">
-                <thead>
-                  <tr>
-                    <th>Date (DOS)</th>
-                    <th>Operating Suite</th>
-                    <th>Staffed Capacity</th>
-                    <th>Capacity Source</th>
-                    <th>In-Room + Turnover</th>
-                    <th>Daily Unused OR Time</th>
-                    <th>Raw Util %</th>
-                    <th>Cases (Surgeons)</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {dailyRoomBreakdown.length === 0 ? (
-                    <tr>
-                      <td colSpan={8} className="empty-table-cell">
-                        No active OR suite-days logged for the selected timeframe.
-                      </td>
-                    </tr>
-                  ) : (
-                    dailyRoomBreakdown.map((d) => (
-                      <tr key={d.id}>
-                        <td><strong>{d.date}</strong></td>
-                        <td>
+        return (
+          <div className="util-tab-content" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            <div className="table-card">
+              <div className="table-header-info">
+                <Clock size={18} className="text-amber" />
+                <h3>Daily Unused OR Time Breakdown — Grouped OR-Wise</h3>
+                <span className="table-hint">
+                  Grouped by Operating Suite so you can see unused capacity per room. Rooms with zero cases and zero scheduled blocks on a day are excluded (0.0 hrs staffed).
+                </span>
+              </div>
+
+              {roomGroups.length > 0 && (
+                <div className="or-wise-filter-strip">
+                  <button
+                    type="button"
+                    className={`or-wise-pill ${dailyOrFilter === 'ALL' ? 'active' : ''}`}
+                    onClick={() => setDailyOrFilter('ALL')}
+                  >
+                    <span>All ORs</span>
+                    <span className="or-wise-pill-meta">{dailyRoomBreakdown.length} Suite-Days</span>
+                  </button>
+                  {roomGroups.map((g) => (
+                    <button
+                      type="button"
+                      key={g.key}
+                      className={`or-wise-pill ${dailyOrFilter === g.key ? 'active' : ''}`}
+                      onClick={() => setDailyOrFilter(g.key)}
+                    >
+                      <span>{g.room_name || `OR ${g.room_number}`}</span>
+                      <span className="or-wise-pill-meta">
+                        {g.days.length}d · {(g.unusedMins / 60).toFixed(1)}h unused
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {visibleGroups.length === 0 ? (
+                <div className="empty-table-cell" style={{ padding: '2rem', textAlign: 'center' }}>
+                  No active OR suite-days logged for the selected timeframe.
+                </div>
+              ) : (
+                <div className="or-wise-groups-list">
+                  {visibleGroups.map((g) => {
+                    const rawPct = g.staffedMins > 0 ? ((g.inRoomMins / g.staffedMins) * 100).toFixed(2) : '0.00';
+                    return (
+                      <div key={g.key} className="or-wise-group-card">
+                        <div className="or-wise-group-header">
                           <div className="room-cell-box">
-                            <span className="badge-room">{d.room_number}</span>
-                            <span className="room-subname">{d.room_name}</span>
+                            <span className="badge-room">{g.room_number}</span>
+                            <div>
+                              <strong style={{ fontSize: '0.95rem' }}>{g.room_name}</strong>
+                              <span className="cell-subtext" style={{ marginLeft: '8px' }}>
+                                {g.days.length} Active Day{g.days.length === 1 ? '' : 's'} · {g.cases} Case{g.cases === 1 ? '' : 's'}
+                              </span>
+                            </div>
                           </div>
-                        </td>
-                        <td>
-                          <div className="numeric-cell">
-                            <strong>{(d.staffed_minutes / 60).toFixed(1)} hrs</strong>
-                            <span className="cell-subtext">{d.staffed_minutes} mins</span>
-                          </div>
-                        </td>
-                        <td><span className="cell-subtext">{d.capacity_source}</span></td>
-                        <td>
-                          <div className="numeric-cell">
-                            <span>{(d.used_total_minutes / 60).toFixed(1)} hrs</span>
-                            <span className="cell-subtext">{d.in_room_case_minutes}m case + {d.turnover_minutes}m TO</span>
-                          </div>
-                        </td>
-                        <td>
-                          <div className="numeric-cell">
-                            <span className={d.unused_or_minutes >= 120 ? 'text-amber font-bold' : 'text-slate'}>
-                              {(d.unused_or_minutes / 60).toFixed(1)} hrs
+                          <div className="or-wise-group-totals">
+                            <span>Staffed: <strong>{(g.staffedMins / 60).toFixed(1)}h</strong></span>
+                            <span>Used: <strong>{(g.usedMins / 60).toFixed(1)}h</strong></span>
+                            <span className="or-wise-unused-chip">
+                              Unused: <strong>{(g.unusedMins / 60).toFixed(1)} hrs</strong> ({g.unusedMins.toLocaleString()} mins)
                             </span>
-                            <span className="cell-subtext">{d.unused_or_minutes} mins unused</span>
+                            <span>Raw Util: <strong>{rawPct}%</strong></span>
                           </div>
-                        </td>
-                        <td><strong>{d.raw_utilization_pct}%</strong></td>
-                        <td>
-                          <span>{d.case_count} cases</span>
-                          <span className="cell-subtext"> · {d.surgeons_count} doc{d.surgeons_count === 1 ? '' : 's'}</span>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
+                        </div>
+
+                        <div className="table-responsive">
+                          <table className="or-util-table">
+                            <thead>
+                              <tr>
+                                <th>Date (DOS)</th>
+                                <th>Staffed Capacity</th>
+                                <th>Capacity Source</th>
+                                <th>In-Room + Turnover</th>
+                                <th>Daily Unused OR Time</th>
+                                <th>Raw Util %</th>
+                                <th>Cases (Surgeons)</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {g.days.map((d) => (
+                                <tr key={d.id}>
+                                  <td><strong style={{ whiteSpace: 'nowrap' }}>{d.date}</strong></td>
+                                  <td>
+                                    <div className="numeric-cell">
+                                      <strong>{(d.staffed_minutes / 60).toFixed(1)} hrs</strong>
+                                      <span className="cell-subtext">{d.staffed_minutes} mins</span>
+                                    </div>
+                                  </td>
+                                  <td><span className="cell-subtext">{d.capacity_source}</span></td>
+                                  <td>
+                                    <div className="numeric-cell">
+                                      <span>{(d.used_total_minutes / 60).toFixed(1)} hrs</span>
+                                      <span className="cell-subtext">{d.in_room_case_minutes}m case + {d.turnover_minutes}m TO</span>
+                                    </div>
+                                  </td>
+                                  <td>
+                                    <div className="numeric-cell">
+                                      <span className={d.unused_or_minutes >= 120 ? 'text-amber font-bold' : 'text-slate'}>
+                                        {(d.unused_or_minutes / 60).toFixed(1)} hrs
+                                      </span>
+                                      <span className="cell-subtext">{d.unused_or_minutes} mins unused</span>
+                                    </div>
+                                  </td>
+                                  <td><strong>{d.raw_utilization_pct}%</strong></td>
+                                  <td>
+                                    <span>{d.case_count} case{d.case_count === 1 ? '' : 's'}</span>
+                                    <span className="cell-subtext"> · {d.surgeons_count} doc{d.surgeons_count === 1 ? '' : 's'}</span>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* VIEW 2: SURGEON BLOCK COMPLIANCE & RIGHTSIZING */}
       {activeSubTab === 'surgeons' && (
@@ -857,6 +954,125 @@ export default function OrUtilizationMetricsView({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Room Utilization Breakdown Modal */}
+      {selectedRoom && (
+        <div
+          className="or-util-modal-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="or-room-modal-title"
+          onClick={() => setSelectedRoom(null)}
+        >
+          <div className="or-util-modal-container or-room-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="or-util-modal-header">
+              <div>
+                <h2 id="or-room-modal-title" style={{ margin: 0, fontSize: '1.1rem' }}>
+                  {selectedRoom.room_name} ({selectedRoom.room_number}) — Utilization Breakdown
+                </h2>
+                <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '3px' }}>
+                  {selectedRoom.active_operating_days > 0
+                    ? `${selectedRoom.active_operating_days} Active Operating Day${selectedRoom.active_operating_days === 1 ? '' : 's'}`
+                    : 'Closed / 0 Active Days in Period'}
+                </div>
+              </div>
+              <button
+                type="button"
+                className="modal-close-btn"
+                aria-label="Close room utilization breakdown"
+                onClick={() => setSelectedRoom(null)}
+              >
+                ×
+              </button>
+            </div>
+
+            <div className="or-util-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              <div className="or-room-formula-box">
+                <div><strong>Staffed Shift Rule:</strong> Active Operating Days × 540 mins (9 hrs/day, or configured block/shift window)</div>
+                <div><strong>Raw Util %:</strong> ({selectedRoom.in_room_case_minutes.toLocaleString()} in-room mins ÷ {selectedRoom.staffed_minutes.toLocaleString()} staffed mins) × 100 = <strong>{selectedRoom.raw_utilization_pct}%</strong></div>
+                <div><strong>Turnover-Inclusive %:</strong> (({selectedRoom.in_room_case_minutes.toLocaleString()} + {selectedRoom.turnover_minutes.toLocaleString()}) ÷ {selectedRoom.staffed_minutes.toLocaleString()}) × 100 = <strong>{selectedRoom.turnover_inclusive_utilization_pct}%</strong></div>
+              </div>
+
+              <div className="or-room-stats-grid">
+                <div className="or-room-stat-card">
+                  <span>Staffed Shift</span>
+                  <strong>{(selectedRoom.staffed_minutes / 60).toFixed(1)} hrs ({selectedRoom.staffed_minutes.toLocaleString()}m)</strong>
+                </div>
+                <div className="or-room-stat-card">
+                  <span>In-Room Case Time</span>
+                  <strong>{(selectedRoom.in_room_case_minutes / 60).toFixed(1)} hrs ({selectedRoom.in_room_case_minutes.toLocaleString()}m)</strong>
+                </div>
+                <div className="or-room-stat-card">
+                  <span>Turnover Time</span>
+                  <strong>{(selectedRoom.turnover_minutes / 60).toFixed(1)} hrs ({selectedRoom.turnover_minutes.toLocaleString()}m)</strong>
+                </div>
+                <div className="or-room-stat-card">
+                  <span>Idle Staffed Time</span>
+                  <strong>{(selectedRoom.unutilized_staffed_minutes / 60).toFixed(1)} hrs ({selectedRoom.unutilized_staffed_minutes.toLocaleString()}m)</strong>
+                </div>
+                <div className="or-room-stat-card">
+                  <span>Prime-Time Util %</span>
+                  <strong>{selectedRoom.prime_time_utilization_pct}%</strong>
+                </div>
+                <div className="or-room-stat-card">
+                  <span>Total Cases</span>
+                  <strong>{selectedRoom.case_count}</strong>
+                </div>
+              </div>
+
+              {(() => {
+                const roomDays = (dailyRoomBreakdown || []).filter(
+                  (d) =>
+                    String(d.room_name || d.room || '').toLowerCase() === String(selectedRoom.room_name || '').toLowerCase() ||
+                    String(d.room_number || '') === String(selectedRoom.room_number || '')
+                );
+                if (roomDays.length === 0) return null;
+                return (
+                  <div>
+                    <div style={{ fontSize: '0.78rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)', marginBottom: '6px' }}>
+                      Daily Activity ({roomDays.length} day{roomDays.length === 1 ? '' : 's'}, showing latest {Math.min(12, roomDays.length)})
+                    </div>
+                    <div style={{ maxHeight: '220px', overflowY: 'auto', border: '1px solid var(--border-light)', borderRadius: '8px' }}>
+                      <table className="or-util-table" style={{ fontSize: '0.78rem' }}>
+                        <thead>
+                          <tr>
+                            <th>Date</th>
+                            <th>Cases</th>
+                            <th>In-Room</th>
+                            <th>Turnover</th>
+                            <th>Staffed</th>
+                            <th>Idle</th>
+                            <th>Util %</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {roomDays.slice(0, 12).map((d, idx) => (
+                            <tr key={idx}>
+                              <td>{d.date}</td>
+                              <td>{d.case_count ?? d.cases ?? 0}</td>
+                              <td>{d.in_room_case_minutes ?? d.in_room_minutes ?? d.occupied_minutes ?? 0}m</td>
+                              <td>{d.turnover_minutes ?? 0}m</td>
+                              <td>{d.staffed_minutes ?? 540}m</td>
+                              <td>{d.unused_or_minutes ?? d.idle_minutes ?? d.unutilized_minutes ?? 0}m</td>
+                              <td><strong>{d.raw_utilization_pct ?? d.utilization_pct ?? 0}%</strong></td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                );
+              })()}
+            </div>
+
+            <div className="or-util-modal-footer">
+              <button type="button" className="btn-secondary" onClick={() => setSelectedRoom(null)}>
+                Close
+              </button>
+            </div>
           </div>
         </div>
       )}

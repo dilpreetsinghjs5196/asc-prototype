@@ -654,3 +654,55 @@ export function getWorkspaceForTab(tabId) {
   if (!resolved) return null;
   return WORKSPACES.find((ws) => ws.tabs.some((t) => t.tabId === resolved)) || null;
 }
+
+export const CLEAN_MODE_NAV = [
+  {
+    id: 'clean_overview',
+    tabId: 'dashboard',
+    label: 'Center Overview',
+    icon: 'layout',
+    subTabs: ['overview', 'business_analysis', 'next_best_financial_action']
+  },
+  {
+    id: 'clean_or_schedule',
+    tabId: 'scheduler',
+    label: 'OR & Case Schedule',
+    icon: 'calendar',
+    subTabs: ['or_block_schedule', 'block_schedule', 'caselog_scheduling', 'cancellations', 'or_utilization', 'or_model', 'block_utilization', 'turnover_metrics', 'duration_prediction']
+  },
+  {
+    id: 'clean_surgeons',
+    tabId: 'surgeon_intelligence',
+    label: 'Surgeons & Care Team',
+    icon: 'users',
+    subTabs: ['surgeons_manage', 'surgeons', 'surgeon_financial_scorecard', 'surgeon_implant_variance', 'staff_manage', 'patients']
+  },
+  {
+    id: 'clean_procedures',
+    tabId: 'cpt_economics',
+    label: 'Procedures & Supply Costs',
+    icon: 'sliders',
+    subTabs: ['cpt_manage', 'cpt_intelligence', 'implant_taxonomy', 'implant_vendors', 'facility_implant_pricing', 'payer_master', 'claim_scrubber']
+  },
+  {
+    id: 'clean_billing',
+    tabId: 'claims_model',
+    label: 'Billing & Revenue Recovery',
+    icon: 'dollar',
+    subTabs: ['denials_model', 'ar_aging', 'revenue_leakage', 'underpayments', 'payer_intelligence', 'management_pnl', 'edi_835', 'edi_837', 'unbilled_cases']
+  },
+  {
+    id: 'clean_ai_settings',
+    tabId: 'ai_analyst',
+    label: 'AI Assistant & Settings',
+    icon: 'bot',
+    subTabs: ['ai_ops_analyst', 'facility_management', 'user_management', 'settings', 'audit_logs', 'master_qa_plan']
+  }
+];
+
+export const CLEAN_MODE_QUICK_TOOLS = [
+  { tabId: 'daily_admin_brief', label: 'Daily Admin Brief', icon: 'file' },
+  { tabId: 'caselog_scheduling', label: 'Open Slot Filler', icon: 'clock' },
+  { tabId: 'revenue_leakage', label: 'Recovery Worklist', icon: 'shield' },
+  { tabId: 'report_center', label: 'Report Center', icon: 'bar' }
+];
