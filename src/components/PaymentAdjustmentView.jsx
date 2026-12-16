@@ -241,13 +241,13 @@ export default function PaymentAdjustmentView({
       const matchesType = typeFilter === 'ALL' || tx.transactionType === typeFilter;
       const term = searchTerm.toLowerCase().trim();
       const matchesSearch = !term ||
-        tx.id.toLowerCase().includes(term) ||
-        tx.claimControlNumber.toLowerCase().includes(term) ||
-        tx.referenceNumber.toLowerCase().includes(term) ||
-        tx.patientName.toLowerCase().includes(term) ||
-        tx.patientMrn.toLowerCase().includes(term) ||
-        (tx.payerName && tx.payerName.toLowerCase().includes(term)) ||
-        (tx.carcCode && tx.carcCode.toLowerCase().includes(term));
+        String(tx.id || '').toLowerCase().includes(term) ||
+        String(tx.claimControlNumber || '').toLowerCase().includes(term) ||
+        String(tx.referenceNumber || '').toLowerCase().includes(term) ||
+        String(tx.patientName || '').toLowerCase().includes(term) ||
+        String(tx.patientMrn || '').toLowerCase().includes(term) ||
+        (tx.payerName && String(tx.payerName).toLowerCase().includes(term)) ||
+        (tx.carcCode && String(tx.carcCode).toLowerCase().includes(term));
       return matchesType && matchesSearch;
     });
   }, [transactions, typeFilter, searchTerm]);
@@ -257,10 +257,10 @@ export default function PaymentAdjustmentView({
     return batches.filter(b => {
       const term = searchTerm.toLowerCase().trim();
       return !term ||
-        b.batchNumber.toLowerCase().includes(term) ||
-        b.bankAccount.toLowerCase().includes(term) ||
-        b.batchType.toLowerCase().includes(term) ||
-        b.status.toLowerCase().includes(term);
+        String(b.batchNumber || '').toLowerCase().includes(term) ||
+        String(b.bankAccount || '').toLowerCase().includes(term) ||
+        String(b.batchType || '').toLowerCase().includes(term) ||
+        String(b.status || '').toLowerCase().includes(term);
     });
   }, [batches, searchTerm]);
 
@@ -269,11 +269,11 @@ export default function PaymentAdjustmentView({
     return refunds.filter(r => {
       const term = searchTerm.toLowerCase().trim();
       return !term ||
-        r.id.toLowerCase().includes(term) ||
-        r.claimControlNumber.toLowerCase().includes(term) ||
-        r.disbursementReference.toLowerCase().includes(term) ||
-        r.reasonCode.toLowerCase().includes(term) ||
-        r.approvalStatus.toLowerCase().includes(term);
+        String(r.id || '').toLowerCase().includes(term) ||
+        String(r.claimControlNumber || '').toLowerCase().includes(term) ||
+        String(r.disbursementReference || '').toLowerCase().includes(term) ||
+        String(r.reasonCode || '').toLowerCase().includes(term) ||
+        String(r.approvalStatus || '').toLowerCase().includes(term);
     });
   }, [refunds, searchTerm]);
 

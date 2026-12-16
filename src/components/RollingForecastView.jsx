@@ -72,7 +72,8 @@ export default function RollingForecastView({
       const npr = Number(((p.NPR || 0) * scenarioScale).toFixed(2));
       const directCosts = Number(((p.DIR_COSTS || 0) * scenarioScale).toFixed(2));
       const clinicalMargin = Number((npr - directCosts).toFixed(2));
-      const ebitda = Number((clinicalMargin - (opexConfig.monthlyFixedOpex || 0)).toFixed(2));
+      const varExp = Number(((p.VAR_FACILITY ?? p.varExp ?? 0) * scenarioScale).toFixed(2));
+      const ebitda = Number((clinicalMargin - varExp - (opexConfig.monthlyFixedOpex || 0)).toFixed(2));
       return {
         ...p,
         plannedCases,
@@ -108,7 +109,8 @@ export default function RollingForecastView({
     const projEbitda = sumField('EBITDA');
     const projCases = sumField('plannedCases');
     const projCm = sumField('CLINICAL_MARGIN');
-    const annualTarget = (opexConfig.budgetNpr || 0) * 12;
+    const horizonMonths = activeHorizon === '3_MONTH' ? 3 : (activeHorizon === '6_MONTH' ? 6 : 12);
+    const annualTarget = (opexConfig.budgetNpr || 0) * horizonMonths;
 
     return {
       matrix: { periods, rows },

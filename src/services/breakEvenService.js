@@ -76,7 +76,8 @@ export function calculateUnitContributionMargin(revenuePerCase, variableCostPerC
 
 export function calculateContributionMarginRatio(unitCm, revenuePerCase) {
   const cm = Number(unitCm) || 0;
-  const rev = Number(revenuePerCase) || 1;
+  const rev = Number(revenuePerCase);
+  if (!Number.isFinite(rev) || rev <= 0) return 0;
   return Number((cm / rev).toFixed(4));
 }
 

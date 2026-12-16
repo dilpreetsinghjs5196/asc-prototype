@@ -69,6 +69,11 @@ export default function BlockReleaseEventsView({ surgeries: propSurgeries, activ
       const normBlocks = (blocksRes || []).map(b => {
         const start = b.start_time ? String(b.start_time).slice(0, 5) : '07:00';
         const end = b.end_time ? String(b.end_time).slice(0, 5) : '15:00';
+        const [sh, sm] = start.split(':').map(Number);
+        const [eh, em] = end.split(':').map(Number);
+        const computedMins = (Number.isFinite(sh) && Number.isFinite(sm) && Number.isFinite(eh) && Number.isFinite(em))
+          ? Math.max(60, (eh * 60 + em) - (sh * 60 + sm))
+          : 480;
         const matchedRoom = normRooms.find(r => r.room_name === b.room_name || r.room_number === b.room_name);
         return {
           id: b.id,
@@ -81,6 +86,8 @@ export default function BlockReleaseEventsView({ surgeries: propSurgeries, activ
           room_name: b.room_name || matchedRoom?.room_name || 'Operating Room',
           start_time: start,
           end_time: end,
+          allocated_minutes: Number(b.allocated_minutes || computedMins),
+          auto_release_lead_hours: Number(b.auto_release_lead_hours ?? 48),
           auto_release_lead_days: 5
         };
       });
@@ -556,10 +563,12 @@ export default function BlockReleaseEventsView({ surgeries: propSurgeries, activ
                   const timelinessMeta = TIMELINESS_STATUSES[rel.timeliness_status] || TIMELINESS_STATUSES.ON_TIME;
                   const statusMeta = REALLOCATION_STATUSES[rel.reallocation_status] || REALLOCATION_STATUSES.OPEN_POOL;
 
-                  const releasedHours = (rel.released_minutes / 60).toFixed(1);
-                  const reallocatedHours = (rel.reallocated_minutes / 60).toFixed(1);
-                  const remainingHours = Math.max(0, (rel.released_minutes - rel.reallocated_minutes) / 60).toFixed(1);
-                  const hasRemaining = (rel.released_minutes - rel.reallocated_minutes) > 0;
+                  const releasedMins = Number(rel.released_minutes || 0);
+                  const reallocatedMins = Number(rel.reallocated_minutes || 0);
+                  const releasedHours = (releasedMins / 60).toFixed(1);
+                  const reallocatedHours = (reallocatedMins / 60).toFixed(1);
+                  const remainingHours = Math.max(0, (releasedMins - reallocatedMins) / 60).toFixed(1);
+                  const hasRemaining = (releasedMins - reallocatedMins) > 0;
                   const isDownstaffed = rel.reallocation_status === 'ROOM_DOWNSTAFFED';
 
                   return (
@@ -567,7 +576,7 @@ export default function BlockReleaseEventsView({ surgeries: propSurgeries, activ
                       <td>
                         <div className="date-cell">
                           <strong>{rel.surgery_date}</strong>
-                          <span className="time-subtext">{rel.start_time.slice(0, 5)} - {rel.end_time.slice(0, 5)}</span>
+                          <span className="time-subtext">{rel.start_time ? String(rel.start_time).slice(0, 5) : '--:--'} - {rel.end_time ? String(rel.end_time).slice(0, 5) : '--:--'}</span>
                         </div>
                       </td>
                       <td>

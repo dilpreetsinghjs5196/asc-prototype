@@ -123,7 +123,7 @@ export default function ContributionMarginEngineView({ surgeries, cptCodes = [],
             <div className="patient-title">
               <span className="patient-name">{currentCase.patient}</span>
               <span className="patient-mrn">{currentCase.mrn}</span>
-              <span className="case-badge">Case #{currentCase.id}</span>
+              <span className="case-badge">Case #{currentCase.surgeryId ?? currentCase.id}</span>
             </div>
             <div className="procedure-sub">
               <span>{currentCase.procedure}</span>
@@ -329,7 +329,7 @@ export default function ContributionMarginEngineView({ surgeries, cptCodes = [],
             </thead>
             <tbody>
               {profitabilityMatrix.map(row => {
-                const isSelected = row.surgeryId === currentCase.id;
+                const isSelected = row.surgeryId === (currentCase.surgeryId ?? currentCase.id);
                 return (
                   <tr
                     key={row.surgeryId}

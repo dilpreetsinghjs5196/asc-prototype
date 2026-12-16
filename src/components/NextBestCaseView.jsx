@@ -57,11 +57,15 @@ export default function NextBestCaseView({ surgeries: propSurgeries, activeFacil
           dayOfWeek: new Date().toLocaleDateString('en-US', { weekday: 'long' }),
           windowStart: '08:00',
           windowEnd: '12:00',
+          startTime: '08:00',
+          endTime: '12:00',
           durationMinutes: 240,
           slotDurationMinutes: 240,
           leadTimeHours: 72,
           specialtyFocus: 'GENERAL',
-          notes: `Open capacity window in ${roomName}`
+          assignedSpecialtyCode: 'GENERAL',
+          notes: `Open capacity window in ${roomName}`,
+          slotDescription: `Open capacity window in ${roomName}`
         };
       });
       setSlots(builtSlots);
@@ -80,11 +84,14 @@ export default function NextBestCaseView({ surgeries: propSurgeries, activeFacil
           id: s.id || `nbc-case-${idx}`,
           caseId: s.case_number || `WAIT-${idx + 1}`,
           patientName: s.patient_name || `Patient #${s.patient_id || idx + 1}`,
+          patientMrn: s.patient_mrn || (s.patient_id ? `MRN-${s.patient_id}` : `WAIT-${idx + 1}`),
           surgeonName: s.doctor_name || s.surgeon_name || 'Attending Surgeon',
           cptCode: cpt,
+          primaryCptCode: cpt,
           procedureName: s.label || s.procedure_name || 'Surgical Procedure',
           specialtyCode: s.specialty || 'GENERAL',
           estimatedDurationMinutes: dur,
+          predictedDurationMinutes: dur,
           estimatedMargin: margin,
           projectedContributionMargin: margin,
           priorAuthStatus: s.prior_auth_status || 'APPROVED',
@@ -93,8 +100,10 @@ export default function NextBestCaseView({ surgeries: propSurgeries, activeFacil
           labsCompleted: true,
           labsCleared: true,
           consentSigned: true,
+          patientAvailable: true,
           patientFlexibilityScore: 85,
           daysWaiting: 10,
+          backlogStatus: 'AVAILABLE',
           recommendationStatus: 'PENDING'
         };
       });

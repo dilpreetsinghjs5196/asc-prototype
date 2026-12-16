@@ -125,7 +125,7 @@ export default function BudgetVarianceView({
   const telemetry = useMemo(() => {
     if (isLiveMode) {
       return activeLivePeriod?.telemetry || {
-        npr: { actual: 0, budget: opexConfig.budgetNpr || 0, variance: -(opexConfig.budgetNpr || 0), percentVariance: 0, isFavorable: true },
+        npr: { actual: 0, budget: opexConfig.budgetNpr || 0, variance: -(opexConfig.budgetNpr || 0), percentVariance: 0, isFavorable: (opexConfig.budgetNpr || 0) <= 0 },
         directCosts: { actual: 0, budget: opexConfig.budgetDirectCost || 0, variance: 0, percentVariance: 0, isFavorable: true },
         ebitda: { actual: -(opexConfig.monthlyFixedOpex || 0), budget: opexConfig.budgetEbitda || 0, variance: 0, percentVariance: 0, isFavorable: false },
         volume: { actual: 0, budget: opexConfig.budgetCases || 0, variance: -(opexConfig.budgetCases || 0), percentVariance: 0, isFavorable: false },

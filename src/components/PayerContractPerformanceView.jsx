@@ -336,8 +336,8 @@ export default function PayerContractPerformanceView({
                         </td>
                         <td>
                           <div className="countdown-cell">
-                            <strong className={c.daysUntilNoticeCutoff <= 60 ? 'text-alert' : c.daysUntilNoticeCutoff <= 120 ? 'text-warn' : ''}>
-                              {c.daysUntilNoticeCutoff} days
+                            <strong className={c.daysUntilNoticeCutoff == null ? '' : c.daysUntilNoticeCutoff <= 60 ? 'text-alert' : c.daysUntilNoticeCutoff <= 120 ? 'text-warn' : ''}>
+                              {c.daysUntilNoticeCutoff == null ? 'N/A' : `${c.daysUntilNoticeCutoff} days`}
                             </strong>
                             <span className="sub-metric">Deadline: {c.renewalNoticeDeadline}</span>
                           </div>
@@ -428,7 +428,7 @@ export default function PayerContractPerformanceView({
                       <span className="item-sub">{c.payerName} ({c.contractNumber})</span>
                     </div>
                     <div className="countdown-box">
-                      <span className="countdown-days">{c.daysUntilNoticeCutoff}d</span>
+                      <span className="countdown-days">{c.daysUntilNoticeCutoff == null ? 'N/A' : `${c.daysUntilNoticeCutoff}d`}</span>
                       <span className="countdown-lbl">Until Notice Cutoff</span>
                     </div>
                   </div>
@@ -656,8 +656,8 @@ export default function PayerContractPerformanceView({
                   </div>
                   <div className="triad-card">
                     <span className="triad-label">Days to Notice Cutoff</span>
-                    <span className={`triad-val ${selectedContract.daysUntilNoticeCutoff <= 60 ? 'text-alert' : 'text-good'}`}>
-                      {selectedContract.daysUntilNoticeCutoff} days
+                    <span className={`triad-val ${selectedContract.daysUntilNoticeCutoff == null ? '' : selectedContract.daysUntilNoticeCutoff <= 60 ? 'text-alert' : 'text-good'}`}>
+                      {selectedContract.daysUntilNoticeCutoff == null ? 'N/A' : `${selectedContract.daysUntilNoticeCutoff} days`}
                     </span>
                     <span className="triad-sub">Countdown to auto-renewal</span>
                   </div>

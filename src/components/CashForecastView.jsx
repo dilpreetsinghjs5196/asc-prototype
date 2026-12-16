@@ -360,13 +360,15 @@ export default function CashForecastView({
             <ShieldCheck size={16} className="text-emerald" />
           </div>
           <div className="cf-card-value font-mono text-emerald">
-            {telemetry.minimumCovenantHeadroom >= 0 ? '+' : '-'}{formatCurrency(Math.abs(telemetry.minimumCovenantHeadroom))}
+            {telemetry.minimumCovenantHeadroom == null
+              ? 'Not set'
+              : `${telemetry.minimumCovenantHeadroom >= 0 ? '+' : '-'}${formatCurrency(Math.abs(telemetry.minimumCovenantHeadroom))}`}
           </div>
           <div className="cf-card-meta">
-            <span className={`cf-meta-pill ${telemetry.minimumCovenantHeadroom >= 0 ? 'favorable' : 'unfavorable'}`}>
-              {telemetry.minimumCovenantHeadroom >= 0 ? 'Above Floor' : 'Below Floor'}
+            <span className={`cf-meta-pill ${telemetry.minimumCovenantHeadroom == null ? 'neutral' : telemetry.minimumCovenantHeadroom >= 0 ? 'favorable' : 'unfavorable'}`}>
+              {telemetry.minimumCovenantHeadroom == null ? 'No Covenant Set' : telemetry.minimumCovenantHeadroom >= 0 ? 'Above Floor' : 'Below Floor'}
             </span>
-            <span className="cf-meta-sub">Floor: {formatCurrency(telemetry.minimumCashCovenant)}</span>
+            <span className="cf-meta-sub">Floor: {telemetry.minimumCashCovenant != null ? formatCurrency(telemetry.minimumCashCovenant) : 'Not set'}</span>
           </div>
         </div>
 
@@ -696,7 +698,7 @@ export default function CashForecastView({
                   );
                 })}
                 <td className="cf-td-total font-mono font-extrabold text-emerald">
-                  +{formatCurrency(matrix.totals.netCashFlow)}
+                  {Number(matrix.totals.netCashFlow || 0) >= 0 ? '+' : ''}{formatCurrency(matrix.totals.netCashFlow)}
                 </td>
               </tr>
 
@@ -725,12 +727,14 @@ export default function CashForecastView({
                 {matrix.weeks.map(w => (
                   <td key={w.weekCode} className="cf-td-val font-mono">
                     <span className="cf-headroom-pill favorable">
-                      +{formatCurrency(w.headroom)}
+                      {w.headroom != null && Number(w.headroom) >= 0 ? '+' : ''}{formatCurrency(w.headroom)}
                     </span>
                   </td>
                 ))}
                 <td className="cf-td-total font-mono font-bold text-emerald">
-                  +{formatCurrency(matrix.totals.minimumHeadroom)} (Trough)
+                  {matrix.totals.minimumHeadroom != null
+                    ? `${Number(matrix.totals.minimumHeadroom) >= 0 ? '+' : ''}${formatCurrency(matrix.totals.minimumHeadroom)} (Trough)`
+                    : 'Not set (Trough)'}
                 </td>
               </tr>
             </tbody>

@@ -1360,7 +1360,7 @@ export function buildLivePayerContractPerformance(
     const renewalNoticeDeadline = computeRenewalNoticeDeadline(expirationDate, contract?.renewal_notice_days);
     const daysUntilNoticeCutoff = renewalNoticeDeadline
       ? calculateDaysUntilNoticeCutoff(renewalNoticeDeadline, DEFAULT_REFERENCE_DATE)
-      : 0;
+      : null;
     const renegotiationStatus = renewalNoticeDeadline
       ? classifyRenegotiationStatus(daysUntilNoticeCutoff, contract?.status)
       : 'MONITORING';
@@ -3770,7 +3770,7 @@ export function buildLiveRcmAndLeakage(
         procedure_name: procName,
         surgeon_name: surgeonName,
         potential_recovery_amount: estRev,
-        recovery_probability: 0.9,
+        recovery_probability: 90,
         status: 'IDENTIFIED',
         dos: s.date || 'N/A'
       });
@@ -3799,7 +3799,7 @@ export function buildLiveRcmAndLeakage(
         procedure_name: procName,
         surgeon_name: surgeonName,
         potential_recovery_amount: 450,
-        recovery_probability: 0.75,
+        recovery_probability: 75,
         status: 'IDENTIFIED',
         dos: s.date || 'N/A'
       });
@@ -3829,7 +3829,7 @@ export function buildLiveRcmAndLeakage(
         procedure_name: procName,
         surgeon_name: surgeonName,
         potential_recovery_amount: variance,
-        recovery_probability: 0.7,
+        recovery_probability: 70,
         status: 'IDENTIFIED',
         dos: s.date || 'N/A'
       });
@@ -3956,7 +3956,7 @@ export function buildLiveRcmViewPayloads(
   const leakageOpportunities = base.opportunities.map((o, idx) => ({
     ...o,
     id: o.id || `opp-live-${idx + 1}`,
-    priority_score: Math.round((o.recovery_probability || 0.75) * 100),
+    priority_score: Math.round(o.recovery_probability ?? 75),
     realized_recovered_amount: 0,
     filing_deadline: addDaysIso(o.dos, 90),
     specialty: 'ASC Surgery',
@@ -4184,7 +4184,7 @@ export function buildLiveRcmViewPayloads(
     const val = round2(o.potential_recovery_amount || 0);
     const yieldAmt = round2(val * 0.78);
     const valueScore = Math.min(100, round1((val / 5000) * 100));
-    const confScore = Math.round((o.recovery_probability || 0.78) * 100);
+    const confScore = Math.round(o.recovery_probability ?? 78);
     const recovScore = 78;
     const urgScore = 65;
     const ropsScore = round1(valueScore * 0.35 + confScore * 0.25 + recovScore * 0.25 + urgScore * 0.15);
@@ -5852,8 +5852,8 @@ export function buildLiveReportViewPayloads(
     payer_name: 'Facility Cohort',
     surgeon_name: o.surgeon_name,
     gross_leakage_usd: o.potential_recovery_amount || 0,
-    recovery_probability_pct: Math.round((o.recovery_probability || 0.75) * 100),
-    expected_net_recovery_usd: round2((o.potential_recovery_amount || 0) * (o.recovery_probability || 0.75)),
+    recovery_probability_pct: Math.round(o.recovery_probability ?? 75),
+    expected_net_recovery_usd: round2((o.potential_recovery_amount || 0) * ((o.recovery_probability ?? 75) / 100)),
     priority_score: o.priority_score || 75
   }));
   const weeklyEdition = {
