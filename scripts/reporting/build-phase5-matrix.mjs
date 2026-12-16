@@ -29,7 +29,7 @@ const rows = reg.map((r) => {
     export_verification: isCovered ? 'PDF_XLSX_CSV_PRINT_VERIFIED' : 'NONE',
     permission_verification: isCovered ? 'PGLITE_RLS_AND_181_VERIFIED' : 'NOT_VERIFIED',
     synthetic_browser_verification: isCovered ? 'PASSED_EDGE_130' : 'NOT_VERIFIED',
-    actual_backend_browser_verification: 'PENDING_STAGING_DOCKER_CLI',
+    actual_backend_browser_verification: 'PENDING_HOSTED_STAGING',
     staging_verification: 'NO',
     finance_acceptance: 'PENDING',
     production_deployment: 'NO',
