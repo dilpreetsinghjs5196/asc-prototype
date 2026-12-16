@@ -467,6 +467,14 @@ export default function CommandCenter({
 
   return (
     <div className="dashboard-content">
+      {/* Empty-Period Notice */}
+      {filteredSurgeries.length === 0 && (
+        <div className="cc-empty-period-banner" role="status">
+          <strong>No active surgical cases for {periodLabel || 'the selected period'}.</strong>{' '}
+          KPIs reflect no activity in this window; the 6-month OR Utilization trend below remains available across historical months.
+        </div>
+      )}
+
       {/* 5 KPI Cards Row */}
       <div className="kpi-row" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))' }}>
         <div
@@ -479,7 +487,9 @@ export default function CommandCenter({
         >
           <div className="kpi-card-header">
             <span className="kpi-label"><TermTooltip term="Operating Room Utilization" align="left">Operating Room Utilization</TermTooltip></span>
-            <div className="kpi-icon-container blue"><Clock size={12} /></div>
+            <span className={`cc-kpi-pill ${filteredSurgeries.length === 0 ? 'neutral' : kpis.orUtil >= 70 ? 'good' : kpis.orUtil >= 50 ? 'warn' : 'low'}`}>
+              {filteredSurgeries.length === 0 ? 'No Activity' : kpis.orUtil >= 70 ? 'On Target' : kpis.orUtil >= 50 ? 'Near Target' : 'Below Target'}
+            </span>
           </div>
           <span className="kpi-value">{kpis.orUtil}%</span>
           <span className="kpi-click-hint"><Calculator size={11} /> Unused OR: {(kpis.totalUnusedOrMins / 60).toFixed(1)}h ({Math.round(kpis.totalUnusedOrMins)}m) · Click to see calculation</span>
@@ -565,7 +575,9 @@ export default function CommandCenter({
         >
           <div className="kpi-card-header">
             <span className="kpi-label"><TermTooltip term="Average Turnover Time" align="right">Average Turnover Time</TermTooltip></span>
-            <div className="kpi-icon-container orange"><Clock size={12} /></div>
+            <span className={`cc-kpi-pill ${filteredSurgeries.length === 0 ? 'neutral' : kpis.avgTurnover <= 20 ? 'good' : kpis.avgTurnover <= 25 ? 'warn' : 'low'}`}>
+              {filteredSurgeries.length === 0 ? 'No Activity' : kpis.avgTurnover <= 20 ? 'Fast' : kpis.avgTurnover <= 25 ? 'Near Target' : 'Slow'}
+            </span>
           </div>
           <span className="kpi-value">{kpis.avgTurnover} <span style={{ fontSize: '0.85rem', fontWeight: '600', color: 'var(--text-secondary)' }}>min</span></span>
           <span className="kpi-click-hint"><Calculator size={11} /> Click to see calculation</span>

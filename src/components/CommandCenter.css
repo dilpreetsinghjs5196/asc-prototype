@@ -111,3 +111,43 @@
   background: #1e293b;
   color: #2dd4bf;
 }
+
+.cc-empty-period-banner {
+  padding: 0.65rem 0.95rem;
+  margin-bottom: 0.75rem;
+  border-radius: 10px;
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  background: rgba(245, 158, 11, 0.09);
+  color: var(--text-primary, #0f172a);
+  font-size: 0.82rem;
+}
+
+.cc-kpi-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.cc-kpi-pill.good {
+  background: rgba(16, 185, 129, 0.14);
+  color: #047857;
+}
+
+.cc-kpi-pill.warn {
+  background: rgba(245, 158, 11, 0.14);
+  color: #b45309;
+}
+
+.cc-kpi-pill.low {
+  background: rgba(239, 68, 68, 0.12);
+  color: #b91c1c;
+}
+
+.cc-kpi-pill.neutral {
+  background: rgba(100, 116, 139, 0.14);
+  color: #475569;
+}
