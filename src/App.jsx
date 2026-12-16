@@ -1786,6 +1786,7 @@ function AppShell() {
       key: selectedExecMetric.key,
       facilityRow: selectedExecMetric.facilityRow || null,
       executiveOverviewMetrics,
+      orPerformanceMetrics,
       filteredSurgeries,
       timeframe: timeFilter,
       periodLabel,
@@ -1795,6 +1796,7 @@ function AppShell() {
   }, [
     selectedExecMetric,
     executiveOverviewMetrics,
+    orPerformanceMetrics,
     filteredSurgeries,
     timeFilter,
     periodLabel,
@@ -4712,37 +4714,93 @@ function AppShell() {
               {(activeTab === 'or' || (activeTab === 'dashboard' && dashboardSubTab === 'or')) && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
                   <div className="kpi-row kpi-row-4">
-                    <div className="kpi-card">
+                    <div
+                      className="kpi-card kpi-card-clickable"
+                      role="button"
+                      tabIndex={0}
+                      aria-label="Inspect Average Turnover Time calculation"
+                      onClick={() => setSelectedExecMetric({ key: 'or_perf_turnover' })}
+                      onKeyDown={(e) => handleExecCardKeyDown(e, 'or_perf_turnover')}
+                    >
                       <span className="kpi-label">Average Turnover Time</span>
                       <span className="kpi-value">{orPerformanceMetrics.avgTurnover} mins</span>
                       <span className="kpi-trend positive">↗ Across {orPerformanceMetrics.turnoverCount} logged turnovers</span>
+                      <span className="kpi-click-hint"><Calculator size={11} /> Click to see calculation</span>
                     </div>
-                    <div className="kpi-card">
+                    <div
+                      className="kpi-card kpi-card-clickable"
+                      role="button"
+                      tabIndex={0}
+                      aria-label="Inspect Unused OR Time calculation"
+                      onClick={() => setSelectedExecMetric({ key: 'or_perf_leakage' })}
+                      onKeyDown={(e) => handleExecCardKeyDown(e, 'or_perf_leakage')}
+                    >
                       <span className="kpi-label">Unused OR Time</span>
                       <span className="kpi-value">{orPerformanceMetrics.leakageHrs} hrs</span>
                       <span className="kpi-trend negative">↘ Active-OR-day 540m basis ({orPerformanceMetrics.operatingDaysCount} days)</span>
+                      <span className="kpi-click-hint"><Calculator size={11} /> Click to see calculation</span>
                     </div>
-                    <div className="kpi-card">
+                    <div
+                      className="kpi-card kpi-card-clickable"
+                      role="button"
+                      tabIndex={0}
+                      aria-label="Inspect Scheduling Gaps calculation"
+                      onClick={() => setSelectedExecMetric({ key: 'or_perf_gaps' })}
+                      onKeyDown={(e) => handleExecCardKeyDown(e, 'or_perf_gaps')}
+                    >
                       <span className="kpi-label">Scheduling Gaps (&gt;30m)</span>
                       <span className="kpi-value">{orPerformanceMetrics.gaps} Gaps</span>
                       <span className="kpi-trend positive">↗ Across {orPerformanceMetrics.operatingDaysCount} operating days</span>
+                      <span className="kpi-click-hint"><Calculator size={11} /> Click to see calculation</span>
                     </div>
-                    <div className="kpi-card">
+                    <div
+                      className="kpi-card kpi-card-clickable"
+                      role="button"
+                      tabIndex={0}
+                      aria-label="Inspect Overtime Hours calculation"
+                      onClick={() => setSelectedExecMetric({ key: 'or_perf_overtime' })}
+                      onKeyDown={(e) => handleExecCardKeyDown(e, 'or_perf_overtime')}
+                    >
                       <span className="kpi-label">Overtime Hours</span>
                       <span className="kpi-value">{orPerformanceMetrics.ovHrs} hrs</span>
                       <span className="kpi-trend positive">↗ {orPerformanceMetrics.overtimeCases} cases exceeded scheduled block</span>
+                      <span className="kpi-click-hint"><Calculator size={11} /> Click to see calculation</span>
                     </div>
                   </div>
 
                   <div className="dashboard-grid split-grid-12-08">
-                    <div className="dashboard-card">
-                      <div className="card-header">
+                    <div
+                      className="dashboard-card dashboard-card-clickable"
+                      role="button"
+                      tabIndex={0}
+                      aria-label="Inspect Room Utilization by OR calculation"
+                      onClick={() => setSelectedExecMetric({ key: 'or_perf_room' })}
+                      onKeyDown={(e) => handleExecCardKeyDown(e, 'or_perf_room')}
+                    >
+                      <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                         <h3 className="card-title">Room Utilization % by OR</h3>
+                        <span className="kpi-click-hint" style={{ marginTop: 0 }}><Calculator size={11} /> Breakdown</span>
                       </div>
                       <div style={{ height: '240px', display: 'flex', alignItems: 'flex-end', justifyContent: 'space-around', padding: '20px 0' }}>
                         {orPerformanceMetrics.roomUtilization.length > 0 ? (
                           orPerformanceMetrics.roomUtilization.map(item => (
-                            <div key={item.room} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px', height: '100%' }}>
+                            <div
+                              key={item.room}
+                              role="button"
+                              tabIndex={0}
+                              aria-label={`Inspect ${item.room} utilization (${item.val}%)`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSelectedExecMetric({ key: 'or_perf_room', facilityRow: item });
+                              }}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                  e.stopPropagation();
+                                  handleExecCardKeyDown(e, 'or_perf_room', item);
+                                }
+                              }}
+                              style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px', height: '100%', cursor: 'pointer', padding: '4px 10px', borderRadius: '8px' }}
+                            >
                               <div style={{ display: 'flex', alignItems: 'flex-end', height: '180px', width: '32px', backgroundColor: 'var(--border-color)', borderRadius: '4px', overflow: 'hidden' }}>
                                 <div style={{ height: `${item.val}%`, width: '100%', backgroundColor: item.color, transition: 'height 0.5s ease' }} />
                               </div>
@@ -4758,13 +4816,37 @@ function AppShell() {
                       </div>
                     </div>
 
-                    <div className="dashboard-card">
-                      <div className="card-header">
+                    <div
+                      className="dashboard-card dashboard-card-clickable"
+                      role="button"
+                      tabIndex={0}
+                      aria-label="Inspect Under-Utilization Root Causes calculation"
+                      onClick={() => setSelectedExecMetric({ key: 'or_perf_root_cause' })}
+                      onKeyDown={(e) => handleExecCardKeyDown(e, 'or_perf_root_cause')}
+                    >
+                      <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                         <h3 className="card-title">Under-Utilization Root Causes</h3>
+                        <span className="kpi-click-hint" style={{ marginTop: 0 }}><Calculator size={11} /> Breakdown</span>
                       </div>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                         {orPerformanceMetrics.rootCauses.map((cause, idx) => (
-                          <React.Fragment key={idx}>
+                          <div
+                            key={idx}
+                            role="button"
+                            tabIndex={0}
+                            aria-label={`Inspect ${cause.name} (${cause.pct}%)`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedExecMetric({ key: 'or_perf_root_cause', facilityRow: cause });
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.stopPropagation();
+                                handleExecCardKeyDown(e, 'or_perf_root_cause', cause);
+                              }
+                            }}
+                            style={{ display: 'flex', flexDirection: 'column', gap: '6px', cursor: 'pointer', padding: '4px 6px', borderRadius: '6px' }}
+                          >
                             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
                               <span>{cause.name}</span>
                               <span style={{ fontWeight: '600' }}>{cause.pct}%</span>
@@ -4772,7 +4854,7 @@ function AppShell() {
                             <div style={{ height: '8px', width: '100%', backgroundColor: 'var(--border-color)', borderRadius: '4px', overflow: 'hidden' }}>
                               <div style={{ height: '100%', width: `${cause.pct}%`, backgroundColor: cause.color, transition: 'width 0.5s ease' }} />
                             </div>
-                          </React.Fragment>
+                          </div>
                         ))}
                       </div>
                     </div>
@@ -4782,9 +4864,17 @@ function AppShell() {
                   <div className="three-column-row">
 
                     {/* Under-Utilization Root Causes Pie */}
-                    <div className="dashboard-card">
-                      <div className="card-header">
+                    <div
+                      className="dashboard-card dashboard-card-clickable"
+                      role="button"
+                      tabIndex={0}
+                      aria-label="Inspect Root Cause Analysis calculation"
+                      onClick={() => setSelectedExecMetric({ key: 'or_perf_root_cause' })}
+                      onKeyDown={(e) => handleExecCardKeyDown(e, 'or_perf_root_cause')}
+                    >
+                      <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                         <h3 className="card-title">Root Cause Analysis</h3>
+                        <span className="kpi-click-hint" style={{ marginTop: 0 }}><Calculator size={11} /> Breakdown</span>
                       </div>
                       <div className="split-grid-11-13">
                         <div style={{ position: 'relative', width: '100%', height: '130px', minHeight: '130px', minWidth: 0 }}>
@@ -4799,14 +4889,18 @@ function AppShell() {
                                 outerRadius={55}
                                 paddingAngle={2}
                                 dataKey="value"
+                                onClick={(entry, _idx, e) => {
+                                  if (e && e.stopPropagation) e.stopPropagation();
+                                  setSelectedExecMetric({ key: 'or_perf_root_cause', facilityRow: entry });
+                                }}
                               >
                                 {(orPerformanceMetrics.rootCausesPie || []).map((entry, index) => (
-                                  <Cell key={`cell-${index}`} fill={entry.color} />
+                                  <Cell key={`cell-${index}`} fill={entry.color} style={{ cursor: 'pointer' }} />
                                 ))}
                               </Pie>
                             </PieChart>
                           </ResponsiveContainer>
-                          <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', textAlign: 'center' }}>
+                          <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', textAlign: 'center', pointerEvents: 'none' }}>
                             <div style={{ fontSize: '0.85rem', fontWeight: '700', color: 'var(--text-primary)' }}>{orPerformanceMetrics.leakageHrs}h</div>
                             <div style={{ fontSize: '0.5rem', color: 'var(--text-secondary)' }}>Delays</div>
                           </div>
@@ -4814,7 +4908,23 @@ function AppShell() {
 
                         <div className="donut-legend-container">
                           {(orPerformanceMetrics.rootCausesPie || []).map((item, idx) => (
-                            <div className="donut-legend-item" key={idx}>
+                            <div
+                              className="donut-legend-item"
+                              key={idx}
+                              role="button"
+                              tabIndex={0}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSelectedExecMetric({ key: 'or_perf_root_cause', facilityRow: item });
+                              }}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                  e.stopPropagation();
+                                  handleExecCardKeyDown(e, 'or_perf_root_cause', item);
+                                }
+                              }}
+                              style={{ cursor: 'pointer' }}
+                            >
                               <div className="donut-legend-label">
                                 <div className="donut-legend-color" style={{ backgroundColor: item.color }} />
                                 <span style={{ fontSize: '0.65rem' }}>{item.name}</span>
@@ -4829,9 +4939,17 @@ function AppShell() {
                     </div>
 
                     {/* OR Block Allocation Donut */}
-                    <div className="dashboard-card">
-                      <div className="card-header">
+                    <div
+                      className="dashboard-card dashboard-card-clickable"
+                      role="button"
+                      tabIndex={0}
+                      aria-label="Inspect OR Block Allocations calculation"
+                      onClick={() => setSelectedExecMetric({ key: 'or_perf_block_alloc' })}
+                      onKeyDown={(e) => handleExecCardKeyDown(e, 'or_perf_block_alloc')}
+                    >
+                      <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                         <h3 className="card-title">OR Block Allocations</h3>
+                        <span className="kpi-click-hint" style={{ marginTop: 0 }}><Calculator size={11} /> Breakdown</span>
                       </div>
                       <div className="split-grid-11-13">
                         <div style={{ position: 'relative', width: '100%', height: '130px', minHeight: '130px', minWidth: 0 }}>
@@ -4846,14 +4964,18 @@ function AppShell() {
                                 outerRadius={55}
                                 paddingAngle={2}
                                 dataKey="value"
+                                onClick={(entry, _idx, e) => {
+                                  if (e && e.stopPropagation) e.stopPropagation();
+                                  setSelectedExecMetric({ key: 'or_perf_block_alloc', facilityRow: entry });
+                                }}
                               >
                                 {(orPerformanceMetrics.blockAllocPie || []).map((entry, index) => (
-                                  <Cell key={`cell-${index}`} fill={entry.color} />
+                                  <Cell key={`cell-${index}`} fill={entry.color} style={{ cursor: 'pointer' }} />
                                 ))}
                               </Pie>
                             </PieChart>
                           </ResponsiveContainer>
-                          <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', textAlign: 'center' }}>
+                          <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', textAlign: 'center', pointerEvents: 'none' }}>
                             <div style={{ fontSize: '0.8rem', fontWeight: '700', color: 'var(--text-primary)' }}>{orPerformanceMetrics.leakageHrs}h</div>
                             <div style={{ fontSize: '0.5rem', color: 'var(--text-secondary)' }}>Leakage</div>
                           </div>
@@ -4861,7 +4983,23 @@ function AppShell() {
 
                         <div className="donut-legend-container">
                           {(orPerformanceMetrics.blockAllocPie || []).map((item, idx) => (
-                            <div className="donut-legend-item" key={idx}>
+                            <div
+                              className="donut-legend-item"
+                              key={idx}
+                              role="button"
+                              tabIndex={0}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSelectedExecMetric({ key: 'or_perf_block_alloc', facilityRow: item });
+                              }}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                  e.stopPropagation();
+                                  handleExecCardKeyDown(e, 'or_perf_block_alloc', item);
+                                }
+                              }}
+                              style={{ cursor: 'pointer' }}
+                            >
                               <div className="donut-legend-label">
                                 <div className="donut-legend-color" style={{ backgroundColor: item.color }} />
                                 <span style={{ fontSize: '0.65rem' }}>{item.name}</span>
@@ -4876,9 +5014,17 @@ function AppShell() {
                     </div>
 
                     {/* Turnover Efficiency splits Pie */}
-                    <div className="dashboard-card">
-                      <div className="card-header">
+                    <div
+                      className="dashboard-card dashboard-card-clickable"
+                      role="button"
+                      tabIndex={0}
+                      aria-label="Inspect Turnover Time Distribution calculation"
+                      onClick={() => setSelectedExecMetric({ key: 'or_perf_turnover_dist' })}
+                      onKeyDown={(e) => handleExecCardKeyDown(e, 'or_perf_turnover_dist')}
+                    >
+                      <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                         <h3 className="card-title">Turnover Time Distribution</h3>
+                        <span className="kpi-click-hint" style={{ marginTop: 0 }}><Calculator size={11} /> Breakdown</span>
                       </div>
                       <div className="split-grid-11-13">
                         <div style={{ position: 'relative', width: '100%', height: '130px', minHeight: '130px', minWidth: 0 }}>
@@ -4893,14 +5039,18 @@ function AppShell() {
                                 outerRadius={55}
                                 paddingAngle={2}
                                 dataKey="value"
+                                onClick={(entry, _idx, e) => {
+                                  if (e && e.stopPropagation) e.stopPropagation();
+                                  setSelectedExecMetric({ key: 'or_perf_turnover_dist', facilityRow: entry });
+                                }}
                               >
                                 {(orPerformanceMetrics.turnoverEffPie || []).map((entry, index) => (
-                                  <Cell key={`cell-${index}`} fill={entry.color} />
+                                  <Cell key={`cell-${index}`} fill={entry.color} style={{ cursor: 'pointer' }} />
                                 ))}
                               </Pie>
                             </PieChart>
                           </ResponsiveContainer>
-                          <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', textAlign: 'center' }}>
+                          <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', textAlign: 'center', pointerEvents: 'none' }}>
                             <div style={{ fontSize: '0.85rem', fontWeight: '700', color: 'var(--text-primary)' }}>{orPerformanceMetrics.avgTurnover}m</div>
                             <div style={{ fontSize: '0.5rem', color: 'var(--text-secondary)' }}>Avg Time</div>
                           </div>
@@ -4908,7 +5058,23 @@ function AppShell() {
 
                         <div className="donut-legend-container">
                           {(orPerformanceMetrics.turnoverEffPie || []).map((item, idx) => (
-                            <div className="donut-legend-item" key={idx}>
+                            <div
+                              className="donut-legend-item"
+                              key={idx}
+                              role="button"
+                              tabIndex={0}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSelectedExecMetric({ key: 'or_perf_turnover_dist', facilityRow: item });
+                              }}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                  e.stopPropagation();
+                                  handleExecCardKeyDown(e, 'or_perf_turnover_dist', item);
+                                }
+                              }}
+                              style={{ cursor: 'pointer' }}
+                            >
                               <div className="donut-legend-label">
                                 <div className="donut-legend-color" style={{ backgroundColor: item.color }} />
                                 <span style={{ fontSize: '0.65rem' }}>{item.name}</span>
