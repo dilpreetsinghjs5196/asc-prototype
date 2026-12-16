@@ -228,10 +228,6 @@ export default function BlockUtilizationMetricsView({
           </p>
         </div>
         <div className="header-actions">
-          <button type="button" className="btn-secondary" onClick={() => setShowOverview(true)}>
-            <Sparkles size={14} />
-            <span>Overview & AI Analysis</span>
-          </button>
           <button type="button" className="btn-secondary" onClick={handleResetBaseline}>
             <RefreshCw size={14} />
             <span>Reset Baseline</span>

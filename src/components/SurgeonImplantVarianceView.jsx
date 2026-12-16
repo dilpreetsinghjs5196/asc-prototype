@@ -290,13 +290,6 @@ export default function SurgeonImplantVarianceView({
         <div className="siv-header-actions">
           <button
             className="siv-btn siv-btn-outline"
-            onClick={() => setShowOverview(true)}
-          >
-            <Sparkles size={15} />
-            <span>Overview &amp; AI Analysis</span>
-          </button>
-          <button
-            className="siv-btn siv-btn-outline"
             onClick={() => {
               const headers = [
                 'Surgeon Name',

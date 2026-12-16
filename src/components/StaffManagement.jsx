@@ -677,13 +677,6 @@ const StaffManagement = ({ activeFacility, facilities = [], isSuperAdmin: propIs
             <Download size={14} /> Export CSV
           </button>
 
-          <button
-            className="btn-header"
-            onClick={() => setShowOverview(true)}
-            style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 'fit-content' }}
-          >
-            <Sparkles size={14} /> Overview &amp; AI Analysis
-          </button>
 
           <button
             className="btn-header btn-primary"

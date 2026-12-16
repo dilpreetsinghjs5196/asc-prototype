@@ -324,14 +324,6 @@ export default function BookingAccuracyView({ surgeries: propSurgeries, activeFa
           </p>
         </div>
         <div className="bacc-header-actions">
-          <button
-            type="button"
-            className="bacc-btn bacc-btn-secondary"
-            onClick={() => setShowOverview(true)}
-          >
-            <Sparkles size={14} />
-            <span>Overview & AI Analysis</span>
-          </button>
           <button 
             type="button" 
             className="bacc-btn bacc-btn-secondary"

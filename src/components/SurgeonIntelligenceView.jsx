@@ -389,13 +389,6 @@ export default function SurgeonIntelligenceView({
         <div className="si-header-actions">
           <button
             className="si-btn si-btn-outline"
-            onClick={() => setShowOverview(true)}
-          >
-            <Sparkles size={15} />
-            <span>Overview &amp; AI Analysis</span>
-          </button>
-          <button
-            className="si-btn si-btn-outline"
             onClick={() => {
               const headers = [
                 'Surgeon Name',

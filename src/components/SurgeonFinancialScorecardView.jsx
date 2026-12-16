@@ -304,13 +304,6 @@ export default function SurgeonFinancialScorecardView({
         <div className="sfs-header-actions">
           <button
             className="sfs-btn sfs-btn-outline"
-            onClick={() => setShowOverview(true)}
-          >
-            <Sparkles size={15} />
-            <span>Overview &amp; AI Analysis</span>
-          </button>
-          <button
-            className="sfs-btn sfs-btn-outline"
             onClick={() => {
               const headers = [
                 'Surgeon Name',

@@ -2225,19 +2225,6 @@ const SurgeryScheduler = ({
                 <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
                     <button
                         className="btn-add"
-                        onClick={() => setShowOverview(true)}
-                        style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '6px',
-                            fontWeight: '600'
-                        }}
-                    >
-                        <Sparkles size={15} />
-                        <span>Overview & AI Analysis</span>
-                    </button>
-                    <button
-                        className="btn-add"
                         onClick={() => setShowSchedule(!showSchedule)}
                         style={{
                             backgroundColor: showSchedule ? 'rgba(59, 130, 246, 0.12)' : 'var(--bg-card, #ffffff)',

@@ -563,10 +563,6 @@ export default function BlockScheduleModelView({ activeFacility, onOpenDateCalen
               <span>Open Date Calendar</span>
             </button>
           )}
-          <button type="button" className="btn-secondary" onClick={() => setShowOverview(true)}>
-            <Sparkles size={14} />
-            <span>Overview & AI Analysis</span>
-          </button>
           <button type="button" className="btn-secondary" onClick={loadData} disabled={isLoading}>
             <RefreshCw size={14} />
             <span>{isLoading ? 'Syncing...' : 'Refresh DB'}</span>

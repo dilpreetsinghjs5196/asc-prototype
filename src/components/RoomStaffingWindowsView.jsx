@@ -350,14 +350,6 @@ export default function RoomStaffingWindowsView({ activeFacility }) {
           <button
             type="button"
             className="staffing-btn staffing-btn-secondary"
-            onClick={() => setShowOverview(true)}
-          >
-            <Sparkles size={16} />
-            <span>Overview & AI Analysis</span>
-          </button>
-          <button
-            type="button"
-            className="staffing-btn staffing-btn-secondary"
             onClick={() => setIsSimModalOpen(true)}
           >
             <Sparkles size={16} />
