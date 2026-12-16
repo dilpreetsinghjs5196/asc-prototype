@@ -61,6 +61,7 @@ export default function ReconciliationEngineView({
         reconciliationControlNumber: `REC-DOS-${idx + 1}`,
         claimNumber: cl.patientControlNumber,
         patientName: cl.patientName,
+        dateOfService: cl.dateOfService || '',
         primaryPayerName: cl.primaryPayerName,
         financialClass: String(cl.primaryPayerName || '').toLowerCase().includes('medicare')
           ? 'MEDICARE'
@@ -282,15 +283,23 @@ export default function ReconciliationEngineView({
         <div className="recon-kpi-card">
           <div className="recon-kpi-card-header">
             <span className="recon-kpi-label">CLEAN MATCH RATE</span>
-            <CheckCircle2 size={18} className={kpis.benchmarkPassed ? 'text-emerald' : 'text-rose'} />
+            <CheckCircle2 size={18} className={(kpis.totalReconciledDollars > 0 && kpis.benchmarkPassed) ? 'text-emerald' : 'text-amber'} />
           </div>
-          <div className={`recon-kpi-number ${kpis.benchmarkPassed ? 'text-emerald' : 'text-rose'}`}>
-            {kpis.cleanMatchRatePct}%
+          <div className={`recon-kpi-number ${(kpis.totalReconciledDollars > 0 && kpis.benchmarkPassed) ? 'text-emerald' : 'text-amber'}`}>
+            {(kpis.totalReconciledDollars === 0 && kpis.totalUnderpaymentExposure === 0 && kpis.totalSuspenseExposure === 0 && recordsList.length > 0)
+              ? 'N/A (No 835)'
+              : `${kpis.cleanMatchRatePct}%`}
           </div>
           <div className="recon-kpi-subtext">
-            <span className={`recon-badge ${kpis.benchmarkPassed ? 'bg-emerald-950/40 text-emerald-600 border-emerald-800' : 'bg-rose-950/40 text-rose-600 border-rose-800'}`}>
-              ASC Target: ≥ 98.0% {kpis.benchmarkPassed ? '✓ Compliant' : '⚠ Action Needed'}
-            </span>
+            {(kpis.totalReconciledDollars === 0 && kpis.totalUnderpaymentExposure === 0 && kpis.totalSuspenseExposure === 0 && recordsList.length > 0) ? (
+              <span className="recon-badge bg-amber-950/30 text-amber-600 border-amber-700">
+                Awaiting 835 ERA / Bank Feed ({recordsList.length} open)
+              </span>
+            ) : (
+              <span className={`recon-badge ${kpis.benchmarkPassed ? 'bg-emerald-950/40 text-emerald-600 border-emerald-800' : 'bg-rose-950/40 text-rose-600 border-rose-800'}`}>
+                ASC Target: ≥ 98.0% {kpis.benchmarkPassed ? '✓ Compliant' : '⚠ Action Needed'}
+              </span>
+            )}
           </div>
         </div>
 
@@ -414,7 +423,7 @@ export default function ReconciliationEngineView({
                   <th>Billed / Expected</th>
                   <th>Remit Paid / Bank Deposit</th>
                   <th>CO-45 Adj / PR Share</th>
-                  <th>Variance ($\Delta$)</th>
+                  <th>Variance (&Delta;)</th>
                   <th>Status & Action</th>
                 </tr>
               </thead>
