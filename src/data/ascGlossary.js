@@ -1062,6 +1062,12 @@ export const ASC_TERM_GLOSSARY = {
     formula: 'Sum(Insurance Paid + Patient Paid − Refunds)',
     benchmark: 'Must tie 100% to monthly bank EFT/lockbox deposits'
   },
+  'Cash Collected': {
+    title: 'Cash Collected (Realized Payments)',
+    definition: 'Actual verified cash received from insurance payers and patients (including pre-DOS prepayments), separate from pending A/R.',
+    formula: 'Sum(Insurance Paid + Patient Paid) across active cases',
+    benchmark: 'Compare against Net Revenue to monitor collection realization'
+  },
   'Net Cash Collections': {
     title: 'Net Cash Collections',
     definition: 'Total deposited insurance and patient payments reconciled cleanly against posted claim ledgers.',

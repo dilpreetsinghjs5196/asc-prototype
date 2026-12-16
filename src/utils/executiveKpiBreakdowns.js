@@ -1,4 +1,5 @@
 import { ASC_TERM_GLOSSARY } from '../data/ascGlossary.js';
+import { getCaseBillingPaymentBreakdown } from '../services/liveCaseLogAnalyticsService.js';
 
 export const formatCurrency = (val) => {
   const num = Number(val) || 0;
@@ -519,6 +520,8 @@ export function buildExecutiveSummaryMetricPayload({
         steps: [
           { label: 'Total Cases Included', value: `${caseCount} cases`, detail: `Active timeframe: ${activePeriod}` },
           { label: 'Average Revenue / Case', value: caseCount > 0 ? formatCurrency((m.netRevenue || 0) / caseCount) : '$0', detail: 'Net Revenue ÷ Total Cases' },
+          { label: 'Cash Collected (Subset)', value: formatCurrency(m.cashCollected || 0), detail: 'Actual insurance + patient payments received' },
+          { label: 'Insurance Pending (Subset)', value: formatCurrency(m.insurancePending || 0), detail: 'Open payer A/R awaiting settlement' },
           { label: 'Leading Specialty', value: m.topSpecialty ? m.topSpecialty.name : 'N/A', detail: m.topSpecialty ? formatCurrency(m.topSpecialty.revenue) : '' }
         ],
         breakdownTitle: 'Revenue by Specialty',
@@ -530,11 +533,56 @@ export function buildExecutiveSummaryMetricPayload({
         })),
         assumptions: [
           'Pro-bono flagged cases contribute $0 to net revenue.',
-          'Write-offs are subtracted when explicit net revenue is not supplied.'
+          'Net Revenue represents expected collectible reimbursement (paid + pending A/R), not cash-only receipts.'
         ],
         actionTab: 'scheduler',
         actionLabel: 'Review Surgical Case Log'
       };
+
+    case 'cash_collected': {
+      const collectedAmt = Number(m.cashCollected || 0);
+      const collectedCases = Number(m.cashCollectedCases || 0);
+      const insPaid = Number(m.insurancePaid || 0);
+      const patPaid = Number(m.patientPaid || 0);
+      const netRev = Number(m.netRevenue || 0);
+      const collectionPct = netRev > 0 ? Math.round((collectedAmt / netRev) * 100) : 0;
+      return {
+        id: 'cash_collected',
+        category: `Executive Summary Financial KPI (${activePeriod})`,
+        title: 'Cash Collected (Insurance + Patient Payments)',
+        value: formatCurrency(collectedAmt),
+        subtitle: `${collectedCases} active case(s) with posted payments • ${collectionPct}% of Net Revenue`,
+        status: collectedAmt > 0 ? 'good' : 'neutral',
+        statusLabel: `${collectionPct}% Collected`,
+        definition: ASC_TERM_GLOSSARY['Cash Collected']?.definition || 'Actual verified cash received from insurance payers and patients, separate from pending A/R.',
+        formula: 'Σ (Insurance Paid + Patient Paid) across active (non-cancelled) cases in period',
+        steps: [
+          { label: 'Insurance Paid', value: formatCurrency(insPaid), detail: 'Verified carrier remittances / insurance_paid' },
+          { label: 'Patient Paid (incl. Prepayments)', value: formatCurrency(patPaid), detail: 'max(patient_paid, patient_prepayment) without double-counting' },
+          { label: 'Total Cash Collected', value: formatCurrency(collectedAmt), detail: `${collectionPct}% of expected Net Revenue` },
+          { label: 'Insurance Pending (Open A/R)', value: formatCurrency(m.insurancePending || 0), detail: 'Remaining payer balance awaiting settlement' }
+        ],
+        breakdownTitle: 'Top Cases By Cash Collected',
+        breakdownRows: filteredSurgeries
+          .filter((s) => String(s.status || '').toLowerCase() !== 'cancelled')
+          .map((s) => ({ s, collected: getCaseBillingPaymentBreakdown(s).totalCollected }))
+          .filter((x) => x.collected > 0)
+          .sort((a, b) => b.collected - a.collected)
+          .slice(0, 6)
+          .map(({ s, collected }) => ({
+            label: `${s.date || ''} · ${s.doctor_name || s.doctor || 'Surgeon'}`,
+            meta: `${s.procedure_name || s.label || s.cpt_code || 'Surgical Case'} (${s.or_room || s.or || 'OR'})`,
+            value: formatCurrency(collected),
+            tabTarget: 'claims_model'
+          })),
+        assumptions: [
+          'Derived from live insurance_paid, patient_paid, and patient_prepayment fields via getCaseBillingPaymentBreakdown.',
+          'Patient prepayments are never double-counted against patient_paid.'
+        ],
+        actionTab: 'case_ledger',
+        actionLabel: 'Open Case Financial Ledger'
+      };
+    }
 
     case 'operating_margin':
       return {

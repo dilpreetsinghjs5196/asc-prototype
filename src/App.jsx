@@ -180,7 +180,8 @@ import { createSurgeonScheduleAgent } from './agents/surgeon/SurgeonScheduleAgen
 import { isModuleAnalysisEligible } from './services/moduleAnalysis/index.js';
 import {
   buildLiveCaseLedgerAndMargins,
-  buildLiveOrAndBlockUtilization
+  buildLiveOrAndBlockUtilization,
+  getCaseBillingPaymentBreakdown
 } from './services/liveCaseLogAnalyticsService';
 import {
   buildLiveDashboardInsights,
@@ -1505,6 +1506,10 @@ function AppShell() {
     let netRevenue = 0;
     let operatingMargin = 0;
     let totalDirectCost = 0;
+    let cashCollected = 0;
+    let insurancePaid = 0;
+    let patientPaid = 0;
+    let cashCollectedCases = 0;
     let insurancePending = 0;
     let insurancePendingCases = 0;
 
@@ -1553,6 +1558,10 @@ function AppShell() {
       return {
         netRevenue: 0,
         operatingMargin: 0,
+        cashCollected: 0,
+        insurancePaid: 0,
+        patientPaid: 0,
+        cashCollectedCases: 0,
         insurancePending: 0,
         insurancePendingCases: 0,
         avgContribution: 0,
@@ -1581,10 +1590,18 @@ function AppShell() {
       const marg = rev - cost;
       const isCancelled = surg.status?.toLowerCase() === 'cancelled';
       const insPend = isCancelledCase ? 0 : Math.max(0, Number(surg.insurance_pending || 0));
+      const billing = isCancelledCase ? null : getCaseBillingPaymentBreakdown(surg);
+      const caseCollected = billing ? billing.totalCollected : 0;
 
       netRevenue += rev;
       operatingMargin += marg;
       totalDirectCost += cost;
+      cashCollected += caseCollected;
+      if (billing) {
+        insurancePaid += billing.insurancePaid;
+        patientPaid += billing.patientPaid;
+      }
+      if (caseCollected > 0) cashCollectedCases += 1;
       insurancePending += insPend;
       if (insPend > 0) insurancePendingCases += 1;
 
@@ -1718,6 +1735,10 @@ function AppShell() {
     return {
       netRevenue,
       operatingMargin,
+      cashCollected: Number(cashCollected.toFixed(2)),
+      insurancePaid: Number(insurancePaid.toFixed(2)),
+      patientPaid: Number(patientPaid.toFixed(2)),
+      cashCollectedCases,
       insurancePending,
       insurancePendingCases,
       totalDirectCost: totalCalcCost > 0 ? totalCalcCost : totalDirectCost,
@@ -4371,8 +4392,8 @@ function AppShell() {
               {activeTab === 'overview' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
 
-                  {/* 3 KPI Cards Row */}
-                  <div className="kpi-row" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
+                  {/* 5 KPI Cards Row */}
+                  <div className="kpi-row" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))' }}>
                     <div
                       className="kpi-card kpi-card-clickable"
                       role="button"
@@ -4393,6 +4414,33 @@ function AppShell() {
                       <div className="sparkline-container">
                         <svg viewBox="0 0 100 30" width="100%" height="100%" preserveAspectRatio="none">
                           <path d="M0,28 L30,22 L60,14 L100,5" fill="none" stroke="var(--color-green)" strokeWidth="2" />
+                        </svg>
+                      </div>
+                    </div>
+
+                    <div
+                      className="kpi-card kpi-card-clickable"
+                      role="button"
+                      tabIndex={0}
+                      aria-label="Inspect Cash Collected calculation"
+                      onClick={() => setSelectedExecMetric({ key: 'cash_collected' })}
+                      onKeyDown={(e) => handleExecCardKeyDown(e, 'cash_collected')}
+                    >
+                      <div className="kpi-card-header">
+                        <span className="kpi-label"><TermTooltip term="Cash Collected" align="left">Cash Collected</TermTooltip></span>
+                        <div className="kpi-icon-container green"><CheckCircle size={12} /></div>
+                      </div>
+                      <span className="kpi-value">{Number(executiveOverviewMetrics.cashCollected ?? 0).toLocaleString('en-US', { style: 'currency', currency: 'USD' })}</span>
+                      <div className="kpi-trend positive">
+                        {executiveOverviewMetrics.netRevenue > 0
+                          ? `${Math.round(((executiveOverviewMetrics.cashCollected ?? 0) / executiveOverviewMetrics.netRevenue) * 100)}% of Net Rev`
+                          : 'Realized Cash'}{' '}
+                        <span className="kpi-trend-change">({executiveOverviewMetrics.cashCollectedCases || 0} paid cases)</span>
+                      </div>
+                      <span className="kpi-click-hint"><Calculator size={11} /> Click to see calculation</span>
+                      <div className="sparkline-container">
+                        <svg viewBox="0 0 100 30" width="100%" height="100%" preserveAspectRatio="none">
+                          <path d="M0,26 L30,20 L60,15 L100,6" fill="none" stroke="var(--color-green)" strokeWidth="2" />
                         </svg>
                       </div>
                     </div>
