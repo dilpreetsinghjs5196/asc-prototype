@@ -19,6 +19,7 @@ import {
   TOOL_REGISTRY,
   DEFAULT_SUGGESTED_PROMPTS,
   processAnalystQuery,
+  processAnalystQueryWithLLM,
   executeToolCall,
   calculateAiAnalystKpis,
   generateExecutionHash,
@@ -177,7 +178,7 @@ export default function AIAnalystView({
     setInputQuery('');
     setIsProcessing(true);
 
-    setTimeout(() => {
+    setTimeout(async () => {
       const sessionContext = {
         facilityId: activeFacilityId,
         userId: activeUserId,
@@ -185,7 +186,7 @@ export default function AIAnalystView({
         ...(liveContext ? { liveContext } : {})
       };
 
-      const result = processAnalystQuery(query, messages, sessionContext);
+      const result = await processAnalystQueryWithLLM(query, messages, sessionContext);
 
       const assistantMsg = {
         id: `msg-resp-${Date.now()}`,
