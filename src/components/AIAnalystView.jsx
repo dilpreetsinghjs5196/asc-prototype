@@ -10,7 +10,6 @@ import {
   Clock,
   CheckCircle2,
   RotateCcw,
-  Download,
   Database,
   Code,
   Zap
@@ -247,19 +246,6 @@ export default function AIAnalystView({
       }
     ]);
     showToast('Conversation workspace reset');
-  };
-
-  const handleExportChat = () => {
-    const textContent = messages
-      .map(m => `[${m.timestamp}] ${m.senderRole}:\n${m.text}\n`)
-      .join('\n---\n\n');
-    const blob = new Blob([textContent], { type: 'text/markdown;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `AI_Analyst_Session_${new Date().toISOString().slice(0, 10)}.md`;
-    link.click();
-    showToast('AI Analyst session exported to markdown');
   };
 
   const handleTestTool = (toolName) => {
@@ -576,10 +562,6 @@ export default function AIAnalystView({
                 <button className="aian-tool-action-btn" onClick={handleClearChat}>
                   <RotateCcw size={14} />
                   <span>Reset Session</span>
-                </button>
-                <button className="aian-tool-action-btn" onClick={handleExportChat}>
-                  <Download size={14} />
-                  <span>Export Markdown</span>
                 </button>
               </div>
             </div>
