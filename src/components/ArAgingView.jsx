@@ -435,7 +435,7 @@ export default function ArAgingView({
             <PhoneCall size={18} className="text-amber" />
           </div>
           <div className="ar-kpi-number text-amber">
-            {claimsList.filter(c => c.priorityScore >= 70).length}
+            {filteredMatrixClaims.filter(c => c.priorityScore >= 70).length}
           </div>
           <div className="ar-kpi-subtext">
             <span>Urgent claims (Priority Score ≥ 70)</span>
@@ -834,12 +834,13 @@ export default function ArAgingView({
                   const data = kpis.financialClassBreakdown[fc.id] || { count: 0, dollars: 0 };
                   const pct = kpis.totalArBalance > 0 ? ((data.dollars / kpis.totalArBalance) * 100).toFixed(1) : 0;
 
-                  // Compute bucket subsets for this class
-                  const classClaims = claimsList.filter(c => c.financialClass === fc.id);
-                  const b0_30 = classClaims.filter(c => c.agingDaysDos <= 30).reduce((acc, c) => acc + c.outstandingArBalance, 0);
-                  const b31_60 = classClaims.filter(c => c.agingDaysDos > 30 && c.agingDaysDos <= 60).reduce((acc, c) => acc + c.outstandingArBalance, 0);
-                  const b61_90 = classClaims.filter(c => c.agingDaysDos > 60 && c.agingDaysDos <= 90).reduce((acc, c) => acc + c.outstandingArBalance, 0);
-                  const bOver90 = classClaims.filter(c => c.agingDaysDos > 90).reduce((acc, c) => acc + c.outstandingArBalance, 0);
+                  // Compute bucket subsets for this class (reactive to active filters and aging basis)
+                  const getDays = (c) => (agingBasis === 'BILL_DATE' ? Number(c.agingDaysBill || 0) : Number(c.agingDaysDos || 0));
+                  const classClaims = filteredMatrixClaims.filter(c => c.financialClass === fc.id);
+                  const b0_30 = classClaims.filter(c => getDays(c) <= 30).reduce((acc, c) => acc + c.outstandingArBalance, 0);
+                  const b31_60 = classClaims.filter(c => getDays(c) > 30 && getDays(c) <= 60).reduce((acc, c) => acc + c.outstandingArBalance, 0);
+                  const b61_90 = classClaims.filter(c => getDays(c) > 60 && getDays(c) <= 90).reduce((acc, c) => acc + c.outstandingArBalance, 0);
+                  const bOver90 = classClaims.filter(c => getDays(c) > 90).reduce((acc, c) => acc + c.outstandingArBalance, 0);
 
                   return (
                     <tr key={fc.id}>

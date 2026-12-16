@@ -255,7 +255,7 @@ export default function SurgeonIntelligenceView({
       avgSupplyVar,
       activeWithCasesCount: withCases.length,
     };
-  }, [profiles, liveSurgeries]);
+  }, [filteredProfiles, liveSurgeries]);
 
   const jumpToTab = (tab) => {
     setActiveTab(tab);

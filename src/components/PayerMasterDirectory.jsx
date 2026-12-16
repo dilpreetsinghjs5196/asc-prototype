@@ -39,7 +39,7 @@ import {
 import { buildLivePayerMetrics } from '../services/liveCaseLogAnalyticsService.js';
 import './PayerMasterDirectory.css';
 
-export function PayerMasterDirectory({ activeFacility, surgeries = null, payers: dbPayers = [], payerContracts = [] }) {
+export function PayerMasterDirectory({ activeFacility, surgeries = null, payers: dbPayers = [], payerContracts = [], cptCodes = [] }) {
   const isLiveMode = Array.isArray(surgeries);
   const [activeSubTab, setActiveSubTab] = useState('master'); // 'master' | 'plans' | 'facility' | 'contracts' | 'staging'
   const [payers, setPayers] = useState([]);
@@ -350,8 +350,8 @@ export function PayerMasterDirectory({ activeFacility, surgeries = null, payers:
 
   const livePayerMetrics = useMemo(() => {
     if (!isLiveMode) return [];
-    return buildLivePayerMetrics(surgeries, dbPayers, payerContracts) || [];
-  }, [isLiveMode, surgeries, dbPayers, payerContracts]);
+    return buildLivePayerMetrics(surgeries, dbPayers, payerContracts, cptCodes) || [];
+  }, [isLiveMode, surgeries, dbPayers, payerContracts, cptCodes]);
 
   // Summary Metrics
   const summary = useMemo(() => {

@@ -460,7 +460,7 @@ const Chatbot = () => {
           orBlockSchedule: blockList,
           surgeonsList: sList
         });
-        const payerMetrics = buildLivePayerMetrics(surgList, payersList);
+        const payerMetrics = buildLivePayerMetrics(surgList, payersList, [], cList);
         const cptIntel = buildLiveCptIntelligence(surgList, cList, sList, payersList);
 
         const cap = orUtil?.facilityCapacitySummary || {};

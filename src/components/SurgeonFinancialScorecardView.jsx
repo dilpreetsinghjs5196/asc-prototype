@@ -452,13 +452,13 @@ export default function SurgeonFinancialScorecardView({
           tabIndex={0}
           title="Avg Margin / OR-Hour: Facility-wide net contribution margin generated per hour of operating room occupancy (benchmark: $1,800/OR-hr)."
           onClick={() => {
-            const top = scorecards.filter(s => s.totalCases > 0).slice().sort((a, b) => (b.marginPerOrHour || 0) - (a.marginPerOrHour || 0))[0];
+            const top = filteredScorecards.filter(s => s.totalCases > 0).slice().sort((a, b) => (b.marginPerOrHour || 0) - (a.marginPerOrHour || 0))[0];
             if (top) setSelectedSurgeon(top);
           }}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') {
               e.preventDefault();
-              const top = scorecards.filter(s => s.totalCases > 0).slice().sort((a, b) => (b.marginPerOrHour || 0) - (a.marginPerOrHour || 0))[0];
+              const top = filteredScorecards.filter(s => s.totalCases > 0).slice().sort((a, b) => (b.marginPerOrHour || 0) - (a.marginPerOrHour || 0))[0];
               if (top) setSelectedSurgeon(top);
             }
           }}

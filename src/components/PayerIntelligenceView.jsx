@@ -39,6 +39,7 @@ export default function PayerIntelligenceView({
   surgeries,
   payers: propPayers = [],
   payerContracts = [],
+  cptCodes = [],
   activeFacility: _activeFacility
 }) {
   const [activeTab, setActiveTab] = useState('scorecard'); // 'scorecard', 'denials_underpayments', 'ar_aging'
@@ -51,10 +52,10 @@ export default function PayerIntelligenceView({
   const isLiveMode = Array.isArray(surgeries);
   const payers = useMemo(() => {
     if (isLiveMode) {
-      return buildLivePayerMetrics(surgeries, propPayers, payerContracts);
+      return buildLivePayerMetrics(surgeries, propPayers, payerContracts, cptCodes);
     }
     return resolveLiveOrEmpty([], SEED_PAYER_INTELLIGENCE_METRICS);
-  }, [isLiveMode, surgeries, propPayers, payerContracts]);
+  }, [isLiveMode, surgeries, propPayers, payerContracts, cptCodes]);
 
   // Filtered payers list
   const filteredPayers = useMemo(() => {

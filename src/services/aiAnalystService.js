@@ -405,7 +405,7 @@ export const TOOL_REGISTRY = {
     },
     handler: (params = {}, liveContext = null) => {
       if (Array.isArray(liveContext?.surgeries)) {
-        const list = buildLivePayerMetrics(liveContext.surgeries, liveContext.payers || [], liveContext.payerContracts || []);
+        const list = buildLivePayerMetrics(liveContext.surgeries, liveContext.payers || [], liveContext.payerContracts || [], liveContext.cptCodes || []);
         if (params.payerCode) return list.filter(p => p.payerCode === params.payerCode);
         return list;
       }

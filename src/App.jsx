@@ -5277,6 +5277,7 @@ function AppShell() {
                       surgeries={filteredSurgeries}
                       payers={payersList}
                       payerContracts={payerContractsList}
+                      cptCodes={cptCodesList}
                     />
                   </ErrorBoundary>
                 </RoleGate>
@@ -6358,6 +6359,7 @@ function AppShell() {
                   surgeries={filteredSurgeries}
                   payers={payersList}
                   payerContracts={payerContractsList}
+                  cptCodes={cptCodesList}
                   activeFacility={activeFacility}
                 />
               )}

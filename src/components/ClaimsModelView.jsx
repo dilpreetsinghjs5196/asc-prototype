@@ -399,7 +399,7 @@ export default function ClaimsModelView({
           </div>
           <div className="kpi-meta-row mt-2">
             <span className="kpi-badge badge-sky">Billed: ${kpis.totalBilledAmount.toLocaleString()}</span>
-            <span className="kpi-subtext">{claims.length} Total Claims</span>
+            <span className="kpi-subtext">{filteredClaims.length} of {claims.length} Claims</span>
           </div>
         </div>
 
