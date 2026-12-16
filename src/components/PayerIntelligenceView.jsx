@@ -56,30 +56,6 @@ export default function PayerIntelligenceView({
     return resolveLiveOrEmpty([], SEED_PAYER_INTELLIGENCE_METRICS);
   }, [isLiveMode, surgeries, propPayers, payerContracts]);
 
-  const hasAny835Feed = useMemo(() => {
-    if (!isLiveMode) return true;
-    return payers.some(p => p.has835Feed);
-  }, [isLiveMode, payers]);
-
-  const avgOverturnRatePct = useMemo(() => {
-    const withDenials = payers.filter(p => (p.firstPassDenialCount || 0) > 0 && p.denialOverturnRatePct > 0);
-    if (withDenials.length === 0) return null;
-    const avg = withDenials.reduce((sum, p) => sum + (p.denialOverturnRatePct || 0), 0) / withDenials.length;
-    return Number(avg.toFixed(1));
-  }, [payers]);
-
-  const showToast = (msg) => {
-    setToastMessage(msg);
-    setTimeout(() => {
-      setToastMessage(null);
-    }, 4000);
-  };
-
-  // Facility-wide KPI aggregations
-  const facilityKpis = useMemo(() => {
-    return calculateFacilityPayerKpis(payers);
-  }, [payers]);
-
   // Filtered payers list
   const filteredPayers = useMemo(() => {
     return payers.filter(p => {
@@ -90,11 +66,35 @@ export default function PayerIntelligenceView({
         !q ||
         p.payerName.toLowerCase().includes(q) ||
         p.payerCode.toLowerCase().includes(q) ||
-        (p.topDenialCarc && p.topDenialCarc.toLowerCase().includes(q));
+        (p.primaryPayerStrength && p.primaryPayerStrength.toLowerCase().includes(q));
 
       return matchesCategory && matchesGrade && matchesSearch;
     });
   }, [payers, selectedCategory, selectedGrade, searchQuery]);
+
+  const hasAny835Feed = useMemo(() => {
+    if (!isLiveMode) return true;
+    return filteredPayers.some(p => p.has835Feed);
+  }, [isLiveMode, filteredPayers]);
+
+  const avgOverturnRatePct = useMemo(() => {
+    const withDenials = filteredPayers.filter(p => (p.firstPassDenialCount || 0) > 0 && p.denialOverturnRatePct > 0);
+    if (withDenials.length === 0) return null;
+    const avg = withDenials.reduce((sum, p) => sum + (p.denialOverturnRatePct || 0), 0) / withDenials.length;
+    return Number(avg.toFixed(1));
+  }, [filteredPayers]);
+
+  const showToast = (msg) => {
+    setToastMessage(msg);
+    setTimeout(() => {
+      setToastMessage(null);
+    }, 4000);
+  };
+
+  // Facility-wide KPI aggregations (reactive to active filters)
+  const facilityKpis = useMemo(() => {
+    return calculateFacilityPayerKpis(filteredPayers);
+  }, [filteredPayers]);
 
   const formatCurrency = (val) => {
     return new Intl.NumberFormat('en-US', {

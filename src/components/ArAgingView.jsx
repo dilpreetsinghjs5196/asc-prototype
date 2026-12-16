@@ -102,10 +102,29 @@ export default function ArAgingView({
     }
   ]));
 
-  // Executive KPI Calculation
+  // Filtered Claims for Aging Matrix
+  const filteredMatrixClaims = useMemo(() => {
+    const q = searchQuery.toLowerCase().trim();
+    return claimsList.filter(item => {
+      const matchesSearch = !q ||
+        (item.claimNumber || '').toLowerCase().includes(q) ||
+        (item.patientName || '').toLowerCase().includes(q) ||
+        (item.primaryPayerName || '').toLowerCase().includes(q);
+
+      const matchesClass = financialClassFilter === 'ALL' || item.financialClass === financialClassFilter;
+
+      const days = agingBasis === 'BILL_DATE' ? item.agingDaysBill : item.agingDaysDos;
+      const bucket = classifyAgingBucket(days);
+      const matchesBucket = selectedBucketFilter === 'ALL' || bucket.id === selectedBucketFilter;
+
+      return matchesSearch && matchesClass && matchesBucket;
+    });
+  }, [claimsList, searchQuery, financialClassFilter, selectedBucketFilter, agingBasis]);
+
+  // Executive KPI Calculation (reactive to active filters)
   const kpis = useMemo(() => {
-    return calculateArKpis(claimsList, 15000.00, agingBasis);
-  }, [claimsList, agingBasis]);
+    return calculateArKpis(filteredMatrixClaims, 15000.00, agingBasis);
+  }, [filteredMatrixClaims, agingBasis]);
 
   // Split Insurance Pending vs Patient Responsibility across buckets and portfolio
   const splitBreakdown = useMemo(() => {
@@ -122,7 +141,7 @@ export default function ArAgingView({
       '150_PLUS': { insurancePending: 0, patientBalance: 0 }
     };
 
-    claimsList.forEach((c) => {
+    filteredMatrixClaims.forEach((c) => {
       const ptBal = Number(c.patientBalance ?? 0);
       const insPend = Number(
         c.insurancePendingBalance ?? Math.max(0, Number(c.outstandingArBalance || 0) - ptBal)
@@ -149,7 +168,7 @@ export default function ArAgingView({
       dosEstimateCount,
       buckets
     };
-  }, [claimsList, agingBasis]);
+  }, [filteredMatrixClaims, agingBasis]);
 
   const handleExportCsv = () => {
     const headers = [
@@ -186,24 +205,6 @@ export default function ArAgingView({
     secureLegacyCsvExport({ fileName: `ar_aging_ledger_${agingBasis.toLowerCase()}_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows, tableName: 'ArAgingView' });
   };
 
-  // Filtered Claims for Aging Matrix
-  const filteredMatrixClaims = useMemo(() => {
-    return claimsList.filter(item => {
-      const matchesSearch = searchQuery === '' ||
-        item.claimNumber.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        item.patientName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        item.primaryPayerName.toLowerCase().includes(searchQuery.toLowerCase());
-
-      const matchesClass = financialClassFilter === 'ALL' || item.financialClass === financialClassFilter;
-
-      const days = agingBasis === 'BILL_DATE' ? item.agingDaysBill : item.agingDaysDos;
-      const bucket = classifyAgingBucket(days);
-      const matchesBucket = selectedBucketFilter === 'ALL' || bucket.id === selectedBucketFilter;
-
-      return matchesSearch && matchesClass && matchesBucket;
-    });
-  }, [claimsList, searchQuery, financialClassFilter, selectedBucketFilter, agingBasis]);
-
   // Filtered Claims for Collector Work Queues
   const filteredQueueClaims = useMemo(() => {
     return claimsList
@@ -215,7 +216,8 @@ export default function ArAgingView({
           return days >= 91;
         }
         if (selectedQueueFilter === 'COMMERCIAL_ESCALATION') {
-          return item.financialClass === 'COMMERCIAL' && item.agingDaysDos >= 45;
+          const days = agingBasis === 'BILL_DATE' ? item.agingDaysBill : item.agingDaysDos;
+          return item.financialClass === 'COMMERCIAL' && days >= 45;
         }
         if (selectedQueueFilter === 'DENIED_UNRESOLVED') return item.rcmStatus === 'DENIED';
         if (selectedQueueFilter === 'UNTOUCHED_14D') return item.daysUntouched >= 14;

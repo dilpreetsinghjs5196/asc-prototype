@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   FileText,
   DollarSign,
@@ -153,27 +153,31 @@ export default function ClaimsModelView({
     );
   }, [claims]);
 
-  // Executive KPIs
-  const kpis = useMemo(() => {
-    return claimsService.calculateFacilityRcmKpis(claims);
-  }, [claims]);
-
   // Unique Payers for Filter
   const uniquePayers = useMemo(() => {
     const set = new Set(claims.map(c => c.primaryPayerName));
     return Array.from(set);
   }, [claims]);
 
+  useEffect(() => {
+    if (selectedPayer !== 'ALL' && !uniquePayers.includes(selectedPayer)) {
+      setSelectedPayer('ALL');
+    }
+  }, [uniquePayers, selectedPayer]);
+
   // Filtered Claims
   const filteredClaims = useMemo(() => {
+    const q = searchTerm.toLowerCase().trim();
     return claims.filter(c => {
-      const matchesSearch = !searchTerm.trim() ||
-        c.patientControlNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        c.patientName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        c.procedureName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        c.primaryPayerName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (c.clearinghouseClaimId && c.clearinghouseClaimId.toLowerCase().includes(searchTerm.toLowerCase())) ||
-        (c.payerClaimControlNumber && c.payerClaimControlNumber.toLowerCase().includes(searchTerm.toLowerCase()));
+      const matchesSearch = !q ||
+        (c.patientControlNumber || '').toLowerCase().includes(q) ||
+        (c.patientName || '').toLowerCase().includes(q) ||
+        (c.procedureName || '').toLowerCase().includes(q) ||
+        (c.primaryPayerName || '').toLowerCase().includes(q) ||
+        (c.surgeonName || '').toLowerCase().includes(q) ||
+        (Array.isArray(c.lines) && c.lines.some(l => String(l.cptCode || '').toLowerCase().includes(q))) ||
+        (c.clearinghouseClaimId && c.clearinghouseClaimId.toLowerCase().includes(q)) ||
+        (c.payerClaimControlNumber && c.payerClaimControlNumber.toLowerCase().includes(q));
 
       const matchesStatus = selectedStatus === 'ALL' || c.rcmStatus === selectedStatus;
       const matchesPayer = selectedPayer === 'ALL' || c.primaryPayerName === selectedPayer;
@@ -182,6 +186,11 @@ export default function ClaimsModelView({
       return matchesSearch && matchesStatus && matchesPayer && matchesFormat;
     });
   }, [claims, searchTerm, selectedStatus, selectedPayer, selectedFormat]);
+
+  // Executive KPIs (reactive to active filters)
+  const kpis = useMemo(() => {
+    return claimsService.calculateFacilityRcmKpis(filteredClaims);
+  }, [filteredClaims]);
 
   // Filtered Lines for Tab 2
   const filteredLines = useMemo(() => {
@@ -210,7 +219,7 @@ export default function ClaimsModelView({
       denied: { count: 0, amount: 0 }
     };
 
-    claims.forEach(c => {
+    filteredClaims.forEach(c => {
       const gross = Number(c.totalGrossCharge || 0);
       const stage = CLAIM_STATUS_CONFIG[c.rcmStatus]?.stage;
 
@@ -233,7 +242,7 @@ export default function ClaimsModelView({
     });
 
     return stats;
-  }, [claims]);
+  }, [filteredClaims]);
 
   // Export CSV Handler
   const handleExportCsv = () => {

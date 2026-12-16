@@ -140,6 +140,12 @@ export default function SurgeonFinancialScorecardView({
     return ['ALL', ...Array.from(new Set(list))];
   }, [scorecards]);
 
+  useEffect(() => {
+    if (selectedSpecialty !== 'ALL' && !specialties.includes(selectedSpecialty)) {
+      setSelectedSpecialty('ALL');
+    }
+  }, [specialties, selectedSpecialty]);
+
   const [showOverview, setShowOverview] = useState(false);
 
   // Filter scorecards
@@ -156,15 +162,15 @@ export default function SurgeonFinancialScorecardView({
     });
   }, [scorecards, selectedSpecialty, searchQuery]);
 
-  // Aggregate facility KPIs
+  // Aggregate facility KPIs (reactive to active filters)
   const facilityKpis = useMemo(() => {
-    return calculateFacilityFinancialKpis(scorecards);
-  }, [scorecards]);
+    return calculateFacilityFinancialKpis(filteredScorecards);
+  }, [filteredScorecards]);
 
-  // Aggregate all CPTs
+  // Aggregate all CPTs (reactive to active filters)
   const allCpts = useMemo(() => {
     const list = [];
-    scorecards.forEach(s => {
+    filteredScorecards.forEach(s => {
       if (s.cptEconomics) {
         s.cptEconomics.forEach(c => {
           list.push({
@@ -176,7 +182,7 @@ export default function SurgeonFinancialScorecardView({
       }
     });
     return list.sort((a, b) => (b.marginPerOrHour || 0) - (a.marginPerOrHour || 0));
-  }, [scorecards]);
+  }, [filteredScorecards]);
 
   if (showOverview) {
     const totalCases = facilityKpis?.totalCases ?? 0;
@@ -184,8 +190,8 @@ export default function SurgeonFinancialScorecardView({
     const grossBilled = facilityKpis?.totalGrossBilled ?? 0;
     const netMargin = facilityKpis?.totalContributionMargin ?? 0;
     const avgMarginHr = facilityKpis?.avgMarginPerOrHour ?? 0;
-    const realizationPct = facilityKpis?.collectionRealizationPct ?? 0;
-    const topSurgeon = [...scorecards].sort((a, b) => (b.contributionMargin || 0) - (a.contributionMargin || 0))[0];
+    const realizationPct = facilityKpis?.facilityRealizationPct ?? facilityKpis?.collectionRealizationPct ?? 0;
+    const topSurgeon = [...filteredScorecards].sort((a, b) => (b.netContributionMargin || b.contributionMargin || 0) - (a.netContributionMargin || a.contributionMargin || 0))[0];
 
     return (
       <div className="sfs-container">
@@ -332,7 +338,7 @@ export default function SurgeonFinancialScorecardView({
                   s.netCollections,
                   s.collectionRealizationPct,
                   s.totalDirectCost,
-                  s.contributionMargin ?? '',
+                  s.netContributionMargin ?? s.contributionMargin ?? '',
                   s.marginPerOrHour ?? ''
                 ].map(escapeCsv).join(',')
               );
@@ -619,7 +625,7 @@ export default function SurgeonFinancialScorecardView({
                     <td>
                       <div className="sfs-metric-cell">
                         <span className="sfs-val-bold">${s.totalDirectCost.toLocaleString()}</span>
-                        <span className="sfs-sub-muted">${Math.round(s.totalDirectCost / s.totalCases).toLocaleString()} / case</span>
+                        <span className="sfs-sub-muted">${(s.totalCases > 0 ? Math.round(s.totalDirectCost / s.totalCases) : 0).toLocaleString()} / case</span>
                       </div>
                     </td>
                     <td>

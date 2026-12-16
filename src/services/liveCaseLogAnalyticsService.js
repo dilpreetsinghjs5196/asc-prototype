@@ -81,7 +81,6 @@ import { FINANCIAL_COMPLETENESS_STATUSES } from '../lib/financialDataDictionaryS
 import {
   PNL_SECTIONS,
   PERIOD_STATUSES,
-  calculateNpr,
   calculateDirectClinicalMargin,
   calculateGrossOperatingProfit,
   calculateEbitda,
@@ -974,9 +973,11 @@ const groupCasesByPayer = (surgeries = [], payers = [], cptMap = new Map()) => {
     g.implantSpend += cost.implants;
     g.totalOrMinutes += dur;
 
-    cpts.forEach((code) => {
-      g.medicareBaselineTotal += getCaseCptRate(cptMap.get(code));
-    });
+    if (!isProbonoCase(s)) {
+      cpts.forEach((code) => {
+        g.medicareBaselineTotal += getCaseCptRate(cptMap.get(code));
+      });
+    }
 
     if (s.paid_at || s.remittance_date) {
       const days = calculateDaysToPay(s.date, s.paid_at || s.remittance_date);
@@ -1166,8 +1167,9 @@ const aggregateCasesByCpt = (surgeries = [], cptCodes = [], surgeonsList = [], p
 /**
  * Builds PayerIntelligenceView & calculateFacilityPayerKpis metrics from live surgeries.
  */
-export function buildLivePayerMetrics(surgeries = [], payers = [], payerContracts = []) {
-  const groups = groupCasesByPayer(surgeries, payers);
+export function buildLivePayerMetrics(surgeries = [], payers = [], payerContracts = [], cptCodes = []) {
+  const cptMap = buildCptCatalogMap(cptCodes);
+  const groups = groupCasesByPayer(surgeries, payers, cptMap);
   if (groups.length === 0) return [];
 
   const contractByPayerId = new Map();
@@ -1209,12 +1211,19 @@ export function buildLivePayerMetrics(surgeries = [], payers = [], payerContract
       }
     }
     const underpaymentRatePct = calculateUnderpaymentRate(underpaymentClaimsCount, g.claimsCount);
-    const payerFrictionIndex = calculatePayerFrictionIndex(
-      avgDaysToPay || 0,
-      firstPassDenialRatePct,
-      underpaymentRatePct,
-      agedArOver90Pct
-    );
+    const payerFrictionIndex = avgDaysToPay !== null
+      ? calculatePayerFrictionIndex(
+        avgDaysToPay,
+        firstPassDenialRatePct,
+        underpaymentRatePct,
+        agedArOver90Pct
+      )
+      : round2(Math.min(100, calculatePayerFrictionIndex(
+        0,
+        firstPassDenialRatePct,
+        underpaymentRatePct,
+        agedArOver90Pct
+      ) / 0.65));
 
     const agedOver90 = round2(g.ar.ar91To120 + g.ar.arOver120);
     const disputeOpportunity = agedOver90 > 0
@@ -3055,7 +3064,8 @@ export function buildLiveManagementPnlAndCash(
   const pnlPeriods = Array.from(monthBuckets.values())
     .sort((a, b) => b.monthKey.localeCompare(a.monthKey))
     .map((mb) => {
-      const npr = calculateNpr(mb.gross, mb.deductions);
+      const npr = round2(mb.npr);
+      const deductions = round2(Math.max(0, mb.gross - npr));
       const clinicalMargin = calculateDirectClinicalMargin(npr, mb.directCosts);
       const variableCosts = round2(mb.roomCost + config.monthlyVariableFacilityOpex);
       const gop = calculateGrossOperatingProfit(clinicalMargin, variableCosts);
@@ -3065,6 +3075,7 @@ export function buildLiveManagementPnlAndCash(
 
       const enriched = {
         ...mb,
+        deductions,
         npr,
         clinicalMargin,
         variableCosts,
@@ -3089,7 +3100,7 @@ export function buildLiveManagementPnlAndCash(
           ? round1(mb.turnovers.reduce((a, b) => a + b, 0) / mb.turnovers.length)
           : 0,
         grossPatientRevenue: round2(mb.gross),
-        totalDeductions: round2(mb.deductions),
+        totalDeductions: deductions,
         netPatientRevenue: npr,
         implantCosts: round2(mb.implants),
         supplyCosts: round2(mb.supplies),
@@ -3850,11 +3861,15 @@ export function buildLiveRcmAndLeakage(
         id: `ar-${s.id ?? idx + 1}`,
         claimNumber: s.case_number ? `CLM-${s.case_number}` : `CLM-${s.id ?? idx + 1}`,
         patientName,
+        patientMrn: patRec?.mrn || `MRN-${s.id ?? idx + 1}`,
+        procedureDescription: procName,
+        surgeonName,
         payerName: payerMeta.payerName,
         financialClass: payerMeta.payerCategory,
         dos: s.date || DEFAULT_REFERENCE_DATE,
         daysAged: daysSinceDos,
         agingBucket: bucket,
+        totalGrossCharge: gross,
         openBalance: outstandingBalance,
         insurancePending: billing.insurancePending,
         patientBalance: billing.patientBalance,
@@ -4023,6 +4038,23 @@ export function buildLiveRcmViewPayloads(
 
   const claimsModel = base.claims.map((cl, idx) => {
     const rcmStatus = mapClaimStatusToRcmStatus(cl.claim_status);
+    const hasScrubIssues = Array.isArray(cl.scrubIssues) && cl.scrubIssues.length > 0;
+    const isPostScrubStatus = [
+      'READY_TO_BILL',
+      'BILLED',
+      'SUBMITTED',
+      'IN_ADJUDICATION',
+      'PAID',
+      'PARTIALLY_PAID',
+      'CLOSED',
+      'CLOSED_BALANCED',
+      'DENIED',
+      'APPEALED',
+      'APPEAL_WON'
+    ].includes(cl.claim_status);
+    const scrubStatus = (cl.claim_status === 'ON_HOLD' || hasScrubIssues)
+      ? 'SCRUB_FAILED'
+      : (isPostScrubStatus ? 'SCRUB_PASSED' : undefined);
     return {
       id: cl.id,
       surgeryId: cl.surgery_id,
@@ -4031,12 +4063,14 @@ export function buildLiveRcmViewPayloads(
       patientMrn: `MRN-${cl.surgery_id ?? idx + 1}`,
       dateOfService: cl.dos || DEFAULT_REFERENCE_DATE,
       procedureName: cl.procedure_name,
+      surgeonName: cl.surgeon_name,
+      surgeon_name: cl.surgeon_name,
       primaryPayerName: cl.payer_name,
       billingFormat: '837P_CMS1500',
       claim_status: cl.claim_status,
       payment_status: cl.payment_status,
       rcmStatus,
-      scrubStatus: cl.claim_status === 'READY_TO_BILL' ? 'SCRUB_PASSED' : (cl.claim_status === 'ON_HOLD' ? 'SCRUB_FAILED' : undefined),
+      scrubStatus,
       totalGrossCharge: cl.total_charges,
       totalAllowedAmount: cl.expected_reimbursement,
       totalPaidAmount: cl.total_paid,
@@ -4080,11 +4114,15 @@ export function buildLiveRcmViewPayloads(
       id: a.id,
       claimNumber: a.claimNumber,
       patientName: a.patientName,
+      patientMrn: a.patientMrn,
+      procedureDescription: a.procedureDescription,
+      surgeonName: a.surgeonName,
       primaryPayerName: a.payerName,
       financialClass,
       dateOfService: a.dos,
       agingDaysDos: a.daysAged,
       agingDaysBill: a.daysAged,
+      totalGrossCharge: a.totalGrossCharge,
       outstandingArBalance: a.openBalance,
       insurancePendingBalance: a.insurancePending,
       patientBalance: a.patientBalance,
@@ -5636,7 +5674,7 @@ export function buildLiveEnterpriseReports(
   const cancelled = list.filter((s) => isCancelledCase(s));
   const ledger = buildLiveCaseLedgerAndMargins(list, {}, activeFacility, cptCodes);
   const cfo = buildLiveManagementPnlAndCash(list, surgeonsList, operatingRooms, facilityOpexConfig, activeFacility);
-  const payerMetrics = buildLivePayerMetrics(list, payers, []);
+  const payerMetrics = buildLivePayerMetrics(list, payers, [], cptCodes);
   const cptEcon = buildLiveCptEconomics(list, cptCodes);
   const rcm = buildLiveRcmAndLeakage(list, [], cptCodes, [], staffList);
   const cpSat = buildLiveCpSatInputs(list, operatingRooms, orBlockSchedule);

@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   FileText,
   DollarSign,
@@ -67,15 +67,16 @@ export default function CptEconomicsView({
     }, 4000);
   };
 
-  // Facility-wide KPI aggregations
-  const facilityKpis = useMemo(() => {
-    return calculateFacilityEconomicsKpis(cptList);
-  }, [cptList]);
-
   // Extract unique specialties from list
   const specialties = useMemo(() => {
     return ['ALL', ...new Set(cptList.map(c => c.specialty))];
   }, [cptList]);
+
+  useEffect(() => {
+    if (selectedSpecialty !== 'ALL' && !specialties.includes(selectedSpecialty)) {
+      setSelectedSpecialty('ALL');
+    }
+  }, [specialties, selectedSpecialty]);
 
   // Filtered CPT list
   const filteredCpts = useMemo(() => {
@@ -93,6 +94,11 @@ export default function CptEconomicsView({
       return matchesSpecialty && matchesQuadrant && matchesSearch;
     });
   }, [cptList, selectedSpecialty, selectedQuadrant, searchQuery]);
+
+  // Facility-wide KPI aggregations (reactive to active filters)
+  const facilityKpis = useMemo(() => {
+    return calculateFacilityEconomicsKpis(filteredCpts);
+  }, [filteredCpts]);
 
   const formatCurrency = (val) => {
     return new Intl.NumberFormat('en-US', {

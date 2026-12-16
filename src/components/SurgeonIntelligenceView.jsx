@@ -148,15 +148,11 @@ export default function SurgeonIntelligenceView({
     return ['ALL', ...Array.from(new Set(list))];
   }, [profiles]);
 
-  // All active alerts across surgeons
-  const allAlerts = useMemo(() => {
-    const alerts = [];
-    profiles.forEach(p => {
-      const pAlerts = detectSurgeonAlerts(p);
-      alerts.push(...pAlerts);
-    });
-    return alerts;
-  }, [profiles]);
+  useEffect(() => {
+    if (selectedSpecialty !== 'ALL' && !specialties.includes(selectedSpecialty)) {
+      setSelectedSpecialty('ALL');
+    }
+  }, [specialties, selectedSpecialty]);
 
   // Filter profiles
   const filteredProfiles = useMemo(() => {
@@ -173,23 +169,33 @@ export default function SurgeonIntelligenceView({
     });
   }, [profiles, selectedTier, selectedSpecialty, searchQuery]);
 
-  // Aggregate facility KPIs
+  // Active alerts across filtered surgeons
+  const allAlerts = useMemo(() => {
+    const alerts = [];
+    filteredProfiles.forEach(p => {
+      const pAlerts = detectSurgeonAlerts(p);
+      alerts.push(...pAlerts);
+    });
+    return alerts;
+  }, [filteredProfiles]);
+
+  // Aggregate facility KPIs (reactive to active filters)
   const facilityKpis = useMemo(() => {
-    return calculateFacilitySurgeonKpis(profiles);
-  }, [profiles]);
+    return calculateFacilitySurgeonKpis(filteredProfiles);
+  }, [filteredProfiles]);
 
   const topPerformerProfile = useMemo(() => {
     return (
-      profiles
+      filteredProfiles
         .filter((p) => p.totalCases > 0)
         .slice()
         .sort((a, b) => (b.marginPerOrHour || 0) - (a.marginPerOrHour || 0))[0] || null
     );
-  }, [profiles]);
+  }, [filteredProfiles]);
 
-  // Dynamic 5-Pillar Radar & Benchmarks computed from live profiles + surgeries
+  // Dynamic 5-Pillar Radar & Benchmarks computed from filtered profiles + surgeries
   const radarBenchmarks = useMemo(() => {
-    const withCases = profiles.filter((p) => p.totalCases > 0);
+    const withCases = filteredProfiles.filter((p) => p.totalCases > 0);
     const margins = withCases.map((p) => p.marginPerOrHour).sort((a, b) => a - b);
     const medianMarginYield =
       margins.length > 0
@@ -263,13 +269,13 @@ export default function SurgeonIntelligenceView({
   };
 
   if (showOverview) {
-    const totalSurgeons = profiles.length;
+    const totalSurgeons = filteredProfiles.length;
     const avgComposite = facilityKpis?.avgCompositeScore ?? 0;
-    const topMarginHr = facilityKpis?.topPerformer?.marginPerOrHour ?? 0;
-    const topName = facilityKpis?.topPerformer?.name || 'N/A';
+    const topMarginHr = topPerformerProfile?.marginPerOrHour ?? facilityKpis?.topPerformerMargin ?? 0;
+    const topName = topPerformerProfile?.name || 'N/A';
     const churnCount = allAlerts?.length ?? 0;
-    const onTimeRate = facilityKpis?.facilityOnTimeRate ?? 0;
-    const topTierCount = profiles.filter(p => p.tier === 'TOP_PERFORMER' || p.tier === 'ELITE').length;
+    const onTimeRate = facilityKpis?.avgOnTimeStartPct ?? 0;
+    const topTierCount = filteredProfiles.filter(p => p.tier === 'PINNACLE').length;
     const atRiskNames = (allAlerts || []).slice(0, 3).map(a => a.surgeonName).filter(Boolean);
 
     return (
