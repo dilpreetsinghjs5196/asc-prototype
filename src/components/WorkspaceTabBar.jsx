@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { HelpCircle, X, Filter, ArrowUpRight, Search } from 'lucide-react';
+import { HelpCircle, X, Filter, ArrowUpRight, Search, Database } from 'lucide-react';
 import { useWorkspaceFilters } from '../context/WorkspaceFilterContext.jsx';
 import { resolveTabId } from '../data/navigationConfig.js';
 import './WorkspaceTabBar.css';
@@ -11,10 +11,12 @@ export default function WorkspaceTabBar({
 }) {
   const { filters, clearDrilldown } = useWorkspaceFilters();
   const [showWhy, setShowWhy] = useState(false);
+  const [showSource, setShowSource] = useState(false);
   const [tabQuery, setTabQuery] = useState('');
 
   useEffect(() => {
     setTabQuery('');
+    setShowSource(false);
   }, [workspace?.id]);
 
   if (!workspace || !Array.isArray(workspace.tabs) || workspace.tabs.length <= 1) {
@@ -58,9 +60,25 @@ export default function WorkspaceTabBar({
                 <span>Why it matters</span>
               </button>
             )}
+            <button
+              type="button"
+              className="workspace-why-btn"
+              onClick={() => setShowSource((v) => !v)}
+              aria-expanded={showSource}
+              title="View data source and authority classifications"
+            >
+              <Database size={12} aria-hidden="true" />
+              <span>Data &amp; Sources</span>
+            </button>
           </div>
           {showWhy && workspace.whyItMatters && (
             <p className="workspace-why-callout">{workspace.whyItMatters}</p>
+          )}
+          {showSource && (
+            <p className="workspace-why-callout workspace-source-callout">
+              <strong>Authoritative Sources:</strong> Live facility Supabase tables scoped to active facility &amp; reporting period.{' '}
+              <strong>Status Guide:</strong> <em>Actual</em> = recorded/posted cases; <em>Estimated</em> = modeled/contract-expected; <em>Unavailable / No Activity</em> = missing source records (never displayed as verified $0).
+            </p>
           )}
         </div>
 

@@ -60,14 +60,21 @@ const BusinessAnalysis = ({ surgeries = [], orMetrics = {} }) => {
       const avgTurnover = data.turnoverCount > 0 ? Math.round(data.turnoverSum / data.turnoverCount) : 0;
       const cancellationRate = data.surgeries.length > 0 ? Math.round((data.cancellations / data.surgeries.length) * 100) : 0;
       
-      // Get utilization from passed orMetrics
+      // Get utilization from passed orMetrics (normalize "1" <-> "OR 1" room names)
+      const normKey = String(orName).trim().toLowerCase().replace(/^or\s+/i, '');
+      const normalizedRoomLabel = /^\d+$/.test(String(orName).trim()) ? `OR ${String(orName).trim()}` : String(orName).trim();
       let utilization = 0;
       if (orMetrics.roomUtilization && Array.isArray(orMetrics.roomUtilization)) {
-        const utilData = orMetrics.roomUtilization.find(u => u.room === orName);
+        const utilData = orMetrics.roomUtilization.find(u => {
+          const r = String(u.room || '').trim().toLowerCase();
+          return r === String(orName).trim().toLowerCase()
+            || r === normalizedRoomLabel.toLowerCase()
+            || r.replace(/^or\s+/i, '') === normKey;
+        });
         if (utilData) utilization = utilData.val;
       } else if (orMetrics.roomUtilization && !Array.isArray(orMetrics.roomUtilization)) {
-        const utilObj = orMetrics.roomUtilization[orName];
-        if (utilObj) {
+        const utilObj = orMetrics.roomUtilization[orName] || orMetrics.roomUtilization[normalizedRoomLabel];
+        if (utilObj && utilObj.total > 0) {
            utilization = Math.round((utilObj.used / utilObj.total) * 100);
         }
       }

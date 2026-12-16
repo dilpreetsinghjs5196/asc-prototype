@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, BarChart, Bar, PieChart, Pie, Cell } from 'recharts';
-import { DollarSign, Clock, TrendingUp, Search, Sparkles, ArrowRight, Calculator, ChevronLeft, ChevronRight } from 'lucide-react';
+import { DollarSign, Clock, TrendingUp, Search, Sparkles, ArrowRight, Calculator, ChevronLeft, ChevronRight, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import TermTooltip from './TermTooltip';
 import MetricCalculationModal from './MetricCalculationModal';
 import { buildCommandCenterMetricPayload } from '../utils/executiveKpiBreakdowns';
@@ -400,6 +400,126 @@ export default function CommandCenter({
     return filteredSurgeries.filter(s => String(s.status || '').toLowerCase() === 'cancelled');
   }, [filteredSurgeries]);
 
+  const topAiActions = useMemo(() => {
+    if (filteredSurgeries.length === 0) return [];
+    const actions = [];
+    const activeCases = filteredSurgeries.filter(s => String(s.status || '').toLowerCase() !== 'cancelled');
+    const longTurnovers = activeCases.filter(s => {
+      const t = parseFloat(s.turnover_time);
+      return Number.isFinite(t) && t > 25;
+    });
+    const negativeMarginCases = activeCases.filter(s => getCaseRevenue(s) < getCaseCost(s, includeAdvancedCosts));
+    const negativeShortfall = negativeMarginCases.reduce(
+      (sum, s) => sum + Math.max(0, getCaseCost(s, includeAdvancedCosts) - getCaseRevenue(s)),
+      0
+    );
+
+    if (kpis.totalUnusedOrMins > 0) {
+      actions.push({
+        id: 'unused-or',
+        priority: kpis.orUtil < 60 ? 'HIGH' : 'MEDIUM',
+        title: 'Recover Unused OR Capacity',
+        summary: `${kpis.totalUnusedOrMins.toLocaleString()} unused staffed mins (${(kpis.totalUnusedOrMins / 60).toFixed(1)} hrs) across ${kpis.activeRoomDaysCount} active room-days.`,
+        targetTab: 'schedule-optimizer',
+        cta: 'Open Schedule Optimizer'
+      });
+    }
+
+    if (longTurnovers.length > 0) {
+      actions.push({
+        id: 'turnover-overruns',
+        priority: longTurnovers.length >= 5 ? 'HIGH' : 'MEDIUM',
+        title: 'Reduce Turnover Overruns (>25 min)',
+        summary: `${longTurnovers.length} case(s) exceeded 25-min changeover benchmark (period avg ${kpis.avgTurnover} min).`,
+        targetTab: 'or-turnover',
+        cta: 'Review Turnover & Delays'
+      });
+    }
+
+    if (cancelledCases.length > 0) {
+      const lostMins = cancelledCases.reduce((sum, s) => sum + (parseFloat(s.duration_minutes) || 60), 0);
+      actions.push({
+        id: 'cancelled-backfill',
+        priority: 'HIGH',
+        title: 'Backfill Cancelled Case Slots',
+        summary: `${cancelledCases.length} cancelled case(s) in ${displayPeriod} (~${Math.round(lostMins)} scheduled mins).`,
+        targetTab: 'cancellations',
+        cta: 'View Cancellations'
+      });
+    }
+
+    if (negativeMarginCases.length > 0) {
+      actions.push({
+        id: 'negative-margin',
+        priority: 'HIGH',
+        title: 'Audit Negative-Margin Cases',
+        summary: `${negativeMarginCases.length} case(s) with direct costs exceeding expected/billed revenue (-$${Math.round(negativeShortfall).toLocaleString()}).`,
+        targetTab: 'finance-case-ledger',
+        cta: 'Open Case Profitability'
+      });
+    }
+
+    return actions.slice(0, 4);
+  }, [filteredSurgeries, cancelledCases, kpis, includeAdvancedCosts, displayPeriod]);
+
+  const exceptionWorklist = useMemo(() => {
+    if (filteredSurgeries.length === 0) return [];
+    const items = [];
+    filteredSurgeries.forEach((s, idx) => {
+      const statusLower = String(s.status || '').toLowerCase();
+      const room = s.or_room || s.room || 'Unassigned OR';
+      const surgeon = s.doctor_name || s.doctor || 'Unassigned Surgeon';
+      const proc = s.procedure_name || s.cpt_code || 'Surgical Case';
+      const rev = getCaseRevenue(s);
+      const cost = getCaseCost(s, includeAdvancedCosts);
+      const turnover = parseFloat(s.turnover_time);
+
+      if (statusLower === 'cancelled') {
+        items.push({
+          id: s.id || `cancel-${idx}`,
+          severity: 'HIGH',
+          rank: 1,
+          title: `${proc} — Cancelled`,
+          meta: `${s.date || 'No date'} · ${room} · ${surgeon}`,
+          detail: s.cancellation_reason || 'Open slot available for backfill',
+          targetTab: 'cancellations'
+        });
+      } else if (rev <= 0) {
+        items.push({
+          id: s.id || `norev-${idx}`,
+          severity: 'HIGH',
+          rank: 2,
+          title: `${proc} — Missing Revenue ($0)`,
+          meta: `${s.date || 'No date'} · ${room} · ${surgeon}`,
+          detail: 'Expected reimbursement / charge not yet posted',
+          targetTab: 'revenue-leakage'
+        });
+      } else if (rev < cost) {
+        const loss = Math.round(cost - rev);
+        items.push({
+          id: s.id || `neg-${idx}`,
+          severity: 'HIGH',
+          rank: 3,
+          title: `${proc} — Negative Margin (-$${loss.toLocaleString()})`,
+          meta: `${s.date || 'No date'} · ${room} · ${surgeon}`,
+          detail: `Revenue $${Math.round(rev).toLocaleString()} vs Cost $${Math.round(cost).toLocaleString()}`,
+          targetTab: 'finance-case-ledger'
+        });
+      } else if (Number.isFinite(turnover) && turnover > 25) {
+        items.push({
+          id: s.id || `to-${idx}`,
+          severity: 'MEDIUM',
+          rank: 4,
+          title: `${proc} — Turnover ${Math.round(turnover)} min`,
+          meta: `${s.date || 'No date'} · ${room} · ${surgeon}`,
+          detail: `Exceeded 25-min changeover benchmark (+${Math.round(turnover - 25)} min)`,
+          targetTab: 'or-turnover'
+        });
+      }
+    });
+    return items.sort((a, b) => a.rank - b.rank).slice(0, 6);
+  }, [filteredSurgeries, includeAdvancedCosts]);
+
   const filteredPatients = useMemo(() => {
     const q = patientSearch.trim().toLowerCase();
     const list = patients || [];
@@ -467,6 +587,14 @@ export default function CommandCenter({
 
   return (
     <div className="dashboard-content">
+      {/* Empty-Period Notice */}
+      {filteredSurgeries.length === 0 && (
+        <div className="cc-empty-period-banner" role="status">
+          <strong>No active surgical cases for {periodLabel || 'the selected period'}.</strong>{' '}
+          KPIs reflect no activity in this window; the 6-month OR Utilization trend below remains available across historical months.
+        </div>
+      )}
+
       {/* 5 KPI Cards Row */}
       <div className="kpi-row" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))' }}>
         <div
@@ -479,7 +607,9 @@ export default function CommandCenter({
         >
           <div className="kpi-card-header">
             <span className="kpi-label"><TermTooltip term="Operating Room Utilization" align="left">Operating Room Utilization</TermTooltip></span>
-            <div className="kpi-icon-container blue"><Clock size={12} /></div>
+            <span className={`cc-kpi-pill ${filteredSurgeries.length === 0 ? 'neutral' : kpis.orUtil >= 70 ? 'good' : kpis.orUtil >= 50 ? 'warn' : 'low'}`}>
+              {filteredSurgeries.length === 0 ? 'No Activity' : kpis.orUtil >= 70 ? 'On Target' : kpis.orUtil >= 50 ? 'Near Target' : 'Below Target'}
+            </span>
           </div>
           <span className="kpi-value">{kpis.orUtil}%</span>
           <span className="kpi-click-hint"><Calculator size={11} /> Unused OR: {(kpis.totalUnusedOrMins / 60).toFixed(1)}h ({Math.round(kpis.totalUnusedOrMins)}m) · Click to see calculation</span>
@@ -565,7 +695,9 @@ export default function CommandCenter({
         >
           <div className="kpi-card-header">
             <span className="kpi-label"><TermTooltip term="Average Turnover Time" align="right">Average Turnover Time</TermTooltip></span>
-            <div className="kpi-icon-container orange"><Clock size={12} /></div>
+            <span className={`cc-kpi-pill ${filteredSurgeries.length === 0 ? 'neutral' : kpis.avgTurnover <= 20 ? 'good' : kpis.avgTurnover <= 25 ? 'warn' : 'low'}`}>
+              {filteredSurgeries.length === 0 ? 'No Activity' : kpis.avgTurnover <= 20 ? 'Fast' : kpis.avgTurnover <= 25 ? 'Near Target' : 'Slow'}
+            </span>
           </div>
           <span className="kpi-value">{kpis.avgTurnover} <span style={{ fontSize: '0.85rem', fontWeight: '600', color: 'var(--text-secondary)' }}>min</span></span>
           <span className="kpi-click-hint"><Calculator size={11} /> Click to see calculation</span>
@@ -589,6 +721,7 @@ export default function CommandCenter({
 
       {/* Subtab 1: Overview */}
       {activeSubTab === 'overview' && (
+      <>
       <div className="three-column-row">
 
         {/* OR Utilization Trend */}
@@ -727,6 +860,125 @@ export default function CommandCenter({
           </div>
         </div>
       </div>
+
+      {/* Executive Co-Pilot Actions & Actionable Exception Worklist */}
+      <div className="cc-exec-action-grid">
+        <div className="dashboard-card">
+          <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+            <div>
+              <h3 className="card-title" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                <Sparkles size={15} color="#0d9488" />
+                Today&apos;s Top Actions (AI Co-Pilot)
+              </h3>
+              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+                Live operational &amp; financial priorities derived from {filteredSurgeries.length} logged cases ({displayPeriod})
+              </div>
+            </div>
+            {onTabChange && (
+              <button
+                type="button"
+                className="card-link"
+                style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap' }}
+                onClick={() => onTabChange('ai-copilot')}
+              >
+                Ask AI <ArrowRight size={13} />
+              </button>
+            )}
+          </div>
+          {topAiActions.length === 0 ? (
+            <div className="cc-empty-worklist">
+              <CheckCircle2 size={16} color="#10b981" />
+              <span>
+                {filteredSurgeries.length === 0
+                  ? `No logged surgical cases in ${displayPeriod}. Switch period or import cases to generate live actions.`
+                  : `No high-priority operational or margin exceptions detected in ${displayPeriod}.`}
+              </span>
+            </div>
+          ) : (
+            <div className="cc-copilot-list">
+              {topAiActions.map((act) => (
+                <div key={act.id} className="cc-copilot-item">
+                  <div className="cc-copilot-main">
+                    <div className="cc-copilot-title-row">
+                      <span className={`cc-priority-badge ${act.priority.toLowerCase()}`}>{act.priority}</span>
+                      <span className="cc-copilot-title">{act.title}</span>
+                    </div>
+                    <p className="cc-copilot-summary">{act.summary}</p>
+                  </div>
+                  {onTabChange && (
+                    <button
+                      type="button"
+                      className="cc-action-btn"
+                      onClick={() => onTabChange(act.targetTab)}
+                    >
+                      {act.cta} <ArrowRight size={12} />
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="dashboard-card">
+          <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+            <div>
+              <h3 className="card-title" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                <AlertTriangle size={15} color="#f59e0b" />
+                Actionable Exception Worklist
+              </h3>
+              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+                Case-level anomalies requiring review ({exceptionWorklist.length} shown)
+              </div>
+            </div>
+            {onTabChange && (
+              <button
+                type="button"
+                className="card-link"
+                style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap' }}
+                onClick={() => onTabChange('alerts')}
+              >
+                Action Center <ArrowRight size={13} />
+              </button>
+            )}
+          </div>
+          {exceptionWorklist.length === 0 ? (
+            <div className="cc-empty-worklist">
+              <CheckCircle2 size={16} color="#10b981" />
+              <span>
+                {filteredSurgeries.length === 0
+                  ? `No cases logged for ${displayPeriod}.`
+                  : `All ${filteredSurgeries.length} cases in ${displayPeriod} passed margin, revenue, and turnover checks.`}
+              </span>
+            </div>
+          ) : (
+            <div className="cc-exception-list">
+              {exceptionWorklist.map((ex) => (
+                <div key={ex.id} className="cc-exception-row">
+                  <div className="cc-exception-info">
+                    <div className="cc-copilot-title-row">
+                      <span className={`cc-priority-badge ${ex.severity.toLowerCase()}`}>{ex.severity}</span>
+                      <span className="cc-copilot-title">{ex.title}</span>
+                    </div>
+                    <div className="cc-exception-meta">{ex.meta}</div>
+                    <div className="cc-exception-detail">{ex.detail}</div>
+                  </div>
+                  {onTabChange && (
+                    <button
+                      type="button"
+                      className="cc-action-btn secondary"
+                      onClick={() => onTabChange(ex.targetTab)}
+                    >
+                      Inspect <ArrowRight size={12} />
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+      </>
       )}
 
       {/* Subtab 2: OR Performance (standalone fallback when not hosted in App.jsx) */}

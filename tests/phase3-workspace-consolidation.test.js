@@ -81,7 +81,7 @@ test('Phase 3 Dummy-Data Guard: blocks synthetic fallbacks in production mode', 
 });
 
 test('Phase 3 RBAC & Maestro Purple-Ban compliance across WorkspaceTabBar and App.jsx', () => {
-  const schedulerGroup = NAVIGATION_GROUPS.find((g) => g.id === 'financial_intelligence');
+  const schedulerGroup = NAVIGATION_GROUPS.find((g) => g.id === 'financial_performance');
   assert.equal(canRoleSeeNavItem('biller', schedulerGroup.items[0], schedulerGroup), false);
   assert.equal(canRoleSeeNavItem('cfo', schedulerGroup.items[0], schedulerGroup), true);
 

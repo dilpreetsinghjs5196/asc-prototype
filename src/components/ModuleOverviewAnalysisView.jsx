@@ -7,7 +7,6 @@ import {
   AlertTriangle,
   ShieldAlert,
   TrendingUp,
-  Download,
   Copy,
   Printer,
   Clock,
@@ -250,19 +249,6 @@ export default function ModuleOverviewAnalysisView({
     }
   };
 
-  const handleDownloadBrief = () => {
-    const md = buildMarkdownBrief(analysis, geminiInsight);
-    const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${analysis.tabId}-overview-ai-analysis.md`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-  };
-
   const handleNavigateTarget = (targetTab) => {
     if (!targetTab) return;
     if (onNavigate) {
@@ -307,10 +293,6 @@ export default function ModuleOverviewAnalysisView({
           <button type="button" className="moa-btn moa-btn-secondary" onClick={handleCopyBrief}>
             <Copy size={14} />
             <span>{copiedNotice ? 'Copied!' : 'Copy Brief'}</span>
-          </button>
-          <button type="button" className="moa-btn moa-btn-secondary" onClick={handleDownloadBrief}>
-            <Download size={14} />
-            <span>Export .md</span>
           </button>
           <button type="button" className="moa-btn moa-btn-secondary" onClick={() => window.print()}>
             <Printer size={14} />

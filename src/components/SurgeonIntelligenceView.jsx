@@ -602,10 +602,11 @@ export default function SurgeonIntelligenceView({
               onChange={(e) => setSelectedTier(e.target.value)}
             >
               <option value="ALL">All Tiers</option>
-              <option value="PINNACLE">Pinnacle (90+)</option>
-              <option value="CORE_PERFORMER">Core Performer (75-89)</option>
+              <option value="PINNACLE">Excellent Performance (90+)</option>
+              <option value="CORE_PERFORMER">Meeting Targets (75-89)</option>
               <option value="OPPORTUNITY">Opportunity (60-74)</option>
-              <option value="AT_RISK">At Risk (&lt;60)</option>
+              <option value="AT_RISK">Needs Review (&lt;60)</option>
+              <option value="INSUFFICIENT_DATA">No Activity (0 cases)</option>
             </select>
           </div>
 

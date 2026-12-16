@@ -13,7 +13,7 @@ import { filterSurgeriesByHorizon } from '../utils/timeframeFilter.js';
 export const PERFORMANCE_TIERS = {
   PINNACLE: {
     key: 'PINNACLE',
-    label: 'Pinnacle',
+    label: 'Excellent Performance',
     minScore: 90.0,
     color: '#059669', // Emerald
     badgeBg: 'rgba(5, 150, 105, 0.12)',
@@ -23,7 +23,7 @@ export const PERFORMANCE_TIERS = {
   },
   CORE_PERFORMER: {
     key: 'CORE_PERFORMER',
-    label: 'Core Performer',
+    label: 'Meeting Targets',
     minScore: 75.0,
     color: '#0284c7', // Medical Blue
     badgeBg: 'rgba(2, 132, 199, 0.12)',
@@ -43,13 +43,23 @@ export const PERFORMANCE_TIERS = {
   },
   AT_RISK: {
     key: 'AT_RISK',
-    label: 'At Risk',
+    label: 'Needs Review',
     minScore: 0.0,
     color: '#dc2626', // Crimson
     badgeBg: 'rgba(220, 38, 38, 0.12)',
     badgeBorder: 'rgba(220, 38, 38, 0.35)',
     badgeText: '#dc2626',
-    description: 'Frequent late cancellations, chronic start delays, low margin yield, or block underutilization.'
+    description: 'Frequent late cancellations, chronic start delays, low margin yield, or unused block time.'
+  },
+  INSUFFICIENT_DATA: {
+    key: 'INSUFFICIENT_DATA',
+    label: 'No Activity',
+    minScore: null,
+    color: '#64748b', // Slate
+    badgeBg: 'rgba(100, 116, 139, 0.12)',
+    badgeBorder: 'rgba(100, 116, 139, 0.3)',
+    badgeText: '#475569',
+    description: 'No completed or active surgical cases in the selected reporting period; excluded from underperformance flags.'
   }
 };
 
@@ -64,7 +74,7 @@ export const SCORING_WEIGHTS = {
 export const ALERT_TYPES = {
   VOLUME_CHURN_RISK: {
     key: 'VOLUME_CHURN_RISK',
-    label: 'Volume Churn Risk',
+    label: 'Declining Surgeon Activity',
     severity: 'CRITICAL',
     badgeColor: '#dc2626'
   },
@@ -250,7 +260,10 @@ export function calculateCompositeScore(scores = {}) {
 /**
  * Classify Tier based on Composite Score
  */
-export function classifyPerformanceTier(compositeScore) {
+export function classifyPerformanceTier(compositeScore, options = {}) {
+  if (options && typeof options.caseCount === 'number' && options.caseCount <= 0) {
+    return 'INSUFFICIENT_DATA';
+  }
   if (compositeScore >= PERFORMANCE_TIERS.PINNACLE.minScore) {
     return 'PINNACLE';
   }
@@ -619,7 +632,7 @@ export function buildSurgeonIntelligenceProfiles({
           })
         : 0;
 
-    const tier = classifyPerformanceTier(compositeScore);
+    const tier = classifyPerformanceTier(compositeScore, { caseCount: totalCases });
 
     return {
       id: surgeon.id,

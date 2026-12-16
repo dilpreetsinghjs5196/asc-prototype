@@ -23,17 +23,17 @@ describe('Navigation Configuration (11-Group Sidebar)', () => {
     assert.equal(NAVIGATION_GROUPS.length, 11);
 
     const expectedGroupIds = [
-      'executive_command_center',
-      'surgery_scheduling',
-      'surgeons_workforce',
+      'home',
+      'cases_scheduling',
       'or_operations',
-      'financial_intelligence',
-      'revenue_cycle_management',
-      'contracts_procurement',
-      'ai_intelligence',
+      'surgeons_staff',
+      'financial_performance',
+      'billing_collections',
+      'contracts_supplies',
       'reports',
       'data_integrations',
-      'administration'
+      'settings',
+      'platform_administration'
     ];
     assert.deepEqual(
       NAVIGATION_GROUPS.map((g) => g.id),
@@ -79,24 +79,24 @@ describe('Navigation Configuration (11-Group Sidebar)', () => {
 
   it('getBreadcrumbForTab resolves primary tabs, subTabs, and legacy aliases', () => {
     assert.deepEqual(getBreadcrumbForTab('dashboard'), {
-      groupId: 'executive_command_center',
-      groupLabel: 'Executive Command Center',
+      groupId: 'home',
+      groupLabel: 'Home',
       tabId: 'dashboard',
       primaryTabId: 'dashboard',
-      itemLabel: 'Executive Overview'
+      itemLabel: 'Center Overview'
     });
 
     assert.deepEqual(getBreadcrumbForTab('cp_sat_optimizer'), {
-      groupId: 'surgery_scheduling',
-      groupLabel: 'Surgery & Scheduling',
+      groupId: 'cases_scheduling',
+      groupLabel: 'Cases & Scheduling',
       tabId: 'cp_sat_optimizer',
       primaryTabId: 'caselog_scheduling',
-      itemLabel: 'Scheduling Optimization'
+      itemLabel: 'Schedule Analysis'
     });
 
     assert.deepEqual(getBreadcrumbForTab('ai_agent'), {
-      groupId: 'ai_intelligence',
-      groupLabel: 'AI Intelligence',
+      groupId: 'home',
+      groupLabel: 'Home',
       tabId: 'ai_ops_analyst',
       primaryTabId: 'ai_analyst',
       itemLabel: 'Ask ASCANALYST'
@@ -107,7 +107,7 @@ describe('Navigation Configuration (11-Group Sidebar)', () => {
       groupLabel: 'Data & Integrations',
       tabId: 'financial_completeness',
       primaryTabId: 'data_quality_framework',
-      itemLabel: 'Data Quality'
+      itemLabel: 'Data Health'
     });
 
     assert.deepEqual(getBreadcrumbForTab('reports'), {
@@ -115,7 +115,7 @@ describe('Navigation Configuration (11-Group Sidebar)', () => {
       groupLabel: 'Reports',
       tabId: 'report_center',
       primaryTabId: 'report_center',
-      itemLabel: 'Report Center'
+      itemLabel: 'All Reports'
     });
 
     assert.equal(getBreadcrumbForTab('non_existent_tab'), null);
@@ -130,7 +130,7 @@ describe('Navigation Configuration (11-Group Sidebar)', () => {
     assert.equal(normalizeNavRole('read_only'), 'viewer');
     assert.equal(normalizeNavRole(''), 'viewer');
 
-    const execGroup = NAVIGATION_GROUPS.find((g) => g.id === 'executive_command_center');
+    const execGroup = NAVIGATION_GROUPS.find((g) => g.id === 'home');
     const overviewItem = execGroup.items.find((i) => i.tabId === 'dashboard');
     const alertsItem = execGroup.items.find((i) => i.tabId === 'next_best_financial_action');
 
@@ -147,10 +147,11 @@ describe('Navigation Configuration (11-Group Sidebar)', () => {
     assert.equal(canRoleSeeNavItem('scheduler', monthlyCfoItem, reportsGroup), false);
     assert.equal(canRoleSeeNavItem('finance', monthlyCfoItem, reportsGroup), true);
 
-    const adminGroup = NAVIGATION_GROUPS.find((g) => g.id === 'administration');
+    const adminGroup = NAVIGATION_GROUPS.find((g) => g.id === 'platform_administration');
     const facilityItem = adminGroup.items.find((i) => i.tabId === 'facility_management');
     assert.equal(canRoleSeeNavItem('viewer', facilityItem, adminGroup), false);
-    assert.equal(canRoleSeeNavItem('admin', facilityItem, adminGroup), true);
+    assert.equal(canRoleSeeNavItem('admin', facilityItem, adminGroup), false);
+    assert.equal(canRoleSeeNavItem('super_admin', facilityItem, adminGroup), true);
   });
 });
 
@@ -162,15 +163,15 @@ describe('Sidebar Navigation Search', () => {
     const subTabMatches = searchNavigationGroups('cp_sat_optimizer');
     assert.equal(subTabMatches.length, 1);
     assert.equal(subTabMatches[0].tabId, 'caselog_scheduling');
-    assert.equal(subTabMatches[0].section, 'Surgery & Scheduling');
+    assert.equal(subTabMatches[0].section, 'Cases & Scheduling');
 
-    const remitMatches = searchNavigationGroups('835 remittance');
-    assert.equal(remitMatches.some((m) => m.tabId === 'claims_model'), true);
+    const remitMatches = searchNavigationGroups('835_remittance');
+    assert.equal(remitMatches.some((m) => m.tabId === 'edi_835_remittance'), true);
 
-    const viewerCfoSearch = searchNavigationGroups('monthly cfo', { role: 'viewer' });
+    const viewerCfoSearch = searchNavigationGroups('monthly financial', { role: 'viewer' });
     assert.equal(viewerCfoSearch.length, 0);
 
-    const cfoSearch = searchNavigationGroups('monthly cfo', { role: 'cfo' });
+    const cfoSearch = searchNavigationGroups('monthly financial', { role: 'cfo' });
     assert.equal(cfoSearch.length, 1);
     assert.equal(cfoSearch[0].tabId, 'monthly_cfo_report');
   });
