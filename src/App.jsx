@@ -270,6 +270,7 @@ import {
   FileSpreadsheet,
   Database,
   Calculator,
+  Clock,
   FileBarChart,
   ChevronRight
 } from 'lucide-react';
@@ -1504,6 +1505,8 @@ function AppShell() {
     let netRevenue = 0;
     let operatingMargin = 0;
     let totalDirectCost = 0;
+    let insurancePending = 0;
+    let insurancePendingCases = 0;
 
     const specialtyAgg = {};
     const facilityAgg = {};
@@ -1550,6 +1553,8 @@ function AppShell() {
       return {
         netRevenue: 0,
         operatingMargin: 0,
+        insurancePending: 0,
+        insurancePendingCases: 0,
         avgContribution: 0,
         ebitdaPct: 0,
         financialsTrend: weeksAgg,
@@ -1575,10 +1580,13 @@ function AppShell() {
       const cost = isCancelledCase ? 0 : directCost + (includeAdvancedCosts ? overheadCost : 0);
       const marg = rev - cost;
       const isCancelled = surg.status?.toLowerCase() === 'cancelled';
+      const insPend = isCancelledCase ? 0 : Math.max(0, Number(surg.insurance_pending || 0));
 
       netRevenue += rev;
       operatingMargin += marg;
       totalDirectCost += cost;
+      insurancePending += insPend;
+      if (insPend > 0) insurancePendingCases += 1;
 
       if (useDailyWeekBuckets) {
         const sDate = parseLocalCalendarDate(surg.date);
@@ -1710,6 +1718,8 @@ function AppShell() {
     return {
       netRevenue,
       operatingMargin,
+      insurancePending,
+      insurancePendingCases,
       totalDirectCost: totalCalcCost > 0 ? totalCalcCost : totalDirectCost,
       avgContribution,
       ebitdaPct,
@@ -4431,6 +4441,30 @@ function AppShell() {
                       <div className="sparkline-container">
                         <svg viewBox="0 0 100 30" width="100%" height="100%" preserveAspectRatio="none">
                           <path d="M0,28 L35,20 L70,10 L100,5" fill="none" stroke="var(--color-green)" strokeWidth="2" />
+                        </svg>
+                      </div>
+                    </div>
+
+                    <div
+                      className="kpi-card kpi-card-clickable"
+                      role="button"
+                      tabIndex={0}
+                      aria-label="Inspect Insurance Pending calculation"
+                      onClick={() => setSelectedExecMetric({ key: 'insurance_pending' })}
+                      onKeyDown={(e) => handleExecCardKeyDown(e, 'insurance_pending')}
+                    >
+                      <div className="kpi-card-header">
+                        <span className="kpi-label"><TermTooltip term="Insurance Pending" align="right">Insurance Pending</TermTooltip></span>
+                        <div className="kpi-icon-container amber"><Clock size={12} /></div>
+                      </div>
+                      <span className="kpi-value">{Number(executiveOverviewMetrics.insurancePending ?? 0).toLocaleString('en-US', { style: 'currency', currency: 'USD' })}</span>
+                      <div className="kpi-trend neutral">
+                        Awaiting Payer <span className="kpi-trend-change">{executiveOverviewMetrics.insurancePendingCases || 0} pending cases</span>
+                      </div>
+                      <span className="kpi-click-hint"><Calculator size={11} /> Click to see calculation</span>
+                      <div className="sparkline-container">
+                        <svg viewBox="0 0 100 30" width="100%" height="100%" preserveAspectRatio="none">
+                          <path d="M0,18 L35,16 L70,19 L100,14" fill="none" stroke="var(--color-orange)" strokeWidth="2" />
                         </svg>
                       </div>
                     </div>

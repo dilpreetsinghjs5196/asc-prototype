@@ -594,6 +594,41 @@ export function buildExecutiveSummaryMetricPayload({
       };
     }
 
+    case 'insurance_pending': {
+      const pendingAmt = Number(m.insurancePending || 0);
+      const pendingCases = Number(m.insurancePendingCases || 0);
+      return {
+        id: 'insurance_pending',
+        category: `Executive Summary Financial KPI (${activePeriod})`,
+        title: 'Insurance Pending (Open Payer A/R)',
+        value: formatCurrency(pendingAmt),
+        subtitle: `${pendingCases} active case(s) with open insurance receivable`,
+        status: pendingAmt > 0 ? 'warn' : 'good',
+        statusLabel: `${pendingCases} Pending Cases`,
+        definition: ASC_TERM_GLOSSARY['Insurance Pending']?.definition || 'Open insurance receivable balance awaiting payer adjudication or ERA 835 settlement.',
+        formula: 'Σ max(0, surgery.insurance_pending) across active (non-cancelled) cases in period',
+        steps: [
+          { label: 'Active Cases in Period', value: `${caseCount} cases`, detail: 'Cancelled cases excluded' },
+          { label: 'Cases With Open Payer Balance', value: `${pendingCases} cases`, detail: 'Cases where insurance_pending > $0' },
+          { label: 'Total Insurance Pending', value: formatCurrency(pendingAmt), detail: 'Open payer receivable balance' }
+        ],
+        breakdownTitle: 'Top Cases With Insurance Pending',
+        breakdownRows: filteredSurgeries
+          .filter((s) => String(s.status || '').toLowerCase() !== 'cancelled' && Number(s.insurance_pending || 0) > 0)
+          .sort((a, b) => Number(b.insurance_pending || 0) - Number(a.insurance_pending || 0))
+          .slice(0, 6)
+          .map((s) => ({
+            label: `${s.date || ''} · ${s.doctor_name || s.doctor || 'Surgeon'}`,
+            meta: `${s.procedure_name || s.label || s.cpt_code || 'Surgical Case'} (${s.or_room || s.or || 'OR'})`,
+            value: formatCurrency(Number(s.insurance_pending || 0)),
+            tabTarget: 'claims_model'
+          })),
+        assumptions: ['Derived from live surgery.insurance_pending column; separated from Net Revenue and Collected Revenue.'],
+        actionTab: 'ar_aging',
+        actionLabel: 'Open A/R Aging & Balances'
+      };
+    }
+
     case 'weekly_financials':
       return {
         id: 'weekly_financials',
