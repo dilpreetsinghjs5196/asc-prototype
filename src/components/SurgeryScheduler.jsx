@@ -2398,7 +2398,7 @@ const SurgeryScheduler = ({
                                         <input
                                             type="number"
                                             className="form-input"
-                                            min={5}
+                                            min={0}
                                             max={120}
                                             step={5}
                                             required
