@@ -75,8 +75,10 @@ export default function DurationPredictionView({ surgeries: propSurgeries, activ
         const cptCode = extractSurgeryCptCodes(s)[0] || s.cpt_code || 'GENERAL';
         const procName = s.label || s.procedure_name || 'Surgical Procedure';
         const spec = s.specialty || 'GENERAL';
-        const dur = Number(s.actual_duration_minutes || s.actual_duration || s.duration_minutes || s.duration || 60);
-        const schedDur = Number(s.duration_minutes || s.scheduled_duration || s.duration || dur);
+        const schedDur = Number(s.duration_minutes ?? s.scheduled_duration ?? s.duration ?? 60);
+        const rawActual = s.actual_duration_minutes ?? s.actual_duration;
+        const hasActual = rawActual !== null && rawActual !== undefined && rawActual !== '' && Number.isFinite(Number(rawActual));
+        const actualMins = hasActual ? Number(rawActual) : null;
 
         const key = `${surgeonName}::${cptCode}`;
         if (!groupMap.has(key)) {
@@ -88,26 +90,33 @@ export default function DurationPredictionView({ surgeries: propSurgeries, activ
             durations: []
           });
         }
-        groupMap.get(key).durations.push(dur);
+        if (hasActual) {
+          groupMap.get(key).durations.push(actualMins);
+        }
 
-        const err = calculatePredictionError(schedDur, dur);
-        logs.push({
-          id: s.id || `dp-log-${idx}`,
-          caseId: s.case_number || `CASE-${idx + 1}`,
-          surgeryDate: s.date || new Date().toISOString().slice(0, 10),
-          surgeonName,
-          primaryCptCode: cptCode,
-          procedureName: procName,
-          predictedDurationMinutes: schedDur,
-          scheduledMinutes: schedDur,
-          predictedMinutes: schedDur,
-          actualDurationMinutes: dur,
-          predictionErrorMinutes: err,
-          percentileUsed: 'P80',
-          targetPercentile: 'P80',
-          withinTargetWindow: Math.abs(err) <= 15,
-          overtimeShieldActive: false
-        });
+        const err = hasActual ? calculatePredictionError(actualMins, schedDur) : 0;
+        if (hasActual) {
+          logs.push({
+            id: s.id || `dp-log-${idx}`,
+            caseId: s.case_number || `CASE-${idx + 1}`,
+            surgeryDate: s.date || new Date().toISOString().slice(0, 10),
+            surgeonName,
+            primaryCptCode: cptCode,
+            procedureName: procName,
+            scheduledDurationMinutes: schedDur,
+            recommendedDurationMinutes: schedDur,
+            predictedDurationMinutes: schedDur,
+            scheduledMinutes: schedDur,
+            predictedMinutes: schedDur,
+            actualDurationMinutes: actualMins,
+            predictionErrorMinutes: err,
+            selectedPercentile: 'P80',
+            percentileUsed: 'P80',
+            targetPercentile: 'P80',
+            withinTargetWindow: Math.abs(err) <= 15,
+            overtimeShieldActive: false
+          });
+        }
       });
 
       const builtModels = Array.from(groupMap.values()).map((g, idx) => {

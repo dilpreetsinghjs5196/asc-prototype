@@ -82,18 +82,26 @@ export default function TurnoverMetricsView({ surgeries: propSurgeries, activeFa
         return `${hh}:${mm}`;
       };
 
-      const normRoomKey = (val) => String(val || 'OR 1').trim().toLowerCase().replace(/[^a-z0-9]/g, '') || 'or1';
+      const normRoomDisplay = (val) => {
+        const trimmed = String(val || 'OR 1').trim();
+        return /^\d+$/.test(trimmed) ? `OR ${trimmed}` : (trimmed || 'OR 1');
+      };
+      const normRoomKey = (val) => {
+        const display = normRoomDisplay(val);
+        return display.toLowerCase().replace(/[^a-z0-9]/g, '') || 'or1';
+      };
 
       const groupedByRoomDate = new Map();
       activeSurgeries.forEach((s, idx) => {
         const rawRoom = s.or_room || s.or || s.room_name || 'OR 1';
+        const roomName = normRoomDisplay(rawRoom);
         const roomKey = normRoomKey(rawRoom);
         const dateKey = s.date ? String(s.date).trim().slice(0, 10) : 'undated';
         const groupKey = `${roomKey}__${dateKey}`;
         if (!groupedByRoomDate.has(groupKey)) {
           groupedByRoomDate.set(groupKey, {
             roomKey,
-            roomName: rawRoom,
+            roomName,
             dateKey,
             cases: []
           });
