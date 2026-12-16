@@ -296,7 +296,7 @@ export default function CptEconomicsView({
                 <tr>
                   <th>CPT Code &amp; Procedure</th>
                   <th>Specialty</th>
-                  <th>Annual Cases</th>
+                  <th>Cases (Period)</th>
                   <th>Operative Time</th>
                   <th>Net Revenue / Case</th>
                   <th>Direct Cost / Case</th>
@@ -336,20 +336,31 @@ export default function CptEconomicsView({
                           <span className="specialty-pill">{cpt.specialty}</span>
                         </td>
                         <td>
-                          <strong>{cpt.annualCaseVolume}</strong> <span className="sub-metric">cases</span>
+                          <strong>{cpt.annualCaseVolume}</strong> <span className="sub-metric">{cpt.annualCaseVolume === 1 ? 'case' : 'cases'}</span>
                         </td>
                         <td>
                           <strong>{cpt.avgOperativeMinutes}m</strong>
                         </td>
                         <td>{formatCurrency(cpt.avgNetCollections)}</td>
-                        <td>{formatCurrency(cpt.totalDirectCostPerCase)}</td>
                         <td>
-                          <strong>{formatCurrency(cpt.contributionMarginPerCase)}</strong>
+                          {cpt.totalDirectCostPerCase > 0
+                            ? formatCurrency(cpt.totalDirectCostPerCase)
+                            : <span className="sub-metric" title="Direct supply, implant, medication, and labor costs are not yet recorded on these cases">No cost data</span>}
                         </td>
                         <td>
-                          <span className={cpt.contributionMarginPct >= ECONOMIC_BENCHMARKS.MIN_CONTRIBUTION_MARGIN_PCT ? 'text-good' : 'text-warn'}>
-                            <strong>{cpt.contributionMarginPct}%</strong>
-                          </span>
+                          <strong>{formatCurrency(cpt.contributionMarginPerCase)}</strong>
+                          {cpt.totalDirectCostPerCase <= 0 && (
+                            <div className="sub-metric" style={{ fontSize: '0.68rem' }}>Gross (no cost logged)</div>
+                          )}
+                        </td>
+                        <td>
+                          {cpt.totalDirectCostPerCase > 0 ? (
+                            <span className={cpt.contributionMarginPct >= ECONOMIC_BENCHMARKS.MIN_CONTRIBUTION_MARGIN_PCT ? 'text-good' : 'text-warn'}>
+                              <strong>{cpt.contributionMarginPct}%</strong>
+                            </span>
+                          ) : (
+                            <span className="sub-metric" title="Contribution margin % requires recorded direct case costs">N/A</span>
+                          )}
                         </td>
                         <td>
                           <div className="yield-cell">
