@@ -528,7 +528,7 @@ function buildAlertsFromContext({
         message: `Estimated case cost (${fmtMoney(costs.totalCost)}) exceeds expected reimbursement (${fmtMoney(costs.expectedRevenue)}) by ${fmtMoney(loss)}.`,
         count: 1,
         amount: loss,
-        targetTab: 'case_financial_ledger',
+        targetTab: 'case_ledger',
         actionLabel: 'Inspect Case Margin'
       })
     );

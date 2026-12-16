@@ -1916,7 +1916,7 @@ function AppShell() {
   const [cptTableData, setCptTableData] = useState([]);
 
   const [_surgeonPerf, setSurgeonPerf] = useState([]);
-  const [supplyBreakdown] = useState(MOCK_SUPPLY_BREAKDOWN);
+  const [supplyBreakdown] = useState([]);
 
   // ASC Analyst Modal State
   const [showAscAnalyst, setShowAscAnalyst] = useState(false);
@@ -1931,7 +1931,7 @@ function AppShell() {
     cptCodesList,
     cptTableData,
     waitlist: (filteredSurgeries || []).filter(s => String(s.status || '').toLowerCase() === 'scheduled'),
-    supplyBreakdown,
+    supplyBreakdown: executiveOverviewMetrics?.dynamicSupplyBreakdown || supplyBreakdown,
     orPerformanceMetrics,
     financialMetrics: executiveOverviewMetrics
   }), [
@@ -3803,8 +3803,8 @@ function AppShell() {
                 workspace={activeWorkspace}
                 activeTab={activeTab}
                 onSelectTab={(tabId) => {
-                  if (typeof currentFacility !== 'undefined') {
-                    updateWorkspaceFilters({ facilityId: currentFacility || 'all' });
+                  if (activeFacility?.id) {
+                    updateWorkspaceFilters({ facilityId: activeFacility.id });
                   }
                   handleNavSelect(tabId);
                 }}
@@ -4470,7 +4470,7 @@ function AppShell() {
                             <PieChart>
                               <Tooltip contentStyle={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)', boxShadow: '0 2px 8px rgba(0,0,0,0.08)', fontSize: '10px', color: 'var(--text-primary)' }} />
                               <Pie
-                                data={orPerformanceMetrics.rootCausesPie || MOCK_OR_ROOT_CAUSES_PIE}
+                                data={orPerformanceMetrics.rootCausesPie || []}
                                 cx="50%"
                                 cy="50%"
                                 innerRadius={40}
@@ -4478,7 +4478,7 @@ function AppShell() {
                                 paddingAngle={2}
                                 dataKey="value"
                               >
-                                {(orPerformanceMetrics.rootCausesPie || MOCK_OR_ROOT_CAUSES_PIE).map((entry, index) => (
+                                {(orPerformanceMetrics.rootCausesPie || []).map((entry, index) => (
                                   <Cell key={`cell-${index}`} fill={entry.color} />
                                 ))}
                               </Pie>
@@ -4491,7 +4491,7 @@ function AppShell() {
                         </div>
 
                         <div className="donut-legend-container">
-                          {(orPerformanceMetrics.rootCausesPie || MOCK_OR_ROOT_CAUSES_PIE).map((item, idx) => (
+                          {(orPerformanceMetrics.rootCausesPie || []).map((item, idx) => (
                             <div className="donut-legend-item" key={idx}>
                               <div className="donut-legend-label">
                                 <div className="donut-legend-color" style={{ backgroundColor: item.color }} />
@@ -4517,7 +4517,7 @@ function AppShell() {
                             <PieChart>
                               <Tooltip contentStyle={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)', boxShadow: '0 2px 8px rgba(0,0,0,0.08)', fontSize: '10px', color: 'var(--text-primary)' }} />
                               <Pie
-                                data={orPerformanceMetrics.blockAllocPie || MOCK_OR_BLOCK_ALLOC_PIE}
+                                data={orPerformanceMetrics.blockAllocPie || []}
                                 cx="50%"
                                 cy="50%"
                                 innerRadius={40}
@@ -4525,7 +4525,7 @@ function AppShell() {
                                 paddingAngle={2}
                                 dataKey="value"
                               >
-                                {(orPerformanceMetrics.blockAllocPie || MOCK_OR_BLOCK_ALLOC_PIE).map((entry, index) => (
+                                {(orPerformanceMetrics.blockAllocPie || []).map((entry, index) => (
                                   <Cell key={`cell-${index}`} fill={entry.color} />
                                 ))}
                               </Pie>
@@ -4538,7 +4538,7 @@ function AppShell() {
                         </div>
 
                         <div className="donut-legend-container">
-                          {(orPerformanceMetrics.blockAllocPie || MOCK_OR_BLOCK_ALLOC_PIE).map((item, idx) => (
+                          {(orPerformanceMetrics.blockAllocPie || []).map((item, idx) => (
                             <div className="donut-legend-item" key={idx}>
                               <div className="donut-legend-label">
                                 <div className="donut-legend-color" style={{ backgroundColor: item.color }} />
@@ -4564,7 +4564,7 @@ function AppShell() {
                             <PieChart>
                               <Tooltip contentStyle={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)', boxShadow: '0 2px 8px rgba(0,0,0,0.08)', fontSize: '10px', color: 'var(--text-primary)' }} />
                               <Pie
-                                data={orPerformanceMetrics.turnoverEffPie || MOCK_OR_TURNOVER_EFF_PIE}
+                                data={orPerformanceMetrics.turnoverEffPie || []}
                                 cx="50%"
                                 cy="50%"
                                 innerRadius={40}
@@ -4572,7 +4572,7 @@ function AppShell() {
                                 paddingAngle={2}
                                 dataKey="value"
                               >
-                                {(orPerformanceMetrics.turnoverEffPie || MOCK_OR_TURNOVER_EFF_PIE).map((entry, index) => (
+                                {(orPerformanceMetrics.turnoverEffPie || []).map((entry, index) => (
                                   <Cell key={`cell-${index}`} fill={entry.color} />
                                 ))}
                               </Pie>
@@ -4585,7 +4585,7 @@ function AppShell() {
                         </div>
 
                         <div className="donut-legend-container">
-                          {(orPerformanceMetrics.turnoverEffPie || MOCK_OR_TURNOVER_EFF_PIE).map((item, idx) => (
+                          {(orPerformanceMetrics.turnoverEffPie || []).map((item, idx) => (
                             <div className="donut-legend-item" key={idx}>
                               <div className="donut-legend-label">
                                 <div className="donut-legend-color" style={{ backgroundColor: item.color }} />
@@ -5050,7 +5050,7 @@ function AppShell() {
                                   {supplySummary.bySurgeon.slice(0, 12).map(surg => (
                                     <tr
                                       key={surg.name}
-                                      onClick={() => { setSelectedSurgeon(surg.name); setProfileTab('supply'); }}
+                                      onClick={() => { setSelectedSurgeon(surg.name); setProfileTab('financials'); }}
                                       style={{ cursor: 'pointer' }}
                                       className="clickable-row"
                                     >

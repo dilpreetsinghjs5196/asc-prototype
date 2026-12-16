@@ -137,7 +137,7 @@ export function buildLiveDashboardInsights({
       impactTone: 'high',
       description: `${roomList.length || 1} active suite(s) logged ${filteredSurgeries.length} cases (${activePeriod}). Reallocating unbooked OR windows can capture backfill volume.`,
       estImpact: `${formatCurrency(Math.max(0, Math.round(avgMarginPerCase * Math.max(2, Math.round(filteredSurgeries.length * 0.05)))))} potential`,
-      actionTab: 'block_metrics'
+      actionTab: 'block_utilization'
     },
     {
       id: 'rec_supply_cost',
@@ -206,7 +206,7 @@ export function buildCommandCenterMetricPayload({
       label: `${c.procedure_name || c.specialty || 'Surgical Case'} — ${c.doctor_name || c.doctor || 'Surgeon'}`,
       meta: `${c.date || 'No date'} • ${c.or || 'OR 1'} • ${Math.round(getCaseDurationMins(c))} mins`,
       value: formatCurrency(getCaseRev(c)),
-      tabTarget: 'cases'
+      tabTarget: 'scheduler'
     }));
 
   const topCasesByMargin = [...filteredSurgeries]
@@ -217,7 +217,7 @@ export function buildCommandCenterMetricPayload({
       label: `${c.procedure_name || c.specialty || 'Surgical Case'} — ${c.doctor_name || c.doctor || 'Surgeon'}`,
       meta: `${c.date || 'No date'} • ${Math.round(dur)} mins • Cost ${formatCurrency(getCaseCostVal(c, includeAdvancedCosts))}`,
       value: `${formatSignedCurrency(margin)} net`,
-      tabTarget: 'profitability'
+      tabTarget: 'cpt_economics'
     }));
 
   switch (key) {
@@ -293,7 +293,7 @@ export function buildCommandCenterMetricPayload({
           costScope,
           'A case is counted as profitable whenever Net Reimbursement exceeds total assigned case cost.'
         ],
-        actionTab: 'profitability',
+        actionTab: 'cpt_economics',
         actionLabel: 'Open Case Profitability Analysis'
       };
     }
@@ -320,7 +320,7 @@ export function buildCommandCenterMetricPayload({
           'Pro-bono cases contribute $0 revenue while retaining operative minutes in denominator.',
           'Revenue uses logged net revenue or (expected_reimbursement − write_off).'
         ],
-        actionTab: 'cases',
+        actionTab: 'scheduler',
         actionLabel: 'Inspect Surgical Case Logs'
       };
 
@@ -346,7 +346,7 @@ export function buildCommandCenterMetricPayload({
           costScope,
           'Toggle "Include Labor & Room Overhead" in the global header to compare direct contribution vs. fully-loaded margin.'
         ],
-        actionTab: 'profitability',
+        actionTab: 'cpt_economics',
         actionLabel: 'Open Profitability Breakdown'
       };
 
@@ -413,12 +413,12 @@ export function buildCommandCenterMetricPayload({
           label: m.name,
           meta: `Profitable Utilization: ${m.profUtil}%`,
           value: `${m.util}% Total Util`,
-          tabTarget: 'or_util_metrics'
+          tabTarget: 'or_utilization'
         })),
         assumptions: [
           'Assumes standard 2-room × 8-hour × 20-day monthly prime capacity (19,200 minutes/month).'
         ],
-        actionTab: 'or_util_metrics',
+        actionTab: 'or_utilization',
         actionLabel: 'Open OR Utilization Metrics'
       };
 
@@ -470,10 +470,10 @@ export function buildCommandCenterMetricPayload({
           label: b.name,
           meta: `${totalBucketCases > 0 ? Math.round((b.value / totalBucketCases) * 100) : 0}% of filtered volume`,
           value: `${b.value} cases`,
-          tabTarget: 'profitability'
+          tabTarget: 'cpt_economics'
         })),
         assumptions: [costScope],
-        actionTab: 'profitability',
+        actionTab: 'cpt_economics',
         actionLabel: 'Open Case Profitability Tiers'
       };
     }
@@ -526,13 +526,13 @@ export function buildExecutiveSummaryMetricPayload({
           label: sp.name,
           meta: `${sp.value} cases (${sp.percentage}% of volume)`,
           value: formatCurrency(sp.revenue),
-          tabTarget: 'cases'
+          tabTarget: 'scheduler'
         })),
         assumptions: [
           'Pro-bono flagged cases contribute $0 to net revenue.',
           'Write-offs are subtracted when explicit net revenue is not supplied.'
         ],
-        actionTab: 'cases',
+        actionTab: 'scheduler',
         actionLabel: 'Review Surgical Case Log'
       };
 
@@ -560,7 +560,7 @@ export function buildExecutiveSummaryMetricPayload({
           tabTarget: 'supply'
         })),
         assumptions: [costScope],
-        actionTab: 'financial_reconcile',
+        actionTab: 'reconciliation_engine',
         actionLabel: 'Open Financial Reconciliation'
       };
 
@@ -586,10 +586,10 @@ export function buildExecutiveSummaryMetricPayload({
           label: sp.name,
           meta: `${sp.value} cases • Avg ${sp.value > 0 ? formatSignedCurrency(sp.margin / sp.value) : '$0'}/case`,
           value: formatSignedCurrency(sp.margin),
-          tabTarget: 'profitability'
+          tabTarget: 'cpt_economics'
         })),
         assumptions: [costScope],
-        actionTab: 'profitability',
+        actionTab: 'cpt_economics',
         actionLabel: 'Inspect Per-Case Profitability'
       };
     }
@@ -614,10 +614,10 @@ export function buildExecutiveSummaryMetricPayload({
           label: w.name,
           meta: `Costs ${formatCurrency(w.cost)}`,
           value: `${formatCurrency(w.revenue)} rev / ${formatSignedCurrency(w.margin)} net`,
-          tabTarget: 'financial_reconcile'
+          tabTarget: 'reconciliation_engine'
         })),
         assumptions: [costScope, `Bucketed across ${caseCount} cases in "${activePeriod}" window.`],
-        actionTab: 'financial_reconcile',
+        actionTab: 'reconciliation_engine',
         actionLabel: 'Open Financial Statement Breakdown'
       };
 
@@ -641,10 +641,10 @@ export function buildExecutiveSummaryMetricPayload({
           label: `${sp.name} (${sp.percentage}%)`,
           meta: `Revenue ${formatCurrency(sp.revenue)} • Margin ${formatSignedCurrency(sp.margin)}`,
           value: `${sp.value} cases`,
-          tabTarget: 'cases'
+          tabTarget: 'scheduler'
         })),
         assumptions: [`Derived directly from live cases in "${activePeriod}" window.`],
-        actionTab: 'surgeon_scorecards',
+        actionTab: 'surgeon_financial_scorecard',
         actionLabel: 'Open Specialty & Surgeon Scorecards'
       };
 

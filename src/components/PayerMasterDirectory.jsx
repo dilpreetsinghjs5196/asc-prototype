@@ -1188,7 +1188,11 @@ export function PayerMasterDirectory({ activeFacility, surgeries = null, payers:
                         {rec.tier ? <span style={{ fontSize: '0.75rem', color: '#64748b', marginLeft: '4px' }}>(Tier {rec.tier})</span> : null}
                       </td>
                       <td>
-                        <button className="btn-secondary btn-sm">
+                        <button
+                          type="button"
+                          className="btn-secondary btn-sm"
+                          onClick={() => setStagedRecords(prev => prev.filter(item => item.id !== rec.id))}
+                        >
                           Resolve
                         </button>
                       </td>

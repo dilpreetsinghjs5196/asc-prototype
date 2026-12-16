@@ -204,7 +204,7 @@ export function buildLiveSystemNotifications({
       message: `Contractual adjustment is higher than gross charge on ${formatCasePreview(writeOffAnomalies)}, forcing $0.00 Contract Allowable.`,
       count: writeOffAnomalies.length,
       amount: 0,
-      targetTab: 'case_financial_ledger',
+      targetTab: 'case_ledger',
       actionLabel: 'Inspect Case Ledger'
     });
   }

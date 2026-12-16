@@ -14,7 +14,14 @@ export const TAB_ALIASES = {
   cpt: 'cpt_economics',
   supply: 'case_implant_usage',
   data: 'data_quality_framework',
-  board_reporting: 'board_package_report'
+  board_reporting: 'board_package_report',
+  case_financial_ledger: 'case_ledger',
+  block_metrics: 'block_utilization',
+  cases: 'scheduler',
+  profitability: 'cpt_economics',
+  or_util_metrics: 'or_utilization',
+  financial_reconcile: 'reconciliation_engine',
+  surgeon_scorecards: 'surgeon_financial_scorecard'
 };
 
 const ROLE_ALIASES = {
@@ -446,6 +453,7 @@ export const WORKSPACES = [
       { tabId: 'or_model', label: 'Operating Rooms' },
       { tabId: 'recoverable_capacity', label: 'Recoverable Capacity' },
       { tabId: 'or', label: 'OR Performance' },
+      { tabId: 'ot_cost_manage', label: 'Capacity & OT Settings' },
       { tabId: 'or_block_report', label: 'Utilization Brief' }
     ]
   },
@@ -494,7 +502,7 @@ export const WORKSPACES = [
       { tabId: 'cash_forecast', label: 'Cash Forecast' },
       { tabId: 'break_even', label: 'Break-Even' },
       { tabId: 'scenario_modeling', label: 'Scenarios' },
-      { tabId: 'ot_cost_manage', label: 'OT Cost Settings' }
+      { tabId: 'facility_financial_settings', label: 'Cost & Financial Settings' }
     ]
   },
   {
@@ -624,7 +632,6 @@ export const WORKSPACES = [
     relevantFilters: ['facilityId'],
     tabs: [
       { tabId: 'facility_management', label: 'Facilities' },
-      { tabId: 'facility_financial_settings', label: 'Financial Settings' },
       { tabId: 'calculation_versioning', label: 'Calculation Versions' },
       { tabId: 'user_management', label: 'Users' },
       { tabId: 'role_management', label: 'Roles & RBAC' },

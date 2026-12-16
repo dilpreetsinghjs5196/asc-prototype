@@ -167,7 +167,7 @@ export default function RecoverableRevenueWorkqueueView({
         activeItem.id,
         specialist.id,
         specialist.name,
-        'Amanda Price (Supervisor)',
+        'Assigned RCM Supervisor',
         assignNotesInput
       );
       showToast(`Assigned ${activeItem.claim_number} to ${specialist.name}`);
@@ -193,7 +193,7 @@ export default function RecoverableRevenueWorkqueueView({
         activeItem.id,
         recoveryCashInput,
         remittanceRefInput,
-        'Amanda Price (Supervisor)'
+        'Assigned RCM Supervisor'
       );
       showToast(`Successfully reconciled cash recovery of $${Number(recoveryCashInput).toLocaleString()} for ${activeItem.claim_number}`);
       setShowRecoveryModal(false);
@@ -218,7 +218,7 @@ export default function RecoverableRevenueWorkqueueView({
         activeItem.id,
         dismissReasonInput,
         dismissNotesInput,
-        'Amanda Price (Supervisor)'
+        'Assigned RCM Supervisor'
       );
       showToast(`Claim ${activeItem.claim_number} closed: ${dismissReasonInput}`);
       setShowDismissModal(false);

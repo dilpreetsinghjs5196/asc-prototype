@@ -29,6 +29,21 @@ import { db } from '../lib/supabase.js';
 import { rbacService } from '../lib/rbacService.js';
 import './AIAnalystView.css';
 
+function escapeHtmlText(str = '') {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function formatSafeMarkdownLine(line = '') {
+  return escapeHtmlText(line)
+    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+    .replace(/`([^`]+)`/g, '<code>$1</code>');
+}
+
 export default function AIAnalystView({
   surgeries = null,
   surgeonsList = [],
@@ -476,7 +491,7 @@ export default function AIAnalystView({
                             <div key={lIdx} className="aian-bullet">
                               <span className="aian-bullet-dot">•</span>
                               <span dangerouslySetInnerHTML={{
-                                __html: line.replace('- ', '').replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>').replace(/`([^`]+)`/g, '<code>$1</code>')
+                                __html: formatSafeMarkdownLine(line.replace('- ', ''))
                               }} />
                             </div>
                           );
@@ -489,7 +504,7 @@ export default function AIAnalystView({
                         }
                         return (
                           <p key={lIdx} dangerouslySetInnerHTML={{
-                            __html: line.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>').replace(/`([^`]+)`/g, '<code>$1</code>')
+                            __html: formatSafeMarkdownLine(line)
                           }} />
                         );
                       })}

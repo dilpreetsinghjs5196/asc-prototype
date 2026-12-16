@@ -70,7 +70,8 @@ export default function BookingAccuracyView({ surgeries: propSurgeries, activeFa
         const hasActual = rawActual !== null && rawActual !== undefined && rawActual !== '' && Number.isFinite(Number(rawActual));
         // Missing actual in-room time is not evidence of an accurate booking (was defaulted to scheduled).
         const actualMins = hasActual ? Number(rawActual) : null;
-        const variance = hasActual ? calculateDurationVariance(scheduledMins, actualMins) : 0;
+        const varianceObj = hasActual ? calculateDurationVariance(scheduledMins, actualMins) : { varianceMinutes: 0, variancePct: 0 };
+        const variance = Number(varianceObj?.varianceMinutes ?? 0);
         const status = hasActual ? classifyAccuracyStatus(variance, DEFAULT_TOLERANCE_MINUTES) : 'NO_ACTUAL_DURATION';
         const overrunCost = variance > 0 ? calculateOverrunLaborCost(variance, DEFAULT_OVERTIME_HOURLY_RATE) : 0;
         const primaryCpt = extractSurgeryCptCodes(s)[0] || s.cpt_code || 'GENERAL';
