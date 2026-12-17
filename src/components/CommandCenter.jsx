@@ -169,7 +169,8 @@ export default function CommandCenter({
 
     filteredSurgeries.forEach(s => {
       // Cancelled cases are excluded from financial KPIs (still counted in cancellation views).
-      if (String(s.status || '').toLowerCase() === 'cancelled') return;
+      const st = String(s.status || '').toLowerCase();
+      if (st === 'cancelled' || st === 'canceled' || Boolean(s?.cancelled_at)) return;
       const revenue = getCaseRevenue(s);
       const totalSurgCost = getCaseCost(s, includeAdvancedCosts);
 
@@ -188,14 +189,18 @@ export default function CommandCenter({
 
     const ebitda = totalRevenue - totalCosts;
     const ebitdaPercent = totalRevenue > 0 ? (ebitda / totalRevenue) * 100 : 0;
-    const orUtil = totalAvailableMins > 0 ? (totalDurationMins / totalAvailableMins) * 100 : 0;
+    const effectiveInRoomMins = cap.totalStaffedMinutes > 0 && cap.totalInRoomMinutes >= 0
+      ? cap.totalInRoomMinutes
+      : totalDurationMins;
+    const orUtil = totalAvailableMins > 0 ? (effectiveInRoomMins / totalAvailableMins) * 100 : 0;
 
     // Profitable Utilization (% of time spent on positive-margin cases)
     let profitableMins = 0;
     let profitableCaseCount = 0;
     filteredSurgeries.forEach(s => {
       // Cancelled cases are excluded from financial KPIs (still counted in cancellation views).
-      if (String(s.status || '').toLowerCase() === 'cancelled') return;
+      const st = String(s.status || '').toLowerCase();
+      if (st === 'cancelled' || st === 'canceled' || Boolean(s?.cancelled_at)) return;
       const revenue = getCaseRevenue(s);
       const totalSurgCost = getCaseCost(s, includeAdvancedCosts);
       if (revenue > totalSurgCost) {
@@ -299,6 +304,8 @@ export default function CommandCenter({
         trendMap[isoMonth] = { isoMonth, name: monthLabel, cases: [], totalMins: 0, profMins: 0 };
       }
 
+      const st = String(s?.status || '').toLowerCase();
+      if (st === 'cancelled' || st === 'canceled' || Boolean(s?.cancelled_at)) return;
       trendMap[isoMonth].cases.push(s);
       const duration = parseFloat(s.actual_duration_minutes) || parseFloat(s.duration_minutes) || 60;
       trendMap[isoMonth].totalMins += duration;

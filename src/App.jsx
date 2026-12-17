@@ -1337,7 +1337,8 @@ function AppShell() {
       const dur = parseInt(surg.actual_duration_minutes || surg.duration_minutes || 60, 10);
       const schedDur = parseInt(surg.duration_minutes || 60, 10);
 
-      if (surg.status?.toLowerCase() === 'cancelled') {
+      const st = String(surg.status || '').trim().toLowerCase();
+      if (st === 'cancelled' || st === 'canceled' || surg.cancelled_at) {
         cancelledMinutes += schedDur;
         return;
       }
@@ -1418,7 +1419,7 @@ function AppShell() {
 
     const avgTurnover = turnoverCount ? Math.round(totalTurnover / turnoverCount) : 0;
     const totalUnusedOrMins = utilBundle.facilityCapacitySummary.totalUnusedOrMinutes;
-    const effectiveLeakageMins = totalLeakageMinutes > 0 ? totalLeakageMinutes : totalUnusedOrMins;
+    const effectiveLeakageMins = totalUnusedOrMins > 0 ? totalUnusedOrMins : totalLeakageMinutes;
     const leakageHrs = (effectiveLeakageMins / 60).toFixed(1);
     const ovHrs = (overtimeMinutes / 60).toFixed(1);
 
@@ -1444,11 +1445,12 @@ function AppShell() {
           };
         }).sort((a, b) => a.room.localeCompare(b.room));
 
-    const totalWastageMins = lateStartsMins + turnoverOverrunMins + effectiveLeakageMins + 120;
-    const latePct = Math.round((lateStartsMins / (totalWastageMins || 1)) * 100) || 28;
-    const turnPct = Math.round((turnoverOverrunMins / (totalWastageMins || 1)) * 100) || 24;
-    const gapsPct = Math.round((effectiveLeakageMins / (totalWastageMins || 1)) * 100) || 26;
-    const unfilledPct = Math.max(0, 100 - latePct - turnPct - gapsPct);
+    const unfilledBlockMins = Math.max(0, totalUnusedOrMins - totalLeakageMinutes);
+    const totalWastageMins = lateStartsMins + turnoverOverrunMins + totalLeakageMinutes + unfilledBlockMins;
+    const latePct = totalWastageMins > 0 ? Math.round((lateStartsMins / totalWastageMins) * 100) : 0;
+    const turnPct = totalWastageMins > 0 ? Math.round((turnoverOverrunMins / totalWastageMins) * 100) : 0;
+    const gapsPct = totalWastageMins > 0 ? Math.round((totalLeakageMinutes / totalWastageMins) * 100) : 0;
+    const unfilledPct = totalWastageMins > 0 ? Math.max(0, 100 - latePct - turnPct - gapsPct) : 0;
 
     const rootCauses = [
       { name: 'Late Starts (Surgeon delay)', pct: latePct, color: 'var(--color-blue)' },
@@ -1463,15 +1465,25 @@ function AppShell() {
       { name: 'Unfilled Blocks', value: unfilledPct, percentage: unfilledPct, color: 'var(--color-orange)' }
     ];
 
+    const blockLedgersOnly = (utilBundle.surgeonLedgers || []).filter((l) => l.allocation_mode !== 'OPEN_POOL');
+    const ledgerAlloc = blockLedgersOnly.reduce((s, l) => s + Number(l.allocated_minutes || 0), 0);
+    const ledgerUsed = blockLedgersOnly.reduce((s, l) => s + Number(l.in_block_minutes || 0), 0);
+    const ledgerReleased = blockLedgersOnly.reduce((s, l) => s + Number(l.on_time_released_minutes || 0) + Number(l.late_released_minutes || 0), 0);
+    const ledgerWasted = blockLedgersOnly.reduce((s, l) => s + Number(l.unused_abandoned_minutes || 0), 0);
+
     let totalUsedAll = 0;
     Object.values(roomUtilization).forEach(r => totalUsedAll += r.used);
     const totalAvailAll = Math.max(
       1,
       utilBundle.facilityCapacitySummary.totalStaffedMinutes || (Math.max(datesSet.size, 1) * 540 * Math.max(Object.keys(roomUtilization).length, 1))
     );
-    const utilizedPct = Math.min(85, Math.round((totalUsedAll / totalAvailAll) * 100)) || 65;
-    const releasedPct = Math.min(25, Math.round((cancelledMinutes / totalAvailAll) * 100)) || 18;
-    const wastedPct = Math.max(5, 100 - utilizedPct - releasedPct);
+    const allocDenom = ledgerAlloc > 0 ? ledgerAlloc : totalAvailAll;
+    const rawUtilized = ledgerAlloc > 0 ? ledgerUsed : totalUsedAll;
+    const rawReleased = ledgerAlloc > 0 ? ledgerReleased : cancelledMinutes;
+    const rawWasted = ledgerAlloc > 0 ? ledgerWasted : Math.max(0, totalAvailAll - totalUsedAll - cancelledMinutes);
+    const utilizedPct = Math.min(100, Math.round((rawUtilized / allocDenom) * 100));
+    const releasedPct = Math.min(100 - utilizedPct, Math.round((rawReleased / allocDenom) * 100));
+    const wastedPct = Math.max(0, Math.min(100 - utilizedPct - releasedPct, Math.round((rawWasted / allocDenom) * 100)));
 
     const blockAllocPie = [
       { name: 'Utilized Blocks', value: utilizedPct, percentage: utilizedPct, color: 'var(--color-green)' },
@@ -1503,7 +1515,7 @@ function AppShell() {
       blockAllocPie,
       turnoverEffPie
     };
-  }, [filteredSurgeries, operatingRoomsList, orBlockScheduleList, orBlockDefinitionsList, roomStaffingWindowsList, surgeonsList]);
+  }, [filteredSurgeries, operatingRoomsList, orBlockScheduleList, orBlockDefinitionsList, roomStaffingWindowsList, surgeonsList, timeframeDateWindow.windowStartDate, timeframeDateWindow.windowEndDate]);
 
   const executiveOverviewMetrics = React.useMemo(() => {
     let netRevenue = 0;

@@ -169,13 +169,15 @@ export function calculateFacilityBlockSummaryKpis(periodLedgers = []) {
   const totalWastedMinutes = periodLedgers.reduce((acc, l) => acc + Number(l.unused_abandoned_minutes || 0), 0);
   const totalCost = periodLedgers.reduce((acc, l) => acc + Number(l.wastage_opportunity_cost || 0), 0);
 
-  const avgAdjustedUtilPct = Number(
-    (periodLedgers.reduce((acc, l) => acc + Number(l.adjusted_utilization_pct || 0), 0) / periodLedgers.length).toFixed(1)
-  );
+  const blockLedgers = periodLedgers.filter(l => l.allocation_mode !== 'OPEN_POOL');
 
-  const avgReleaseCompliancePct = Number(
-    (periodLedgers.reduce((acc, l) => acc + Number(l.release_compliance_pct || 0), 0) / periodLedgers.length).toFixed(1)
-  );
+  const avgAdjustedUtilPct = blockLedgers.length > 0
+    ? Number((blockLedgers.reduce((acc, l) => acc + Number(l.adjusted_utilization_pct || 0), 0) / blockLedgers.length).toFixed(1))
+    : 0.00;
+
+  const avgReleaseCompliancePct = blockLedgers.length > 0
+    ? Number((blockLedgers.reduce((acc, l) => acc + Number(l.release_compliance_pct || 0), 0) / blockLedgers.length).toFixed(1))
+    : 0.00;
 
   const probationaryCount = periodLedgers.filter(l => l.rightsizing_action === 'PROBATIONARY_NOTICE').length;
   const expandCandidateCount = periodLedgers.filter(l => l.rightsizing_action === 'EXPAND_ALLOCATION').length;

@@ -84,7 +84,9 @@ export function calculateTurnoverInclusivePct(inRoomMinutes, turnoverMinutes, st
  */
 export function calculatePrimeTimeUtilizationPct(primeCaseMinutes, primeStaffedMinutes = 480) {
   const primeCase = Number(primeCaseMinutes) || 0;
-  const primeStaffed = Number(primeStaffedMinutes) || 480;
+  const primeStaffed = (primeStaffedMinutes === undefined || primeStaffedMinutes === null)
+    ? 480
+    : (Number(primeStaffedMinutes) || 0);
   if (primeStaffed <= 0 || primeCase <= 0) return 0.00;
   const pct = (primeCase / primeStaffed) * 100;
   return Number(pct.toFixed(2));
@@ -178,7 +180,15 @@ export function calculateFacilityUtilizationKpis(dailySnapshots = [], blockSnaps
   const totalInRoomMinutes = dailySnapshots.reduce((acc, d) => acc + Number(d.in_room_case_minutes || 0), 0);
   const totalTurnoverMinutes = dailySnapshots.reduce((acc, d) => acc + Number(d.turnover_minutes || 0), 0);
   const totalPrimeCaseMinutes = dailySnapshots.reduce((acc, d) => acc + Number(d.prime_time_case_minutes || 0), 0);
-  const totalPrimeStaffedMinutes = dailySnapshots.reduce((acc, d) => acc + Number(d.prime_time_staffed_minutes || 480), 0);
+  const totalPrimeStaffedMinutes = dailySnapshots.reduce((acc, d) => {
+    if (d.prime_time_staffed_minutes !== undefined && d.prime_time_staffed_minutes !== null) {
+      return acc + (Number(d.prime_time_staffed_minutes) || 0);
+    }
+    if (d.staffed_minutes !== undefined && d.staffed_minutes !== null) {
+      return acc + Math.min(Number(d.staffed_minutes) || 0, 480);
+    }
+    return acc + 480;
+  }, 0);
   const totalOvertimeMinutes = dailySnapshots.reduce((acc, d) => acc + Number(d.overtime_minutes || 0), 0);
   const totalCasesCount = dailySnapshots.reduce((acc, d) => acc + Number(d.case_count || 0), 0);
 
