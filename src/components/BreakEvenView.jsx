@@ -78,6 +78,9 @@ export default function BreakEvenView({
     const ebitdaVal = activePeriod?.ebitda ?? -(opexConfig.monthlyFixedOpex || 0);
     const fullModel = {
       ...m,
+      status: MODEL_STATUSES.ACTIVE_BENCHMARK,
+      approvedAt: new Date().toISOString().slice(0, 10),
+      frozenHash: 'LIVE-COMPUTED-BASELINE',
       baselinePeriodCode: m.periodCode || 'NONE',
       operatingDaysPerMonth: days,
       totalVariableCosts: activePeriod?.totalDirectCosts || 0,
@@ -89,7 +92,7 @@ export default function BreakEvenView({
       analysis: { model: fullModel, specialties: be?.specialties || [] },
       telemetry: {
         ...fullModel,
-        status: MODEL_STATUSES.ACTIVE_BASELINE,
+        status: MODEL_STATUSES.ACTIVE_BENCHMARK,
         dailyBreakEvenCases: dailyBe
       }
     };
@@ -587,8 +590,8 @@ export default function BreakEvenView({
                     {spec.specialtyBreakEvenCases} cases
                   </td>
                   <td className="be-td text-right font-mono">
-                    <span className={`be-table-pill ${spec.marginOfSafetyCases > 10 ? 'favorable' : 'neutral'}`}>
-                      +{spec.marginOfSafetyCases} ({formatPercent(spec.marginOfSafetyPercent)})
+                    <span className={`be-table-pill ${spec.marginOfSafetyCases > 10 ? 'favorable' : (spec.marginOfSafetyCases < 0 ? 'critical' : 'neutral')}`}>
+                      {spec.marginOfSafetyCases >= 0 ? '+' : ''}{spec.marginOfSafetyCases} ({formatPercent(spec.marginOfSafetyPercent)})
                     </span>
                   </td>
                 </tr>
@@ -597,8 +600,8 @@ export default function BreakEvenView({
             <tfoot>
               <tr className="be-tfoot-tr font-bold">
                 <td className="be-td text-left">ASC Total / Weighted Average</td>
-                <td className="be-td text-right font-mono">240 cases</td>
-                <td className="be-td text-right font-mono">76m</td>
+                <td className="be-td text-right font-mono">{(analysis?.specialties || []).reduce((acc, sp) => acc + (Number(sp.volumeCases) || 0), 0) || telemetry.baselineCases || 0} cases</td>
+                <td className="be-td text-right font-mono">{Math.round(telemetry.avgDurationMinutes || 76)}m</td>
                 <td className="be-td text-right font-mono">{formatCurrency(telemetry.averageRevenuePerCase)}</td>
                 <td className="be-td text-right font-mono">{formatCurrency(telemetry.averageVariableCostPerCase)}</td>
                 <td className="be-td text-right font-mono text-emerald">{formatCurrency(telemetry.unitContributionMargin)}</td>
@@ -606,8 +609,8 @@ export default function BreakEvenView({
                 <td className="be-td text-right font-mono text-amber">{formatCurrency(telemetry.fixedOverheadCosts)}</td>
                 <td className="be-td text-right font-mono">{telemetry.breakEvenCases} cases</td>
                 <td className="be-td text-right font-mono">
-                  <span className="be-table-pill favorable">
-                    +{telemetry.marginOfSafetyCases} ({formatPercent(telemetry.marginOfSafetyPercent)})
+                  <span className={`be-table-pill ${telemetry.marginOfSafetyCases >= 0 ? 'favorable' : 'critical'}`}>
+                    {telemetry.marginOfSafetyCases >= 0 ? '+' : ''}{telemetry.marginOfSafetyCases} ({formatPercent(telemetry.marginOfSafetyPercent)})
                   </span>
                 </td>
               </tr>

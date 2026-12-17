@@ -204,10 +204,11 @@ export function calculateFacilityUtilizationKpis(dailySnapshots = [], blockSnaps
     ? Number(((totalPrimeCaseMinutes / totalPrimeStaffedMinutes) * 100).toFixed(1))
     : 0.00;
 
-  // Block compliance calculation
-  const compliantBlocksCount = blockSnapshots.filter(b => b.block_utilization_pct >= b.target_utilization_pct).length;
-  const blockComplianceRatePct = blockSnapshots.length > 0
-    ? Number(((compliantBlocksCount / blockSnapshots.length) * 100).toFixed(1))
+  // Block compliance calculation (exclude OPEN_POOL non-block surgeons)
+  const scopedBlockSnapshots = blockSnapshots.filter(b => b.allocation_mode !== 'OPEN_POOL');
+  const compliantBlocksCount = scopedBlockSnapshots.filter(b => b.block_utilization_pct >= b.target_utilization_pct).length;
+  const blockComplianceRatePct = scopedBlockSnapshots.length > 0
+    ? Number(((compliantBlocksCount / scopedBlockSnapshots.length) * 100).toFixed(1))
     : 0.00;
 
   const totalRevenue = blockSnapshots.reduce((acc, b) => acc + Number(b.net_revenue_generated || 0), 0);

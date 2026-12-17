@@ -866,7 +866,7 @@
 .ciu-recall-results {
   margin-top: 1rem;
   max-height: 280px;
-  overflow-y: auto;
+  overflow: auto;
   border: 1px solid var(--border-color);
   border-radius: 0.5rem;
   background: var(--bg-main);

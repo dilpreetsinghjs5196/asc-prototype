@@ -69,7 +69,7 @@ function isFavorableVariance(line) {
   const v = Number(line?.varianceAmount) || 0;
   const section = String(line?.section || '').toUpperCase();
   const isCost = COST_LINE_PATTERN.test(String(line?.lineCode || '')) || /COST|DEDUCTION|EXPENSE|OPEX/.test(section);
-  const isNegativeSignedCost = isCost && (Number(line?.actualAmount || 0) < 0 || Number(line?.budgetAmount || 0) < 0);
+  const isNegativeSignedCost = isCost && (Number(line?.amount ?? line?.actualAmount ?? 0) < 0 || Number(line?.budgetAmount || 0) < 0);
   if (isNegativeSignedCost) return v >= 0;
   return isCost ? v <= 0 : v >= 0;
 }
@@ -418,7 +418,7 @@ export default function ManagementPnlView({
         const fixedAmt = Math.abs(Number(telemetry?.totalFixedOverhead || 0));
         const depAmt = Math.abs(Number(telemetry?.totalDepAmort || 0));
         const noiAmt = Math.max(0, Number(telemetry?.netOperatingIncome || 0));
-        const denom = Math.max(1, nprBase, directAmt + varAmt + fixedAmt + depAmt + noiAmt);
+        const denom = Math.max(1, nprBase);
         const pct = (v) => Number(((v / denom) * 100).toFixed(1));
         return (
           <div className="pnl-allocation-card">

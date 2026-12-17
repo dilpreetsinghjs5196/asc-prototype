@@ -972,7 +972,7 @@
 .exhibit-table-box {
   border: 1px solid var(--border-color, #e2e8f0);
   border-radius: 8px;
-  overflow: hidden;
+  overflow-x: auto;
 }
 
 .strategy-box {

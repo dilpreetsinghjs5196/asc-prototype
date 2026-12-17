@@ -264,7 +264,7 @@ export default function MonthlyCfoReportView({
           <div className="mcr-kpi-card">
             <div className="mcr-kpi-label"><DollarSign size={14} className="text-sky-600" />Net Patient Revenue</div>
             <div className="mcr-kpi-value">${Number(activeEdition.net_patient_revenue_usd).toLocaleString('en-US')}</div>
-            <div className="mcr-kpi-meta">Gross: ${Number(activeEdition.gross_charges_usd).toLocaleString('en-US')} · Budget Var: +${Number(activeEdition.budget_variance_usd).toLocaleString('en-US')}</div>
+            <div className="mcr-kpi-meta">Gross: ${Number(activeEdition.gross_charges_usd).toLocaleString('en-US')} · Budget Var: {Number(activeEdition.budget_variance_usd || 0) >= 0 ? '+' : '-'}${Math.abs(Number(activeEdition.budget_variance_usd || 0)).toLocaleString('en-US')}</div>
           </div>
 
           <div className="mcr-kpi-card">
@@ -275,7 +275,11 @@ export default function MonthlyCfoReportView({
 
           <div className="mcr-kpi-card">
             <div className="mcr-kpi-label"><Landmark size={14} className="text-emerald-600" />Ending Cash & Liquidity</div>
-            <div className="mcr-kpi-value">${Number(activeEdition.ending_cash_usd).toLocaleString('en-US')}</div>
+            <div className="mcr-kpi-value">
+              {activeEdition.ending_cash_usd == null || activeEdition.ending_cash_usd === 'NOT CONFIGURED' || Number.isNaN(Number(activeEdition.ending_cash_usd))
+                ? 'Not Configured'
+                : `$${Number(activeEdition.ending_cash_usd).toLocaleString('en-US')}`}
+            </div>
             <div className="mcr-kpi-meta">DCOH: {activeEdition.days_cash_on_hand}d · Cash/EBITDA: {activeEdition.cash_to_ebitda_conversion_pct}%</div>
           </div>
 
@@ -367,11 +371,25 @@ export default function MonthlyCfoReportView({
         <div className="mcr-card-panel">
           <h3>Monthly Cash Roll-Forward & GL Variance Check</h3>
           <div className="mcr-cash-grid">
-            <div className="mcr-cash-row"><span>Opening Cash Balance</span><strong>${Number(cashBridge.opening_cash_usd).toLocaleString('en-US', { minimumFractionDigits: 2 })}</strong></div>
+            <div className="mcr-cash-row">
+              <span>Opening Cash Balance</span>
+              <strong>
+                {cashBridge.opening_cash_usd == null || cashBridge.opening_cash_usd === 'NOT CONFIGURED' || Number.isNaN(Number(cashBridge.opening_cash_usd))
+                  ? 'Not Configured'
+                  : `$${Number(cashBridge.opening_cash_usd).toLocaleString('en-US', { minimumFractionDigits: 2 })}`}
+              </strong>
+            </div>
             <div className="mcr-cash-row"><span>(+) Operating Collections Inflows</span><strong className="text-emerald-600">+${Number(cashBridge.operating_cash_inflows_usd).toLocaleString('en-US', { minimumFractionDigits: 2 })}</strong></div>
             <div className="mcr-cash-row"><span>(-) Payroll & AP Supplier Outflows</span><strong className="text-rose-600">-${Number(cashBridge.payroll_ap_outflows_usd).toLocaleString('en-US', { minimumFractionDigits: 2 })}</strong></div>
             <div className="mcr-cash-row"><span>(-) CapEx & Debt Service Outflows</span><strong className="text-rose-600">-${Number(cashBridge.capex_debt_outflows_usd).toLocaleString('en-US', { minimumFractionDigits: 2 })}</strong></div>
-            <div className="mcr-cash-row mcr-cash-total"><span>Closing Reconciled Cash Balance</span><strong>${Number(cashBridge.closing_cash_usd).toLocaleString('en-US', { minimumFractionDigits: 2 })}</strong></div>
+            <div className="mcr-cash-row mcr-cash-total">
+              <span>Closing Reconciled Cash Balance</span>
+              <strong>
+                {cashBridge.closing_cash_usd == null || cashBridge.closing_cash_usd === 'NOT CONFIGURED' || Number.isNaN(Number(cashBridge.closing_cash_usd))
+                  ? 'Not Configured'
+                  : `$${Number(cashBridge.closing_cash_usd).toLocaleString('en-US', { minimumFractionDigits: 2 })}`}
+              </strong>
+            </div>
             <div className="mcr-cash-row"><span>Sub-Ledger to Bank GL Variance</span><span className="mcr-badge mcr-badge-emerald">${Number(cashBridge.cash_variance_against_gl_usd).toFixed(2)} (RECONCILED)</span></div>
           </div>
         </div>

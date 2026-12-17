@@ -3765,13 +3765,14 @@ export function buildLiveRcmAndLeakage(
       opportunities.push({
         id: `opp-unb-${s.id ?? idx + 1}`,
         opportunity_number: `OPP-UNB-${s.id ?? idx + 1}`,
-        category: 'UNBILLED_CASE',
+        category: 'UNBILLED_PROCEDURE',
         patient_name: patientName,
+        payer_name: payerMeta.payerName,
         procedure_name: procName,
         surgeon_name: surgeonName,
         potential_recovery_amount: estRev,
         recovery_probability: 90,
-        status: 'IDENTIFIED',
+        status: 'DETECTED',
         dos: s.date || 'N/A'
       });
     }
@@ -3794,13 +3795,14 @@ export function buildLiveRcmAndLeakage(
       opportunities.push({
         id: `opp-mc-${s.id ?? idx + 1}`,
         opportunity_number: `OPP-CHG-${s.id ?? idx + 1}`,
-        category: 'MISSING_CHARGES',
+        category: 'UNBILLED_IMPLANT',
         patient_name: patientName,
+        payer_name: payerMeta.payerName,
         procedure_name: procName,
         surgeon_name: surgeonName,
         potential_recovery_amount: 450,
         recovery_probability: 75,
-        status: 'IDENTIFIED',
+        status: 'DETECTED',
         dos: s.date || 'N/A'
       });
     }
@@ -3824,13 +3826,14 @@ export function buildLiveRcmAndLeakage(
       opportunities.push({
         id: `opp-und-${s.id ?? idx + 1}`,
         opportunity_number: `OPP-UND-${s.id ?? idx + 1}`,
-        category: 'CONTRACTUAL_UNDERPAYMENT',
+        category: 'CONTRACT_UNDERPAYMENT',
         patient_name: patientName,
+        payer_name: payerMeta.payerName,
         procedure_name: procName,
         surgeon_name: surgeonName,
         potential_recovery_amount: variance,
         recovery_probability: 70,
-        status: 'IDENTIFIED',
+        status: 'DETECTED',
         dos: s.date || 'N/A'
       });
     }
@@ -4023,9 +4026,13 @@ export function buildLiveRcmViewPayloads(
 
   const mapClaimStatusToRcmStatus = (cs) => {
     switch (cs) {
-      case 'PAID': return 'PAID';
+      case 'PAID':
+      case 'APPEAL_WON': return 'PAID';
       case 'PARTIALLY_PAID': return 'PARTIALLY_PAID';
       case 'DENIED': return 'DENIED';
+      case 'CLOSED':
+      case 'CLOSED_BALANCED': return 'CLOSED_BALANCED';
+      case 'APPEALED':
       case 'BILLED':
       case 'SUBMITTED':
       case 'IN_ADJUDICATION': return 'IN_ADJUDICATION';
@@ -4066,7 +4073,7 @@ export function buildLiveRcmViewPayloads(
       surgeonName: cl.surgeon_name,
       surgeon_name: cl.surgeon_name,
       primaryPayerName: cl.payer_name,
-      billingFormat: '837P_CMS1500',
+      billingFormat: 'CMS1500_PROFESSIONAL',
       claim_status: cl.claim_status,
       payment_status: cl.payment_status,
       rcmStatus,
@@ -4157,28 +4164,38 @@ export function buildLiveRcmViewPayloads(
     notes: pb.procedure
   }));
 
-  const implantCarveouts = base.implantCarveouts.map((ic, idx) => ({
-    id: ic.id,
-    recovery_action_tier: ic.shortfallAmount >= 1000 ? 'TIER_1_CRITICAL_RECOVERY' : 'TIER_2_HIGH_YIELD_DISPUTE',
-    carveout_leakage_type: 'COST_EXCEEDS_REIMB',
-    reimbursement_model: 'INVOICE_COST_PLUS',
-    discrepancy_status: 'IDENTIFIED',
-    carveout_priority_score: Math.min(99, Math.round(50 + ic.shortfallAmount / 50)),
-    patient_name: ic.patientName,
-    patient_mrn: `MRN-${ic.surgery_id ?? idx + 1}`,
-    claim_number: `CLM-${ic.surgery_id ?? idx + 1}`,
-    primary_cpt: ic.cptCode,
-    procedure_name: `CPT ${ic.cptCode}`,
-    payer_name: ic.payerName,
-    date_of_service: ic.dos,
-    device_name: 'Logged Surgical Implant',
-    hcpcs_device_code: 'C1713',
-    invoice_cost: ic.implantCost,
-    expected_reimbursement: ic.expectedReimbursement,
-    leakage_amount: ic.shortfallAmount,
-    days_until_deadline: 45,
-    recovered_amount: 0
-  }));
+  const implantCarveouts = base.implantCarveouts.map((ic, idx) => {
+    const expectedCarveout = round2(ic.expectedReimbursement || 0);
+    const shortfall = round2(ic.shortfallAmount || 0);
+    const payerPaid = round2(Math.max(0, expectedCarveout - shortfall));
+    return {
+      id: ic.id,
+      recovery_action_tier: shortfall >= 1000 ? 'TIER_1_CRITICAL_RECOVERY' : 'TIER_2_HIGH_YIELD_DISPUTE',
+      carveout_leakage_type: 'MARKUP_UNDERPAID',
+      reimbursement_model: 'INVOICE_COST_PLUS_PERCENT',
+      discrepancy_status: 'DETECTED',
+      carveout_priority_score: Math.min(99, Math.round(50 + shortfall / 50)),
+      patient_name: ic.patientName,
+      patient_mrn: `MRN-${ic.surgery_id ?? idx + 1}`,
+      claim_number: `CLM-${ic.surgery_id ?? idx + 1}`,
+      primary_cpt: ic.cptCode,
+      procedure_name: `CPT ${ic.cptCode}`,
+      payer_name: ic.payerName,
+      vendor_name: ic.vendorName || 'Surgical Vendor',
+      date_of_service: ic.dos,
+      device_name: 'Logged Surgical Implant',
+      hcpcs_device_code: 'C1713',
+      invoice_attached: false,
+      invoice_cost: ic.implantCost,
+      expected_reimbursement: expectedCarveout,
+      expected_carveout_amount: expectedCarveout,
+      payer_paid_carveout: payerPaid,
+      carveout_variance: shortfall,
+      leakage_amount: shortfall,
+      days_until_deadline: 45,
+      recovered_amount: 0
+    };
+  });
 
   const priorityOpportunities = leakageOpportunities.map((o, idx) => {
     const val = round2(o.potential_recovery_amount || 0);
@@ -4191,7 +4208,7 @@ export function buildLiveRcmViewPayloads(
     const tier = val >= 2500 ? 'TIER_1_CRITICAL' : (val >= 1000 ? 'TIER_2_HIGH_YIELD' : 'TIER_3_STANDARD');
     return {
       id: o.id,
-      source_module: o.category === 'UNBILLED_CASE' ? 'UNBILLED_CASE' : (o.category === 'CONTRACTUAL_UNDERPAYMENT' ? 'PAYER_UNDERPAYMENT' : 'IMPLANT_CARVEOUT'),
+      source_module: o.category === 'UNBILLED_PROCEDURE' ? 'UNBILLED_CASE' : (o.category === 'CONTRACT_UNDERPAYMENT' ? 'PAYER_UNDERPAYMENT' : 'IMPLANT_CARVEOUT'),
       priority_action_tier: tier,
       item_status: 'IDENTIFIED',
       rops_priority_score: ropsScore,
@@ -4528,9 +4545,9 @@ export function buildLiveRcmViewPayloads(
           denialDate: cl.dos || DEFAULT_REFERENCE_DATE,
           filingDeadlineDays: 45,
           appealDeadlineDate: addDaysIso(cl.dos, 45),
-          assignedTeam: isAuth ? 'CODING_BILLING' : 'CLINICAL_APPEALS',
+          assignedTeam: isAuth ? 'BILLING_AND_CODING' : 'CLINICAL_APPEALS',
           assignedUser: 'Assigned RCM Specialist',
-          status: isAppealedClaim ? 'APPEAL_SUBMITTED' : 'OPEN',
+          status: isAppealedClaim ? 'APPEALED_LEVEL_1' : 'IDENTIFIED',
           currentAppealLevel: isAppealedClaim ? 1 : 0,
           procedureDescription: cl.procedure_name,
           notes: `Synced from live Case ${cl.claim_number}`
@@ -4547,7 +4564,7 @@ export function buildLiveRcmViewPayloads(
           payerName: cl.payer_name,
           procedureName: cl.procedure_name,
           appealLevel: 'LEVEL_1_RECONSIDERATION',
-          status: cl.claim_status === 'APPEAL_WON' ? 'OVERTURNED_FULL' : (isAppealedClaim ? 'IN_PAYER_REVIEW' : 'DRAFT_PREPARING'),
+          status: cl.claim_status === 'APPEAL_WON' ? 'OVERTURNED_FULL' : (isAppealedClaim ? 'IN_PAYER_REVIEW' : 'DRAFT'),
           appealedAmount: round2(cl.expected_reimbursement || cl.total_charges),
           recoveredAmount: cl.claim_status === 'APPEAL_WON' ? round2(cl.insurance_paid) : 0,
           submissionChannel: 'CLEARINGHOUSE_ELECTRONIC_275',
@@ -4558,8 +4575,8 @@ export function buildLiveRcmViewPayloads(
           assignedSpecialist: 'Facility RCM Specialist',
           clinicalRationale: `Appeal packet for ${cl.procedure_name} (${cl.claim_number}) under ${cl.payer_name}.`,
           evidenceExhibits: [
-            { id: `ev-hp-${idx}`, type: 'CLINICAL_CHART_NOTES', title: 'H&P Pre-Op Clearance Record', isVerified: Boolean(cl.hp_cleared), verifiedAt: cl.hp_cleared ? cl.dos : null },
-            { id: `ev-lab-${idx}`, type: 'DIAGNOSTIC_RESULTS', title: 'Pre-Op Labs & Diagnostics', isVerified: Boolean(cl.labs_cleared), verifiedAt: cl.labs_cleared ? cl.dos : null }
+            { id: `ev-hp-${idx}`, type: 'OPERATIVE_NOTE', title: 'H&P Pre-Op Clearance Record', isVerified: Boolean(cl.hp_cleared), verifiedAt: cl.hp_cleared ? cl.dos : null },
+            { id: `ev-lab-${idx}`, type: 'LETTER_OF_MEDICAL_NECESSITY', title: 'Pre-Op Labs & Diagnostics', isVerified: Boolean(cl.labs_cleared), verifiedAt: cl.labs_cleared ? cl.dos : null }
           ]
         });
       }

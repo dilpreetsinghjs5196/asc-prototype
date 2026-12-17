@@ -363,12 +363,19 @@ export const payerRateService = {
         total_contract_allowable: stopLossAllowable,
         stop_loss_threshold: stopLossThreshold,
         stop_loss_percentage: stopLossPct,
-        line_items: procedures.map((p, idx) => ({
-          line_number: idx + 1,
-          cpt_code: p.cpt_code,
-          applied_methodology: 'STOP_LOSS',
-          final_line_allowable: Math.round(parseFloat(p.gross_charge || 0) * stopLossPct * 100) / 100
-        })),
+        line_items: procedures.map((p, idx) => {
+          const lineGross = parseFloat(p.gross_charge || 0);
+          const lineAllowable = Math.round(lineGross * stopLossPct * 100) / 100;
+          return {
+            line_number: idx + 1,
+            cpt_code: p.cpt_code,
+            service_description: p.description || p.procedure_name || 'Surgical Procedure',
+            line_billed_charge: lineGross,
+            applied_methodology: 'STOP_LOSS',
+            final_line_allowable: lineAllowable,
+            calculation_trace: `Stop-loss ${Math.round(stopLossPct * 100)}% of $${lineGross.toFixed(2)} gross`
+          };
+        }),
         calculation_hash: `sha256_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
         mathematical_trace: `Stop-loss threshold ($${stopLossThreshold}) breached by gross charges ($${totalBilledCharges}). Reimbursed at ${stopLossPct * 100}% of gross.`
       };

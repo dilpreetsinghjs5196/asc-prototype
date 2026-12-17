@@ -85,8 +85,9 @@ export default function DurationPredictionView({ surgeries: propSurgeries, activ
         const spec = s.specialty || 'GENERAL';
         const schedDur = Number(s.duration_minutes ?? s.scheduled_duration ?? s.duration ?? 60);
         const rawActual = s.actual_duration_minutes ?? s.actual_duration;
-        const hasActual = rawActual !== null && rawActual !== undefined && rawActual !== '' && Number.isFinite(Number(rawActual));
-        const actualMins = hasActual ? Number(rawActual) : null;
+        const parsedActual = Number(rawActual);
+        const hasActual = rawActual !== null && rawActual !== undefined && rawActual !== '' && Number.isFinite(parsedActual) && parsedActual > 0;
+        const actualMins = hasActual ? parsedActual : null;
 
         const key = `${surgeonName}::${cptCode}`;
         if (!groupMap.has(key)) {
@@ -137,7 +138,7 @@ export default function DurationPredictionView({ surgeries: propSurgeries, activ
           procedureName: g.procedureName,
           specialtyCode: g.specialtyCode,
           sampleSize: g.durations.length,
-          modelTier: g.durations.length >= 20 ? 'TIER_1_SURGEON_CPT' : 'TIER_2_FACILITY_CPT',
+          modelTier: g.durations.length >= 20 ? 'TIER_1_SURGEON_CPT' : 'TIER_3_FACILITY_CPT',
           confidenceLevel: conf,
           p50: stats.p50,
           p75: stats.p75,

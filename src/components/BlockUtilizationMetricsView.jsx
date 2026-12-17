@@ -130,10 +130,14 @@ export default function BlockUtilizationMetricsView({
     return base.filter((l) => (l.allocation_mode || 'BLOCK_HOLDER') === allocationFilter);
   }, [ledgers, searchTerm, specialtyFilter, actionFilter, allocationFilter]);
 
-  // Wastage Leaderboard (sorted descending by opportunity cost)
+  // Wastage Leaderboard (sorted descending by opportunity cost, excluding OPEN_POOL non-block surgeons)
+  const blockLedgers = useMemo(
+    () => ledgers.filter((l) => l.allocation_mode !== 'OPEN_POOL'),
+    [ledgers]
+  );
   const wastageLeaderboard = useMemo(() => {
-    return [...ledgers].sort((a, b) => b.wastage_opportunity_cost - a.wastage_opportunity_cost);
-  }, [ledgers]);
+    return [...blockLedgers].sort((a, b) => b.wastage_opportunity_cost - a.wastage_opportunity_cost);
+  }, [blockLedgers]);
 
   // Open Governance Review Modal
   const handleOpenActionModal = (ledger) => {
@@ -244,7 +248,7 @@ export default function BlockUtilizationMetricsView({
           </div>
           <div className="metric-value">{kpis.avgAdjustedUtilPct}%</div>
           <div className="metric-footer">
-            Across {ledgers.length} active master blocks
+            Across {blockLedgers.length} active master blocks
           </div>
         </div>
 
@@ -827,7 +831,7 @@ export default function BlockUtilizationMetricsView({
                   </div>
                   <div>
                     <strong>Unused Abandoned Time:</strong> {(selectedLedger.unused_abandoned_minutes / 60).toFixed(1)} hrs
-                    (${selectedLedger.wastage_opportunity_cost.toLocaleString()} opportunity cost)
+                    (${Number(selectedLedger.wastage_opportunity_cost || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} opportunity cost)
                   </div>
                 </div>
 

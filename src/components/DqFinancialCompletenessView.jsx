@@ -83,16 +83,24 @@ export default function DqFinancialCompletenessView({
             const audit = buildLiveDataQualityAudit(surgeries, patients, surgeonsList, cptCodes, auditLogs);
             const ledger = buildLiveCaseLedgerAndMargins(surgeries, {}, null, cptCodes);
             const ledgerCases = ledger.ledgerCases || [];
-            const liveMargins = ledgerCases.slice(0, 120).map((lc, idx) => ({
-              id: `live-finm-${lc.surgery_id ?? idx}`,
-              case_identifier: lc.case_number || `CASE-${lc.surgery_id ?? idx + 1}`,
-              service_date: lc.dos || 'N/A',
-              primary_cpt: lc.primary_cpt || getCaseCptCodes(lc)[0] || '—',
-              billed_revenue: lc.net_revenue || 0,
-              direct_supply_implant_cost: (lc.implants_cost || 0) + (lc.supplies_cost || 0),
-              direct_labor_cost: lc.labor_cost || 0,
-              margin_readiness_status: (lc.net_revenue || 0) > 0 && ((lc.implants_cost || 0) + (lc.supplies_cost || 0) + (lc.labor_cost || 0)) > 0 ? 'COMPLETE' : 'PARTIAL'
-            }));
+            const allMarginRows = ledgerCases.map((lc, idx) => {
+              const supplyImplant = (lc.implants_cost || 0) + (lc.supplies_cost || 0);
+              const laborCost = lc.labor_cost || 0;
+              return {
+                id: `live-finm-${lc.surgery_id ?? idx}`,
+                case_identifier: lc.case_number || `CASE-${lc.surgery_id ?? idx + 1}`,
+                service_date: lc.dos || 'N/A',
+                primary_cpt: lc.primary_cpt || getCaseCptCodes(lc)[0] || '—',
+                billed_revenue: lc.net_revenue || 0,
+                direct_supply_implant_cost: supplyImplant,
+                direct_labor_cost: laborCost,
+                has_supply_implant_cost: supplyImplant > 0,
+                has_labor_allocation: laborCost > 0,
+                margin_readiness_status: (lc.net_revenue || 0) > 0 && (supplyImplant + laborCost) > 0 ? 'COMPLETE' : 'PARTIAL'
+              };
+            });
+            const liveMargins = allMarginRows.slice(0, 120);
+            const missingCostCasesCount = allMarginRows.filter((m) => m.margin_readiness_status !== 'COMPLETE').length;
             const livePeriods = (audit.dqFinancialPeriods || []).map((vp, idx) => ({
               id: `live-prd-${idx}`,
               period_code: vp.period || '2026-Q4',
@@ -103,25 +111,34 @@ export default function DqFinancialCompletenessView({
               gl_integrity_score: 0,
               financial_trust_score: audit.overallDqi,
               cash_variance_usd: 0,
-              missing_cost_cases_count: liveMargins.filter((m) => m.margin_readiness_status !== 'COMPLETE').length,
+              missing_cost_cases_count: missingCostCasesCount,
               trust_tier: audit.overallDqi >= 90 ? 'BOARD_TRUSTED' : 'PROVISIONAL',
               sha256_sync_seal: `live-fin-${idx}-${surgeries.length}`
             }));
             const liveExc = audit.exceptionTickets.map((eItem) => ({
               id: eItem.id,
+              exception_code: eItem.missingFields?.[0] || 'FIN_COMPLETENESS',
+              pillar_code: 'DIRECT_COST',
+              severity: eItem.severity || 'MEDIUM',
+              offending_identifier: eItem.caseRef,
               case_identifier: eItem.caseRef,
-              missing_component: eItem.missingFields.join(', '),
-              financial_impact_usd: 0,
-              remediation_status: 'OPEN',
+              missing_component: (eItem.missingFields || []).join(', '),
+              financial_exposure_usd: Number(eItem.financialExposureUsd || 0),
+              financial_impact_usd: Number(eItem.financialExposureUsd || 0),
+              description: eItem.summary || (eItem.missingFields || []).join(', '),
+              remediation_status: eItem.status || 'OPEN',
               detected_at: new Date().toISOString()
             }));
+            const verifiedCount = allMarginRows.filter((m) => m.margin_readiness_status === 'COMPLETE').length;
             setPeriods(livePeriods.length > 0 ? livePeriods : prd);
             setCaseMargins(liveMargins);
             setExceptions(liveExc);
             setPillars(p.map((pil) => ({ ...pil, current_score: audit.overallDqi })));
             setTelemetry({
               ...t,
+              latest_trust_score: audit.overallDqi,
               financial_trust_score: audit.overallDqi,
+              margin_verified_pct: allMarginRows.length > 0 ? Math.round((verifiedCount / allMarginRows.length) * 100) : 0,
               open_exceptions_count: liveExc.length
             });
           } else {
@@ -517,9 +534,9 @@ export default function DqFinancialCompletenessView({
                   <tr key={exc.id}>
                     <td className="fcs-mono-text font-bold text-danger">{exc.exception_code}</td>
                     <td><span className="fcs-tag-pill">{exc.pillar_code}</span></td>
-                    <td><span className={`fcs-severity-pill ${exc.severity.toLowerCase()}`}>{exc.severity}</span></td>
-                    <td className="fcs-mono-text">{exc.offending_identifier}</td>
-                    <td className="font-bold text-danger">${Number(exc.financial_exposure_usd).toFixed(2)}</td>
+                    <td><span className={`fcs-severity-pill ${(exc.severity || 'MEDIUM').toLowerCase()}`}>{exc.severity || 'MEDIUM'}</span></td>
+                    <td className="fcs-mono-text">{exc.offending_identifier || exc.case_identifier}</td>
+                    <td className="font-bold text-danger">${Number(exc.financial_exposure_usd || 0).toFixed(2)}</td>
                     <td className="fcs-muted">{exc.description}</td>
                     <td>
                       <span className={`fcs-status-pill ${exc.remediation_status === 'OPEN' ? 'warning' : 'active'}`}>

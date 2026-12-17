@@ -95,11 +95,16 @@ export default function DataQualityFrameworkView({
             });
             const liveExc = audit.exceptionTickets.map((tItem) => ({
               id: tItem.id,
-              rule_code: tItem.missingFields[0] || 'CASE_CHECK',
+              rule_code: tItem.missingFields?.[0] || 'CASE_CHECK',
               domain_code: 'CASE_COMPLETENESS',
+              target_domain: 'CASE_COMPLETENESS',
               record_ref: tItem.caseRef,
-              severity: tItem.severity,
-              remediation_status: tItem.status,
+              offending_record_id: tItem.caseRef,
+              field_name: (tItem.missingFields || []).join(', ') || 'Case Record',
+              observed_value: 'Missing',
+              expected_rule: tItem.summary || 'Required field populated',
+              severity: tItem.severity || 'MEDIUM',
+              remediation_status: tItem.status || 'OPEN',
               detected_issue: tItem.summary,
               detected_at: new Date().toISOString()
             }));
@@ -108,8 +113,9 @@ export default function DataQualityFrameworkView({
             setExceptions(liveExc);
             setTelemetry({
               ...t,
+              latest_dqi_score: audit.overallDqi,
               overall_dqi_score: audit.overallDqi,
-              active_rules_count: r.length,
+              active_rules_count: (r || []).filter((rule) => rule.is_active !== false).length,
               critical_exceptions_count: audit.exceptionTickets.filter((x) => x.severity === 'HIGH').length,
               open_exceptions_count: audit.exceptionTickets.length,
               certified_domains_count: liveDomains.filter((dm) => dm.trust_status === 'CERTIFIED').length,
@@ -554,7 +560,7 @@ export default function DataQualityFrameworkView({
                   <tr key={exc.id}>
                     <td className="dqf-mono-text font-bold text-danger">{exc.rule_code}</td>
                     <td><span className="dqf-tag-pill">{exc.target_domain}</span></td>
-                    <td><span className={`dqf-severity-pill ${exc.severity.toLowerCase()}`}>{exc.severity}</span></td>
+                    <td><span className={`dqf-severity-pill ${(exc.severity || 'MEDIUM').toLowerCase()}`}>{exc.severity || 'MEDIUM'}</span></td>
                     <td className="dqf-mono-text">{exc.offending_record_id}</td>
                     <td>
                       <div><strong>{exc.field_name}:</strong> {exc.observed_value}</div>

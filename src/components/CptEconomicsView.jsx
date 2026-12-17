@@ -661,6 +661,13 @@ export default function CptEconomicsView({
                     <span className="triad-val">{formatCurrency(selectedCpt.laborCostPerCase)}</span>
                     <span className="triad-sub">{selectedCpt.avgOperativeMinutes}m room minutes</span>
                   </div>
+                  {(selectedCpt.anesthesiaMedsCostPerCase || 0) > 0 && (
+                    <div className="triad-card">
+                      <span className="triad-label">Anesthesia &amp; Medications</span>
+                      <span className="triad-val">{formatCurrency(selectedCpt.anesthesiaMedsCostPerCase)}</span>
+                      <span className="triad-sub">Perioperative pharmacy &amp; anesthesia</span>
+                    </div>
+                  )}
                 </div>
               </div>
 

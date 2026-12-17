@@ -521,7 +521,7 @@ export function PayerMasterDirectory({ activeFacility, surgeries = null, payers:
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
               >
-                <option value="ALL">Status: All</option>
+                <option value="All">Status: All</option>
                 <option value="ACTIVE">Status: Active</option>
                 <option value="INACTIVE">Status: Inactive</option>
               </select>
@@ -824,7 +824,7 @@ export function PayerMasterDirectory({ activeFacility, surgeries = null, payers:
                 value={contractStatusFilter}
                 onChange={(e) => setContractStatusFilter(e.target.value)}
               >
-                <option value="ALL">Status: All</option>
+                <option value="All">Status: All</option>
                 <option value="ACTIVE">Status: Active</option>
                 <option value="DRAFT">Status: Draft</option>
                 <option value="PENDING_APPROVAL">Status: Pending Approval</option>
@@ -1612,7 +1612,7 @@ export function PayerMasterDirectory({ activeFacility, surgeries = null, payers:
                               <span className="cpt-badge">{line.cpt_code}</span>
                             </td>
                             <td><strong>{line.service_description}</strong></td>
-                            <td>${line.line_billed_charge.toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
+                            <td>${Number(line.line_billed_charge || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
                             <td>
                               <span className="badge badge-active">{line.applied_methodology}</span>
                             </td>

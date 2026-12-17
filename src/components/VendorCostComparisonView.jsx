@@ -61,8 +61,8 @@ export default function VendorCostComparisonView({
     let cancelled = false;
     setLoadedImplantData((d) => ({ ...d, status: 'loading' }));
     Promise.all([
-      supabase.from('case_devices').select('surgery_id, device_name, hcpcs_code, manufacturer, model_number, quantity, unit_cost').eq('facility_id', facilityIdForImplants),
-      supabase.from('facility_implant_sku_prices').select('sku_id, vendor_id, contract_unit_price, effective_from, effective_to, is_active').eq('facility_id', facilityIdForImplants).eq('is_active', true)
+      supabase.from('case_devices').select('surgery_id, device_name, hcpcs_code, manufacturer, model_number, catalog_number, quantity, quantity_implanted, unit_cost, verified_acquisition_cost, total_cost, usage_status, sourcing_channel').eq('facility_id', facilityIdForImplants),
+      supabase.from('facility_implant_sku_prices').select('sku_id, vendor_id, vendor, catalog_number, contract_unit_price, list_price_at_signing, effective_from, effective_to, is_active').eq('facility_id', facilityIdForImplants).eq('is_active', true)
     ]).then(([usageRes, pricingRes]) => {
       if (cancelled) return;
       setLoadedImplantData({
