@@ -11,10 +11,11 @@ import {
 } from '../analysisHelpers.js';
 
 export function analyzeDashboardAndScheduling(tabId, meta, snap) {
+  const capSummary = snap.liveOrBlock?.facilityCapacitySummary || {};
   const orSummary = snap.liveOrBlock?.summary || snap.liveOrBlock || {};
-  const occupiedMins = Number(orSummary.totalOccupiedMinutes ?? snap.totalOrHours * 60 ?? 0);
-  const eligibleMins = Number(orSummary.totalEligibleMinutes ?? orSummary.eligibleMinutes ?? 0);
-  const unusedMins = Number(orSummary.totalUnusedMinutes ?? Math.max(0, eligibleMins - occupiedMins));
+  const occupiedMins = Number(orSummary.totalOccupiedMinutes ?? capSummary.totalInRoomMinutes ?? snap.totalOrHours * 60 ?? 0);
+  const eligibleMins = Number(orSummary.totalEligibleMinutes ?? orSummary.eligibleMinutes ?? capSummary.totalStaffedMinutes ?? 0);
+  const unusedMins = Number(orSummary.totalUnusedMinutes ?? capSummary.totalUnusedOrMinutes ?? Math.max(0, eligibleMins - occupiedMins));
   const approxUtilPct = Number.isFinite(Number(orSummary.overallUtilizationPct)) && eligibleMins > 0
     ? roundTo(Number(orSummary.overallUtilizationPct), 1)
     : (eligibleMins > 0 ? clamp(roundTo((occupiedMins / eligibleMins) * 100, 1), 0, 100) : 0);

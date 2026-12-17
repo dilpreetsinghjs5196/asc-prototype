@@ -13,7 +13,8 @@ import {
   FileCheck,
   Sparkles,
   Layers,
-  Download
+  Download,
+  Printer
 } from 'lucide-react';
 import ModuleOverviewAnalysisView from './ModuleOverviewAnalysisView';
 import {
@@ -787,6 +788,10 @@ export default function BlockUtilizationMetricsView({
                 <button type="button" className="tab-btn" onClick={handleExportBlockedOnlyReport} title="Download detailed blocked-time report as CSV">
                   <Download size={14} />
                   <span>Export CSV</span>
+                </button>
+                <button type="button" className="tab-btn" onClick={() => window.print()} title="Print blocked-time utilization report">
+                  <Printer size={14} />
+                  <span>Print Report</span>
                 </button>
               </div>
             </div>
