@@ -1,0 +1,211 @@
+.maestro-dt-wrapper {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.maestro-dt-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 1.15rem;
+  border-bottom: 1px solid var(--border-light, #f1f5f9);
+  background: var(--bg-card, #ffffff);
+}
+
+.maestro-dt-left,
+.maestro-dt-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.maestro-dt-length {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.78rem;
+  color: var(--text-secondary, #475569);
+}
+
+.maestro-dt-length select {
+  padding: 0.28rem 0.45rem;
+  border-radius: 6px;
+  border: 1px solid var(--border-color, #cbd5e1);
+  background: var(--bg-card, #ffffff);
+  color: var(--text-primary, #0f172a);
+  font-size: 0.78rem;
+}
+
+.maestro-dt-search {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.maestro-dt-search-icon {
+  position: absolute;
+  left: 0.6rem;
+  color: var(--text-muted, #64748b);
+  pointer-events: none;
+}
+
+.maestro-dt-search input {
+  padding: 0.34rem 0.65rem 0.34rem 1.9rem;
+  border-radius: 6px;
+  border: 1px solid var(--border-color, #cbd5e1);
+  background: var(--bg-card, #ffffff);
+  color: var(--text-primary, #0f172a);
+  font-size: 0.8rem;
+  min-width: 200px;
+}
+
+.maestro-dt-search input:focus,
+.maestro-dt-length select:focus {
+  outline: none;
+  border-color: #0d9488;
+}
+
+.maestro-dt-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.34rem 0.65rem;
+  border-radius: 6px;
+  border: 1px solid var(--border-color, #cbd5e1);
+  background: var(--bg-card, #ffffff);
+  color: var(--text-primary, #0f172a);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.maestro-dt-btn:hover {
+  border-color: #0d9488;
+  color: #0d9488;
+}
+
+.maestro-dt-scroll {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.maestro-dt-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 0.8125rem;
+}
+
+.maestro-dt-sortable {
+  cursor: pointer;
+  user-select: none;
+}
+
+.maestro-dt-sortable:hover {
+  background-color: rgba(13, 148, 136, 0.06);
+}
+
+.maestro-dt-th-inner {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.maestro-dt-sort-icon {
+  display: inline-flex;
+  color: var(--text-muted, #94a3b8);
+  opacity: 0.65;
+}
+
+.maestro-dt-sort-icon.active {
+  color: #0d9488;
+  opacity: 1;
+}
+
+.maestro-dt-clickable-row:hover {
+  background-color: rgba(13, 148, 136, 0.05);
+}
+
+.maestro-dt-empty {
+  text-align: center;
+  padding: 2rem 1rem !important;
+  color: var(--text-muted, #64748b);
+}
+
+.maestro-dt-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.7rem 1.15rem;
+  border-top: 1px solid var(--border-light, #f1f5f9);
+  background: var(--bg-card, #ffffff);
+  font-size: 0.78rem;
+  color: var(--text-secondary, #475569);
+}
+
+.maestro-dt-pagination {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.maestro-dt-page-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.28rem 0.6rem;
+  border-radius: 6px;
+  border: 1px solid var(--border-color, #cbd5e1);
+  background: var(--bg-card, #ffffff);
+  color: var(--text-primary, #0f172a);
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.maestro-dt-page-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.maestro-dt-page-btn:not(:disabled):hover {
+  border-color: #0d9488;
+  color: #0d9488;
+}
+
+.maestro-dt-page-indicator {
+  font-weight: 600;
+  color: var(--text-primary, #0f172a);
+}
+
+[data-theme="dark"] .maestro-dt-toolbar,
+[data-theme="dark"] .maestro-dt-footer {
+  background: var(--bg-card, #1e293b);
+  border-color: var(--border-color, #334155);
+}
+
+[data-theme="dark"] .maestro-dt-length select,
+[data-theme="dark"] .maestro-dt-search input,
+[data-theme="dark"] .maestro-dt-btn,
+[data-theme="dark"] .maestro-dt-page-btn {
+  background: var(--bg-main, #0f172a);
+  border-color: var(--border-color, #334155);
+  color: var(--text-primary, #f1f5f9);
+}
+
+@media print {
+  .maestro-dt-toolbar,
+  .maestro-dt-footer {
+    display: none !important;
+  }
+
+  .maestro-dt-scroll {
+    overflow: visible !important;
+  }
+}

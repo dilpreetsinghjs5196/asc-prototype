@@ -25,6 +25,7 @@ import {
 import { buildLiveOrAndBlockUtilization } from '../services/liveCaseLogAnalyticsService';
 import { db } from '../lib/supabase';
 import { buildBlockVsOpenPoolSummary, blockVsOpenPoolSummaryToCsv } from '../utils/blockVsOpenPoolSummary';
+import DataTable from './ui/DataTable';
 import './BlockUtilizationMetricsView.css';
 
 const computeDefaultEffectiveDate = () => new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
@@ -689,80 +690,64 @@ export default function BlockUtilizationMetricsView({
               </div>
             </div>
 
-            <div className="table-responsive">
-              <table className="or-blockutil-table">
-                <thead>
-                  <tr>
-                    <th>Month</th>
-                    <th>Blocked Times</th>
-                    <th>Block Holders</th>
-                    <th>Allocated Block Hrs</th>
-                    <th>In-Block Used Hrs</th>
-                    <th>Released Hrs</th>
-                    <th>Unused Block Hrs</th>
-                    <th>In-Block Cases</th>
-                    <th>Raw Util %</th>
-                    <th>Adj Util %</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {blockedOnlySummary.rows.length === 0 ? (
-                    <tr>
-                      <td colSpan={10} className="empty-table-cell">
-                        No scheduled block windows found in the selected period.
-                      </td>
-                    </tr>
-                  ) : (
-                    blockedOnlySummary.rows.map((r) => (
-                      <tr
-                        key={r.month}
-                        onClick={() => setSelectedBlockedMonth(selectedBlockedMonth === r.month ? 'ALL' : r.month)}
-                        style={{
-                          cursor: 'pointer',
-                          backgroundColor: selectedBlockedMonth === r.month ? 'rgba(13, 148, 136, 0.08)' : undefined
-                        }}
-                        title="Click to filter the detailed report below to this month"
-                      >
-                        <td><strong>{r.month}</strong></td>
-                        <td>{r.blockSessions}</td>
-                        <td>{r.surgeonCount}</td>
-                        <td>{r.allocatedHours.toFixed(1)} h</td>
-                        <td><strong>{r.inBlockUsedHours.toFixed(1)} h</strong></td>
-                        <td>{r.releasedHours.toFixed(1)} h</td>
-                        <td>{r.unusedHours.toFixed(1)} h</td>
-                        <td>{r.cases}</td>
-                        <td>
-                          <span className={`clinical-badge ${r.rawUtilPct >= 75 ? 'badge-emerald' : r.rawUtilPct >= 50 ? 'badge-amber' : 'badge-crimson'}`}>
-                            {r.rawUtilPct}%
-                          </span>
-                        </td>
-                        <td>
-                          <span className={`clinical-badge ${r.adjUtilPct >= 75 ? 'badge-emerald' : r.adjUtilPct >= 50 ? 'badge-amber' : 'badge-crimson'}`}>
-                            {r.adjUtilPct}%
-                          </span>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-                {blockedOnlySummary.rows.length > 0 && (
-                  <tfoot>
-                    <tr className="font-bold">
-                      <td>Total (Selected Period)</td>
-                      <td>{blockedOnlySummary.totals.blockSessions}</td>
-                      <td>{blockedOnlySummary.totals.blockHolderCount}</td>
-                      <td>{blockedOnlySummary.totals.allocatedHours.toFixed(1)} h</td>
-                      <td>{blockedOnlySummary.totals.inBlockUsedHours.toFixed(1)} h</td>
-                      <td>{blockedOnlySummary.totals.releasedHours.toFixed(1)} h</td>
-                      <td>{blockedOnlySummary.totals.unusedHours.toFixed(1)} h</td>
-                      <td>{blockedOnlySummary.totals.cases}</td>
-                      <td>{blockedOnlySummary.totals.rawUtilPct}%</td>
-                      <td>{blockedOnlySummary.totals.adjUtilPct}%</td>
-                    </tr>
-                  </tfoot>
-                )}
-              </table>
-            </div>
+            <DataTable
+              tableClassName="or-blockutil-table"
+              data={blockedOnlySummary.rows}
+              rowKey="month"
+              defaultSortKey="month"
+              defaultSortDir="asc"
+              defaultPageSize={25}
+              searchable={false}
+              emptyMessage="No scheduled block windows found in the selected period."
+              onRowClick={(r) => setSelectedBlockedMonth(selectedBlockedMonth === r.month ? 'ALL' : r.month)}
+              getRowStyle={(r) => ({
+                cursor: 'pointer',
+                backgroundColor: selectedBlockedMonth === r.month ? 'rgba(13, 148, 136, 0.08)' : undefined
+              })}
+              getRowTitle={() => 'Click to filter the detailed report below to this month'}
+              columns={[
+                { key: 'month', header: 'Month', render: (r) => <strong>{r.month}</strong> },
+                { key: 'blockSessions', header: 'Blocked Times' },
+                { key: 'surgeonCount', header: 'Block Holders' },
+                { key: 'allocatedHours', header: 'Allocated Block Hrs', render: (r) => `${r.allocatedHours.toFixed(1)} h` },
+                { key: 'inBlockUsedHours', header: 'In-Block Used Hrs', render: (r) => <strong>{r.inBlockUsedHours.toFixed(1)} h</strong> },
+                { key: 'releasedHours', header: 'Released Hrs', render: (r) => `${r.releasedHours.toFixed(1)} h` },
+                { key: 'unusedHours', header: 'Unused Block Hrs', render: (r) => `${r.unusedHours.toFixed(1)} h` },
+                { key: 'cases', header: 'In-Block Cases' },
+                {
+                  key: 'rawUtilPct',
+                  header: 'Raw Util %',
+                  render: (r) => (
+                    <span className={`clinical-badge ${r.rawUtilPct >= 75 ? 'badge-emerald' : r.rawUtilPct >= 50 ? 'badge-amber' : 'badge-crimson'}`}>
+                      {r.rawUtilPct.toFixed(1)}%
+                    </span>
+                  )
+                },
+                {
+                  key: 'adjUtilPct',
+                  header: 'Adj Util %',
+                  render: (r) => (
+                    <span className={`clinical-badge ${r.adjUtilPct >= 75 ? 'badge-emerald' : r.adjUtilPct >= 50 ? 'badge-amber' : 'badge-crimson'}`}>
+                      {r.adjUtilPct.toFixed(1)}%
+                    </span>
+                  )
+                }
+              ]}
+              footerRow={blockedOnlySummary.rows.length > 0 ? (
+                <tr className="font-bold">
+                  <td>Total (Selected Period)</td>
+                  <td>{blockedOnlySummary.totals.blockSessions}</td>
+                  <td>{blockedOnlySummary.totals.blockHolderCount}</td>
+                  <td>{blockedOnlySummary.totals.allocatedHours.toFixed(1)} h</td>
+                  <td>{blockedOnlySummary.totals.inBlockUsedHours.toFixed(1)} h</td>
+                  <td>{blockedOnlySummary.totals.releasedHours.toFixed(1)} h</td>
+                  <td>{blockedOnlySummary.totals.unusedHours.toFixed(1)} h</td>
+                  <td>{blockedOnlySummary.totals.cases}</td>
+                  <td>{blockedOnlySummary.totals.rawUtilPct.toFixed(1)}%</td>
+                  <td>{blockedOnlySummary.totals.adjUtilPct.toFixed(1)}%</td>
+                </tr>
+              ) : null}
+            />
           </div>
 
           <div className="table-card" style={{ marginTop: '1rem' }}>
@@ -796,69 +781,94 @@ export default function BlockUtilizationMetricsView({
               </div>
             </div>
 
-            <div className="table-responsive">
-              <table className="or-blockutil-table">
-                <thead>
-                  <tr>
-                    <th>Date</th>
-                    <th>Surgeon</th>
-                    <th>Suite</th>
-                    <th>Blocked Window</th>
-                    <th>Allocated Hrs</th>
-                    <th>In-Block Used Hrs</th>
-                    <th>Released Hrs</th>
-                    <th>Unused Hrs</th>
-                    <th>Cases</th>
-                    <th>Raw Util %</th>
-                    <th>Adj Util %</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredBlockedDetailRows.length === 0 ? (
-                    <tr>
-                      <td colSpan={11} className="empty-table-cell">
-                        No scheduled blocked sessions found for the selected month.
-                      </td>
-                    </tr>
-                  ) : (
-                    filteredBlockedDetailRows.map((row) => {
-                      const allocMins = Number(row.allocated_minutes) || 0;
-                      const usedMins = Number(row.utilized_minutes) || 0;
-                      const relMins = Number(row.released_on_time_minutes) || 0;
-                      const unusedMins = Number(row.unused_block_minutes) || 0;
-                      const rawPct = allocMins > 0 ? Number(((usedMins / allocMins) * 100).toFixed(1)) : 0;
-                      const netDenom = Math.max(0, allocMins - relMins);
-                      const adjPct = netDenom > 0
-                        ? Number(((usedMins / netDenom) * 100).toFixed(1))
-                        : Number((Number(row.utilization_pct) || 0).toFixed(1));
-                      return (
-                        <tr key={row.id}>
-                          <td style={{ whiteSpace: 'nowrap' }}><strong>{row.date}</strong></td>
-                          <td><strong>{row.surgeon_name}</strong></td>
-                          <td><span className="badge-room">{row.room_number}</span></td>
-                          <td><span className="clinical-badge badge-emerald">{row.block_window}</span></td>
-                          <td>{(allocMins / 60).toFixed(1)} h</td>
-                          <td><strong>{(usedMins / 60).toFixed(1)} h</strong></td>
-                          <td>{(relMins / 60).toFixed(1)} h</td>
-                          <td className={unusedMins >= 90 ? 'text-amber font-bold' : 'text-slate'}>{(unusedMins / 60).toFixed(1)} h</td>
-                          <td>{row.case_count}</td>
-                          <td>
-                            <span className={`clinical-badge ${rawPct >= 75 ? 'badge-emerald' : rawPct >= 50 ? 'badge-amber' : 'badge-crimson'}`}>
-                              {rawPct.toFixed(1)}%
-                            </span>
-                          </td>
-                          <td>
-                            <span className={`clinical-badge ${adjPct >= 75 ? 'badge-emerald' : adjPct >= 50 ? 'badge-amber' : 'badge-crimson'}`}>
-                              {adjPct.toFixed(1)}%
-                            </span>
-                          </td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
-            </div>
+            <DataTable
+              tableClassName="or-blockutil-table"
+              data={filteredBlockedDetailRows}
+              rowKey="id"
+              defaultSortKey="date"
+              defaultSortDir="asc"
+              defaultPageSize={25}
+              searchPlaceholder="Search surgeon, suite, date, window..."
+              emptyMessage="No scheduled blocked sessions found for the selected month."
+              columns={[
+                { key: 'date', header: 'Date', cellStyle: { whiteSpace: 'nowrap' }, render: (row) => <strong>{row.date}</strong> },
+                { key: 'surgeon_name', header: 'Surgeon', render: (row) => <strong>{row.surgeon_name}</strong> },
+                { key: 'room_number', header: 'Suite', render: (row) => <span className="badge-room">{row.room_number}</span> },
+                { key: 'block_window', header: 'Blocked Window', render: (row) => <span className="clinical-badge badge-emerald">{row.block_window}</span> },
+                {
+                  key: 'allocated_minutes',
+                  header: 'Allocated Hrs',
+                  sortValue: (row) => Number(row.allocated_minutes) || 0,
+                  render: (row) => `${((Number(row.allocated_minutes) || 0) / 60).toFixed(1)} h`
+                },
+                {
+                  key: 'utilized_minutes',
+                  header: 'In-Block Used Hrs',
+                  sortValue: (row) => Number(row.utilized_minutes) || 0,
+                  render: (row) => <strong>{((Number(row.utilized_minutes) || 0) / 60).toFixed(1)} h</strong>
+                },
+                {
+                  key: 'released_on_time_minutes',
+                  header: 'Released Hrs',
+                  sortValue: (row) => Number(row.released_on_time_minutes) || 0,
+                  render: (row) => `${((Number(row.released_on_time_minutes) || 0) / 60).toFixed(1)} h`
+                },
+                {
+                  key: 'unused_block_minutes',
+                  header: 'Unused Hrs',
+                  sortValue: (row) => Number(row.unused_block_minutes) || 0,
+                  render: (row) => {
+                    const unusedMins = Number(row.unused_block_minutes) || 0;
+                    return <span className={unusedMins >= 90 ? 'text-amber font-bold' : 'text-slate'}>{(unusedMins / 60).toFixed(1)} h</span>;
+                  }
+                },
+                { key: 'case_count', header: 'Cases' },
+                {
+                  key: 'raw_util_pct',
+                  header: 'Raw Util %',
+                  sortValue: (row) => {
+                    const allocMins = Number(row.allocated_minutes) || 0;
+                    const usedMins = Number(row.utilized_minutes) || 0;
+                    return allocMins > 0 ? (usedMins / allocMins) * 100 : 0;
+                  },
+                  render: (row) => {
+                    const allocMins = Number(row.allocated_minutes) || 0;
+                    const usedMins = Number(row.utilized_minutes) || 0;
+                    const rawPct = allocMins > 0 ? Number(((usedMins / allocMins) * 100).toFixed(1)) : 0;
+                    return (
+                      <span className={`clinical-badge ${rawPct >= 75 ? 'badge-emerald' : rawPct >= 50 ? 'badge-amber' : 'badge-crimson'}`}>
+                        {rawPct.toFixed(1)}%
+                      </span>
+                    );
+                  }
+                },
+                {
+                  key: 'adj_util_pct',
+                  header: 'Adj Util %',
+                  sortValue: (row) => {
+                    const allocMins = Number(row.allocated_minutes) || 0;
+                    const usedMins = Number(row.utilized_minutes) || 0;
+                    const relMins = Number(row.released_on_time_minutes) || 0;
+                    const netDenom = Math.max(0, allocMins - relMins);
+                    return netDenom > 0 ? (usedMins / netDenom) * 100 : Number(row.utilization_pct || 0);
+                  },
+                  render: (row) => {
+                    const allocMins = Number(row.allocated_minutes) || 0;
+                    const usedMins = Number(row.utilized_minutes) || 0;
+                    const relMins = Number(row.released_on_time_minutes) || 0;
+                    const netDenom = Math.max(0, allocMins - relMins);
+                    const adjPct = netDenom > 0
+                      ? Number(((usedMins / netDenom) * 100).toFixed(1))
+                      : Number((Number(row.utilization_pct) || 0).toFixed(1));
+                    return (
+                      <span className={`clinical-badge ${adjPct >= 75 ? 'badge-emerald' : adjPct >= 50 ? 'badge-amber' : 'badge-crimson'}`}>
+                        {adjPct.toFixed(1)}%
+                      </span>
+                    );
+                  }
+                }
+              ]}
+            />
           </div>
         </div>
       )}
@@ -879,62 +889,62 @@ export default function BlockUtilizationMetricsView({
               </button>
             </div>
 
-            <div className="table-responsive">
-              <table className="or-blockutil-table">
-                <thead>
-                  <tr>
-                    <th>Surgeon</th>
-                    <th>Mode</th>
-                    <th title="Total block hours assigned to the surgeon in the period">Block Hrs Allocated</th>
-                    <th title="Case hours performed inside the surgeon's block days">Block Hrs Used</th>
-                    <th title="Allocated block hours not used and not released on time">Block Hrs Unused</th>
-                    <th title="Case hours performed on days with no block (open pool)">Non-Block Hrs Used</th>
-                    <th>Cases In Block</th>
-                    <th>Cases Out of Block</th>
-                    <th>Total Cases</th>
-                    <th title="Share of worked hours done outside block time">% Work Out of Block</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {blockVsOpenPool.rows.length === 0 ? (
-                    <tr>
-                      <td colSpan={10} className="empty-table-cell">No surgeon case activity found for this period.</td>
-                    </tr>
-                  ) : (
-                    blockVsOpenPool.rows.map((r) => (
-                      <tr key={r.id || r.surgeon_name}>
-                        <td><strong>{r.surgeon_name}</strong></td>
-                        <td>{r.allocation_mode === 'BLOCK_HOLDER' ? 'Block Holder' : 'Open-Pool'}</td>
-                        <td>{r.allocation_mode === 'BLOCK_HOLDER' ? `${r.block_hours_allocated.toFixed(1)} h` : '—'}</td>
-                        <td>{r.allocation_mode === 'BLOCK_HOLDER' ? `${r.block_hours_used.toFixed(1)} h` : '—'}</td>
-                        <td>{r.allocation_mode === 'BLOCK_HOLDER' ? `${r.block_hours_unused.toFixed(1)} h` : '—'}</td>
-                        <td>{r.non_block_hours_used.toFixed(1)} h</td>
-                        <td>{r.cases_in_block}</td>
-                        <td>{r.cases_out_of_block}</td>
-                        <td>{r.total_cases}</td>
-                        <td>{r.out_of_block_pct.toFixed(1)}%</td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-                {blockVsOpenPool.rows.length > 0 && (
-                  <tfoot>
-                    <tr style={{ fontWeight: 700 }}>
-                      <td>Facility Total ({blockVsOpenPool.totals.surgeon_count} surgeons)</td>
-                      <td>{blockVsOpenPool.totals.block_holder_count} block holders</td>
-                      <td>{blockVsOpenPool.totals.block_hours_allocated.toFixed(1)} h</td>
-                      <td>{blockVsOpenPool.totals.block_hours_used.toFixed(1)} h</td>
-                      <td>{blockVsOpenPool.totals.block_hours_unused.toFixed(1)} h</td>
-                      <td>{blockVsOpenPool.totals.non_block_hours_used.toFixed(1)} h</td>
-                      <td>{blockVsOpenPool.totals.cases_in_block}</td>
-                      <td>{blockVsOpenPool.totals.cases_out_of_block}</td>
-                      <td>{blockVsOpenPool.totals.total_cases}</td>
-                      <td>{blockVsOpenPool.totals.out_of_block_pct.toFixed(1)}%</td>
-                    </tr>
-                  </tfoot>
-                )}
-              </table>
-            </div>
+            <DataTable
+              tableClassName="or-blockutil-table"
+              data={blockVsOpenPool.rows}
+              rowKey={(r) => r.id || r.surgeon_name}
+              defaultSortKey="total_cases"
+              defaultSortDir="desc"
+              defaultPageSize={25}
+              searchPlaceholder="Search surgeon or booking mode..."
+              emptyMessage="No surgeon case activity found for this period."
+              columns={[
+                { key: 'surgeon_name', header: 'Surgeon', render: (r) => <strong>{r.surgeon_name}</strong> },
+                {
+                  key: 'allocation_mode',
+                  header: 'Mode',
+                  sortValue: (r) => (r.allocation_mode === 'BLOCK_HOLDER' ? 'Block Holder' : 'Open-Pool'),
+                  render: (r) => (r.allocation_mode === 'BLOCK_HOLDER' ? 'Block Holder' : 'Open-Pool')
+                },
+                {
+                  key: 'block_hours_allocated',
+                  header: 'Block Hrs Allocated',
+                  title: 'Total block hours assigned to the surgeon in the period',
+                  render: (r) => (r.allocation_mode === 'BLOCK_HOLDER' ? `${r.block_hours_allocated.toFixed(1)} h` : '—')
+                },
+                {
+                  key: 'block_hours_used',
+                  header: 'Block Hrs Used',
+                  title: "Case hours performed inside the surgeon's block days",
+                  render: (r) => (r.allocation_mode === 'BLOCK_HOLDER' ? `${r.block_hours_used.toFixed(1)} h` : '—')
+                },
+                {
+                  key: 'block_hours_unused',
+                  header: 'Block Hrs Unused',
+                  title: 'Allocated block hours not used and not released on time',
+                  render: (r) => (r.allocation_mode === 'BLOCK_HOLDER' ? `${r.block_hours_unused.toFixed(1)} h` : '—')
+                },
+                { key: 'non_block_hours_used', header: 'Non-Block Hrs Used', title: 'Case hours performed on days with no block (open pool)', render: (r) => `${r.non_block_hours_used.toFixed(1)} h` },
+                { key: 'cases_in_block', header: 'Cases In Block' },
+                { key: 'cases_out_of_block', header: 'Cases Out of Block' },
+                { key: 'total_cases', header: 'Total Cases' },
+                { key: 'out_of_block_pct', header: '% Work Out of Block', title: 'Share of worked hours done outside block time', render: (r) => `${r.out_of_block_pct.toFixed(1)}%` }
+              ]}
+              footerRow={blockVsOpenPool.rows.length > 0 ? (
+                <tr style={{ fontWeight: 700 }}>
+                  <td>Facility Total ({blockVsOpenPool.totals.surgeon_count} surgeons)</td>
+                  <td>{blockVsOpenPool.totals.block_holder_count} block holders</td>
+                  <td>{blockVsOpenPool.totals.block_hours_allocated.toFixed(1)} h</td>
+                  <td>{blockVsOpenPool.totals.block_hours_used.toFixed(1)} h</td>
+                  <td>{blockVsOpenPool.totals.block_hours_unused.toFixed(1)} h</td>
+                  <td>{blockVsOpenPool.totals.non_block_hours_used.toFixed(1)} h</td>
+                  <td>{blockVsOpenPool.totals.cases_in_block}</td>
+                  <td>{blockVsOpenPool.totals.cases_out_of_block}</td>
+                  <td>{blockVsOpenPool.totals.total_cases}</td>
+                  <td>{blockVsOpenPool.totals.out_of_block_pct.toFixed(1)}%</td>
+                </tr>
+              ) : null}
+            />
           </div>
         </div>
       )}
@@ -950,67 +960,75 @@ export default function BlockUtilizationMetricsView({
               </span>
             </div>
 
-            <div className="table-responsive">
-              <table className="or-blockutil-table">
-                <thead>
-                  <tr>
-                    <th>Date (DOS)</th>
-                    <th>Surgeon</th>
-                    <th>Suite</th>
-                    <th>Block / Booking Mode</th>
-                    <th>Allocated / Booked</th>
-                    <th>Utilized Time</th>
-                    <th style={{ cursor: 'help' }} title="Unused within allocated block (allocated − released − used), distinct from facility Unused OR Time (540m active-OR-day).">Unused Block Time</th>
-                    <th>Daily Util %</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {dailySurgeonBreakdown.length === 0 ? (
-                    <tr>
-                      <td colSpan={8} className="empty-table-cell">
-                        No surgeon operating or block activity in the selected filter window.
-                      </td>
-                    </tr>
+            <DataTable
+              tableClassName="or-blockutil-table"
+              data={dailySurgeonBreakdown}
+              rowKey="id"
+              defaultSortKey="date"
+              defaultSortDir="desc"
+              defaultPageSize={25}
+              searchPlaceholder="Search date, surgeon, suite, window..."
+              emptyMessage="No surgeon operating or block activity in the selected filter window."
+              columns={[
+                { key: 'date', header: 'Date (DOS)', cellStyle: { whiteSpace: 'nowrap' }, render: (row) => <strong>{row.date}</strong> },
+                {
+                  key: 'surgeon_name',
+                  header: 'Surgeon',
+                  render: (row) => (
+                    <div className="surgeon-info-cell">
+                      <strong>{row.surgeon_name}</strong>
+                      <span className="block-subname">{row.case_count} case{row.case_count === 1 ? '' : 's'}</span>
+                    </div>
+                  )
+                },
+                { key: 'room_number', header: 'Suite', render: (row) => <span className="badge-room">{row.room_number}</span> },
+                {
+                  key: 'block_window',
+                  header: 'Block / Booking Mode',
+                  render: (row) => (
+                    <span className={`clinical-badge ${row.allocation_mode === 'BLOCK_HOLDER' ? 'badge-emerald' : 'badge-blue'}`}>
+                      {row.block_window}
+                    </span>
+                  )
+                },
+                {
+                  key: 'allocated_minutes',
+                  header: 'Allocated / Booked',
+                  sortValue: (row) => Number(row.allocated_minutes) || 0,
+                  render: (row) => (
+                    <>
+                      <strong>{(row.allocated_minutes / 60).toFixed(1)} hrs</strong>
+                      <span className="cell-subtext"> ({row.allocated_minutes}m)</span>
+                    </>
+                  )
+                },
+                {
+                  key: 'utilized_minutes',
+                  header: 'Utilized Time',
+                  sortValue: (row) => Number(row.utilized_minutes) || 0,
+                  render: (row) => (
+                    <>
+                      <strong>{(row.utilized_minutes / 60).toFixed(1)} hrs</strong>
+                      <span className="cell-subtext"> ({row.utilized_minutes}m)</span>
+                    </>
+                  )
+                },
+                {
+                  key: 'unused_block_minutes',
+                  header: 'Unused Block Time',
+                  title: 'Unused within allocated block (allocated − released − used), distinct from facility Unused OR Time (540m active-OR-day).',
+                  sortValue: (row) => (row.allocation_mode === 'OPEN_POOL' ? 0 : Number(row.unused_block_minutes) || 0),
+                  render: (row) => (row.allocation_mode === 'OPEN_POOL' ? (
+                    <span className="text-slate">0.0 hrs (Open Pool)</span>
                   ) : (
-                    dailySurgeonBreakdown.map((row) => (
-                      <tr key={row.id}>
-                        <td><strong>{row.date}</strong></td>
-                        <td>
-                          <div className="surgeon-info-cell">
-                            <strong>{row.surgeon_name}</strong>
-                            <span className="block-subname">{row.case_count} case{row.case_count === 1 ? '' : 's'}</span>
-                          </div>
-                        </td>
-                        <td><span className="badge-room">{row.room_number}</span></td>
-                        <td>
-                          <span className={`clinical-badge ${row.allocation_mode === 'BLOCK_HOLDER' ? 'badge-emerald' : 'badge-blue'}`}>
-                            {row.block_window}
-                          </span>
-                        </td>
-                        <td>
-                          <strong>{(row.allocated_minutes / 60).toFixed(1)} hrs</strong>
-                          <span className="cell-subtext"> ({row.allocated_minutes}m)</span>
-                        </td>
-                        <td>
-                          <strong>{(row.utilized_minutes / 60).toFixed(1)} hrs</strong>
-                          <span className="cell-subtext"> ({row.utilized_minutes}m)</span>
-                        </td>
-                        <td>
-                          {row.allocation_mode === 'OPEN_POOL' ? (
-                            <span className="text-slate">0.0 hrs (Open Pool)</span>
-                          ) : (
-                            <strong className={row.unused_block_minutes >= 90 ? 'text-amber' : 'text-slate'}>
-                              {(row.unused_block_minutes / 60).toFixed(1)} hrs ({row.unused_block_minutes}m)
-                            </strong>
-                          )}
-                        </td>
-                        <td><strong>{row.utilization_pct}%</strong></td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
+                    <strong className={row.unused_block_minutes >= 90 ? 'text-amber' : 'text-slate'}>
+                      {(row.unused_block_minutes / 60).toFixed(1)} hrs ({row.unused_block_minutes}m)
+                    </strong>
+                  ))
+                },
+                { key: 'utilization_pct', header: 'Daily Util %', render: (row) => <strong>{Number(row.utilization_pct || 0).toFixed(1)}%</strong> }
+              ]}
+            />
           </div>
         </div>
       )}

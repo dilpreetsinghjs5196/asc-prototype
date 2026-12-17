@@ -427,7 +427,7 @@ export default function CommandCenter({
         priority: kpis.orUtil < 60 ? 'HIGH' : 'MEDIUM',
         title: 'Recover Unused OR Capacity',
         summary: `${kpis.totalUnusedOrMins.toLocaleString()} unused staffed mins (${(kpis.totalUnusedOrMins / 60).toFixed(1)} hrs) across ${kpis.activeRoomDaysCount} active room-days.`,
-        targetTab: 'schedule-optimizer',
+        targetTab: 'cp_sat_optimizer',
         cta: 'Open Schedule Optimizer'
       });
     }
@@ -438,7 +438,7 @@ export default function CommandCenter({
         priority: longTurnovers.length >= 5 ? 'HIGH' : 'MEDIUM',
         title: 'Reduce Turnover Overruns (>25 min)',
         summary: `${longTurnovers.length} case(s) exceeded 25-min changeover benchmark (period avg ${kpis.avgTurnover} min).`,
-        targetTab: 'or-turnover',
+        targetTab: 'turnover_metrics',
         cta: 'Review Turnover & Delays'
       });
     }
@@ -461,7 +461,7 @@ export default function CommandCenter({
         priority: 'HIGH',
         title: 'Audit Negative-Margin Cases',
         summary: `${negativeMarginCases.length} case(s) with direct costs exceeding expected/billed revenue (-$${Math.round(negativeShortfall).toLocaleString()}).`,
-        targetTab: 'finance-case-ledger',
+        targetTab: 'case_ledger',
         cta: 'Open Case Profitability'
       });
     }
@@ -499,7 +499,7 @@ export default function CommandCenter({
           title: `${proc} — Missing Revenue ($0)`,
           meta: `${s.date || 'No date'} · ${room} · ${surgeon}`,
           detail: 'Expected reimbursement / charge not yet posted',
-          targetTab: 'revenue-leakage'
+          targetTab: 'revenue_leakage'
         });
       } else if (rev < cost) {
         const loss = Math.round(cost - rev);
@@ -510,7 +510,7 @@ export default function CommandCenter({
           title: `${proc} — Negative Margin (-$${loss.toLocaleString()})`,
           meta: `${s.date || 'No date'} · ${room} · ${surgeon}`,
           detail: `Revenue $${Math.round(rev).toLocaleString()} vs Cost $${Math.round(cost).toLocaleString()}`,
-          targetTab: 'finance-case-ledger'
+          targetTab: 'case_ledger'
         });
       } else if (Number.isFinite(turnover) && turnover > 25) {
         items.push({
@@ -520,7 +520,7 @@ export default function CommandCenter({
           title: `${proc} — Turnover ${Math.round(turnover)} min`,
           meta: `${s.date || 'No date'} · ${room} · ${surgeon}`,
           detail: `Exceeded 25-min changeover benchmark (+${Math.round(turnover - 25)} min)`,
-          targetTab: 'or-turnover'
+          targetTab: 'turnover_metrics'
         });
       }
     });
@@ -886,7 +886,7 @@ export default function CommandCenter({
                 type="button"
                 className="card-link"
                 style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap' }}
-                onClick={() => onTabChange('ai-copilot')}
+                onClick={() => onTabChange('ai_analyst')}
               >
                 Ask AI <ArrowRight size={13} />
               </button>
@@ -943,7 +943,7 @@ export default function CommandCenter({
                 type="button"
                 className="card-link"
                 style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap' }}
-                onClick={() => onTabChange('alerts')}
+                onClick={() => onTabChange('next_best_financial_action')}
               >
                 Action Center <ArrowRight size={13} />
               </button>

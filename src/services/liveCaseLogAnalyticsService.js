@@ -4807,7 +4807,16 @@ function expandBlockCommitmentsForCohort({
 
   const rooms = Array.isArray(operatingRooms) ? operatingRooms : [];
   const resolveRoomMeta = (rawRoom, roomId) => {
-    const matched = rooms.find((r) => matchesOperatingRoom(rawRoom, roomId, r));
+    if (roomId != null) {
+      const byId = rooms.find((r) => r && r.id != null && String(r.id) === String(roomId));
+      if (byId) {
+        return {
+          operating_room_id: byId.id,
+          room_name: byId.room_name || byId.name || normalizeOrRoomLabel(byId)
+        };
+      }
+    }
+    const matched = rawRoom ? rooms.find((r) => matchesOperatingRoom(rawRoom, null, r)) : null;
     if (matched) {
       return {
         operating_room_id: matched.id || null,
@@ -4863,6 +4872,8 @@ function expandBlockCommitmentsForCohort({
   // 1. Explicit date rows & undated rows from or_block_schedule
   (Array.isArray(orBlockSchedule) ? orBlockSchedule : []).forEach((blk) => {
     if (!blk || blk.is_active === false) return;
+    const blkStatus = String(blk.status || '').toLowerCase();
+    if (blkStatus === 'cancelled' || blkStatus === 'canceled' || blkStatus === 'closed') return;
     const owner = String(blk.provider_name || blk.owner_name || blk.surgeon_name || '').trim();
     const duration = parseBlockDurationMins(blk);
     const rawDate = blk.date ? String(blk.date).trim().slice(0, 10) : null;
@@ -4873,7 +4884,7 @@ function expandBlockCommitmentsForCohort({
       pushInstance({
         date: rawDate,
         dayOfWeek: Number.isNaN(dow) ? null : dow,
-        roomName: blk.room_name || blk.room_number || blk.or || 'OR 1',
+        roomName: blk.room_name || blk.room_number || blk.or || null,
         roomId: blk.operating_room_id,
         surgeonId: blk.surgeon_id,
         surgeonName: owner,
@@ -4893,7 +4904,7 @@ function expandBlockCommitmentsForCohort({
           pushInstance({
             date: d,
             dayOfWeek: dow,
-            roomName: blk.room_name || blk.room_number || blk.or || 'OR 1',
+            roomName: blk.room_name || blk.room_number || blk.or || null,
             roomId: blk.operating_room_id,
             surgeonId: blk.surgeon_id,
             surgeonName: owner,
@@ -4911,7 +4922,7 @@ function expandBlockCommitmentsForCohort({
     pushInstance({
       date: null,
       dayOfWeek: typeof blk.day_of_week === 'number' ? blk.day_of_week : null,
-      roomName: blk.room_name || blk.room_number || blk.or || 'OR 1',
+      roomName: blk.room_name || blk.room_number || blk.or || null,
       roomId: blk.operating_room_id,
       surgeonId: blk.surgeon_id,
       surgeonName: owner,
@@ -4926,10 +4937,21 @@ function expandBlockCommitmentsForCohort({
   // 2. Recurring master block definitions from or_block_definitions
   (Array.isArray(blockDefinitions) ? blockDefinitions : []).forEach((def) => {
     if (!def || def.is_active === false) return;
-    const owner = String(def.owner_name || def.provider_name || def.surgeon_name || '').trim();
+    const matchedSurgeon = def.surgeon_id != null
+      ? (Array.isArray(surgeonsList) ? surgeonsList : []).find((s) => s && String(s.id) === String(def.surgeon_id))
+      : null;
+    const owner = String(
+      def.owner_name ||
+      def.provider_name ||
+      def.surgeon_name ||
+      (matchedSurgeon ? formatSurgeonRecordName(matchedSurgeon) : '') ||
+      def.block_name ||
+      ''
+    ).trim();
     const duration = parseBlockDurationMins(def);
     const dow = typeof def.day_of_week === 'number' ? def.day_of_week : DAY_NAME_TO_DOW[String(def.day_name || '').toLowerCase()];
     const recType = String(def.recurrence_type || 'WEEKLY').toUpperCase();
+    if (recType === 'ONE_TIME') return;
 
     if (typeof dow === 'number' && hasCohortWindow) {
       effectiveCohortDates.forEach((d) => {
@@ -4941,10 +4963,12 @@ function expandBlockCommitmentsForCohort({
         if (recType.includes('THIRD') && occ !== 3) return;
         if (recType.includes('FOURTH') && occ !== 4) return;
         if (recType.includes('FIFTH') && occ !== 5) return;
+        if (recType === 'EVERY_OTHER_WEEK_A' && (occ - 1) % 2 !== 0) return;
+        if (recType === 'EVERY_OTHER_WEEK_B' && (occ - 1) % 2 !== 1) return;
         pushInstance({
           date: d,
           dayOfWeek: dow,
-          roomName: def.room_name || def.room_number || 'OR 1',
+          roomName: def.room_name || def.room_number || null,
           roomId: def.operating_room_id,
           surgeonId: def.surgeon_id,
           surgeonName: owner,
@@ -4959,7 +4983,7 @@ function expandBlockCommitmentsForCohort({
       pushInstance({
         date: null,
         dayOfWeek: typeof dow === 'number' ? dow : null,
-        roomName: def.room_name || def.room_number || 'OR 1',
+        roomName: def.room_name || def.room_number || null,
         roomId: def.operating_room_id,
         surgeonId: def.surgeon_id,
         surgeonName: owner,
@@ -4992,7 +5016,7 @@ function expandBlockCommitmentsForCohort({
         pushInstance({
           date: normDate,
           dayOfWeek: Number.isNaN(dow) ? null : dow,
-          roomName: tpl.room || tpl.room_name || 'OR 1',
+          roomName: tpl.room || tpl.room_name || null,
           surgeonId: surgeon.id,
           surgeonName,
           startTime,
@@ -5015,7 +5039,7 @@ function expandBlockCommitmentsForCohort({
           pushInstance({
             date: d,
             dayOfWeek: targetDow,
-            roomName: tpl.room || tpl.room_name || 'OR 1',
+            roomName: tpl.room || tpl.room_name || null,
             surgeonId: surgeon.id,
             surgeonName,
             startTime,
@@ -5028,7 +5052,7 @@ function expandBlockCommitmentsForCohort({
         pushInstance({
           date: null,
           dayOfWeek: targetDow,
-          roomName: tpl.room || tpl.room_name || 'OR 1',
+          roomName: tpl.room || tpl.room_name || null,
           surgeonId: surgeon.id,
           surgeonName,
           startTime,
@@ -5371,8 +5395,8 @@ export function buildLiveOrAndBlockUtilization({
   Array.from(surgeonAccum.values()).forEach((rec, idx) => {
     const surgeonBlocks = matchSurgeonBlocks(rec);
     const hasConfiguredBlock = surgeonBlocks.length > 0;
-    const firstBlock = surgeonBlocks[0];
-    const roomLabel = firstBlock?.room_name || rec.preferredRoom || 'OR 1';
+    const blockRooms = Array.from(new Set(surgeonBlocks.map((b) => b.room_name).filter(Boolean)));
+    const roomLabel = blockRooms.join(', ') || rec.preferredRoom || 'OR 1';
 
     let inBlockMinutes = rec.utilized_minutes;
     let outOfBlockMinutes = 0;
@@ -5387,7 +5411,15 @@ export function buildLiveOrAndBlockUtilization({
       surgeonBlocksByDate.get(bKey).push(b);
     });
     const allocatedBlockMins = round1(
-      Array.from(surgeonBlocksByDate.values()).reduce((sum, dayGrp) => sum + mergeBlockTimeIntervals(dayGrp).totalMinutes, 0)
+      Array.from(surgeonBlocksByDate.values()).reduce((sum, dayGrp) => {
+        const expRooms = new Set(
+          dayGrp.filter((b) => b.source === 'or_block_schedule' && b.date).map((b) => toCompactRoomKey(b.room_name))
+        );
+        const scoped = expRooms.size > 0
+          ? dayGrp.filter((b) => (b.source === 'or_block_schedule' && b.date) || expRooms.has(toCompactRoomKey(b.room_name)))
+          : dayGrp;
+        return sum + mergeBlockTimeIntervals(scoped).totalMinutes;
+      }, 0)
     );
 
     // Build daily surgeon rows across all operating dates + dated blocks
@@ -5419,7 +5451,13 @@ export function buildLiveOrAndBlockUtilization({
       allSurgeonDates.forEach((d) => {
         const dayCases = rec.activeByDate.get(d) || [];
         const dayCancelled = rec.cancelledByDate.get(d) || [];
-        const dayBlocks = surgeonBlocks.filter((b) => blockAppliesOnDate(b, d));
+        const rawDayBlocks = surgeonBlocks.filter((b) => blockAppliesOnDate(b, d));
+        const expDayRooms = new Set(
+          rawDayBlocks.filter((b) => b.source === 'or_block_schedule' && b.date === d).map((b) => toCompactRoomKey(b.room_name))
+        );
+        const dayBlocks = expDayRooms.size > 0
+          ? rawDayBlocks.filter((b) => (b.source === 'or_block_schedule' && b.date === d) || expDayRooms.has(toCompactRoomKey(b.room_name)))
+          : rawDayBlocks;
         const dayHasBlock = hasDatedOnlyBlocks ? dayBlocks.length > 0 : true;
         const dayUtilized = round1(dayCases.reduce((sum, c) => sum + getCaseDurationMins(c), 0));
         const dayBooked = round1(dayCases.reduce((sum, c) => sum + getCaseScheduledMins(c), 0));
@@ -5434,11 +5472,12 @@ export function buildLiveOrAndBlockUtilization({
           trackedInBlock += dayUtilized;
           trackedInBlockCases += dayCases.length;
 
+          const dayRooms = Array.from(new Set(dayBlocks.map((b) => b.room_name).filter(Boolean)));
           dailySurgeonBreakdown.push({
             id: `daily-surg-${idx}-${d}`,
             date: d,
             surgeon_name: rec.surgeon_name,
-            room_number: dayBlocks[0].room_name || roomLabel,
+            room_number: dayRooms.join(', ') || roomLabel,
             allocation_mode: 'BLOCK_HOLDER',
             block_window: `${mergedDay.windowLabel} (${(dayAlloc / 60).toFixed(1)}h)`,
             allocated_minutes: dayAlloc,
