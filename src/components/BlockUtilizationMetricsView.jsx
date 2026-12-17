@@ -43,6 +43,7 @@ export default function BlockUtilizationMetricsView({
   const [ledgers, setLedgers] = useState([]);
   const [dailySurgeonBreakdown, setDailySurgeonBreakdown] = useState([]);
   const [allocationFilter, setAllocationFilter] = useState('ALL');
+  const [selectedBlockedMonth, setSelectedBlockedMonth] = useState('ALL');
   const [governanceActions, setGovernanceActions] = useState([]);
   const [toastMessage, setToastMessage] = useState(null);
   const [showOverview, setShowOverview] = useState(false);
@@ -183,18 +184,22 @@ export default function BlockUtilizationMetricsView({
         };
       });
 
-    const totAlloc = blockLedgers.reduce((a, l) => a + (Number(l.allocated_minutes) || 0), 0);
-    const totUsed = blockLedgers.reduce((a, l) => a + (Number(l.in_block_minutes) || 0), 0);
-    const totRel = blockLedgers.reduce((a, l) => a + (Number(l.on_time_released_minutes) || 0), 0);
-    const totUnused = blockLedgers.reduce((a, l) => a + (Number(l.unused_block_minutes) || 0), 0);
-    const totCases = blockLedgers.reduce((a, l) => a + (Number(l.in_block_case_count) || 0), 0);
+    const totAlloc = blockedDays.reduce((a, r) => a + (Number(r.allocated_minutes) || 0), 0);
+    const totUsed = blockedDays.reduce((a, r) => a + (Number(r.utilized_minutes) || 0), 0);
+    const totRel = blockedDays.reduce((a, r) => a + (Number(r.released_on_time_minutes) || 0), 0);
+    const totUnused = blockedDays.reduce((a, r) => a + (Number(r.unused_block_minutes) || 0), 0);
+    const totCases = blockedDays.reduce((a, r) => a + (Number(r.case_count) || 0), 0);
+    const uniqueHolders = new Set(blockedDays.map((r) => r.surgeon_name).filter(Boolean)).size;
     const totNet = Math.max(0, totAlloc - totRel);
+
+    const detailRows = [...blockedDays].sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
 
     return {
       rows,
+      detailRows,
       totals: {
         blockSessions: blockedDays.length,
-        blockHolderCount: blockLedgers.length,
+        blockHolderCount: uniqueHolders || blockLedgers.length,
         allocatedHours: Number((totAlloc / 60).toFixed(1)),
         inBlockUsedHours: Number((totUsed / 60).toFixed(1)),
         releasedHours: Number((totRel / 60).toFixed(1)),
@@ -205,6 +210,59 @@ export default function BlockUtilizationMetricsView({
       }
     };
   }, [dailySurgeonBreakdown, blockLedgers]);
+
+  const filteredBlockedDetailRows = useMemo(() => {
+    if (selectedBlockedMonth === 'ALL') return blockedOnlySummary.detailRows;
+    return blockedOnlySummary.detailRows.filter((r) => String(r.date || '').startsWith(selectedBlockedMonth));
+  }, [blockedOnlySummary.detailRows, selectedBlockedMonth]);
+
+  const handleExportBlockedOnlyReport = () => {
+    const headers = [
+      'Date',
+      'Month',
+      'Surgeon',
+      'Suite',
+      'Block Window',
+      'Allocated Hrs',
+      'In-Block Used Hrs',
+      'Released Hrs',
+      'Unused Hrs',
+      'In-Block Cases',
+      'Raw Util %',
+      'Adj Util %'
+    ];
+    const lines = [headers.join(',')];
+    filteredBlockedDetailRows.forEach((r) => {
+      const allocMins = Number(r.allocated_minutes) || 0;
+      const usedMins = Number(r.utilized_minutes) || 0;
+      const relMins = Number(r.released_on_time_minutes) || 0;
+      const rawPct = allocMins > 0 ? ((usedMins / allocMins) * 100).toFixed(1) : '0.0';
+      const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      lines.push([
+        esc(r.date),
+        esc(String(r.date || '').slice(0, 7)),
+        esc(r.surgeon_name),
+        esc(r.room_number),
+        esc(r.block_window),
+        (allocMins / 60).toFixed(1),
+        (usedMins / 60).toFixed(1),
+        (relMins / 60).toFixed(1),
+        ((Number(r.unused_block_minutes) || 0) / 60).toFixed(1),
+        Number(r.case_count) || 0,
+        `${rawPct}%`,
+        `${Number(r.utilization_pct || 0).toFixed(1)}%`
+      ].join(','));
+    });
+    const csv = lines.join('\n');
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `blocked-time-detailed-report-${selectedBlockedMonth.toLowerCase()}-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  };
   const wastageLeaderboard = useMemo(() => {
     return [...blockLedgers].sort((a, b) => b.wastage_opportunity_cost - a.wastage_opportunity_cost);
   }, [blockLedgers]);
@@ -576,7 +634,7 @@ export default function BlockUtilizationMetricsView({
       {/* VIEW 1C: BLOCKED-TIME ONLY UTILIZATION (MONTH × BLOCK) */}
       {activeSubTab === 'blocked_only' && (
         <div className="blockutil-tab-content">
-          <div className="or-blockutil-metrics-grid" style={{ marginBottom: '1rem' }}>
+          <div className="metrics-ribbon" style={{ marginBottom: '1rem' }}>
             <div className="metric-card card-accent-teal">
               <div className="metric-header">
                 <span className="metric-title">Blocked Sessions</span>
@@ -621,11 +679,13 @@ export default function BlockUtilizationMetricsView({
 
           <div className="table-card">
             <div className="table-header-info">
-              <Clock size={18} className="text-teal" />
-              <h3>Monthly Blocked-Time Utilization (Blocked Windows Only)</h3>
-              <span className="table-hint">
-                Counts only scheduled BLOCK_HOLDER windows and in-block cases (excludes Open-Pool &amp; out-of-block cases). Select &ldquo;Year&rdquo; or &ldquo;All&rdquo; in the top toolbar to compare Oct, Nov, and Dec side-by-side.
-              </span>
+              <Clock size={18} className="text-teal" style={{ flexShrink: 0 }} />
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+                <h3>Monthly Blocked-Time Utilization (Blocked Windows Only)</h3>
+                <span className="table-hint" style={{ marginLeft: 0 }}>
+                  Counts only scheduled BLOCK_HOLDER windows and in-block cases (excludes Open-Pool &amp; out-of-block cases). Select &ldquo;Year&rdquo; or &ldquo;All&rdquo; in the top toolbar to compare Oct, Nov, and Dec side-by-side.
+                </span>
+              </div>
             </div>
 
             <div className="table-responsive">
@@ -653,7 +713,15 @@ export default function BlockUtilizationMetricsView({
                     </tr>
                   ) : (
                     blockedOnlySummary.rows.map((r) => (
-                      <tr key={r.month}>
+                      <tr
+                        key={r.month}
+                        onClick={() => setSelectedBlockedMonth(selectedBlockedMonth === r.month ? 'ALL' : r.month)}
+                        style={{
+                          cursor: 'pointer',
+                          backgroundColor: selectedBlockedMonth === r.month ? 'rgba(13, 148, 136, 0.08)' : undefined
+                        }}
+                        title="Click to filter the detailed report below to this month"
+                      >
                         <td><strong>{r.month}</strong></td>
                         <td>{r.blockSessions}</td>
                         <td>{r.surgeonCount}</td>
@@ -692,6 +760,95 @@ export default function BlockUtilizationMetricsView({
                     </tr>
                   </tfoot>
                 )}
+              </table>
+            </div>
+          </div>
+
+          <div className="table-card" style={{ marginTop: '1rem' }}>
+            <div className="table-header-info">
+              <FileCheck size={18} className="text-teal" style={{ flexShrink: 0 }} />
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+                <h3>Detailed Blocked-Time Report ({filteredBlockedDetailRows.length} Sessions)</h3>
+                <span className="table-hint" style={{ marginLeft: 0 }}>
+                  Every scheduled BLOCK_HOLDER session with allocated window, in-block case hours, unused block hours, and utilization %. Click any month above or use the filter to drill down.
+                </span>
+              </div>
+              <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <select
+                  value={selectedBlockedMonth}
+                  onChange={(e) => setSelectedBlockedMonth(e.target.value)}
+                  style={{ padding: '0.35rem 0.6rem', borderRadius: '6px', border: '1px solid var(--border-color)', fontSize: '0.8125rem' }}
+                >
+                  <option value="ALL">All Months ({blockedOnlySummary.detailRows.length})</option>
+                  {blockedOnlySummary.rows.map((r) => (
+                    <option key={r.month} value={r.month}>{r.month} ({r.blockSessions})</option>
+                  ))}
+                </select>
+                <button type="button" className="tab-btn" onClick={handleExportBlockedOnlyReport} title="Download detailed blocked-time report as CSV">
+                  <Download size={14} />
+                  <span>Export CSV</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="table-responsive">
+              <table className="or-blockutil-table">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Surgeon</th>
+                    <th>Suite</th>
+                    <th>Blocked Window</th>
+                    <th>Allocated Hrs</th>
+                    <th>In-Block Used Hrs</th>
+                    <th>Released Hrs</th>
+                    <th>Unused Hrs</th>
+                    <th>Cases</th>
+                    <th>Raw Util %</th>
+                    <th>Adj Util %</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredBlockedDetailRows.length === 0 ? (
+                    <tr>
+                      <td colSpan={11} className="empty-table-cell">
+                        No scheduled blocked sessions found for the selected month.
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredBlockedDetailRows.map((row) => {
+                      const allocMins = Number(row.allocated_minutes) || 0;
+                      const usedMins = Number(row.utilized_minutes) || 0;
+                      const relMins = Number(row.released_on_time_minutes) || 0;
+                      const unusedMins = Number(row.unused_block_minutes) || 0;
+                      const rawPct = allocMins > 0 ? Number(((usedMins / allocMins) * 100).toFixed(1)) : 0;
+                      const adjPct = Number(row.utilization_pct || 0);
+                      return (
+                        <tr key={row.id}>
+                          <td><strong>{row.date}</strong></td>
+                          <td><strong>{row.surgeon_name}</strong></td>
+                          <td><span className="badge-room">{row.room_number}</span></td>
+                          <td><span className="clinical-badge badge-emerald">{row.block_window}</span></td>
+                          <td>{(allocMins / 60).toFixed(1)} h</td>
+                          <td><strong>{(usedMins / 60).toFixed(1)} h</strong></td>
+                          <td>{(relMins / 60).toFixed(1)} h</td>
+                          <td className={unusedMins >= 90 ? 'text-amber font-bold' : 'text-slate'}>{(unusedMins / 60).toFixed(1)} h</td>
+                          <td>{row.case_count}</td>
+                          <td>
+                            <span className={`clinical-badge ${rawPct >= 75 ? 'badge-emerald' : rawPct >= 50 ? 'badge-amber' : 'badge-crimson'}`}>
+                              {rawPct}%
+                            </span>
+                          </td>
+                          <td>
+                            <span className={`clinical-badge ${adjPct >= 75 ? 'badge-emerald' : adjPct >= 50 ? 'badge-amber' : 'badge-crimson'}`}>
+                              {adjPct}%
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
               </table>
             </div>
           </div>
