@@ -180,7 +180,7 @@ export default function CommandCenter({
       totalDurationMins += duration;
 
       const turnover = parseFloat(s.turnover_time);
-      if (!isNaN(turnover)) {
+      if (!isNaN(turnover) && turnover > 0) {
         totalTurnoverMins += turnover;
         turnoverCount++;
       }

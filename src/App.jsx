@@ -1342,20 +1342,23 @@ function AppShell() {
         return;
       }
 
-      let turnover = 20;
-      if (surg.turnover_time !== undefined && surg.turnover_time !== null && !isNaN(surg.turnover_time)) {
+      let turnover = null;
+      if (surg.turnover_time !== undefined && surg.turnover_time !== null && surg.turnover_time !== '' && !isNaN(surg.turnover_time)) {
         turnover = parseInt(surg.turnover_time, 10);
-      } else if (surg.turnoverTime !== undefined && !isNaN(surg.turnoverTime)) {
+      } else if (surg.turnoverTime !== undefined && surg.turnoverTime !== null && surg.turnoverTime !== '' && !isNaN(surg.turnoverTime)) {
         turnover = parseInt(surg.turnoverTime, 10);
       }
-      totalTurnover += turnover;
-      turnoverCount++;
+      // Exclude 0-minute first-case-of-day / single-case rows so they don't skew inter-case turnover averages
+      if (turnover !== null && turnover > 0) {
+        totalTurnover += turnover;
+        turnoverCount++;
 
-      if (turnover < 20) optTurnover++;
-      else if (turnover <= 30) stdTurnover++;
-      else {
-        excTurnover++;
-        turnoverOverrunMins += (turnover - 20);
+        if (turnover < 20) optTurnover++;
+        else if (turnover <= 30) stdTurnover++;
+        else {
+          excTurnover++;
+          turnoverOverrunMins += (turnover - 20);
+        }
       }
 
       const toClockMins = (val) => {
