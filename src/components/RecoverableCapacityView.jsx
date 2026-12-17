@@ -42,6 +42,7 @@ import './RecoverableCapacityView.css';
 export default function RecoverableCapacityView({ surgeries: propSurgeries, activeFacility }) {
   const [activeTab, setActiveTab] = useState('slots'); // 'slots', 'decomposition', 'thresholds'
   const [slots, setSlots] = useState([]);
+  const [suiteCount, setSuiteCount] = useState(0);
   const [thresholds, setThresholds] = useState([]);
   const [toastMessage, setToastMessage] = useState(null);
 
@@ -201,8 +202,10 @@ export default function RecoverableCapacityView({ surgeries: propSurgeries, acti
         const windowStart = formatMinutesToHHMM(bestGapStart);
         const windowEnd = formatMinutesToHHMM(bestGapEnd);
         const targetMs = new Date(`${bestDate}T08:00:00`).getTime();
+        const nowMs = Date.now();
+        const isPastSlot = Number.isFinite(targetMs) && targetMs < nowMs;
         const leadHours = Number.isFinite(targetMs)
-          ? Math.max(0, Math.round((targetMs - Date.now()) / 3600000))
+          ? Math.max(0, Math.round((targetMs - nowMs) / 3600000))
           : 0;
 
         const actionability = classifySlotActionability(gapMinutes, leadHours);
@@ -233,6 +236,7 @@ export default function RecoverableCapacityView({ surgeries: propSurgeries, acti
           gapMinutes,
           leadTimeHours: leadHours,
           leadTimeDays: Number((leadHours / 24).toFixed(1)),
+          isPastSlot,
           isActionable: actionability.isActionable,
           actionabilityTier: actionability.actionabilityTier,
           recoveryPathway: actionability.recommendedPathway,
@@ -246,6 +250,7 @@ export default function RecoverableCapacityView({ surgeries: propSurgeries, acti
           notes: `${roomCases.length} case(s) across ${uniqueDates} active day(s)`
         };
       }).filter(s => s && s.gapMinutes > 0);
+      setSuiteCount((roomsRes || []).length);
       setSlots(builtSlots);
 
       const specs = Array.from(new Set(activeSurgeries.map(s => s.specialty || 'GENERAL')));
@@ -681,15 +686,30 @@ export default function RecoverableCapacityView({ surgeries: propSurgeries, acti
                         </td>
                         <td>
                           <div className="rc-lead-col">
-                            <span className="rc-lead-days">{slot.leadTimeDays.toFixed(1)} days</span>
-                            <span className="rc-lead-hours">({slot.leadTimeHours}h notice)</span>
+                            {slot.isPastSlot ? (
+                              <>
+                                <span className="rc-lead-days">Past Date</span>
+                                <span className="rc-lead-hours">(0h notice — expired)</span>
+                              </>
+                            ) : (
+                              <>
+                                <span className="rc-lead-days">{slot.leadTimeDays.toFixed(1)} days</span>
+                                <span className="rc-lead-hours">({slot.leadTimeHours}h notice)</span>
+                              </>
+                            )}
                           </div>
                         </td>
                         <td>
                           <span className={`rc-status-pill rc-${tierMeta.badgeClass}`}>
                             {slot.actionabilityTier === 'PRIME_ACTIONABLE_BLOCK' && 'Prime Block (≥90m)'}
                             {slot.actionabilityTier === 'MARGINAL_SLOT' && 'Marginal Slot (60–89m)'}
-                            {slot.actionabilityTier === 'FRAGMENTED_STRANDED' && 'Stranded Gap (<60m)'}
+                            {slot.actionabilityTier === 'FRAGMENTED_STRANDED' && (
+                              slot.slotDurationMinutes < 60
+                                ? 'Stranded Gap (<60m)'
+                                : slot.isPastSlot
+                                  ? 'Past Window (Expired)'
+                                  : 'Insufficient Notice (<24h)'
+                            )}
                           </span>
                         </td>
                         <td>
@@ -774,7 +794,7 @@ export default function RecoverableCapacityView({ surgeries: propSurgeries, acti
               <div className="rc-decomp-main-card">
                 <span className="rc-decomp-card-tag">Total Gross Unused Time</span>
                 <h3 className="rc-decomp-stat">{kpis.totalUnusedHours} Hours</h3>
-                <p className="rc-decomp-note">Gross unbooked operating room time across all 4 licensed suites.</p>
+                <p className="rc-decomp-note">Gross unbooked operating room time across all {suiteCount || slots.length} licensed suites.</p>
 
                 <div className="rc-decomp-progress-bar">
                   <div
@@ -813,11 +833,11 @@ export default function RecoverableCapacityView({ surgeries: propSurgeries, acti
                 </p>
                 <div className="rc-path-metric-row">
                   <div className="rc-path-metric">
-                    <span className="rc-path-num">${customMarginRate.toFixed(2)}/hr</span>
+                    <span className="rc-path-num">${customMarginRate.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}/hr</span>
                     <span className="rc-path-sub">Average Contribution Margin</span>
                   </div>
                   <div className="rc-path-metric">
-                    <span className="rc-path-num">${kpis.totalPotentialBackfillMargin.toLocaleString()}</span>
+                    <span className="rc-path-num">${kpis.totalPotentialBackfillMargin.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                     <span className="rc-path-sub">Gross Opportunity Yield</span>
                   </div>
                 </div>
@@ -834,11 +854,11 @@ export default function RecoverableCapacityView({ surgeries: propSurgeries, acti
                 </p>
                 <div className="rc-path-metric-row">
                   <div className="rc-path-metric">
-                    <span className="rc-path-num">${customDownstaffRate.toFixed(2)}/hr</span>
+                    <span className="rc-path-num">${customDownstaffRate.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}/hr</span>
                     <span className="rc-path-sub">Avoidable Clinical Crew Labor</span>
                   </div>
                   <div className="rc-path-metric">
-                    <span className="rc-path-num">${kpis.totalPotentialLaborSavings.toLocaleString()}</span>
+                    <span className="rc-path-num">${kpis.totalPotentialLaborSavings.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                     <span className="rc-path-sub">Direct Payroll Avoidance</span>
                   </div>
                 </div>

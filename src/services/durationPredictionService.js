@@ -153,7 +153,11 @@ export function calculateDistributionStatistics(values = []) {
       max: 0,
       mean: 0.00,
       stdDev: 0.00,
-      coefficientOfVariation: 0.000
+      coefficientOfVariation: 0.000,
+      p50: 0,
+      p75: 0,
+      p80: 0,
+      p90: 0
     };
   }
 
@@ -162,6 +166,10 @@ export function calculateDistributionStatistics(values = []) {
   const max = Math.max(...values);
   const sum = values.reduce((acc, v) => acc + v, 0);
   const mean = Number((sum / sampleSize).toFixed(2));
+  const p50 = calculatePercentile(values, 50);
+  const p75 = calculatePercentile(values, 75);
+  const p80 = calculatePercentile(values, 80);
+  const p90 = calculatePercentile(values, 90);
 
   if (sampleSize === 1) {
     return {
@@ -170,7 +178,11 @@ export function calculateDistributionStatistics(values = []) {
       max,
       mean,
       stdDev: 0.00,
-      coefficientOfVariation: 0.000
+      coefficientOfVariation: 0.000,
+      p50,
+      p75,
+      p80,
+      p90
     };
   }
 
@@ -184,7 +196,11 @@ export function calculateDistributionStatistics(values = []) {
     max,
     mean,
     stdDev,
-    coefficientOfVariation
+    coefficientOfVariation,
+    p50,
+    p75,
+    p80,
+    p90
   };
 }
 

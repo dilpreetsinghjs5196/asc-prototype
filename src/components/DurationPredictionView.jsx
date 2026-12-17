@@ -39,6 +39,14 @@ import { db } from '../lib/supabase';
 import { extractSurgeryCptCodes } from '../agents/agentHelpers';
 import './DurationPredictionView.css';
 
+const formatProcedureLabel = (label) => {
+  const raw = String(label || 'Surgical Procedure');
+  return raw.replace(
+    /\[Full Total:\s*([0-9]+(?:\.[0-9]+)?)\]/gi,
+    (_, num) => `[Full Total: $${Number(num).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}]`
+  );
+};
+
 export default function DurationPredictionView({ surgeries: propSurgeries, activeFacility }) {
   const [activeSubTab, setActiveSubTab] = useState('models'); // 'models', 'calculator', 'ledger'
   const [models, setModels] = useState([]);
@@ -73,7 +81,7 @@ export default function DurationPredictionView({ surgeries: propSurgeries, activ
       activeSurgeries.forEach((s, idx) => {
         const surgeonName = s.doctor_name || s.surgeon_name || 'Unassigned Surgeon';
         const cptCode = extractSurgeryCptCodes(s)[0] || s.cpt_code || 'GENERAL';
-        const procName = s.label || s.procedure_name || 'Surgical Procedure';
+        const procName = formatProcedureLabel(s.label || s.procedure_name || 'Surgical Procedure');
         const spec = s.specialty || 'GENERAL';
         const schedDur = Number(s.duration_minutes ?? s.scheduled_duration ?? s.duration ?? 60);
         const rawActual = s.actual_duration_minutes ?? s.actual_duration;
@@ -121,7 +129,7 @@ export default function DurationPredictionView({ surgeries: propSurgeries, activ
 
       const builtModels = Array.from(groupMap.values()).map((g, idx) => {
         const stats = calculateDistributionStatistics(g.durations);
-        const conf = determineConfidenceLevel(g.durations.length);
+        const conf = determineConfidenceLevel(g.durations.length, stats.coefficientOfVariation);
         return {
           id: `dp-mod-${idx}`,
           surgeonName: g.surgeonName,
@@ -550,16 +558,16 @@ export default function DurationPredictionView({ surgeries: propSurgeries, activ
                             {m.sampleSize}
                           </td>
                           <td className="text-right font-mono text-blue font-bold">
-                            {m.p50DurationMinutes} m
+                            {m.sampleSize > 0 ? `${m.p50DurationMinutes} m` : '—'}
                           </td>
                           <td className="text-right font-mono text-muted">
-                            {m.p75DurationMinutes} m
+                            {m.sampleSize > 0 ? `${m.p75DurationMinutes} m` : '—'}
                           </td>
                           <td className="text-right font-mono text-emerald font-bold dp-bg-target">
-                            {m.p80DurationMinutes} m
+                            {m.sampleSize > 0 ? `${m.p80DurationMinutes} m` : '—'}
                           </td>
                           <td className="text-right font-mono text-amber font-bold">
-                            {m.p90DurationMinutes} m
+                            {m.sampleSize > 0 ? `${m.p90DurationMinutes} m` : '—'}
                           </td>
                           <td className="text-center font-mono">
                             <span className={`dp-pill ${m.coefficientOfVariation <= 0.15 ? 'dp-pill-emerald' : 'dp-pill-amber'}`}>
