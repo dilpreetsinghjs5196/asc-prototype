@@ -822,10 +822,13 @@ export default function BlockUtilizationMetricsView({
                       const relMins = Number(row.released_on_time_minutes) || 0;
                       const unusedMins = Number(row.unused_block_minutes) || 0;
                       const rawPct = allocMins > 0 ? Number(((usedMins / allocMins) * 100).toFixed(1)) : 0;
-                      const adjPct = Number(row.utilization_pct || 0);
+                      const netDenom = Math.max(0, allocMins - relMins);
+                      const adjPct = netDenom > 0
+                        ? Number(((usedMins / netDenom) * 100).toFixed(1))
+                        : Number((Number(row.utilization_pct) || 0).toFixed(1));
                       return (
                         <tr key={row.id}>
-                          <td><strong>{row.date}</strong></td>
+                          <td style={{ whiteSpace: 'nowrap' }}><strong>{row.date}</strong></td>
                           <td><strong>{row.surgeon_name}</strong></td>
                           <td><span className="badge-room">{row.room_number}</span></td>
                           <td><span className="clinical-badge badge-emerald">{row.block_window}</span></td>
@@ -836,12 +839,12 @@ export default function BlockUtilizationMetricsView({
                           <td>{row.case_count}</td>
                           <td>
                             <span className={`clinical-badge ${rawPct >= 75 ? 'badge-emerald' : rawPct >= 50 ? 'badge-amber' : 'badge-crimson'}`}>
-                              {rawPct}%
+                              {rawPct.toFixed(1)}%
                             </span>
                           </td>
                           <td>
                             <span className={`clinical-badge ${adjPct >= 75 ? 'badge-emerald' : adjPct >= 50 ? 'badge-amber' : 'badge-crimson'}`}>
-                              {adjPct}%
+                              {adjPct.toFixed(1)}%
                             </span>
                           </td>
                         </tr>

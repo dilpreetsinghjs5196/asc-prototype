@@ -265,6 +265,9 @@ export function analyzeDashboardAndScheduling(tabId, meta, snap) {
 
   const outliers = [];
   if (topRoom) {
+    const roomTurnAvg = (topRoom.turnoverCount || 0) > 0
+      ? roundTo(topRoom.turnover / topRoom.turnoverCount, 1)
+      : null;
     outliers.push(buildOutlier({
       entity: topRoom.room,
       metric: 'Highest Room Load',
@@ -272,7 +275,7 @@ export function analyzeDashboardAndScheduling(tabId, meta, snap) {
       benchmark: `${Math.round(snap.activeCount / Math.max(1, snap.roomStats.length))} avg/room`,
       impact: `${formatMoney(topRoom.margin)} margin`,
       severity: 'low',
-      note: `Avg turnover ${roundTo(topRoom.turnover / Math.max(1, topRoom.cases), 1)} min`
+      note: roomTurnAvg !== null ? `Avg turnover ${roomTurnAvg} min` : 'No logged turnovers'
     }));
   }
   if (laggingRoom && laggingRoom.room !== topRoom?.room) {
@@ -287,12 +290,15 @@ export function analyzeDashboardAndScheduling(tabId, meta, snap) {
     }));
   }
   if (topSurgeon) {
+    const surgTurnAvg = (topSurgeon.turnoverCount || 0) > 0
+      ? roundTo(topSurgeon.turnover / topSurgeon.turnoverCount, 1)
+      : null;
     outliers.push(buildOutlier({
       entity: topSurgeon.doctor,
       metric: 'Top Margin Contributor',
       value: formatMoney(topSurgeon.margin),
       benchmark: `${topSurgeon.cases} cases`,
-      impact: `${roundTo(topSurgeon.turnover / Math.max(1, topSurgeon.cases), 1)}m avg turnover`,
+      impact: surgTurnAvg !== null ? `${surgTurnAvg}m avg turnover` : 'No logged turnovers',
       severity: 'low',
       note: `Supplies + Implants: ${formatMoney(topSurgeon.supplies + topSurgeon.implants)}`
     }));

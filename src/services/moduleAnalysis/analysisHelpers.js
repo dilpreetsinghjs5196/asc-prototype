@@ -137,6 +137,7 @@ export function extractFacilitySnapshot(appContext = {}) {
   let totalMargin = 0;
   let totalDuration = 0;
   let totalTurnover = 0;
+  let turnoverCount = 0;
   let slowTurnoverCount = 0;
   let negativeMarginCount = 0;
   let missingCptCount = 0;
@@ -159,7 +160,8 @@ export function extractFacilitySnapshot(appContext = {}) {
       ? Number(s.margin)
       : rev - (sup + imp + lab + rmCost + meds + tray);
     const dur = Number(s.actual_duration_minutes || s.duration_minutes || 60);
-    const turn = Number(s.turnover_time ?? 20);
+    const rawTurn = s.turnover_time;
+    const turn = rawTurn !== null && rawTurn !== undefined && rawTurn !== '' && Number.isFinite(Number(rawTurn)) ? Number(rawTurn) : 0;
     const room = String(s.or || s.or_room || 'OR 1').trim();
     const doc = String(s.doctor || s.doctor_name || 'Unassigned Surgeon').trim();
     let rawCpt = s.code || '';
@@ -189,7 +191,10 @@ export function extractFacilitySnapshot(appContext = {}) {
     totalRoom += rmCost;
     totalMargin += margin;
     totalDuration += dur;
-    totalTurnover += turn;
+    if (turn > 0) {
+      totalTurnover += turn;
+      turnoverCount++;
+    }
 
     if (turn > 25) slowTurnoverCount++;
     if (margin < 0) negativeMarginCount++;
@@ -198,21 +203,27 @@ export function extractFacilitySnapshot(appContext = {}) {
     if (!s.patient_id) missingPatientCount++;
     if (rev > 0 && imp / rev > 0.35) highImplantCount++;
 
-    if (!byRoom[room]) byRoom[room] = { room, cases: 0, mins: 0, turnover: 0, margin: 0, rev: 0 };
+    if (!byRoom[room]) byRoom[room] = { room, cases: 0, mins: 0, turnover: 0, turnoverCount: 0, margin: 0, rev: 0 };
     byRoom[room].cases++;
     byRoom[room].mins += dur;
-    byRoom[room].turnover += turn;
+    if (turn > 0) {
+      byRoom[room].turnover += turn;
+      byRoom[room].turnoverCount++;
+    }
     byRoom[room].margin += margin;
     byRoom[room].rev += rev;
 
-    if (!bySurgeon[doc]) bySurgeon[doc] = { doctor: doc, cases: 0, rev: 0, margin: 0, supplies: 0, implants: 0, mins: 0, turnover: 0 };
+    if (!bySurgeon[doc]) bySurgeon[doc] = { doctor: doc, cases: 0, rev: 0, margin: 0, supplies: 0, implants: 0, mins: 0, turnover: 0, turnoverCount: 0 };
     bySurgeon[doc].cases++;
     bySurgeon[doc].rev += rev;
     bySurgeon[doc].margin += margin;
     bySurgeon[doc].supplies += sup;
     bySurgeon[doc].implants += imp;
     bySurgeon[doc].mins += dur;
-    bySurgeon[doc].turnover += turn;
+    if (turn > 0) {
+      bySurgeon[doc].turnover += turn;
+      bySurgeon[doc].turnoverCount++;
+    }
 
     if (!byCpt[code]) byCpt[code] = { code, cases: 0, rev: 0, margin: 0, mins: 0, implants: 0 };
     byCpt[code].cases++;
@@ -223,7 +234,7 @@ export function extractFacilitySnapshot(appContext = {}) {
   });
 
   const activeCount = active.length;
-  const avgTurnover = activeCount > 0 ? roundTo(totalTurnover / activeCount, 1) : Number(orPerf.avgTurnover || 0);
+  const avgTurnover = turnoverCount > 0 ? roundTo(totalTurnover / turnoverCount, 1) : Number(orPerf.avgTurnover || 0);
   const avgDuration = activeCount > 0 ? Math.round(totalDuration / activeCount) : 0;
   const marginPct = totalRevenue > 0 ? roundTo((totalMargin / totalRevenue) * 100, 1) : 0;
   const supplyRatioPct = totalRevenue > 0 ? roundTo(((totalSupplies + totalImplants) / totalRevenue) * 100, 1) : 0;
