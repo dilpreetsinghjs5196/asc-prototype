@@ -30,6 +30,7 @@ All files are in `supabase/migrations/`. Apply in this order. Never run a `*_dow
 | 20 | `192_report_center_wave6_access.sql` | PR-167 to PR-172 | Report list rows |
 | 21 | `193_fix_org_membership_policy_recursion.sql` | Fix for 191 | Must follow 191; without it, reads of the 191 tables fail |
 | 22 | `194_enterprise_gate_and_timezone_guard.sql` | Fix for 191; time zone check | Rejects invalid facility time zones on save. Must follow 191 |
+| 23 | `195_implant_recall_amendment_lock_fixes.sql` | Fix for 035: implant recall search, corrections, case lock | Locked cases reject direct edits; only admins, CFO and clinical managers can unlock. Needs 176 |
 
 ## Not in this list
 - `171_remove_extra_surgeons.sql`: not needed for reports. Rewritten: deletes five named placeholder surgeons only if nothing is linked to them, and never changes a case. Copies of the original version are **unsafe**: they cancel every case of any surgeon with a matching last name.
