@@ -150,8 +150,10 @@
 }
 
 .btn-secondary:hover {
-  background-color: #f8fafc;
-  border-color: #94a3b8;
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 /* 5-Card Telemetry Ribbon */
@@ -563,9 +565,10 @@
 }
 
 .btn-icon-table:hover {
-  background-color: #f1f5f9;
-  color: #0f172a;
-  border-color: #94a3b8;
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 /* Drawer / Modal */

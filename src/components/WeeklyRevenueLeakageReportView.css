@@ -93,8 +93,10 @@
 }
 
 .wlr-btn-secondary:hover {
-  background-color: var(--bg-card-hover, var(--bg-hover));
-  border-color: var(--color-sky);
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 .wlr-banner {

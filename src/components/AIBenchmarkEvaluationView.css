@@ -483,12 +483,18 @@
 }
 
 .benchmark-card:hover {
-  border-color: #cbd5e1;
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
   box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.06);
 }
 
 [data-theme="dark"] .benchmark-card:hover {
-  border-color: #475569;
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 .card-top-tags {

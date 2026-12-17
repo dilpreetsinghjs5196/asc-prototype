@@ -100,9 +100,10 @@
 }
 
 .rcm-btn-secondary:hover {
-  background: var(--bg-card-hover);
-  color: var(--text-primary);
-  border-color: #0284c7;
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 /* 2. Executive 4-KPI Ribbon */

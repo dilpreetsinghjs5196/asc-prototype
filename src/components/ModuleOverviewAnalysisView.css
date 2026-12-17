@@ -377,7 +377,10 @@
 }
 
 .moa-clickable-item:hover {
-  border-color: #0d9488;
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
   box-shadow: 0 2px 8px rgba(13, 148, 136, 0.12);
   transform: translateY(-1px);
 }
@@ -483,8 +486,10 @@
 }
 
 .moa-modal-close:hover {
-  color: var(--text-primary, #0f172a);
-  border-color: #94a3b8;
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 .moa-modal-body {
@@ -593,7 +598,10 @@
 }
 
 .moa-input-cell-clickable:hover {
-  border-color: #0d9488;
+  background-color: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
   box-shadow: 0 2px 6px rgba(13, 148, 136, 0.14);
 }
 

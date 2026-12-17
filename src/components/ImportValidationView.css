@@ -171,9 +171,10 @@
 }
 
 .ipv-btn-secondary:hover {
-  background: #f8fafc;
-  border-color: #94a3b8;
-  color: #0f172a;
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 /* 6-Card Executive Telemetry Ribbon */
@@ -934,8 +935,10 @@
 
 [data-theme="dark"] .ipv-btn-secondary:hover,
 .dark .ipv-btn-secondary:hover {
-  background: rgba(255, 255, 255, 0.05);
-  border-color: #64748b;
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 [data-theme="dark"] .ipv-tcard-value,

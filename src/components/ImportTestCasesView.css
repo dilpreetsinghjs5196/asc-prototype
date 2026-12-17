@@ -93,7 +93,10 @@
 }
 
 .imp-btn-secondary:hover {
-  border-color: #0284c7;
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 .imp-banner {
@@ -456,8 +459,10 @@
 }
 
 .imp-btn-xs:hover {
-  border-color: #0284c7;
-  color: #0284c7;
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 .imp-btn-reset {

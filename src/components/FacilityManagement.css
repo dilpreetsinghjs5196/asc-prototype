@@ -199,7 +199,10 @@
 }
 
 .facility-item-card:hover {
-  border-color: #cbd5e1;
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
 }
 
@@ -425,8 +428,10 @@
 }
 
 .btn-secondary:hover {
-  background: var(--bg-card-hover);
-  border-color: var(--text-muted);
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 .btn-sm {

@@ -84,8 +84,10 @@
 }
 
 .maestro-dt-btn:hover {
-  border-color: #0d9488;
-  color: #0d9488;
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 .maestro-dt-scroll {
@@ -175,8 +177,10 @@
 }
 
 .maestro-dt-page-btn:not(:disabled):hover {
-  border-color: #0d9488;
-  color: #0d9488;
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 .maestro-dt-page-indicator {

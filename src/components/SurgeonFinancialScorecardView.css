@@ -665,8 +665,10 @@
 }
 
 .sfs-btn-outline:hover {
-  background-color: #f1f5f9;
-  border-color: #94a3b8;
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 .sfs-btn-blue {
@@ -1102,8 +1104,11 @@
 }
 
 .sfs-kpi-clickable:hover {
+  background: var(--hover-bg) !important;
+  color: var(--hover-text) !important;
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
   transform: translateY(-2px);
-  border-color: #0284c7;
   box-shadow: 0 6px 18px rgba(2, 132, 199, 0.12);
 }
 

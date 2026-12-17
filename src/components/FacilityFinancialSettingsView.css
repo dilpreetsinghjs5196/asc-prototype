@@ -302,7 +302,10 @@
 }
 
 .kpi-card:hover {
-  border-color: var(--color-sky);
+  background: var(--hover-bg) !important;
+  color: var(--hover-text) !important;
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 .kpi-card.highlight-kpi {

@@ -423,7 +423,10 @@
 }
 
 .setting-form-input:hover {
-    border-color: var(--text-muted);
+    background-color: var(--hover-bg);
+    color: var(--hover-text);
+    --text-secondary: var(--hover-text-soft);
+    --text-muted: var(--hover-text-soft);
 }
 
 .modal-actions {
@@ -448,9 +451,10 @@
 }
 
 .btn-cancel:hover {
-    background: var(--bg-card-hover);
-    border-color: var(--text-muted);
-    color: var(--text-primary);
+    background: var(--hover-bg);
+    color: var(--hover-text);
+    --text-secondary: var(--hover-text-soft);
+    --text-muted: var(--hover-text-soft);
 }
 
 .setting-btn-save {

@@ -343,8 +343,10 @@
 }
 
 .rc-recent-chip:hover {
-  border-color: var(--color-sky);
-  color: var(--text-primary);
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 .rc-report-list {
@@ -379,8 +381,10 @@
 .rc-report-item--dev { border-left-color: var(--text-muted); }
 
 .rc-report-item:hover {
-  background-color: var(--bg-card-hover);
-  border-color: var(--border-color);
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 .rc-report-item.is-selected {
@@ -497,8 +501,10 @@
 }
 
 .rc-btn-favorite:hover {
-  background-color: var(--bg-card-hover);
-  border-color: var(--warning-color);
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 /* Notices & Banners */
@@ -659,8 +665,10 @@
 }
 
 .rc-btn-secondary:hover:not(:disabled) {
-  background-color: var(--bg-card-hover);
-  border-color: var(--color-sky);
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 .rc-btn-secondary:disabled {
@@ -683,8 +691,10 @@
 }
 
 .rc-btn-inline:hover:not(:disabled) {
-  background-color: var(--bg-card-hover);
-  border-color: var(--color-sky);
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 /* ==========================================================================

@@ -148,8 +148,10 @@
 }
 
 .rot-btn-secondary:hover {
-  background-color: var(--bg-hover, #f1f5f9);
-  border-color: #cbd5e1;
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 /* 5-Card Telemetry Ribbon */
@@ -507,9 +509,10 @@
 }
 
 .rot-btn-icon:hover {
-  background-color: #f1f5f9;
-  color: #0284c7;
-  border-color: #0284c7;
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 /* Empty State */

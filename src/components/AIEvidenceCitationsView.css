@@ -529,13 +529,19 @@
 }
 
 .citation-card:hover {
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
   transform: translateY(-2px);
-  border-color: var(--color-blue, #0284c7);
   box-shadow: 0 6px 12px -2px rgba(0, 0, 0, 0.08);
 }
 
 [data-theme="dark"] .citation-card:hover {
-  border-color: #38bdf8;
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
   box-shadow: 0 6px 12px -2px rgba(0, 0, 0, 0.5);
 }
 

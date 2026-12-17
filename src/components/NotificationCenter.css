@@ -199,8 +199,10 @@
 }
 
 .asc-notif-chip:hover {
-  border-color: #0284c7;
-  color: var(--text-primary, #0f172a);
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 .asc-notif-chip.active {

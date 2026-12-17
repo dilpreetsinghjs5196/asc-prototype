@@ -473,8 +473,10 @@
 }
 
 .or-wise-pill:hover {
-  border-color: #0d9488;
-  color: var(--text-primary);
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 .or-wise-pill.active {
@@ -724,8 +726,10 @@
 }
 
 .btn-secondary:hover {
-  background-color: var(--bg-card-hover);
-  border-color: var(--text-muted);
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 .btn-secondary:focus-visible {

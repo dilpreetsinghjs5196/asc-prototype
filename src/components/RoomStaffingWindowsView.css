@@ -312,7 +312,10 @@
 }
 
 .staffing-shift-card:hover {
-  border-color: var(--color-green, #10b981);
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
   box-shadow: var(--shadow-sm);
 }
 
@@ -421,9 +424,10 @@
 }
 
 .staffing-unstaffed-btn:hover {
-  background: var(--bg-hover);
-  border-color: var(--text-muted);
-  color: var(--text-primary);
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 .staffing-unstaffed-btn:focus-visible {

@@ -189,8 +189,10 @@
 }
 
 .btn-secondary:hover {
-  background-color: var(--bg-card-hover, #f8fafc);
-  border-color: #94a3b8;
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 /* 5-Card Telemetry Ribbon - Responsive & Non-Clipping */
@@ -1049,9 +1051,10 @@
 
 [data-theme="dark"] .btn-secondary:hover,
 .dark .btn-secondary:hover {
-  background-color: #1e293b;
-  border-color: #475569;
-  color: #ffffff;
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 /* Ribbon Metric Cards Dark Mode */

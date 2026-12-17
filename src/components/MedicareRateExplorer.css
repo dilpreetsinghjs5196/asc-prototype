@@ -381,8 +381,10 @@
 }
 
 .medicare-page-btn:hover:not(:disabled) {
-  background-color: var(--bg-card-hover);
-  border-color: var(--text-muted);
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 .medicare-page-btn:focus-visible {
@@ -484,8 +486,10 @@
 }
 
 .geo-btn-secondary:hover {
-  background: var(--bg-card-hover);
-  border-color: var(--text-muted);
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 .geo-btn-secondary:focus-visible {

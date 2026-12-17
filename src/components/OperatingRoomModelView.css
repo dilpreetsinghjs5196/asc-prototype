@@ -110,9 +110,10 @@
 }
 
 .or-btn-outline:hover {
-  background-color: var(--bg-hover);
-  color: var(--text-primary);
-  border-color: var(--text-muted);
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 /* 2. Operational Metric Ribbon (5 Cards) */
@@ -306,7 +307,10 @@
 }
 
 .or-room-card:hover {
-  border-color: var(--text-muted);
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
   box-shadow: var(--shadow-md);
 }
 
@@ -920,8 +924,10 @@
 }
 
 .or-sim-equip-btn:hover {
-  border-color: var(--text-muted);
-  background-color: var(--bg-card-hover);
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 .or-sim-equip-btn:focus-visible {

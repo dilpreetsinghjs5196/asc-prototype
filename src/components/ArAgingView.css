@@ -303,8 +303,10 @@
 }
 
 .ar-bucket-card:hover {
-  border-color: rgba(56, 189, 248, 0.4);
-  background: var(--bg-card-hover, var(--bg-hover));
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 .ar-bucket-card.active {

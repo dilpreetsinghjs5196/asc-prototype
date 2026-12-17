@@ -372,7 +372,10 @@
 }
 
 .rev-action-item:hover {
-  border-color: #0284c7;
+  background: var(--hover-bg) !important;
+  color: var(--hover-text) !important;
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
   transform: translateY(-1px);
 }
 

@@ -9,6 +9,10 @@
   --bg-card: #ffffff;
   --bg-card-subtle: #f8fafc;
   --bg-card-hover: #f1f5f9;
+  --hover-bg: #e0f5f2;
+  --hover-text: #0f172a;
+  --hover-text-soft: #334155;
+  --hover-amber: #b45309;
   --bg-table-head: #f1f5f9;
   --bg-hover: rgba(15, 23, 42, 0.04);
   --bg-subtab: #f1f5f9;
@@ -96,6 +100,10 @@
   --bg-card: #1e293b;
   --bg-card-subtle: #162235;
   --bg-card-hover: #273549;
+  --hover-bg: #10363c;
+  --hover-text: #f8fafc;
+  --hover-text-soft: #cbd5e1;
+  --hover-amber: #fbbf24;
   --bg-table-head: #162235;
   --bg-hover: rgba(248, 250, 252, 0.06);
   --bg-subtab: #162235;
@@ -769,9 +777,10 @@ body {
 }
 
 .header-theme-btn:hover {
-  border-color: #0d9488;
-  color: #0d9488;
-  background: var(--bg-card);
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 .header-theme-btn:focus-visible {
@@ -888,9 +897,10 @@ body {
 }
 
 .btn-header:hover {
-  background-color: var(--bg-card-hover);
-  border-color: #0d9488;
-  color: #0f766e;
+  background: var(--hover-bg) !important;
+  color: var(--hover-text) !important;
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 .btn-header:active {
@@ -938,8 +948,10 @@ body {
 }
 
 .date-range-selector:hover {
-  background-color: var(--bg-card-hover);
-  border-color: var(--text-muted);
+  background-color: var(--hover-bg) !important;
+  color: var(--hover-text) !important;
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 .date-range-selector:focus-visible {
@@ -1055,7 +1067,10 @@ a:focus-visible,
 }
 
 .kpi-card:hover {
-  border-color: rgba(13, 148, 136, 0.45);
+  background: var(--hover-bg) !important;
+  color: var(--hover-text) !important;
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
   box-shadow: 0 4px 12px rgba(13, 148, 136, 0.12);
   transform: translateY(-2px);
 }
@@ -1068,7 +1083,10 @@ a:focus-visible,
 
 .kpi-card-clickable:hover,
 .dashboard-card-clickable:hover {
-  border-color: var(--color-teal);
+  background: var(--hover-bg) !important;
+  color: var(--hover-text) !important;
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
   box-shadow: 0 8px 20px rgba(13, 148, 136, 0.14);
 }
 
@@ -1219,9 +1237,10 @@ a:focus-visible,
 }
 
 .subtab-item:hover {
-  color: var(--text-primary);
-  background-color: var(--bg-card-hover);
-  border-color: var(--color-blue);
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 .subtab-item:focus-visible {
@@ -1269,7 +1288,10 @@ a:focus-visible,
 }
 
 .dashboard-card:hover {
-  border-color: rgba(13, 148, 136, 0.35);
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
   box-shadow: 0 3px 10px rgba(15, 23, 42, 0.07);
 }
 
@@ -1920,8 +1942,10 @@ tr.clickable-row:hover {
 }
 
 .profile-mini-kpi:hover {
-  border-color: rgba(59, 130, 246, 0.4);
-  background-color: var(--bg-card-hover);
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 /* Global Native Form & Dropdown Contrast Guarantees (Light & Dark Themes) */
@@ -2157,9 +2181,10 @@ table td .status-pill {
 
 .header-display-btn:hover,
 .header-display-btn[aria-expanded="true"] {
-  border-color: var(--color-blue);
-  color: var(--color-blue);
-  background: var(--bg-card);
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 .header-display-btn:focus-visible {
@@ -2212,8 +2237,10 @@ table td .status-pill {
 }
 
 .header-display-reset-btn:hover:not(:disabled) {
-  border-color: var(--color-blue);
-  color: var(--color-blue);
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 .header-display-reset-btn:disabled {
@@ -2763,4 +2790,26 @@ table td .status-pill {
     box-shadow: none !important;
     background: #ffffff !important;
   }
+}
+
+/* Hover text: labels with fixed colors need a readable shade on the hover background. */
+:is(.kpi-card, .si-kpi-clickable, .sfs-kpi-clickable):hover :is(.kpi-subtext, .kpi-unit, .kpi-caption, .si-kpi-meta, .si-unit, .sfs-kpi-meta, .sfs-unit),
+:is(.kpi-card, .si-kpi-clickable, .sfs-kpi-clickable):hover .kpi-caption :is(span, strong) {
+  color: var(--hover-text-soft) !important;
+}
+
+:is(.kpi-card, .ar-bucket-card):hover .text-amber {
+  color: var(--hover-amber) !important;
+}
+
+[data-theme="dark"] .kpi-card:hover .cc-kpi-pill.low {
+  color: #fca5a5 !important;
+}
+
+[data-theme="dark"] .kpi-card:hover .cc-kpi-pill.warn {
+  color: #fcd34d !important;
+}
+
+[data-theme="dark"] .kpi-card:hover .badge-sky {
+  color: #7dd3fc !important;
 }

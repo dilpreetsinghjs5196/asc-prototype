@@ -239,8 +239,10 @@
 }
 
 .filter-pill:hover {
-  border-color: #0891b2;
-  color: #0891b2;
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 .filter-pill:focus-visible {

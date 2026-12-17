@@ -262,7 +262,10 @@
 }
 
 .ciu-metric-card:hover {
-  border-color: var(--text-muted);
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
   transform: translateY(-2px);
   box-shadow: var(--shadow-md);
 }
@@ -725,8 +728,10 @@
 }
 
 .ciu-btn-secondary:hover:not(:disabled) {
-  background-color: var(--bg-card-hover);
-  border-color: var(--text-muted);
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 .ciu-btn-secondary:focus-visible {
