@@ -135,6 +135,76 @@ export default function BlockUtilizationMetricsView({
     () => ledgers.filter((l) => l.allocation_mode !== 'OPEN_POOL'),
     [ledgers]
   );
+
+  // Blocked-Time Only Summary (by Month & Totals, excluding OPEN_POOL and out-of-block cases)
+  const blockedOnlySummary = useMemo(() => {
+    const blockedDays = dailySurgeonBreakdown.filter((r) => r.allocation_mode === 'BLOCK_HOLDER');
+    const byMonth = new Map();
+
+    blockedDays.forEach((row) => {
+      const monthKey = String(row.date || '').slice(0, 7) || 'Unknown';
+      if (!byMonth.has(monthKey)) {
+        byMonth.set(monthKey, {
+          month: monthKey,
+          blockSessions: 0,
+          surgeons: new Set(),
+          allocatedMins: 0,
+          inBlockUsedMins: 0,
+          releasedMins: 0,
+          unusedMins: 0,
+          cases: 0
+        });
+      }
+      const m = byMonth.get(monthKey);
+      m.blockSessions += 1;
+      if (row.surgeon_name) m.surgeons.add(row.surgeon_name);
+      m.allocatedMins += Number(row.allocated_minutes) || 0;
+      m.inBlockUsedMins += Number(row.utilized_minutes) || 0;
+      m.releasedMins += Number(row.released_on_time_minutes) || 0;
+      m.unusedMins += Number(row.unused_block_minutes) || 0;
+      m.cases += Number(row.case_count) || 0;
+    });
+
+    const rows = Array.from(byMonth.values())
+      .sort((a, b) => a.month.localeCompare(b.month))
+      .map((m) => {
+        const netDenom = Math.max(0, m.allocatedMins - m.releasedMins);
+        return {
+          month: m.month,
+          blockSessions: m.blockSessions,
+          surgeonCount: m.surgeons.size,
+          allocatedHours: Number((m.allocatedMins / 60).toFixed(1)),
+          inBlockUsedHours: Number((m.inBlockUsedMins / 60).toFixed(1)),
+          releasedHours: Number((m.releasedMins / 60).toFixed(1)),
+          unusedHours: Number((m.unusedMins / 60).toFixed(1)),
+          cases: m.cases,
+          rawUtilPct: m.allocatedMins > 0 ? Number(((m.inBlockUsedMins / m.allocatedMins) * 100).toFixed(1)) : 0,
+          adjUtilPct: netDenom > 0 ? Number(((m.inBlockUsedMins / netDenom) * 100).toFixed(1)) : 0
+        };
+      });
+
+    const totAlloc = blockLedgers.reduce((a, l) => a + (Number(l.allocated_minutes) || 0), 0);
+    const totUsed = blockLedgers.reduce((a, l) => a + (Number(l.in_block_minutes) || 0), 0);
+    const totRel = blockLedgers.reduce((a, l) => a + (Number(l.on_time_released_minutes) || 0), 0);
+    const totUnused = blockLedgers.reduce((a, l) => a + (Number(l.unused_block_minutes) || 0), 0);
+    const totCases = blockLedgers.reduce((a, l) => a + (Number(l.in_block_case_count) || 0), 0);
+    const totNet = Math.max(0, totAlloc - totRel);
+
+    return {
+      rows,
+      totals: {
+        blockSessions: blockedDays.length,
+        blockHolderCount: blockLedgers.length,
+        allocatedHours: Number((totAlloc / 60).toFixed(1)),
+        inBlockUsedHours: Number((totUsed / 60).toFixed(1)),
+        releasedHours: Number((totRel / 60).toFixed(1)),
+        unusedHours: Number((totUnused / 60).toFixed(1)),
+        cases: totCases,
+        rawUtilPct: totAlloc > 0 ? Number(((totUsed / totAlloc) * 100).toFixed(1)) : 0,
+        adjUtilPct: totNet > 0 ? Number(((totUsed / totNet) * 100).toFixed(1)) : 0
+      }
+    };
+  }, [dailySurgeonBreakdown, blockLedgers]);
   const wastageLeaderboard = useMemo(() => {
     return [...blockLedgers].sort((a, b) => b.wastage_opportunity_cost - a.wastage_opportunity_cost);
   }, [blockLedgers]);
@@ -306,6 +376,14 @@ export default function BlockUtilizationMetricsView({
         >
           <Award size={16} />
           <span>Block Performance & SBPI Scorecards</span>
+        </button>
+        <button
+          type="button"
+          className={`tab-btn ${activeSubTab === 'blocked_only' ? 'active' : ''}`}
+          onClick={() => setActiveSubTab('blocked_only')}
+        >
+          <Clock size={16} />
+          <span>Blocked-Time Utilization ({blockedOnlySummary.totals.blockSessions})</span>
         </button>
         <button
           type="button"
@@ -489,6 +567,131 @@ export default function BlockUtilizationMetricsView({
                     })
                   )}
                 </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* VIEW 1C: BLOCKED-TIME ONLY UTILIZATION (MONTH × BLOCK) */}
+      {activeSubTab === 'blocked_only' && (
+        <div className="blockutil-tab-content">
+          <div className="or-blockutil-metrics-grid" style={{ marginBottom: '1rem' }}>
+            <div className="metric-card card-accent-teal">
+              <div className="metric-header">
+                <span className="metric-title">Blocked Sessions</span>
+                <Calendar size={18} className="text-teal" />
+              </div>
+              <div className="metric-value">{blockedOnlySummary.totals.blockSessions}</div>
+              <div className="metric-footer">
+                Across {blockedOnlySummary.totals.blockHolderCount} block-holding surgeons
+              </div>
+            </div>
+            <div className="metric-card card-accent-blue">
+              <div className="metric-header">
+                <span className="metric-title">Total Blocked Hours</span>
+                <Clock size={18} className="text-blue" />
+              </div>
+              <div className="metric-value">{blockedOnlySummary.totals.allocatedHours.toFixed(1)} hrs</div>
+              <div className="metric-footer">
+                In-block used: {blockedOnlySummary.totals.inBlockUsedHours.toFixed(1)} hrs ({blockedOnlySummary.totals.cases} cases)
+              </div>
+            </div>
+            <div className="metric-card card-accent-emerald">
+              <div className="metric-header">
+                <span className="metric-title">Blocked-Time Util (Raw)</span>
+                <ShieldCheck size={18} className="text-emerald" />
+              </div>
+              <div className="metric-value">{blockedOnlySummary.totals.rawUtilPct}%</div>
+              <div className="metric-footer">
+                In-block used ÷ total allocated block hours
+              </div>
+            </div>
+            <div className="metric-card card-accent-slate">
+              <div className="metric-header">
+                <span className="metric-title">Blocked-Time Util (Adj)</span>
+                <CheckCircle2 size={18} className="text-slate" />
+              </div>
+              <div className="metric-value">{blockedOnlySummary.totals.adjUtilPct}%</div>
+              <div className="metric-footer">
+                Excludes {blockedOnlySummary.totals.releasedHours.toFixed(1)} hrs on-time released
+              </div>
+            </div>
+          </div>
+
+          <div className="table-card">
+            <div className="table-header-info">
+              <Clock size={18} className="text-teal" />
+              <h3>Monthly Blocked-Time Utilization (Blocked Windows Only)</h3>
+              <span className="table-hint">
+                Counts only scheduled BLOCK_HOLDER windows and in-block cases (excludes Open-Pool &amp; out-of-block cases). Select &ldquo;Year&rdquo; or &ldquo;All&rdquo; in the top toolbar to compare Oct, Nov, and Dec side-by-side.
+              </span>
+            </div>
+
+            <div className="table-responsive">
+              <table className="or-blockutil-table">
+                <thead>
+                  <tr>
+                    <th>Month</th>
+                    <th>Blocked Times</th>
+                    <th>Block Holders</th>
+                    <th>Allocated Block Hrs</th>
+                    <th>In-Block Used Hrs</th>
+                    <th>Released Hrs</th>
+                    <th>Unused Block Hrs</th>
+                    <th>In-Block Cases</th>
+                    <th>Raw Util %</th>
+                    <th>Adj Util %</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {blockedOnlySummary.rows.length === 0 ? (
+                    <tr>
+                      <td colSpan={10} className="empty-table-cell">
+                        No scheduled block windows found in the selected period.
+                      </td>
+                    </tr>
+                  ) : (
+                    blockedOnlySummary.rows.map((r) => (
+                      <tr key={r.month}>
+                        <td><strong>{r.month}</strong></td>
+                        <td>{r.blockSessions}</td>
+                        <td>{r.surgeonCount}</td>
+                        <td>{r.allocatedHours.toFixed(1)} h</td>
+                        <td><strong>{r.inBlockUsedHours.toFixed(1)} h</strong></td>
+                        <td>{r.releasedHours.toFixed(1)} h</td>
+                        <td>{r.unusedHours.toFixed(1)} h</td>
+                        <td>{r.cases}</td>
+                        <td>
+                          <span className={`clinical-badge ${r.rawUtilPct >= 75 ? 'badge-emerald' : r.rawUtilPct >= 50 ? 'badge-amber' : 'badge-crimson'}`}>
+                            {r.rawUtilPct}%
+                          </span>
+                        </td>
+                        <td>
+                          <span className={`clinical-badge ${r.adjUtilPct >= 75 ? 'badge-emerald' : r.adjUtilPct >= 50 ? 'badge-amber' : 'badge-crimson'}`}>
+                            {r.adjUtilPct}%
+                          </span>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+                {blockedOnlySummary.rows.length > 0 && (
+                  <tfoot>
+                    <tr className="font-bold">
+                      <td>Total (Selected Period)</td>
+                      <td>{blockedOnlySummary.totals.blockSessions}</td>
+                      <td>{blockedOnlySummary.totals.blockHolderCount}</td>
+                      <td>{blockedOnlySummary.totals.allocatedHours.toFixed(1)} h</td>
+                      <td>{blockedOnlySummary.totals.inBlockUsedHours.toFixed(1)} h</td>
+                      <td>{blockedOnlySummary.totals.releasedHours.toFixed(1)} h</td>
+                      <td>{blockedOnlySummary.totals.unusedHours.toFixed(1)} h</td>
+                      <td>{blockedOnlySummary.totals.cases}</td>
+                      <td>{blockedOnlySummary.totals.rawUtilPct}%</td>
+                      <td>{blockedOnlySummary.totals.adjUtilPct}%</td>
+                    </tr>
+                  </tfoot>
+                )}
               </table>
             </div>
           </div>
