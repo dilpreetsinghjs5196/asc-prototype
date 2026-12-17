@@ -1,7 +1,7 @@
 // Step 1: Migration 187 datasetLoader tests (facility scope, pagination, fail-closed errors, mapping).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fetchReportingView, mapSqlBaseRowToEngineCase } from '../../src/reporting/dataset/datasetLoader.js';
+import { fetchReportingView, loadFacilityReportingBundle, mapSqlBaseRowToEngineCase } from '../../src/reporting/dataset/datasetLoader.js';
 
 function fakeClient(rows, { failError = null } = {}) {
   return {
@@ -83,4 +83,31 @@ test('mapSqlBaseRowToEngineCase preserves SQL provenance and financial columns',
   assert.equal(mapped.date, '2026-11-10');
   assert.equal(mapped.billed_amount, 2500);
   assert.equal(mapped._sqlProvenance.view, 'vw_case_financials_base');
+});
+
+test('each view is ordered only by columns it has, with a unique tie-break', async () => {
+  const orders = {};
+  const client = {
+    from(view) {
+      orders[view] = [];
+      const chain = {
+        select: () => chain, eq: () => chain, range: () => chain,
+        order(col) { orders[view].push(col); return chain; },
+        then(resolve) { return resolve({ data: [], error: null }); },
+      };
+      return chain;
+    },
+  };
+  const res = await loadFacilityReportingBundle(client, { facilityId: 'fac-a' });
+  assert.equal(res.ok, true);
+  assert.deepEqual(orders.vw_surgeon_allocation_base, ['surgeon_id']);
+  for (const v of ['vw_case_financials_base', 'vw_ar_aging_base', 'vw_or_utilization_base', 'vw_dq_integrity_checks']) {
+    assert.deepEqual(orders[v], ['dos', 'surgery_id']);
+  }
+});
+
+test('a failed bundle names the view that failed', async () => {
+  const res = await loadFacilityReportingBundle(fakeClient([], { failError: { message: 'boom' } }), { facilityId: 'fac-a' });
+  assert.equal(res.ok, false);
+  assert.equal(res.view, 'vw_case_financials_base');
 });
