@@ -7147,7 +7147,7 @@ function AppShell() {
               {activeTab === 'report_center' && (
                 <ReportCenterView
                   activeFacility={activeFacility}
-                  surgeries={filteredSurgeries}
+                  surgeries={surgeries}
                   userRole={userRole}
                   enabled={Boolean(REPORT_ENV?.enableReportCenter)}
                 />
