@@ -67,7 +67,8 @@ export default function BookingAccuracyView({ surgeries: propSurgeries, activeFa
       const logs = activeSurgeries.map((s, idx) => {
         const scheduledMins = Number(s.duration_minutes ?? s.scheduled_duration ?? s.duration ?? 60);
         const rawActual = s.actual_duration_minutes ?? s.actual_duration;
-        const hasActual = rawActual !== null && rawActual !== undefined && rawActual !== '' && Number.isFinite(Number(rawActual));
+        const parsedActual = Number(rawActual);
+        const hasActual = rawActual !== null && rawActual !== undefined && rawActual !== '' && Number.isFinite(parsedActual) && parsedActual > 0;
         // Missing actual in-room time is not evidence of an accurate booking (was defaulted to scheduled).
         const actualMins = hasActual ? Number(rawActual) : null;
         const varianceObj = hasActual ? calculateDurationVariance(actualMins, scheduledMins) : { varianceMinutes: 0, variancePct: 0 };
@@ -173,7 +174,8 @@ export default function BookingAccuracyView({ surgeries: propSurgeries, activeFa
       });
 
       const benchmarks = Array.from(cptMap.values()).map((entry, idx) => {
-        const sorted = [...entry.durations].sort((a, b) => a - b);
+        const recent20 = entry.durations.slice(-20);
+        const sorted = [...recent20].sort((a, b) => a - b);
         const median = sorted[Math.floor(sorted.length / 2)] || 60;
         const avg = Math.round(sorted.reduce((a, b) => a + b, 0) / sorted.length);
         return {

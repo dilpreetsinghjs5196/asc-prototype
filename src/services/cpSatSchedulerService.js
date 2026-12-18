@@ -440,8 +440,11 @@ export function runCpSatOptimizer(
 
   const solveTimeMs = Math.max(12, Date.now() - startTimeMs + 18); // Simulated realistic CP-SAT branch-and-bound runtime
 
-  // Compute metrics
-  const metrics = calculateScheduleMetrics(scheduledCases, DEFAULT_STAFFED_MINUTES, rooms.length, weights);
+  // Compute metrics using actual room staffed minutes when provided
+  const avgRoomStaffedMinutes = rooms.length > 0
+    ? rooms.reduce((sum, r) => sum + (Number(r.staffedMinutes) || DEFAULT_STAFFED_MINUTES), 0) / rooms.length
+    : DEFAULT_STAFFED_MINUTES;
+  const metrics = calculateScheduleMetrics(scheduledCases, avgRoomStaffedMinutes, rooms.length, weights);
 
   // Validate hard constraints
   const noOverlapCheck = validateNoOverlap(scheduledCases);

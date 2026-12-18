@@ -5204,6 +5204,7 @@ export function buildLiveOrAndBlockUtilization({
     let inRoomTotal = 0;
     let turnoverTotal = 0;
     let unusedTotal = 0;
+    let overtimeTotal = 0;
     let totalMargin = 0;
     let primeStaffedTotal = 0;
 
@@ -5219,6 +5220,7 @@ export function buildLiveOrAndBlockUtilization({
         const dayTurnover = round1(dayCases.reduce((sum, c) => sum + getCaseTurnoverMins(c), 0));
         const dayStaffed = round1(resolved.staffedMinutes);
         const dayUnused = Math.max(0, round1(dayStaffed - dayInRoom - dayTurnover));
+        const dayOvertime = Math.max(0, round1(dayInRoom + dayTurnover - dayStaffed));
         const dayMargin = round2(dayCases.reduce((sum, c) => sum + (getCaseNetRevenue(c) - getCaseVariableCost(c)), 0));
         const uniqueSurgeons = new Set(dayCases.map((c) => resolveSurgeonName(c, surgeonsList))).size;
 
@@ -5226,6 +5228,7 @@ export function buildLiveOrAndBlockUtilization({
         inRoomTotal += dayInRoom;
         turnoverTotal += dayTurnover;
         unusedTotal += dayUnused;
+        overtimeTotal += dayOvertime;
         totalMargin += dayMargin;
         primeStaffedTotal += Math.min(dayStaffed, 480);
 
@@ -5240,6 +5243,7 @@ export function buildLiveOrAndBlockUtilization({
           turnover_minutes: dayTurnover,
           used_total_minutes: round1(dayInRoom + dayTurnover),
           unused_or_minutes: dayUnused,
+          overtime_minutes: dayOvertime,
           raw_utilization_pct: calculateRawUtilizationPct(dayInRoom, dayStaffed),
           turnover_inclusive_utilization_pct: calculateTurnoverInclusivePct(dayInRoom, dayTurnover, dayStaffed),
           case_count: dayCases.length,
@@ -5262,6 +5266,7 @@ export function buildLiveOrAndBlockUtilization({
       prime_time_case_minutes: round1(inRoomTotal),
       turnover_minutes: round1(turnoverTotal),
       unutilized_staffed_minutes: round1(unusedTotal),
+      overtime_minutes: round1(overtimeTotal),
       raw_utilization_pct: calculateRawUtilizationPct(inRoomTotal, staffedTotal),
       turnover_inclusive_utilization_pct: calculateTurnoverInclusivePct(
         inRoomTotal,
@@ -5608,6 +5613,8 @@ export function buildLiveOrAndBlockUtilization({
         net_revenue_generated: round2(rec.net_revenue),
         contribution_margin_generated: round2(rec.total_margin),
         margin_per_or_hour: rec.utilized_minutes > 0 ? round2(rec.total_margin / (rec.utilized_minutes / 60)) : 0,
+        reporting_period: cohortDates.length > 0 ? `${cohortDates[0]} to ${cohortDates[cohortDates.length - 1]}` : 'Current Period',
+        rightsizing_recommendation: snapPct < 45 ? 'REDUCE_OR_FORFEIT' : snapPct < 60 ? 'UTILIZATION_WARNING' : snapPct > 90 ? 'EXPAND_BLOCK' : 'MAINTAIN_BLOCK',
         recommended_action: snapPct < 60 ? 'RIGHTSIZE_DOWN' : snapPct > 90 ? 'EXPAND_BLOCK' : 'MAINTAIN_BLOCK'
       });
     } else {

@@ -128,39 +128,47 @@ export default function DurationPredictionView({ surgeries: propSurgeries, activ
         }
       });
 
-      const builtModels = Array.from(groupMap.values()).map((g, idx) => {
-        const stats = calculateDistributionStatistics(g.durations);
-        const conf = determineConfidenceLevel(g.durations.length, stats.coefficientOfVariation);
-        return {
-          id: `dp-mod-${idx}`,
-          surgeonName: g.surgeonName,
-          primaryCptCode: g.primaryCptCode,
-          procedureName: g.procedureName,
-          specialtyCode: g.specialtyCode,
-          sampleSize: g.durations.length,
-          modelTier: g.durations.length >= 20 ? 'TIER_1_SURGEON_CPT' : 'TIER_3_FACILITY_CPT',
-          confidenceLevel: conf,
-          p50: stats.p50,
-          p75: stats.p75,
-          p80: stats.p80,
-          p90: stats.p90,
-          p50DurationMinutes: stats.p50,
-          p75DurationMinutes: stats.p75,
-          p80DurationMinutes: stats.p80,
-          p90DurationMinutes: stats.p90,
-          p50Minutes: stats.p50,
-          p75Minutes: stats.p75,
-          p80Minutes: stats.p80,
-          p90Minutes: stats.p90,
-          meanMinutes: stats.mean,
-          stdDevMinutes: stats.stdDev,
-          coefficientOfVariation: stats.mean > 0 ? Number((stats.stdDev / stats.mean).toFixed(3)) : 0,
-          schedulingInsight: `Live cohort (${g.durations.length} cases): P80=${stats.p80}m, Mean=${stats.mean}m.`
-        };
-      });
+      const builtModels = Array.from(groupMap.values())
+        .filter((g) => g.durations.length > 0)
+        .map((g, idx) => {
+          const stats = calculateDistributionStatistics(g.durations);
+          const conf = determineConfidenceLevel(g.durations.length, stats.coefficientOfVariation);
+          return {
+            id: `dp-mod-${idx}`,
+            surgeonName: g.surgeonName,
+            primaryCptCode: g.primaryCptCode,
+            procedureName: g.procedureName,
+            specialtyCode: g.specialtyCode,
+            sampleSize: g.durations.length,
+            modelTier: g.durations.length >= 20 ? 'TIER_1_SURGEON_CPT' : 'TIER_3_FACILITY_CPT',
+            confidenceLevel: conf,
+            p50: stats.p50,
+            p75: stats.p75,
+            p80: stats.p80,
+            p90: stats.p90,
+            p50DurationMinutes: stats.p50,
+            p75DurationMinutes: stats.p75,
+            p80DurationMinutes: stats.p80,
+            p90DurationMinutes: stats.p90,
+            p50Minutes: stats.p50,
+            p75Minutes: stats.p75,
+            p80Minutes: stats.p80,
+            p90Minutes: stats.p90,
+            meanMinutes: stats.mean,
+            stdDevMinutes: stats.stdDev,
+            coefficientOfVariation: stats.mean > 0 ? Number((stats.stdDev / stats.mean).toFixed(3)) : 0,
+            schedulingInsight: `Live cohort (${g.durations.length} cases): P80=${stats.p80}m, Mean=${stats.mean}m.`
+          };
+        });
+
+      const confByGroup = new Map(builtModels.map((m) => [`${m.surgeonName}::${m.primaryCptCode}`, m.confidenceLevel]));
+      const enrichedLogs = logs.map((l) => ({
+        ...l,
+        confidenceLevel: confByGroup.get(`${l.surgeonName}::${l.primaryCptCode}`) || 'INSUFFICIENT'
+      }));
 
       setModels(builtModels);
-      setPredictionLogs(logs);
+      setPredictionLogs(enrichedLogs);
       if (builtModels.length > 0) {
         setCalcSurgeon(prev => prev || builtModels[0].surgeonName);
         setCalcCpt(prev => prev || builtModels[0].primaryCptCode);
