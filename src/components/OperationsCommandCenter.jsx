@@ -311,7 +311,7 @@ export default function OperationsCommandCenter({
       row.totalCases += 1;
     }
 
-    // Estimate denominator per active weekday from 480m standard OR day when block schedule unavailable
+    // Estimate denominator per active weekday from 540m standard OR day (7 AM - 4 PM) when block schedule unavailable
     return [...map.values()]
       .sort((a, b) => b.totalMins - a.totalMins)
       .slice(0, 6)
@@ -324,7 +324,7 @@ export default function OperationsCommandCenter({
           if (d.cases === 0) {
             dayVals[wd] = { pct: null, cases: 0 };
           } else {
-            const capMins = Math.max(d.mins, 480);
+            const capMins = Math.max(d.mins, 540);
             const pct = Math.min(100, Math.round((d.mins / capMins) * 100));
             dayVals[wd] = { pct, cases: d.cases };
             usedPctSum += pct;
