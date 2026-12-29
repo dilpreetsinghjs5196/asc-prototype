@@ -7,7 +7,6 @@ import {
   AlertTriangle,
   ShieldAlert,
   TrendingUp,
-  Copy,
   Printer,
   Clock,
   UserCheck,
@@ -23,34 +22,6 @@ import { sendMessageToGemini } from '../lib/gemini.js';
 import { deidentifyTextForAI } from '../utils/phiMasking.js';
 import TermTooltip from './TermTooltip';
 import './ModuleOverviewAnalysisView.css';
-
-function buildMarkdownBrief(analysis, geminiText) {
-  if (!analysis) return '';
-  const kpiLines = (analysis.kpis || [])
-    .map((k) => `- **${k.label}:** ${k.value}${k.target ? ` (Target: ${k.target})` : ''}${k.delta ? ` — ${k.delta}` : ''}`)
-    .join('\n');
-  const rcLines = (analysis.rootCauses || [])
-    .map((r) => `- **${r.driver}** (${r.severity.toUpperCase()}): ${r.count} cases | ${r.sharePct}% share | $${Number(r.dollarImpact || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} impact — ${r.detail}`)
-    .join('\n');
-  const recLines = (analysis.recommendations || [])
-    .map((r, idx) => [
-      `### ${idx + 1}. [${r.priority}] ${r.title}`,
-      `- **Impact:** ${r.quantifiedImpact} | **Owner:** ${r.ownerRole} | **Timeframe:** ${r.timeframe}`,
-      `- **Rationale:** ${r.rationale}`,
-      ...r.playbookSteps.map((s, sIdx) => `  ${sIdx + 1}. ${s}`)
-    ].join('\n'))
-    .join('\n\n');
-
-  return [
-    `# ${analysis.title} — Overview & AI Analysis`,
-    `**Facility:** ${analysis.facilityName} | **Domain:** ${analysis.domain} | **Health Score:** ${analysis.healthScore}/100 (${analysis.healthStatus?.label})`,
-    `\n## Executive Thesis\n${analysis.executiveThesis}`,
-    `\n## Key Metrics\n${kpiLines}`,
-    `\n## Root-Cause & Leakage Breakdown\n${rcLines}`,
-    `\n## Prioritized Recommendations & Playbooks\n${recLines}`,
-    geminiText ? `\n## Gemini AI Deep Dive\n${geminiText}` : ''
-  ].join('\n');
-}
 
 function buildPointDrilldown(item, kind, analysis) {
   const calc = item?.calculation || {};
@@ -165,7 +136,6 @@ export default function ModuleOverviewAnalysisView({
   const [geminiInsight, setGeminiInsight] = useState('');
   const [geminiLoading, setGeminiLoading] = useState(false);
   const [geminiError, setGeminiError] = useState('');
-  const [copiedNotice, setCopiedNotice] = useState(false);
   const [selectedPoint, setSelectedPoint] = useState(null);
   const [casesModalState, setCasesModalState] = useState(null);
   const [activeCaseSearch, setActiveCaseSearch] = useState('');
@@ -238,17 +208,6 @@ export default function ModuleOverviewAnalysisView({
     }
   };
 
-  const handleCopyBrief = async () => {
-    try {
-      const md = buildMarkdownBrief(analysis, geminiInsight);
-      await navigator.clipboard.writeText(md);
-      setCopiedNotice(true);
-      setTimeout(() => setCopiedNotice(false), 2200);
-    } catch {
-      setCopiedNotice(false);
-    }
-  };
-
   const handleNavigateTarget = (targetTab) => {
     if (!targetTab) return;
     if (onNavigate) {
@@ -288,11 +247,7 @@ export default function ModuleOverviewAnalysisView({
             disabled={geminiLoading}
           >
             {geminiLoading ? <Loader2 size={15} className="moa-spin" /> : <Sparkles size={15} />}
-            <span>{geminiLoading ? 'Synthesizing...' : (geminiInsight ? 'Refresh Gemini Deep Dive' : 'Generate Gemini Deep Dive')}</span>
-          </button>
-          <button type="button" className="moa-btn moa-btn-secondary" onClick={handleCopyBrief}>
-            <Copy size={14} />
-            <span>{copiedNotice ? 'Copied!' : 'Copy Brief'}</span>
+            <span>{geminiLoading ? 'Synthesizing...' : (geminiInsight ? 'Refresh optimized details' : 'Give me optimized details')}</span>
           </button>
           <button type="button" className="moa-btn moa-btn-secondary" onClick={() => window.print()}>
             <Printer size={14} />
@@ -357,20 +312,20 @@ export default function ModuleOverviewAnalysisView({
         ))}
       </div>
 
-      {/* Optional Gemini AI Deep Dive Panel */}
+      {/* Optional Optimized Details Panel */}
       {(geminiInsight || geminiError || geminiLoading) && (
         <div className="moa-card moa-gemini-card">
           <div className="moa-card-header">
             <div className="moa-card-title-group">
               <Sparkles size={18} className="moa-text-teal" />
-              <h3>Gemini Executive Deep Dive (Grounded in Verified Metrics)</h3>
+              <h3>Optimized Details (Grounded in Verified Metrics)</h3>
             </div>
             <span className="moa-badge moa-badge-teal">PHI-Deidentified</span>
           </div>
           {geminiLoading && (
             <div className="moa-gemini-loading">
               <Loader2 size={18} className="moa-spin moa-text-teal" />
-              <span>Generating grounded strategic synthesis via gemini-proxy...</span>
+              <span>Generating optimized details...</span>
             </div>
           )}
           {geminiError && !geminiLoading && (

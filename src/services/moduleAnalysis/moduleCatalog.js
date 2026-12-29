@@ -67,6 +67,18 @@ export const MODULE_CATALOG = {
       'Feeds Assistant SHA and Executive Overview benchmarks deterministically with no fabricated defaults.'
     ]
   },
+  module_summary: {
+    id: 'module_summary',
+    title: 'Module Action Summary',
+    domain: 'Executive Command',
+    analyzerGroup: 'dashboard_scheduling',
+    subtitle: 'Plain-English summary of each module showing what to change right now, why it matters, and optimization impact.',
+    howItWorks: [
+      'Translates operational, scheduling, workforce, financial, billing, and supply signals into prioritized next actions.',
+      'Separates Do First, Do Soon, and Monitor items with estimated dollar and OR-time impact.',
+      'Routes administrators directly to the exact screen needed to execute each recommended improvement.'
+    ]
+  },
 
   // Scheduling & OR Capacity (17 modules)
   scheduler: {

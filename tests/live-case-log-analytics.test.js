@@ -235,6 +235,18 @@ describe('Live Case Log Analytics Service', () => {
 
       assert.equal(resolveRoomCapacityMinutes(SAMPLE_ROOMS[0], [{ room_name: 'OR 1', date: '2026-12-10', start_time: '07:00', end_time: '16:00' }], '2026-12-10'), 540);
       assert.equal(resolveRoomCapacityMinutes(SAMPLE_ROOMS[1], []), 540);
+
+      // Multi-week/overlapping/undated block rows must NOT sum into 24h+ shifts (% 24 wraparound bug)
+      const bloatedBlocks = [
+        { room_name: 'OR 1', day_of_week: 'Wednesday', start_time: '07:00', end_time: '16:00' },
+        { room_name: 'OR 1', day_of_week: 3, start_time: '07:00', end_time: '16:00' },
+        { room_name: 'OR 1', start_time: '07:00', end_time: '16:00' }, // undated row ignored for targeted date
+        { room_name: 'OR 2', start_time: '07:00', end_time: '15:00' },
+        { room_name: 'OR 2', day_of_week: 'Monday', start_time: '07:00', end_time: '15:00' },
+        { room_name: 'OR 2', day_of_week: 'Wednesday', start_time: '07:00', end_time: '16:00' }
+      ];
+      assert.equal(resolveRoomCapacityMinutes({ id: 1, name: 'OR 1' }, bloatedBlocks, '2026-12-30'), 540);
+      assert.equal(resolveRoomCapacityMinutes({ id: 2, name: 'OR 2' }, bloatedBlocks, '2026-12-30'), 540);
     });
   });
 

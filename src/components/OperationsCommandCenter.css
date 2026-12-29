@@ -332,6 +332,16 @@
 .occ-hm-low { background: rgba(185, 28, 28, 0.16); color: #991b1b; }
 .occ-hm-none { background: var(--bg-main, #f1f5f9); color: var(--text-muted, #64748b); font-weight: 500 !important; }
 .occ-hm-total { background: var(--bg-main, #f1f5f9); color: var(--text-primary, #0f172a); }
+.occ-hm-clickable {
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
+}
+.occ-hm-clickable:hover,
+.occ-hm-clickable:focus-visible {
+  outline: 2px solid #0f766e;
+  outline-offset: -2px;
+  filter: brightness(0.96);
+}
 
 [data-theme="dark"] .occ-hm-good { background: rgba(16, 185, 129, 0.28); color: #a7f3d0; }
 [data-theme="dark"] .occ-hm-mid { background: rgba(245, 158, 11, 0.26); color: #fde68a; }

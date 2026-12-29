@@ -55,7 +55,7 @@ const FRIENDLY_TAB_NAMES = {
   financial_summary: 'Financial Summary',
   operational_summary: 'Operational Summary',
   priority_actions: 'Priority Actions',
-  ask_ai: 'Ask ASCANALYST',
+  ask_ai: 'Ask Assistant SHA',
   voice_commands: 'Voice Commands',
   targets_governance: 'Targets & Quality Hub',
   surgeries: 'Surgical Cases',
@@ -81,7 +81,7 @@ const FRIENDLY_TAB_NAMES = {
 export function buildSystemKnowledgeBlueprint() {
   return [
     '=== ASCANALYST PLATFORM DEEP KNOWLEDGE BLUEPRINT ===',
-    'Platform Map: Home (Center Overview, Financial Summary, Operational Summary, Priority Actions, Ask ASCANALYST, Voice Commands, Targets & Quality Hub) | Cases & Scheduling (Surgical Cases, Surgery Calendar, Smart Open-Pool Scheduler) | OR Operations (OR Management, Room Utilization, Block Utilization, OR Block Schedule) | Surgeons & Staff (Roster, Scorecards, Privileges, Shifts, Credentials) | Financial Performance (Management P&L, Break-Even, 13-Week Cash Forecast, Rolling Forecast, Scenario Modeling) | Billing & Collections (Claims, Patient Balances, EDI 835 Batches, Payment Batches, Denial/AR Aging) | Contracts & Supplies (Payer Contracts, CPT Economics & MPPR, Implant Pricing) | Reports (Daily Brief, Weekly Leakage, Monthly CFO, Surgeon/Payer/CPT/OR Scorecards, Board Package) | Data & Integrations (SIS EHR Gateway v6.5, Import Data, Data Health / DQI).',
+    'Platform Map: Home (Center Overview, Financial Summary, Operational Summary, Priority Actions, Ask Assistant SHA, Voice Commands, Targets & Quality Hub) | Cases & Scheduling (Surgical Cases, Surgery Calendar, Smart Open-Pool Scheduler) | OR Operations (OR Management, Room Utilization, Block Utilization, OR Block Schedule) | Surgeons & Staff (Roster, Scorecards, Privileges, Shifts, Credentials) | Financial Performance (Management P&L, Break-Even, 13-Week Cash Forecast, Rolling Forecast, Scenario Modeling) | Billing & Collections (Claims, Patient Balances, EDI 835 Batches, Payment Batches, Denial/AR Aging) | Contracts & Supplies (Payer Contracts, CPT Economics & MPPR, Implant Pricing) | Reports (Daily Brief, Weekly Leakage, Monthly CFO, Surgeon/Payer/CPT/OR Scorecards, Board Package) | Data & Integrations (SIS EHR Gateway v6.5, Import Data, Data Health / DQI).',
     'Core Business Rules (Never Violate):',
     '1. Mandatory Turnover Rule: Every active surgery has a turnover time labeled as Manual (entered/extracted from SIS), Default 25m (missing SIS turnover with >=25m gap or Case 1), or Default (gap) (actual clock gap <25m between back-to-back cases). Never invent 0m turnover without checking the gap rule.',
     '2. Future-Date Exclusion Rule: Surgeries scheduled strictly AFTER today are NEVER counted as unbilled, missing revenue, missing CPT/cost, or revenue leakage exceptions.',

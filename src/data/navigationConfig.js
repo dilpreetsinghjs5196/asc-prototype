@@ -76,7 +76,7 @@ export const NAVIGATION_GROUPS = [
       },
       {
         tabId: 'ai_analyst',
-        label: 'Ask ASCANALYST',
+        label: 'Ask Assistant SHA',
         subTabs: ['ai_ops_analyst', 'recommendation_priority_model', 'recommendation_approvals', 'decision_ledger'],
         roles: ['super_admin', 'org_admin', 'facility_admin', 'cfo', 'clinical_manager', 'biller', 'scheduler']
       },
@@ -656,7 +656,7 @@ export const WORKSPACES = [
       { tabId: 'audit_logs', label: 'Audit Logs' },
       { tabId: 'rls_tenant_isolation', label: 'Tenant Isolation' },
       { tabId: 'settings', label: 'System Settings' },
-      { tabId: 'ai_analyst', label: 'Ask ASCANALYST' },
+      { tabId: 'ai_analyst', label: 'Ask Assistant SHA' },
       { tabId: 'ai_ops_analyst', label: 'AI Ops Analyst' },
       { tabId: 'ai_tool_gateway', label: 'AI Tool Gateway' },
       { tabId: 'ai_permissions', label: 'AI Permissions' },

@@ -555,17 +555,6 @@ const Chatbot = ({
     }));
   }, []);
 
-  const handleCopyEmailBrief = useCallback(async (draft) => {
-    try {
-      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(draft.markdownBrief || draft.body || '');
-      }
-      setEmailDraftFeedback((prev) => ({ ...prev, [draft.id]: { type: 'copied', text: 'Email brief copied!' } }));
-    } catch {
-      setEmailDraftFeedback((prev) => ({ ...prev, [draft.id]: { type: 'error', text: 'Clipboard unavailable.' } }));
-    }
-  }, []);
-
   const handleDismissEmailDraft = useCallback((id) => {
     setPendingEmailDrafts((prev) => prev.filter((d) => d.id !== id));
     setEmailDraftFeedback((prev) => {
@@ -3412,7 +3401,7 @@ Privacy Safeguard (HIPAA § 164.514): Individual patient Protected Health Inform
                     </div>
                     {draft.mailtoTruncated && (
                       <div className="fix-proposal-meta">
-                        <span>Long summary truncated for Mail App URL — use Copy Brief for full text.</span>
+                        <span>Long summary truncated for Mail App URL — use Send Email or copy from the box above.</span>
                       </div>
                     )}
                     {fb && (
@@ -3436,14 +3425,6 @@ Privacy Safeguard (HIPAA § 164.514): Individual patient Protected Health Inform
                         <ExternalLink size={12} />
                         <span>Open Mail App</span>
                       </a>
-                      <button
-                        type="button"
-                        className="fix-proposal-btn dev"
-                        onClick={() => handleCopyEmailBrief(draft)}
-                      >
-                        {fb?.type === 'copied' ? <Check size={12} /> : <Copy size={12} />}
-                        <span>Copy Brief</span>
-                      </button>
                       <button
                         type="button"
                         className="fix-proposal-btn dismiss"

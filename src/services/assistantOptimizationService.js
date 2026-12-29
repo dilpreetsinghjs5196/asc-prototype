@@ -484,7 +484,7 @@ export function buildOptimizationRecommendations({
       estimatedHoursRecovered: 0,
       estimatedExtraCases: 0,
       suggestedAction: 'Escalate aged claims and bring realization/underpayment data to the next payer contract renegotiation.',
-      navigateTab: 'payer_performance'
+      navigateTab: 'payer_intelligence'
     });
   }
 
