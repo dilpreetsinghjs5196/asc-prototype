@@ -130,7 +130,8 @@ export function calculateScenarioProjections(baseline, levers = {}) {
   const projectedContributionMargin = Number((projectedNpr - projectedDirectCosts).toFixed(2));
 
   const projectedFixedOverhead = Number((base.fixedOverhead + fixedOverheadDelta).toFixed(2));
-  const projectedEbitda = Number((projectedContributionMargin - projectedFixedOverhead).toFixed(2));
+  const variableFacilityCosts = Number(base.variableFacilityCosts || 0);
+  const projectedEbitda = Number((projectedContributionMargin - projectedFixedOverhead - variableFacilityCosts).toFixed(2));
   const projectedEbitdaMarginPercent = projectedNpr > 0 ? Number(((projectedEbitda / projectedNpr) * 100).toFixed(2)) : 0;
 
   // Break-even & Margin of Safety
@@ -142,8 +143,11 @@ export function calculateScenarioProjections(baseline, levers = {}) {
   const projectedMarginOfSafetyPercent = projectedCases > 0 ? Number(((projectedMarginOfSafetyCases / projectedCases) * 100).toFixed(2)) : 0;
 
   // OR Capacity Feasibility
-  const avgDurationMinutes = 76;
-  const orMinutesUtilized = projectedCases * avgDurationMinutes;
+  const avgDurationMinutes = Number(
+    base.avgDurationMinutes ||
+    (base.cases > 0 && base.orMinutesUtilized > 0 ? base.orMinutesUtilized / base.cases : 76)
+  );
+  const orMinutesUtilized = Math.round(projectedCases * avgDurationMinutes);
   const orCapacityUtilizationPercent = Number(((orMinutesUtilized / OR_CAPACITY_CONSTANTS.TOTAL_AVAILABLE_OR_MINUTES) * 100).toFixed(2));
 
   // Variance against baseline

@@ -102,10 +102,29 @@ export default function ArAgingView({
     }
   ]));
 
-  // Executive KPI Calculation
+  // Filtered Claims for Aging Matrix
+  const filteredMatrixClaims = useMemo(() => {
+    const q = searchQuery.toLowerCase().trim();
+    return claimsList.filter(item => {
+      const matchesSearch = !q ||
+        (item.claimNumber || '').toLowerCase().includes(q) ||
+        (item.patientName || '').toLowerCase().includes(q) ||
+        (item.primaryPayerName || '').toLowerCase().includes(q);
+
+      const matchesClass = financialClassFilter === 'ALL' || item.financialClass === financialClassFilter;
+
+      const days = agingBasis === 'BILL_DATE' ? item.agingDaysBill : item.agingDaysDos;
+      const bucket = classifyAgingBucket(days);
+      const matchesBucket = selectedBucketFilter === 'ALL' || bucket.id === selectedBucketFilter;
+
+      return matchesSearch && matchesClass && matchesBucket;
+    });
+  }, [claimsList, searchQuery, financialClassFilter, selectedBucketFilter, agingBasis]);
+
+  // Executive KPI Calculation (reactive to active filters)
   const kpis = useMemo(() => {
-    return calculateArKpis(claimsList, 15000.00, agingBasis);
-  }, [claimsList, agingBasis]);
+    return calculateArKpis(filteredMatrixClaims, 15000.00, agingBasis);
+  }, [filteredMatrixClaims, agingBasis]);
 
   // Split Insurance Pending vs Patient Responsibility across buckets and portfolio
   const splitBreakdown = useMemo(() => {
@@ -122,7 +141,7 @@ export default function ArAgingView({
       '150_PLUS': { insurancePending: 0, patientBalance: 0 }
     };
 
-    claimsList.forEach((c) => {
+    filteredMatrixClaims.forEach((c) => {
       const ptBal = Number(c.patientBalance ?? 0);
       const insPend = Number(
         c.insurancePendingBalance ?? Math.max(0, Number(c.outstandingArBalance || 0) - ptBal)
@@ -149,7 +168,7 @@ export default function ArAgingView({
       dosEstimateCount,
       buckets
     };
-  }, [claimsList, agingBasis]);
+  }, [filteredMatrixClaims, agingBasis]);
 
   const handleExportCsv = () => {
     const headers = [
@@ -186,24 +205,6 @@ export default function ArAgingView({
     secureLegacyCsvExport({ fileName: `ar_aging_ledger_${agingBasis.toLowerCase()}_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows, tableName: 'ArAgingView' });
   };
 
-  // Filtered Claims for Aging Matrix
-  const filteredMatrixClaims = useMemo(() => {
-    return claimsList.filter(item => {
-      const matchesSearch = searchQuery === '' ||
-        item.claimNumber.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        item.patientName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        item.primaryPayerName.toLowerCase().includes(searchQuery.toLowerCase());
-
-      const matchesClass = financialClassFilter === 'ALL' || item.financialClass === financialClassFilter;
-
-      const days = agingBasis === 'BILL_DATE' ? item.agingDaysBill : item.agingDaysDos;
-      const bucket = classifyAgingBucket(days);
-      const matchesBucket = selectedBucketFilter === 'ALL' || bucket.id === selectedBucketFilter;
-
-      return matchesSearch && matchesClass && matchesBucket;
-    });
-  }, [claimsList, searchQuery, financialClassFilter, selectedBucketFilter, agingBasis]);
-
   // Filtered Claims for Collector Work Queues
   const filteredQueueClaims = useMemo(() => {
     return claimsList
@@ -215,7 +216,8 @@ export default function ArAgingView({
           return days >= 91;
         }
         if (selectedQueueFilter === 'COMMERCIAL_ESCALATION') {
-          return item.financialClass === 'COMMERCIAL' && item.agingDaysDos >= 45;
+          const days = agingBasis === 'BILL_DATE' ? item.agingDaysBill : item.agingDaysDos;
+          return item.financialClass === 'COMMERCIAL' && days >= 45;
         }
         if (selectedQueueFilter === 'DENIED_UNRESOLVED') return item.rcmStatus === 'DENIED';
         if (selectedQueueFilter === 'UNTOUCHED_14D') return item.daysUntouched >= 14;
@@ -433,7 +435,7 @@ export default function ArAgingView({
             <PhoneCall size={18} className="text-amber" />
           </div>
           <div className="ar-kpi-number text-amber">
-            {claimsList.filter(c => c.priorityScore >= 70).length}
+            {filteredMatrixClaims.filter(c => c.priorityScore >= 70).length}
           </div>
           <div className="ar-kpi-subtext">
             <span>Urgent claims (Priority Score ≥ 70)</span>
@@ -504,14 +506,14 @@ export default function ArAgingView({
                 >
                   <div className="ar-bucket-title">{bucket.label}</div>
                   <div className={`ar-bucket-dollars text-${bucket.colorToken}`}>
-                    ${data.dollars.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
+                    ${data.dollars.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </div>
                   <div className="ar-bucket-meta">
                     <span>{data.count} Claims</span>
                     <span>{kpis.totalArBalance > 0 ? ((data.dollars / kpis.totalArBalance) * 100).toFixed(0) : 0}%</span>
                   </div>
                   <div className="text-[11px] text-[var(--text-secondary)] mt-1 font-mono">
-                    Ins: ${Math.round(split.insurancePending).toLocaleString()} | Pt: ${Math.round(split.patientBalance).toLocaleString()}
+                    Ins: ${Number(split.insurancePending || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} | Pt: ${Number(split.patientBalance || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </div>
                 </div>
               );
@@ -801,7 +803,7 @@ export default function ArAgingView({
                 <div key={fc.id} className="ar-kpi-card" style={{ padding: '14px' }}>
                   <div className="ar-kpi-label">{fc.label}</div>
                   <div className="ar-kpi-number text-sky mt-2">
-                    ${data.dollars.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
+                    ${data.dollars.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </div>
                   <div className="ar-kpi-subtext mt-1">
                     <span>{data.count} Claims ({pct}% Share)</span>
@@ -832,12 +834,13 @@ export default function ArAgingView({
                   const data = kpis.financialClassBreakdown[fc.id] || { count: 0, dollars: 0 };
                   const pct = kpis.totalArBalance > 0 ? ((data.dollars / kpis.totalArBalance) * 100).toFixed(1) : 0;
 
-                  // Compute bucket subsets for this class
-                  const classClaims = claimsList.filter(c => c.financialClass === fc.id);
-                  const b0_30 = classClaims.filter(c => c.agingDaysDos <= 30).reduce((acc, c) => acc + c.outstandingArBalance, 0);
-                  const b31_60 = classClaims.filter(c => c.agingDaysDos > 30 && c.agingDaysDos <= 60).reduce((acc, c) => acc + c.outstandingArBalance, 0);
-                  const b61_90 = classClaims.filter(c => c.agingDaysDos > 60 && c.agingDaysDos <= 90).reduce((acc, c) => acc + c.outstandingArBalance, 0);
-                  const bOver90 = classClaims.filter(c => c.agingDaysDos > 90).reduce((acc, c) => acc + c.outstandingArBalance, 0);
+                  // Compute bucket subsets for this class (reactive to active filters and aging basis)
+                  const getDays = (c) => (agingBasis === 'BILL_DATE' ? Number(c.agingDaysBill || 0) : Number(c.agingDaysDos || 0));
+                  const classClaims = filteredMatrixClaims.filter(c => c.financialClass === fc.id);
+                  const b0_30 = classClaims.filter(c => getDays(c) <= 30).reduce((acc, c) => acc + c.outstandingArBalance, 0);
+                  const b31_60 = classClaims.filter(c => getDays(c) > 30 && getDays(c) <= 60).reduce((acc, c) => acc + c.outstandingArBalance, 0);
+                  const b61_90 = classClaims.filter(c => getDays(c) > 60 && getDays(c) <= 90).reduce((acc, c) => acc + c.outstandingArBalance, 0);
+                  const bOver90 = classClaims.filter(c => getDays(c) > 90).reduce((acc, c) => acc + c.outstandingArBalance, 0);
 
                   return (
                     <tr key={fc.id}>
@@ -850,10 +853,10 @@ export default function ArAgingView({
                         ${data.dollars.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </td>
                       <td className="font-mono text-sky">{pct}%</td>
-                      <td className="font-mono text-[var(--text-secondary)]">${b0_30.toFixed(0)}</td>
-                      <td className="font-mono text-[var(--text-secondary)]">${b31_60.toFixed(0)}</td>
-                      <td className="font-mono text-amber">${b61_90.toFixed(0)}</td>
-                      <td className="font-mono text-rose font-bold">${bOver90.toFixed(0)}</td>
+                      <td className="font-mono text-[var(--text-secondary)]">${b0_30.toFixed(2)}</td>
+                      <td className="font-mono text-[var(--text-secondary)]">${b31_60.toFixed(2)}</td>
+                      <td className="font-mono text-amber">${b61_90.toFixed(2)}</td>
+                      <td className="font-mono text-rose font-bold">${bOver90.toFixed(2)}</td>
                       <td>
                         <span className={`ar-badge ${bOver90 > 0 ? 'bg-amber-950/40 text-amber-600 border-amber-800' : 'bg-emerald-950/40 text-emerald-600 border-emerald-800'}`}>
                           {bOver90 > 0 ? 'Action Required' : 'Compliant'}

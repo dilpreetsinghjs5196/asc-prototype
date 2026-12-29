@@ -462,7 +462,7 @@ export async function compileMonthlyCfoReport(facilityInput, payload = {}) {
     to_status: 'DRAFT',
     actor_email: actorEmail,
     actor_role: 'Controller',
-    notes: `Compiled ${fiscalPeriod} Monthly CFO Report ($${metrics.ebitda_usd.toLocaleString('en-US')} EBITDA / ${metrics.ebitda_margin_pct}%).`,
+    notes: `Compiled ${fiscalPeriod} Monthly CFO Report ($${Number(metrics.ebitda_usd || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} EBITDA / ${metrics.ebitda_margin_pct}%).`,
     sha256_seal: seal,
     created_at: now
   });

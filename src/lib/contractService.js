@@ -330,17 +330,18 @@ export const contractService = {
     const startIndex = (page - 1) * limit;
     const items = filtered.slice(startIndex, startIndex + limit);
 
-    // Compute summary metrics
+    // Compute summary metrics from the active dataset (live DB rows or in-memory fallback)
+    const sourceList = Array.isArray(data) ? data : [];
     const metrics = {
-      totalCount: inMemoryContracts.length,
-      activeCount: inMemoryContracts.filter(c => c.status === 'active').length,
-      pendingApprovalCount: inMemoryContracts.filter(c => c.status === 'pending_approval').length,
-      expiringWithin60DaysCount: inMemoryContracts.filter(c => {
+      totalCount: sourceList.length,
+      activeCount: sourceList.filter(c => c.status === 'active').length,
+      pendingApprovalCount: sourceList.filter(c => c.status === 'pending_approval').length,
+      expiringWithin60DaysCount: sourceList.filter(c => {
         if (!c.effective_to || c.status !== 'active') return false;
         const exp = new Date(c.effective_to);
         return exp >= today && exp <= in60Days;
       }).length,
-      totalVolumeCommitment: inMemoryContracts
+      totalVolumeCommitment: sourceList
         .filter(c => c.status === 'active')
         .reduce((sum, c) => sum + (Number(c.annual_volume_commitment_amount) || 0), 0)
     };

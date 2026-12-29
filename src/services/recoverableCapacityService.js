@@ -199,13 +199,13 @@ export function calculateFacilityCapacityKpis(slots = []) {
   const actionabilityRatioPct = calculateActionabilityRatio(actionableMinutes, totalUnusedMinutes);
 
   const totalPotentialBackfillMargin = Number(
-    list.reduce((acc, s) => acc + (Number(s.potentialContributionMargin) || 0), 0).toFixed(2)
+    actionableSlots.reduce((acc, s) => acc + (Number(s.potentialContributionMargin) || 0), 0).toFixed(2)
   );
   const totalPotentialLaborSavings = Number(
-    list.reduce((acc, s) => acc + (Number(s.avoidedLaborCost) || 0), 0).toFixed(2)
+    actionableSlots.reduce((acc, s) => acc + (Number(s.avoidedLaborCost) || 0), 0).toFixed(2)
   );
   const totalNetRecoverableValue = Number(
-    list.reduce((acc, s) => acc + (Number(s.netRecoverableValue) || 0), 0).toFixed(2)
+    actionableSlots.reduce((acc, s) => acc + (Number(s.netRecoverableValue) || 0), 0).toFixed(2)
   );
 
   const recoveredCount = list.filter(s => s.recoveryStatus === 'RECOVERED').length;

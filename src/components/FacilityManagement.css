@@ -183,7 +183,7 @@
 /* Facility Grid / Cards */
 .facility-cards-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
   gap: 20px;
 }
 
@@ -199,7 +199,10 @@
 }
 
 .facility-item-card:hover {
-  border-color: #cbd5e1;
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
 }
 
@@ -425,8 +428,10 @@
 }
 
 .btn-secondary:hover {
-  background: var(--bg-card-hover);
-  border-color: var(--text-muted);
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 .btn-sm {
@@ -630,4 +635,8 @@
 .form-control:focus-visible {
   outline: 2px solid var(--color-blue, #3b82f6);
   outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+  .form-grid-2, .form-grid-3 { grid-template-columns: 1fr; }
 }

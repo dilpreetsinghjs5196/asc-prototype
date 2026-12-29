@@ -168,6 +168,9 @@
   margin-bottom: 1.25rem;
   border-bottom: 1px solid var(--border-light);
   padding-bottom: 0.5rem;
+  overflow-x: auto;
+  max-width: 100%;
+  -webkit-overflow-scrolling: touch;
 }
 
 .staffing-tab-btn {
@@ -312,7 +315,10 @@
 }
 
 .staffing-shift-card:hover {
-  border-color: var(--color-green, #10b981);
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
   box-shadow: var(--shadow-sm);
 }
 
@@ -421,9 +427,10 @@
 }
 
 .staffing-unstaffed-btn:hover {
-  background: var(--bg-hover);
-  border-color: var(--text-muted);
-  color: var(--text-primary);
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 .staffing-unstaffed-btn:focus-visible {
@@ -739,4 +746,8 @@
   font-size: 0.6875rem;
   color: var(--text-muted);
   margin-top: 2px;
+}
+
+@media (max-width: 640px) {
+  .staffing-form-grid, .staffing-form-grid-3 { grid-template-columns: 1fr; }
 }

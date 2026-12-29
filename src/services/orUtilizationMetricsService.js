@@ -84,9 +84,12 @@ export function calculateTurnoverInclusivePct(inRoomMinutes, turnoverMinutes, st
  */
 export function calculatePrimeTimeUtilizationPct(primeCaseMinutes, primeStaffedMinutes = 480) {
   const primeCase = Number(primeCaseMinutes) || 0;
-  const primeStaffed = Number(primeStaffedMinutes) || 480;
+  const primeStaffed = (primeStaffedMinutes === undefined || primeStaffedMinutes === null)
+    ? 480
+    : (Number(primeStaffedMinutes) || 0);
   if (primeStaffed <= 0 || primeCase <= 0) return 0.00;
-  const pct = (primeCase / primeStaffed) * 100;
+  const clippedPrimeCase = Math.min(primeCase, primeStaffed);
+  const pct = (clippedPrimeCase / primeStaffed) * 100;
   return Number(pct.toFixed(2));
 }
 
@@ -176,33 +179,42 @@ export function calculateFacilityUtilizationKpis(dailySnapshots = [], blockSnaps
 
   const totalStaffedMinutes = dailySnapshots.reduce((acc, d) => acc + Number(d.staffed_minutes || 0), 0);
   const totalInRoomMinutes = dailySnapshots.reduce((acc, d) => acc + Number(d.in_room_case_minutes || 0), 0);
-  const totalTurnoverMinutes = dailySnapshots.reduce((acc, d) => acc + Number(d.turnover_minutes || 0), 0);
+  const totalTurnoverMinutes = dailySnapshots.reduce((acc, d) => acc + Math.min(Number(d.turnover_minutes || 0), MAX_ALLOWABLE_TURNOVER_MINS * 10), 0);
   const totalPrimeCaseMinutes = dailySnapshots.reduce((acc, d) => acc + Number(d.prime_time_case_minutes || 0), 0);
-  const totalPrimeStaffedMinutes = dailySnapshots.reduce((acc, d) => acc + Number(d.prime_time_staffed_minutes || 480), 0);
+  const totalPrimeStaffedMinutes = dailySnapshots.reduce((acc, d) => {
+    if (d.prime_time_staffed_minutes !== undefined && d.prime_time_staffed_minutes !== null) {
+      return acc + (Number(d.prime_time_staffed_minutes) || 0);
+    }
+    if (d.staffed_minutes !== undefined && d.staffed_minutes !== null) {
+      return acc + Math.min(Number(d.staffed_minutes) || 0, 480);
+    }
+    return acc + 480;
+  }, 0);
   const totalOvertimeMinutes = dailySnapshots.reduce((acc, d) => acc + Number(d.overtime_minutes || 0), 0);
   const totalCasesCount = dailySnapshots.reduce((acc, d) => acc + Number(d.case_count || 0), 0);
 
   const grossStaffedUtilPct = totalStaffedMinutes > 0
-    ? Number(((totalInRoomMinutes / totalStaffedMinutes) * 100).toFixed(1))
+    ? Number(((totalInRoomMinutes / totalStaffedMinutes) * 100).toFixed(2))
     : 0.00;
 
   const turnoverInclusivePct = totalStaffedMinutes > 0
-    ? Number((((totalInRoomMinutes + totalTurnoverMinutes) / totalStaffedMinutes) * 100).toFixed(1))
+    ? Number((((totalInRoomMinutes + totalTurnoverMinutes) / totalStaffedMinutes) * 100).toFixed(2))
     : 0.00;
 
   const primeTimeUtilPct = totalPrimeStaffedMinutes > 0
-    ? Number(((totalPrimeCaseMinutes / totalPrimeStaffedMinutes) * 100).toFixed(1))
+    ? Number(((Math.min(totalPrimeCaseMinutes, totalPrimeStaffedMinutes) / totalPrimeStaffedMinutes) * 100).toFixed(2))
     : 0.00;
 
-  // Block compliance calculation
-  const compliantBlocksCount = blockSnapshots.filter(b => b.block_utilization_pct >= b.target_utilization_pct).length;
-  const blockComplianceRatePct = blockSnapshots.length > 0
-    ? Number(((compliantBlocksCount / blockSnapshots.length) * 100).toFixed(1))
+  // Block compliance calculation (exclude OPEN_POOL non-block surgeons)
+  const scopedBlockSnapshots = blockSnapshots.filter(b => b.allocation_mode !== 'OPEN_POOL');
+  const compliantBlocksCount = scopedBlockSnapshots.filter(b => b.block_utilization_pct >= b.target_utilization_pct).length;
+  const blockComplianceRatePct = scopedBlockSnapshots.length > 0
+    ? Number(((compliantBlocksCount / scopedBlockSnapshots.length) * 100).toFixed(2))
     : 0.00;
 
   const totalRevenue = blockSnapshots.reduce((acc, b) => acc + Number(b.net_revenue_generated || 0), 0);
   const totalMargin = blockSnapshots.reduce((acc, b) => acc + Number(b.contribution_margin_generated || 0), 0);
-  const totalStaffedHours = Number((totalStaffedMinutes / 60).toFixed(1));
+  const totalStaffedHours = Number((totalStaffedMinutes / 60).toFixed(2));
 
   const marginPerStaffedHour = totalStaffedHours > 0
     ? Number((totalMargin / totalStaffedHours).toFixed(2))
@@ -214,9 +226,9 @@ export function calculateFacilityUtilizationKpis(dailySnapshots = [], blockSnaps
     turnoverInclusivePct,
     blockComplianceRatePct,
     totalStaffedHours,
-    totalInRoomHours: Number((totalInRoomMinutes / 60).toFixed(1)),
-    totalTurnoverHours: Number((totalTurnoverMinutes / 60).toFixed(1)),
-    totalOvertimeHours: Number((totalOvertimeMinutes / 60).toFixed(1)),
+    totalInRoomHours: Number((totalInRoomMinutes / 60).toFixed(2)),
+    totalTurnoverHours: Number((totalTurnoverMinutes / 60).toFixed(2)),
+    totalOvertimeHours: Number((totalOvertimeMinutes / 60).toFixed(2)),
     totalCasesCount,
     totalRevenue,
     totalMargin,
@@ -510,7 +522,7 @@ export function filterRoomUtilization(snapshots = [], filters = {}) {
     if (operatingRoomId && operatingRoomId !== 'ALL' && s.operating_room_id !== operatingRoomId) {
       return false;
     }
-    if (minUtilPct !== undefined && minUtilPct !== 'ALL' && s.raw_utilization_pct < Number(minUtilPct)) {
+    if (minUtilPct !== undefined && minUtilPct !== 'ALL' && Number(s.turnover_inclusive_utilization_pct ?? s.raw_utilization_pct ?? 0) < Number(minUtilPct)) {
       return false;
     }
     if (search) {

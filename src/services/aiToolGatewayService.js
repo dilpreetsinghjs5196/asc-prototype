@@ -353,7 +353,7 @@ export const REGISTERED_TOOL_DEFINITIONS = {
       const live = extractLiveContext(sessionContext);
       let data;
       if (live) {
-        data = buildLivePayerMetrics(live.surgeries, live.payers, live.payerContracts).map(p => ({
+        data = buildLivePayerMetrics(live.surgeries, live.payers, live.payerContracts, live.cptCodes).map(p => ({
           payerCode: p.payerCode,
           payerName: p.payerName,
           payerCategory: String(p.payerCategory || 'COMMERCIAL').toUpperCase(),

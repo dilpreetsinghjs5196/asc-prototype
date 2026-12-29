@@ -110,9 +110,10 @@
 }
 
 .or-btn-outline:hover {
-  background-color: var(--bg-hover);
-  color: var(--text-primary);
-  border-color: var(--text-muted);
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 /* 2. Operational Metric Ribbon (5 Cards) */
@@ -290,7 +291,7 @@
 /* 4. Room Card Grid */
 .or-room-card-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr));
   gap: 1.125rem;
 }
 
@@ -306,7 +307,10 @@
 }
 
 .or-room-card:hover {
-  border-color: var(--text-muted);
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
   box-shadow: var(--shadow-md);
 }
 
@@ -920,8 +924,10 @@
 }
 
 .or-sim-equip-btn:hover {
-  border-color: var(--text-muted);
-  background-color: var(--bg-card-hover);
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 .or-sim-equip-btn:focus-visible {
@@ -947,7 +953,7 @@
 
 .or-sim-results-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr));
   gap: 0.75rem;
 }
 
@@ -1088,4 +1094,8 @@
   color: var(--color-orange, #f59e0b);
   flex-shrink: 0;
   margin-top: 1px;
+}
+
+@media (max-width: 640px) {
+  .or-form-grid, .or-form-grid-3 { grid-template-columns: 1fr; }
 }

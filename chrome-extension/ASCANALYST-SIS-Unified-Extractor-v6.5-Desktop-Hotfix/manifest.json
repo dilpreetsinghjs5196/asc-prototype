@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "ASCANALYST SIS Unified Connector",
-  "version": "6.5.0",
+  "version": "6.5.1",
   "description": "Case ledger, schedule, Excel and tracker automation with controlled staging",
   "permissions": [
     "activeTab",
@@ -21,6 +21,24 @@
     "service_worker": "unified-worker.js"
   },
   "host_permissions": [
-    "https://*.siscomplete.cloud/*"
+    "https://*.siscomplete.cloud/*",
+    "http://localhost/*",
+    "https://localhost/*",
+    "http://127.0.0.1/*",
+    "https://127.0.0.1/*",
+    "https://asc-management.japnaazsoftware.com/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "http://localhost:*/*",
+        "https://localhost:*/*",
+        "http://127.0.0.1:*/*",
+        "https://127.0.0.1:*/*",
+        "https://asc-management.japnaazsoftware.com/*"
+      ],
+      "js": ["asc_bridge.js"],
+      "run_at": "document_idle"
+    }
   ]
 }

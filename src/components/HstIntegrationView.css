@@ -193,8 +193,10 @@
 }
 
 .hst-btn-secondary:hover:not(:disabled) {
-  background: #f8fafc;
-  border-color: #94a3b8;
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 .hst-btn-settings {
@@ -958,4 +960,9 @@
   .hst-drawer-backdrop {
     display: none !important;
   }
+}
+
+@media (max-width: 640px) {
+  .hst-header-left, .hst-search-box { min-width: 0; width: 100%; }
+  .hst-drawer-panel { width: 100%; max-width: 100vw; }
 }

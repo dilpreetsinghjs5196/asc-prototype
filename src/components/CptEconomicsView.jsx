@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   FileText,
   DollarSign,
@@ -67,15 +67,16 @@ export default function CptEconomicsView({
     }, 4000);
   };
 
-  // Facility-wide KPI aggregations
-  const facilityKpis = useMemo(() => {
-    return calculateFacilityEconomicsKpis(cptList);
-  }, [cptList]);
-
   // Extract unique specialties from list
   const specialties = useMemo(() => {
     return ['ALL', ...new Set(cptList.map(c => c.specialty))];
   }, [cptList]);
+
+  useEffect(() => {
+    if (selectedSpecialty !== 'ALL' && !specialties.includes(selectedSpecialty)) {
+      setSelectedSpecialty('ALL');
+    }
+  }, [specialties, selectedSpecialty]);
 
   // Filtered CPT list
   const filteredCpts = useMemo(() => {
@@ -94,11 +95,16 @@ export default function CptEconomicsView({
     });
   }, [cptList, selectedSpecialty, selectedQuadrant, searchQuery]);
 
+  // Facility-wide KPI aggregations (reactive to active filters)
+  const facilityKpis = useMemo(() => {
+    return calculateFacilityEconomicsKpis(filteredCpts);
+  }, [filteredCpts]);
+
   const formatCurrency = (val) => {
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
       currency: 'USD',
-      maximumFractionDigits: 0
+      minimumFractionDigits: 2, maximumFractionDigits: 2
     }).format(val || 0);
   };
 
@@ -296,7 +302,7 @@ export default function CptEconomicsView({
                 <tr>
                   <th>CPT Code &amp; Procedure</th>
                   <th>Specialty</th>
-                  <th>Annual Cases</th>
+                  <th>Cases (Period)</th>
                   <th>Operative Time</th>
                   <th>Net Revenue / Case</th>
                   <th>Direct Cost / Case</th>
@@ -336,20 +342,31 @@ export default function CptEconomicsView({
                           <span className="specialty-pill">{cpt.specialty}</span>
                         </td>
                         <td>
-                          <strong>{cpt.annualCaseVolume}</strong> <span className="sub-metric">cases</span>
+                          <strong>{cpt.annualCaseVolume}</strong> <span className="sub-metric">{cpt.annualCaseVolume === 1 ? 'case' : 'cases'}</span>
                         </td>
                         <td>
                           <strong>{cpt.avgOperativeMinutes}m</strong>
                         </td>
                         <td>{formatCurrency(cpt.avgNetCollections)}</td>
-                        <td>{formatCurrency(cpt.totalDirectCostPerCase)}</td>
                         <td>
-                          <strong>{formatCurrency(cpt.contributionMarginPerCase)}</strong>
+                          {cpt.totalDirectCostPerCase > 0
+                            ? formatCurrency(cpt.totalDirectCostPerCase)
+                            : <span className="sub-metric" title="Direct supply, implant, medication, and labor costs are not yet recorded on these cases">No cost data</span>}
                         </td>
                         <td>
-                          <span className={cpt.contributionMarginPct >= ECONOMIC_BENCHMARKS.MIN_CONTRIBUTION_MARGIN_PCT ? 'text-good' : 'text-warn'}>
-                            <strong>{cpt.contributionMarginPct}%</strong>
-                          </span>
+                          <strong>{formatCurrency(cpt.contributionMarginPerCase)}</strong>
+                          {cpt.totalDirectCostPerCase <= 0 && (
+                            <div className="sub-metric" style={{ fontSize: '0.68rem' }}>Gross (no cost logged)</div>
+                          )}
+                        </td>
+                        <td>
+                          {cpt.totalDirectCostPerCase > 0 ? (
+                            <span className={cpt.contributionMarginPct >= ECONOMIC_BENCHMARKS.MIN_CONTRIBUTION_MARGIN_PCT ? 'text-good' : 'text-warn'}>
+                              <strong>{cpt.contributionMarginPct}%</strong>
+                            </span>
+                          ) : (
+                            <span className="sub-metric" title="Contribution margin % requires recorded direct case costs">N/A</span>
+                          )}
                         </td>
                         <td>
                           <div className="yield-cell">
@@ -644,6 +661,13 @@ export default function CptEconomicsView({
                     <span className="triad-val">{formatCurrency(selectedCpt.laborCostPerCase)}</span>
                     <span className="triad-sub">{selectedCpt.avgOperativeMinutes}m room minutes</span>
                   </div>
+                  {(selectedCpt.anesthesiaMedsCostPerCase || 0) > 0 && (
+                    <div className="triad-card">
+                      <span className="triad-label">Anesthesia &amp; Medications</span>
+                      <span className="triad-val">{formatCurrency(selectedCpt.anesthesiaMedsCostPerCase)}</span>
+                      <span className="triad-sub">Perioperative pharmacy &amp; anesthesia</span>
+                    </div>
+                  )}
                 </div>
               </div>
 

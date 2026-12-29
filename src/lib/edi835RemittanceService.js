@@ -185,18 +185,26 @@ export function parseEdi835Content(rawText) {
         currentClaim.subscriberMemberId = seg[9] || '';
       } else if (tag === 'CAS') {
         const group = seg[1] || 'CO';
-        const code = `${group}-${seg[2] || '45'}`;
-        const amt = Number(seg[3] || 0);
-
-        if (currentLine) {
-          currentLine.adjustmentGroupCode = group;
-          currentLine.carcCode = code;
-          currentLine.carcAmount = amt;
-          currentLine.rarcCode = seg[4] || '';
-        } else {
-          currentClaim.claimAdjustments.push({ group, code, amount: amt });
-          if (group === 'CO') {
-            currentClaim.contractualAdjustmentAmount += amt;
+        for (let i = 2; i < seg.length; i += 3) {
+          const reasonCode = seg[i];
+          if (!reasonCode) continue;
+          const amt = Number(seg[i + 1] || 0);
+          const code = `${group}-${reasonCode}`;
+          if (currentLine) {
+            if (!Array.isArray(currentLine.adjustments) || currentLine.adjustments.length === 0) {
+              currentLine.adjustmentGroupCode = group;
+              currentLine.carcCode = code;
+              currentLine.carcAmount = amt;
+              currentLine.adjustments = [];
+            } else {
+              currentLine.carcAmount = Number(currentLine.carcAmount || 0) + amt;
+            }
+            currentLine.adjustments.push({ group, code, amount: amt, quantity: seg[i + 2] || '' });
+          } else {
+            currentClaim.claimAdjustments.push({ group, code, amount: amt, quantity: seg[i + 2] || '' });
+            if (group === 'CO') {
+              currentClaim.contractualAdjustmentAmount += amt;
+            }
           }
         }
       } else if (tag === 'SVC') {
@@ -290,6 +298,15 @@ export function validateRemittanceBalancing(batch, claimPayments = []) {
           type: 'LINE_BALANCE_MISMATCH',
           claimControlNumber: c.patientControlNumber,
           message: `Claim ${c.patientControlNumber} line charges sum ($${linesChargeSum.toFixed(2)}) does not equal CLP03 total claim charge ($${Number(c.totalClaimChargeAmount).toFixed(2)}).`
+        });
+      }
+      const claimPaidDiff = Math.abs(linesPaidSum - Number(c.totalClaimPaidAmount || 0));
+      if (claimPaidDiff > 0.05) {
+        errors.push({
+          level: 'CLAIM_LINE',
+          type: 'LINE_PAID_MISMATCH',
+          claimControlNumber: c.patientControlNumber,
+          message: `Claim ${c.patientControlNumber} line payments sum ($${linesPaidSum.toFixed(2)}) does not equal CLP04 total claim payment ($${Number(c.totalClaimPaidAmount).toFixed(2)}).`
         });
       }
     }

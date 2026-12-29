@@ -5,19 +5,19 @@
 import { getReportRegistry } from '../registry/reportRegistry.js';
 
 export const READINESS_GROUPS = [
-  { id: 'financial_statements', label: 'Financial statements', source: 'General ledger / accounting export', role: 'cfo / finance', targetScreen: 'financial_inputs' },
-  { id: 'operating_expenses', label: 'Operating expenses', source: 'fin_input_values (Migration 183)', role: 'finance (entry) -> cfo (approve)', targetScreen: 'financial_inputs' },
-  { id: 'budgets', label: 'Budgets', source: 'fin_input_values (Migration 183)', role: 'finance (entry) -> cfo (approve)', targetScreen: 'financial_inputs' },
-  { id: 'cash_balances', label: 'Cash and bank balances', source: 'fin_input_values (Migration 183)', role: 'finance (entry) -> cfo (approve)', targetScreen: 'financial_inputs' },
-  { id: 'debt_schedules', label: 'Debt schedules', source: 'fin_input_values (Migration 183)', role: 'cfo / finance', targetScreen: 'financial_inputs' },
-  { id: 'forecast_assumptions', label: 'Forecast assumptions', source: 'fin_input_values (Migration 183)', role: 'cfo (approve)', targetScreen: 'financial_inputs' },
-  { id: 'payer_contracts', label: 'Payer contracts', source: 'payer_contracts / fee schedules', role: 'rcm_biller / admin', targetScreen: 'external_or_contract' },
-  { id: 'reimbursements', label: 'Reimbursements', source: 'EDI 835 ERA / remittance feed', role: 'rcm_biller', targetScreen: 'external_835' },
-  { id: 'implants_supplies', label: 'Implants and supplies', source: 'surgeon_preference_cards / vendor AP / UDI', role: 'materials_mgr / clinical_director', targetScreen: 'external_supply' },
-  { id: 'staffing', label: 'Staffing', source: 'room_staffing_windows + RN/tech roster', role: 'scheduler / clinical_director', targetScreen: 'operational_inputs' },
-  { id: 'or_schedules', label: 'Operating room schedules', source: 'fn_ops_schedule / or_block_schedule (Migration 184)', role: 'scheduler (entry) -> director (approve)', targetScreen: 'operational_inputs' },
-  { id: 'clinical_quality', label: 'Clinical quality', source: 'EHR / QAPI incident & infection log', role: 'clinical_director', targetScreen: 'external_qapi' },
-  { id: 'sis_telemetry', label: 'SIS synchronization telemetry', source: 'sis_sync_batches / case_events (Migrations 011, 125)', role: 'admin / integration', targetScreen: 'sis_sync' },
+  { id: 'financial_statements', label: 'Financial statements', source: 'General ledger / accounting export', role: 'CFO / Finance', targetScreen: 'financial_inputs' },
+  { id: 'operating_expenses', label: 'Operating expenses', source: 'Approved Financial Inputs', role: 'Finance (entry) -> CFO (approve)', targetScreen: 'financial_inputs' },
+  { id: 'budgets', label: 'Budgets', source: 'Approved Financial Inputs', role: 'Finance (entry) -> CFO (approve)', targetScreen: 'financial_inputs' },
+  { id: 'cash_balances', label: 'Cash and bank balances', source: 'Approved Financial Inputs', role: 'Finance (entry) -> CFO (approve)', targetScreen: 'financial_inputs' },
+  { id: 'debt_schedules', label: 'Debt schedules', source: 'Approved Financial Inputs', role: 'CFO / Finance', targetScreen: 'financial_inputs' },
+  { id: 'forecast_assumptions', label: 'Forecast assumptions', source: 'Approved Financial Inputs', role: 'CFO (approve)', targetScreen: 'financial_inputs' },
+  { id: 'payer_contracts', label: 'Payer contracts', source: 'Payer Contracts & Fee Schedules', role: 'Billing Staff / Facility Admin', targetScreen: 'external_or_contract' },
+  { id: 'reimbursements', label: 'Reimbursements', source: 'EDI 835 ERA / Remittance Feed', role: 'Billing Staff', targetScreen: 'external_835' },
+  { id: 'implants_supplies', label: 'Implants and supplies', source: 'Preference Cards / Supplier Invoices / UDI', role: 'Materials Manager / Clinical Director', targetScreen: 'external_supply' },
+  { id: 'staffing', label: 'Staffing', source: 'OR Staffing Windows & Clinical Roster', role: 'Scheduler / Clinical Director', targetScreen: 'operational_inputs' },
+  { id: 'or_schedules', label: 'Operating room schedules', source: 'OR Schedule & Surgeon Block Allocations', role: 'Scheduler (entry) -> Director (approve)', targetScreen: 'operational_inputs' },
+  { id: 'clinical_quality', label: 'Clinical quality', source: 'EHR / QAPI Incident & Infection Log', role: 'Clinical Director', targetScreen: 'external_qapi' },
+  { id: 'sis_telemetry', label: 'SIS synchronization telemetry', source: 'SIS Case Sync & Event History', role: 'Facility Admin / Integration', targetScreen: 'sis_sync' },
 ];
 
 const REQUIREMENT_SPECS = [

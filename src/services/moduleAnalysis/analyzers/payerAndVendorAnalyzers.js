@@ -13,9 +13,9 @@ import {
 export function analyzePayerAndVendor(tabId, meta, snap) {
   const highMarginCpts = snap.cptStats.filter((c) => c.margin > 0).length;
   const negCpts = snap.cptStats.filter((c) => c.margin < 0);
-  const estUnderpaymentLeak = Math.round(snap.totalRevenue * 0.032);
+  const estUnderpaymentLeak = Math.round(snap.totalRevenue * 0.032 * 100) / 100;
   const estVendorSpread = Math.round(snap.totalImplants * 0.11);
-  const avgReimbPerCase = snap.activeCount > 0 ? Math.round(snap.totalRevenue / snap.activeCount) : 0;
+  const avgReimbPerCase = snap.activeCount > 0 ? Math.round((snap.totalRevenue / snap.activeCount) * 100) / 100 : 0;
 
   const score = clamp(Math.round(
     84
@@ -80,7 +80,7 @@ export function analyzePayerAndVendor(tabId, meta, snap) {
       driver: 'Commercial Payer Denial Friction & Days-to-Pay Lag',
       count: Math.max(1, Math.round(snap.activeCount * 0.05)),
       sharePct: 20,
-      dollarImpact: Math.round(snap.totalRevenue * 0.018),
+      dollarImpact: Math.round(snap.totalRevenue * 0.018 * 100) / 100,
       severity: 'medium',
       detail: 'Medical necessity/prior-auth denials concentrated in high-value orthopedic and spine CPTs.'
     })
@@ -146,7 +146,7 @@ export function analyzePayerAndVendor(tabId, meta, snap) {
       priority: 'P1',
       title: 'Eliminate Prior-Auth Denials on High-Friction CPT Codes',
       rationale: 'CPT-level denial spikes tie up working capital and push DSO above the 35-day ASC benchmark.',
-      quantifiedImpact: `Accelerate ${formatMoney(Math.round(snap.totalRevenue * 0.04))} cash flow`,
+      quantifiedImpact: `Accelerate ${formatMoney(Math.round(snap.totalRevenue * 0.04 * 100) / 100)} cash flow`,
       ownerRole: 'Billing & Prior-Auth Lead',
       timeframe: 'This Week',
       playbookSteps: [

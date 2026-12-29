@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   FileText,
   DollarSign,
@@ -153,35 +153,53 @@ export default function ClaimsModelView({
     );
   }, [claims]);
 
-  // Executive KPIs
-  const kpis = useMemo(() => {
-    return claimsService.calculateFacilityRcmKpis(claims);
-  }, [claims]);
-
   // Unique Payers for Filter
   const uniquePayers = useMemo(() => {
     const set = new Set(claims.map(c => c.primaryPayerName));
     return Array.from(set);
   }, [claims]);
 
+  useEffect(() => {
+    if (selectedPayer !== 'ALL' && !uniquePayers.includes(selectedPayer)) {
+      setSelectedPayer('ALL');
+    }
+  }, [uniquePayers, selectedPayer]);
+
   // Filtered Claims
   const filteredClaims = useMemo(() => {
+    const q = searchTerm.toLowerCase().trim();
     return claims.filter(c => {
-      const matchesSearch = !searchTerm.trim() ||
-        c.patientControlNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        c.patientName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        c.procedureName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        c.primaryPayerName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (c.clearinghouseClaimId && c.clearinghouseClaimId.toLowerCase().includes(searchTerm.toLowerCase())) ||
-        (c.payerClaimControlNumber && c.payerClaimControlNumber.toLowerCase().includes(searchTerm.toLowerCase()));
+      const matchesSearch = !q ||
+        (c.patientControlNumber || '').toLowerCase().includes(q) ||
+        (c.patientName || '').toLowerCase().includes(q) ||
+        (c.procedureName || '').toLowerCase().includes(q) ||
+        (c.primaryPayerName || '').toLowerCase().includes(q) ||
+        (c.surgeonName || '').toLowerCase().includes(q) ||
+        (Array.isArray(c.lines) && c.lines.some(l => String(l.cptCode || '').toLowerCase().includes(q))) ||
+        (c.clearinghouseClaimId && c.clearinghouseClaimId.toLowerCase().includes(q)) ||
+        (c.payerClaimControlNumber && c.payerClaimControlNumber.toLowerCase().includes(q));
 
       const matchesStatus = selectedStatus === 'ALL' || c.rcmStatus === selectedStatus;
       const matchesPayer = selectedPayer === 'ALL' || c.primaryPayerName === selectedPayer;
       const matchesFormat = selectedFormat === 'ALL' || c.billingFormat === selectedFormat;
 
       return matchesSearch && matchesStatus && matchesPayer && matchesFormat;
+    }).sort((a, b) => {
+      const aFin = Number(a.totalGrossCharge || 0) + Number(a.totalAllowedAmount || 0) + Number(a.totalPaidAmount || 0) + Number(a.outstandingArBalance || 0);
+      const bFin = Number(b.totalGrossCharge || 0) + Number(b.totalAllowedAmount || 0) + Number(b.totalPaidAmount || 0) + Number(b.outstandingArBalance || 0);
+      const aHasFin = aFin > 0 ? 1 : 0;
+      const bHasFin = bFin > 0 ? 1 : 0;
+      if (aHasFin !== bHasFin) return bHasFin - aHasFin;
+      const dateCmp = String(b.dateOfService || '').localeCompare(String(a.dateOfService || ''));
+      if (dateCmp !== 0) return dateCmp;
+      return bFin - aFin;
     });
   }, [claims, searchTerm, selectedStatus, selectedPayer, selectedFormat]);
+
+  // Executive KPIs (reactive to active filters)
+  const kpis = useMemo(() => {
+    return claimsService.calculateFacilityRcmKpis(filteredClaims);
+  }, [filteredClaims]);
 
   // Filtered Lines for Tab 2
   const filteredLines = useMemo(() => {
@@ -210,7 +228,7 @@ export default function ClaimsModelView({
       denied: { count: 0, amount: 0 }
     };
 
-    claims.forEach(c => {
+    filteredClaims.forEach(c => {
       const gross = Number(c.totalGrossCharge || 0);
       const stage = CLAIM_STATUS_CONFIG[c.rcmStatus]?.stage;
 
@@ -233,7 +251,7 @@ export default function ClaimsModelView({
     });
 
     return stats;
-  }, [claims]);
+  }, [filteredClaims]);
 
   // Export CSV Handler
   const handleExportCsv = () => {
@@ -389,8 +407,8 @@ export default function ClaimsModelView({
             </span>
           </div>
           <div className="kpi-meta-row mt-2">
-            <span className="kpi-badge badge-sky">Billed: ${kpis.totalBilledAmount.toLocaleString()}</span>
-            <span className="kpi-subtext">{claims.length} Total Claims</span>
+            <span className="kpi-badge badge-sky">Billed: ${Number(kpis.totalBilledAmount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+            <span className="kpi-subtext">{filteredClaims.length} of {claims.length} Claims</span>
           </div>
         </div>
 
@@ -457,7 +475,7 @@ export default function ClaimsModelView({
               <span className="stage-count">{pipelineStats.preSubmission.count}</span>
             </div>
             <div className="stage-bar"><div className="stage-fill fill-slate" style={{ width: '100%' }}></div></div>
-            <div className="stage-amt">${pipelineStats.preSubmission.amount.toLocaleString()}</div>
+            <div className="stage-amt">${Number(pipelineStats.preSubmission.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
           </div>
 
           <div className="pipeline-stage">
@@ -466,7 +484,7 @@ export default function ClaimsModelView({
               <span className="stage-count">{pipelineStats.transmission.count}</span>
             </div>
             <div className="stage-bar"><div className="stage-fill fill-sky" style={{ width: '100%' }}></div></div>
-            <div className="stage-amt">${pipelineStats.transmission.amount.toLocaleString()}</div>
+            <div className="stage-amt">${Number(pipelineStats.transmission.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
           </div>
 
           <div className="pipeline-stage">
@@ -475,7 +493,7 @@ export default function ClaimsModelView({
               <span className="stage-count">{pipelineStats.adjudication.count}</span>
             </div>
             <div className="stage-bar"><div className="stage-fill fill-amber" style={{ width: '100%' }}></div></div>
-            <div className="stage-amt">${pipelineStats.adjudication.amount.toLocaleString()}</div>
+            <div className="stage-amt">${Number(pipelineStats.adjudication.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
           </div>
 
           <div className="pipeline-stage">
@@ -484,7 +502,7 @@ export default function ClaimsModelView({
               <span className="stage-count">{pipelineStats.paid.count}</span>
             </div>
             <div className="stage-bar"><div className="stage-fill fill-emerald" style={{ width: '100%' }}></div></div>
-            <div className="stage-amt">${pipelineStats.paid.amount.toLocaleString()}</div>
+            <div className="stage-amt">${Number(pipelineStats.paid.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
           </div>
 
           <div className="pipeline-stage">
@@ -493,7 +511,7 @@ export default function ClaimsModelView({
               <span className="stage-count">{pipelineStats.denied.count}</span>
             </div>
             <div className="stage-bar"><div className="stage-fill fill-rose" style={{ width: '100%' }}></div></div>
-            <div className="stage-amt">${pipelineStats.denied.amount.toLocaleString()}</div>
+            <div className="stage-amt">${Number(pipelineStats.denied.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
           </div>
         </div>
       </div>

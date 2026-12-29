@@ -39,7 +39,7 @@ import {
 import { buildLivePayerMetrics } from '../services/liveCaseLogAnalyticsService.js';
 import './PayerMasterDirectory.css';
 
-export function PayerMasterDirectory({ activeFacility, surgeries = null, payers: dbPayers = [], payerContracts = [] }) {
+export function PayerMasterDirectory({ activeFacility, surgeries = null, payers: dbPayers = [], payerContracts = [], cptCodes = [] }) {
   const isLiveMode = Array.isArray(surgeries);
   const [activeSubTab, setActiveSubTab] = useState('master'); // 'master' | 'plans' | 'facility' | 'contracts' | 'staging'
   const [payers, setPayers] = useState([]);
@@ -350,8 +350,8 @@ export function PayerMasterDirectory({ activeFacility, surgeries = null, payers:
 
   const livePayerMetrics = useMemo(() => {
     if (!isLiveMode) return [];
-    return buildLivePayerMetrics(surgeries, dbPayers, payerContracts) || [];
-  }, [isLiveMode, surgeries, dbPayers, payerContracts]);
+    return buildLivePayerMetrics(surgeries, dbPayers, payerContracts, cptCodes) || [];
+  }, [isLiveMode, surgeries, dbPayers, payerContracts, cptCodes]);
 
   // Summary Metrics
   const summary = useMemo(() => {
@@ -430,7 +430,7 @@ export function PayerMasterDirectory({ activeFacility, surgeries = null, payers:
             <span className="kpi-value">{livePayerMetrics.length}</span>
             <span className="kpi-sub">
               {livePayerMetrics.reduce((s, p) => s + (p.claimsCount || 0), 0)} cases • $
-              {Math.round(livePayerMetrics.reduce((s, p) => s + (p.totalNetCollections || 0), 0)).toLocaleString()} net
+              {Number(livePayerMetrics.reduce((s, p) => s + (p.totalNetCollections || 0), 0) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} net
             </span>
           </div>
         )}
@@ -521,7 +521,7 @@ export function PayerMasterDirectory({ activeFacility, surgeries = null, payers:
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
               >
-                <option value="ALL">Status: All</option>
+                <option value="All">Status: All</option>
                 <option value="ACTIVE">Status: Active</option>
                 <option value="INACTIVE">Status: Inactive</option>
               </select>
@@ -824,7 +824,7 @@ export function PayerMasterDirectory({ activeFacility, surgeries = null, payers:
                 value={contractStatusFilter}
                 onChange={(e) => setContractStatusFilter(e.target.value)}
               >
-                <option value="ALL">Status: All</option>
+                <option value="All">Status: All</option>
                 <option value="ACTIVE">Status: Active</option>
                 <option value="DRAFT">Status: Draft</option>
                 <option value="PENDING_APPROVAL">Status: Pending Approval</option>
@@ -1612,7 +1612,7 @@ export function PayerMasterDirectory({ activeFacility, surgeries = null, payers:
                               <span className="cpt-badge">{line.cpt_code}</span>
                             </td>
                             <td><strong>{line.service_description}</strong></td>
-                            <td>${line.line_billed_charge.toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
+                            <td>${Number(line.line_billed_charge || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
                             <td>
                               <span className="badge badge-active">{line.applied_methodology}</span>
                             </td>

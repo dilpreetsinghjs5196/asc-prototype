@@ -81,7 +81,6 @@ import { FINANCIAL_COMPLETENESS_STATUSES } from '../lib/financialDataDictionaryS
 import {
   PNL_SECTIONS,
   PERIOD_STATUSES,
-  calculateNpr,
   calculateDirectClinicalMargin,
   calculateGrossOperatingProfit,
   calculateEbitda,
@@ -223,7 +222,7 @@ export function getCaseBillingPaymentBreakdown(surgery) {
   const writeOff = getCaseWriteOff(surgery);
   const expectedNet = getCaseNetRevenue(surgery);
   const pm = String(surgery.payment_model || '').trim().toLowerCase();
-  const isSelfPayOrCosmetic = pm.includes('self') || pm.includes('cosmetic');
+  const isSelfPayOrCosmetic = pm.includes('self') || pm.includes('cosmetic') || Boolean(surgery.notes && String(surgery.notes).includes('Fixed Facility Fee Case'));
   const payStatusRaw = String(surgery.payment_status || '').trim().toLowerCase();
   const claimStatusRaw = String(surgery.claim_status || '').trim().toUpperCase().replace(/\s+/g, '_');
   const isDenied = Boolean(surgery.is_denied === true || claimStatusRaw === 'DENIED' || payStatusRaw === 'denied');
@@ -310,7 +309,7 @@ export function getCaseBillingPaymentBreakdown(surgery) {
   const hasPrepayment = patientPrepayment > 0;
   const has835Feed = Boolean(surgery.remittance_date || surgery.carc_codes || toNum(surgery.insurance_paid) > 0);
 
-  let claimStatus = claimStatusRaw;
+  let claimStatus = isSelfPayOrCosmetic ? 'SELF_PAY' : claimStatusRaw;
   if (!claimStatus) {
     if (isDenied) claimStatus = 'DENIED';
     else if (isPaid) claimStatus = 'PAID';
@@ -328,6 +327,9 @@ export function getCaseBillingPaymentBreakdown(surgery) {
   }
 
   let paymentStatus = payStatusRaw ? payStatusRaw.toUpperCase() : '';
+  if (isSelfPayOrCosmetic && paymentStatus === 'PENDING_INSURANCE') {
+    paymentStatus = patientBalance > 0 ? 'PENDING_PATIENT' : 'UNPAID';
+  }
   if (!paymentStatus) {
     if (isDenied) paymentStatus = 'DENIED';
     else if (isPaid) paymentStatus = 'PAID';
@@ -342,6 +344,7 @@ export function getCaseBillingPaymentBreakdown(surgery) {
     grossCharge,
     billedAmount,
     writeOff,
+    discount: getCaseDiscount(surgery),
     expectedNet,
     insurancePaid,
     insurancePending,
@@ -485,6 +488,15 @@ export function getCaseWriteOff(surgery) {
 }
 
 /**
+ * Returns dedicated patient / self-pay / prompt-pay / courtesy discount amount for a case (0 for pro-bono).
+ * Tracked separately from write_off to prevent double-counting.
+ */
+export function getCaseDiscount(surgery) {
+  if (!surgery || isProbonoCase(surgery)) return 0;
+  return round2(Math.max(0, toNum(surgery.discount_amount ?? surgery.discountAmount ?? surgery.discount)));
+}
+
+/**
  * Returns net expected/realized revenue for a case (0 for pro-bono).
  */
 export function getCaseNetRevenue(surgery) {
@@ -492,14 +504,14 @@ export function getCaseNetRevenue(surgery) {
   if (surgery.revenue !== undefined && surgery.revenue !== null && surgery.revenue !== '' && Number.isFinite(Number(surgery.revenue))) {
     return round2(Math.max(0, Number(surgery.revenue)));
   }
-  // Canonical engine: expected allowable is already net of contractual adjustments, so the
-  // write-off is never deducted twice. Lifecycle filtering stays with the callers.
+  // Canonical engine: expected allowable is already net of contractual adjustments, so write_off
+  // is never deducted twice; discount_amount IS deducted once inside computeCaseFinancials.
   const canonical = computeCaseFinancials(
     { ...surgery, status: 'Completed', cancelled_at: null, deleted_at: null, is_active: true, date: surgery.date || '1900-01-01' },
     { asOfDate: '9999-12-31' }
   ).recognizedRevenue.value;
   if (canonical !== null) return round2(Math.max(0, canonical));
-  return round2(Math.max(0, getCaseGrossCharge(surgery) - getCaseWriteOff(surgery)));
+  return round2(Math.max(0, getCaseGrossCharge(surgery) - getCaseWriteOff(surgery) - getCaseDiscount(surgery)));
 }
 
 const getCaseCostComponents = (surgery) => {
@@ -649,17 +661,173 @@ export function getCaseScheduledMins(surgery) {
   return 60;
 }
 
+export const DEFAULT_OR_TURNOVER_MINS = 25;
+
 /**
- * Returns room turnover minutes for a case (defaults to 20 when unrecorded).
+ * Returns room turnover minutes for a case (Manual when >0, else defaults to 25).
  */
 export function getCaseTurnoverMins(surgery) {
-  if (!surgery) return 20;
-  const raw = surgery.turnover_time ?? surgery.turnover_minutes ?? surgery.turnoverTime;
-  if (raw !== undefined && raw !== null && raw !== '') {
+  if (!surgery) return DEFAULT_OR_TURNOVER_MINS;
+  const raw = surgery.turnover_time ?? surgery.turnover_minutes ?? surgery.turnover_mins ?? surgery.turnover_min ?? surgery.turnoverTime;
+  if (raw !== undefined && raw !== null && String(raw).trim() !== '') {
     const val = Number(raw);
-    if (Number.isFinite(val)) return Math.max(0, val);
+    if (Number.isFinite(val) && val > 0) return val;
   }
-  return 20;
+  return DEFAULT_OR_TURNOVER_MINS;
+}
+
+export function resolveReliableCaseEndMin(startMin, durationMins, actualEndTime) {
+  const actualEndM = parseTimeToMinutes(actualEndTime);
+  const durM = Number(durationMins) > 0 ? Number(durationMins) : 0;
+  if (startMin !== null && durM > 0) {
+    // Only trust actual_end_time if it agrees with start_time + duration_minutes within 15 minutes
+    // (guards against corrupted batch wall-clock timestamps like 12:53–12:56 swallowing follow-on gaps).
+    if (actualEndM !== null && actualEndM > startMin && Math.abs((actualEndM - startMin) - durM) <= 15) {
+      return actualEndM;
+    }
+    return startMin + durM;
+  }
+  return actualEndM;
+}
+
+/**
+ * Resolves effective turnover minutes for every active surgical case so every surgery has a
+ * turnover time — Manual (>0 recorded), Default (gap) (when 0 < clock gap < 25m), or Default 25m:
+ * - Explicit recorded turnover (>0): uses recorded value (RECORDED -> Manual).
+ * - Missing or 0 turnover:
+ *     - Follow-on with 0 < clock gap < 25m -> actual clock gap (GAP_CAPPED -> Default (gap)).
+ *     - Follow-on with missing clock times -> 25m (DEFAULT_25M_NO_CLOCK -> Default 25m).
+ *     - Otherwise (Case 1, clock gap >= 25m, or back-to-back 0m gap) -> 25m (DEFAULT_25M -> Default 25m).
+ */
+export function resolveEffectiveCaseTurnoverMins({
+  surgery,
+  caseIndex = 0,
+  prevCaseEndMin = null,
+  startMin = null,
+  defaultTurnoverMins = DEFAULT_OR_TURNOVER_MINS
+} = {}) {
+  const rawTo = surgery?.turnover_time ?? surgery?.turnover_minutes ?? surgery?.turnover_mins ?? surgery?.turnover_min ?? surgery?.turnoverTime;
+  const hasExplicitTo = rawTo !== undefined && rawTo !== null && String(rawTo).trim() !== '' && Number.isFinite(Number(rawTo));
+  const explicitToVal = hasExplicitTo ? Math.max(0, Number(rawTo)) : null;
+
+  const clockGapMins = (caseIndex > 0 && prevCaseEndMin !== null && startMin !== null)
+    ? Math.max(0, round1(startMin - prevCaseEndMin))
+    : null;
+
+  if (explicitToVal !== null && explicitToVal > 0) {
+    return { appliedMinutes: explicitToVal, source: 'RECORDED', hasExplicitTo: true, explicitToVal, clockGapMins, isImputed: false };
+  }
+
+  if (clockGapMins !== null && clockGapMins > 0 && clockGapMins < defaultTurnoverMins) {
+    return { appliedMinutes: clockGapMins, source: 'GAP_CAPPED', hasExplicitTo, explicitToVal, clockGapMins, isImputed: true };
+  }
+
+  if (caseIndex > 0 && clockGapMins === null) {
+    return { appliedMinutes: defaultTurnoverMins, source: 'DEFAULT_25M_NO_CLOCK', hasExplicitTo, explicitToVal, clockGapMins: null, isImputed: true };
+  }
+
+  return { appliedMinutes: defaultTurnoverMins, source: 'DEFAULT_25M', hasExplicitTo, explicitToVal, clockGapMins, isImputed: true };
+}
+
+/**
+ * Display metadata telling users whether a case's turnover was entered manually or applied by default.
+ * kind: 'manual' | 'default' | 'none'
+ */
+export function describeTurnoverSource(source, { appliedMinutes = null, clockGapMins = null } = {}) {
+  switch (source) {
+    case 'RECORDED':
+      return { kind: 'manual', label: 'Manual', title: 'Turnover entered on the case record (manual entry or SIS import).' };
+    case 'DEFAULT_25M':
+      return {
+        kind: 'default',
+        label: 'Default 25m',
+        title: clockGapMins === 0
+          ? 'No manual turnover entered (scheduled back-to-back, 0m gap). Default 25-minute turnover applied.'
+          : (clockGapMins === null
+            ? 'No manual turnover entered (first case of the day in this OR). Default 25-minute turnover applied.'
+            : `No manual turnover entered. Gap before this case was ${clockGapMins}m, so the 25-minute default was applied.`)
+      };
+    case 'DEFAULT_25M_NO_CLOCK':
+      return { kind: 'default', label: 'Default 25m', title: 'No turnover entered and no clock times available, so the 25-minute default was applied.' };
+    case 'GAP_CAPPED':
+      return { kind: 'default', label: 'Default (gap)', title: `No turnover entered. The gap before this case was only ${appliedMinutes ?? clockGapMins}m (under 25m), so the actual gap was used.` };
+    case 'CANCELLED':
+      return { kind: 'none', label: 'Cancelled', title: 'Cancelled case. Not counted in OR turnover.' };
+    default:
+      return { kind: 'none', label: '—', title: 'Turnover source unavailable.' };
+  }
+}
+
+const resolveTurnoverCaseStartMin = (c) => {
+  const actualStart = parseTimeToMinutes(c?.actual_start_time);
+  if (actualStart !== null) return actualStart;
+  const schedStart = parseTimeToMinutes(c?.start_time);
+  if (schedStart !== null) return schedStart;
+  if (Number.isFinite(Number(c?.startMin))) return Number(c.startMin);
+  return null;
+};
+
+/**
+ * Applies the same gap-aware 25m rule used by OR Utilization to every case, grouped by OR + date.
+ * Returns Map<caseId, { appliedMinutes, source, kind, label, title, caseIndex, clockGapMins, recordedMinutes }>.
+ */
+export function buildCaseTurnoverSourceMap(surgeries = []) {
+  const result = new Map();
+  const groups = new Map();
+  (Array.isArray(surgeries) ? surgeries : []).forEach((s) => {
+    if (!s || s.id == null) return;
+    if (isCancelledCase(s) || s.deleted_at || s.is_active === false) {
+      result.set(String(s.id), {
+        appliedMinutes: 0,
+        source: 'CANCELLED',
+        caseIndex: null,
+        clockGapMins: null,
+        recordedMinutes: null,
+        ...describeTurnoverSource('CANCELLED')
+      });
+      return;
+    }
+    const roomKey = normalizeOrRoomLabel(s.or_room || s.or || s.room_name || 'OR 1').toLowerCase();
+    const dateKey = s.date ? String(s.date).trim().slice(0, 10) : 'UNSPECIFIED';
+    const key = `${roomKey}__${dateKey}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(s);
+  });
+
+  groups.forEach((dayCases) => {
+    const sorted = [...dayCases].sort((a, b) => {
+      const sa = resolveTurnoverCaseStartMin(a);
+      const sb = resolveTurnoverCaseStartMin(b);
+      if (sa !== null && sb !== null && sa !== sb) return sa - sb;
+      if (sa !== null && sb === null) return -1;
+      if (sa === null && sb !== null) return 1;
+      return String(a?.id ?? '').localeCompare(String(b?.id ?? ''));
+    });
+    let prevCaseEndMin = null;
+    sorted.forEach((c, idx) => {
+      const startM = resolveTurnoverCaseStartMin(c);
+      const durM = getCaseDurationMins(c);
+      const endM = resolveReliableCaseEndMin(startM, durM, c?.actual_end_time);
+      const toRes = resolveEffectiveCaseTurnoverMins({
+        surgery: c,
+        caseIndex: idx,
+        prevCaseEndMin,
+        startMin: startM,
+        defaultTurnoverMins: DEFAULT_OR_TURNOVER_MINS
+      });
+      result.set(String(c.id), {
+        appliedMinutes: toRes.appliedMinutes,
+        source: toRes.source,
+        caseIndex: idx + 1,
+        clockGapMins: toRes.clockGapMins,
+        recordedMinutes: toRes.explicitToVal,
+        ...describeTurnoverSource(toRes.source, toRes)
+      });
+      if (endM !== null) prevCaseEndMin = endM;
+    });
+  });
+
+  return result;
 }
 
 /**
@@ -875,17 +1043,24 @@ export function resolveRoomCapacityMinutes(room, windowsOrBlocks = [], targetDat
   return STANDARD_OR_DAY_MINUTES;
 }
 
+import { buildCptVersionIndex, resolveCptVersionForDate } from '../utils/cptPricingVersion.js';
+
 // ==============================================================================
 // Shared Internal Aggregators (Single Source of Truth)
 // ==============================================================================
 
-const buildCptCatalogMap = (cptCodes = []) => {
-  const map = new Map();
-  (Array.isArray(cptCodes) ? cptCodes : []).forEach((row) => {
-    const code = String(row?.code || row?.cpt_code || '').trim().toUpperCase();
-    if (code && !map.has(code)) map.set(code, row);
-  });
-  return map;
+const buildCptCatalogMap = (cptCodes = []) => buildCptVersionIndex(cptCodes);
+
+const getCptMetaForDos = (cptMap, code, dos = null) => {
+  if (!code) return null;
+  if (cptMap instanceof Map) {
+    const val = cptMap.get(String(code).trim().toUpperCase());
+    if (Array.isArray(val)) {
+      return resolveCptVersionForDate(cptMap, code, dos) || (!dos ? val[0] : null);
+    }
+    return val || null;
+  }
+  return resolveCptVersionForDate(cptMap, code, dos);
 };
 
 const getCaseCptRate = (cptMeta) => toNum(
@@ -974,9 +1149,11 @@ const groupCasesByPayer = (surgeries = [], payers = [], cptMap = new Map()) => {
     g.implantSpend += cost.implants;
     g.totalOrMinutes += dur;
 
-    cpts.forEach((code) => {
-      g.medicareBaselineTotal += getCaseCptRate(cptMap.get(code));
-    });
+    if (!isProbonoCase(s)) {
+      cpts.forEach((code) => {
+        g.medicareBaselineTotal += getCaseCptRate(getCptMetaForDos(cptMap, code, s.date));
+      });
+    }
 
     if (s.paid_at || s.remittance_date) {
       const days = calculateDaysToPay(s.date, s.paid_at || s.remittance_date);
@@ -996,9 +1173,9 @@ const groupCasesByPayer = (surgeries = [], payers = [], cptMap = new Map()) => {
   return Array.from(groups.values());
 };
 
-const getCptWeightsForCase = (cpts, cptMap) => {
+const getCptWeightsForCase = (cpts, cptMap, dos = null) => {
   if (cpts.length <= 1) return [1];
-  const rates = cpts.map((code) => getCaseCptRate(cptMap.get(code)));
+  const rates = cpts.map((code) => getCaseCptRate(getCptMetaForDos(cptMap, code, dos)));
   const totalRate = rates.reduce((sum, r) => sum + r, 0);
   if (totalRate > 0) return rates.map((r) => r / totalRate);
   return cpts.map(() => 1 / cpts.length);
@@ -1013,7 +1190,7 @@ const aggregateCasesByCpt = (surgeries = [], cptCodes = [], surgeonsList = [], p
     const cpts = getCaseCptCodes(s);
     if (cpts.length === 0) return;
 
-    const weights = getCptWeightsForCase(cpts, cptMap);
+    const weights = getCptWeightsForCase(cpts, cptMap, s.date);
     const gross = getCaseGrossCharge(s);
     const net = getCaseNetRevenue(s);
     const cost = getCaseCostComponents(s);
@@ -1032,7 +1209,7 @@ const aggregateCasesByCpt = (surgeries = [], cptCodes = [], surgeonsList = [], p
 
     cpts.forEach((code, idx) => {
       const w = weights[idx];
-      const meta = cptMap.get(code);
+      const meta = getCptMetaForDos(cptMap, code, s.date);
       if (!buckets.has(code)) {
         buckets.set(code, {
           cptCode: code,
@@ -1166,8 +1343,9 @@ const aggregateCasesByCpt = (surgeries = [], cptCodes = [], surgeonsList = [], p
 /**
  * Builds PayerIntelligenceView & calculateFacilityPayerKpis metrics from live surgeries.
  */
-export function buildLivePayerMetrics(surgeries = [], payers = [], payerContracts = []) {
-  const groups = groupCasesByPayer(surgeries, payers);
+export function buildLivePayerMetrics(surgeries = [], payers = [], payerContracts = [], cptCodes = []) {
+  const cptMap = buildCptCatalogMap(cptCodes);
+  const groups = groupCasesByPayer(surgeries, payers, cptMap);
   if (groups.length === 0) return [];
 
   const contractByPayerId = new Map();
@@ -1209,16 +1387,23 @@ export function buildLivePayerMetrics(surgeries = [], payers = [], payerContract
       }
     }
     const underpaymentRatePct = calculateUnderpaymentRate(underpaymentClaimsCount, g.claimsCount);
-    const payerFrictionIndex = calculatePayerFrictionIndex(
-      avgDaysToPay || 0,
-      firstPassDenialRatePct,
-      underpaymentRatePct,
-      agedArOver90Pct
-    );
+    const payerFrictionIndex = avgDaysToPay !== null
+      ? calculatePayerFrictionIndex(
+        avgDaysToPay,
+        firstPassDenialRatePct,
+        underpaymentRatePct,
+        agedArOver90Pct
+      )
+      : round2(Math.min(100, calculatePayerFrictionIndex(
+        0,
+        firstPassDenialRatePct,
+        underpaymentRatePct,
+        agedArOver90Pct
+      ) / 0.65));
 
     const agedOver90 = round2(g.ar.ar91To120 + g.ar.arOver120);
     const disputeOpportunity = agedOver90 > 0
-      ? `${g.claimsCount} live cases; $${Math.round(agedOver90).toLocaleString()} DOS-aged AR > 90d requires follow-up.`
+      ? `${g.claimsCount} live cases; $${round2(agedOver90).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} DOS-aged AR > 90d requires follow-up.`
       : `Derived from ${g.claimsCount} live case logs (${calculateRealizationRate(g.totalNetCollections, g.totalBilledAmount)}% realization; no 835 EDI feed connected).`;
 
     return {
@@ -1309,20 +1494,22 @@ export function buildLivePayerContractPerformance(
       const cpts = getCaseCptCodes(s);
       const net = getCaseNetRevenue(s);
       const gross = getCaseGrossCharge(s);
-      const weights = getCptWeightsForCase(cpts.length > 0 ? cpts : ['GENERAL'], cptMap);
+      const weights = getCptWeightsForCase(cpts.length > 0 ? cpts : ['GENERAL'], cptMap, s.date);
 
-      let caseExpected = gross;
+      let caseExpected = null;
       if (multiplier > 0 && cpts.length > 0) {
-        const medSum = cpts.reduce((sum, code) => sum + getCaseCptRate(cptMap.get(code)), 0);
+        const medSum = cpts.reduce((sum, code) => sum + getCaseCptRate(getCptMetaForDos(cptMap, code, s.date)), 0);
         if (medSum > 0) caseExpected = medSum * multiplier;
       } else if (cpts.length > 0) {
-        const refSum = cpts.reduce((sum, code) => sum + toNum(cptMap.get(code)?.contracted_reimbursement), 0);
+        const refSum = cpts.reduce((sum, code) => sum + toNum(getCptMetaForDos(cptMap, code, s.date)?.contracted_reimbursement), 0);
         if (refSum > 0) caseExpected = refSum;
       }
-      expectedAllowedSum += caseExpected;
+      if (caseExpected !== null) {
+        expectedAllowedSum += caseExpected;
+      }
 
       cpts.forEach((code, cIdx) => {
-        const meta = cptMap.get(code);
+        const meta = getCptMetaForDos(cptMap, code, s.date);
         const w = weights[cIdx];
         if (!cptRollup.has(code)) {
           cptRollup.set(code, {
@@ -1335,7 +1522,7 @@ export function buildLivePayerContractPerformance(
           });
         }
         const entry = cptRollup.get(code);
-        entry.contractTotal += caseExpected * w;
+        if (caseExpected !== null) entry.contractTotal += caseExpected * w;
         entry.actualTotal += net * w;
         entry.caseCount += 1;
       });
@@ -1351,7 +1538,7 @@ export function buildLivePayerContractPerformance(
     const renewalNoticeDeadline = computeRenewalNoticeDeadline(expirationDate, contract?.renewal_notice_days);
     const daysUntilNoticeCutoff = renewalNoticeDeadline
       ? calculateDaysUntilNoticeCutoff(renewalNoticeDeadline, DEFAULT_REFERENCE_DATE)
-      : 0;
+      : null;
     const renegotiationStatus = renewalNoticeDeadline
       ? classifyRenegotiationStatus(daysUntilNoticeCutoff, contract?.status)
       : 'MONITORING';
@@ -1438,7 +1625,7 @@ export function buildLivePayerContractPerformance(
       potentialAnnualUplift,
       primaryNegotiationTarget: contract
         ? `Live yield ${contractComplianceYieldPct}% across ${g.claimsCount} cases; ${medicareParityPct > 0 ? `${medicareParityPct}% Medicare parity` : 'link CPT Medicare base for parity audit'}.`
-        : `No contract record linked for ${g.payerName}; ${g.claimsCount} cases billed ($${Math.round(actualAllowedAmount).toLocaleString()} collected).`,
+        : `No contract record linked for ${g.payerName}; ${g.claimsCount} cases billed ($${round2(actualAllowedAmount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} collected).`,
       contractExhibits,
       has835Feed: false
     };
@@ -1543,8 +1730,8 @@ export function buildLiveCptIntelligence(
       proceduralFrictionIndex,
       performanceTier,
       primaryOpportunity: marginPerOrHour >= 2000
-        ? `Anchor performer ($${Math.round(marginPerOrHour).toLocaleString()}/OR hr across ${b.caseCount} live cases).`
-        : `Live yield $${Math.round(marginPerOrHour).toLocaleString()}/OR hr across ${b.caseCount} cases; review case duration (${avgActualOrMinutes}m avg) and direct spend.`,
+        ? `Anchor performer ($${round2(marginPerOrHour).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}/OR hr across ${b.caseCount} live cases).`
+        : `Live yield $${round2(marginPerOrHour).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}/OR hr across ${b.caseCount} cases; review case duration (${avgActualOrMinutes}m avg) and direct spend.`,
       has835Feed: false,
       surgeonBreakdown,
       payerSpread
@@ -1653,8 +1840,8 @@ export function buildLiveCptEconomics(
       opportunityCostPerCase,
       economicQuadrant,
       primaryEconomicLever: implantCostPerCase > sterileSupplyCostPerCase && implantCostPerCase > laborCostPerCase
-        ? `Implants ($${Math.round(implantCostPerCase).toLocaleString()}/case) represent top variable cost across ${vol} live cases.`
-        : `Direct variable cost $${Math.round(totalDirectCostPerCase).toLocaleString()}/case yielding $${Math.round(marginPerOrHour).toLocaleString()}/OR hr.`,
+        ? `Implants ($${round2(implantCostPerCase).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}/case) represent top variable cost across ${vol} live cases.`
+        : `Direct variable cost $${round2(totalDirectCostPerCase).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}/case yielding $${round2(marginPerOrHour).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}/OR hr.`,
       costComponents,
       payerYields
     };
@@ -2326,7 +2513,7 @@ export function buildLiveCaseLedgerAndMargins(
     const grossCharge = billing.grossCharge;
     const writeOff = billing.writeOff;
     const netRevenue = billing.expectedNet;
-    const caseNetCollections = billing.hasRealPaymentData ? billing.totalCollected : netRevenue;
+    const caseNetCollections = billing.hasRealPaymentData ? billing.totalCollected : 0;
     const cost = getCaseCostComponents(s);
     const directCost = round2(cost.supplies + cost.implants + cost.medications + cost.tray + cost.labor);
     const totalLoadedCost = round2(directCost + cost.roomCost);
@@ -2794,9 +2981,11 @@ const buildLiveRollingForecast = (pnlPeriods, totalAvailableMinutesPerMonth, con
       seasonalityIndex,
       plannedCases,
       orMinutes,
+      varExp,
       [STATEMENT_LINE_CODES.NPR]: npr,
       [STATEMENT_LINE_CODES.DIR_COSTS]: directCosts,
       [STATEMENT_LINE_CODES.CLINICAL_MARGIN]: clinicalMargin,
+      [STATEMENT_LINE_CODES.VAR_FACILITY]: varExp,
       [STATEMENT_LINE_CODES.EBITDA]: ebitda
     };
   });
@@ -2870,8 +3059,9 @@ const buildLive13WeekCash = (pnlPeriods, config) => {
   const weeks = Array.from({ length: 13 }, (_, idx) => {
     const wk = idx + 1;
     const isPayrollWeek = wk % 2 === 0;
-    const isRentWeek = wk % 4 === 1;
-    const isDebtWeek = wk % 4 === 2;
+    // 13 weeks = 3 months: schedule 3 monthly rent payments (weeks 1, 5, 9), not 4.
+    const isRentWeek = wk === 1 || wk === 5 || wk === 9;
+    const isDebtWeek = wk === 2 || wk === 6 || wk === 10;
 
     const payroll = isPayrollWeek ? biWeeklyPayroll : 0;
     const rent = isRentWeek ? config.monthlyRent : 0;
@@ -3055,7 +3245,8 @@ export function buildLiveManagementPnlAndCash(
   const pnlPeriods = Array.from(monthBuckets.values())
     .sort((a, b) => b.monthKey.localeCompare(a.monthKey))
     .map((mb) => {
-      const npr = calculateNpr(mb.gross, mb.deductions);
+      const npr = round2(mb.npr);
+      const deductions = round2(Math.max(0, mb.gross - npr));
       const clinicalMargin = calculateDirectClinicalMargin(npr, mb.directCosts);
       const variableCosts = round2(mb.roomCost + config.monthlyVariableFacilityOpex);
       const gop = calculateGrossOperatingProfit(clinicalMargin, variableCosts);
@@ -3065,6 +3256,7 @@ export function buildLiveManagementPnlAndCash(
 
       const enriched = {
         ...mb,
+        deductions,
         npr,
         clinicalMargin,
         variableCosts,
@@ -3089,7 +3281,7 @@ export function buildLiveManagementPnlAndCash(
           ? round1(mb.turnovers.reduce((a, b) => a + b, 0) / mb.turnovers.length)
           : 0,
         grossPatientRevenue: round2(mb.gross),
-        totalDeductions: round2(mb.deductions),
+        totalDeductions: deductions,
         netPatientRevenue: npr,
         implantCosts: round2(mb.implants),
         supplyCosts: round2(mb.supplies),
@@ -3131,10 +3323,11 @@ export function buildLiveManagementPnlAndCash(
   const baseCases = latestPeriod?.casesCount || 0;
   const baseNpr = latestPeriod?.netPatientRevenue || 0;
   const baseDirect = latestPeriod?.totalDirectCosts || 0;
+  const baseVarFacility = latestPeriod?.variableFacilityCosts || 0;
   const baseMargin = latestPeriod?.directClinicalMargin || 0;
   const baseEbitda = latestPeriod?.ebitda || 0;
   const avgRevPerCase = baseCases > 0 ? round2(baseNpr / baseCases) : 0;
-  const avgVarPerCase = baseCases > 0 ? round2(baseDirect / baseCases) : 0;
+  const avgVarPerCase = baseCases > 0 ? round2((baseDirect + baseVarFacility) / baseCases) : 0;
   const unitCm = calculateUnitContributionMargin(avgRevPerCase, avgVarPerCase);
   const cmr = avgRevPerCase > 0 ? calculateContributionMarginRatio(unitCm, avgRevPerCase) : 0;
   const breakEvenCases = calculateBreakEvenVolume(config.monthlyFixedOpex, unitCm);
@@ -3389,7 +3582,7 @@ export function buildLiveDecisionActions(
       id: `nbfa-canc-${s.id ?? idx}`,
       category: ACTION_CATEGORIES.OR_BLOCK_RELEASE,
       title: `Backfill Cancelled Slot (${normalizeOrRoomLabel(s.or_room || s.or)})`,
-      summary: `Cancelled ${cpts[0] || 'procedure'} (${surgeonName} on ${s.date || 'scheduled date'}) represents $${round2(val).toLocaleString()} lost margin recoverable via waitlist backfill.`,
+      summary: `Cancelled ${cpts[0] || 'procedure'} (${surgeonName} on ${s.date || 'scheduled date'}) represents $${round2(val).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} lost margin recoverable via waitlist backfill.`,
       surgeonName,
       cptCode: cpts[0],
       surgeryId: s.id,
@@ -3415,7 +3608,7 @@ export function buildLiveDecisionActions(
   active.forEach((s, idx) => {
     const cpts = getCaseCptCodes(s);
     const primaryCpt = cpts[0] || 'GENERAL';
-    const cptMeta = primaryCpt !== 'GENERAL' ? cptMap.get(primaryCpt) : null;
+    const cptMeta = primaryCpt !== 'GENERAL' ? getCptMetaForDos(cptMap, primaryCpt, s.date) : null;
     const surgeonName = resolveSurgeonName(s);
     const netRev = getCaseNetRevenue(s);
     const writeOff = getCaseWriteOff(s);
@@ -3446,7 +3639,7 @@ export function buildLiveDecisionActions(
         id: `nbfa-carve-${s.id ?? idx}`,
         category: ACTION_CATEGORIES.IMPLANT_CARVEOUT_CLAIM,
         title: `Audit Negative Implant Carve-Out Margin (${primaryCpt})`,
-        summary: `Implant ($${implants.toLocaleString()}) + supply spend exceeds net reimbursement ($${netRev.toLocaleString()}) on Case #${s.id ?? idx + 1}.`,
+        summary: `Implant ($${round2(implants).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}) + supply spend exceeds net reimbursement ($${round2(netRev).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}) on Case #${s.id ?? idx + 1}.`,
         surgeonName,
         cptCode: primaryCpt,
         surgeryId: s.id,
@@ -3464,7 +3657,7 @@ export function buildLiveDecisionActions(
         id: `nbfa-under-${s.id ?? idx}`,
         category: ACTION_CATEGORIES.UNDERPAYMENT_RECOVERY,
         title: `Review Contractual Yield Variance (${primaryCpt})`,
-        summary: `Net reimbursement ($${netRev.toLocaleString()}) trails CPT benchmark ($${baseRate.toLocaleString()}) by $${round2(baseRate - netRev).toLocaleString()}.`,
+        summary: `Net reimbursement ($${round2(netRev).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}) trails CPT benchmark ($${round2(baseRate).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}) by $${round2(baseRate - netRev).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}.`,
         surgeonName,
         cptCode: primaryCpt,
         surgeryId: s.id,
@@ -3482,7 +3675,7 @@ export function buildLiveDecisionActions(
         id: `nbfa-turn-${s.id ?? idx}`,
         category: ACTION_CATEGORIES.OR_BLOCK_RELEASE,
         title: `Compress ${turnover}m Room Turnover (${normalizeOrRoomLabel(s.or_room || s.or)})`,
-        summary: `${surgeonName} recorded ${turnover}m turnover vs 20m ASC target (${writeOff > 0 ? `write-off $${writeOff.toLocaleString()}` : 'OR efficiency drag'}).`,
+        summary: `${surgeonName} recorded ${turnover}m turnover vs 20m ASC target (${writeOff > 0 ? `write-off $${round2(writeOff).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : 'OR efficiency drag'}).`,
         surgeonName,
         cptCode: primaryCpt,
         surgeryId: s.id,
@@ -3531,33 +3724,52 @@ export function buildLiveDataQualityAudit(
   patients = [],
   surgeonsList = [],
   cptCodes = [],
-  auditLogs = []
+  auditLogs = [],
+  options = {}
 ) {
   const list = Array.isArray(surgeries) ? surgeries.filter(Boolean) : [];
   const patList = Array.isArray(patients) ? patients.filter(Boolean) : [];
   const docList = Array.isArray(surgeonsList) ? surgeonsList.filter(Boolean) : [];
-  const ledger = buildLiveCaseLedgerAndMargins(list, {}, null, cptCodes);
+  const now = new Date();
+  const todayIso = typeof options?.todayIso === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(options.todayIso)
+    ? options.todayIso
+    : `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const isFutureScheduledCase = (s) => {
+    if (isCancelledCase(s)) return false;
+    const st = String(s.status || 'Scheduled').toLowerCase();
+    if (st !== 'scheduled') return false;
+    const ds = String(s.date || '').slice(0, 10);
+    return /^\d{4}-\d{2}-\d{2}$/.test(ds) && ds > todayIso;
+  };
+  const pastOrCurrentList = list.filter((s) => !isFutureScheduledCase(s));
+  const futureScheduledExcludedCount = list.length - pastOrCurrentList.length;
+
+  const ledger = buildLiveCaseLedgerAndMargins(pastOrCurrentList, {}, null, cptCodes);
   const completenessCases = ledger.completenessReport?.cases || [];
 
   const totalCases = list.length;
-  const pctWith = (pred) => (totalCases > 0 ? round1((list.filter(pred).length / totalCases) * 100) : 100);
+  const evaluatedCases = pastOrCurrentList.length;
+  const pctWith = (pred, scope = list) => (scope.length > 0 ? round1((scope.filter(pred).length / scope.length) * 100) : 100);
 
-  const timingScore = pctWith((s) => toNum(s.duration_minutes) > 0 && (toNum(s.actual_duration_minutes) > 0 || Boolean(s.start_time)));
-  const codingScore = pctWith((s) => getCaseCptCodes(s).length > 0);
-  const financialScore = ledger.completenessReport?.facilityKpis?.avgOverallScore ?? (totalCases > 0 ? 0 : 100);
-  const identityScore = pctWith((s) => Boolean(s.patient_id || s.patients?.name || s.patient_name) && Boolean(s.surgeon_id || s.doctor_name || s.doctor));
+  const timingScore = pctWith((s) => toNum(s.duration_minutes) > 0 && (toNum(s.actual_duration_minutes) > 0 || Boolean(s.start_time)), pastOrCurrentList);
+  const codingScore = pctWith((s) => getCaseCptCodes(s).length > 0, pastOrCurrentList);
+  const financialScore = ledger.completenessReport?.facilityKpis?.avgOverallScore ?? (evaluatedCases > 0 ? 0 : 100);
+  const identityScore = pctWith((s) => Boolean(s.patient_id || s.patients?.name || s.patient_name) && Boolean(s.surgeon_id || s.doctor_name || s.doctor), list);
   const overallDqi = totalCases > 0
     ? round1((timingScore * 0.25) + (codingScore * 0.25) + (financialScore * 0.30) + (identityScore * 0.20))
     : 100;
 
   const exceptionTickets = [];
   list.forEach((s, idx) => {
+    const isFuture = isFutureScheduledCase(s);
     const cpts = getCaseCptCodes(s);
     const missing = [];
-    if (cpts.length === 0) missing.push('cpt_codes');
-    if (toNum(s.actual_duration_minutes) <= 0 && !s.actual_start_time) missing.push('actual_duration_minutes');
-    if (!isProbonoCase(s) && !isCancelledCase(s) && getCaseGrossCharge(s) <= 0) missing.push('expected_reimbursement');
-    if (!isCancelledCase(s) && getCaseVariableCost(s) <= 0) missing.push('supplies_or_implant_cost');
+    if (!isFuture) {
+      if (cpts.length === 0) missing.push('cpt_codes');
+      if (toNum(s.actual_duration_minutes) <= 0 && !s.actual_start_time) missing.push('actual_duration_minutes');
+      if (!isProbonoCase(s) && !isCancelledCase(s) && getCaseGrossCharge(s) <= 0) missing.push('expected_reimbursement');
+      if (!isCancelledCase(s) && getCaseVariableCost(s) <= 0) missing.push('supplies_or_implant_cost');
+    }
     if (!s.patient_id && !s.patients?.name && !s.patient_name) missing.push('patient_id');
 
     if (missing.length > 0) {
@@ -3620,10 +3832,11 @@ export function buildLiveDataQualityAudit(
 
   return {
     overallDqi,
+    futureScheduledExcludedCount,
     domainScores: [
-      { domain: 'OR Timing & Duration', score: timingScore, weightPct: 25, evaluated: totalCases },
-      { domain: 'CPT & Procedural Coding', score: codingScore, weightPct: 25, evaluated: totalCases },
-      { domain: 'Financial & Cost Completeness', score: financialScore, weightPct: 30, evaluated: totalCases },
+      { domain: 'OR Timing & Duration', score: timingScore, weightPct: 25, evaluated: evaluatedCases },
+      { domain: 'CPT & Procedural Coding', score: codingScore, weightPct: 25, evaluated: evaluatedCases },
+      { domain: 'Financial & Cost Completeness', score: financialScore, weightPct: 30, evaluated: evaluatedCases },
       { domain: 'Patient & Surgeon Identity', score: identityScore, weightPct: 20, evaluated: totalCases }
     ],
     completenessCases,
@@ -3671,7 +3884,7 @@ export function buildLiveRcmAndLeakage(
   active.forEach((s, idx) => {
     const cpts = getCaseCptCodes(s);
     const primaryCpt = cpts[0] || 'GENERAL';
-    const cptMeta = primaryCpt !== 'GENERAL' ? cptMap.get(primaryCpt) : null;
+    const cptMeta = primaryCpt !== 'GENERAL' ? getCptMetaForDos(cptMap, primaryCpt, s.date) : null;
     const patRec = patMap.get(String(s.patient_id)) || s.patients || null;
     const patientName = patRec?.name || s.patient_name || (s.patient_id ? `Patient #${s.patient_id}` : 'Recorded Patient');
     const payerMeta = resolveCasePayerMeta(s);
@@ -3754,13 +3967,14 @@ export function buildLiveRcmAndLeakage(
       opportunities.push({
         id: `opp-unb-${s.id ?? idx + 1}`,
         opportunity_number: `OPP-UNB-${s.id ?? idx + 1}`,
-        category: 'UNBILLED_CASE',
+        category: 'UNBILLED_PROCEDURE',
         patient_name: patientName,
+        payer_name: payerMeta.payerName,
         procedure_name: procName,
         surgeon_name: surgeonName,
         potential_recovery_amount: estRev,
-        recovery_probability: 0.9,
-        status: 'IDENTIFIED',
+        recovery_probability: 90,
+        status: 'DETECTED',
         dos: s.date || 'N/A'
       });
     }
@@ -3783,13 +3997,14 @@ export function buildLiveRcmAndLeakage(
       opportunities.push({
         id: `opp-mc-${s.id ?? idx + 1}`,
         opportunity_number: `OPP-CHG-${s.id ?? idx + 1}`,
-        category: 'MISSING_CHARGES',
+        category: 'UNBILLED_IMPLANT',
         patient_name: patientName,
+        payer_name: payerMeta.payerName,
         procedure_name: procName,
         surgeon_name: surgeonName,
         potential_recovery_amount: 450,
-        recovery_probability: 0.75,
-        status: 'IDENTIFIED',
+        recovery_probability: 75,
+        status: 'DETECTED',
         dos: s.date || 'N/A'
       });
     }
@@ -3813,13 +4028,14 @@ export function buildLiveRcmAndLeakage(
       opportunities.push({
         id: `opp-und-${s.id ?? idx + 1}`,
         opportunity_number: `OPP-UND-${s.id ?? idx + 1}`,
-        category: 'CONTRACTUAL_UNDERPAYMENT',
+        category: 'CONTRACT_UNDERPAYMENT',
         patient_name: patientName,
+        payer_name: payerMeta.payerName,
         procedure_name: procName,
         surgeon_name: surgeonName,
         potential_recovery_amount: variance,
-        recovery_probability: 0.7,
-        status: 'IDENTIFIED',
+        recovery_probability: 70,
+        status: 'DETECTED',
         dos: s.date || 'N/A'
       });
     }
@@ -3850,11 +4066,15 @@ export function buildLiveRcmAndLeakage(
         id: `ar-${s.id ?? idx + 1}`,
         claimNumber: s.case_number ? `CLM-${s.case_number}` : `CLM-${s.id ?? idx + 1}`,
         patientName,
+        patientMrn: patRec?.mrn || `MRN-${s.id ?? idx + 1}`,
+        procedureDescription: procName,
+        surgeonName,
         payerName: payerMeta.payerName,
         financialClass: payerMeta.payerCategory,
         dos: s.date || DEFAULT_REFERENCE_DATE,
         daysAged: daysSinceDos,
         agingBucket: bucket,
+        totalGrossCharge: gross,
         openBalance: outstandingBalance,
         insurancePending: billing.insurancePending,
         patientBalance: billing.patientBalance,
@@ -3941,7 +4161,7 @@ export function buildLiveRcmViewPayloads(
   const leakageOpportunities = base.opportunities.map((o, idx) => ({
     ...o,
     id: o.id || `opp-live-${idx + 1}`,
-    priority_score: Math.round((o.recovery_probability || 0.75) * 100),
+    priority_score: Math.round(o.recovery_probability ?? 75),
     realized_recovered_amount: 0,
     filing_deadline: addDaysIso(o.dos, 90),
     specialty: 'ASC Surgery',
@@ -4008,9 +4228,13 @@ export function buildLiveRcmViewPayloads(
 
   const mapClaimStatusToRcmStatus = (cs) => {
     switch (cs) {
-      case 'PAID': return 'PAID';
+      case 'PAID':
+      case 'APPEAL_WON': return 'PAID';
       case 'PARTIALLY_PAID': return 'PARTIALLY_PAID';
       case 'DENIED': return 'DENIED';
+      case 'CLOSED':
+      case 'CLOSED_BALANCED': return 'CLOSED_BALANCED';
+      case 'APPEALED':
       case 'BILLED':
       case 'SUBMITTED':
       case 'IN_ADJUDICATION': return 'IN_ADJUDICATION';
@@ -4023,6 +4247,23 @@ export function buildLiveRcmViewPayloads(
 
   const claimsModel = base.claims.map((cl, idx) => {
     const rcmStatus = mapClaimStatusToRcmStatus(cl.claim_status);
+    const hasScrubIssues = Array.isArray(cl.scrubIssues) && cl.scrubIssues.length > 0;
+    const isPostScrubStatus = [
+      'READY_TO_BILL',
+      'BILLED',
+      'SUBMITTED',
+      'IN_ADJUDICATION',
+      'PAID',
+      'PARTIALLY_PAID',
+      'CLOSED',
+      'CLOSED_BALANCED',
+      'DENIED',
+      'APPEALED',
+      'APPEAL_WON'
+    ].includes(cl.claim_status);
+    const scrubStatus = (cl.claim_status === 'ON_HOLD' || hasScrubIssues)
+      ? 'SCRUB_FAILED'
+      : (isPostScrubStatus ? 'SCRUB_PASSED' : undefined);
     return {
       id: cl.id,
       surgeryId: cl.surgery_id,
@@ -4031,12 +4272,14 @@ export function buildLiveRcmViewPayloads(
       patientMrn: `MRN-${cl.surgery_id ?? idx + 1}`,
       dateOfService: cl.dos || DEFAULT_REFERENCE_DATE,
       procedureName: cl.procedure_name,
+      surgeonName: cl.surgeon_name,
+      surgeon_name: cl.surgeon_name,
       primaryPayerName: cl.payer_name,
-      billingFormat: '837P_CMS1500',
+      billingFormat: 'CMS1500_PROFESSIONAL',
       claim_status: cl.claim_status,
       payment_status: cl.payment_status,
       rcmStatus,
-      scrubStatus: cl.claim_status === 'READY_TO_BILL' ? 'SCRUB_PASSED' : (cl.claim_status === 'ON_HOLD' ? 'SCRUB_FAILED' : undefined),
+      scrubStatus,
       totalGrossCharge: cl.total_charges,
       totalAllowedAmount: cl.expected_reimbursement,
       totalPaidAmount: cl.total_paid,
@@ -4080,11 +4323,15 @@ export function buildLiveRcmViewPayloads(
       id: a.id,
       claimNumber: a.claimNumber,
       patientName: a.patientName,
+      patientMrn: a.patientMrn,
+      procedureDescription: a.procedureDescription,
+      surgeonName: a.surgeonName,
       primaryPayerName: a.payerName,
       financialClass,
       dateOfService: a.dos,
       agingDaysDos: a.daysAged,
       agingDaysBill: a.daysAged,
+      totalGrossCharge: a.totalGrossCharge,
       outstandingArBalance: a.openBalance,
       insurancePendingBalance: a.insurancePending,
       patientBalance: a.patientBalance,
@@ -4119,41 +4366,51 @@ export function buildLiveRcmViewPayloads(
     notes: pb.procedure
   }));
 
-  const implantCarveouts = base.implantCarveouts.map((ic, idx) => ({
-    id: ic.id,
-    recovery_action_tier: ic.shortfallAmount >= 1000 ? 'TIER_1_CRITICAL_RECOVERY' : 'TIER_2_HIGH_YIELD_DISPUTE',
-    carveout_leakage_type: 'COST_EXCEEDS_REIMB',
-    reimbursement_model: 'INVOICE_COST_PLUS',
-    discrepancy_status: 'IDENTIFIED',
-    carveout_priority_score: Math.min(99, Math.round(50 + ic.shortfallAmount / 50)),
-    patient_name: ic.patientName,
-    patient_mrn: `MRN-${ic.surgery_id ?? idx + 1}`,
-    claim_number: `CLM-${ic.surgery_id ?? idx + 1}`,
-    primary_cpt: ic.cptCode,
-    procedure_name: `CPT ${ic.cptCode}`,
-    payer_name: ic.payerName,
-    date_of_service: ic.dos,
-    device_name: 'Logged Surgical Implant',
-    hcpcs_device_code: 'C1713',
-    invoice_cost: ic.implantCost,
-    expected_reimbursement: ic.expectedReimbursement,
-    leakage_amount: ic.shortfallAmount,
-    days_until_deadline: 45,
-    recovered_amount: 0
-  }));
+  const implantCarveouts = base.implantCarveouts.map((ic, idx) => {
+    const expectedCarveout = round2(ic.expectedReimbursement || 0);
+    const shortfall = round2(ic.shortfallAmount || 0);
+    const payerPaid = round2(Math.max(0, expectedCarveout - shortfall));
+    return {
+      id: ic.id,
+      recovery_action_tier: shortfall >= 1000 ? 'TIER_1_CRITICAL_RECOVERY' : 'TIER_2_HIGH_YIELD_DISPUTE',
+      carveout_leakage_type: 'MARKUP_UNDERPAID',
+      reimbursement_model: 'INVOICE_COST_PLUS_PERCENT',
+      discrepancy_status: 'DETECTED',
+      carveout_priority_score: Math.min(99, Math.round(50 + shortfall / 50)),
+      patient_name: ic.patientName,
+      patient_mrn: `MRN-${ic.surgery_id ?? idx + 1}`,
+      claim_number: `CLM-${ic.surgery_id ?? idx + 1}`,
+      primary_cpt: ic.cptCode,
+      procedure_name: `CPT ${ic.cptCode}`,
+      payer_name: ic.payerName,
+      vendor_name: ic.vendorName || 'Surgical Vendor',
+      date_of_service: ic.dos,
+      device_name: 'Logged Surgical Implant',
+      hcpcs_device_code: 'C1713',
+      invoice_attached: false,
+      invoice_cost: ic.implantCost,
+      expected_reimbursement: expectedCarveout,
+      expected_carveout_amount: expectedCarveout,
+      payer_paid_carveout: payerPaid,
+      carveout_variance: shortfall,
+      leakage_amount: shortfall,
+      days_until_deadline: 45,
+      recovered_amount: 0
+    };
+  });
 
   const priorityOpportunities = leakageOpportunities.map((o, idx) => {
     const val = round2(o.potential_recovery_amount || 0);
     const yieldAmt = round2(val * 0.78);
     const valueScore = Math.min(100, round1((val / 5000) * 100));
-    const confScore = Math.round((o.recovery_probability || 0.78) * 100);
+    const confScore = Math.round(o.recovery_probability ?? 78);
     const recovScore = 78;
     const urgScore = 65;
     const ropsScore = round1(valueScore * 0.35 + confScore * 0.25 + recovScore * 0.25 + urgScore * 0.15);
     const tier = val >= 2500 ? 'TIER_1_CRITICAL' : (val >= 1000 ? 'TIER_2_HIGH_YIELD' : 'TIER_3_STANDARD');
     return {
       id: o.id,
-      source_module: o.category === 'UNBILLED_CASE' ? 'UNBILLED_CASE' : (o.category === 'CONTRACTUAL_UNDERPAYMENT' ? 'PAYER_UNDERPAYMENT' : 'IMPLANT_CARVEOUT'),
+      source_module: o.category === 'UNBILLED_PROCEDURE' ? 'UNBILLED_CASE' : (o.category === 'CONTRACT_UNDERPAYMENT' ? 'PAYER_UNDERPAYMENT' : 'IMPLANT_CARVEOUT'),
       priority_action_tier: tier,
       item_status: 'IDENTIFIED',
       rops_priority_score: ropsScore,
@@ -4490,9 +4747,9 @@ export function buildLiveRcmViewPayloads(
           denialDate: cl.dos || DEFAULT_REFERENCE_DATE,
           filingDeadlineDays: 45,
           appealDeadlineDate: addDaysIso(cl.dos, 45),
-          assignedTeam: isAuth ? 'CODING_BILLING' : 'CLINICAL_APPEALS',
+          assignedTeam: isAuth ? 'BILLING_AND_CODING' : 'CLINICAL_APPEALS',
           assignedUser: 'Assigned RCM Specialist',
-          status: isAppealedClaim ? 'APPEAL_SUBMITTED' : 'OPEN',
+          status: isAppealedClaim ? 'APPEALED_LEVEL_1' : 'IDENTIFIED',
           currentAppealLevel: isAppealedClaim ? 1 : 0,
           procedureDescription: cl.procedure_name,
           notes: `Synced from live Case ${cl.claim_number}`
@@ -4509,7 +4766,7 @@ export function buildLiveRcmViewPayloads(
           payerName: cl.payer_name,
           procedureName: cl.procedure_name,
           appealLevel: 'LEVEL_1_RECONSIDERATION',
-          status: cl.claim_status === 'APPEAL_WON' ? 'OVERTURNED_FULL' : (isAppealedClaim ? 'IN_PAYER_REVIEW' : 'DRAFT_PREPARING'),
+          status: cl.claim_status === 'APPEAL_WON' ? 'OVERTURNED_FULL' : (isAppealedClaim ? 'IN_PAYER_REVIEW' : 'DRAFT'),
           appealedAmount: round2(cl.expected_reimbursement || cl.total_charges),
           recoveredAmount: cl.claim_status === 'APPEAL_WON' ? round2(cl.insurance_paid) : 0,
           submissionChannel: 'CLEARINGHOUSE_ELECTRONIC_275',
@@ -4520,8 +4777,8 @@ export function buildLiveRcmViewPayloads(
           assignedSpecialist: 'Facility RCM Specialist',
           clinicalRationale: `Appeal packet for ${cl.procedure_name} (${cl.claim_number}) under ${cl.payer_name}.`,
           evidenceExhibits: [
-            { id: `ev-hp-${idx}`, type: 'CLINICAL_CHART_NOTES', title: 'H&P Pre-Op Clearance Record', isVerified: Boolean(cl.hp_cleared), verifiedAt: cl.hp_cleared ? cl.dos : null },
-            { id: `ev-lab-${idx}`, type: 'DIAGNOSTIC_RESULTS', title: 'Pre-Op Labs & Diagnostics', isVerified: Boolean(cl.labs_cleared), verifiedAt: cl.labs_cleared ? cl.dos : null }
+            { id: `ev-hp-${idx}`, type: 'OPERATIVE_NOTE', title: 'H&P Pre-Op Clearance Record', isVerified: Boolean(cl.hp_cleared), verifiedAt: cl.hp_cleared ? cl.dos : null },
+            { id: `ev-lab-${idx}`, type: 'LETTER_OF_MEDICAL_NECESSITY', title: 'Pre-Op Labs & Diagnostics', isVerified: Boolean(cl.labs_cleared), verifiedAt: cl.labs_cleared ? cl.dos : null }
           ]
         });
       }
@@ -4660,16 +4917,26 @@ const toSurgeonTokensKey = (rawName = '') => {
 const toCompactRoomKey = (rawRoom = '') =>
   String(rawRoom || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
 
+const toCanonicalRoomKey = (rawRoom = '') => {
+  const raw = rawRoom && typeof rawRoom === 'object'
+    ? (rawRoom.or_room || rawRoom.or || rawRoom.room_name || rawRoom.name || (rawRoom.room_number != null ? `OR ${rawRoom.room_number}` : ''))
+    : String(rawRoom || '');
+  if (!String(raw || '').trim()) return '';
+  return toCompactRoomKey(normalizeOrRoomLabel(raw));
+};
+
 const matchesOperatingRoom = (rawRoomLabel, roomId, room) => {
   if (!room) return false;
   if (roomId != null && room.id != null && String(roomId) === String(room.id)) return true;
-  const target = toCompactRoomKey(rawRoomLabel);
+  const target = toCanonicalRoomKey(rawRoomLabel);
   if (!target) return false;
-  const nameKey = toCompactRoomKey(room.room_name || room.name);
-  const numKey = toCompactRoomKey(room.room_number);
-  const labelKey = toCompactRoomKey(normalizeOrRoomLabel(room));
+  const nameKey = toCanonicalRoomKey(room.room_name || room.name);
+  const numKey = toCanonicalRoomKey(room.room_number);
+  const labelKey = toCanonicalRoomKey(normalizeOrRoomLabel(room));
   if (target === nameKey || target === numKey || target === labelKey) return true;
-  if (numKey && (target === `or${numKey}` || target === `operatingroom${numKey}`)) return true;
+  const rawCompact = toCompactRoomKey(rawRoomLabel);
+  const numCompact = toCompactRoomKey(room.room_number);
+  if (numCompact && (rawCompact === numCompact || rawCompact === `or${numCompact}` || rawCompact === `operatingroom${numCompact}`)) return true;
   return false;
 };
 
@@ -4752,7 +5019,16 @@ function expandBlockCommitmentsForCohort({
 
   const rooms = Array.isArray(operatingRooms) ? operatingRooms : [];
   const resolveRoomMeta = (rawRoom, roomId) => {
-    const matched = rooms.find((r) => matchesOperatingRoom(rawRoom, roomId, r));
+    if (roomId != null) {
+      const byId = rooms.find((r) => r && r.id != null && String(r.id) === String(roomId));
+      if (byId) {
+        return {
+          operating_room_id: byId.id,
+          room_name: byId.room_name || byId.name || normalizeOrRoomLabel(byId)
+        };
+      }
+    }
+    const matched = rawRoom ? rooms.find((r) => matchesOperatingRoom(rawRoom, null, r)) : null;
     if (matched) {
       return {
         operating_room_id: matched.id || null,
@@ -4808,6 +5084,8 @@ function expandBlockCommitmentsForCohort({
   // 1. Explicit date rows & undated rows from or_block_schedule
   (Array.isArray(orBlockSchedule) ? orBlockSchedule : []).forEach((blk) => {
     if (!blk || blk.is_active === false) return;
+    const blkStatus = String(blk.status || '').toLowerCase();
+    if (blkStatus === 'cancelled' || blkStatus === 'canceled' || blkStatus === 'closed') return;
     const owner = String(blk.provider_name || blk.owner_name || blk.surgeon_name || '').trim();
     const duration = parseBlockDurationMins(blk);
     const rawDate = blk.date ? String(blk.date).trim().slice(0, 10) : null;
@@ -4818,7 +5096,7 @@ function expandBlockCommitmentsForCohort({
       pushInstance({
         date: rawDate,
         dayOfWeek: Number.isNaN(dow) ? null : dow,
-        roomName: blk.room_name || blk.room_number || blk.or || 'OR 1',
+        roomName: blk.room_name || blk.room_number || blk.or || null,
         roomId: blk.operating_room_id,
         surgeonId: blk.surgeon_id,
         surgeonName: owner,
@@ -4838,7 +5116,7 @@ function expandBlockCommitmentsForCohort({
           pushInstance({
             date: d,
             dayOfWeek: dow,
-            roomName: blk.room_name || blk.room_number || blk.or || 'OR 1',
+            roomName: blk.room_name || blk.room_number || blk.or || null,
             roomId: blk.operating_room_id,
             surgeonId: blk.surgeon_id,
             surgeonName: owner,
@@ -4856,7 +5134,7 @@ function expandBlockCommitmentsForCohort({
     pushInstance({
       date: null,
       dayOfWeek: typeof blk.day_of_week === 'number' ? blk.day_of_week : null,
-      roomName: blk.room_name || blk.room_number || blk.or || 'OR 1',
+      roomName: blk.room_name || blk.room_number || blk.or || null,
       roomId: blk.operating_room_id,
       surgeonId: blk.surgeon_id,
       surgeonName: owner,
@@ -4871,10 +5149,21 @@ function expandBlockCommitmentsForCohort({
   // 2. Recurring master block definitions from or_block_definitions
   (Array.isArray(blockDefinitions) ? blockDefinitions : []).forEach((def) => {
     if (!def || def.is_active === false) return;
-    const owner = String(def.owner_name || def.provider_name || def.surgeon_name || '').trim();
+    const matchedSurgeon = def.surgeon_id != null
+      ? (Array.isArray(surgeonsList) ? surgeonsList : []).find((s) => s && String(s.id) === String(def.surgeon_id))
+      : null;
+    const owner = String(
+      def.owner_name ||
+      def.provider_name ||
+      def.surgeon_name ||
+      (matchedSurgeon ? formatSurgeonRecordName(matchedSurgeon) : '') ||
+      def.block_name ||
+      ''
+    ).trim();
     const duration = parseBlockDurationMins(def);
     const dow = typeof def.day_of_week === 'number' ? def.day_of_week : DAY_NAME_TO_DOW[String(def.day_name || '').toLowerCase()];
     const recType = String(def.recurrence_type || 'WEEKLY').toUpperCase();
+    if (recType === 'ONE_TIME') return;
 
     if (typeof dow === 'number' && hasCohortWindow) {
       effectiveCohortDates.forEach((d) => {
@@ -4886,10 +5175,12 @@ function expandBlockCommitmentsForCohort({
         if (recType.includes('THIRD') && occ !== 3) return;
         if (recType.includes('FOURTH') && occ !== 4) return;
         if (recType.includes('FIFTH') && occ !== 5) return;
+        if (recType === 'EVERY_OTHER_WEEK_A' && (occ - 1) % 2 !== 0) return;
+        if (recType === 'EVERY_OTHER_WEEK_B' && (occ - 1) % 2 !== 1) return;
         pushInstance({
           date: d,
           dayOfWeek: dow,
-          roomName: def.room_name || def.room_number || 'OR 1',
+          roomName: def.room_name || def.room_number || null,
           roomId: def.operating_room_id,
           surgeonId: def.surgeon_id,
           surgeonName: owner,
@@ -4904,7 +5195,7 @@ function expandBlockCommitmentsForCohort({
       pushInstance({
         date: null,
         dayOfWeek: typeof dow === 'number' ? dow : null,
-        roomName: def.room_name || def.room_number || 'OR 1',
+        roomName: def.room_name || def.room_number || null,
         roomId: def.operating_room_id,
         surgeonId: def.surgeon_id,
         surgeonName: owner,
@@ -4937,7 +5228,7 @@ function expandBlockCommitmentsForCohort({
         pushInstance({
           date: normDate,
           dayOfWeek: Number.isNaN(dow) ? null : dow,
-          roomName: tpl.room || tpl.room_name || 'OR 1',
+          roomName: tpl.room || tpl.room_name || null,
           surgeonId: surgeon.id,
           surgeonName,
           startTime,
@@ -4960,7 +5251,7 @@ function expandBlockCommitmentsForCohort({
           pushInstance({
             date: d,
             dayOfWeek: targetDow,
-            roomName: tpl.room || tpl.room_name || 'OR 1',
+            roomName: tpl.room || tpl.room_name || null,
             surgeonId: surgeon.id,
             surgeonName,
             startTime,
@@ -4973,7 +5264,7 @@ function expandBlockCommitmentsForCohort({
         pushInstance({
           date: null,
           dayOfWeek: targetDow,
-          roomName: tpl.room || tpl.room_name || 'OR 1',
+          roomName: tpl.room || tpl.room_name || null,
           surgeonId: surgeon.id,
           surgeonName,
           startTime,
@@ -5096,6 +5387,15 @@ export function buildLiveOrAndBlockUtilization({
 
   // Build per-(room, date) daily breakdown ONLY on dates where the room ran cases OR had in-cohort dated blocks
   const dailyRoomBreakdown = [];
+  const missingTurnoverCases = [];
+  const resolveCaseStartMin = (c) => {
+    const actualStart = parseTimeToMinutes(c?.actual_start_time);
+    if (actualStart !== null) return actualStart;
+    const schedStart = parseTimeToMinutes(c?.start_time);
+    if (schedStart !== null) return schedStart;
+    if (Number.isFinite(Number(c?.startMin))) return Number(c.startMin);
+    return null;
+  };
   const roomSnapshots = normRooms.map((room) => {
     const roomCases = activeSurgeries.filter((s) =>
       matchesOperatingRoom(s.or_room || s.or || s.room_name, s.operating_room_id, room)
@@ -5124,31 +5424,122 @@ export function buildLiveOrAndBlockUtilization({
     let staffedTotal = 0;
     let inRoomTotal = 0;
     let turnoverTotal = 0;
+    let recordedTurnoverTotal = 0;
+    let imputedTurnoverTotal = 0;
+    let default25mCount = 0;
+    let gapCappedCount = 0;
+    let backToBackZeroCount = 0;
     let unusedTotal = 0;
+    let overtimeTotal = 0;
     let totalMargin = 0;
     let primeStaffedTotal = 0;
+    let primeCaseTotal = 0;
 
     if (isActiveInPeriod) {
       activeDateKeys.forEach((dateKey) => {
-        const dayCases = casesByDate.get(dateKey) || [];
+        const dayCases = [...(casesByDate.get(dateKey) || [])].sort((a, b) => {
+          const sa = resolveCaseStartMin(a);
+          const sb = resolveCaseStartMin(b);
+          if (sa !== null && sb !== null && sa !== sb) return sa - sb;
+          if (sa !== null && sb === null) return -1;
+          if (sa === null && sb !== null) return 1;
+          return String(a?.id ?? '').localeCompare(String(b?.id ?? ''));
+        });
         const resolved = resolveRoomStaffingOnDate(
           room,
           /^\d{4}-\d{2}-\d{2}$/.test(dateKey) ? dateKey : null
         );
 
         const dayInRoom = round1(dayCases.reduce((sum, c) => sum + getCaseDurationMins(c), 0));
-        const dayTurnover = round1(dayCases.reduce((sum, c) => sum + getCaseTurnoverMins(c), 0));
+        // Only N - 1 changeovers occur between N cases; missing/0 SIS turnover on follow-on cases defaults to 25m (capped to actual gap if <25m).
+        let prevCaseEndMin = null;
+        let prevSurgeonName = null;
+        let dayRecordedTurnover = 0;
+        let dayImputedTurnover = 0;
+        const dayTurnover = round1(dayCases.reduce((sum, c, cIdx) => {
+          const startM = resolveCaseStartMin(c);
+          const durM = getCaseDurationMins(c);
+          const endM = resolveReliableCaseEndMin(startM, durM, c?.actual_end_time);
+          const currentSurgeonName = resolveSurgeonName(c, surgeonsList);
+
+          const toRes = resolveEffectiveCaseTurnoverMins({
+            surgery: c,
+            caseIndex: cIdx,
+            prevCaseEndMin,
+            startMin: startM,
+            defaultTurnoverMins: DEFAULT_OR_TURNOVER_MINS
+          });
+
+          if (toRes.source === 'RECORDED') dayRecordedTurnover += toRes.appliedMinutes;
+          if (toRes.isImputed) dayImputedTurnover += toRes.appliedMinutes;
+          if (toRes.source === 'DEFAULT_25M' || toRes.source === 'DEFAULT_25M_NO_CLOCK') default25mCount += 1;
+          else if (toRes.source === 'GAP_CAPPED') gapCappedCount += 1;
+          if (cIdx > 0 && toRes.clockGapMins === 0 && !toRes.hasExplicitTo || (cIdx > 0 && toRes.clockGapMins === 0 && toRes.explicitToVal === 0)) {
+            backToBackZeroCount += 1;
+          }
+
+          if (!toRes.hasExplicitTo || toRes.explicitToVal === 0) {
+            let statusCode = 'MISSING_NO_TIME';
+            if (cIdx === 0) {
+              statusCode = 'CASE_1';
+            } else if (!toRes.hasExplicitTo && toRes.clockGapMins !== null && toRes.clockGapMins > 0) {
+              statusCode = 'MISSING_WITH_GAP';
+            } else if (toRes.explicitToVal === 0 && toRes.clockGapMins !== null && toRes.clockGapMins > 0) {
+              statusCode = 'ZERO_WITH_GAP';
+            } else if (toRes.clockGapMins === 0) {
+              statusCode = 'ZERO_BACK_TO_BACK';
+            }
+            const cptList = getCaseCptCodes(c);
+            const cleanText = (val) => String(val || '').replace(/\[Full Total:[^\]]*\]/gi, '').trim();
+            const procLabel = cleanText(c?.procedure_name || c?.procedure)
+              || (cptList.length > 0 ? cptList.join(' | ') : (cleanText(c?.label) || c?.specialty || 'Surgical Case'));
+            missingTurnoverCases.push({
+              id: `missing-to-${c?.id ?? `${room.id}-${dateKey}-${cIdx}`}`,
+              case_id: c?.id ?? null,
+              date: dateKey,
+              operating_room_id: room.id,
+              room_number: room.room_number,
+              room_name: room.room_name,
+              case_index: cIdx + 1,
+              cases_in_room_day: dayCases.length,
+              is_first_case: cIdx === 0,
+              prev_surgeon_name: prevSurgeonName,
+              surgeon_name: currentSurgeonName,
+              procedure_label: procLabel,
+              start_time: startM !== null ? formatMinutesHHMM(startM) : (c?.start_time ? String(c.start_time).slice(0, 5) : '—'),
+              end_time: endM !== null ? formatMinutesHHMM(endM) : '—',
+              duration_minutes: durM,
+              recorded_turnover_minutes: toRes.explicitToVal,
+              has_recorded_turnover: toRes.hasExplicitTo,
+              clock_gap_minutes: toRes.clockGapMins,
+              applied_turnover_minutes: toRes.appliedMinutes,
+              applied_turnover_source: toRes.source,
+              status_code: statusCode
+            });
+          }
+
+          if (endM !== null) prevCaseEndMin = endM;
+          prevSurgeonName = currentSurgeonName;
+
+          return sum + toRes.appliedMinutes;
+        }, 0));
         const dayStaffed = round1(resolved.staffedMinutes);
+        const dayPrimeStaffed = Math.min(dayStaffed, 480);
         const dayUnused = Math.max(0, round1(dayStaffed - dayInRoom - dayTurnover));
+        const dayOvertime = Math.max(0, round1(dayInRoom + dayTurnover - dayStaffed));
         const dayMargin = round2(dayCases.reduce((sum, c) => sum + (getCaseNetRevenue(c) - getCaseVariableCost(c)), 0));
         const uniqueSurgeons = new Set(dayCases.map((c) => resolveSurgeonName(c, surgeonsList))).size;
 
         staffedTotal += dayStaffed;
         inRoomTotal += dayInRoom;
         turnoverTotal += dayTurnover;
+        recordedTurnoverTotal += dayRecordedTurnover;
+        imputedTurnoverTotal += dayImputedTurnover;
         unusedTotal += dayUnused;
+        overtimeTotal += dayOvertime;
         totalMargin += dayMargin;
-        primeStaffedTotal += Math.min(dayStaffed, 480);
+        primeStaffedTotal += dayPrimeStaffed;
+        primeCaseTotal += Math.min(dayInRoom, dayPrimeStaffed);
 
         dailyRoomBreakdown.push({
           id: `daily-or-${room.id}-${dateKey}`,
@@ -5157,10 +5548,15 @@ export function buildLiveOrAndBlockUtilization({
           room_number: room.room_number,
           room_name: room.room_name,
           staffed_minutes: dayStaffed,
+          prime_time_staffed_minutes: dayPrimeStaffed,
           in_room_case_minutes: dayInRoom,
+          prime_time_case_minutes: Math.min(dayInRoom, dayPrimeStaffed),
           turnover_minutes: dayTurnover,
+          recorded_turnover_minutes: round1(dayRecordedTurnover),
+          imputed_turnover_minutes: round1(dayImputedTurnover),
           used_total_minutes: round1(dayInRoom + dayTurnover),
           unused_or_minutes: dayUnused,
+          overtime_minutes: dayOvertime,
           raw_utilization_pct: calculateRawUtilizationPct(dayInRoom, dayStaffed),
           turnover_inclusive_utilization_pct: calculateTurnoverInclusivePct(dayInRoom, dayTurnover, dayStaffed),
           case_count: dayCases.length,
@@ -5169,6 +5565,45 @@ export function buildLiveOrAndBlockUtilization({
         });
       });
     }
+
+    // Aggregate scheduled surgeon block commitments for this room (or_block_schedule + definitions + templates)
+    const roomBlockInstances = blockInstances.filter((bi) =>
+      matchesOperatingRoom(bi.room_name, bi.operating_room_id, room)
+    );
+    const surgeonBlocksMap = new Map();
+    let roomScheduledBlockMins = 0;
+    roomBlockInstances.forEach((bi) => {
+      const sName = String(bi.surgeon_name || 'Assigned Surgeon').trim() || 'Assigned Surgeon';
+      const durMins = toNum(bi.duration_minutes);
+      roomScheduledBlockMins += durMins;
+      const key = sName.toLowerCase();
+      if (!surgeonBlocksMap.has(key)) {
+        surgeonBlocksMap.set(key, {
+          surgeon_name: sName,
+          block_count: 0,
+          scheduled_minutes: 0,
+          windows: new Set(),
+          dates: new Set()
+        });
+      }
+      const entry = surgeonBlocksMap.get(key);
+      entry.block_count += 1;
+      entry.scheduled_minutes += durMins;
+      const st = bi.start_time ? String(bi.start_time).slice(0, 5) : '';
+      const et = bi.end_time ? String(bi.end_time).slice(0, 5) : '';
+      if (st && et) entry.windows.add(`${st}-${et}`);
+      if (bi.date) entry.dates.add(String(bi.date).slice(0, 10));
+    });
+    const scheduledSurgeonBlocks = Array.from(surgeonBlocksMap.values())
+      .map((entry) => ({
+        surgeon_name: entry.surgeon_name,
+        block_count: entry.block_count,
+        scheduled_minutes: round1(entry.scheduled_minutes),
+        scheduled_hours: round2(entry.scheduled_minutes / 60),
+        time_windows: Array.from(entry.windows).slice(0, 3),
+        dates: Array.from(entry.dates).sort().slice(0, 5)
+      }))
+      .sort((a, b) => b.scheduled_minutes - a.scheduled_minutes);
 
     return {
       id: room.id,
@@ -5180,9 +5615,15 @@ export function buildLiveOrAndBlockUtilization({
       staffed_minutes: round1(staffedTotal),
       prime_time_staffed_minutes: round1(primeStaffedTotal),
       in_room_case_minutes: round1(inRoomTotal),
-      prime_time_case_minutes: round1(inRoomTotal),
+      prime_time_case_minutes: round1(primeCaseTotal),
       turnover_minutes: round1(turnoverTotal),
+      recorded_turnover_minutes: round1(recordedTurnoverTotal),
+      imputed_turnover_minutes: round1(imputedTurnoverTotal),
+      default_25m_turnover_count: default25mCount,
+      gap_capped_turnover_count: gapCappedCount,
+      back_to_back_zero_gap_count: backToBackZeroCount,
       unutilized_staffed_minutes: round1(unusedTotal),
+      overtime_minutes: round1(overtimeTotal),
       raw_utilization_pct: calculateRawUtilizationPct(inRoomTotal, staffedTotal),
       turnover_inclusive_utilization_pct: calculateTurnoverInclusivePct(
         inRoomTotal,
@@ -5190,14 +5631,19 @@ export function buildLiveOrAndBlockUtilization({
         staffedTotal,
         MAX_ALLOWABLE_TURNOVER_MINS * Math.max(1, activeDateKeys.length)
       ),
-      prime_time_utilization_pct: primeStaffedTotal > 0 ? calculatePrimeTimeUtilizationPct(inRoomTotal, primeStaffedTotal) : 0,
+      prime_time_utilization_pct: primeStaffedTotal > 0 ? calculatePrimeTimeUtilizationPct(primeCaseTotal, primeStaffedTotal) : 0,
       total_margin: round2(totalMargin),
       margin_per_staffed_hour: staffedTotal > 0 ? round2(totalMargin / (staffedTotal / 60)) : 0,
-      case_count: roomCases.length
+      case_count: roomCases.length,
+      scheduled_block_count: roomBlockInstances.length,
+      scheduled_block_minutes: round1(roomScheduledBlockMins),
+      scheduled_block_hours: round2(roomScheduledBlockMins / 60),
+      scheduled_surgeon_blocks: scheduledSurgeonBlocks
     };
   });
 
   dailyRoomBreakdown.sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(a.room_number).localeCompare(String(b.room_number)));
+  missingTurnoverCases.sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(a.room_number).localeCompare(String(b.room_number)) || a.case_index - b.case_index);
 
   // Build Surgeon Ledgers (Block Holders vs Open-Pool / As-Needed) + Daily Surgeon Breakdown
   const surgeonAccum = new Map();
@@ -5309,6 +5755,16 @@ export function buildLiveOrAndBlockUtilization({
     return { onTimeRel: round1(onTimeRel), lateRel: round1(lateRel) };
   };
 
+  const totalPeriodActiveMins = activeSurgeries.reduce((sum, s) => sum + getCaseDurationMins(s), 0);
+  const totalPeriodActiveMargin = activeSurgeries.reduce(
+    (sum, s) => sum + round2(getCaseNetRevenue(s) - getCaseVariableCost(s)),
+    0
+  );
+  const facilityLiveAvgMarginPerHr =
+    totalPeriodActiveMins > 0 && totalPeriodActiveMargin > 0
+      ? round2(totalPeriodActiveMargin / (totalPeriodActiveMins / 60))
+      : 0;
+
   const dailySurgeonBreakdown = [];
   const surgeonLedgers = [];
   const surgeonSnapshots = [];
@@ -5316,13 +5772,18 @@ export function buildLiveOrAndBlockUtilization({
   Array.from(surgeonAccum.values()).forEach((rec, idx) => {
     const surgeonBlocks = matchSurgeonBlocks(rec);
     const hasConfiguredBlock = surgeonBlocks.length > 0;
-    const firstBlock = surgeonBlocks[0];
-    const roomLabel = firstBlock?.room_name || rec.preferredRoom || 'OR 1';
+    const blockRooms = Array.from(new Set(surgeonBlocks.map((b) => b.room_name).filter(Boolean)));
+    const roomLabel = blockRooms.join(', ') || rec.preferredRoom || 'OR 1';
 
     let inBlockMinutes = rec.utilized_minutes;
     let outOfBlockMinutes = 0;
     let inBlockCaseCount = hasConfiguredBlock ? rec.case_count : 0;
     let outOfBlockCaseCount = hasConfiguredBlock ? 0 : rec.case_count;
+    let useTrackedDailyBlockTotals = false;
+    let trackedAllocMins = 0;
+    let trackedUnusedMins = 0;
+    let trackedOnTimeRel = 0;
+    let trackedLateRel = 0;
 
     // Group surgeon's blocks by date (or 'UNTIMED' bucket when no dates exist) so overlapping sources union cleanly
     const surgeonBlocksByDate = new Map();
@@ -5332,7 +5793,15 @@ export function buildLiveOrAndBlockUtilization({
       surgeonBlocksByDate.get(bKey).push(b);
     });
     const allocatedBlockMins = round1(
-      Array.from(surgeonBlocksByDate.values()).reduce((sum, dayGrp) => sum + mergeBlockTimeIntervals(dayGrp).totalMinutes, 0)
+      Array.from(surgeonBlocksByDate.values()).reduce((sum, dayGrp) => {
+        const expRooms = new Set(
+          dayGrp.filter((b) => b.source === 'or_block_schedule' && b.date).map((b) => toCanonicalRoomKey(b.room_name)).filter(Boolean)
+        );
+        const scoped = expRooms.size > 0
+          ? dayGrp.filter((b) => (b.source === 'or_block_schedule' && b.date) || expRooms.has(toCanonicalRoomKey(b.room_name)))
+          : dayGrp;
+        return sum + mergeBlockTimeIntervals(scoped).totalMinutes;
+      }, 0)
     );
 
     // Build daily surgeon rows across all operating dates + dated blocks
@@ -5364,7 +5833,13 @@ export function buildLiveOrAndBlockUtilization({
       allSurgeonDates.forEach((d) => {
         const dayCases = rec.activeByDate.get(d) || [];
         const dayCancelled = rec.cancelledByDate.get(d) || [];
-        const dayBlocks = surgeonBlocks.filter((b) => blockAppliesOnDate(b, d));
+        const rawDayBlocks = surgeonBlocks.filter((b) => blockAppliesOnDate(b, d));
+        const expDayRooms = new Set(
+          rawDayBlocks.filter((b) => b.source === 'or_block_schedule' && b.date === d).map((b) => toCanonicalRoomKey(b.room_name)).filter(Boolean)
+        );
+        const dayBlocks = expDayRooms.size > 0
+          ? rawDayBlocks.filter((b) => (b.source === 'or_block_schedule' && b.date === d) || expDayRooms.has(toCanonicalRoomKey(b.room_name)))
+          : rawDayBlocks;
         const dayHasBlock = hasDatedOnlyBlocks ? dayBlocks.length > 0 : true;
         const dayUtilized = round1(dayCases.reduce((sum, c) => sum + getCaseDurationMins(c), 0));
         const dayBooked = round1(dayCases.reduce((sum, c) => sum + getCaseScheduledMins(c), 0));
@@ -5373,26 +5848,64 @@ export function buildLiveOrAndBlockUtilization({
           const mergedDay = mergeBlockTimeIntervals(dayBlocks);
           const dayAlloc = mergedDay.totalMinutes;
           const rel = classifyCancelledMinutes(dayCancelled, dayBlocks);
-          const dayUnused = calculateUnusedBlockMinutes(dayAlloc, dayUtilized, rel.onTimeRel, rel.lateRel);
-          const dayAdj = calculateAdjustedBlockUtilization(dayUtilized, dayAlloc, rel.onTimeRel);
+          const dayBlockRoomKeys = new Set(dayBlocks.map((b) => toCanonicalRoomKey(b.room_name)).filter(Boolean));
+          const inBlockDayCases = [];
+          const outOfBlockDayCases = [];
+          dayCases.forEach((c) => {
+            const caseRoomKey = toCanonicalRoomKey(c.or_room || c.or || c.operating_rooms?.room_name);
+            if (dayBlockRoomKeys.size === 0 || !caseRoomKey || dayBlockRoomKeys.has(caseRoomKey)) {
+              inBlockDayCases.push(c);
+            } else {
+              outOfBlockDayCases.push(c);
+            }
+          });
+          const dayInBlockUtilized = round1(inBlockDayCases.reduce((sum, c) => sum + getCaseDurationMins(c), 0));
+          const dayOutOfBlockUtilized = round1(outOfBlockDayCases.reduce((sum, c) => sum + getCaseDurationMins(c), 0));
+          const dayUnused = calculateUnusedBlockMinutes(dayAlloc, dayInBlockUtilized, rel.onTimeRel, rel.lateRel);
+          const dayAdj = calculateAdjustedBlockUtilization(dayInBlockUtilized, dayAlloc, rel.onTimeRel);
           const dayPct = typeof dayAdj === 'object' ? dayAdj.utilizationPct : Number(dayAdj || 0);
-          trackedInBlock += dayUtilized;
-          trackedInBlockCases += dayCases.length;
+          trackedAllocMins += dayAlloc;
+          trackedUnusedMins += dayUnused;
+          trackedOnTimeRel += rel.onTimeRel;
+          trackedLateRel += rel.lateRel;
+          trackedInBlock += dayInBlockUtilized;
+          trackedInBlockCases += inBlockDayCases.length;
+          trackedOutOfBlock += dayOutOfBlockUtilized;
+          trackedOutOfBlockCases += outOfBlockDayCases.length;
 
+          const dayRooms = Array.from(new Set(dayBlocks.map((b) => b.room_name).filter(Boolean)));
           dailySurgeonBreakdown.push({
             id: `daily-surg-${idx}-${d}`,
             date: d,
             surgeon_name: rec.surgeon_name,
-            room_number: dayBlocks[0].room_name || roomLabel,
+            room_number: dayRooms.join(', ') || roomLabel,
             allocation_mode: 'BLOCK_HOLDER',
             block_window: `${mergedDay.windowLabel} (${(dayAlloc / 60).toFixed(1)}h)`,
             allocated_minutes: dayAlloc,
-            utilized_minutes: dayUtilized,
+            utilized_minutes: dayInBlockUtilized,
             released_on_time_minutes: rel.onTimeRel,
             unused_block_minutes: round1(dayUnused),
             utilization_pct: dayPct,
-            case_count: dayCases.length
+            case_count: inBlockDayCases.length
           });
+          if (outOfBlockDayCases.length > 0) {
+            const oobBooked = round1(outOfBlockDayCases.reduce((sum, c) => sum + getCaseScheduledMins(c), 0));
+            const oobBase = oobBooked > 0 ? oobBooked : dayOutOfBlockUtilized;
+            dailySurgeonBreakdown.push({
+              id: `daily-surg-${idx}-${d}-oob`,
+              date: d,
+              surgeon_name: rec.surgeon_name,
+              room_number: outOfBlockDayCases[0].or_room || outOfBlockDayCases[0].or || roomLabel,
+              allocation_mode: 'OPEN_POOL',
+              block_window: 'Out-of-Block Room (Open Pool)',
+              allocated_minutes: oobBase,
+              utilized_minutes: dayOutOfBlockUtilized,
+              released_on_time_minutes: 0,
+              unused_block_minutes: 0,
+              utilization_pct: oobBase > 0 ? round1((dayOutOfBlockUtilized / oobBase) * 100) : 100,
+              case_count: outOfBlockDayCases.length
+            });
+          }
         } else if (dayCases.length > 0) {
           trackedOutOfBlock += dayUtilized;
           trackedOutOfBlockCases += dayCases.length;
@@ -5419,6 +5932,7 @@ export function buildLiveOrAndBlockUtilization({
         outOfBlockMinutes = round1(trackedOutOfBlock);
         inBlockCaseCount = trackedInBlockCases;
         outOfBlockCaseCount = trackedOutOfBlockCases;
+        useTrackedDailyBlockTotals = trackedAllocMins > 0;
       }
     } else {
       // Open-pool / As-needed surgeon (0 assigned block hours — never impose phantom 480m!)
@@ -5447,13 +5961,26 @@ export function buildLiveOrAndBlockUtilization({
 
     if (hasConfiguredBlock) {
       const { onTimeRel, lateRel } = classifyCancelledMinutes(rec.cancelled_cases, surgeonBlocks);
-      const rawPct = calculateRawBlockUtilization(inBlockMinutes, allocatedBlockMins);
-      const adjRes = calculateAdjustedBlockUtilization(inBlockMinutes, allocatedBlockMins, onTimeRel);
+      const effectiveAllocMins = useTrackedDailyBlockTotals ? round1(trackedAllocMins) : allocatedBlockMins;
+      const effectiveOnTimeRel = useTrackedDailyBlockTotals ? round1(trackedOnTimeRel) : onTimeRel;
+      const effectiveLateRel = useTrackedDailyBlockTotals ? round1(trackedLateRel) : lateRel;
+      const effectiveUnusedMins = useTrackedDailyBlockTotals
+        ? round1(trackedUnusedMins)
+        : calculateUnusedBlockMinutes(allocatedBlockMins, inBlockMinutes, onTimeRel, lateRel);
+      const rawPct = calculateRawBlockUtilization(inBlockMinutes, effectiveAllocMins);
+      const adjRes = calculateAdjustedBlockUtilization(inBlockMinutes, effectiveAllocMins, effectiveOnTimeRel);
       const adjPct = typeof adjRes === 'object' && adjRes !== null ? adjRes.utilizationPct : Number(adjRes || 0);
-      const unusedMins = calculateUnusedBlockMinutes(allocatedBlockMins, inBlockMinutes, onTimeRel, lateRel);
-      const oppCost = calculateOpportunityCost(unusedMins, hourlyContributionMargin);
-      const compliancePct = calculateReleaseCompliance(onTimeRel, lateRel, adjPct);
-      const sbpi = calculateSbpiScore(adjPct, compliancePct, outOfBlockMinutes, allocatedBlockMins);
+      const surgeonUtilHours = rec.utilized_minutes / 60;
+      const hasSurgeonRate = surgeonUtilHours > 0 && rec.total_margin > 0;
+      const surgeonHourlyRate = hasSurgeonRate
+        ? round2(rec.total_margin / surgeonUtilHours)
+        : (facilityLiveAvgMarginPerHr > 0 ? facilityLiveAvgMarginPerHr : hourlyContributionMargin);
+      const rateSource = hasSurgeonRate
+        ? 'SURGEON_ACTUAL'
+        : (facilityLiveAvgMarginPerHr > 0 ? 'FACILITY_AVG' : 'FACILITY_BENCHMARK');
+      const oppCost = calculateOpportunityCost(effectiveUnusedMins, surgeonHourlyRate);
+      const compliancePct = calculateReleaseCompliance(effectiveOnTimeRel, effectiveLateRel, adjPct);
+      const sbpi = calculateSbpiScore(adjPct, compliancePct, outOfBlockMinutes, effectiveAllocMins);
       const recAction = determineRightsizingRecommendation(sbpi, adjPct);
 
       surgeonLedgers.push({
@@ -5462,20 +5989,23 @@ export function buildLiveOrAndBlockUtilization({
         surgeon_name: rec.surgeon_name,
         allocation_mode: 'BLOCK_HOLDER',
         allocation_label: 'Assigned Block',
-        block_title: `${rec.surgeon_name} Block (${(allocatedBlockMins / 60).toFixed(1)}h)`,
-        block_name: `${rec.surgeon_name} Block (${(allocatedBlockMins / 60).toFixed(1)}h)`,
+        block_title: `${rec.surgeon_name} Block (${(effectiveAllocMins / 60).toFixed(1)}h)`,
+        block_name: `${rec.surgeon_name} Block (${(effectiveAllocMins / 60).toFixed(1)}h)`,
         specialty_code: rec.specialty_code,
         room_number: roomLabel,
-        allocated_minutes: allocatedBlockMins,
+        allocated_minutes: effectiveAllocMins,
         utilized_minutes: round1(rec.utilized_minutes),
         in_block_minutes: round1(inBlockMinutes),
         out_of_block_minutes: round1(outOfBlockMinutes),
-        on_time_released_minutes: onTimeRel,
-        late_released_minutes: lateRel,
+        on_time_released_minutes: effectiveOnTimeRel,
+        late_released_minutes: effectiveLateRel,
         raw_utilization_pct: rawPct,
         adjusted_utilization_pct: adjPct,
-        unused_block_minutes: round1(unusedMins),
-        unused_abandoned_minutes: round1(unusedMins),
+        unused_block_minutes: effectiveUnusedMins,
+        unused_abandoned_minutes: effectiveUnusedMins,
+        avg_margin_per_or_hour: surgeonHourlyRate,
+        opportunity_cost_rate_source: rateSource,
+        surgeon_total_margin: round2(rec.total_margin),
         opportunity_cost: oppCost,
         wastage_opportunity_cost: oppCost,
         release_compliance_pct: compliancePct,
@@ -5489,7 +6019,7 @@ export function buildLiveOrAndBlockUtilization({
         out_of_block_case_count: outOfBlockCaseCount
       });
 
-      const utilSnap = calculateBlockUtilization(inBlockMinutes, allocatedBlockMins, onTimeRel);
+      const utilSnap = calculateBlockUtilization(inBlockMinutes, effectiveAllocMins, effectiveOnTimeRel);
       const snapPct = typeof utilSnap === 'object' && utilSnap !== null ? utilSnap.utilizationPct : Number(utilSnap || 0);
       surgeonSnapshots.push({
         id: `surg-util-${idx}`,
@@ -5497,12 +6027,12 @@ export function buildLiveOrAndBlockUtilization({
         allocation_mode: 'BLOCK_HOLDER',
         allocation_label: 'Assigned Block',
         specialty_code: rec.specialty_code,
-        block_name: `${rec.surgeon_name} Block (${(allocatedBlockMins / 60).toFixed(1)}h)`,
+        block_name: `${rec.surgeon_name} Block (${(effectiveAllocMins / 60).toFixed(1)}h)`,
         room_number: roomLabel,
         case_count: rec.case_count,
-        allocated_block_minutes: allocatedBlockMins,
-        on_time_released_minutes: onTimeRel,
-        net_adjusted_denominator_minutes: Math.max(0, allocatedBlockMins - onTimeRel),
+        allocated_block_minutes: effectiveAllocMins,
+        on_time_released_minutes: effectiveOnTimeRel,
+        net_adjusted_denominator_minutes: Math.max(0, effectiveAllocMins - effectiveOnTimeRel),
         utilized_in_block_minutes: round1(inBlockMinutes),
         actual_case_minutes: round1(rec.utilized_minutes),
         block_utilization_pct: snapPct,
@@ -5514,6 +6044,10 @@ export function buildLiveOrAndBlockUtilization({
         net_revenue_generated: round2(rec.net_revenue),
         contribution_margin_generated: round2(rec.total_margin),
         margin_per_or_hour: rec.utilized_minutes > 0 ? round2(rec.total_margin / (rec.utilized_minutes / 60)) : 0,
+        avg_margin_per_or_hour: surgeonHourlyRate,
+        opportunity_cost_rate_source: rateSource,
+        reporting_period: cohortDates.length > 0 ? `${cohortDates[0]} to ${cohortDates[cohortDates.length - 1]}` : 'Current Period',
+        rightsizing_recommendation: snapPct < 45 ? 'REDUCE_OR_FORFEIT' : snapPct < 60 ? 'UTILIZATION_WARNING' : snapPct > 90 ? 'EXPAND_BLOCK' : 'MAINTAIN_BLOCK',
         recommended_action: snapPct < 60 ? 'RIGHTSIZE_DOWN' : snapPct > 90 ? 'EXPAND_BLOCK' : 'MAINTAIN_BLOCK'
       });
     } else {
@@ -5541,6 +6075,9 @@ export function buildLiveOrAndBlockUtilization({
         adjusted_utilization_pct: schedAdherencePct,
         unused_block_minutes: 0,
         unused_abandoned_minutes: 0,
+        avg_margin_per_or_hour: rec.utilized_minutes > 0 && rec.total_margin > 0 ? round2(rec.total_margin / (rec.utilized_minutes / 60)) : 0,
+        opportunity_cost_rate_source: 'OPEN_POOL',
+        surgeon_total_margin: round2(rec.total_margin),
         opportunity_cost: 0,
         wastage_opportunity_cost: 0,
         release_compliance_pct: 100,
@@ -5584,16 +6121,99 @@ export function buildLiveOrAndBlockUtilization({
 
   dailySurgeonBreakdown.sort((a, b) => String(b.date).localeCompare(String(a.date)) || b.unused_block_minutes - a.unused_block_minutes);
 
+  // Aggregate Blocked OR Hours per surgeon (with per-OR breakdown) and totals across ALL surgeons
+  const ledgerBySurgeonTok = new Map();
+  surgeonLedgers
+    .filter((l) => l.allocation_mode === 'BLOCK_HOLDER')
+    .forEach((l) => {
+      const tk = toSurgeonTokensKey(l.surgeon_name) || String(l.surgeon_name || '').toLowerCase();
+      if (tk) ledgerBySurgeonTok.set(tk, l);
+    });
+
+  const surgeonBlockedMap = new Map();
+  (blockInstances || []).forEach((bi) => {
+    const sName = String(bi.surgeon_name || 'Assigned Surgeon').trim() || 'Assigned Surgeon';
+    const tk = toSurgeonTokensKey(sName) || sName.toLowerCase();
+    const roomName = String(bi.room_name || 'OR').trim() || 'OR';
+    const durMins = toNum(bi.duration_minutes);
+    if (!surgeonBlockedMap.has(tk)) {
+      surgeonBlockedMap.set(tk, {
+        surgeon_name: sName,
+        tk,
+        block_count: 0,
+        total_blocked_minutes: 0,
+        byOrMap: new Map()
+      });
+    }
+    const entry = surgeonBlockedMap.get(tk);
+    entry.block_count += 1;
+    entry.total_blocked_minutes += durMins;
+    if (!entry.byOrMap.has(roomName)) {
+      entry.byOrMap.set(roomName, { room_name: roomName, block_count: 0, blocked_minutes: 0 });
+    }
+    const roomEntry = entry.byOrMap.get(roomName);
+    roomEntry.block_count += 1;
+    roomEntry.blocked_minutes += durMins;
+  });
+
+  const surgeonBlockedHours = Array.from(surgeonBlockedMap.values())
+    .map((entry) => {
+      const ledger = ledgerBySurgeonTok.get(entry.tk);
+      const totalBlockedMins = round1(entry.total_blocked_minutes);
+      const usedMins = ledger ? round1(toNum(ledger.in_block_minutes)) : 0;
+      const unusedMins = ledger ? round1(toNum(ledger.unused_block_minutes)) : totalBlockedMins;
+      const byOr = Array.from(entry.byOrMap.values())
+        .map((o) => ({
+          room_name: o.room_name,
+          block_count: o.block_count,
+          blocked_minutes: round1(o.blocked_minutes),
+          blocked_hours: round2(o.blocked_minutes / 60)
+        }))
+        .sort((a, b) => a.room_name.localeCompare(b.room_name, undefined, { numeric: true }));
+      return {
+        surgeon_name: entry.surgeon_name,
+        block_count: entry.block_count,
+        total_blocked_minutes: totalBlockedMins,
+        total_blocked_hours: round2(totalBlockedMins / 60),
+        used_in_block_minutes: usedMins,
+        used_in_block_hours: round2(usedMins / 60),
+        unused_block_minutes: unusedMins,
+        unused_block_hours: round2(unusedMins / 60),
+        block_utilization_pct: totalBlockedMins > 0 ? round2((usedMins / totalBlockedMins) * 100) : 0,
+        by_or: byOr
+      };
+    })
+    .sort((a, b) => b.total_blocked_minutes - a.total_blocked_minutes);
+
+  const totalBlockedMinutes = round1(surgeonBlockedHours.reduce((s, x) => s + x.total_blocked_minutes, 0));
+  const totalBlockedHours = round2(totalBlockedMinutes / 60);
+  const totalBlockedBlocksCount = surgeonBlockedHours.reduce((s, x) => s + x.block_count, 0);
+  const totalUsedInBlockMinutes = round1(surgeonBlockedHours.reduce((s, x) => s + x.used_in_block_minutes, 0));
+  const totalUsedInBlockHours = round2(totalUsedInBlockMinutes / 60);
+  const totalUnusedBlockMinutesAll = round1(surgeonBlockedHours.reduce((s, x) => s + x.unused_block_minutes, 0));
+  const totalUnusedBlockHours = round2(totalUnusedBlockMinutesAll / 60);
+  const overallBlockUtilizationPct = totalBlockedMinutes > 0
+    ? round2((totalUsedInBlockMinutes / totalBlockedMinutes) * 100)
+    : 0;
+
   const activeRoomsOnly = roomSnapshots.filter((r) => r.is_active_in_period);
   const totalStaffedMinutes = round1(roomSnapshots.reduce((s, r) => s + r.staffed_minutes, 0));
   const totalInRoomMinutes = round1(roomSnapshots.reduce((s, r) => s + r.in_room_case_minutes, 0));
   const totalTurnoverMinutes = round1(roomSnapshots.reduce((s, r) => s + r.turnover_minutes, 0));
+  const totalRecordedTurnoverMinutes = round1(roomSnapshots.reduce((s, r) => s + (r.recorded_turnover_minutes || 0), 0));
+  const totalImputedTurnoverMinutes = round1(roomSnapshots.reduce((s, r) => s + (r.imputed_turnover_minutes || 0), 0));
+  const default25mTurnoverCasesCount = roomSnapshots.reduce((s, r) => s + (r.default_25m_turnover_count || 0), 0);
+  const gapCappedTurnoverCasesCount = roomSnapshots.reduce((s, r) => s + (r.gap_capped_turnover_count || 0), 0);
+  const backToBackZeroGapCasesCount = roomSnapshots.reduce((s, r) => s + (r.back_to_back_zero_gap_count || 0), 0);
   const totalUnusedOrMinutes = round1(roomSnapshots.reduce((s, r) => s + r.unutilized_staffed_minutes, 0));
 
   return {
     roomSnapshots,
     activeRoomSnapshots: activeRoomsOnly,
     dailyRoomBreakdown,
+    missingTurnoverCases,
+    blockInstances,
+    surgeonBlockedHours,
     surgeonSnapshots,
     surgeonLedgers,
     dailySurgeonBreakdown,
@@ -5605,7 +6225,22 @@ export function buildLiveOrAndBlockUtilization({
       totalStaffedMinutes,
       totalInRoomMinutes,
       totalTurnoverMinutes,
+      totalRecordedTurnoverMinutes,
+      totalImputedTurnoverMinutes,
+      defaultTurnoverMinutesRule: DEFAULT_OR_TURNOVER_MINS,
+      default25mTurnoverCasesCount,
+      gapCappedTurnoverCasesCount,
+      backToBackZeroGapCasesCount,
       totalUnusedOrMinutes,
+      totalBlockedMinutes,
+      totalBlockedHours,
+      totalBlockedBlocksCount,
+      totalUsedInBlockMinutes,
+      totalUsedInBlockHours,
+      totalUnusedBlockHours,
+      overallBlockUtilizationPct,
+      missingTurnoverFollowOnCount: missingTurnoverCases.filter((m) => !m.is_first_case).length,
+      missingTurnoverTotalCount: missingTurnoverCases.length,
       avgDailyStaffedMinsPerActiveRoomDay: dailyRoomBreakdown.length > 0
         ? Math.round(totalStaffedMinutes / dailyRoomBreakdown.length)
         : 0,
@@ -5614,6 +6249,369 @@ export function buildLiveOrAndBlockUtilization({
       totalUnusedBlockMinutes: round1(surgeonLedgers.reduce((s, l) => s + l.unused_block_minutes, 0)),
       totalWastedBlockOpportunityCost: round2(surgeonLedgers.reduce((s, l) => s + l.wastage_opportunity_cost, 0))
     }
+  };
+}
+
+/**
+ * Formats a Zero-PHI summary of Blocked OR Hours per surgeon (with per-OR split, used vs unused)
+ * and the total blocked OR time across all surgeons.
+ */
+export function formatSurgeonBlockedHoursSummary(utilBundle, { periodLabel = '' } = {}) {
+  const list = Array.isArray(utilBundle?.surgeonBlockedHours) ? utilBundle.surgeonBlockedHours : [];
+  const cap = utilBundle?.facilityCapacitySummary || {};
+  const label = periodLabel || 'All Periods';
+
+  if (list.length === 0) {
+    return `[Blocked OR Time by Surgeon — ${label}] Total Blocked Time (All Surgeons): 0.00 hrs (0 blocks scheduled)`;
+  }
+
+  const totalMins = round1(cap.totalBlockedMinutes ?? list.reduce((s, x) => s + Number(x.total_blocked_minutes || 0), 0));
+  const totalHrs = Number(cap.totalBlockedHours ?? round2(totalMins / 60)).toFixed(2);
+  const totalBlks = Number(cap.totalBlockedBlocksCount ?? list.reduce((s, x) => s + Number(x.block_count || 0), 0));
+  const totalUsedHrs = Number(cap.totalUsedInBlockHours ?? round2(list.reduce((s, x) => s + Number(x.used_in_block_minutes || 0), 0) / 60)).toFixed(2);
+  const totalUnusedHrs = Number(cap.totalUnusedBlockHours ?? round2(list.reduce((s, x) => s + Number(x.unused_block_minutes || 0), 0) / 60)).toFixed(2);
+  const overallUtilPct = Number(
+    cap.overallBlockUtilizationPct ??
+      (totalMins > 0 ? round2((list.reduce((s, x) => s + Number(x.used_in_block_minutes || 0), 0) / totalMins) * 100) : 0)
+  ).toFixed(2);
+
+  const header =
+    `[Blocked OR Time by Surgeon — ${label}] ` +
+    `Total Blocked Time (All Surgeons): ${totalHrs} hrs (${totalMins} mins across ${totalBlks} block${totalBlks === 1 ? '' : 's'}, ${list.length} surgeon${list.length === 1 ? '' : 's'}) | ` +
+    `Used In-Block: ${totalUsedHrs}h | Unused Block: ${totalUnusedHrs}h | Overall Block Util: ${overallUtilPct}%`;
+
+  const lines = list.map((s) => {
+    const byOrText = Array.isArray(s.by_or) && s.by_or.length > 0
+      ? s.by_or.map((o) => `${o.room_name} ${Number(o.blocked_hours || 0).toFixed(2)}h`).join(', ')
+      : 'Unassigned OR';
+    return (
+      `- ${s.surgeon_name}: ${Number(s.total_blocked_hours || 0).toFixed(2)} hrs blocked ` +
+      `(${round1(s.total_blocked_minutes || 0)}m, ${s.block_count} block${s.block_count === 1 ? '' : 's'} — ${byOrText}) | ` +
+      `Used: ${Number(s.used_in_block_hours || 0).toFixed(2)}h | Unused: ${Number(s.unused_block_hours || 0).toFixed(2)}h | ` +
+      `Block Util: ${Number(s.block_utilization_pct || 0).toFixed(2)}%`
+    );
+  });
+
+  return [header, ...lines].join('\n');
+}
+
+/**
+ * Formats a Zero-PHI plain-text OR utilization breakdown for Assistant SHA (Text & Live Voice),
+ * detailing how many ORs were used, hours used per OR (in-room + turnover), and scheduled surgeon blocks per OR.
+ */
+export function formatOrUtilizationAssistantSummary(utilBundle, { periodLabel = '', compact = false } = {}) {
+  if (!utilBundle || !Array.isArray(utilBundle.roomSnapshots)) return '';
+  const rooms = [...utilBundle.roomSnapshots].sort((a, b) =>
+    String(a.room_name || '').localeCompare(String(b.room_name || ''), undefined, { numeric: true })
+  );
+  const cap = utilBundle.facilityCapacitySummary || {};
+  const configuredCount = rooms.length;
+  const usedRooms = rooms.filter((r) => r.is_active_in_period || r.case_count > 0 || r.in_room_case_minutes > 0);
+  const unusedRooms = rooms.filter((r) => !usedRooms.includes(r));
+
+  const formatHrs = (mins) => (Number(mins || 0) / 60).toFixed(2);
+  const formatPct = (val) => Number(val || 0).toFixed(2);
+
+  if (compact) {
+    const roomBits = rooms.map((r) => {
+      const usedHrs = formatHrs(Number(r.in_room_case_minutes || 0) + Number(r.turnover_minutes || 0));
+      const staffedHrs = formatHrs(r.staffed_minutes);
+      const blocks = Array.isArray(r.scheduled_surgeon_blocks) ? r.scheduled_surgeon_blocks : [];
+      const blkStr = blocks.length > 0
+        ? `, Blocks: ${blocks.slice(0, 4).map((b) => `${b.surgeon_name} ${Number(b.scheduled_hours || 0).toFixed(1)}h`).join('/')}`
+        : ', Blocks: none';
+      return `${r.room_name}: ${usedHrs}h/${staffedHrs}h (${formatPct(r.turnover_inclusive_utilization_pct)}%${blkStr})`;
+    }).join('; ');
+    const totBlkHrs = Number(cap.totalBlockedHours || 0).toFixed(2);
+    const totBlks = Number(cap.totalBlockedBlocksCount || 0);
+    return `ORsUsed=${usedRooms.length}/${configuredCount} [${roomBits}] | TotalBlocked=${totBlkHrs}h (${totBlks} blks)`;
+  }
+
+  const inRoomMins = Number(cap.totalInRoomMinutes || rooms.reduce((s, r) => s + Number(r.in_room_case_minutes || 0), 0));
+  const turnoverMins = Number(cap.totalTurnoverMinutes || rooms.reduce((s, r) => s + Number(r.turnover_minutes || 0), 0));
+  const recordedToMins = Number(cap.totalRecordedTurnoverMinutes || rooms.reduce((s, r) => s + Number(r.recorded_turnover_minutes || 0), 0));
+  const imputedToMins = Number(cap.totalImputedTurnoverMinutes || rooms.reduce((s, r) => s + Number(r.imputed_turnover_minutes || 0), 0));
+  const default25mCount = Number(cap.default25mTurnoverCasesCount || rooms.reduce((s, r) => s + Number(r.default_25m_turnover_count || 0), 0));
+  const gapCappedCount = Number(cap.gapCappedTurnoverCasesCount || rooms.reduce((s, r) => s + Number(r.gap_capped_turnover_count || 0), 0));
+  const backToBackCount = Number(cap.backToBackZeroGapCasesCount || rooms.reduce((s, r) => s + Number(r.back_to_back_zero_gap_count || 0), 0));
+  const usedMins = inRoomMins + turnoverMins;
+  const staffedMins = Number(cap.totalStaffedMinutes || rooms.reduce((s, r) => s + Number(r.staffed_minutes || 0), 0));
+  const idleMins = Number(cap.totalUnusedOrMinutes || rooms.reduce((s, r) => s + Number(r.unutilized_staffed_minutes || 0), 0));
+  const utilWithToPct = staffedMins > 0 ? ((usedMins / staffedMins) * 100).toFixed(2) : '0.00';
+  const utilRawPct = staffedMins > 0 ? ((inRoomMins / staffedMins) * 100).toFixed(2) : '0.00';
+  const activeRoomDays = Number(cap.activeRoomDaysCount || 0);
+
+  const usedNames = usedRooms.map((r) => r.room_name).join(', ') || 'None';
+  const unusedNames = unusedRooms.map((r) => r.room_name).join(', ') || 'None';
+
+  const headerLine =
+    `[OR Utilization — ${periodLabel || 'All Periods'}] ` +
+    `ORs Used: ${usedRooms.length} of ${configuredCount} (Used: ${usedNames} | Unused/Closed: ${unusedNames}) | ` +
+    `Facility Total: ${formatHrs(usedMins)} hrs used (${formatHrs(inRoomMins)}h in-room + ${formatHrs(turnoverMins)}h turnover) / ` +
+    `${formatHrs(staffedMins)}h staffed (${activeRoomDays} active OR-days) | ` +
+    `Turnover Total: ${formatHrs(turnoverMins)}h (${round1(turnoverMins)}m = ${round1(recordedToMins)}m recorded + ${round1(imputedToMins)}m default/gap-adjusted, 25m default rule) | ` +
+    `OR Util (with TO): ${utilWithToPct}% (In-Room Only: ${utilRawPct}%) | Idle: ${formatHrs(idleMins)}h`;
+
+  const roomLines = rooms.map((r) => {
+    const rIn = Number(r.in_room_case_minutes || 0);
+    const rTo = Number(r.turnover_minutes || 0);
+    const rRecTo = Number(r.recorded_turnover_minutes || 0);
+    const rImpTo = Number(r.imputed_turnover_minutes || 0);
+    const rUsed = rIn + rTo;
+    const rStaffed = Number(r.staffed_minutes || 0);
+    const rIdle = Number(r.unutilized_staffed_minutes || 0);
+    const toSplitNote = rImpTo > 0 ? ` [${round1(rRecTo)}m SIS + ${round1(rImpTo)}m default/gap]` : '';
+    const blocks = Array.isArray(r.scheduled_surgeon_blocks) ? r.scheduled_surgeon_blocks : [];
+    const blockCount = Number(r.scheduled_block_count || 0);
+    const blockHours = Number(r.scheduled_block_hours || 0).toFixed(2);
+    const blocksText = blocks.length > 0
+      ? blocks.map((b) => {
+        const winText = Array.isArray(b.time_windows) && b.time_windows.length > 0 ? `, ${b.time_windows.join('/')}` : '';
+        return `${b.surgeon_name} (${b.block_count} block${b.block_count === 1 ? '' : 's'}, ${Number(b.scheduled_hours || 0).toFixed(1)}h${winText})`;
+      }).join('; ')
+      : 'None scheduled';
+
+    return (
+      `- ${r.room_name}: ${formatHrs(rUsed)} hrs used (${formatHrs(rIn)}h in-room + ${formatHrs(rTo)}h / ${round1(rTo)}m turnover${toSplitNote}) / ` +
+      `${formatHrs(rStaffed)}h staffed (${Number(r.active_operating_days || 0)} active days, ${Number(r.case_count || 0)} cases) | ` +
+      `OR Util (with TO): ${formatPct(r.turnover_inclusive_utilization_pct)}% (In-Room: ${formatPct(r.raw_utilization_pct)}%) | ` +
+      `Idle: ${formatHrs(rIdle)}h | ` +
+      `Scheduled Surgeon Blocks (${blockCount} blocks, ${blockHours}h): ${blocksText}`
+    );
+  });
+
+  const extraAuditLines = [];
+  if (default25mCount > 0 || gapCappedCount > 0 || backToBackCount > 0) {
+    extraAuditLines.push(
+      `Turnover Breakdown (25m Default Rule): ${default25mCount} follow-on case(s) credited 25m default | ` +
+      `${gapCappedCount} case(s) capped to actual <25m gap | ${backToBackCount} back-to-back (0m gap)`
+    );
+    const shortGapCases = (utilBundle.missingTurnoverCases || []).filter(
+      (m) => !m.is_first_case && (m.applied_turnover_source === 'GAP_CAPPED' || m.clock_gap_minutes === 0)
+    ).slice(0, 8);
+    if (shortGapCases.length > 0) {
+      const gapDetails = shortGapCases.map((m) =>
+        `${m.date} ${m.room_name} (${m.prev_surgeon_name || 'Prior'} -> ${m.surgeon_name}): ${m.clock_gap_minutes}m gap -> ${m.applied_turnover_minutes}m turnover applied`
+      ).join('; ');
+      extraAuditLines.push(`Cases With <25m Gap Between Surgeons: ${gapDetails}`);
+    }
+  }
+
+  const blockedSummaryLine = formatSurgeonBlockedHoursSummary(utilBundle, { periodLabel });
+  return [headerLine, ...roomLines, ...extraAuditLines, blockedSummaryLine].join('\n');
+}
+
+/**
+ * Returns true if a surgery, block, block definition, or surgeon record belongs to any hidden surgeon.
+ * Supports string names (full names or single-word surnames) or `{ id, name }` objects.
+ */
+export function isSurgeonHidden(record, hiddenSurgeons = [], surgeonsList = []) {
+  if (!record || !Array.isArray(hiddenSurgeons) || hiddenSurgeons.length === 0) return false;
+
+  const hiddenIds = new Set();
+  const hiddenTokenKeys = new Set();
+  const hiddenSingleTokens = new Set();
+
+  hiddenSurgeons.forEach((entry) => {
+    if (!entry) return;
+    if (typeof entry === 'object') {
+      if (entry.id != null && String(entry.id).trim() !== '') {
+        hiddenIds.add(String(entry.id).trim());
+      }
+      const n = String(entry.name || entry.label || '').trim();
+      if (n) {
+        const tk = toSurgeonTokensKey(n);
+        if (tk) {
+          hiddenTokenKeys.add(tk);
+          const parts = tk.split(/[|\s]+/).filter(Boolean);
+          if (parts.length === 1) hiddenSingleTokens.add(parts[0]);
+        }
+      }
+    } else {
+      const n = String(entry).trim();
+      if (!n) return;
+      const tk = toSurgeonTokensKey(n);
+      if (tk) {
+        hiddenTokenKeys.add(tk);
+        const parts = tk.split(/[|\s]+/).filter(Boolean);
+        if (parts.length === 1) hiddenSingleTokens.add(parts[0]);
+      }
+    }
+  });
+
+  if (hiddenIds.size === 0 && hiddenTokenKeys.size === 0) return false;
+
+  if (record.surgeon_id != null && hiddenIds.has(String(record.surgeon_id).trim())) return true;
+  if (record.id != null && (record.firstname || record.lastname) && hiddenIds.has(String(record.id).trim())) return true;
+
+  const candidates = [
+    record.provider_name,
+    record.owner_name,
+    record.doctor_name,
+    record.doctor,
+    record.surgeon_name,
+    record.name,
+    `${record.firstname || record.first_name || ''} ${record.lastname || record.last_name || ''}`.trim()
+  ];
+  try {
+    const resolved = resolveSurgeonName(record, surgeonsList);
+    if (resolved && resolved !== 'Unknown Surgeon' && resolved !== 'Unassigned Surgeon') {
+      candidates.push(resolved);
+    }
+  } catch {
+    // ignore resolution fallback
+  }
+
+  for (const cand of candidates) {
+    if (!cand) continue;
+    const tk = toSurgeonTokensKey(cand);
+    if (!tk) continue;
+    if (hiddenTokenKeys.has(tk)) return true;
+    if (hiddenSingleTokens.size > 0) {
+      const tokens = tk.split(/[|\s]+/).filter(Boolean);
+      if (tokens.some((tok) => hiddenSingleTokens.has(tok))) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Computes non-destructive scenario metrics after hiding/excluding one or more surgeons:
+ * - Block time hours (allocated, used, unused, utilization %)
+ * - Total surgery time & OR time (in-room, 25m-default turnover, occupied, staffed, unused, ORs used, util %)
+ * - Revenue & revenue per surgery (expected net, collected, direct cost, contribution margin)
+ */
+export function computeHiddenSurgeonScenarioMetrics({
+  surgeries = [],
+  operatingRooms = [],
+  orBlockSchedule = [],
+  blockDefinitions = [],
+  roomStaffingWindows = [],
+  surgeonsList = [],
+  hiddenSurgeons = [],
+  windowStartDate = null,
+  windowEndDate = null,
+  periodLabel = ''
+} = {}) {
+  const allSurgeries = Array.isArray(surgeries) ? surgeries.filter(Boolean) : [];
+  const allBlocks = Array.isArray(orBlockSchedule) ? orBlockSchedule.filter(Boolean) : [];
+  const allBlockDefs = Array.isArray(blockDefinitions) ? blockDefinitions.filter(Boolean) : [];
+  const allSurgeons = Array.isArray(surgeonsList) ? surgeonsList.filter(Boolean) : [];
+
+  const visibleSurgeries = hiddenSurgeons.length > 0
+    ? allSurgeries.filter((s) => !isSurgeonHidden(s, hiddenSurgeons, allSurgeons))
+    : allSurgeries;
+  const visibleBlocks = hiddenSurgeons.length > 0
+    ? allBlocks.filter((b) => !isSurgeonHidden(b, hiddenSurgeons, allSurgeons))
+    : allBlocks;
+  const visibleBlockDefs = hiddenSurgeons.length > 0
+    ? allBlockDefs.filter((d) => !isSurgeonHidden(d, hiddenSurgeons, allSurgeons))
+    : allBlockDefs;
+  const visibleSurgeons = hiddenSurgeons.length > 0
+    ? allSurgeons.filter((s) => !isSurgeonHidden(s, hiddenSurgeons, allSurgeons))
+    : allSurgeons;
+
+  const excludedCaseCount = allSurgeries.length - visibleSurgeries.length;
+  const activeSurgeries = visibleSurgeries.filter((s) => !isCancelledCase(s));
+  const cancelledCaseCount = visibleSurgeries.length - activeSurgeries.length;
+
+  const utilBundle = buildLiveOrAndBlockUtilization({
+    surgeries: visibleSurgeries,
+    operatingRooms,
+    orBlockSchedule: visibleBlocks,
+    blockDefinitions: visibleBlockDefs,
+    roomStaffingWindows,
+    surgeonsList: visibleSurgeons,
+    windowStartDate,
+    windowEndDate
+  });
+
+  const blockHolders = (utilBundle.surgeonLedgers || []).filter((l) => l.allocation_mode === 'BLOCK_HOLDER');
+  const allocatedBlockMinutes = round1(blockHolders.reduce((sum, l) => sum + toNum(l.allocated_minutes), 0));
+  const usedBlockMinutes = round1(blockHolders.reduce((sum, l) => sum + toNum(l.in_block_minutes), 0));
+  const unusedBlockMinutes = round1(blockHolders.reduce((sum, l) => sum + toNum(l.unused_block_minutes), 0));
+  const allocatedBlockHours = round2(allocatedBlockMinutes / 60);
+  const usedBlockHours = round2(usedBlockMinutes / 60);
+  const unusedBlockHours = round2(unusedBlockMinutes / 60);
+  const blockUtilizationPct = allocatedBlockMinutes > 0 ? round2((usedBlockMinutes / allocatedBlockMinutes) * 100) : 0;
+
+  const cap = utilBundle.facilityCapacitySummary || {};
+  const totalSurgeryMinutes = round1(cap.totalInRoomMinutes || 0);
+  const totalTurnoverMinutes = round1(cap.totalTurnoverMinutes || 0);
+  const totalOccupiedOrMinutes = round1(totalSurgeryMinutes + totalTurnoverMinutes);
+  const totalStaffedMinutes = round1(cap.totalStaffedMinutes || 0);
+  const totalUnusedOrMinutes = round1(cap.totalUnusedOrMinutes || 0);
+  const totalSurgeryHours = round2(totalSurgeryMinutes / 60);
+  const totalTurnoverHours = round2(totalTurnoverMinutes / 60);
+  const totalOccupiedOrHours = round2(totalOccupiedOrMinutes / 60);
+  const totalStaffedHours = round2(totalStaffedMinutes / 60);
+  const totalUnusedOrHours = round2(totalUnusedOrMinutes / 60);
+  const orUtilizationWithTurnoverPct = totalStaffedMinutes > 0 ? round2((totalOccupiedOrMinutes / totalStaffedMinutes) * 100) : 0;
+  const orUtilizationInRoomPct = totalStaffedMinutes > 0 ? round2((totalSurgeryMinutes / totalStaffedMinutes) * 100) : 0;
+
+  const totalExpectedRevenue = round2(activeSurgeries.reduce((sum, s) => sum + getCaseNetRevenue(s), 0));
+  const totalCollectedRevenue = round2(
+    activeSurgeries.reduce(
+      (sum, s) => sum + Math.max(0, toNum(s.insurance_paid)) + Math.max(toNum(s.patient_prepayment), toNum(s.patient_paid)),
+      0
+    )
+  );
+  const totalDirectCost = round2(activeSurgeries.reduce((sum, s) => sum + getCaseVariableCost(s), 0));
+  const totalContributionMargin = round2(totalExpectedRevenue - totalDirectCost);
+  const activeCaseCount = activeSurgeries.length;
+  const revenuePerSurgery = activeCaseCount > 0 ? round2(totalExpectedRevenue / activeCaseCount) : 0;
+  const collectedRevenuePerSurgery = activeCaseCount > 0 ? round2(totalCollectedRevenue / activeCaseCount) : 0;
+  const marginPerSurgery = activeCaseCount > 0 ? round2(totalContributionMargin / activeCaseCount) : 0;
+
+  const hiddenSurgeonNames = (hiddenSurgeons || [])
+    .map((h) => (typeof h === 'object' ? String(h?.name || h?.label || '') : String(h || '')).trim())
+    .filter(Boolean);
+
+  return {
+    periodLabel: periodLabel || 'Current Period',
+    hiddenSurgeonNames,
+    activeCaseCount,
+    cancelledCaseCount,
+    excludedCaseCount,
+    blockTime: {
+      allocatedBlockMinutes,
+      usedBlockMinutes,
+      unusedBlockMinutes,
+      allocatedBlockHours,
+      usedBlockHours,
+      unusedBlockHours,
+      blockUtilizationPct,
+      totalBlockedMinutes: Number(cap.totalBlockedMinutes || 0),
+      totalBlockedHours: Number(cap.totalBlockedHours || 0),
+      totalBlockedBlocksCount: Number(cap.totalBlockedBlocksCount || 0),
+      perSurgeonBlockedHours: utilBundle.surgeonBlockedHours || []
+    },
+    surgeryTime: {
+      totalSurgeryMinutes,
+      totalTurnoverMinutes,
+      totalOccupiedOrMinutes,
+      totalStaffedMinutes,
+      totalUnusedOrMinutes,
+      totalSurgeryHours,
+      totalTurnoverHours,
+      totalOccupiedOrHours,
+      totalStaffedHours,
+      totalUnusedOrHours,
+      orUtilizationWithTurnoverPct,
+      orUtilizationInRoomPct,
+      orsUsedCount: Number(cap.activeRoomsCount || 0),
+      configuredOrsCount: Number(cap.configuredRoomsCount || 0)
+    },
+    revenue: {
+      totalExpectedRevenue,
+      totalCollectedRevenue,
+      totalDirectCost,
+      totalContributionMargin,
+      revenuePerSurgery,
+      collectedRevenuePerSurgery,
+      marginPerSurgery
+    },
+    perOrSummaryText: formatOrUtilizationAssistantSummary(utilBundle, { periodLabel })
   };
 }
 
@@ -5636,7 +6634,7 @@ export function buildLiveEnterpriseReports(
   const cancelled = list.filter((s) => isCancelledCase(s));
   const ledger = buildLiveCaseLedgerAndMargins(list, {}, activeFacility, cptCodes);
   const cfo = buildLiveManagementPnlAndCash(list, surgeonsList, operatingRooms, facilityOpexConfig, activeFacility);
-  const payerMetrics = buildLivePayerMetrics(list, payers, []);
+  const payerMetrics = buildLivePayerMetrics(list, payers, [], cptCodes);
   const cptEcon = buildLiveCptEconomics(list, cptCodes);
   const rcm = buildLiveRcmAndLeakage(list, [], cptCodes, [], staffList);
   const cpSat = buildLiveCpSatInputs(list, operatingRooms, orBlockSchedule);
@@ -5665,16 +6663,37 @@ export function buildLiveEnterpriseReports(
 
   const surgeonMap = new Map();
   active.forEach((s) => {
-    const doc = resolveSurgeonName(s);
+    const doc = resolveSurgeonName(s, surgeonsList);
+    const surgRec = Array.isArray(surgeonsList)
+      ? surgeonsList.find((sr) => (s.surgeon_id && sr.id === s.surgeon_id) || sr.name === doc)
+      : null;
+    const specLabel = formatSpecialtyLabel(s.specialty || surgRec?.specialty);
     if (!surgeonMap.has(doc)) {
-      surgeonMap.set(doc, { surgeonName: doc, cases: 0, revenue: 0, margin: 0, orMinutes: 0, turnoverSum: 0 });
+      surgeonMap.set(doc, {
+        surgeonName: doc,
+        specialty: specLabel,
+        cases: 0,
+        revenue: 0,
+        margin: 0,
+        orMinutes: 0,
+        turnoverSum: 0,
+        turnoverCount: 0,
+        docClearedCount: 0,
+      });
     }
     const row = surgeonMap.get(doc);
     row.cases += 1;
     row.revenue += getCaseNetRevenue(s);
     row.margin += (getCaseNetRevenue(s) - getCaseVariableCost(s));
     row.orMinutes += getCaseDurationMins(s);
-    row.turnoverSum += getCaseTurnoverMins(s);
+    const tv = toNum(getCaseTurnoverMins(s));
+    if (tv > 0) {
+      row.turnoverSum += tv;
+      row.turnoverCount += 1;
+    }
+    if (s.hp_cleared === true && s.labs_cleared === true) {
+      row.docClearedCount += 1;
+    }
   });
 
   return {
@@ -5689,7 +6708,8 @@ export function buildLiveEnterpriseReports(
       surgeonRoster: Array.from(surgeonMap.values()).map((r) => ({
         ...r,
         avgDuration: r.cases > 0 ? Math.round(r.orMinutes / r.cases) : 0,
-        avgTurnover: r.cases > 0 ? Math.round(r.turnoverSum / r.cases) : 0
+        avgTurnover: r.turnoverCount > 0 ? Math.round(r.turnoverSum / r.turnoverCount) : 0,
+        docQualityPct: r.cases > 0 ? round1((r.docClearedCount / r.cases) * 100) : 0,
       }))
     },
     weeklyLeakage: {
@@ -5770,19 +6790,27 @@ export function buildLiveReportViewPayloads(
     avg_turnover_minutes: 0,
     open_backfill_minutes: Math.max(0, round1(rm.staffedMinutes - rm.usedMinutes))
   }));
+  const liveActiveCases = (Array.isArray(surgeries) ? surgeries : []).filter((s) => s && !isCancelledCase(s));
+  const liveDqScore = liveActiveCases.length > 0
+    ? round1((liveActiveCases.filter((s) => (
+      s.date && (s.or_room || s.or) && getCaseCptCodes(s).length > 0 && resolveCasePayerMeta(s).hasExplicitPayer && resolveSurgeonName(s, surgeonsList) !== 'Unattributed'
+    )).length / liveActiveCases.length) * 100)
+    : 100;
   const dailySurgeons = (ent.dailyAdminBrief.surgeonRoster || []).map((sr, idx) => ({
     id: `dab-sr-${idx + 1}`,
     surgeon_name: sr.surgeonName,
-    specialty: 'ASC Surgery',
+    specialty: sr.specialty || 'ASC Surgery',
     scheduled_cases: sr.cases,
-    doc_hold_count: 0,
+    doc_hold_count: Math.max(0, (sr.cases || 0) - (sr.docClearedCount || 0)),
     implant_alert_count: 0,
+    avgTurnover: sr.avgTurnover || 0,
     projected_margin_usd: round2(sr.margin),
     readiness_flag: 'CLEARED'
   }));
   const avgUtilPct = dailyOrPulse.length > 0
     ? round1(dailyOrPulse.reduce((s, r) => s + r.utilization_pct, 0) / dailyOrPulse.length)
     : 0;
+  const dailySurgeonsWithTurnover = dailySurgeons.filter((d) => d.avgTurnover > 0);
   const dailySnapshot = {
     id: 'snap-live-1',
     brief_code: `DAB-LIVE-${ent.latestDos}`,
@@ -5790,39 +6818,69 @@ export function buildLiveReportViewPayloads(
     executive_headline: `${ent.dailyAdminBrief.totalActiveCases} active filtered surgeries`,
     or_prime_time_util_pct: avgUtilPct,
     fcots_on_time_rate_pct: fcots.pct,
-    avg_turnover_minutes: dailySurgeons.length > 0
-      ? Math.round(dailySurgeons.reduce((s, d) => s + (d.avgTurnover || 0), 0) / dailySurgeons.length)
+    avg_turnover_minutes: dailySurgeonsWithTurnover.length > 0
+      ? Math.round(dailySurgeonsWithTurnover.reduce((s, d) => s + d.avgTurnover, 0) / dailySurgeonsWithTurnover.length)
       : 0,
     projected_contribution_margin_usd: totalMargin,
     projected_net_revenue_usd: totalNet,
     scheduled_cases_count: ent.dailyAdminBrief.totalActiveCases,
     unbilled_hold_cases_count: rcm.unbilledCases.length,
     open_ieq_exceptions_count: rcm.missingCharges.length,
+    dq_trust_score: liveDqScore,
     readiness_status: rcm.unbilledCases.length > 0 ? 'AMBER_ATTENTION_REQUIRED' : 'GREEN_ON_TRACK',
     sha256_brief_seal: `sha256-dab-${ent.dailyAdminBrief.totalActiveCases}`
   };
 
   // H2: Weekly Leakage
+  const mapLeakageCategory = (cat) => {
+    const c = String(cat || '').toUpperCase();
+    if (c === 'UNBILLED_PROCEDURE') return 'UNBILLED_CASE';
+    if (c === 'UNBILLED_IMPLANT') return 'IMPLANT_CARVEOUT';
+    if (c === 'UNDERPAYMENT') return 'PAYER_UNDERPAYMENT';
+    if (c === 'MISSING_CHARGE') return 'MISSING_CPT_MODIFIER';
+    return c || 'UNBILLED_CASE';
+  };
   const weeklyOpps = rcm.leakageOpportunities.map((o, idx) => ({
     id: o.id || `wlr-${idx}`,
     opportunity_code: o.opportunity_number,
     priority_tier: (o.potential_recovery_amount || 0) >= 2500 ? 'P0_IMMEDIATE' : 'P1_THIS_WEEK',
-    leakage_category: o.category,
-    status: 'IDENTIFIED',
-    days_to_timely_filing_limit: 90,
+    leakage_category: mapLeakageCategory(o.category),
+    status: 'OPEN',
+    days_to_timely_filing_limit: Number.isFinite(Number(o.days_to_timely_filing)) ? Number(o.days_to_timely_filing) : 90,
     case_or_claim_ref: o.opportunity_number,
-    payer_name: 'Facility Cohort',
+    payer_name: o.payer_name || o.payer || 'Unassigned Payer',
     surgeon_name: o.surgeon_name,
     gross_leakage_usd: o.potential_recovery_amount || 0,
-    recovery_probability_pct: Math.round((o.recovery_probability || 0.75) * 100),
-    expected_net_recovery_usd: round2((o.potential_recovery_amount || 0) * (o.recovery_probability || 0.75)),
+    recovery_probability_pct: Math.round(o.recovery_probability ?? 75),
+    expected_net_recovery_usd: round2((o.potential_recovery_amount || 0) * ((o.recovery_probability ?? 75) / 100)),
     priority_score: o.priority_score || 75
   }));
+  const wCatMap = new Map();
+  const wPayerMap = new Map();
+  weeklyOpps.forEach((o) => {
+    const ck = o.leakage_category;
+    if (!wCatMap.has(ck)) wCatMap.set(ck, { id: `wcat-${ck}`, leakage_category: ck, item_count: 0, gross_leakage_usd: 0, expected_net_recovery_usd: 0, wow_change_pct: 0 });
+    const cRow = wCatMap.get(ck);
+    cRow.item_count += 1;
+    cRow.gross_leakage_usd = round2(cRow.gross_leakage_usd + o.gross_leakage_usd);
+    cRow.expected_net_recovery_usd = round2(cRow.expected_net_recovery_usd + o.expected_net_recovery_usd);
+
+    const pk = o.payer_name || 'Unassigned Payer';
+    if (!wPayerMap.has(pk)) wPayerMap.set(pk, { id: `wpay-${wPayerMap.size + 1}`, payer_name: pk, item_count: 0, gross_leakage_usd: 0, expected_net_recovery_usd: 0, min_timely_filing_days: o.days_to_timely_filing_limit });
+    const pRow = wPayerMap.get(pk);
+    pRow.item_count += 1;
+    pRow.gross_leakage_usd = round2(pRow.gross_leakage_usd + o.gross_leakage_usd);
+    pRow.expected_net_recovery_usd = round2(pRow.expected_net_recovery_usd + o.expected_net_recovery_usd);
+    pRow.min_timely_filing_days = Math.min(pRow.min_timely_filing_days, o.days_to_timely_filing_limit);
+  });
+  const weeklyCategories = Array.from(wCatMap.values()).sort((a, b) => b.gross_leakage_usd - a.gross_leakage_usd);
+  const weeklyPayers = Array.from(wPayerMap.values()).sort((a, b) => b.gross_leakage_usd - a.gross_leakage_usd);
+  const activeDates = liveActiveCases.map((s) => (s.date ? String(s.date).slice(0, 10) : '')).filter(Boolean).sort();
   const weeklyEdition = {
     id: 'wlr-live-1',
     week_code: `WLR-${ent.latestDos}`,
-    week_start_date: ent.latestDos,
-    week_end_date: ent.latestDos,
+    week_start_date: activeDates[0] || ent.latestDos,
+    week_end_date: activeDates[activeDates.length - 1] || ent.latestDos,
     wow_leakage_delta_pct: 0,
     total_identified_leakage_usd: ent.weeklyLeakage.totalLeakageDollars,
     expected_net_recovery_usd: round2(weeklyOpps.reduce((s, o) => s + o.expected_net_recovery_usd, 0)),
@@ -5839,20 +6897,33 @@ export function buildLiveReportViewPayloads(
   const mcVar = round2(mc?.variableFacilityCosts ?? 0);
   const mcFixed = round2(mc?.totalFixedOverhead ?? 0);
   const mcOutflows = round2(mcDirect + mcVar + mcFixed);
+  const mcDebtCapex = round2(toNum(facilityOpexConfig?.monthlyDebtService));
   const mcEbitda = round2(mc?.ebitda ?? (mcNet - mcOutflows));
   // Cash is cash-basis: actual collections on the period's performed cases, never accrual NPR/EBITDA.
   const mcPeriodPrefix = /^\d{4}-\d{2}$/.test(String(mc?.periodCode || '')) ? String(mc.periodCode) : null;
-  const mcCashCases = (surgeries || []).filter((s) => String(s?.status || '').toLowerCase() !== 'cancelled'
-    && (!mcPeriodPrefix || String(s?.date || '').startsWith(mcPeriodPrefix)));
+  const mcCashCases = mcPeriodPrefix
+    ? (surgeries || []).filter((s) => {
+      const st = String(s?.status || '').toLowerCase();
+      return st !== 'cancelled' && st !== 'canceled' && !s?.cancelled_at && !s?.deleted_at
+        && String(s?.date || '').startsWith(mcPeriodPrefix);
+    })
+    : [];
   const mcCashInflows = round2(mcCashCases.reduce((a, s) => a + (getCaseBillingPaymentBreakdown(s).totalCollected || 0), 0));
   const mcOpeningCashRaw = Number(facilityOpexConfig?.openingCashBalance);
   const mcOpeningCash = Number.isFinite(mcOpeningCashRaw) && mcOpeningCashRaw > 0 ? round2(mcOpeningCashRaw) : null;
-  const mcCash = computeCashFlow({ openingCash: mcOpeningCash, netCollections: mcCashInflows, cashOperatingOutflows: mcOutflows });
+  const mcCash = computeCashFlow({ openingCash: mcOpeningCash, netCollections: mcCashInflows, cashOperatingOutflows: round2(mcOutflows + mcDebtCapex) });
   const mcClosingCash = mcCash.endingCash.value; // null when opening cash is not configured
+  const mcDaysCashOnHand = mcClosingCash !== null && mcOutflows > 0 ? round1(mcClosingCash / (mcOutflows / 30)) : null;
+  const mcCashToEbitdaPct = mcClosingCash !== null && mcEbitda !== 0 ? round1(((mcCashInflows - mcOutflows) / mcEbitda) * 100) : null;
   // DSO = outstanding AR / average daily net revenue (trailing 90 days). null when not computable.
   const dsoAsOf = DEFAULT_REFERENCE_DATE;
-  const dsoCases = (surgeries || []).filter((s) => String(s?.status || '').toLowerCase() !== 'cancelled' && s?.date && String(s.date).slice(0, 10) <= dsoAsOf);
-  const dsoArBalance = dsoCases.reduce((a, s) => a + (getCaseBillingPaymentBreakdown(s).totalPending || 0), 0);
+  const dsoCases = (surgeries || []).filter((s) => {
+    const st = String(s?.status || '').toLowerCase();
+    return st !== 'cancelled' && st !== 'canceled' && !s?.cancelled_at && !s?.deleted_at && s?.date && String(s.date).slice(0, 10) <= dsoAsOf;
+  });
+  const dsoArBalance = dsoCases
+    .filter((s) => isCompletedOrBilledCase(s) && !isPaidCase(s))
+    .reduce((a, s) => a + (getCaseBillingPaymentBreakdown(s).totalPending || 0), 0);
   const dsoWindowStart = new Date(Date.parse(`${dsoAsOf}T00:00:00Z`) - 89 * 86400000).toISOString().slice(0, 10);
   const dsoNet90 = dsoCases.filter((s) => String(s.date).slice(0, 10) >= dsoWindowStart).reduce((a, s) => a + getCaseNetRevenue(s), 0);
   const mcDso = daysSalesOutstanding({ arBalance: dsoArBalance, netRevenueInPeriod: dsoNet90, daysInPeriod: 90 });
@@ -5868,10 +6939,10 @@ export function buildLiveReportViewPayloads(
     ebitda_usd: mcEbitda,
     ebitda_margin_pct: mcNet > 0 ? round1((mcEbitda / mcNet) * 100) : 0,
     ending_cash_usd: mcClosingCash,
-    days_cash_on_hand: 0,
-    cash_to_ebitda_conversion_pct: mcEbitda !== 0 ? round1((mcClosingCash / mcEbitda) * 100) : 0,
+    days_cash_on_hand: mcDaysCashOnHand,
+    cash_to_ebitda_conversion_pct: mcCashToEbitdaPct,
     signoff_status: 'LIVE_PROVISIONAL',
-    dq_trust_score: 100,
+    dq_trust_score: liveDqScore,
     sha256_report_seal: `sha256-cfo-${mcPeriodCode}-${mc?.casesCount ?? 0}`
   };
   const mcfPnlLines = [
@@ -5887,19 +6958,30 @@ export function buildLiveReportViewPayloads(
   const surgeonScorecards = (ent.surgeonScorecard || []).map((sr, idx) => {
     const hrs = sr.orMinutes > 0 ? sr.orMinutes / 60 : 0;
     const mPerHr = hrs > 0 ? round2(sr.margin / hrs) : 0;
-    const comp = Math.min(99, Math.max(40, round1(65 + mPerHr / 120)));
+    const avgTv = sr.turnoverCount > 0 ? Math.round(sr.turnoverSum / sr.turnoverCount) : 0;
+    const cmScore = Math.min(100, Math.max(0, round1((mPerHr / 1800) * 100)));
+    const effScore = avgTv > 0 ? Math.min(100, Math.max(0, round1(100 - Math.max(0, avgTv - 15) * 2.5))) : 75;
+    const docScore = sr.cases > 0 && sr.docClearedCount > 0 ? round1((sr.docClearedCount / sr.cases) * 100) : 75;
+    const supplyScore = sr.revenue > 0 ? Math.min(100, Math.max(0, round1((sr.margin / sr.revenue) * 100))) : 70;
+    const comp = round1(cmScore * 0.35 + effScore * 0.25 + supplyScore * 0.25 + docScore * 0.15);
     return {
       id: `ssr-live-${idx + 1}`,
       rank_in_facility: idx + 1,
       surgeon_name: sr.surgeonName,
       surgeon_code: `SRG-${idx + 1}`,
       npi: '—',
-      specialty: 'ASC Surgery',
+      specialty: sr.specialty || 'ASC Surgery',
       completed_cases: sr.cases,
       margin_per_or_hour_usd: mPerHr,
-      avg_turnover_minutes: sr.cases > 0 ? Math.round(sr.turnoverSum / sr.cases) : 0,
+      avg_turnover_minutes: avgTv,
       preference_card_variance_pct: 0,
       composite_score: comp,
+      pillar_scores: {
+        contribution_margin_score: cmScore,
+        or_efficiency_score: effScore,
+        supply_discipline_score: supplyScore,
+        documentation_quality_score: docScore,
+      },
       tier: comp >= 85 ? 'TOP_QUARTILE_ELITE' : (comp >= 70 ? 'ABOVE_BENCHMARK' : 'WATCH_COACHING'),
       performance_tier: comp >= 85 ? 'TOP_QUARTILE_ELITE' : (comp >= 70 ? 'ABOVE_BENCHMARK' : 'WATCH_COACHING')
     };
@@ -5907,7 +6989,16 @@ export function buildLiveReportViewPayloads(
 
   // H5: Payer Scorecard
   const payerScorecards = (ent.payerScorecard || []).map((p, idx) => {
-    const score = Math.min(99, Math.max(40, round1(p.realizationRatePct || 75)));
+    const yieldPct = p.realizationRatePct || 0;
+    const dtp = p.avgDaysToPay == null ? null : Number(p.avgDaysToPay);
+    const denialPct = p.firstPassDenialRatePct ?? 0;
+    const yieldScore = Math.min(100, Math.max(0, round1(yieldPct)));
+    const velScore = dtp !== null ? Math.min(100, Math.max(0, round1(100 - Math.max(0, dtp - 20) * 1.5))) : 75;
+    const cleanScore = Math.min(100, Math.max(0, round1(100 - denialPct)));
+    const payerUnderpay = Number(p.totalUnderpaymentVariance ?? p.underpaymentVariance ?? 0);
+    const payerExpected = Number(p.contractExpectedAllowed ?? p.expectedReimbursement ?? p.totalBilledAmount ?? 0);
+    const carveScore = payerUnderpay > 0 ? Math.min(100, Math.max(40, round1(100 - ((payerUnderpay / Math.max(1, payerExpected || 1)) * 100)))) : 85;
+    const score = round1(yieldScore * 0.35 + velScore * 0.25 + cleanScore * 0.25 + carveScore * 0.15);
     return {
       id: `psr-live-${idx + 1}`,
       rank_in_facility: idx + 1,
@@ -5916,15 +7007,21 @@ export function buildLiveReportViewPayloads(
       payer_category: String(p.payerCategory || 'COMMERCIAL').toUpperCase(),
       methodology: 'Case Log Realization',
       claim_count: p.claimsCount || 0,
-      contract_yield_pct: p.realizationRatePct || 0,
-      underpayment_leakage_usd: p.underpaymentVariance || 0,
+      contract_yield_pct: yieldPct,
+      underpayment_leakage_usd: payerUnderpay,
       days_to_pay: p.avgDaysToPay == null ? 'N/A' : p.avgDaysToPay,
       avg_days_to_pay: p.avgDaysToPay == null ? 'N/A' : p.avgDaysToPay,
-      denial_rate_pct: p.firstPassDenialRatePct ?? 0,
-      first_pass_denial_pct: p.firstPassDenialRatePct ?? 0,
+      denial_rate_pct: denialPct,
+      first_pass_denial_pct: denialPct,
       renewal_alert_status: 'STANDARD',
       days_to_renewal: 180,
       composite_score: score,
+      pillar_scores: {
+        contract_yield_score: yieldScore,
+        payment_velocity_score: velScore,
+        clean_claim_rate_score: cleanScore,
+        carveout_recovery_score: carveScore,
+      },
       grade: score >= 85 ? 'A_PREFERRED' : (score >= 70 ? 'B_STANDARD' : 'C_FRICTIONAL'),
       performance_grade: score >= 85 ? 'A_PREFERRED' : (score >= 70 ? 'B_STANDARD' : 'C_FRICTIONAL')
     };
@@ -5934,6 +7031,8 @@ export function buildLiveReportViewPayloads(
   const cptScorecards = (ent.cptEconomics || []).map((c, idx) => {
     const avgDurMins = c.avgOrDurationMins ?? c.avgOperativeMinutes ?? 0;
     const vol = c.annualCaseVolume || 0;
+    const cmCase = c.contributionMarginPerCase ?? (vol > 0 ? round2((c.contributionMargin || 0) / vol) : 0);
+    const noiCase = c.netMarginPerCase ?? cmCase;
     return {
       id: `cer-live-${idx + 1}`,
       rank_in_facility: idx + 1,
@@ -5945,64 +7044,192 @@ export function buildLiveReportViewPayloads(
       case_count: vol,
       avg_or_duration_minutes: avgDurMins,
       avg_net_reimbursement_usd: c.avgNetCollections ?? (vol > 0 ? round2((c.netReimbursement || 0) / vol) : 0),
+      avg_implant_cost_usd: round2(c.implantCostPerCase ?? 0),
+      avg_supply_cost_usd: round2(c.sterileSupplyCostPerCase ?? 0),
+      avg_labor_cost_usd: round2((c.laborCostPerCase ?? 0) + (c.anesthesiaMedsCostPerCase ?? 0)),
+      contribution_margin_per_case_usd: round2(cmCase),
+      allocated_overhead_per_case_usd: round2(c.allocatedOverheadPerCase ?? 0),
       avg_direct_cost_usd: c.totalDirectCostPerCase ?? (vol > 0 ? round2((c.totalDirectCost || 0) / vol) : 0),
       margin_per_or_hour_usd: c.marginPerOrHour || 0,
-      net_operating_income_per_case_usd: c.contributionMarginPerCase ?? (vol > 0 ? round2((c.contributionMargin || 0) / vol) : 0),
-      economic_quadrant: c.economicQuadrant || ((c.marginPerOrHour || 0) >= 2000 ? 'PRIME_YIELD_ANCHOR' : ((c.contributionMarginPerCase ?? c.contributionMargin ?? 0) >= 0 ? 'VOLUME_PROFIT_BUILDER' : 'ECONOMIC_DEFICIT'))
+      net_operating_income_per_case_usd: round2(noiCase),
+      economic_quadrant: c.economicQuadrant || ((c.marginPerOrHour || 0) >= 2000 ? 'PRIME_YIELD_ANCHOR' : (cmCase >= 0 ? 'VOLUME_PROFIT_BUILDER' : 'ECONOMIC_DEFICIT'))
     };
   });
 
-  // H7: OR Block Report (scoped to active rooms & operating dates in cohort)
+  // H7: OR Block Report (prefer actual surgeonLedgers when block schedule exists, else active rooms)
+  const surgeonLedgers = ent.orBlockReport?.surgeonLedgers || [];
   const activePeriodRooms = ent.orBlockReport?.activePeriodRooms || [];
-  const orBlockScorecards = activePeriodRooms.length > 0
-    ? activePeriodRooms.map((r, idx) => {
-      const util = r.raw_utilization_pct || 0;
-      const idleMins = Math.max(0, round1(r.unutilized_staffed_minutes || 0));
-      const mHr = totalOrHours > 0 ? round2(totalMargin / totalOrHours) : 0;
+  const facilityMarginPerHr = totalOrHours > 0 ? round2(totalMargin / totalOrHours) : 0;
+  const orBlockScorecards = (Array.isArray(orBlockSchedule) && orBlockSchedule.length > 0 && surgeonLedgers.length > 0)
+    ? surgeonLedgers.map((b, idx) => {
+      const adj = b.adjusted_utilization_pct ?? b.raw_utilization_pct ?? 0;
+      const idleMins = Math.max(0, round1(b.unused_block_minutes ?? b.unused_abandoned_minutes ?? 0));
+      const roomKeys = String(b.room_number || '').split(',').map((x) => x.trim()).filter(Boolean);
+      const roomSpec = b.specialty_code || 'ASC Surgery';
       return {
         id: `obr-live-${idx + 1}`,
         rank_in_facility: idx + 1,
-        block_owner_name: r.room_name,
-        block_owner_code: r.room_number || `OR-${idx + 1}`,
-        specialty: `${r.active_operating_days || 0} Active Days`,
-        suite_name: r.room_name,
-        allocated_minutes: r.staffed_minutes || 0,
-        utilized_in_block_minutes: r.in_room_case_minutes || 0,
-        on_time_released_minutes: 0,
+        block_owner_name: b.surgeon_name || b.owner_name,
+        block_owner_code: b.block_title || `BLK-${idx + 1}`,
+        specialty: roomSpec,
+        suite_name: b.room_number || 'OR Suite',
+        allocated_minutes: round1(b.allocated_minutes || 0),
+        utilized_in_block_minutes: round1(b.in_block_minutes ?? b.utilized_minutes ?? 0),
+        on_time_released_minutes: round1(b.on_time_released_minutes || 0),
         abandoned_idle_minutes: idleMins,
-        raw_utilization_pct: util,
-        adjusted_utilization_pct: r.turnover_inclusive_utilization_pct || util,
-        fcots_on_time_pct: fcotsForRoom([r.room_name, r.room_number, r.id].filter(Boolean)),
-        margin_per_utilized_hour_usd: mHr,
-        opportunity_cost_usd: round2((idleMins / 60) * mHr),
-        block_tier: util >= 75 ? 'EXCEEDS_BENCHMARK' : (util >= 55 ? 'MEETS_BENCHMARK' : 'UNDERUTILIZED_WARNING'),
-        rightsizing_action: util < 55 ? 'EXPAND_BLOCK_OR_RELEASE' : 'MAINTAIN_ALLOCATION'
+        raw_utilization_pct: b.raw_utilization_pct || 0,
+        adjusted_utilization_pct: adj,
+        fcots_on_time_pct: fcotsForRoom(roomKeys),
+        margin_per_utilized_hour_usd: facilityMarginPerHr,
+        opportunity_cost_usd: round2(b.opportunity_cost ?? b.wastage_opportunity_cost ?? ((idleMins / 60) * facilityMarginPerHr)),
+        block_tier: adj >= 75 ? 'EXCEEDS_BENCHMARK' : (adj >= 55 ? 'MEETS_BENCHMARK' : 'UNDERUTILIZED_WARNING'),
+        rightsizing_action: b.rightsizing_action || b.recommended_action || (adj < 55 ? 'EXPAND_BLOCK_OR_RELEASE' : 'MAINTAIN_ALLOCATION')
       };
     })
-    : (ent.orBlockReport?.rooms || []).map((r, idx) => {
-      const util = r.utilizationPct || 0;
-      const idleMins = Math.max(0, round1((r.staffedMinutes || 0) - (r.usedMinutes || 0)));
-      const mHr = totalOrHours > 0 ? round2(totalMargin / totalOrHours) : 0;
-      return {
-        id: `obr-live-${idx + 1}`,
-        rank_in_facility: idx + 1,
-        block_owner_name: r.roomName,
-        block_owner_code: `OR-${idx + 1}`,
-        specialty: 'All Specialties',
-        suite_name: r.roomName,
-        allocated_minutes: r.staffedMinutes || 0,
-        utilized_in_block_minutes: r.usedMinutes || 0,
-        on_time_released_minutes: 0,
-        abandoned_idle_minutes: idleMins,
-        raw_utilization_pct: util,
-        adjusted_utilization_pct: util,
-        fcots_on_time_pct: fcotsForRoom([r.roomName, r.roomNumber, r.roomId, r.id].filter(Boolean)),
-        margin_per_utilized_hour_usd: mHr,
-        opportunity_cost_usd: round2((idleMins / 60) * mHr),
-        block_tier: util >= 75 ? 'EXCEEDS_BENCHMARK' : (util >= 55 ? 'MEETS_BENCHMARK' : 'UNDERUTILIZED_WARNING'),
-        rightsizing_action: util < 55 ? 'EXPAND_BLOCK_OR_RELEASE' : 'MAINTAIN_ALLOCATION'
-      };
+    : activePeriodRooms.length > 0
+      ? activePeriodRooms.map((r, idx) => {
+        const util = r.raw_utilization_pct || 0;
+        const idleMins = Math.max(0, round1(r.unutilized_staffed_minutes || 0));
+        const roomHrs = (r.in_room_case_minutes || 0) / 60;
+        const mHr = (r.total_margin != null && roomHrs > 0) ? round2(r.total_margin / roomHrs) : facilityMarginPerHr;
+        return {
+          id: `obr-live-${idx + 1}`,
+          rank_in_facility: idx + 1,
+          block_owner_name: r.room_name,
+          block_owner_code: r.room_number || `OR-${idx + 1}`,
+          specialty: 'All Specialties',
+          suite_name: r.room_name,
+          allocated_minutes: r.staffed_minutes || 0,
+          utilized_in_block_minutes: r.in_room_case_minutes || 0,
+          on_time_released_minutes: 0,
+          abandoned_idle_minutes: idleMins,
+          raw_utilization_pct: util,
+          adjusted_utilization_pct: r.turnover_inclusive_utilization_pct || util,
+          fcots_on_time_pct: fcotsForRoom([r.room_name, r.room_number, r.id].filter(Boolean)),
+          margin_per_utilized_hour_usd: mHr,
+          opportunity_cost_usd: round2((idleMins / 60) * mHr),
+          block_tier: util >= 75 ? 'EXCEEDS_BENCHMARK' : (util >= 55 ? 'MEETS_BENCHMARK' : 'UNDERUTILIZED_WARNING'),
+          rightsizing_action: util < 55 ? 'EXPAND_BLOCK_OR_RELEASE' : 'MAINTAIN_ALLOCATION'
+        };
+      })
+      : (ent.orBlockReport?.rooms || []).map((r, idx) => {
+        const util = r.utilizationPct || 0;
+        const idleMins = Math.max(0, round1((r.staffedMinutes || 0) - (r.usedMinutes || 0)));
+        return {
+          id: `obr-live-${idx + 1}`,
+          rank_in_facility: idx + 1,
+          block_owner_name: r.roomName,
+          block_owner_code: `OR-${idx + 1}`,
+          specialty: 'All Specialties',
+          suite_name: r.roomName,
+          allocated_minutes: r.staffedMinutes || 0,
+          utilized_in_block_minutes: r.usedMinutes || 0,
+          on_time_released_minutes: 0,
+          abandoned_idle_minutes: idleMins,
+          raw_utilization_pct: util,
+          adjusted_utilization_pct: util,
+          fcots_on_time_pct: fcotsForRoom([r.roomName, r.roomNumber, r.roomId, r.id].filter(Boolean)),
+          margin_per_utilized_hour_usd: facilityMarginPerHr,
+          opportunity_cost_usd: round2((idleMins / 60) * facilityMarginPerHr),
+          block_tier: util >= 75 ? 'EXCEEDS_BENCHMARK' : (util >= 55 ? 'MEETS_BENCHMARK' : 'UNDERUTILIZED_WARNING'),
+          rightsizing_action: util < 55 ? 'EXPAND_BLOCK_OR_RELEASE' : 'MAINTAIN_ALLOCATION'
+        };
+      });
+  const totalBlockAlloc = orBlockScorecards.reduce((s, b) => s + (b.allocated_minutes || 0), 0);
+  const totalBlockRel = orBlockScorecards.reduce((s, b) => s + (b.on_time_released_minutes || 0), 0);
+  const totalBlockUsed = orBlockScorecards.reduce((s, b) => s + (b.utilized_in_block_minutes || 0), 0);
+  const facilityAdjBlockUtilPct = (totalBlockAlloc - totalBlockRel) > 0
+    ? round1((totalBlockUsed / (totalBlockAlloc - totalBlockRel)) * 100)
+    : avgUtilPct;
+
+  // H8: Denial & 6-Bucket AR
+  const arClaims = ent.denialArReport.arClaims || [];
+  const totalGrossAr = round2(ent.denialArReport.arBuckets.totalArBalance || 0);
+  const bucketSpecs = [
+    { id: 'ar-b-1', bucket_code: '0_30', bucket_label: '0-30 Days (DOS)', min: 0, max: 30, factor: 0.98, risk_category: 'LOW_CURRENT' },
+    { id: 'ar-b-2', bucket_code: '31_60', bucket_label: '31-60 Days (DOS)', min: 31, max: 60, factor: 0.90, risk_category: 'MODERATE_FOLLOWUP' },
+    { id: 'ar-b-3', bucket_code: '61_90', bucket_label: '61-90 Days (DOS)', min: 61, max: 90, factor: 0.78, risk_category: 'MODERATE_FOLLOWUP' },
+    { id: 'ar-b-4', bucket_code: '91_120', bucket_label: '91-120 Days (DOS)', min: 91, max: 120, factor: 0.60, risk_category: 'HIGH_ESCALATION' },
+    { id: 'ar-b-5', bucket_code: '121_180', bucket_label: '121-180 Days (DOS)', min: 121, max: 180, factor: 0.40, risk_category: 'HIGH_ESCALATION' },
+    { id: 'ar-b-6', bucket_code: '181_PLUS', bucket_label: '181+ Days (DOS)', min: 181, max: Infinity, factor: 0.20, risk_category: 'CRITICAL_WRITE_OFF_RISK' },
+  ];
+  const gaapAgingBuckets = bucketSpecs.map((spec) => {
+    const matched = arClaims.filter((c) => {
+      const age = Number(c.daysAged ?? 0);
+      return age >= spec.min && age <= spec.max;
     });
+    const amt = round2(matched.reduce((s, c) => s + (c.openBalance || 0), 0));
+    return {
+      id: spec.id,
+      bucket_code: spec.bucket_code,
+      bucket_label: spec.bucket_label,
+      claim_count: matched.length,
+      claims_count: matched.length,
+      ar_amount_usd: amt,
+      share_pct: totalGrossAr > 0 ? round1((amt / totalGrossAr) * 100) : 0,
+      expected_collectible_usd: round2(amt * spec.factor),
+      risk_category: spec.risk_category,
+    };
+  });
+  const deniedSurgeries = liveActiveCases.filter((s) => (
+    s.is_denied === true ||
+    String(s.claim_status || '').toUpperCase() === 'DENIED' ||
+    String(s.payment_status || '').toLowerCase() === 'denied'
+  ));
+  const liveDenialWorkqueue = deniedSurgeries.map((s, idx) => {
+    const billing = getCaseBillingPaymentBreakdown(s);
+    const payerMeta = resolveCasePayerMeta(s);
+    const exposure = round2(billing.totalPending > 0 ? billing.totalPending : billing.expectedNet);
+    const daysAged = computeDosAgeDays(s.date, DEFAULT_REFERENCE_DATE) ?? 0;
+    const daysToFiling = Math.max(0, 180 - daysAged);
+    const carc = String(s.carc_codes || 'CO-50').split(',')[0].trim() || 'CO-50';
+    return {
+      id: `dar-live-item-${s.id ?? idx + 1}`,
+      rank_in_facility: idx + 1,
+      denial_code: `DEN-${s.id ?? idx + 1}`,
+      claim_number: s.case_number ? `CLM-${s.case_number}` : `CLM-${s.id ?? idx + 1}`,
+      denial_category: 'MEDICAL_NECESSITY_CODING',
+      payer_name: payerMeta.payerName,
+      carc_code: carc,
+      billed_amount_usd: billing.grossCharge,
+      denied_exposure_usd: exposure,
+      recovery_probability_pct: 65,
+      expected_recovery_usd: round2(exposure * 0.65),
+      days_to_timely_filing: daysToFiling,
+      urgency_tier: daysToFiling <= 14 ? 'CRITICAL_FILING_THREAT' : (daysToFiling <= 45 ? 'HIGH_VALUE_APPEAL' : 'STANDARD_FOLLOWUP'),
+      assigned_team: 'RCM Appeals Desk',
+      appeal_status: 'OPEN',
+    };
+  }).sort((a, b) => b.denied_exposure_usd - a.denied_exposure_usd)
+    .map((item, i) => ({ ...item, rank_in_facility: i + 1 }));
+  const carcMap = new Map();
+  liveDenialWorkqueue.forEach((item) => {
+    const key = item.carc_code;
+    if (!carcMap.has(key)) {
+      carcMap.set(key, {
+        id: `carc-${key}`,
+        carc_code: key,
+        carc_description: `Payer remittance denial (${key})`,
+        primary_payer: item.payer_name,
+        claim_count: 0,
+        denied_dollars_usd: 0,
+        probSum: 0,
+      });
+    }
+    const row = carcMap.get(key);
+    row.claim_count += 1;
+    row.denied_dollars_usd = round2(row.denied_dollars_usd + item.denied_exposure_usd);
+    row.probSum += item.recovery_probability_pct;
+  });
+  const liveCarcClusters = Array.from(carcMap.values()).map((c) => ({
+    id: c.id,
+    carc_code: c.carc_code,
+    carc_description: c.carc_description,
+    primary_payer: c.primary_payer,
+    claim_count: c.claim_count,
+    denied_dollars_usd: c.denied_dollars_usd,
+    avg_recovery_pct: c.claim_count > 0 ? round1(c.probSum / c.claim_count) : 0,
+  })).sort((a, b) => b.denied_dollars_usd - a.denied_dollars_usd);
 
   // H9: Board Package
   const boardPkg = {
@@ -6016,8 +7243,8 @@ export function buildLiveReportViewPayloads(
       id: 'sec-1',
       section_title: 'Volume & Contribution Margin Summary',
       source_phase_ref: 'Live Case Logs',
-      headline_metric: `${ent.summary?.totalCases ?? ent.dailyAdminBrief.totalActiveCases ?? 0} Cases • $${Math.round(totalMargin).toLocaleString()}`,
-      executive_summary: `Gross charges $${Math.round(totalGross).toLocaleString()}, expected net collections $${Math.round(totalNet).toLocaleString()}.`
+      headline_metric: `${ent.summary?.totalCases ?? ent.dailyAdminBrief.totalActiveCases ?? 0} Cases • $${round2(totalMargin).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+      executive_summary: `Gross charges $${round2(totalGross).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}, expected net collections $${round2(totalNet).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}.`
     },
     {
       id: 'sec-2',
@@ -6030,8 +7257,8 @@ export function buildLiveReportViewPayloads(
       id: 'sec-3',
       section_title: 'RCM Leakage & DOS AR Posture',
       source_phase_ref: 'DOS Estimate (No 835 Feed)',
-      headline_metric: `$${Math.round(ent.denialArReport.arBuckets.totalArBalance || 0).toLocaleString()} Open DOS AR`,
-      executive_summary: `Identified $${Math.round(ent.weeklyLeakage.totalLeakageDollars || 0).toLocaleString()} across unbilled/missing-charge/underpayment checks.`
+      headline_metric: `$${round2(ent.denialArReport.arBuckets.totalArBalance || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Open DOS AR`,
+      executive_summary: `Identified $${round2(ent.weeklyLeakage.totalLeakageDollars || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} across unbilled/missing-charge/underpayment checks.`
     }
   ];
 
@@ -6042,11 +7269,13 @@ export function buildLiveReportViewPayloads(
       actions: dailyActions,
       orPulse: dailyOrPulse,
       surgeons: dailySurgeons,
-      telemetry: { open_action_count: dailyActions.length, dq_trust_score: 100 }
+      telemetry: { open_action_count: dailyActions.length, dq_trust_score: liveDqScore }
     },
     weekly: {
       edition: weeklyEdition,
       opportunities: weeklyOpps,
+      categories: weeklyCategories,
+      payers: weeklyPayers,
       telemetry: { materiality_threshold_usd: 250, open_p0_count: weeklyOpps.filter((o) => o.priority_tier === 'P0_IMMEDIATE').length }
     },
     monthly: {
@@ -6056,11 +7285,11 @@ export function buildLiveReportViewPayloads(
         opening_cash_usd: mcOpeningCash ?? 'NOT CONFIGURED',
         operating_cash_inflows_usd: mcCashInflows,
         payroll_ap_outflows_usd: mcOutflows,
-        capex_debt_outflows_usd: 0,
+        capex_debt_outflows_usd: mcDebtCapex,
         closing_cash_usd: mcClosingCash,
         cash_variance_against_gl_usd: 0
       },
-      telemetry: { ebitda_target_margin_pct: 25 }
+      telemetry: { ebitda_target_margin_pct: toNum(facilityOpexConfig?.budgetEbitdaMarginPct) || 25 }
     },
     surgeon: {
       scorecards: surgeonScorecards,
@@ -6100,8 +7329,8 @@ export function buildLiveReportViewPayloads(
         anchor_cpt_count: cptScorecards.filter((c) => c.economic_quadrant === 'PRIME_YIELD_ANCHOR').length,
         total_net_reimbursement_usd: totalNet,
         latest_edition_code: 'LIVE-COHORT',
-        weighted_margin_per_or_hour_usd: totalOrHours > 0 ? round2(totalMargin / totalOrHours) : 0,
-        total_net_operating_income_usd: totalMargin,
+        weighted_margin_per_or_hour_usd: facilityMarginPerHr,
+        total_net_operating_income_usd: round2(cptScorecards.reduce((s, c) => s + ((c.net_operating_income_per_case_usd || 0) * (c.case_count || 0)), 0)),
         latest_sync_seal: `sha256-cer-${cptScorecards.length}`
       }
     },
@@ -6112,7 +7341,7 @@ export function buildLiveReportViewPayloads(
         blocks_evaluated: orBlockScorecards.length,
         total_utilized_hours: totalOrHours,
         total_abandoned_idle_hours: round1(orBlockScorecards.reduce((s, b) => s + (b.abandoned_idle_minutes || 0), 0) / 60),
-        facility_adjusted_util_pct: avgUtilPct,
+        facility_adjusted_util_pct: facilityAdjBlockUtilPct,
         total_contribution_margin_usd: totalMargin,
         latest_edition_code: 'LIVE-COHORT',
         recoverable_capacity_value_usd: round2(orBlockScorecards.reduce((s, b) => s + (b.opportunity_cost_usd || 0), 0)),
@@ -6121,25 +7350,20 @@ export function buildLiveReportViewPayloads(
     },
     denialAr: {
       editions: [{ id: 'dar-live-1', edition_code: 'LIVE-DOS-AR', period_code: mcfEdition.fiscal_period }],
-      agingBuckets: [
-        { bucket_label: '0-30 Days (DOS)', claims_count: (ent.denialArReport.arClaims || []).filter((c) => c.agingBucket === '0-30').length, ar_amount_usd: ent.denialArReport.arBuckets.arCurrent30 || 0 },
-        { bucket_label: '31-60 Days (DOS)', claims_count: (ent.denialArReport.arClaims || []).filter((c) => c.agingBucket === '31-60').length, ar_amount_usd: ent.denialArReport.arBuckets.ar31To60 || 0 },
-        { bucket_label: '61-90 Days (DOS)', claims_count: (ent.denialArReport.arClaims || []).filter((c) => c.agingBucket === '61-90').length, ar_amount_usd: ent.denialArReport.arBuckets.ar61To90 || 0 },
-        { bucket_label: '90+ Days (DOS)', claims_count: (ent.denialArReport.arClaims || []).filter((c) => c.agingBucket === '90+' || c.agingBucket === '91-120' || c.agingBucket === '120+').length, ar_amount_usd: (ent.denialArReport.arBuckets.ar91To120 || 0) + (ent.denialArReport.arBuckets.arOver120 || 0) }
-      ],
-      workqueue: [],
-      carcClusters: [],
+      agingBuckets: gaapAgingBuckets,
+      workqueue: liveDenialWorkqueue,
+      carcClusters: liveCarcClusters,
       telemetry: {
-        total_gross_ar_usd: ent.denialArReport.arBuckets.totalArBalance || 0,
-        calculated_dso_days: 0,
-        ar_over_90_pct: (ent.denialArReport.arBuckets.totalArBalance || 0) > 0
-          ? round1((((ent.denialArReport.arBuckets.ar91To120 || 0) + (ent.denialArReport.arBuckets.arOver120 || 0)) / ent.denialArReport.arBuckets.totalArBalance) * 100)
+        total_gross_ar_usd: totalGrossAr,
+        calculated_dso_days: mcDso ?? null,
+        ar_over_90_pct: totalGrossAr > 0
+          ? round1((((ent.denialArReport.arBuckets.ar91To120 || 0) + (ent.denialArReport.arBuckets.arOver120 || 0)) / totalGrossAr) * 100)
           : 0,
         ar_over_90_usd: (ent.denialArReport.arBuckets.ar91To120 || 0) + (ent.denialArReport.arBuckets.arOver120 || 0),
-        open_denied_exposure_usd: 0,
-        critical_filing_threats: 0,
-        expected_appeal_recovery_usd: 0,
-        latest_sync_seal: 'NO-835-FEED'
+        open_denied_exposure_usd: round2(liveDenialWorkqueue.reduce((s, item) => s + item.denied_exposure_usd, 0)),
+        critical_filing_threats: liveDenialWorkqueue.filter((item) => item.urgency_tier === 'CRITICAL_FILING_THREAT').length,
+        expected_appeal_recovery_usd: round2(liveDenialWorkqueue.reduce((s, item) => s + item.expected_recovery_usd, 0)),
+        latest_sync_seal: rcm.has835Feed ? `sha256-dar-${liveDenialWorkqueue.length}` : 'NO-835-FEED'
       }
     },
     board: {
@@ -6152,12 +7376,12 @@ export function buildLiveReportViewPayloads(
         net_revenue_usd: mcfEdition.net_patient_revenue_usd,
         ebitda_margin_pct: mcfEdition.ebitda_margin_pct,
         ebitda_usd: mcfEdition.ebitda_usd,
-        or_adjusted_util_pct: avgUtilPct,
-        dso_days: 0,
-        realized_roi_value_usd: totalMargin,
+        or_adjusted_util_pct: facilityAdjBlockUtilPct,
+        dso_days: mcDso ?? null,
+        realized_roi_value_usd: 0,
         is_covenant_compliant: mcfEdition.ebitda_margin_pct >= 20,
-        covenant_breaches: 0,
-        dq_trust_score: 100,
+        covenant_breaches: mcfEdition.ebitda_margin_pct >= 20 ? 0 : 1,
+        dq_trust_score: liveDqScore,
         latest_package_status: 'DRAFT',
         latest_sync_seal: `sha256-bpk-${ent.summary?.totalCases ?? ent.dailyAdminBrief.totalActiveCases ?? 0}`
       }
@@ -6197,5 +7421,10 @@ export default {
   buildLiveRcmViewPayloads,
   buildLiveEnterpriseReports,
   buildLiveReportViewPayloads,
-  buildLiveOrAndBlockUtilization
+  buildLiveOrAndBlockUtilization,
+  resolveReliableCaseEndMin,
+  formatOrUtilizationAssistantSummary,
+  formatSurgeonBlockedHoursSummary,
+  isSurgeonHidden,
+  computeHiddenSurgeonScenarioMetrics
 };

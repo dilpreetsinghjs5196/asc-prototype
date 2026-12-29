@@ -79,8 +79,10 @@
 }
 
 .export-btn:hover {
-  background: var(--bg-card-hover);
-  border-color: rgba(16, 185, 129, 0.4);
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 /* KPI Banner Grid */
@@ -103,7 +105,10 @@
 }
 
 .kpi-card:hover {
-  border-color: var(--border-color);
+  background: var(--hover-bg) !important;
+  color: var(--hover-text) !important;
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 .highlight-card {
@@ -322,9 +327,10 @@
 }
 
 .tab-btn:hover {
-  color: var(--text-primary);
-  background: var(--bg-card-hover);
-  border-color: var(--border-color);
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 .tab-btn.active {

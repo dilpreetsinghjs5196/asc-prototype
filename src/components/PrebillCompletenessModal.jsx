@@ -151,7 +151,7 @@ export default function PrebillCompletenessModal({ isOpen, onClose, surgery, onS
     >
       <div
         style={{
-          width: '920px',
+          width: '920px', maxWidth: '95vw',
           maxWidth: '96vw',
           maxHeight: '92vh',
           backgroundColor: 'var(--bg-card, #1e293b)',
@@ -665,7 +665,7 @@ export default function PrebillCompletenessModal({ isOpen, onClose, surgery, onS
         >
           <div
             style={{
-              width: '520px',
+              width: '520px', maxWidth: '95vw',
               maxWidth: '92vw',
               backgroundColor: 'var(--bg-card, #ffffff)',
               border: '1px solid rgba(2, 132, 199, 0.4)',

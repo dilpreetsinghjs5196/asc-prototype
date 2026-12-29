@@ -83,16 +83,17 @@ export function surgeonPayerMix(ctx) {
 
 // PR-103 (E10)
 export function surgeonCancellationRate(ctx) {
-  const rows = groupBy(ctx.inScope, (r) => F.surgeonName(r.s)).map(([surgeon, rr]) => {
-    const canc = rr.filter((r) => !r.f.lifecycle.include).length;
+  const elig = ctx.inScope.filter((r) => r.f.lifecycle.include || r.f.lifecycle.reason === 'CANCELLED');
+  const rows = groupBy(elig, (r) => F.surgeonName(r.s)).map(([surgeon, rr]) => {
+    const canc = rr.filter((r) => r.f.lifecycle.reason === 'CANCELLED').length;
     return { surgeon, scheduled_total: rr.length, performed: rr.length - canc, cancelled: canc, cancellation_rate_pct: pct(canc, rr.length) };
   }).sort((a, b) => (b.cancellation_rate_pct ?? 0) - (a.cancellation_rate_pct ?? 0));
-  const totCanc = ctx.inScope.filter((r) => !r.f.lifecycle.include).length;
+  const totCanc = elig.filter((r) => r.f.lifecycle.reason === 'CANCELLED').length;
   const t = table('bySurgeon', 'Cancellation rate by surgeon', cols('surgeon|Surgeon', 'scheduled_total|Total cases|integer|sum', 'performed|Performed|integer|sum', 'cancelled|Cancelled|integer|sum', 'cancellation_rate_pct|Cancellation rate %|percent'), rows);
   return {
-    kpis: [kpi('totalCases', 'Total cases', ctx.inScope.length, 'integer', 'ACTUAL'), kpi('cancelled', 'Cancelled', totCanc, 'integer', 'ACTUAL'), kpi('cancelRatePct', 'Cancellation rate %', pct(totCanc, ctx.inScope.length), 'percent', ctx.inScope.length ? 'ACTUAL' : 'UNAVAILABLE')],
+    kpis: [kpi('totalCases', 'Total cases', elig.length, 'integer', 'ACTUAL'), kpi('cancelled', 'Cancelled', totCanc, 'integer', 'ACTUAL'), kpi('cancelRatePct', 'Cancellation rate %', pct(totCanc, elig.length), 'percent', elig.length ? 'ACTUAL' : 'UNAVAILABLE')],
     sections: [chart('bySurgeonChart', 'Cancellation rate % by surgeon', 'bar', rows.map((x) => x.surgeon), [{ name: 'Cancel %', values: rows.map((x) => x.cancellation_rate_pct) }], { format: 'percent' }), t],
-    executiveSummary: [`Overall cancellation rate ${pct(totCanc, ctx.inScope.length) ?? 0}% (${totCanc} of ${ctx.inScope.length} cases).`],
+    executiveSummary: [`Overall cancellation rate ${pct(totCanc, elig.length) ?? 0}% (${totCanc} of ${elig.length} cases).`],
     missingData: [],
   };
 }
@@ -217,7 +218,7 @@ export function missingImplantCostData(ctx) {
 
 // PR-114 (I7) & PR-115 (I10)
 export function clinicalIssueCancellations(ctx) {
-  const C = ctx.inScope.filter((r) => !r.f.lifecycle.include);
+  const C = ctx.inScope.filter((r) => r.f.lifecycle.reason === 'CANCELLED');
   const clin = C.filter((r) => /medic|clinic|anesthe|sick|fever|cardiac|lab|npo|clearance/i.test(`${r.s?.cancellation_reason || ''} ${r.s?.cancel_reason || ''}`));
   const rows = groupBy(clin, (r) => r.s?.cancellation_reason || r.s?.cancel_reason || 'Clinical issue').map(([reason, rr]) => ({ reason, cases: rr.length }));
   return {
@@ -258,9 +259,10 @@ function dqFilterReport(ctx, predicate, label, title) {
     missingData: [],
   };
 }
+const isMissingVal = (v) => v === null || v === undefined || String(v).trim() === '' || v === F.UNKNOWN;
 export const unmappedCptCodes = (ctx) => dqFilterReport(ctx, (r) => F.cptCodes(r.s).length === 0, 'Unmapped / missing CPT', 'Cases missing CPT codes by month');
-export const unmappedInsurancePayers = (ctx) => dqFilterReport(ctx, (r) => F.payerName(r.s) === F.UNKNOWN, 'Unmapped payer', 'Cases with unmapped payer by month');
-export const unmappedSurgeons = (ctx) => dqFilterReport(ctx, (r) => F.surgeonName(r.s) === F.UNKNOWN, 'Unmapped surgeon', 'Cases with unmapped surgeon by month');
+export const unmappedInsurancePayers = (ctx) => dqFilterReport(ctx, (r) => isMissingVal(F.payerName(r.s)), 'Unmapped payer', 'Cases with unmapped payer by month');
+export const unmappedSurgeons = (ctx) => dqFilterReport(ctx, (r) => isMissingVal(F.surgeonName(r.s)), 'Unmapped surgeon', 'Cases with unmapped surgeon by month');
 export const missingProcedureInfo = (ctx) => dqFilterReport(ctx, (r) => !F.procedureName(r.s) && F.cptCodes(r.s).length === 0, 'Missing procedure info', 'Cases missing procedure info by month');
 export const missingReimbursementInfo = (ctx) => dqFilterReport(ctx, (r) => r.f.expectedReimbursement.value === null, 'Missing expected reimbursement', 'Cases missing expected reimbursement by month');
 export const missingPaymentRecords = (ctx) => dqFilterReport(ctx, (r) => r.state === 'PAYMENT_INFO_UNAVAILABLE', 'Missing payment info', 'Cases missing payment records by month');
@@ -281,8 +283,8 @@ export function dataQualityScore(ctx) {
   const check = (name, fn) => { const ok = P.filter(fn).length; return { check: name, complete: ok, total: P.length, score_pct: pct(ok, P.length) ?? 0 }; };
   const checks = [
     check('CPT codes present', (r) => F.cptCodes(r.s).length > 0),
-    check('Insurance payer mapped', (r) => F.payerName(r.s) !== F.UNKNOWN),
-    check('Surgeon mapped', (r) => F.surgeonName(r.s) !== F.UNKNOWN),
+    check('Insurance payer mapped', (r) => !isMissingVal(F.payerName(r.s))),
+    check('Surgeon mapped', (r) => !isMissingVal(F.surgeonName(r.s))),
     check('Gross charges present', (r) => r.f.grossCharges.value !== null),
     check('Expected reimbursement present', (r) => r.f.expectedReimbursement.value !== null),
     check('Direct clinical cost present', (r) => r.f.directClinicalCost.value !== null),

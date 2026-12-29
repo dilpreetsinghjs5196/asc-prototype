@@ -129,7 +129,7 @@ export default function AccountingIntegrationView({
           departmentCode: 'OR_ADMIN',
           debitAmount: cashCollected,
           creditAmount: 0,
-          description: `Insurance ($${m.insPaid.toFixed(0)}) + Patient ($${m.patPaid.toFixed(0)}) Cash`,
+          description: `Insurance ($${m.insPaid.toFixed(2)}) + Patient ($${m.patPaid.toFixed(2)}) Cash`,
           referenceId: `LIVE-${monthKey}`
         }] : []),
         ...(arBalance > 0 ? [{
@@ -176,7 +176,7 @@ export default function AccountingIntegrationView({
       varianceAmount: 0,
       status: totalCollected > 0 ? 'RECONCILED' : 'PENDING_REMIT',
       reconciledBy: 'Live Case Ledger Engine',
-      notes: `${liveLedger?.summary?.totalCases || 0} active cases · Expected Net $${Number(liveLedger?.summary?.totalNetRevenue || 0).toLocaleString()}`
+      notes: `${liveLedger?.summary?.totalCases || 0} active cases · Expected Net $${Number(liveLedger?.summary?.totalNetRevenue || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
     }];
   }, [isLiveMode, liveLedger, facilityId, refreshKey]);
 
@@ -479,7 +479,7 @@ export default function AccountingIntegrationView({
             </div>
           </div>
           <div className="acc-kpi-value">
-            ${Number(telemetry.reconciledCashMtd).toLocaleString('en-US', { minimumFractionDigits: 0 })}
+            ${Number(telemetry.reconciledCashMtd).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </div>
           <div className="acc-kpi-footer">
             <span className="acc-trend-neutral">100% Cleared</span>

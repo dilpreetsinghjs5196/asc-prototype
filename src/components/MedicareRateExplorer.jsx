@@ -512,8 +512,10 @@ export default function MedicareRateExplorer({ activeFacility }) {
     setCalcLoading(true);
     try {
       const wageIdx = cbsaSettings?.wage_index || DEFAULT_CBSA.wageIndex;
+      const activeRelease = Array.isArray(releases) && releases.length > 0 ? releases[0] : null;
+      const calcDos = activeRelease?.effective_start_date || new Date().toISOString().split('T')[0];
       const res = await medicareRateService.resolveBaseRate({
-        dos: new Date().toISOString().split('T')[0],
+        dos: calcDos,
         code: calcCode.trim(),
         facilityId: activeFacility?.id,
         wageIndexOverride: wageIdx
@@ -1007,7 +1009,7 @@ export default function MedicareRateExplorer({ activeFacility }) {
 
       {/* Tab 2: Rate Calculator & Explainability */}
       {activeTab === 'calculator' && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1.5rem' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: '1.5rem' }}>
           <div className="medicare-calc-card">
             <h3 style={{ margin: '0 0 0.5rem 0', fontSize: '1.1rem', fontWeight: 700, color: '#0f172a' }}>
               Deterministic Rate Resolver
@@ -2415,7 +2417,7 @@ export default function MedicareRateExplorer({ activeFacility }) {
           </div>
 
           {/* CMS Device Categories (HCPCS Level II C-Codes) Master Table */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(400px, 1fr))', gap: '1.5rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 400px), 1fr))', gap: '1.5rem' }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
               <h3 style={{ margin: 0, fontSize: '1.05rem', color: '#0f172a' }}>
                 CMS HCPCS Level II Device Categories (C-Codes)
@@ -2694,7 +2696,7 @@ export default function MedicareRateExplorer({ activeFacility }) {
             </h4>
 
             {/* Encounter Config Bar */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem', padding: '1rem', background: '#f8fafc', borderRadius: '6px', marginBottom: '1.25rem', border: '1px solid #e2e8f0' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '1rem', padding: '1rem', background: '#f8fafc', borderRadius: '6px', marginBottom: '1.25rem', border: '1px solid #e2e8f0' }}>
               <div>
                 <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#475569', marginBottom: '0.25rem' }}>
                   Reduction Rule Set &amp; Payment System
@@ -2913,7 +2915,7 @@ export default function MedicareRateExplorer({ activeFacility }) {
                   </label>
                   <input
                     type="number"
-                    step="1"
+                    step="0.01"
                     value={newLineForm.gross_charge}
                     onChange={(e) => setNewLineForm({ ...newLineForm, gross_charge: e.target.value })}
                     style={{ width: '100%', padding: '0.4rem 0.5rem', borderRadius: '4px', border: '1px solid #cbd5e1', fontSize: '0.85rem' }}
@@ -3051,7 +3053,7 @@ export default function MedicareRateExplorer({ activeFacility }) {
           </div>
 
           {/* CMS Endoscopy Families & Commercial Matrix Accordions / Grids */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(420px, 1fr))', gap: '1.25rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 420px), 1fr))', gap: '1.25rem' }}>
             {/* Endoscopy Families */}
             <div className="medicare-card">
               <h4 style={{ margin: '0 0 0.5rem 0', fontSize: '1rem', fontWeight: 600, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>

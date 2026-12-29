@@ -206,7 +206,7 @@
    ========================================================================== */
 .rc-layout {
   display: grid;
-  grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
+  grid-template-columns: minmax(235px, 280px) minmax(0, 1fr);
   gap: 16px;
   align-items: start;
 }
@@ -316,13 +316,31 @@
 
 .rc-recent-strip {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   padding: 8px 14px;
   border-bottom: 1px solid var(--border-light);
   background-color: var(--bg-card-subtle);
-  overflow-x: auto;
   flex-shrink: 0;
+}
+
+.rc-recent-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.rc-recent-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
 }
 
 .rc-recent-chip {
@@ -343,8 +361,10 @@
 }
 
 .rc-recent-chip:hover {
-  border-color: var(--color-sky);
-  color: var(--text-primary);
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 .rc-report-list {
@@ -379,8 +399,10 @@
 .rc-report-item--dev { border-left-color: var(--text-muted); }
 
 .rc-report-item:hover {
-  background-color: var(--bg-card-hover);
-  border-color: var(--border-color);
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 .rc-report-item.is-selected {
@@ -497,8 +519,10 @@
 }
 
 .rc-btn-favorite:hover {
-  background-color: var(--bg-card-hover);
-  border-color: var(--warning-color);
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 /* Notices & Banners */
@@ -659,8 +683,10 @@
 }
 
 .rc-btn-secondary:hover:not(:disabled) {
-  background-color: var(--bg-card-hover);
-  border-color: var(--color-sky);
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 .rc-btn-secondary:disabled {
@@ -683,8 +709,10 @@
 }
 
 .rc-btn-inline:hover:not(:disabled) {
-  background-color: var(--bg-card-hover);
-  border-color: var(--color-sky);
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 /* ==========================================================================
@@ -717,7 +745,7 @@
 
 .rc-kpi-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
   gap: 12px;
 }
 
@@ -730,19 +758,42 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .rc-kpi-label {
-  font-size: 0.76rem;
+  font-size: 0.72rem;
   font-weight: 600;
   color: var(--text-secondary);
+  line-height: 1.3;
 }
 
 .rc-kpi-value {
-  font-size: 1.35rem;
+  font-size: 1.3rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: var(--text-primary);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+}
+
+.rc-kpi-value.is-compact {
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.rc-table-section .maestro-dt-wrapper {
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-control, 10px);
+  overflow: hidden;
+  background-color: var(--bg-card);
+}
+
+.rc-table-section .maestro-dt-search input {
+  min-width: 150px;
+  max-width: 240px;
 }
 
 .rc-kpi-meta {
@@ -1185,13 +1236,48 @@
 }
 
 .rc-kpi-basis {
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   color: var(--text-muted);
+  line-height: 1.3;
 }
 
 .rc-kpi-basis.is-unavailable {
-  color: var(--danger-color);
+  color: #b45309;
+  font-weight: 500;
+}
+
+.rc-kpi-card.is-unavailable {
+  background-color: var(--bg-card-subtle);
+  border-style: dashed;
+  border-color: var(--border-color);
+  box-shadow: none;
+  padding: 10px 12px;
+}
+
+.rc-kpi-value.is-muted {
+  color: var(--text-secondary);
+  font-size: 0.9rem;
   font-weight: 600;
+}
+
+.rc-kpi-unavailable-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.rc-kpi-unavailable-heading {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.rc-kpi-grid--compact {
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 8px;
 }
 
 .rc-table-section {

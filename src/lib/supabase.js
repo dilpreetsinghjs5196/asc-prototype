@@ -27,7 +27,8 @@ const MIGRATION_174_BILLING_COLUMNS = [
   'carc_codes',
   'statement_date',
   'hp_cleared',
-  'labs_cleared'
+  'labs_cleared',
+  'discount_amount'
 ];
 
 const VALID_CLAIM_STATUSES = new Set([
@@ -90,8 +91,10 @@ function extractMissingColumnName(error) {
   return pgMatch ? pgMatch[1] : null;
 }
 
-async function executeWriteWithColumnFallback(tableName, initialPayload, writeFn, fallbackColumns = MIGRATION_174_BILLING_COLUMNS) {
+export async function executeWriteWithColumnFallback(tableName, initialPayload, writeFn, fallbackColumns = MIGRATION_174_BILLING_COLUMNS, options = {}) {
+  const strictColumns = Boolean(options?.strictColumns);
   const currentPayload = { ...initialPayload };
+  const strippedColumns = [];
   const maxAttempts = Object.keys(currentPayload).length + 3;
 
   for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
@@ -102,16 +105,36 @@ async function executeWriteWithColumnFallback(tableName, initialPayload, writeFn
       result = { data: null, error: thrownErr };
     }
 
-    if (!result?.error) return result;
+    if (!result?.error) {
+      return strippedColumns.length > 0 ? { ...result, strippedColumns } : result;
+    }
     if (isMissingTableError(result.error)) {
+      if (strictColumns) {
+        const err = new Error(`Database table "${tableName}" is missing or PostgREST schema cache is stale. Run pending migrations and reload schema (NOTIFY pgrst, 'reload schema';).`);
+        err.code = 'SCHEMA_TABLE_MISSING';
+        return { data: null, error: err };
+      }
       warnSchemaFallbackOnce(`table:${tableName}`, `[supabase] Table "${tableName}" not yet migrated (${result.error.code || 'missing'}); skipping gracefully.`);
       return { data: null, error: null, missingTable: true };
     }
     if (!isMissingColumnError(result.error)) return result;
 
     const missingCol = extractMissingColumnName(result.error);
+    if (strictColumns) {
+      const missingList = missingCol
+        ? [missingCol]
+        : fallbackColumns.filter((col) => Object.prototype.hasOwnProperty.call(currentPayload, col));
+      const err = new Error(
+        `Could not save: column(s) ${missingList.join(', ') || '(unknown)'} are missing on "${tableName}" or PostgREST schema cache is stale. Ensure migrations 174, 175, and 198 are applied and run: NOTIFY pgrst, 'reload schema';`
+      );
+      err.code = 'SCHEMA_COLUMNS_MISSING';
+      err.missingColumns = missingList;
+      return { data: null, error: err };
+    }
+
     if (missingCol && Object.prototype.hasOwnProperty.call(currentPayload, missingCol)) {
       delete currentPayload[missingCol];
+      strippedColumns.push(missingCol);
       warnSchemaFallbackOnce(
         `${tableName}:${missingCol}`,
         `[supabase] Column "${missingCol}" missing on "${tableName}" (pre-174); stripping on retry.`
@@ -121,7 +144,10 @@ async function executeWriteWithColumnFallback(tableName, initialPayload, writeFn
 
     const presentFallbackCols = fallbackColumns.filter((col) => Object.prototype.hasOwnProperty.call(currentPayload, col));
     if (presentFallbackCols.length > 0) {
-      presentFallbackCols.forEach((col) => delete currentPayload[col]);
+      presentFallbackCols.forEach((col) => {
+        delete currentPayload[col];
+        strippedColumns.push(col);
+      });
       warnSchemaFallbackOnce(
         `${tableName}:174_batch`,
         `[supabase] Un-migrated columns on "${tableName}" (${presentFallbackCols.join(', ')}); stripping on retry.`
@@ -191,10 +217,11 @@ function normalizePaymentStatusEnum(raw, amounts = {}) {
   return null;
 }
 
-function normalizeSurgeryBillingPatch(billingPatch = {}) {
+export function normalizeSurgeryBillingPatch(billingPatch = {}) {
   const patch = {};
   const pick = (snake, camel) => (billingPatch[snake] !== undefined ? billingPatch[snake] : billingPatch[camel]);
 
+  const notNullNumericCols = new Set(['insurance_paid', 'patient_paid', 'patient_balance', 'patient_prepayment', 'discount_amount']);
   const nonNegNumericFields = [
     ['billed_amount', 'billedAmount'],
     ['insurance_paid', 'insurancePaid'],
@@ -212,16 +239,30 @@ function normalizeSurgeryBillingPatch(billingPatch = {}) {
   ];
   for (const [snake, camel] of nonNegNumericFields) {
     const raw = pick(snake, camel);
-    if (raw !== undefined && raw !== null && raw !== '') {
+    if (raw === null) {
+      patch[snake] = notNullNumericCols.has(snake) ? 0 : null;
+    } else if (raw !== undefined && raw !== '') {
       const n = Number(raw);
       if (Number.isFinite(n)) patch[snake] = Math.max(0, n);
     }
   }
 
   const writeOffRaw = pick('write_off', 'writeOff');
-  if (writeOffRaw !== undefined && writeOffRaw !== null && writeOffRaw !== '') {
+  if (writeOffRaw === null) {
+    patch.write_off = null;
+  } else if (writeOffRaw !== undefined && writeOffRaw !== '') {
     const n = Number(writeOffRaw);
     if (Number.isFinite(n)) patch.write_off = n;
+  }
+
+  const discountRaw = billingPatch.discount_amount !== undefined
+    ? billingPatch.discount_amount
+    : (billingPatch.discountAmount !== undefined ? billingPatch.discountAmount : billingPatch.discount);
+  if (discountRaw === null) {
+    patch.discount_amount = 0;
+  } else if (discountRaw !== undefined && discountRaw !== '') {
+    const n = Number(discountRaw);
+    if (Number.isFinite(n)) patch.discount_amount = Math.max(0, n);
   }
 
   const boolFields = [
@@ -235,7 +276,9 @@ function normalizeSurgeryBillingPatch(billingPatch = {}) {
   }
 
   const rawClaimStatus = pick('claim_status', 'claimStatus');
-  if (rawClaimStatus !== undefined && rawClaimStatus !== null && String(rawClaimStatus).trim() !== '') {
+  if (rawClaimStatus === null) {
+    patch.claim_status = null;
+  } else if (rawClaimStatus !== undefined && String(rawClaimStatus).trim() !== '') {
     const normClaim = normalizeClaimStatusEnum(rawClaimStatus);
     if (normClaim) patch.claim_status = normClaim;
   }
@@ -253,17 +296,23 @@ function normalizeSurgeryBillingPatch(billingPatch = {}) {
   ];
   for (const [snake, camel] of dateFields) {
     const raw = pick(snake, camel);
-    if (raw !== undefined && raw !== null && String(raw).trim() !== '') {
+    if (raw === null) {
+      patch[snake] = null;
+    } else if (raw !== undefined && String(raw).trim() !== '') {
       patch[snake] = String(raw).trim();
     }
   }
 
   const rawPrepayMethod = pick('prepayment_method', 'prepaymentMethod');
-  if (rawPrepayMethod !== undefined && rawPrepayMethod !== null && String(rawPrepayMethod).trim() !== '') {
+  if (rawPrepayMethod === null) {
+    patch.prepayment_method = null;
+  } else if (rawPrepayMethod !== undefined && String(rawPrepayMethod).trim() !== '') {
     patch.prepayment_method = normalizePrepaymentMethod(rawPrepayMethod);
   }
   const rawPrepayRef = pick('prepayment_reference', 'prepaymentReference');
-  if (rawPrepayRef !== undefined && rawPrepayRef !== null && String(rawPrepayRef).trim() !== '') {
+  if (rawPrepayRef === null) {
+    patch.prepayment_reference = null;
+  } else if (rawPrepayRef !== undefined && String(rawPrepayRef).trim() !== '') {
     patch.prepayment_reference = String(rawPrepayRef).trim().slice(0, 120);
   }
   if (patch.patient_prepayment !== undefined && patch.patient_prepayment > 0) {
@@ -271,12 +320,14 @@ function normalizeSurgeryBillingPatch(billingPatch = {}) {
   }
 
   const carcRaw = pick('carc_codes', 'carcCodes');
-  if (carcRaw !== undefined && carcRaw !== null) {
+  if (carcRaw === null) {
+    patch.carc_codes = null;
+  } else if (carcRaw !== undefined) {
     const arr = Array.isArray(carcRaw)
       ? carcRaw
       : String(carcRaw).split(/[,;\s/|]+/).filter(Boolean);
     const uniqueCarcs = Array.from(new Set(arr.map((c) => String(c).trim().toUpperCase()).filter(Boolean)));
-    if (uniqueCarcs.length > 0) patch.carc_codes = uniqueCarcs.join(', ');
+    patch.carc_codes = uniqueCarcs.length > 0 ? uniqueCarcs.join(', ') : null;
   }
 
   if (billingPatch.status) patch.status = billingPatch.status;
@@ -557,7 +608,7 @@ export const db = {
       const { data, error } = await fetchAllPages(
         (from, to) => applyFilters(supabase
           .from('surgeries')
-          .select('*, patients(*), surgeons(*), operating_rooms(*), surgery_procedures(*), surgery_financial_snapshots(*)'))
+          .select('*, patients(*), surgeons(*), operating_rooms!fk_surgeries_operating_room(*), surgery_procedures(*), surgery_financial_snapshots(*)'))
           .range(from, to),
         pageSize
       );
@@ -1120,17 +1171,23 @@ export const db = {
   },
 
   // Update an existing surgery
-  async updateSurgery(id, updates) {
+  async updateSurgery(id, updates, options = {}) {
+    await this.ensureAuthSession();
     const payload = {
       ...updates,
       updated_at: new Date().toISOString()
     };
-    const { data, error } = await executeWriteWithColumnFallback('surgeries', payload, (safePayload) =>
-      supabase
-        .from('surgeries')
-        .update(safePayload)
-        .eq('id', id)
-        .select()
+    const { data, error } = await executeWriteWithColumnFallback(
+      'surgeries',
+      payload,
+      (safePayload) =>
+        supabase
+          .from('surgeries')
+          .update(safePayload)
+          .eq('id', id)
+          .select(),
+      MIGRATION_174_BILLING_COLUMNS,
+      { strictColumns: Boolean(options?.strictColumns) }
     );
     if (error) {
       if (isRlsPermissionError(error)) throw wrapSurgeryRlsError(error);
@@ -1973,28 +2030,43 @@ export const db = {
       console.warn('fn_resolve_cpt_pricing RPC fallback:', rpcErr);
     }
 
-    // Client fallback: Query version matching Date of Service strictly
+    // Client fallback: Query version matching Date of Service strictly (prefer active facility)
     try {
-      let { data } = await supabase
+      let compatQuery = supabase
         .from('v_cpt_codes_compat')
         .select('*')
         .eq('code', String(cptCode).trim())
         .lte('effective_date', dos)
         .or(`termination_date.is.null,termination_date.gte.${dos}`)
-        .order('effective_date', { ascending: false })
-        .limit(1);
+        .order('effective_date', { ascending: false });
+      if (targetFac) {
+        compatQuery = compatQuery.or(`facility_id.eq.${targetFac},facility_id.is.null`);
+      }
+      let { data } = await compatQuery.limit(10);
+      if (Array.isArray(data) && data.length > 0 && targetFac) {
+        const facMatch = data.find((r) => String(r.facility_id || '') === String(targetFac));
+        data = [facMatch || data[0]];
+      }
 
       if (!data || data.length === 0) {
-        // Legacy table fallback with DOS bounds
-        const res = await supabase
+        // Legacy table fallback with DOS & facility bounds
+        let legacyQuery = supabase
           .from('cpt_codes')
           .select('*')
           .eq('code', String(cptCode).trim())
           .lte('effective_date', dos)
           .or(`termination_date.is.null,termination_date.gte.${dos}`)
-          .order('effective_date', { ascending: false })
-          .limit(1);
-        data = res.data;
+          .order('effective_date', { ascending: false });
+        if (targetFac) {
+          legacyQuery = legacyQuery.or(`facility_id.eq.${targetFac},facility_id.is.null`);
+        }
+        const res = await legacyQuery.limit(10);
+        if (Array.isArray(res.data) && res.data.length > 0 && targetFac) {
+          const facMatch = res.data.find((r) => String(r.facility_id || '') === String(targetFac));
+          data = [facMatch || res.data[0]];
+        } else {
+          data = res.data;
+        }
       }
 
       if (data && data.length > 0) {
@@ -2116,15 +2188,21 @@ export const db = {
       const targetFac = savedRow.facility_id || this.getActiveFacility()?.id || null;
       let existingQuery = supabase
         .from('cpt_code_versions')
-        .select('id')
+        .select('id, effective_date, termination_date, legacy_cpt_id')
         .eq('cpt_master_id', master.id);
       existingQuery = targetFac
         ? existingQuery.eq('facility_id', targetFac)
         : existingQuery.is('facility_id', null);
 
-      const { data: existingVer } = await existingQuery.limit(1);
-      if (existingVer && existingVer.length > 0) {
-        await supabase.from('cpt_code_versions').update(versionPatch).eq('id', existingVer[0].id);
+      const { data: existingVers } = await existingQuery;
+      // Match strictly by legacy_cpt_id OR exact effective_date so adding Q2 NEVER overwrites Q1!
+      const matchingVer = (existingVers || []).find(
+        (v) =>
+          (savedRow.id != null && v.legacy_cpt_id != null && String(v.legacy_cpt_id) === String(savedRow.id)) ||
+          (effDate && String(v.effective_date || '').slice(0, 10) === String(effDate).slice(0, 10))
+      );
+      if (matchingVer) {
+        await supabase.from('cpt_code_versions').update(versionPatch).eq('id', matchingVer.id);
       } else {
         await supabase.from('cpt_code_versions').insert([{
           cpt_master_id: master.id,
@@ -2186,11 +2264,18 @@ export const db = {
               .eq('code', rpcData.code)
               .maybeSingle();
             if (master?.id) {
-              await supabase
+              const targetEff = String(datePatch.effective_date || rpcData.effective_date || '').slice(0, 10);
+              let scopedUpdate = supabase
                 .from('cpt_code_versions')
                 .update(datePatch)
                 .eq('cpt_master_id', master.id)
                 .eq('facility_id', targetFac);
+              scopedUpdate = rpcData.id != null
+                ? scopedUpdate.eq('legacy_cpt_id', rpcData.id)
+                : (targetEff ? scopedUpdate.eq('effective_date', targetEff) : scopedUpdate);
+              if (rpcData.id != null || targetEff) {
+                await scopedUpdate;
+              }
             }
           }
         }
@@ -2225,19 +2310,28 @@ export const db = {
         const cleanPatch = Object.fromEntries(Object.entries(versionPatch).filter(([, v]) => v !== undefined));
 
         if (savedRow.facility_id) {
-          const { data: existingVer } = await supabase
+          const effKey = String(savedRow.effective_date || '').slice(0, 10);
+          const { data: existingVers } = await supabase
             .from('cpt_code_versions')
-            .select('id')
+            .select('id, effective_date, legacy_cpt_id')
             .eq('cpt_master_id', master.id)
-            .eq('facility_id', savedRow.facility_id)
-            .limit(1);
-          if (existingVer && existingVer.length > 0) {
-            await supabase.from('cpt_code_versions').update(cleanPatch).eq('id', existingVer[0].id);
+            .eq('facility_id', savedRow.facility_id);
+          const matchingVer = (existingVers || []).find(
+            (v) =>
+              (savedRow.id != null && v.legacy_cpt_id != null && String(v.legacy_cpt_id) === String(savedRow.id)) ||
+              (effKey && String(v.effective_date || '').slice(0, 10) === effKey)
+          );
+          if (matchingVer) {
+            await supabase.from('cpt_code_versions').update({
+              ...cleanPatch,
+              ...(savedRow.effective_date ? { effective_date: savedRow.effective_date } : {}),
+              ...(savedRow.termination_date !== undefined ? { termination_date: savedRow.termination_date || null } : {})
+            }).eq('id', matchingVer.id);
           } else {
             await supabase.from('cpt_code_versions').insert([{
               cpt_master_id: master.id,
               facility_id: savedRow.facility_id,
-              code_year: new Date().getFullYear(),
+              code_year: effKey ? Number(effKey.slice(0, 4)) : new Date().getFullYear(),
               effective_date: savedRow.effective_date || '2026-01-01',
               termination_date: savedRow.termination_date || null,
               provenance_source: 'FACILITY_RATE_OVERRIDE',
@@ -2364,6 +2458,72 @@ export const db = {
     const { error } = await query;
     if (error) throw error;
     return true;
+  },
+
+  // Set (or clear) the End Date / Termination Date for ONE specific CPT batch group
+  // (effective_date + current termination_date), converting ACTIVE CODES -> HISTORICAL CODES
+  // and syncing matching cpt_code_versions rows for the exact same effective_date.
+  async setCPTBatchEndDate({
+    effectiveDate = null,
+    currentTerminationDate = null,
+    newTerminationDate = null
+  } = {}) {
+    await this.ensureAuthSession();
+    const cleanEff = effectiveDate ? String(effectiveDate).slice(0, 10) : null;
+    const cleanCurTerm = currentTerminationDate ? String(currentTerminationDate).slice(0, 10) : null;
+    const cleanNewTerm = newTerminationDate ? String(newTerminationDate).slice(0, 10) : null;
+
+    if (cleanNewTerm && !/^\d{4}-\d{2}-\d{2}$/.test(cleanNewTerm)) {
+      throw new Error('End Date must be a valid YYYY-MM-DD date.');
+    }
+    if (cleanEff && cleanNewTerm && cleanNewTerm < cleanEff) {
+      throw new Error(`End Date (${cleanNewTerm}) cannot be before Effective Date (${cleanEff}).`);
+    }
+
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const shouldBeActive = !cleanNewTerm || cleanNewTerm > todayIso;
+    const updatePayload = {
+      termination_date: cleanNewTerm,
+      is_active: cleanNewTerm ? false : true,
+      updated_at: new Date().toISOString()
+    };
+
+    let cptQuery = supabase
+      .from('cpt_codes')
+      .update(updatePayload, { count: 'exact' });
+    cptQuery = cleanEff ? cptQuery.eq('effective_date', cleanEff) : cptQuery.is('effective_date', null);
+    cptQuery = cleanCurTerm ? cptQuery.eq('termination_date', cleanCurTerm) : cptQuery.is('termination_date', null);
+
+    const { count, data: updatedRows, error } = await cptQuery.select('id');
+    if (error) throw error;
+
+    const updatedCount = typeof count === 'number'
+      ? count
+      : (Array.isArray(updatedRows) ? updatedRows.length : 0);
+
+    // Best-effort sync to matching cpt_code_versions rows scoped strictly by effective_date + previous termination_date
+    try {
+      let verQuery = supabase
+        .from('cpt_code_versions')
+        .update({
+          termination_date: cleanNewTerm,
+          is_active: cleanNewTerm ? shouldBeActive : true,
+          updated_at: new Date().toISOString()
+        });
+      verQuery = cleanEff ? verQuery.eq('effective_date', cleanEff) : verQuery.is('effective_date', null);
+      verQuery = cleanCurTerm ? verQuery.eq('termination_date', cleanCurTerm) : verQuery.is('termination_date', null);
+      await verQuery;
+    } catch (syncErr) {
+      console.warn('Non-blocking cpt_code_versions batch end-date sync skipped:', syncErr);
+    }
+
+    return {
+      ok: true,
+      updatedCount,
+      effectiveDate: cleanEff,
+      previousTerminationDate: cleanCurTerm,
+      newTerminationDate: cleanNewTerm
+    };
   },
 
   // ==================== CPT STAGED BATCH IMPORTS ====================
@@ -2498,17 +2658,26 @@ export const db = {
       console.warn('fn_resolve_asc_procedure_pricing RPC fallback:', rpcErr);
     }
 
-    // Client fallback query against cpt_codes
+    // Client fallback query against cpt_codes strictly bounded by DOS & facility
     try {
-      const { data: cpts } = await supabase
+      const targetFac = facilityId || this.getActiveFacility()?.id || null;
+      let fbQuery = supabase
         .from('cpt_codes')
         .select('*')
         .eq('code', cleanCode)
-        .order('effective_date', { ascending: false })
-        .limit(1);
+        .lte('effective_date', dateOfService)
+        .or(`termination_date.is.null,termination_date.gte.${dateOfService}`)
+        .order('effective_date', { ascending: false });
+      if (targetFac) {
+        fbQuery = fbQuery.or(`facility_id.eq.${targetFac},facility_id.is.null`);
+      }
+      const { data: cptsRaw } = await fbQuery.limit(10);
+      const picked = Array.isArray(cptsRaw) && cptsRaw.length > 0
+        ? ((targetFac && cptsRaw.find((r) => String(r.facility_id || '') === String(targetFac))) || cptsRaw[0])
+        : null;
 
-      if (cpts && cpts.length > 0) {
-        const c = cpts[0];
+      if (picked) {
+        const c = picked;
         const reimb = Number(c.reimbursement || 0);
         const gross = Number(c.gross_charge || Math.round(reimb * 3.5));
         const pi = c.payment_indicator || (['A2', 'G2', 'J8', 'N1', 'P3', 'P2', 'R2'].includes(c.procedure_indicator) ? c.procedure_indicator : 'A2');
@@ -2550,6 +2719,10 @@ export const db = {
   async calculateCaseReimbursement(surgeryId) {
     await this.ensureAuthSession();
     try {
+      const { data: authData } = await supabase.auth.getSession();
+      if (!authData?.session?.access_token) {
+        return { success: false, total_reimbursement: 0, total_gross_charge: 0, line_item_count: 0 };
+      }
       const { data, error } = await supabase.rpc('fn_calculate_case_reimbursement', {
         p_surgery_id: surgeryId
       });
@@ -4023,15 +4196,26 @@ export const db = {
     let codeMap = {};
     if (missingCodes.length > 0) {
       try {
-        const { data: matchedCpts } = await supabase
+        let lookupQuery = supabase
           .from('cpt_codes')
-          .select('id, code, gross_charge, reimbursement, description, effective_date')
+          .select('id, code, facility_id, gross_charge, reimbursement, description, effective_date, termination_date')
           .in('code', missingCodes)
           .order('effective_date', { ascending: false });
+        if (surgeryDOS) {
+          lookupQuery = lookupQuery
+            .lte('effective_date', surgeryDOS)
+            .or(`termination_date.is.null,termination_date.gte.${surgeryDOS}`);
+        }
+        if (targetFac) {
+          lookupQuery = lookupQuery.or(`facility_id.eq.${targetFac},facility_id.is.null`);
+        }
+        const { data: matchedCpts } = await lookupQuery;
         if (matchedCpts) {
           matchedCpts.forEach(c => {
-            if (!codeMap[String(c.code)]) {
-              codeMap[String(c.code)] = c;
+            const key = String(c.code);
+            const prev = codeMap[key];
+            if (!prev || (targetFac && !prev.facility_id && String(c.facility_id || '') === String(targetFac))) {
+              codeMap[key] = c;
             }
           });
         }
@@ -4415,10 +4599,16 @@ export const db = {
 
   async generateClaimFromEncounter(surgeryId) {
     if (!surgeryId) throw new Error('Surgery ID is required.');
-    const session = this.getSession();
+    await this.ensureAuthSession();
+    const { data: authData } = await supabase.auth.getSession();
+    const authSession = authData?.session || null;
+    if (!authSession?.access_token) {
+      throw new Error('Authentication required: please sign in again to generate a claim.');
+    }
+    const localSession = this.getSession();
     const { data, error } = await supabase.rpc('fn_generate_claim_from_encounter', {
       p_surgery_id: surgeryId,
-      p_user_id: session?.user?.id || null
+      p_user_id: authSession?.user?.id || localSession?.user?.id || null
     });
     if (error) throw error;
     return data;
@@ -4429,7 +4619,7 @@ export const db = {
       const targetFac = facilityId || this.getActiveFacility()?.id;
       let query = supabase
         .from('claims')
-        .select('*, patients(name, mrn, dob, gender), surgeries(date, status, procedure_name), payers(name, payer_code)')
+        .select('*, patients(name, mrn, dob, gender), surgeries(date, status, cpt_codes, notes), payers!claims_primary_payer_id_fkey(name, payer_code)')
         .order('created_at', { ascending: false });
 
       if (targetFac) query = query.eq('facility_id', targetFac);
@@ -4457,7 +4647,7 @@ export const db = {
     try {
       const { data, error } = await supabase
         .from('claims')
-        .select('*, patients(*), surgeries(*), payers(*)')
+        .select('*, patients(*), surgeries(*), payers!claims_primary_payer_id_fkey(*)')
         .eq('id', claimId)
         .single();
       if (error) throw error;
@@ -4685,9 +4875,12 @@ export const db = {
       const limit = typeof options === 'number' ? options : (options.limit || 50);
       const offset = typeof options === 'object' ? (options.offset || 0) : 0;
 
+      const includeCount = typeof options === 'object' ? options.includeCount !== false : true;
+      const countMode = typeof options === 'object' && options.exactCount === true ? 'exact' : 'estimated';
+
       let query = supabase
         .from('audit_logs')
-        .select('*', { count: 'exact' })
+        .select('*', includeCount ? { count: countMode } : undefined)
         .order('timestamp', { ascending: false });
 
       if (activeFac) {
@@ -4726,8 +4919,28 @@ export const db = {
       const { data, count, error } = await query;
       if (!error && data) {
         const result = [...data];
-        result.totalCount = count !== null ? count : data.length;
+        result.totalCount = count !== null && count !== undefined ? count : data.length;
         return result;
+      }
+      if (error && (error.code === '57014' || /statement timeout/i.test(String(error.message || ''))) && includeCount) {
+        // Retry once without row counting to avoid full-table RLS scan timeouts.
+        let retryQuery = supabase
+          .from('audit_logs')
+          .select('*')
+          .order('timestamp', { ascending: false });
+        if (activeFac) retryQuery = retryQuery.eq('facility_id', activeFac);
+        if (options.tableName) retryQuery = retryQuery.eq('table_name', options.tableName);
+        if (options.action) retryQuery = retryQuery.eq('action', options.action);
+        if (options.source) retryQuery = retryQuery.eq('source', options.source);
+        if (options.startDate) retryQuery = retryQuery.gte('timestamp', options.startDate);
+        if (options.endDate) retryQuery = retryQuery.lte('timestamp', options.endDate);
+        retryQuery = retryQuery.range(offset, offset + limit - 1);
+        const retryRes = await retryQuery;
+        if (!retryRes.error && retryRes.data) {
+          const result = [...retryRes.data];
+          result.totalCount = retryRes.data.length;
+          return result;
+        }
       }
     } catch (err) {
       console.warn('getAuditLogs fallback:', err);
@@ -5312,12 +5525,34 @@ export const db = {
     return assertPaymentConfirmed(data, error);
   },
 
-  async updateSurgeryBillingAndPayment(surgeryId, billingPatch = {}) {
+  async updateSurgeryBillingAndPayment(surgeryId, billingPatch = {}, options = {}) {
     if (!surgeryId) throw new Error('Surgery ID is required.');
     const patch = normalizeSurgeryBillingPatch(billingPatch);
+    const pmRaw = String(billingPatch.payment_model || billingPatch.paymentModel || '').trim().toLowerCase();
+    const isSelfPayInput = Boolean(options?.isSelfPay) || pmRaw.includes('self') || pmRaw.includes('cosmetic');
+    if (isSelfPayInput) {
+      patch.claim_status = null;
+      patch.insurance_paid = 0;
+      patch.insurance_pending = 0;
+      patch.remittance_date = null;
+      patch.carc_codes = null;
+      if (patch.payment_status === 'PENDING_INSURANCE') {
+        patch.payment_status = (patch.patient_balance ?? 0) > 0 ? 'PENDING_PATIENT' : 'UNPAID';
+      }
+    }
     const updatedSurgery = Object.keys(patch).length > 0
-      ? await this.updateSurgery(surgeryId, patch)
+      ? await this.updateSurgery(surgeryId, patch, { strictColumns: options?.strictColumns !== false })
       : null;
+
+    // Skip insurance claim table sync for Self-Pay / Cosmetic cases (not insurance claims)
+    const updatedPm = String(updatedSurgery?.payment_model || '').trim().toLowerCase();
+    const isSelfPayFinal = isSelfPayInput ||
+      updatedPm.includes('self') ||
+      updatedPm.includes('cosmetic') ||
+      Boolean(updatedSurgery?.notes && String(updatedSurgery.notes).includes('Fixed Facility Fee Case'));
+    if (isSelfPayFinal) {
+      return updatedSurgery;
+    }
 
     // Optional non-blocking sync to matching claim row when claims table & columns exist
     try {

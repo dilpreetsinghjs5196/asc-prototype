@@ -6,10 +6,23 @@ const int = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
 const dec4 = new Intl.NumberFormat('en-US', { minimumFractionDigits: 4, maximumFractionDigits: 4 });
 const dec = new Intl.NumberFormat('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
+function formatIsoTimestamp(raw) {
+  const isoTs = String(raw).match(/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})(?::\d{2}(?:\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/);
+  if (!isoTs) return null;
+  const tzTag = isoTs[3] === 'Z' || isoTs[3] === '+00:00' || isoTs[3] === '+0000' ? ' UTC' : (isoTs[3] ? ` ${isoTs[3]}` : '');
+  return `${isoTs[1]} ${isoTs[2]}${tzTag}`;
+}
+
 export function formatValue(value, format) {
   if (value === null || value === undefined || value === '') return format === 'text' ? '' : UNAVAILABLE_TEXT;
-  if (format === 'date') return String(value);
-  if (format === 'text') return humanizeCode(value);
+  if (format === 'date') {
+    const raw = String(value);
+    return formatIsoTimestamp(raw) || raw;
+  }
+  if (format === 'text') {
+    const raw = String(value);
+    return formatIsoTimestamp(raw) || humanizeCode(raw);
+  }
   const n = Number(value);
   if (!Number.isFinite(n)) return String(value);
   switch (format) {
@@ -23,9 +36,17 @@ export function formatValue(value, format) {
   }
 }
 
+const PRESERVED_ACRONYMS = new Set([
+  'BCBS', 'EBITDA', 'HIPAA', 'AETNA', 'CIGNA', 'TRICARE', 'CMS', 'CPT', 'ICD', 'EDI',
+  'ASC', 'NPI', 'TIN', 'CARC', 'RARC', 'DSO', 'KPI', 'PHI', 'RCM', 'WACC', 'FCFF',
+  'DCF', 'GAAP', 'YTD', 'TTM', 'SIS', 'HST', 'EHR', 'EMR', 'QAPI', 'OSHA', 'AAAHC',
+  'UDI', 'UHC',
+]);
+
 /** Display-only: system codes such as PARTIALLY_PAID or DENIED read as "Partially paid", "Denied". */
 export function humanizeCode(value) {
   const t = String(value);
+  if (PRESERVED_ACRONYMS.has(t)) return t;
   if (!/^[A-Z][A-Z0-9]*(_[A-Z0-9]+)+$/.test(t) && !/^[A-Z]{4,}$/.test(t)) return t;
   const words = t.toLowerCase().split('_');
   return [words[0][0].toUpperCase() + words[0].slice(1), ...words.slice(1)].join(' ');

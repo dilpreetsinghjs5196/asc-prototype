@@ -100,8 +100,10 @@
 }
 
 .btn-secondary-missing-charge:hover {
-  background-color: var(--bg-card-hover);
-  border-color: var(--text-muted);
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 .btn-secondary-missing-charge:focus-visible {

@@ -214,7 +214,7 @@ export default function SurgeonImplantVarianceView({
           </div>
           <div className="siv-kpi-card">
             <div className="siv-kpi-label">EXCESS SPEND OVER PEER</div>
-            <div className="siv-kpi-value siv-val-crimson">${excessSpend.toLocaleString()}</div>
+            <div className="siv-kpi-value siv-val-crimson">${Number(excessSpend || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
             <div className="siv-kpi-meta">{outliersCount} high variance outliers</div>
           </div>
           <div className="siv-kpi-card">
@@ -242,12 +242,12 @@ export default function SurgeonImplantVarianceView({
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '0.8438rem', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
             <div>
               <strong style={{ color: 'var(--text-primary)' }}>1. Spend &amp; Variance Summary:</strong>{' '}
-              Across {totalProcs} evaluated procedures (${(totalSpend / 1000).toFixed(1)}k total implant spend), excess spend over peer median is <strong>${excessSpend.toLocaleString()}</strong> with <strong>{outliersCount}</strong> high-variance outlier{outliersCount === 1 ? '' : 's'}.
+              Across {totalProcs} evaluated procedures (${(totalSpend / 1000).toFixed(1)}k total implant spend), excess spend over peer median is <strong>${Number(excessSpend || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong> with <strong>{outliersCount}</strong> high-variance outlier{outliersCount === 1 ? '' : 's'}.
             </div>
             <div>
               <strong style={{ color: 'var(--text-primary)' }}>2. Highest Variance Opportunity:</strong>{' '}
               {topOutlier && topOutlier.unitCostVariance > 0
-                ? `${topOutlier.surgeonName} on CPT ${topOutlier.cptCode} (${topOutlier.procedureName}) shows +$${topOutlier.unitCostVariance.toLocaleString()} (+${topOutlier.variancePct}%) vs. peer median.`
+                ? `${topOutlier.surgeonName} on CPT ${topOutlier.cptCode} (${topOutlier.procedureName}) shows +$${Number(topOutlier.unitCostVariance || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} (+${topOutlier.variancePct}%) vs. peer median.`
                 : 'All evaluated procedures are currently within peer median cost bounds.'}
             </div>
             <div>
@@ -372,7 +372,7 @@ export default function SurgeonImplantVarianceView({
             <span className="siv-kpi-label">Excess Spend Over Peer</span>
             <AlertTriangle className="siv-kpi-icon siv-icon-crimson" size={18} />
           </div>
-          <div className="siv-kpi-value siv-val-crimson">${facilityKpis.totalExcessSpend.toLocaleString()}</div>
+          <div className="siv-kpi-value siv-val-crimson">${Number(facilityKpis.totalExcessSpend || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
           <div className="siv-kpi-meta">{facilityKpis.outliersCount} high variance outliers</div>
         </div>
 
@@ -537,25 +537,25 @@ export default function SurgeonImplantVarianceView({
                         <span className="siv-val-bold">{v.caseCount}</span>
                       </td>
                       <td>
-                        <span className="siv-val-bold">${v.surgeonAvgImplantCost.toLocaleString()}</span>
+                        <span className="siv-val-bold">${Number(v.surgeonAvgImplantCost || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                       </td>
                       <td>
-                        <span className="siv-sub-muted">${v.peerMedianImplantCost.toLocaleString()}</span>
+                        <span className="siv-sub-muted">${Number(v.peerMedianImplantCost || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                       </td>
                       <td>
-                        <span className="siv-sub-emerald">${v.contractBaselineCost.toLocaleString()}</span>
+                        <span className="siv-sub-emerald">${Number(v.contractBaselineCost || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                       </td>
                       <td>
                         <div className="siv-variance-cell">
                           <span className={`siv-var-val ${v.unitCostVariance > 0 ? 'siv-text-crimson' : 'siv-text-emerald'}`}>
-                            {v.unitCostVariance > 0 ? `+` : ''}${v.unitCostVariance.toLocaleString()}
+                            {v.unitCostVariance > 0 ? `+` : ''}${Number(v.unitCostVariance || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                           </span>
                           <span className="siv-var-pct">({v.variancePct > 0 ? `+` : ''}{v.variancePct}%)</span>
                         </div>
                       </td>
                       <td>
                         <span className={`siv-val-bold ${v.totalExcessSpend > 0 ? 'siv-text-crimson' : 'siv-text-emerald'}`}>
-                          ${v.totalExcessSpend.toLocaleString()}
+                          ${Number(v.totalExcessSpend || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </span>
                       </td>
                       <td>
@@ -598,7 +598,7 @@ export default function SurgeonImplantVarianceView({
                 Identified physician-level opportunities to standardize high-cost off-contract constructs to contracted Tier-1 equivalents.
               </p>
             </div>
-            <span className="siv-badge-pill siv-badge-emerald">${facilityKpis.totalRealizableSavings.toLocaleString()} Total Opportunity</span>
+            <span className="siv-badge-pill siv-badge-emerald">${Number(facilityKpis.totalRealizableSavings || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Total Opportunity</span>
           </div>
 
           <div className="siv-savings-grid">
@@ -610,7 +610,7 @@ export default function SurgeonImplantVarianceView({
                     <span className="siv-scard-sub">{v.procedureName} • {v.caseCount} Cases</span>
                   </div>
                   <span className="siv-badge-pill siv-badge-emerald">
-                    ${v.potentialTotalSavings.toLocaleString()} Potential Savings
+                    ${Number(v.potentialTotalSavings || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Potential Savings
                   </span>
                 </div>
 
@@ -621,7 +621,7 @@ export default function SurgeonImplantVarianceView({
                     <p className="siv-cbox-desc">{v.primaryConstructName}</p>
                     <div className="siv-cbox-price">
                       <span className="siv-cprice-label">Current Avg Cost:</span>
-                      <span className="siv-cprice-val">${v.surgeonAvgImplantCost.toLocaleString()}</span>
+                      <span className="siv-cprice-val">${Number(v.surgeonAvgImplantCost || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                     </div>
                   </div>
 
@@ -635,14 +635,14 @@ export default function SurgeonImplantVarianceView({
                     <p className="siv-cbox-desc">{v.recommendedSubstitute}</p>
                     <div className="siv-cbox-price">
                       <span className="siv-cprice-label">Target Unit Cost:</span>
-                      <span className="siv-cprice-val siv-text-emerald">${v.contractBaselineCost.toLocaleString()}</span>
+                      <span className="siv-cprice-val siv-text-emerald">${Number(v.contractBaselineCost || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                     </div>
                   </div>
                 </div>
 
                 <div className="siv-scard-footer">
                   <div className="siv-unit-savings-meta">
-                    <span className="siv-us-val">${v.potentialUnitSavings.toLocaleString()}</span>
+                    <span className="siv-us-val">${Number(v.potentialUnitSavings || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                     <span className="siv-us-label">savings per case</span>
                   </div>
                   <button
@@ -710,7 +710,7 @@ export default function SurgeonImplantVarianceView({
                     </td>
                     <td>
                       <span className={`siv-val-bold ${v.wasteCostTotal > 500 ? 'siv-text-crimson' : 'siv-text-emerald'}`}>
-                        ${v.wasteCostTotal.toLocaleString()}
+                        ${Number(v.wasteCostTotal || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </span>
                     </td>
                     <td>
@@ -754,21 +754,21 @@ export default function SurgeonImplantVarianceView({
               <div className="siv-modal-kpi-grid">
                 <div className="siv-mkpi-card">
                   <span className="siv-mkpi-label">Surgeon Avg Cost</span>
-                  <span className="siv-mkpi-val">${selectedVariance.surgeonAvgImplantCost.toLocaleString()}</span>
+                  <span className="siv-mkpi-val">${Number(selectedVariance.surgeonAvgImplantCost || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                 </div>
                 <div className="siv-mkpi-card">
                   <span className="siv-mkpi-label">Peer Median</span>
-                  <span className="siv-mkpi-val">${selectedVariance.peerMedianImplantCost.toLocaleString()}</span>
+                  <span className="siv-mkpi-val">${Number(selectedVariance.peerMedianImplantCost || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                 </div>
                 <div className="siv-mkpi-card">
                   <span className="siv-mkpi-label">Unit Variance</span>
                   <span className={`siv-mkpi-val ${selectedVariance.unitCostVariance > 0 ? 'siv-text-crimson' : 'siv-text-emerald'}`}>
-                    {selectedVariance.unitCostVariance > 0 ? '+' : ''}${selectedVariance.unitCostVariance.toLocaleString()} ({selectedVariance.variancePct}%)
+                    {selectedVariance.unitCostVariance > 0 ? '+' : ''}${Number(selectedVariance.unitCostVariance || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ({selectedVariance.variancePct}%)
                   </span>
                 </div>
                 <div className="siv-mkpi-card">
                   <span className="siv-mkpi-label">Total Excess Spend</span>
-                  <span className="siv-mkpi-val siv-text-crimson">${selectedVariance.totalExcessSpend.toLocaleString()}</span>
+                  <span className="siv-mkpi-val siv-text-crimson">${Number(selectedVariance.totalExcessSpend || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                 </div>
               </div>
 
@@ -779,13 +779,13 @@ export default function SurgeonImplantVarianceView({
                     <span className="siv-mcomp-header">Current Primary Construct</span>
                     <div className="siv-mcomp-vendor">{selectedVariance.primaryVendorName}</div>
                     <div className="siv-mcomp-name">{selectedVariance.primaryConstructName}</div>
-                    <div className="siv-mcomp-cost">Surgeon Cost: ${selectedVariance.surgeonAvgImplantCost.toLocaleString()}</div>
+                    <div className="siv-mcomp-cost">Surgeon Cost: ${Number(selectedVariance.surgeonAvgImplantCost || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
                   </div>
                   <div className="siv-mcomp-col siv-mcomp-rec">
                     <span className="siv-mcomp-header">Recommended Contracted Formulation</span>
                     <div className="siv-mcomp-vendor">Contracted Formulary</div>
                     <div className="siv-mcomp-name">{selectedVariance.recommendedSubstitute}</div>
-                    <div className="siv-mcomp-cost siv-text-emerald">Contract Target: ${selectedVariance.contractBaselineCost.toLocaleString()}</div>
+                    <div className="siv-mcomp-cost siv-text-emerald">Contract Target: ${Number(selectedVariance.contractBaselineCost || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
                   </div>
                 </div>
               </div>
@@ -794,7 +794,7 @@ export default function SurgeonImplantVarianceView({
                 <h4 className="siv-msec-title">Clinical Supply Chain Action Plan</h4>
                 <div className="siv-action-plan-box">
                   <p className="siv-aplan-text">
-                    By standardizing CPT {selectedVariance.cptCode} from {selectedVariance.primaryConstructName} to {selectedVariance.recommendedSubstitute}, the facility realizes <strong>${selectedVariance.potentialUnitSavings.toLocaleString()}</strong> per case in direct implant cost reduction. Over {selectedVariance.caseCount} annual surgical cases, this generates <strong>${selectedVariance.potentialTotalSavings.toLocaleString()}</strong> in net facility contribution margin improvement with zero degradation in clinical outcomes.
+                    By standardizing CPT {selectedVariance.cptCode} from {selectedVariance.primaryConstructName} to {selectedVariance.recommendedSubstitute}, the facility realizes <strong>${Number(selectedVariance.potentialUnitSavings || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong> per case in direct implant cost reduction. Over {selectedVariance.caseCount} annual surgical cases, this generates <strong>${Number(selectedVariance.potentialTotalSavings || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong> in net facility contribution margin improvement with zero degradation in clinical outcomes.
                   </p>
                 </div>
               </div>

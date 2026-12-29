@@ -136,7 +136,7 @@ export default function CodingAssistantModal({
     >
       <div
         style={{
-          width: '850px',
+          width: '850px', maxWidth: '95vw',
           maxWidth: '95vw',
           maxHeight: '90vh',
           backgroundColor: 'var(--bg-app, #0b1329)',

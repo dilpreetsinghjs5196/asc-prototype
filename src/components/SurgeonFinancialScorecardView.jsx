@@ -140,6 +140,12 @@ export default function SurgeonFinancialScorecardView({
     return ['ALL', ...Array.from(new Set(list))];
   }, [scorecards]);
 
+  useEffect(() => {
+    if (selectedSpecialty !== 'ALL' && !specialties.includes(selectedSpecialty)) {
+      setSelectedSpecialty('ALL');
+    }
+  }, [specialties, selectedSpecialty]);
+
   const [showOverview, setShowOverview] = useState(false);
 
   // Filter scorecards
@@ -156,15 +162,15 @@ export default function SurgeonFinancialScorecardView({
     });
   }, [scorecards, selectedSpecialty, searchQuery]);
 
-  // Aggregate facility KPIs
+  // Aggregate facility KPIs (reactive to active filters)
   const facilityKpis = useMemo(() => {
-    return calculateFacilityFinancialKpis(scorecards);
-  }, [scorecards]);
+    return calculateFacilityFinancialKpis(filteredScorecards);
+  }, [filteredScorecards]);
 
-  // Aggregate all CPTs
+  // Aggregate all CPTs (reactive to active filters)
   const allCpts = useMemo(() => {
     const list = [];
-    scorecards.forEach(s => {
+    filteredScorecards.forEach(s => {
       if (s.cptEconomics) {
         s.cptEconomics.forEach(c => {
           list.push({
@@ -176,7 +182,7 @@ export default function SurgeonFinancialScorecardView({
       }
     });
     return list.sort((a, b) => (b.marginPerOrHour || 0) - (a.marginPerOrHour || 0));
-  }, [scorecards]);
+  }, [filteredScorecards]);
 
   if (showOverview) {
     const totalCases = facilityKpis?.totalCases ?? 0;
@@ -184,8 +190,8 @@ export default function SurgeonFinancialScorecardView({
     const grossBilled = facilityKpis?.totalGrossBilled ?? 0;
     const netMargin = facilityKpis?.totalContributionMargin ?? 0;
     const avgMarginHr = facilityKpis?.avgMarginPerOrHour ?? 0;
-    const realizationPct = facilityKpis?.collectionRealizationPct ?? 0;
-    const topSurgeon = [...scorecards].sort((a, b) => (b.contributionMargin || 0) - (a.contributionMargin || 0))[0];
+    const realizationPct = facilityKpis?.facilityRealizationPct ?? facilityKpis?.collectionRealizationPct ?? 0;
+    const topSurgeon = [...filteredScorecards].sort((a, b) => (b.netContributionMargin || b.contributionMargin || 0) - (a.netContributionMargin || a.contributionMargin || 0))[0];
 
     return (
       <div className="sfs-container">
@@ -257,12 +263,12 @@ export default function SurgeonFinancialScorecardView({
             <div>
               <strong style={{ color: 'var(--text-primary)' }}>1. Top Margin Contributor:</strong>{' '}
               {topSurgeon
-                ? `${topSurgeon.surgeonName} (${topSurgeon.specialty}) leads with $${Number(topSurgeon.contributionMargin || 0).toLocaleString()} net contribution margin across ${topSurgeon.totalCases} cases.`
+                ? `${topSurgeon.surgeonName} (${topSurgeon.specialty}) leads with $${Number(topSurgeon.contributionMargin || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} net contribution margin across ${topSurgeon.totalCases} cases.`
                 : 'No surgeon financial data available yet.'}
             </div>
             <div>
               <strong style={{ color: 'var(--text-primary)' }}>2. OR-Hour Yield vs. Benchmark:</strong>{' '}
-              Facility average margin per OR-hour is <strong>${Number(avgMarginHr).toLocaleString()}/hr</strong> (benchmark: $1,800/hr).
+              Facility average margin per OR-hour is <strong>${Number(avgMarginHr).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}/hr</strong> (benchmark: $1,800/hr).
             </div>
             <div>
               <strong style={{ color: 'var(--text-primary)' }}>3. Collection Realization Gap:</strong>{' '}
@@ -332,7 +338,7 @@ export default function SurgeonFinancialScorecardView({
                   s.netCollections,
                   s.collectionRealizationPct,
                   s.totalDirectCost,
-                  s.contributionMargin ?? '',
+                  s.netContributionMargin ?? s.contributionMargin ?? '',
                   s.marginPerOrHour ?? ''
                 ].map(escapeCsv).join(',')
               );
@@ -446,13 +452,13 @@ export default function SurgeonFinancialScorecardView({
           tabIndex={0}
           title="Avg Margin / OR-Hour: Facility-wide net contribution margin generated per hour of operating room occupancy (benchmark: $1,800/OR-hr)."
           onClick={() => {
-            const top = scorecards.filter(s => s.totalCases > 0).slice().sort((a, b) => (b.marginPerOrHour || 0) - (a.marginPerOrHour || 0))[0];
+            const top = filteredScorecards.filter(s => s.totalCases > 0).slice().sort((a, b) => (b.marginPerOrHour || 0) - (a.marginPerOrHour || 0))[0];
             if (top) setSelectedSurgeon(top);
           }}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') {
               e.preventDefault();
-              const top = scorecards.filter(s => s.totalCases > 0).slice().sort((a, b) => (b.marginPerOrHour || 0) - (a.marginPerOrHour || 0))[0];
+              const top = filteredScorecards.filter(s => s.totalCases > 0).slice().sort((a, b) => (b.marginPerOrHour || 0) - (a.marginPerOrHour || 0))[0];
               if (top) setSelectedSurgeon(top);
             }
           }}
@@ -461,7 +467,7 @@ export default function SurgeonFinancialScorecardView({
             <span className="sfs-kpi-label">Avg Margin / OR-Hour</span>
             <Clock className="sfs-kpi-icon sfs-icon-emerald" size={18} />
           </div>
-          <div className="sfs-kpi-value">${facilityKpis.avgMarginPerOrHour.toLocaleString()} <span className="sfs-unit">/ hr</span></div>
+          <div className="sfs-kpi-value">${Number(facilityKpis.avgMarginPerOrHour || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} <span className="sfs-unit">/ hr</span></div>
           <div className="sfs-kpi-meta">Benchmark: $1,800 / OR-hr →</div>
         </div>
 
@@ -606,10 +612,10 @@ export default function SurgeonFinancialScorecardView({
                       </div>
                     </td>
                     <td>
-                      <span className="sfs-val-bold">${s.grossBilledCharges.toLocaleString()}</span>
+                      <span className="sfs-val-bold">${Number(s.grossBilledCharges || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                     </td>
                     <td>
-                      <span className="sfs-val-emerald">${s.netCollections.toLocaleString()}</span>
+                      <span className="sfs-val-emerald">${Number(s.netCollections || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                     </td>
                     <td>
                       <span className={`sfs-badge-pill ${s.collectionRealizationPct >= 68 ? 'sfs-badge-emerald' : s.collectionRealizationPct >= 62 ? 'sfs-badge-amber' : 'sfs-badge-crimson'}`}>
@@ -618,19 +624,19 @@ export default function SurgeonFinancialScorecardView({
                     </td>
                     <td>
                       <div className="sfs-metric-cell">
-                        <span className="sfs-val-bold">${s.totalDirectCost.toLocaleString()}</span>
-                        <span className="sfs-sub-muted">${Math.round(s.totalDirectCost / s.totalCases).toLocaleString()} / case</span>
+                        <span className="sfs-val-bold">${Number(s.totalDirectCost || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                        <span className="sfs-sub-muted">${Number(s.totalCases > 0 ? s.totalDirectCost / s.totalCases : 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} / case</span>
                       </div>
                     </td>
                     <td>
                       <div className="sfs-metric-cell">
-                        <span className="sfs-val-emerald">${s.netContributionMargin.toLocaleString()}</span>
+                        <span className="sfs-val-emerald">${Number(s.netContributionMargin || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                         <span className="sfs-sub-muted">{s.contributionMarginPct}% Margin</span>
                       </div>
                     </td>
                     <td>
                       <div className="sfs-margin-cell">
-                        <span className="sfs-margin-val">${Math.round(s.marginPerOrHour).toLocaleString()}</span>
+                        <span className="sfs-margin-val">${Number(s.marginPerOrHour || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                         <span className="sfs-percentile-tag">{s.facilityPercentileRank}th %ile</span>
                       </div>
                     </td>
@@ -673,30 +679,30 @@ export default function SurgeonFinancialScorecardView({
                     <span className="sfs-wcard-sub">{s.specialty} • {s.totalCases} Total Cases</span>
                   </div>
                   <span className="sfs-badge-pill sfs-badge-emerald">
-                    ${Math.round(s.marginPerOrHour).toLocaleString()} / hr
+                    ${Number(s.marginPerOrHour || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} / hr
                   </span>
                 </div>
 
                 <div className="sfs-waterfall-steps">
                   <div className="sfs-wstep">
                     <span className="sfs-wstep-label">Gross Billed</span>
-                    <span className="sfs-wstep-val">${s.grossBilledCharges.toLocaleString()}</span>
+                    <span className="sfs-wstep-val">${Number(s.grossBilledCharges || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                   </div>
                   <div className="sfs-wstep sfs-wstep-deduct">
                     <span className="sfs-wstep-label">Contractual Write-offs</span>
-                    <span className="sfs-wstep-val">- ${s.contractualAdjustments.toLocaleString()}</span>
+                    <span className="sfs-wstep-val">- ${Number(s.contractualAdjustments || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                   </div>
                   <div className="sfs-wstep sfs-wstep-subtotal">
                     <span className="sfs-wstep-label">Net Collections</span>
-                    <span className="sfs-wstep-val">${s.netCollections.toLocaleString()} ({s.collectionRealizationPct}%)</span>
+                    <span className="sfs-wstep-val">${Number(s.netCollections || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ({s.collectionRealizationPct}%)</span>
                   </div>
                   <div className="sfs-wstep sfs-wstep-deduct">
                     <span className="sfs-wstep-label">Total Direct Costs</span>
-                    <span className="sfs-wstep-val">- ${s.totalDirectCost.toLocaleString()}</span>
+                    <span className="sfs-wstep-val">- ${Number(s.totalDirectCost || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                   </div>
                   <div className="sfs-wstep sfs-wstep-total">
                     <span className="sfs-wstep-label">Net Contribution Margin</span>
-                    <span className="sfs-wstep-val">${s.netContributionMargin.toLocaleString()}</span>
+                    <span className="sfs-wstep-val">${Number(s.netContributionMargin || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                   </div>
                 </div>
 
@@ -778,19 +784,19 @@ export default function SurgeonFinancialScorecardView({
                       <span className="sfs-sub-muted">{cpt.avgDuration} mins</span>
                     </td>
                     <td>
-                      <span className="sfs-val-bold">${cpt.avgBilled.toLocaleString()}</span>
+                      <span className="sfs-val-bold">${Number(cpt.avgBilled || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                     </td>
                     <td>
-                      <span className="sfs-val-emerald">${cpt.avgCollected.toLocaleString()}</span>
+                      <span className="sfs-val-emerald">${Number(cpt.avgCollected || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                     </td>
                     <td>
-                      <span className="sfs-sub-muted">${cpt.avgDirectCost.toLocaleString()}</span>
+                      <span className="sfs-sub-muted">${Number(cpt.avgDirectCost || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                     </td>
                     <td>
-                      <span className="sfs-val-emerald">${cpt.avgContributionMargin.toLocaleString()}</span>
+                      <span className="sfs-val-emerald">${Number(cpt.avgContributionMargin || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                     </td>
                     <td>
-                      <span className="sfs-margin-val">${Math.round(cpt.marginPerOrHour).toLocaleString()} / hr</span>
+                      <span className="sfs-margin-val">${Number(cpt.marginPerOrHour || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} / hr</span>
                     </td>
                   </tr>
                 ))}
@@ -818,11 +824,11 @@ export default function SurgeonFinancialScorecardView({
               <div className="sfs-modal-kpi-grid">
                 <div className="sfs-mkpi-card">
                   <span className="sfs-mkpi-label">Gross Billed</span>
-                  <span className="sfs-mkpi-val">${selectedSurgeon.grossBilledCharges.toLocaleString()}</span>
+                  <span className="sfs-mkpi-val">${Number(selectedSurgeon.grossBilledCharges || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                 </div>
                 <div className="sfs-mkpi-card">
                   <span className="sfs-mkpi-label">Net Collections</span>
-                  <span className="sfs-mkpi-val sfs-val-emerald">${selectedSurgeon.netCollections.toLocaleString()}</span>
+                  <span className="sfs-mkpi-val sfs-val-emerald">${Number(selectedSurgeon.netCollections || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                 </div>
                 <div className="sfs-mkpi-card">
                   <span className="sfs-mkpi-label">Realization Rate</span>
@@ -830,7 +836,7 @@ export default function SurgeonFinancialScorecardView({
                 </div>
                 <div className="sfs-mkpi-card">
                   <span className="sfs-mkpi-label">Margin / OR-Hour</span>
-                  <span className="sfs-mkpi-val sfs-val-blue">${Math.round(selectedSurgeon.marginPerOrHour).toLocaleString()}</span>
+                  <span className="sfs-mkpi-val sfs-val-blue">${Number(selectedSurgeon.marginPerOrHour || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                 </div>
               </div>
 
@@ -840,22 +846,22 @@ export default function SurgeonFinancialScorecardView({
                 <div className="sfs-mcost-grid">
                   <div className="sfs-mcost-card">
                     <span className="sfs-mcost-label">Direct Clinical Labor</span>
-                    <span className="sfs-mcost-val">${selectedSurgeon.directLaborCost.toLocaleString()}</span>
+                    <span className="sfs-mcost-val">${Number(selectedSurgeon.directLaborCost || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                     <span className="sfs-mcost-sub">OR Nurse & Scrub Tech</span>
                   </div>
                   <div className="sfs-mcost-card">
                     <span className="sfs-mcost-label">Implant Hardware</span>
-                    <span className="sfs-mcost-val">${selectedSurgeon.directImplantCost.toLocaleString()}</span>
+                    <span className="sfs-mcost-val">${Number(selectedSurgeon.directImplantCost || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                     <span className="sfs-mcost-sub">Prostheses, Screws & Plates</span>
                   </div>
                   <div className="sfs-mcost-card">
                     <span className="sfs-mcost-label">General Supplies</span>
-                    <span className="sfs-mcost-val">${selectedSurgeon.directSupplyCost.toLocaleString()}</span>
+                    <span className="sfs-mcost-val">${Number(selectedSurgeon.directSupplyCost || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                     <span className="sfs-mcost-sub">Packs, Drapes & Sutures</span>
                   </div>
                   <div className="sfs-mcost-card">
                     <span className="sfs-mcost-label">Sterile Processing</span>
-                    <span className="sfs-mcost-val">${selectedSurgeon.directSterileCost.toLocaleString()}</span>
+                    <span className="sfs-mcost-val">${Number(selectedSurgeon.directSterileCost || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                     <span className="sfs-mcost-sub">Tray Autoclave Cycles</span>
                   </div>
                 </div>
@@ -888,7 +894,7 @@ export default function SurgeonFinancialScorecardView({
                           <td className="sfs-val-emerald">${c.avgCollected.toLocaleString()}</td>
                           <td>${c.avgDirectCost.toLocaleString()}</td>
                           <td className="sfs-val-emerald">${c.avgContributionMargin.toLocaleString()}</td>
-                          <td><strong>${Math.round(c.marginPerOrHour).toLocaleString()} / hr</strong></td>
+                          <td><strong>${Number(c.marginPerOrHour || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} / hr</strong></td>
                         </tr>
                       ))}
                     </tbody>

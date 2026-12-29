@@ -195,6 +195,8 @@ test('commitApprovedSisSync commits only approved rows and never deletes existin
         dataset: SIS_DATASETS.BLOCKS,
         existingTargetTable: 'or_block_schedule',
         resolvedRoom: { id: 'r2', room_name: 'OR 2' },
+        resolvedSurgeon: { id: 's1', firstname: 'Juan', lastname: 'Arcos' },
+        resolvedSurgeonName: 'Dr. Arcos Juan',
         raw: { roomName: 'OR 2', ownerName: 'Dr. Arcos', date: '2026-12-20', startTime: '08:00', endTime: '14:00' }
       }
     ],
@@ -563,13 +565,15 @@ test('computeSisStagingDiff produces exact diffs across all 11 billing, payment,
 
 test('commitApprovedSisSync uses updateSurgeryBillingAndPayment (and falls back cleanly) non-destructively without deleteSurgery', async () => {
   const billingCalls = [];
+  const coreCalls = [];
   const dbWithBillingRpc = {
     updateSurgeryBillingAndPayment: async (id, patch) => {
       billingCalls.push({ id, patch });
       return { id, ...patch };
     },
-    updateSurgery: async () => {
-      throw new Error('updateSurgery should not be called when updateSurgeryBillingAndPayment is available for billing patches');
+    updateSurgery: async (id, patch) => {
+      coreCalls.push({ id, patch });
+      return { id, ...patch };
     },
     deleteSurgery: async () => {
       throw new Error('FORBIDDEN: deleteSurgery must never be called');

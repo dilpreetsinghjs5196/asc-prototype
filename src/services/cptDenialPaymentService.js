@@ -229,6 +229,7 @@ export function calculateFacilityDenialPaymentKpis(cptList = []) {
   let totalCleanClaims = 0;
   let totalDeniedClaims = 0;
   let totalDaysTimesClaims = 0;
+  let totalDaysWeightedClaims = 0;
   let totalPaidClaims = 0;
   let totalUnderpaymentVariance = 0.0;
   let totalOverturnedDollars = 0.0;
@@ -246,7 +247,8 @@ export function calculateFacilityDenialPaymentKpis(cptList = []) {
     const billed = cpt.totalBilledClaims || 0;
     const clean = cpt.cleanClaimsCount || 0;
     const denied = cpt.firstPassDeniedClaims || 0;
-    const days = cpt.avgDaysToPay || 0;
+    const hasAvgDays = cpt.avgDaysToPay !== null && cpt.avgDaysToPay !== undefined && Number.isFinite(Number(cpt.avgDaysToPay));
+    const days = hasAvgDays ? Number(cpt.avgDaysToPay) : 0;
     const paid = billed - denied;
     const underpayVar = cpt.underpaymentVarianceDollars || 0;
     const overturnDollars = cpt.overturnedDollars || 0;
@@ -257,7 +259,10 @@ export function calculateFacilityDenialPaymentKpis(cptList = []) {
     totalCleanClaims += clean;
     totalDeniedClaims += denied;
     totalPaidClaims += Math.max(0, paid);
-    totalDaysTimesClaims += days * billed;
+    if (hasAvgDays && billed > 0) {
+      totalDaysTimesClaims += days * billed;
+      totalDaysWeightedClaims += billed;
+    }
     totalUnderpaymentVariance += underpayVar;
     totalOverturnedDollars += overturnDollars;
     totalAppealedClaims += appealed;
@@ -271,7 +276,7 @@ export function calculateFacilityDenialPaymentKpis(cptList = []) {
 
   const facilityCleanClaimRate = calculateCleanClaimRate(totalCleanClaims, totalBilledClaims);
   const facilityDenialRate = calculateDenialRate(totalDeniedClaims, totalBilledClaims);
-  const facilityAvgDaysToPay = totalBilledClaims > 0 ? Number((totalDaysTimesClaims / totalBilledClaims).toFixed(1)) : 0.0;
+  const facilityAvgDaysToPay = totalDaysWeightedClaims > 0 ? Number((totalDaysTimesClaims / totalDaysWeightedClaims).toFixed(1)) : 0.0;
   const facilityOverturnRate = calculateOverturnRate(totalOverturnedClaims, totalAppealedClaims);
 
   return {

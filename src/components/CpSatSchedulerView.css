@@ -291,8 +291,10 @@
 }
 
 .cps-strat-btn:hover {
-  background-color: #f1f5f9;
-  border-color: #94a3b8;
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 .cps-strat-btn-active {
@@ -317,6 +319,9 @@
   gap: 8px;
   border-bottom: 1px solid #e2e8f0;
   padding-bottom: 2px;
+  overflow-x: auto;
+  max-width: 100%;
+  -webkit-overflow-scrolling: touch;
 }
 
 .cps-nav-tab {
@@ -1078,3 +1083,7 @@
   color: #ffffff !important;
 }
 
+
+@media (max-width: 640px) {
+  .cps-obj-grid { grid-template-columns: 1fr; }
+}

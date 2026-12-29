@@ -46,6 +46,7 @@ function formatSafeMarkdownLine(line = '') {
 
 export default function AIAnalystView({
   surgeries = null,
+  allSurgeries = null,
   surgeonsList = [],
   patients = [],
   cptCodes = [],
@@ -72,6 +73,7 @@ export default function AIAnalystView({
     isLiveMode
       ? {
           surgeries,
+          allSurgeries: Array.isArray(allSurgeries) ? allSurgeries : surgeries,
           surgeons: surgeonsList,
           patients,
           cptCodes,
@@ -91,6 +93,7 @@ export default function AIAnalystView({
   ), [
     isLiveMode,
     surgeries,
+    allSurgeries,
     surgeonsList,
     patients,
     cptCodes,
@@ -176,7 +179,7 @@ export default function AIAnalystView({
     return calculateAiAnalystKpis(['session-active-1'], auditLogs);
   }, [auditLogs]);
 
-  const handleSendMessage = (queryToSend = inputQuery) => {
+  const handleSendMessage = async (queryToSend = inputQuery) => {
     const query = queryToSend.trim();
     if (!query || isProcessing) return;
 
@@ -189,11 +192,12 @@ export default function AIAnalystView({
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     };
 
-    setMessages(prev => [...prev, userMsg]);
+    const nextHistory = [...messages, userMsg];
+    setMessages(nextHistory);
     setInputQuery('');
     setIsProcessing(true);
 
-    setTimeout(async () => {
+    try {
       const sessionContext = {
         facilityId: activeFacilityId,
         userId: activeUserId,
@@ -201,7 +205,7 @@ export default function AIAnalystView({
         ...(liveContext ? { liveContext } : {})
       };
 
-      const result = await processAnalystQueryWithLLM(query, messages, sessionContext);
+      const result = await processAnalystQueryWithLLM(query, nextHistory, sessionContext);
 
       const assistantMsg = {
         id: `msg-resp-${Date.now()}`,
@@ -229,9 +233,21 @@ export default function AIAnalystView({
         }));
         setAuditLogs(prev => [...newLogs, ...prev]);
       }
-
+    } catch (err) {
+      setMessages(prev => [
+        ...prev,
+        {
+          id: `msg-err-${Date.now()}`,
+          senderRole: 'ASSISTANT',
+          text: `Sorry, I encountered an error analyzing that request: ${err?.message || 'Please try again.'}`,
+          toolCalls: [],
+          citations: [],
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        }
+      ]);
+    } finally {
       setIsProcessing(false);
-    }, 350);
+    }
   };
 
   const handleClearChat = () => {

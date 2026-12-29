@@ -202,10 +202,11 @@ export function completedCases(ctx) {
 }
 
 export function cancelledCases(ctx) {
-  const C = ctx.inScope.filter((r) => !r.f.lifecycle.include);
+  const C = ctx.inScope.filter((r) => r.f.lifecycle.reason === 'CANCELLED');
+  const denom = ctx.inScope.filter((r) => r.f.lifecycle.include || r.f.lifecycle.reason === 'CANCELLED').length;
   const byReason = groupBy(C, (r) => r.s?.cancellation_reason || r.s?.cancel_reason || r.f.lifecycle.reason || 'Unspecified').map(([reason, rr]) => ({ reason, cases: rr.length, share_pct: pct(rr.length, C.length) })).sort((a, b) => b.cases - a.cases);
-  const t = table('byReason', 'Cancelled / excluded cases by reason', cols('reason|Reason', 'cases|Cases|integer|sum', 'share_pct|Share %|percent'), byReason);
-  return { kpis: [kpi('cancelledCases', 'Cancelled / excluded cases', C.length, 'integer', 'ACTUAL'), kpi('cancellationRatePct', 'Cancellation rate %', pct(C.length, ctx.inScope.length), 'percent', ctx.inScope.length ? 'ACTUAL' : 'UNAVAILABLE')], sections: [t], executiveSummary: [`${C.length} of ${ctx.inScope.length} in-scope cases were cancelled or excluded.`], missingData: [] };
+  const t = table('byReason', 'Cancelled cases by reason', cols('reason|Reason', 'cases|Cases|integer|sum', 'share_pct|Share %|percent'), byReason);
+  return { kpis: [kpi('cancelledCases', 'Cancelled cases', C.length, 'integer', 'ACTUAL'), kpi('cancellationRatePct', 'Cancellation rate %', pct(C.length, denom), 'percent', denom ? 'ACTUAL' : 'UNAVAILABLE')], sections: [t], executiveSummary: [`${C.length} of ${denom} completed/cancelled cases were cancelled.`], missingData: [] };
 }
 export const caseCancellationReasons = (ctx) => cancelledCases(ctx);
 

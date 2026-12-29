@@ -30,6 +30,12 @@ export const ASC_TERM_GLOSSARY = {
     formula: 'Total Case Revenue ÷ (Total Case Minutes ÷ 60)',
     benchmark: 'Specialty-dependent ($2,200 – $4,800/hr typical)'
   },
+  'Average Revenue per Case': {
+    title: 'Average Revenue per Case',
+    definition: 'Mean net facility revenue generated per active (non-cancelled) surgical case, reported for both the selected calendar month and full calendar year.',
+    formula: 'Total Net Case Revenue ÷ Active Case Count (Monthly & Yearly)',
+    benchmark: 'Specialty-dependent ($2,000 – $6,500/case typical in multi-specialty ASCs)'
+  },
   'Net Margin per OR Hour': {
     title: 'Net Margin per OR Hour',
     definition: 'Net operating profit earned per OR hour after subtracting supply, implant, staffing, and allocated facility overhead.',
@@ -1061,6 +1067,12 @@ export const ASC_TERM_GLOSSARY = {
     definition: 'Aggregate verified cash collected from insurers and patients minus any payer recoupments or patient refunds.',
     formula: 'Sum(Insurance Paid + Patient Paid − Refunds)',
     benchmark: 'Must tie 100% to monthly bank EFT/lockbox deposits'
+  },
+  'Cash Collected': {
+    title: 'Cash Collected (Realized Payments)',
+    definition: 'Actual verified cash received from insurance payers and patients (including pre-DOS prepayments), separate from pending A/R.',
+    formula: 'Sum(Insurance Paid + Patient Paid) across active cases',
+    benchmark: 'Compare against Net Revenue to monitor collection realization'
   },
   'Net Cash Collections': {
     title: 'Net Cash Collections',

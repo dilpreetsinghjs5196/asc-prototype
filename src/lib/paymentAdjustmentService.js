@@ -93,7 +93,7 @@ export function calculatePostingBalances(grossCharge = 0, transactions = []) {
   });
 
   const totalCredits = payerPaid + patientPaid + contractualAdj + adminWriteOff;
-  const netOutstandingAr = Math.round((Number(grossCharge) - totalCredits + refunds - recoupments) * 100) / 100;
+  const netOutstandingAr = Math.round((Number(grossCharge) - totalCredits + refunds + recoupments) * 100) / 100;
 
   return {
     grossCharge: Number(grossCharge),
@@ -105,7 +105,7 @@ export function calculatePostingBalances(grossCharge = 0, transactions = []) {
     totalRefunds: Math.round(refunds * 100) / 100,
     totalRecoupments: Math.round(recoupments * 100) / 100,
     totalCredits: Math.round(totalCredits * 100) / 100,
-    netCashCollected: Math.round((payerPaid + patientPaid - refunds) * 100) / 100,
+    netCashCollected: Math.round((payerPaid + patientPaid - refunds - recoupments) * 100) / 100,
     outstandingArBalance: netOutstandingAr,
     isFullySettled: Math.abs(netOutstandingAr) < 0.01,
     isOverpaid: netOutstandingAr < 0,

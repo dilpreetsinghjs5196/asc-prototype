@@ -286,7 +286,7 @@
 /* Shared Cards & Grids */
 .moa-two-col {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
   gap: 18px;
 }
 
@@ -377,7 +377,10 @@
 }
 
 .moa-clickable-item:hover {
-  border-color: #0d9488;
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
   box-shadow: 0 2px 8px rgba(13, 148, 136, 0.12);
   transform: translateY(-1px);
 }
@@ -483,8 +486,10 @@
 }
 
 .moa-modal-close:hover {
-  color: var(--text-primary, #0f172a);
-  border-color: #94a3b8;
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 .moa-modal-body {
@@ -593,7 +598,10 @@
 }
 
 .moa-input-cell-clickable:hover {
-  border-color: #0d9488;
+  background-color: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
   box-shadow: 0 2px 6px rgba(13, 148, 136, 0.14);
 }
 
@@ -774,7 +782,7 @@
 /* Recommendations Grid */
 .moa-rec-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
   gap: 16px;
 }
 
@@ -924,4 +932,9 @@
   .moa-header-actions {
     display: none;
   }
+}
+
+@media (max-width: 768px) {
+  .moa-header-titles, .moa-thesis-content { min-width: 0; width: 100%; }
+  .moa-health-score-box { border-right: none; border-bottom: 1px solid var(--border-color); padding: 0 0 12px; width: 100%; }
 }

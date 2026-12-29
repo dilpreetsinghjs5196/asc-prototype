@@ -11,7 +11,9 @@ import {
   AlertTriangle,
   X,
   FileText,
-  ClipboardCheck
+  ClipboardCheck,
+  Printer,
+  Download
 } from 'lucide-react';
 import {
   CANONICAL_PAYER_GRADES,
@@ -32,6 +34,7 @@ import {
 } from '../services/payerScorecardReportService';
 import { buildLiveReportViewPayloads } from '../services/liveCaseLogAnalyticsService';
 import { loadFacilityOpexConfig } from '../utils/facilityOpexConfig';
+import { downloadRowsCsv, printReportView } from '../utils/reportExportUtils';
 import './PayerScorecardReportView.css';
 
 const GRADE_BADGE_CLASS = {
@@ -59,7 +62,7 @@ export default function PayerScorecardReportView({
       : null
   ), [isLiveMode, surgeries, surgeonsList, operatingRooms, orBlockSchedule, payers, cptCodes, staffList, activeFacility]);
   const facilityId = useMemo(() => normalizeFacilityId(activeFacility), [activeFacility]);
-  const facilityName = typeof activeFacility === 'object' && activeFacility?.name ? activeFacility.name : 'Naples Surgery Center';
+  const facilityName = typeof activeFacility === 'object' && activeFacility?.name ? activeFacility.name : 'Active Surgery Center';
 
   const [activeSubTab, setActiveSubTab] = useState('leaderboard'); // 'leaderboard' | 'benchmarks' | 'shortfalls' | 'negotiations'
   const [selectedEditionId, setSelectedEditionId] = useState('psr-ed-2026q4');
@@ -81,6 +84,8 @@ export default function PayerScorecardReportView({
   const [variances, setVariances] = useState([]);
   const [negotiationActions, setNegotiationActions] = useState([]);
   const [dispatchLogs, setDispatchLogs] = useState([]);
+  const [liveActions, setLiveActions] = useState([]);
+  const [liveDispatches, setLiveDispatches] = useState([]);
 
   const [draftWeights, setDraftWeights] = useState({
     weight_contract_yield_pct: 35,
@@ -118,25 +123,51 @@ export default function PayerScorecardReportView({
 
         if (!isMounted) return;
         setConfig(cfg);
-        setBenchmarks(bms);
-        setVariances(varRows);
-        setNegotiationActions(acts);
-        setDispatchLogs(dsps);
         if (isLiveMode && liveReports) {
-          const cardsToSet = liveReports.payer.scorecards.filter((c) => (
-            (selectedCategory === 'ALL' || c.payer_category === selectedCategory) &&
+          const rawPayers = liveReports.payer.scorecards || [];
+          const cardsToSet = rawPayers.filter((c) => (
+            (selectedCategory === 'ALL' || String(c.payer_category || '').toUpperCase() === String(selectedCategory).toUpperCase()) &&
             (selectedGrade === 'ALL' || c.grade === selectedGrade)
           ));
+          const catMap = new Map();
+          rawPayers.forEach((p) => {
+            const cat = String(p.payer_category || 'COMMERCIAL').toUpperCase();
+            if (!catMap.has(cat)) catMap.set(cat, { yields: [], days: [], denials: [] });
+            const g = catMap.get(cat);
+            g.yields.push(Number(p.contract_yield_pct || 0));
+            if (Number.isFinite(Number(p.days_to_pay))) g.days.push(Number(p.days_to_pay));
+            g.denials.push(Number(p.denial_rate_pct || 0));
+          });
+          const liveBenchmarks = Array.from(catMap.entries()).map(([cat, g], idx) => ({
+            id: `live-pbm-${idx}`,
+            payer_category: cat,
+            target_yield_pct: g.yields.length ? Math.round((g.yields.reduce((a, b) => a + b, 0) / g.yields.length) * 10) / 10 : 95,
+            target_days_to_pay: g.days.length ? Math.round(g.days.reduce((a, b) => a + b, 0) / g.days.length) : 30,
+            max_denial_rate_pct: g.denials.length ? Math.round((g.denials.reduce((a, b) => a + b, 0) / g.denials.length) * 10) / 10 : 5,
+            target_carveout_recovery_pct: 90,
+          }));
           setTelemetry(liveReports.payer.telemetry);
           setEditions(liveReports.payer.editions);
+          setSelectedEditionId(liveReports.payer.editions[0]?.id || 'psr-live-1');
           setScorecards(cardsToSet);
+          setBenchmarks(liveBenchmarks);
+          setVariances([]);
+          setNegotiationActions(liveActions);
+          setDispatchLogs(liveDispatches);
           if (cardsToSet.length > 0) {
             setSelectedCardId((prev) => (cardsToSet.some((c) => c.id === prev) ? prev : cardsToSet[0].id));
           }
         } else {
+          setBenchmarks(bms);
+          setVariances(varRows);
+          setNegotiationActions(acts);
+          setDispatchLogs(dsps);
           setTelemetry(tel);
           setEditions(eds);
           setScorecards(cards);
+          if (cards.length > 0) {
+            setSelectedCardId(prev => (cards.some(c => c.id === prev) ? prev : cards[0].id));
+          }
         }
         setDraftWeights({
           weight_contract_yield_pct: cfg.weight_contract_yield_pct,
@@ -147,9 +178,6 @@ export default function PayerScorecardReportView({
           target_days_to_pay: cfg.target_days_to_pay,
           critical_renewal_window_days: cfg.critical_renewal_window_days
         });
-        if (cards.length > 0) {
-          setSelectedCardId(prev => (cards.some(c => c.id === prev) ? prev : cards[0].id));
-        }
       } catch (err) {
         if (isMounted) {
           setBanner({ show: true, type: 'error', message: `Failed to load Payer Scorecard: ${err.message}` });
@@ -180,6 +208,15 @@ export default function PayerScorecardReportView({
   const handleCompileEdition = async () => {
     setIsCompiling(true);
     try {
+      if (isLiveMode && liveReports) {
+        setRefreshKey(k => k + 1);
+        setBanner({
+          show: true,
+          type: 'success',
+          message: `Refreshed live payer scorecards (${scorecards.length} payers ranked).`
+        });
+        return;
+      }
       const res = await compilePayerScorecardEdition(facilityId, { period_code: '2026-12' });
       setSelectedEditionId(res.edition.id);
       setRefreshKey(k => k + 1);
@@ -198,13 +235,32 @@ export default function PayerScorecardReportView({
   const handleDispatch = async () => {
     if (!editions[0]) return;
     try {
+      if (isLiveMode && liveReports) {
+        const log = {
+          id: `psr-live-dsp-${Date.now()}`,
+          rpt_execution_code: `PSR-DIST-${Date.now().toString().slice(-6)}`,
+          delivery_channel: 'INTERNAL_LOG',
+          export_format: 'CSV/PRINT',
+          recipient_count: 1,
+          dispatch_status: 'LOGGED',
+          sha256_sync_seal: telemetry?.latest_sync_seal || `sha256-psr-${Date.now().toString(16)}`,
+        };
+        setLiveDispatches((prev) => [log, ...prev]);
+        setDispatchLogs((prev) => [log, ...prev]);
+        setBanner({
+          show: true,
+          type: 'success',
+          message: `Payer scorecard distribution logged (${log.rpt_execution_code}).`
+        });
+        return;
+      }
       const edId = selectedEditionId || editions[0].id;
       const log = await dispatchPayerScorecardDigest(facilityId, edId);
       setRefreshKey(k => k + 1);
       setBanner({
         show: true,
         type: 'success',
-        message: `Payer scorecard packet dispatched via H0 (${log.rpt_execution_code}).`
+        message: `Payer scorecard packet logged (${log.rpt_execution_code}).`
       });
     } catch (err) {
       setBanner({ show: true, type: 'error', message: err.message });
@@ -227,6 +283,26 @@ export default function PayerScorecardReportView({
     e.preventDefault();
     if (!activeCard) return;
     try {
+      if (isLiveMode && liveReports) {
+        if (!actionNote || actionNote.trim().length < 5) {
+          throw new Error('Action note must be at least 5 characters.');
+        }
+        const act = {
+          id: `psr-live-act-${Date.now()}`,
+          payer_code: activeCard.payer_code,
+          action_type: actionType,
+          target_recovery_usd: activeCard.underpayment_leakage_usd || 0,
+          actor_email: 'payer_relations@facility.local',
+          actor_role: 'Contracting / RCM Lead',
+          notes: actionNote.trim(),
+          sha256_seal: `sha256-psr-act-${Date.now().toString(16)}`,
+        };
+        setLiveActions((prev) => [act, ...prev]);
+        setNegotiationActions((prev) => [act, ...prev]);
+        setActionNote('');
+        setBanner({ show: true, type: 'success', message: `Negotiation action logged for ${activeCard.payer_name}.` });
+        return;
+      }
       await recordPayerNegotiationAction(facilityId, activeCard.id, {
         action_type: actionType,
         target_recovery_usd: activeCard.underpayment_leakage_usd,
@@ -240,8 +316,24 @@ export default function PayerScorecardReportView({
     }
   };
 
+  const handleExportCsv = () => {
+    const file = `payer-performance-scorecard-${editions[0]?.period_code || 'live'}.csv`;
+    downloadRowsCsv(file, [
+      { key: 'rank_in_facility', label: 'Rank' },
+      { key: 'payer_name', label: 'Payer' },
+      { key: 'payer_category', label: 'Category' },
+      { key: 'claim_count', label: 'Claims' },
+      { key: 'contract_yield_pct', label: 'Realization / Yield %' },
+      { key: 'days_to_pay', label: 'Days to Pay' },
+      { key: 'denial_rate_pct', label: 'Denial Rate %' },
+      { key: 'composite_score', label: 'Composite Score' },
+      { key: 'grade', label: 'Grade' },
+    ], scorecards);
+    setBanner({ show: true, type: 'success', message: `Exported ${file}.` });
+  };
+
   const fmtCurrency = (v) =>
-    new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(Number(v || 0));
+    new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(v || 0));
 
   return (
     <div className="psr-container">
@@ -250,21 +342,27 @@ export default function PayerScorecardReportView({
         <div className="psr-header-title">
           <div className="psr-title-icon"><Scale size={20} /></div>
           <div>
-            <h2>Payer Reimbursement & Contract Scorecard (H5)</h2>
+            <h2>Payer Reimbursement & Contract Scorecard</h2>
             <p className="psr-subtitle">
               {facilityName} · Conserved 4-Pillar Grading (35/25/25/15) · Contract Yield, Adjudication Velocity & Renewal Radar
             </p>
           </div>
         </div>
         <div className="psr-header-actions">
+          <button type="button" className="psr-btn-secondary" onClick={handleExportCsv}>
+            <Download size={14} /> Export CSV
+          </button>
+          <button type="button" className="psr-btn-secondary" onClick={() => printReportView(`${facilityName} - Payer Performance Report`)}>
+            <Printer size={14} /> Print
+          </button>
           <button type="button" className="psr-btn-secondary" onClick={() => setIsConfigOpen(true)}>
             <Sliders size={14} /> Rubric Weights
           </button>
           <button type="button" className="psr-btn-secondary" onClick={handleCompileEdition} disabled={isCompiling}>
-            <TrendingUp size={14} /> {isCompiling ? 'Compiling...' : 'Compile Edition'}
+            <TrendingUp size={14} /> {isCompiling ? 'Refreshing...' : (isLiveMode ? 'Refresh Scores' : 'Compile Edition')}
           </button>
           <button type="button" className="psr-btn-primary" onClick={handleDispatch}>
-            <Send size={14} /> Dispatch H0 Packet
+            <Send size={14} /> Log Distribution
           </button>
         </div>
       </div>
@@ -351,8 +449,11 @@ export default function PayerScorecardReportView({
             aria-label="Payer Category Filter"
           >
             <option value="ALL">All Categories</option>
-            {benchmarks.map(b => (
-              <option key={b.id} value={b.payer_category}>{String(b.payer_category || 'COMMERCIAL').replace(/_/g, ' ')}</option>
+            {(isLiveMode && liveReports?.payer?.scorecards?.length
+              ? [...new Set(liveReports.payer.scorecards.map((c) => String(c.payer_category || 'COMMERCIAL').toUpperCase()))].sort()
+              : benchmarks.map((b) => String(b.payer_category || 'COMMERCIAL'))
+            ).map((cat) => (
+              <option key={cat} value={cat}>{cat.replace(/_/g, ' ')}</option>
             ))}
           </select>
 
@@ -636,7 +737,7 @@ export default function PayerScorecardReportView({
           </div>
 
           <div className="psr-card-panel">
-            <h3>H0 Confidential Dispatch History (RPT-H5-PAYER-CARD)</h3>
+            <h3>Confidential Distribution History</h3>
             <div className="psr-table-wrap">
               <table className="psr-table">
                 <thead>

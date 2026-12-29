@@ -61,6 +61,7 @@ export default function ReconciliationEngineView({
         reconciliationControlNumber: `REC-DOS-${idx + 1}`,
         claimNumber: cl.patientControlNumber,
         patientName: cl.patientName,
+        dateOfService: cl.dateOfService || '',
         primaryPayerName: cl.primaryPayerName,
         financialClass: String(cl.primaryPayerName || '').toLowerCase().includes('medicare')
           ? 'MEDICARE'
@@ -135,6 +136,15 @@ export default function ReconciliationEngineView({
       const matchesStatus = statusFilter === 'ALL' || item.status === statusFilter;
 
       return matchesSearch && matchesStatus;
+    }).sort((a, b) => {
+      const aFin = Number(a.billedAmount || 0) + Number(a.expectedReimbursement || 0) + Number(a.remittancePaidAmount || 0) + Number(a.bankDepositAmount || 0) + Math.abs(Number(a.varianceAmount || 0));
+      const bFin = Number(b.billedAmount || 0) + Number(b.expectedReimbursement || 0) + Number(b.remittancePaidAmount || 0) + Number(b.bankDepositAmount || 0) + Math.abs(Number(b.varianceAmount || 0));
+      const aHasFin = aFin > 0 ? 1 : 0;
+      const bHasFin = bFin > 0 ? 1 : 0;
+      if (aHasFin !== bHasFin) return bHasFin - aHasFin;
+      const dateCmp = String(b.dateOfService || '').localeCompare(String(a.dateOfService || ''));
+      if (dateCmp !== 0) return dateCmp;
+      return bFin - aFin;
     });
   }, [recordsList, searchQuery, statusFilter]);
 
@@ -246,7 +256,40 @@ export default function ReconciliationEngineView({
           <button
             className="recon-btn recon-btn-secondary"
             onClick={() => {
-              const csv = 'Section,Status\nReconciliation Ledger,Exported';
+              const csvCell = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+              const headers = [
+                'Control Number',
+                'Claim Number',
+                'Date of Service',
+                'Payer',
+                'Financial Class',
+                'Billed Amount',
+                'Expected Reimbursement',
+                'Remittance Paid',
+                'Bank Deposit',
+                'Contractual Adjustment',
+                'Patient Responsibility',
+                'Variance',
+                'Status',
+                'Notes'
+              ];
+              const rows = filteredRecords.map((r) => [
+                r.reconciliationControlNumber,
+                r.claimNumber,
+                r.dateOfService,
+                r.primaryPayerName,
+                r.financialClass,
+                Number(r.billedAmount || 0).toFixed(2),
+                Number(r.expectedReimbursementAmount || r.expectedReimbursement || 0).toFixed(2),
+                Number(r.remittancePaidAmount || 0).toFixed(2),
+                Number(r.bankDepositAmount || 0).toFixed(2),
+                Number(r.contractualAdjustmentAmount || 0).toFixed(2),
+                Number(r.patientResponsibilityAmount || 0).toFixed(2),
+                Number(r.varianceAmount || 0).toFixed(2),
+                r.status,
+                r.notes || ''
+              ]);
+              const csv = [headers.map(csvCell).join(','), ...rows.map((row) => row.map(csvCell).join(','))].join('\n');
               const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
               const url = URL.createObjectURL(blob);
               const a = document.createElement('a');
@@ -282,15 +325,23 @@ export default function ReconciliationEngineView({
         <div className="recon-kpi-card">
           <div className="recon-kpi-card-header">
             <span className="recon-kpi-label">CLEAN MATCH RATE</span>
-            <CheckCircle2 size={18} className={kpis.benchmarkPassed ? 'text-emerald' : 'text-rose'} />
+            <CheckCircle2 size={18} className={(kpis.totalReconciledDollars > 0 && kpis.benchmarkPassed) ? 'text-emerald' : 'text-amber'} />
           </div>
-          <div className={`recon-kpi-number ${kpis.benchmarkPassed ? 'text-emerald' : 'text-rose'}`}>
-            {kpis.cleanMatchRatePct}%
+          <div className={`recon-kpi-number ${(kpis.totalReconciledDollars > 0 && kpis.benchmarkPassed) ? 'text-emerald' : 'text-amber'}`}>
+            {(kpis.totalReconciledDollars === 0 && kpis.totalUnderpaymentExposure === 0 && kpis.totalSuspenseExposure === 0 && recordsList.length > 0)
+              ? 'N/A (No 835)'
+              : `${kpis.cleanMatchRatePct}%`}
           </div>
           <div className="recon-kpi-subtext">
-            <span className={`recon-badge ${kpis.benchmarkPassed ? 'bg-emerald-950/40 text-emerald-600 border-emerald-800' : 'bg-rose-950/40 text-rose-600 border-rose-800'}`}>
-              ASC Target: ≥ 98.0% {kpis.benchmarkPassed ? '✓ Compliant' : '⚠ Action Needed'}
-            </span>
+            {(kpis.totalReconciledDollars === 0 && kpis.totalUnderpaymentExposure === 0 && kpis.totalSuspenseExposure === 0 && recordsList.length > 0) ? (
+              <span className="recon-badge bg-amber-950/30 text-amber-600 border-amber-700">
+                Awaiting 835 ERA / Bank Feed ({recordsList.length} open)
+              </span>
+            ) : (
+              <span className={`recon-badge ${kpis.benchmarkPassed ? 'bg-emerald-950/40 text-emerald-600 border-emerald-800' : 'bg-rose-950/40 text-rose-600 border-rose-800'}`}>
+                ASC Target: ≥ 98.0% {kpis.benchmarkPassed ? '✓ Compliant' : '⚠ Action Needed'}
+              </span>
+            )}
           </div>
         </div>
 
@@ -414,7 +465,7 @@ export default function ReconciliationEngineView({
                   <th>Billed / Expected</th>
                   <th>Remit Paid / Bank Deposit</th>
                   <th>CO-45 Adj / PR Share</th>
-                  <th>Variance ($\Delta$)</th>
+                  <th>Variance (&Delta;)</th>
                   <th>Status & Action</th>
                 </tr>
               </thead>

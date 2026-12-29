@@ -560,7 +560,7 @@ export default function PaymentVarianceValidationView({
               </span>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(440px, 1fr))', gap: '1rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 440px), 1fr))', gap: '1rem' }}>
               {variances.map(pv => (
                 <div key={pv.id} className="claim-line-evidence-card">
                   <div className="claim-line-evidence-header">
@@ -635,7 +635,7 @@ export default function PaymentVarianceValidationView({
               </span>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '1rem' }}>
               {outcomeDistribution.map(d => (
                 <div
                   key={d.id}

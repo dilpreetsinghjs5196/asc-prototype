@@ -1,6 +1,11 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { findBlockScheduleWarnings } from '../src/utils/blockScheduleGuard.js';
+import {
+  findBlockScheduleWarnings,
+  isOpenTimeBlock,
+  surgeonHasBlockOnDate,
+  surgeonHoldsAnyBlock
+} from '../src/utils/blockScheduleGuard.js';
 import { buildLiveOrAndBlockUtilization } from '../src/services/liveCaseLogAnalyticsService.js';
 
 const surgeon = { id: 7, name: 'Dr. Smith John', firstname: 'John', lastname: 'Smith' };
@@ -35,6 +40,79 @@ describe('Block schedule guard', () => {
     const otherRoom = findBlockScheduleWarnings({ blocks, date: '2026-12-16', startTime: '10:00', surgeon, surgeonHasBlock: true, roomLabel: 'OR 4' });
     assert.deepEqual(after, []);
     assert.deepEqual(otherRoom, []);
+  });
+
+  it('skips OUT_OF_BLOCK warning for open-pool (non-block) surgeons but still warns on other surgeon block overlap', () => {
+    const openPoolSurgeon = { id: 42, name: 'Dr. Rivera Elena', firstname: 'Elena', lastname: 'Rivera' };
+    const freeRoom = findBlockScheduleWarnings({
+      blocks,
+      date: '2026-12-17',
+      startTime: '08:00',
+      durationMinutes: 60,
+      surgeon: openPoolSurgeon,
+      surgeonHasBlock: false,
+      isBlockHolder: false,
+      roomLabel: 'OR 3'
+    });
+    assert.deepEqual(freeRoom, []);
+
+    const overlapping = findBlockScheduleWarnings({
+      blocks,
+      date: '2026-12-16',
+      startTime: '09:00',
+      durationMinutes: 60,
+      surgeon: openPoolSurgeon,
+      surgeonHasBlock: false,
+      isBlockHolder: false,
+      roomLabel: 'OR 2'
+    });
+    assert.deepEqual(overlapping.map(x => x.type), ['OTHER_SURGEON_BLOCK']);
+  });
+
+  it('never treats OPEN_TIME blocks as OTHER_SURGEON_BLOCK', () => {
+    const openPoolSurgeon = { id: 42, name: 'Dr. Rivera Elena', firstname: 'Elena', lastname: 'Rivera' };
+    const blocksWithOpen = [
+      ...blocks,
+      { date: '2026-12-18', room_name: 'OR 1', provider_name: 'Open Time', surgeon_id: null, start_time: '07:00:00', end_time: '15:00:00' },
+      { date: '2026-12-18', room_name: 'OR 2', owner_type: 'OPEN_TIME', provider_name: 'Released Pool', start_time: '07:00:00', end_time: '15:00:00' }
+    ];
+    assert.equal(isOpenTimeBlock(blocksWithOpen[2]), true);
+    assert.equal(isOpenTimeBlock(blocksWithOpen[3]), true);
+    assert.equal(isOpenTimeBlock(blocksWithOpen[0]), false);
+
+    const w = findBlockScheduleWarnings({
+      blocks: blocksWithOpen,
+      date: '2026-12-18',
+      startTime: '08:00',
+      surgeon: openPoolSurgeon,
+      surgeonHasBlock: false,
+      isBlockHolder: false,
+      roomLabel: 'OR 1'
+    });
+    assert.deepEqual(w, []);
+  });
+
+  it('matches surgeon_id, case-insensitive names, and Every Week recurring templates', () => {
+    const weeklySurgeon = {
+      id: 11,
+      name: 'Dr. Gomez Maria',
+      firstname: 'Maria',
+      lastname: 'Gomez',
+      block_templates: [{ week: 'Every Week', day: 'Wednesday', room: 'OR 3', startTime: '07:00', endTime: '15:00' }]
+    };
+    const openPoolSurgeon = { id: 42, name: 'Dr. Rivera Elena', firstname: 'Elena', lastname: 'Rivera', block_templates: [] };
+    const mixedCaseBlocks = [
+      { date: '2026-12-15', room_name: 'OR 1', provider_name: 'john smith', surgeon_id: 7, start_time: '07:00:00', end_time: '15:00:00' },
+      { date: '2026-12-18', room_name: 'OR 2', provider_name: 'Open Time', surgeon_id: null, start_time: '07:00:00', end_time: '15:00:00' }
+    ];
+
+    // 2026-12-16 is a Wednesday
+    assert.equal(surgeonHasBlockOnDate(weeklySurgeon, '2026-12-16', mixedCaseBlocks), true);
+    assert.equal(surgeonHasBlockOnDate(weeklySurgeon, '2026-12-17', mixedCaseBlocks), false);
+    assert.equal(surgeonHasBlockOnDate(surgeon, '2026-12-15', mixedCaseBlocks), true);
+    assert.equal(surgeonHoldsAnyBlock(weeklySurgeon, mixedCaseBlocks), true);
+    assert.equal(surgeonHoldsAnyBlock(surgeon, mixedCaseBlocks), true);
+    assert.equal(surgeonHoldsAnyBlock(openPoolSurgeon, mixedCaseBlocks), false);
   });
 });
 

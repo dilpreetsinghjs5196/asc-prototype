@@ -1,4 +1,5 @@
 import React from 'react';
+import { recordRuntimeError } from '../utils/runtimeTelemetry.js';
 
 /**
  * Enterprise Application Error Boundary.
@@ -17,6 +18,12 @@ export class ErrorBoundary extends React.Component {
 
   componentDidCatch(error, errorInfo) {
     console.error('ErrorBoundary caught unhandled application exception:', error, errorInfo);
+    recordRuntimeError({
+      source: 'ErrorBoundary',
+      message: error?.message || String(error),
+      stack: error?.stack || '',
+      componentStack: errorInfo?.componentStack || ''
+    });
     this.setState({ errorInfo });
   }
 

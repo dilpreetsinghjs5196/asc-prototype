@@ -198,7 +198,7 @@ export default function CPTAgentTestRunner({ surgeries, cptCodes }) {
               {result.result ? (
                 <>
                   1 primary candidate ({result.result.primaryCpt.code})<br/>
-                  <span style={{ color: 'var(--color-green)' }}>&nbsp;&nbsp;↳ Gross Charge: ${Number(result.result.primaryCpt.grossCharge).toLocaleString()} | Cost: ${Number(result.result.primaryCpt.cost).toLocaleString()}</span><br/>
+                  <span style={{ color: 'var(--color-green)' }}>&nbsp;&nbsp;↳ Gross Charge: ${Number(Number(result.result.primaryCpt.grossCharge) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} | Cost: ${Number(Number(result.result.primaryCpt.cost) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span><br/>
                   {result.result.alternatives.length} alternatives
                 </>
               ) : "No reliable match found."}

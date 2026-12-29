@@ -199,8 +199,10 @@
 }
 
 .asc-notif-chip:hover {
-  border-color: #0284c7;
-  color: var(--text-primary, #0f172a);
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 .asc-notif-chip.active {
@@ -411,6 +413,8 @@
   gap: 8px;
   padding-top: 4px;
   border-top: 1px dashed var(--border-color, #e2e8f0);
+  flex-wrap: wrap;
+  max-width: 100%;
 }
 
 .asc-notif-open-btn {
@@ -465,3 +469,5 @@
   outline: 2px solid #0284c7;
   outline-offset: 2px;
 }
+
+.asc-notif-drawer { height: 100dvh; }

@@ -80,8 +80,10 @@
 }
 
 .rcm-payments-btn:hover {
-  background: var(--bg-card-hover);
-  border-color: rgba(16, 185, 129, 0.4);
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 .rcm-payments-btn-primary {
@@ -527,6 +529,8 @@
 }
 
 .rcm-table-btn:hover {
-  background: var(--bg-card-hover);
-  border-color: #0284c7;
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }

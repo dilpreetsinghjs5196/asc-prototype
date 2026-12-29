@@ -292,8 +292,10 @@
 }
 
 .action-btn.secondary:hover {
-  background: var(--bg-hover, #f8fafc);
-  border-color: #94a3b8;
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 /* Filters Bar */
@@ -662,7 +664,10 @@
 }
 
 .pipeline-item:hover {
-  border-color: #94a3b8;
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 .item-header {
@@ -1283,4 +1288,9 @@
   background: rgba(2, 132, 199, 0.1);
   border-color: rgba(2, 132, 199, 0.3);
   color: #e2e8f0;
+}
+
+@media (max-width: 640px) {
+  .item-details { grid-template-columns: 1fr; }
+  .waterfall-grid { grid-template-columns: 1fr; }
 }

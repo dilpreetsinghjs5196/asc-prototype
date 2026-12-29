@@ -243,15 +243,15 @@ export function getCashForecastMatrix(facilityId, forecastId = 'CF2026_Q4_13W', 
 
     // Apply scenario adjustments
     if (scenario === CASH_SCENARIOS.SLOW_COLLECTIONS) {
-      commercial = Math.round(commercial * 0.92);
-      medicare = Math.round(medicare * 0.94);
-      pos = Math.round(pos * 0.95);
-      patientAr = Math.round(patientAr * 0.90);
+      commercial = Math.round(commercial * 0.92 * 100) / 100;
+      medicare = Math.round(medicare * 0.94 * 100) / 100;
+      pos = Math.round(pos * 0.95 * 100) / 100;
+      patientAr = Math.round(patientAr * 0.90 * 100) / 100;
     } else if (scenario === CASH_SCENARIOS.PROMPT_PAY) {
-      commercial = Math.round(commercial * 1.05);
-      medicare = Math.round(medicare * 1.03);
-      pos = Math.round(pos * 1.08);
-      patientAr = Math.round(patientAr * 1.06);
+      commercial = Math.round(commercial * 1.05 * 100) / 100;
+      medicare = Math.round(medicare * 1.03 * 100) / 100;
+      pos = Math.round(pos * 1.08 * 100) / 100;
+      patientAr = Math.round(patientAr * 1.06 * 100) / 100;
     }
 
     const totalReceipts = commercial + medicare + pos + patientAr;
@@ -318,7 +318,7 @@ export function getCashForecastMatrix(facilityId, forecastId = 'CF2026_Q4_13W', 
     totalRent: weeklyCalculations.reduce((a, b) => a + b.rent, 0),
     totalEquipIt: weeklyCalculations.reduce((a, b) => a + b.equipIt, 0),
     totalDebtService: weeklyCalculations.reduce((a, b) => a + b.debtService, 0),
-    netCashFlow: weeklyCalculations.reduce((a, b) => a + b.netOperatingCashFlow, 0),
+    netCashFlow: weeklyCalculations.reduce((a, b) => a + b.netOperatingCashFlow + (b.totalFinancing || 0), 0),
     startingCash: forecast.startingCashBalance,
     endingCash: weeklyCalculations[weeklyCalculations.length - 1].endingCash,
     lowestCash: Math.min(...weeklyCalculations.map(w => w.endingCash)),

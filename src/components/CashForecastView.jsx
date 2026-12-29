@@ -104,7 +104,7 @@ export default function CashForecastView({
       if (b.insurancePaid > 0 && (b.remittanceDate || b.paidAt)) paidHistory.push({ serviceDate: s.date, paidDate: String(b.remittanceDate || b.paidAt).slice(0, 10) });
     });
     const histLag = deriveCollectionLagDays(paidHistory);
-    const scenarioLagShift = activeScenario === CASH_SCENARIOS.PROMPT_PAY ? -7 : (activeScenario === CASH_SCENARIOS.SLOW_COLLECTIONS ? 14 : 0);
+    const scenarioLagShift = activeScenario === CASH_SCENARIOS.PROMPT_PAY ? -5 : (activeScenario === CASH_SCENARIOS.SLOW_COLLECTIONS ? 7 : 0);
     const forecast = buildThirteenWeekCashForecast({
       startDate,
       openingCash: assumption(opexConfig.openingCashBalance, 'Facility Baseline Inputs (no bank feed)'),
@@ -177,7 +177,8 @@ export default function CashForecastView({
           totalEquipIt: sumW('equipIt'),
           totalDebtService: sumW('debtService'),
           totalDisbursements: forecast.totals.outflows,
-          netCashFlow: forecast.totals.netCashFlow
+          netCashFlow: forecast.totals.netCashFlow,
+          minimumHeadroom: forecast.minimumHeadroom
         }
       },
       telemetry: {
@@ -217,7 +218,7 @@ export default function CashForecastView({
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
       currency: 'USD',
-      maximumFractionDigits: 0
+      minimumFractionDigits: 2, maximumFractionDigits: 2
     }).format(val);
   };
 
@@ -360,13 +361,15 @@ export default function CashForecastView({
             <ShieldCheck size={16} className="text-emerald" />
           </div>
           <div className="cf-card-value font-mono text-emerald">
-            {telemetry.minimumCovenantHeadroom >= 0 ? '+' : '-'}{formatCurrency(Math.abs(telemetry.minimumCovenantHeadroom))}
+            {telemetry.minimumCovenantHeadroom == null
+              ? 'Not set'
+              : `${telemetry.minimumCovenantHeadroom >= 0 ? '+' : '-'}${formatCurrency(Math.abs(telemetry.minimumCovenantHeadroom))}`}
           </div>
           <div className="cf-card-meta">
-            <span className={`cf-meta-pill ${telemetry.minimumCovenantHeadroom >= 0 ? 'favorable' : 'unfavorable'}`}>
-              {telemetry.minimumCovenantHeadroom >= 0 ? 'Above Floor' : 'Below Floor'}
+            <span className={`cf-meta-pill ${telemetry.minimumCovenantHeadroom == null ? 'neutral' : telemetry.minimumCovenantHeadroom >= 0 ? 'favorable' : 'unfavorable'}`}>
+              {telemetry.minimumCovenantHeadroom == null ? 'No Covenant Set' : telemetry.minimumCovenantHeadroom >= 0 ? 'Above Floor' : 'Below Floor'}
             </span>
-            <span className="cf-meta-sub">Floor: {formatCurrency(telemetry.minimumCashCovenant)}</span>
+            <span className="cf-meta-sub">Floor: {telemetry.minimumCashCovenant != null ? formatCurrency(telemetry.minimumCashCovenant) : 'Not set'}</span>
           </div>
         </div>
 
@@ -395,7 +398,11 @@ export default function CashForecastView({
               className={`cf-toggle-btn ${activeScenario === CASH_SCENARIOS.BASELINE ? 'active' : ''}`}
               onClick={() => setActiveScenario(CASH_SCENARIOS.BASELINE)}
             >
-              Baseline (32-Day DSO)
+              {isLiveMode
+                ? (liveForecast?.collectionTiming?.insuranceLagDays?.value != null
+                    ? `Baseline (${liveForecast.collectionTiming.insuranceLagDays.value}-Day DSO)`
+                    : 'Baseline (Actual DSO)')
+                : 'Baseline (32-Day DSO)'}
             </button>
             <button
               className={`cf-toggle-btn prompt ${activeScenario === CASH_SCENARIOS.PROMPT_PAY ? 'active' : ''}`}
@@ -415,7 +422,9 @@ export default function CashForecastView({
         <div className="cf-toolbar-group ml-auto">
           <span className="cf-toolbar-label">Revolving Line of Credit:</span>
           <span className="cf-loc-badge">
-            $0 / $1,000,000 Drawn (100% Available)
+            {telemetry.lineOfCreditLimit != null
+              ? `$0 / ${formatCurrency(telemetry.lineOfCreditLimit)} Drawn (100% Available)`
+              : 'Not Configured'}
           </span>
         </div>
       </div>
@@ -696,7 +705,7 @@ export default function CashForecastView({
                   );
                 })}
                 <td className="cf-td-total font-mono font-extrabold text-emerald">
-                  +{formatCurrency(matrix.totals.netCashFlow)}
+                  {Number(matrix.totals.netCashFlow || 0) >= 0 ? '+' : ''}{formatCurrency(matrix.totals.netCashFlow)}
                 </td>
               </tr>
 
@@ -720,17 +729,23 @@ export default function CashForecastView({
               <tr className="cf-row-covenant">
                 <td className="sticky-col cf-td-label">
                   <span className="font-bold">Minimum Debt Covenant Headroom</span>
-                  <span className="cf-sublabel">Above $400k Required Reserve</span>
+                  <span className="cf-sublabel">
+                    {telemetry.minimumCashCovenant != null
+                      ? `Above ${formatCurrency(telemetry.minimumCashCovenant)} Required Reserve`
+                      : 'Minimum Cash Covenant Not Configured'}
+                  </span>
                 </td>
                 {matrix.weeks.map(w => (
                   <td key={w.weekCode} className="cf-td-val font-mono">
                     <span className="cf-headroom-pill favorable">
-                      +{formatCurrency(w.headroom)}
+                      {w.headroom != null && Number(w.headroom) >= 0 ? '+' : ''}{formatCurrency(w.headroom)}
                     </span>
                   </td>
                 ))}
                 <td className="cf-td-total font-mono font-bold text-emerald">
-                  +{formatCurrency(matrix.totals.minimumHeadroom)} (Trough)
+                  {matrix.totals.minimumHeadroom != null
+                    ? `${Number(matrix.totals.minimumHeadroom) >= 0 ? '+' : ''}${formatCurrency(matrix.totals.minimumHeadroom)} (Trough)`
+                    : 'Not set (Trough)'}
                 </td>
               </tr>
             </tbody>
@@ -747,7 +762,7 @@ export default function CashForecastView({
                 <h3 className="cf-drawer-title">Treasury Liquidity & Covenant Tuning</h3>
                 <div className="cf-drawer-badges-row">
                   <span className="cf-code-pill font-mono">CF2026_Q4_13W</span>
-                  <span className="cf-category-pill">Naples Surgery Center</span>
+                  <span className="cf-category-pill">{activeFacility?.name || 'Active Facility'}</span>
                 </div>
               </div>
               <button className="cf-btn-close" onClick={() => setShowDrawer(false)} title="Close Drawer">
@@ -762,7 +777,7 @@ export default function CashForecastView({
                 <div className="cf-drawer-stat-grid">
                   <div className="cf-drawer-stat-box">
                     <span className="stat-label">PRIMARY BANK</span>
-                    <span className="stat-val text-sky">First Florida Healthcare Bank</span>
+                    <span className="stat-val text-sky">{isLiveMode ? 'Not Configured (No Bank Feed)' : 'First Florida Healthcare Bank'}</span>
                   </div>
                   <div className="cf-drawer-stat-box">
                     <span className="stat-label">ACCOUNT TYPE</span>
@@ -789,7 +804,7 @@ export default function CashForecastView({
                   </div>
                   <div className="cf-drawer-stat-box">
                     <span className="stat-label">AMOUNT DRAWN</span>
-                    <span className="stat-val font-mono text-emerald">$0.00 (Undrawn)</span>
+                    <span className="stat-val font-mono text-emerald">{telemetry.lineOfCreditLimit != null ? '$0.00 (Undrawn)' : 'Not Configured'}</span>
                   </div>
                   <div className="cf-drawer-stat-box">
                     <span className="stat-label">AVAILABLE LIQUIDITY</span>
@@ -797,7 +812,7 @@ export default function CashForecastView({
                   </div>
                   <div className="cf-drawer-stat-box">
                     <span className="stat-label">INTEREST RATE</span>
-                    <span className="stat-val font-mono">SOFR + 2.25%</span>
+                    <span className="stat-val font-mono">{telemetry.lineOfCreditLimit != null ? 'SOFR + 2.25%' : 'Not Configured'}</span>
                   </div>
                 </div>
               </div>

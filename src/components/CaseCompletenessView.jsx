@@ -291,11 +291,11 @@ export default function CaseCompletenessView({
             <Award size={18} className="ccs-card-icon" />
           </div>
           <div className="ccs-metric-value">
-            {telemetry?.avg_case_completeness_score?.toFixed(1) || '91.9'}%
+            {telemetry?.avg_case_completeness_score != null ? `${Number(telemetry.avg_case_completeness_score).toFixed(1)}%` : 'N/A'}
           </div>
           <div className="ccs-card-footer">
             <span className="ccs-trend positive">Target Floor: {config?.billing_ready_min_score || 95}%</span>
-            <span className="ccs-muted">{telemetry?.total_cases_scored || 4} encounters evaluated</span>
+            <span className="ccs-muted">{telemetry?.total_cases_scored ?? 0} encounters evaluated</span>
           </div>
         </div>
 
@@ -305,7 +305,7 @@ export default function CaseCompletenessView({
             <FileCheck2 size={18} className="ccs-card-icon" />
           </div>
           <div className="ccs-metric-value text-success">
-            {telemetry?.billing_ready_pct ?? 50}%
+            {telemetry?.billing_ready_pct ?? 0}%
           </div>
           <div className="ccs-card-footer">
             <span className="ccs-trend positive">Zero Critical Blockers</span>
@@ -319,7 +319,7 @@ export default function CaseCompletenessView({
             <AlertTriangle size={18} className="ccs-card-icon text-warning" />
           </div>
           <div className={`ccs-metric-value ${(telemetry?.cases_on_hold_count || 0) > 0 ? 'text-danger' : 'text-success'}`}>
-            {telemetry?.cases_on_hold_count ?? 1}
+            {telemetry?.cases_on_hold_count ?? 0}
           </div>
           <div className="ccs-card-footer">
             <span className="ccs-trend warning">INCOMPLETE_HOLD</span>
@@ -333,7 +333,7 @@ export default function CaseCompletenessView({
             <ClipboardList size={18} className="ccs-card-icon" />
           </div>
           <div className="ccs-metric-value">
-            {telemetry?.open_field_gaps_count ?? 4}
+            {telemetry?.open_field_gaps_count ?? 0}
           </div>
           <div className="ccs-card-footer">
             <span className="ccs-trend positive">Actionable Queue</span>

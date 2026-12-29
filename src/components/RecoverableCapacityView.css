@@ -243,6 +243,9 @@
   gap: 8px;
   border-bottom: 1px solid #e2e8f0;
   padding-bottom: 2px;
+  overflow-x: auto;
+  max-width: 100%;
+  -webkit-overflow-scrolling: touch;
 }
 
 .rc-nav-tab {
@@ -1341,3 +1344,8 @@
 }
 
 
+
+@media (max-width: 640px) {
+  .rc-search-wrapper { min-width: 0; width: 100%; }
+  .rc-path-metric-row, .rc-form-row { grid-template-columns: 1fr; }
+}

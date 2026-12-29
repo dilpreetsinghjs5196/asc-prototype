@@ -200,8 +200,8 @@ export default function RealizedValueCalculationView({
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
       currency: 'USD',
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
     }).format(val || 0);
   };
 
@@ -456,7 +456,7 @@ export default function RealizedValueCalculationView({
       </div>
 
       {/* Master Calculations Table */}
-      <div className="table-wrapper">
+      <div className="table-wrapper table-responsive">
         <table className="calculations-table">
           <thead>
             <tr>
@@ -625,7 +625,7 @@ export default function RealizedValueCalculationView({
               )}
 
               {/* Itemized Line Items Table */}
-              <div className="line-items-section">
+              <div className="line-items-section table-responsive">
                 <h4>Itemized Financial Line Items ({itemizedLineItems.length})</h4>
                 <table className="line-items-table">
                   <thead>

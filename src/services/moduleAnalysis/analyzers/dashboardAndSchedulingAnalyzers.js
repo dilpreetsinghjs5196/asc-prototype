@@ -1,3 +1,4 @@
+import { normalizeOrRoomLabel } from '../../liveCaseLogAnalyticsService.js';
 import {
   clamp,
   roundTo,
@@ -11,13 +12,16 @@ import {
 } from '../analysisHelpers.js';
 
 export function analyzeDashboardAndScheduling(tabId, meta, snap) {
+  const capSummary = snap.liveOrBlock?.facilityCapacitySummary || {};
   const orSummary = snap.liveOrBlock?.summary || snap.liveOrBlock || {};
-  const occupiedMins = Number(orSummary.totalOccupiedMinutes ?? snap.totalOrHours * 60 ?? 0);
-  const eligibleMins = Number(orSummary.totalEligibleMinutes ?? orSummary.eligibleMinutes ?? 0);
-  const unusedMins = Number(orSummary.totalUnusedMinutes ?? Math.max(0, eligibleMins - occupiedMins));
+  const inRoomMins = Number(capSummary.totalInRoomMinutes ?? snap.totalOrHours * 60 ?? 0);
+  const turnoverMins = Number(capSummary.totalTurnoverMinutes ?? 0);
+  const occupiedMins = Number(orSummary.totalOccupiedMinutes ?? (inRoomMins + turnoverMins));
+  const eligibleMins = Number(orSummary.totalEligibleMinutes ?? orSummary.eligibleMinutes ?? capSummary.totalStaffedMinutes ?? 0);
+  const unusedMins = Number(orSummary.totalUnusedMinutes ?? capSummary.totalUnusedOrMinutes ?? Math.max(0, eligibleMins - occupiedMins));
   const approxUtilPct = Number.isFinite(Number(orSummary.overallUtilizationPct)) && eligibleMins > 0
-    ? roundTo(Number(orSummary.overallUtilizationPct), 1)
-    : (eligibleMins > 0 ? clamp(roundTo((occupiedMins / eligibleMins) * 100, 1), 0, 100) : 0);
+    ? roundTo(Number(orSummary.overallUtilizationPct), 2)
+    : (eligibleMins > 0 ? clamp(roundTo((occupiedMins / eligibleMins) * 100, 2), 0, 100) : 0);
   const topRoom = snap.roomStats[0];
   const laggingRoom = [...snap.roomStats].sort((a, b) => a.cases - b.cases)[0];
   const topSurgeon = snap.surgeonStats[0];
@@ -43,7 +47,7 @@ export function analyzeDashboardAndScheduling(tabId, meta, snap) {
             driver: r.key,
             count: r.count,
             sharePct: (r.count / totalCancelCount) * 100,
-            dollarImpact: Math.round((snap.cancelledMargin * r.count) / totalCancelCount),
+            dollarImpact: Math.round(((snap.cancelledMargin * r.count) / totalCancelCount) * 100) / 100,
             severity: r.count >= 2 ? 'high' : 'medium',
             detail: `${r.count} cancelled case(s) attributed to ${r.key}.`
           })),
@@ -82,7 +86,7 @@ export function analyzeDashboardAndScheduling(tabId, meta, snap) {
       benchmark: '$0 leakage',
       impact: c.cancellation_reason || 'Unclassified reason',
       severity: 'high',
-      note: `${c.or || 'OR'} on ${c.date || 'N/A'}`
+      note: `${normalizeOrRoomLabel(c.or || c.or_room || 'OR 1')} on ${c.date || 'N/A'}`
     }));
 
     if (outliers.length === 0) {
@@ -249,7 +253,7 @@ export function analyzeDashboardAndScheduling(tabId, meta, snap) {
       driver: 'Cancelled / Unfilled Block Capacity',
       count: snap.cancelled.length,
       sharePct: snap.cancellationRate,
-      dollarImpact: snap.cancelledMargin || Math.round(leakageDollars * 0.4),
+      dollarImpact: snap.cancelledMargin || Math.round(leakageDollars * 0.4 * 100) / 100,
       severity: snap.cancelled.length > 0 ? 'high' : 'low',
       detail: `${snap.cancelled.length} cancelled case(s) plus fragmented idle schedule gaps.`
     }),
@@ -265,6 +269,9 @@ export function analyzeDashboardAndScheduling(tabId, meta, snap) {
 
   const outliers = [];
   if (topRoom) {
+    const roomTurnAvg = (topRoom.turnoverCount || 0) > 0
+      ? roundTo(topRoom.turnover / topRoom.turnoverCount, 1)
+      : null;
     outliers.push(buildOutlier({
       entity: topRoom.room,
       metric: 'Highest Room Load',
@@ -272,7 +279,7 @@ export function analyzeDashboardAndScheduling(tabId, meta, snap) {
       benchmark: `${Math.round(snap.activeCount / Math.max(1, snap.roomStats.length))} avg/room`,
       impact: `${formatMoney(topRoom.margin)} margin`,
       severity: 'low',
-      note: `Avg turnover ${roundTo(topRoom.turnover / Math.max(1, topRoom.cases), 1)} min`
+      note: roomTurnAvg !== null ? `Avg turnover ${roomTurnAvg} min` : 'No logged turnovers'
     }));
   }
   if (laggingRoom && laggingRoom.room !== topRoom?.room) {
@@ -287,12 +294,15 @@ export function analyzeDashboardAndScheduling(tabId, meta, snap) {
     }));
   }
   if (topSurgeon) {
+    const surgTurnAvg = (topSurgeon.turnoverCount || 0) > 0
+      ? roundTo(topSurgeon.turnover / topSurgeon.turnoverCount, 1)
+      : null;
     outliers.push(buildOutlier({
       entity: topSurgeon.doctor,
       metric: 'Top Margin Contributor',
       value: formatMoney(topSurgeon.margin),
       benchmark: `${topSurgeon.cases} cases`,
-      impact: `${roundTo(topSurgeon.turnover / Math.max(1, topSurgeon.cases), 1)}m avg turnover`,
+      impact: surgTurnAvg !== null ? `${surgTurnAvg}m avg turnover` : 'No logged turnovers',
       severity: 'low',
       note: `Supplies + Implants: ${formatMoney(topSurgeon.supplies + topSurgeon.implants)}`
     }));
@@ -322,7 +332,7 @@ export function analyzeDashboardAndScheduling(tabId, meta, snap) {
       rationale: laggingRoom
         ? `${laggingRoom.room} logged ${laggingRoom.cases} cases vs ${topRoom?.cases || 0} in ${topRoom?.room || 'OR 1'}, indicating uneven block density and avoidable staffed-hour drag.`
         : 'Align staffed shift denominators with historical surgeon block utilization.',
-      quantifiedImpact: `Unlock ${formatMoney(Math.max(3750, Math.round(leakageDollars * 0.6)))} / mo`,
+      quantifiedImpact: `Unlock ${formatMoney(Math.max(3750, Math.round(leakageDollars * 0.6 * 100) / 100))} / mo`,
       ownerRole: 'OR Scheduling Director',
       timeframe: 'This Month',
       playbookSteps: [

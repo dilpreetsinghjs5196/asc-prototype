@@ -15,6 +15,8 @@
     margin-bottom: 24px;
     padding-bottom: 16px;
     border-bottom: 1px solid var(--border-color);
+  flex-wrap: wrap;
+  max-width: 100%;
 }
 
 .management-title {
@@ -68,18 +70,53 @@
     display: flex;
     flex-direction: column;
     gap: 16px;
+    width: 100%;
+    min-width: 0;
 }
 
-.form-row {
+.form-row,
+.surgery-form .form-row {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 16px;
+    width: 100%;
+    min-width: 0;
+    align-items: start;
 }
 
-.form-group {
+.form-group,
+.surgery-form .form-group {
     display: flex;
     flex-direction: column;
     gap: 6px;
+    width: 100%;
+    min-width: 0;
+}
+
+.surgery-form .form-group > label {
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    line-height: 1.3;
+    min-height: 1.3em;
+}
+
+.surgery-form .form-input,
+.surgery-form .searchable-select-trigger {
+    width: 100%;
+    min-width: 0;
+    min-height: 40px;
+    height: 40px;
+    box-sizing: border-box;
+    padding: 8px 12px;
+    font-size: 0.85rem;
+}
+
+.surgery-form textarea.form-input {
+    height: auto;
+    min-height: 76px;
 }
 
 .form-group label {
@@ -110,7 +147,10 @@
 }
 
 .form-input:hover {
-    border-color: rgba(255, 255, 255, 0.1);
+    background-color: var(--hover-bg);
+    color: var(--hover-text);
+    --text-secondary: var(--hover-text-soft);
+    --text-muted: var(--hover-text-soft);
 }
 
 .form-input:disabled {
@@ -143,7 +183,10 @@
 }
 
 .filter-select:hover {
-    border-color: rgba(255, 255, 255, 0.2);
+    background-color: var(--hover-bg) !important;
+    color: var(--hover-text) !important;
+    --text-secondary: var(--hover-text-soft);
+    --text-muted: var(--hover-text-soft);
 }
 
 .filter-select option {
@@ -321,8 +364,10 @@
 }
 
 .btn-add:hover {
-    background-color: var(--bg-card-hover);
-    border-color: var(--text-muted);
+    background: var(--hover-bg) !important;
+    color: var(--hover-text) !important;
+    --text-secondary: var(--hover-text-soft);
+    --text-muted: var(--hover-text-soft);
 }
 
 .btn-save {
@@ -393,9 +438,10 @@
 }
 
 .btn-icon:hover {
-    background: var(--bg-card-hover);
-    color: var(--text-primary);
-    border-color: var(--border-color);
+    background: var(--hover-bg);
+    color: var(--hover-text);
+    --text-secondary: var(--hover-text-soft);
+    --text-muted: var(--hover-text-soft);
 }
 
 .btn-edit {
@@ -492,8 +538,10 @@
 }
 
 .cpt-card:hover {
-    background-color: rgba(255, 255, 255, 0.02);
-    border-color: rgba(59, 130, 246, 0.3);
+    background: var(--hover-bg);
+    color: var(--hover-text);
+    --text-secondary: var(--hover-text-soft);
+    --text-muted: var(--hover-text-soft);
 }
 
 .cpt-card.selected {
@@ -555,6 +603,8 @@
     border-top: 1px solid var(--border-color);
     font-size: 0.75rem;
     color: var(--text-secondary);
+  flex-wrap: wrap;
+  max-width: 100%;
 }
 
 .page-btn {
@@ -594,4 +644,438 @@
     background: rgba(59, 130, 246, 0.12);
     border-color: rgba(59, 130, 246, 0.25);
     color: var(--color-blue);
+}
+
+@media (max-width: 768px) {
+  .form-row,
+  .surgery-form .form-row {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+
+/* Monthly Case Logs — List / Cards View Toggle & Responsive Card Grid (Zero-Purple) */
+.case-log-view-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 8px;
+  background: var(--bg-subtab, #f1f5f9);
+  border: 1px solid var(--border-color, #cbd5e1);
+}
+
+.case-log-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary, #475569);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.case-log-toggle-btn:hover {
+  color: var(--text-primary, #0f172a);
+}
+
+.case-log-toggle-btn.active {
+  background: #0d9488;
+  color: #ffffff;
+  box-shadow: 0 1px 2px rgba(13, 148, 136, 0.28);
+}
+
+.case-log-toggle-btn:focus-visible {
+  outline: 2px solid #0d9488;
+  outline-offset: 1px;
+}
+
+.case-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr));
+  gap: 14px;
+  padding: 16px;
+}
+
+.case-log-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: var(--bg-card, #ffffff);
+  border: 1px solid var(--border-color, #e2e8f0);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.case-log-card:hover {
+  border-color: rgba(13, 148, 136, 0.45);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+}
+
+.case-log-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.case-log-card-id {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.case-log-mrn {
+  font-family: monospace;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #0369a1;
+}
+
+.case-log-date {
+  font-size: 0.74rem;
+  font-weight: 500;
+  color: var(--text-secondary, #64748b);
+}
+
+.case-log-card-surgeon {
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--text-primary, #0f172a);
+}
+
+.case-log-card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+  min-height: 22px;
+}
+
+.case-log-card-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--bg-subtab, #f8fafc);
+  border: 1px solid var(--border-color, #e2e8f0);
+}
+
+.case-log-card-metrics > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.case-metric-label {
+  font-size: 0.65rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary, #64748b);
+}
+
+.case-metric-val {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--text-primary, #0f172a);
+}
+
+.case-metric-val.mono {
+  font-family: monospace;
+}
+
+.case-log-card-billing {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 10px;
+  border-radius: 8px;
+  background: rgba(13, 148, 136, 0.04);
+  border: 1px solid rgba(13, 148, 136, 0.16);
+}
+
+.case-log-card-billing-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.case-log-card-billing-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.72rem;
+  line-height: 1.35;
+  font-family: monospace;
+  color: var(--text-secondary, #475569);
+}
+
+.case-log-card-footer {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 8px;
+  margin-top: auto;
+  border-top: 1px solid var(--border-color, #e2e8f0);
+}
+
+.case-log-card-footer .actions-cell {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+@media (max-width: 480px) {
+  .case-cards-grid {
+    padding: 12px;
+  }
+  .case-log-card-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* SIS Surgery Sync Toolbar & 1-Click Staged Review Card (mirrors ORBlockSchedule, Zero-Purple) */
+.sis-case-sync-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: var(--bg-card, #ffffff);
+  border: 1px solid var(--border-color, #cbd5e1);
+}
+
+.sis-case-sync-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.sis-case-sync-label {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-primary, #0f172a);
+}
+
+.sis-case-period-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 8px;
+  background: var(--bg-subtab, #f1f5f9);
+  border: 1px solid var(--border-color, #cbd5e1);
+}
+
+.sis-case-period-pill {
+  padding: 4px 10px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary, #475569);
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sis-case-period-pill.active {
+  background: #0d9488;
+  color: #ffffff;
+}
+
+.sis-case-anchor-input {
+  padding: 5px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border-color, #cbd5e1);
+  background: var(--bg-card, #ffffff);
+  color: var(--text-primary, #0f172a);
+  font-size: 0.8rem;
+}
+
+.sis-case-pull-btn,
+.sis-case-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 8px;
+  border: 1px solid #0d9488;
+  background: #0d9488;
+  color: #ffffff;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.sis-case-pull-btn:disabled,
+.sis-case-btn-primary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.sis-case-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border-color, #cbd5e1);
+  background: var(--bg-card, #ffffff);
+  color: var(--text-primary, #0f172a);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sis-case-feedback {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.sis-case-feedback-error {
+  background: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+}
+
+.sis-case-feedback-ok {
+  background: #ecfdf5;
+  color: #047857;
+  border: 1px solid #a7f3d0;
+}
+
+.sis-case-review-card {
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: var(--bg-card, #ffffff);
+  border: 1px solid rgba(13, 148, 136, 0.45);
+  box-shadow: 0 2px 10px rgba(13, 148, 136, 0.08);
+}
+
+.sis-case-review-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.sis-case-review-title {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--text-primary, #0f172a);
+  margin-bottom: 6px;
+}
+
+.sis-case-review-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sis-case-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.sis-case-pill.pill-slate {
+  background: #f1f5f9;
+  color: #475569;
+  border: 1px solid #cbd5e1;
+}
+
+.sis-case-pill.pill-teal {
+  background: #0d9488;
+  color: #ffffff;
+}
+
+.sis-case-pill.pill-teal-outline {
+  background: rgba(13, 148, 136, 0.1);
+  color: #0f766e;
+  border: 1px solid rgba(13, 148, 136, 0.4);
+}
+
+.sis-case-pill.pill-amber {
+  background: #fffbeb;
+  color: #b45309;
+  border: 1px solid #fcd34d;
+}
+
+.sis-case-pill.pill-red {
+  background: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+}
+
+.sis-case-review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.sis-case-preview-wrap {
+  margin-top: 12px;
+  overflow-x: auto;
+  border-radius: 8px;
+  border: 1px solid var(--border-color, #e2e8f0);
+}
+
+.sis-case-preview-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.78rem;
+}
+
+.sis-case-preview-table th,
+.sis-case-preview-table td {
+  padding: 8px 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--border-color, #e2e8f0);
+}
+
+.sis-case-preview-table th {
+  background: var(--bg-subtab, #f8fafc);
+  font-size: 0.69rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary, #64748b);
+}
+
+.sis-case-surgeon-select {
+  width: 100%;
+  min-width: 150px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border-color, #cbd5e1);
+  background: var(--bg-card, #ffffff);
+  color: var(--text-primary, #0f172a);
+  font-size: 0.76rem;
+}
+
+.sis-case-surgeon-select.unmatched {
+  border-color: #ef4444;
+  background: #fef2f2;
 }

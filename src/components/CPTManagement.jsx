@@ -10,9 +10,11 @@ import {
   Loader,
   ChevronDown,
   ChevronUp,
-  Building2
+  Building2,
+  Calendar
 } from 'lucide-react';
 import { db } from '../lib/supabase';
+import { QUARTER_OPTIONS, getQuarterDateBounds, getQuarterForDate } from '../utils/cptPricingVersion';
 import CPTAgentTestRunner from './CPTAgentTestRunner';
 
 // Hardcoded unique categories found in database to ensure the dropdown options are instantly available
@@ -107,26 +109,36 @@ export default function CPTManagement({
   const [batchSearchQuery, setBatchSearchQuery] = useState({});
   const [batchLoading, setBatchLoading] = useState({});
   const [batchTotalCount, setBatchTotalCount] = useState({});
+  const [endDateModalBatch, setEndDateModalBatch] = useState(null);
+  const [endDateInput, setEndDateInput] = useState('');
+  const [endDateSaving, setEndDateSaving] = useState(false);
+  const [endDateError, setEndDateError] = useState('');
+  const [endDateNotice, setEndDateNotice] = useState(null);
+  const endDateBackdropMouseDownRef = React.useRef(false);
 
   useEffect(() => {
+    let cancelled = false;
     async function fetchBatches() {
+      setBatchesLoading(true);
       try {
         const data = await db.getCPTBatches();
+        if (cancelled) return;
         setBatches(data);
         
         // Initialize expanded state for first batch
         if (data.length > 0) {
            const firstKey = data[0].effective_date + '_' + data[0].termination_date;
-           setBatchExpanded({ [firstKey]: true });
+           setBatchExpanded(prev => (Object.keys(prev).length > 0 ? prev : { [firstKey]: true }));
         }
       } catch (err) {
         console.error('Error fetching batches:', describeDataError(err));
       } finally {
-        setBatchesLoading(false);
+        if (!cancelled) setBatchesLoading(false);
       }
     }
     fetchBatches();
-  }, []);
+    return () => { cancelled = true; };
+  }, [refreshKey]);
 
   const fetchBatchCodes = useCallback(async (batch) => {
     const key = batch.effective_date + '_' + batch.termination_date;
@@ -339,6 +351,40 @@ export default function CPTManagement({
     }
   };
 
+  // Open modal pre-filled to ADD a NEW quarterly version (never overwrites existing quarter!)
+  const handleOpenNewQuarterVersion = (cpt) => {
+    const curQ = getQuarterForDate(cpt.effective_date || new Date().toISOString().slice(0, 10));
+    const qOrder = ['Q1', 'Q2', 'Q3', 'Q4'];
+    const curIdx = curQ ? qOrder.indexOf(curQ.quarter) : 0;
+    const nextYear = curIdx === 3 ? (curQ?.year || new Date().getFullYear()) + 1 : (curQ?.year || new Date().getFullYear());
+    const nextQ = qOrder[(curIdx + 1) % 4];
+    const nextBounds = getQuarterDateBounds(nextYear, nextQ);
+    const pi = cpt.payment_indicator || (['A2', 'G2', 'J8', 'N1', 'P3', 'P2', 'R2'].includes(cpt.procedure_indicator) ? cpt.procedure_indicator : 'A2');
+
+    setEditingCpt(null); // null => creates a NEW version row via onAdd
+    setGrossManuallyEdited(false);
+    setForm({
+      code: cpt.code || '',
+      description: cpt.description || '',
+      reimbursement: cpt.reimbursement !== null && cpt.reimbursement !== undefined ? String(cpt.reimbursement) : '',
+      cost: cpt.cost !== null && cpt.cost !== undefined ? String(cpt.cost) : '',
+      category: cpt.category || '',
+      average_duration: cpt.average_duration !== null && cpt.average_duration !== undefined ? String(cpt.average_duration) : '',
+      turnover_time: cpt.turnover_time !== null && cpt.turnover_time !== undefined ? String(cpt.turnover_time) : '',
+      body_part: cpt.body_part || '',
+      procedure_group: cpt.procedure_group || '',
+      procedure_indicator: pi,
+      payment_indicator: pi,
+      gross_charge: cpt.gross_charge !== null && cpt.gross_charge !== undefined ? String(cpt.gross_charge) : '',
+      active_published: true,
+      active_code: true,
+      effective_date: nextBounds?.effectiveDate || '',
+      termination_date: nextBounds?.terminationDate || '',
+      facility_id: cpt.facility_id || activeFacility?.id || (facilitiesList[0]?.id || '')
+    });
+    setModalOpen(true);
+  };
+
   // Handle Delete
   const handleDelete = async (cpt) => {
     if (confirm(`Are you sure you want to permanently delete CPT Code: ${cpt.code}?`)) {
@@ -349,6 +395,54 @@ export default function CPTManagement({
         console.error(err);
         alert('An error occurred while deleting CPT code.');
       }
+    }
+  };
+
+  const handleOpenBatchEndDateModal = (batch, totalCount, e) => {
+    if (e) e.stopPropagation();
+    setEndDateError('');
+    setEndDateModalBatch({ ...batch, totalCount });
+    setEndDateInput(batch.termination_date || new Date().toISOString().slice(0, 10));
+  };
+
+  const handleSaveBatchEndDate = async (e, clearToActive = false) => {
+    if (e && typeof e.preventDefault === 'function') e.preventDefault();
+    if (!endDateModalBatch) return;
+    const nextEndDate = clearToActive ? null : String(endDateInput || '').trim();
+    if (!clearToActive && !/^\d{4}-\d{2}-\d{2}$/.test(nextEndDate)) {
+      setEndDateError('Please choose a valid End Date (YYYY-MM-DD).');
+      return;
+    }
+    if (endDateModalBatch.effective_date && nextEndDate && nextEndDate < endDateModalBatch.effective_date) {
+      setEndDateError(`End Date (${nextEndDate}) cannot be earlier than Effective Date (${endDateModalBatch.effective_date}).`);
+      return;
+    }
+    setEndDateSaving(true);
+    setEndDateError('');
+    try {
+      const res = await db.setCPTBatchEndDate({
+        effectiveDate: endDateModalBatch.effective_date || null,
+        currentTerminationDate: endDateModalBatch.termination_date || null,
+        newTerminationDate: nextEndDate
+      });
+      const movedCount = res?.updatedCount ?? endDateModalBatch.totalCount ?? 0;
+      const newKey = `${endDateModalBatch.effective_date}_${nextEndDate}`;
+      setEndDateModalBatch(null);
+      setBatchData({});
+      setBatchTotalCount({});
+      setBatchPage({});
+      setBatchExpanded({ [newKey]: true });
+      setRefreshKey((prev) => prev + 1);
+      setEndDateNotice(
+        clearToActive
+          ? `Reopened ${movedCount} CPT code(s) as ACTIVE CODES (Effective: ${endDateModalBatch.effective_date || 'N/A'}).`
+          : `Set End Date to ${nextEndDate} for ${movedCount} CPT code(s) — moved from ACTIVE CODES to HISTORICAL CODES.`
+      );
+      setTimeout(() => setEndDateNotice(null), 6000);
+    } catch (err) {
+      setEndDateError(err?.message || 'Failed to update End Date for this CPT group.');
+    } finally {
+      setEndDateSaving(false);
     }
   };
 
@@ -621,6 +715,14 @@ export default function CPTManagement({
                               <Edit size={12} />
                             </button>
                           )}
+                          <button
+                            onClick={() => handleOpenNewQuarterVersion(cpt)}
+                            className="btn-header"
+                            style={{ padding: '4px 7px', minWidth: 'auto', display: 'flex', alignItems: 'center', gap: '3px', border: '1px solid rgba(13, 148, 136, 0.45)', color: '#0f766e', fontSize: '0.7rem', fontWeight: 700 }}
+                            title="Create New Quarterly Version (preserves existing quarter)"
+                          >
+                            +Q
+                          </button>
                           <button onClick={() => handleDelete(cpt)} className="btn-header" style={{ padding: '4px 8px', minWidth: 'auto', display: 'flex', alignItems: 'center', gap: '4px', border: '1px solid rgba(244, 63, 94, 0.3)', color: 'var(--color-red)', opacity: isHistorical ? 0.5 : 1 }} title="Delete CPT Code">
                             <Trash2 size={12} />
                           </button>
@@ -697,7 +799,37 @@ export default function CPTManagement({
 
             return (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                
+                {endDateNotice && (
+                  <div
+                    role="status"
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '12px',
+                      padding: '10px 14px',
+                      borderRadius: '8px',
+                      background: 'rgba(13, 148, 136, 0.1)',
+                      border: '1px solid rgba(13, 148, 136, 0.35)',
+                      color: '#0f766e',
+                      fontSize: '0.84rem',
+                      fontWeight: 600
+                    }}
+                  >
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                      <CheckCircle size={16} />
+                      {endDateNotice}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setEndDateNotice(null)}
+                      style={{ background: 'transparent', border: 'none', color: 'inherit', cursor: 'pointer', fontWeight: 700, fontSize: '1rem' }}
+                      aria-label="Dismiss notification"
+                    >
+                      ×
+                    </button>
+                  </div>
+                )}
                               {batchesLoading ? (
                  <div style={{ padding: '40px', textAlign: 'center', color: 'var(--text-muted)' }}><Loader size={24} className="animate-spin" style={{ margin: '0 auto 10px auto' }} /> Loading Batches...</div>
               ) : batches.map((batch, _index) => {
@@ -725,10 +857,12 @@ export default function CPTManagement({
                         display: 'flex',
                         justifyContent: 'space-between',
                         alignItems: 'center',
+                        flexWrap: 'wrap',
+                        gap: '10px',
                         transition: 'all 0.2s ease'
                       }}
                     >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', color: 'var(--text-primary)' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', color: 'var(--text-primary)' }}>
                         {isExpanded ? <ChevronUp size={18} style={{ color: 'var(--color-blue)' }} /> : <ChevronDown size={18} style={{ color: 'var(--text-secondary)' }} />}
                         <h4 style={{ margin: 0, fontSize: '0.95rem', fontWeight: '700', color: 'var(--text-primary)' }}>
                           {title}
@@ -736,8 +870,29 @@ export default function CPTManagement({
                         <span style={{ fontSize: '0.75rem', padding: '2px 10px', background: 'var(--bg-subtab)', borderRadius: '12px', color: 'var(--text-secondary)', fontWeight: '600', border: '1px solid var(--border-light)' }}>
                           {totalCount} total codes
                         </span>
+                        <button
+                          type="button"
+                          onClick={(e) => handleOpenBatchEndDateModal(batch, totalCount, e)}
+                          title={batch.termination_date === null ? 'Set End Date & move this entire group to Historical Codes' : 'Edit End Date or reopen as Active Codes'}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '5px',
+                            padding: '4px 10px',
+                            borderRadius: '6px',
+                            fontSize: '0.75rem',
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                            border: batch.termination_date === null ? '1px solid rgba(13, 148, 136, 0.5)' : '1px solid rgba(217, 119, 6, 0.45)',
+                            background: batch.termination_date === null ? 'rgba(13, 148, 136, 0.1)' : 'rgba(245, 158, 11, 0.1)',
+                            color: batch.termination_date === null ? '#0f766e' : '#b45309'
+                          }}
+                        >
+                          <Calendar size={13} />
+                          <span>{batch.termination_date === null ? 'Set End Date' : `End: ${batch.termination_date}`}</span>
+                        </button>
                       </div>
-                      <div style={{ position: 'relative', width: '300px' }} onClick={e => e.stopPropagation()}>
+                      <div style={{ position: 'relative', width: '300px', maxWidth: '100%' }} onClick={e => e.stopPropagation()}>
                         <Search size={14} style={{ position: 'absolute', left: '10px', top: '9px', color: 'var(--text-muted)' }} />
                         <input
                           type="text"
@@ -1023,28 +1178,69 @@ export default function CPTManagement({
                 <div></div> {/* Spacer */}
               </div>
 
-              {/* Row 5: Effective & Termination Dates */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '16px' }}>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                  <label style={{ fontSize: '0.8rem', fontWeight: '600', color: 'var(--text-secondary)' }}>Effective Date</label>
-                  <input
-                    type="date"
-                    className="date-range-selector"
-                    style={{ width: '100%', height: '38px' }}
-                    value={form.effective_date}
-                    onChange={(e) => setForm({ ...form, effective_date: e.target.value })}
-                  />
+              {/* Row 5: Quarterly Presets + Effective & Termination Dates */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', padding: '10px 12px', borderRadius: '8px', background: 'rgba(13, 148, 136, 0.06)', border: '1px solid rgba(13, 148, 136, 0.25)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+                  <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#0f766e' }}>Quick Quarter Preset</span>
+                  <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                    {QUARTER_OPTIONS.map((opt) => {
+                      const baseYear = form.effective_date && /^\d{4}/.test(form.effective_date)
+                        ? Number(form.effective_date.slice(0, 4))
+                        : new Date().getFullYear();
+                      const bounds = getQuarterDateBounds(baseYear, opt.quarter);
+                      const isActive = bounds && form.effective_date === bounds.effectiveDate && form.termination_date === bounds.terminationDate;
+                      return (
+                        <button
+                          key={opt.quarter}
+                          type="button"
+                          onClick={() => {
+                            if (bounds) {
+                              setForm((prev) => ({
+                                ...prev,
+                                effective_date: bounds.effectiveDate,
+                                termination_date: bounds.terminationDate
+                              }));
+                            }
+                          }}
+                          style={{
+                            padding: '3px 9px',
+                            borderRadius: '6px',
+                            fontSize: '0.72rem',
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                            border: `1px solid ${isActive ? '#0d9488' : 'var(--border-color)'}`,
+                            background: isActive ? '#0d9488' : 'var(--bg-card, #fff)',
+                            color: isActive ? '#fff' : 'var(--text-primary)'
+                          }}
+                        >
+                          {opt.quarter} {baseYear}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '16px' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    <label style={{ fontSize: '0.8rem', fontWeight: '600', color: 'var(--text-secondary)' }}>Effective Date</label>
+                    <input
+                      type="date"
+                      className="date-range-selector"
+                      style={{ width: '100%', height: '38px' }}
+                      value={form.effective_date}
+                      onChange={(e) => setForm({ ...form, effective_date: e.target.value })}
+                    />
+                  </div>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                  <label style={{ fontSize: '0.8rem', fontWeight: '600', color: 'var(--text-secondary)' }}>Termination Date</label>
-                  <input
-                    type="date"
-                    className="date-range-selector"
-                    style={{ width: '100%', height: '38px' }}
-                    value={form.termination_date}
-                    onChange={(e) => setForm({ ...form, termination_date: e.target.value })}
-                  />
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    <label style={{ fontSize: '0.8rem', fontWeight: '600', color: 'var(--text-secondary)' }}>Termination Date</label>
+                    <input
+                      type="date"
+                      className="date-range-selector"
+                      style={{ width: '100%', height: '38px' }}
+                      value={form.termination_date}
+                      onChange={(e) => setForm({ ...form, termination_date: e.target.value })}
+                    />
+                  </div>
                 </div>
               </div>
 
@@ -1153,6 +1349,156 @@ export default function CPTManagement({
                 <button type="submit" className="btn-primary" style={{ height: '38px' }} disabled={bulkEditLoading}>
                   {bulkEditLoading ? 'Applying...' : 'Apply Changes'}
                 </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Set Group End Date Modal (Converts Active Codes Group -> Historical Codes) */}
+      {endDateModalBatch && (
+        <div
+          className="modal-overlay"
+          onMouseDown={(e) => {
+            endDateBackdropMouseDownRef.current = e.target === e.currentTarget;
+          }}
+          onClick={(e) => {
+            const startedOnBackdrop = endDateBackdropMouseDownRef.current;
+            endDateBackdropMouseDownRef.current = false;
+            if (!endDateSaving && startedOnBackdrop && e.target === e.currentTarget) {
+              setEndDateModalBatch(null);
+            }
+          }}
+        >
+          <div
+            className="modal-content"
+            onClick={(e) => e.stopPropagation()}
+            style={{ width: '460px', maxWidth: '95vw', background: 'var(--bg-app)', border: '1px solid var(--border-light)' }}
+          >
+            <div className="modal-header" style={{ padding: '20px 24px', borderBottom: '1px solid var(--border-light)' }}>
+              <div>
+                <h3 style={{ fontSize: '1.1rem', color: 'var(--text-primary)', fontWeight: 700, margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <Calendar size={18} style={{ color: '#0d9488' }} />
+                  {endDateModalBatch.termination_date === null ? 'Set Group End Date' : 'Edit Group End Date'}
+                </h3>
+                <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', margin: '4px 0 0 0' }}>
+                  Effective: <strong>{endDateModalBatch.effective_date || 'N/A'}</strong> · <strong>{endDateModalBatch.totalCount}</strong> total codes
+                </p>
+              </div>
+              <button
+                type="button"
+                className="modal-close"
+                disabled={endDateSaving}
+                onClick={() => setEndDateModalBatch(null)}
+                style={{ fontSize: '1.5rem', color: 'var(--text-muted)' }}
+                aria-label="Close end date modal"
+              >
+                ×
+              </button>
+            </div>
+
+            <form onSubmit={(e) => handleSaveBatchEndDate(e, false)} className="modal-body" style={{ padding: '20px 24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              <div style={{ padding: '10px 12px', borderRadius: '8px', background: 'rgba(13, 148, 136, 0.06)', border: '1px solid rgba(13, 148, 136, 0.25)', fontSize: '0.8rem', color: 'var(--text-primary)', lineHeight: 1.45 }}>
+                {endDateModalBatch.termination_date === null
+                  ? `Setting an End Date will terminate all ${endDateModalBatch.totalCount} codes in this group and move them from ACTIVE CODES to HISTORICAL CODES.`
+                  : `Update the End Date for all ${endDateModalBatch.totalCount} historical codes in this group, or reopen them as Active Codes.`}
+              </div>
+
+              {endDateError && (
+                <div role="alert" style={{ padding: '8px 12px', borderRadius: '6px', background: '#fef2f2', border: '1px solid #fecaca', color: '#b91c1c', fontSize: '0.8rem', fontWeight: 600 }}>
+                  {endDateError}
+                </div>
+              )}
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                <label style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Quick Quarter-End Presets</label>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                  {QUARTER_OPTIONS.map((opt) => {
+                    const yr = endDateModalBatch.effective_date && /^\d{4}/.test(endDateModalBatch.effective_date)
+                      ? Number(endDateModalBatch.effective_date.slice(0, 4))
+                      : new Date().getFullYear();
+                    const bounds = getQuarterDateBounds(yr, opt.quarter);
+                    const disabled = Boolean(endDateModalBatch.effective_date && bounds && bounds.terminationDate < endDateModalBatch.effective_date);
+                    const isSelected = bounds && endDateInput === bounds.terminationDate;
+                    return (
+                      <button
+                        key={opt.quarter}
+                        type="button"
+                        disabled={disabled || endDateSaving}
+                        onClick={() => bounds && setEndDateInput(bounds.terminationDate)}
+                        style={{
+                          padding: '5px 10px',
+                          borderRadius: '6px',
+                          fontSize: '0.74rem',
+                          fontWeight: 700,
+                          cursor: disabled ? 'not-allowed' : 'pointer',
+                          opacity: disabled ? 0.4 : 1,
+                          border: `1px solid ${isSelected ? '#0d9488' : 'var(--border-color)'}`,
+                          background: isSelected ? '#0d9488' : 'var(--bg-card, #fff)',
+                          color: isSelected ? '#fff' : 'var(--text-primary)'
+                        }}
+                      >
+                        {opt.quarter} End ({bounds?.terminationDate})
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                <label htmlFor="cpt-batch-end-date" style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                  End / Termination Date (YYYY-MM-DD)
+                </label>
+                <input
+                  id="cpt-batch-end-date"
+                  type="date"
+                  className="date-range-selector"
+                  style={{ width: '100%', height: '38px' }}
+                  min={endDateModalBatch.effective_date || undefined}
+                  value={endDateInput}
+                  onChange={(e) => setEndDateInput(e.target.value)}
+                  required
+                />
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginTop: '6px' }}>
+                <div>
+                  {endDateModalBatch.termination_date !== null && (
+                    <button
+                      type="button"
+                      disabled={endDateSaving}
+                      onClick={() => handleSaveBatchEndDate(null, true)}
+                      style={{
+                        height: '38px',
+                        padding: '0 12px',
+                        borderRadius: '6px',
+                        border: '1px solid rgba(13, 148, 136, 0.5)',
+                        background: 'transparent',
+                        color: '#0f766e',
+                        fontSize: '0.78rem',
+                        fontWeight: 700,
+                        cursor: 'pointer'
+                      }}
+                    >
+                      Reopen as Active
+                    </button>
+                  )}
+                </div>
+                <div style={{ display: 'flex', gap: '10px' }}>
+                  <button type="button" onClick={() => setEndDateModalBatch(null)} className="btn-secondary" style={{ height: '38px' }} disabled={endDateSaving}>
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="btn-primary"
+                    style={{ height: '38px', background: '#0d9488', borderColor: '#0d9488', color: '#fff', fontWeight: 700 }}
+                    disabled={endDateSaving}
+                  >
+                    {endDateSaving
+                      ? 'Saving...'
+                      : (endDateModalBatch.termination_date === null ? 'Set End Date & Move to Historical' : 'Update End Date')}
+                  </button>
+                </div>
               </div>
             </form>
           </div>

@@ -83,6 +83,7 @@ test('ASC_TERM_GLOSSARY resolves core KPIs and ASC acronyms case-insensitively',
     'Net Margin per OR Hour',
     'Average Turnover Time',
     'Net Revenue',
+    'Cash Collected',
     'Operating Margin',
     'Avg Contribution / Case',
     'SBPI',
@@ -223,6 +224,12 @@ test('buildCommandCenterMetricPayload builds complete breakdown formulas for all
 test('buildExecutiveSummaryMetricPayload builds complete breakdowns for Executive Summary cards and scorecard', () => {
   const executiveOverviewMetrics = {
     netRevenue: 19900,
+    cashCollected: 11200,
+    insurancePaid: 10000,
+    patientPaid: 1200,
+    cashCollectedCases: 2,
+    insurancePending: 4500,
+    insurancePendingCases: 1,
     operatingMargin: 14050,
     totalDirectCost: 5850,
     avgContribution: 3513,
@@ -240,6 +247,8 @@ test('buildExecutiveSummaryMetricPayload builds complete breakdowns for Executiv
 
   const keys = [
     'net_revenue',
+    'cash_collected',
+    'insurance_pending',
     'operating_margin',
     'avg_contribution',
     'weekly_financials',

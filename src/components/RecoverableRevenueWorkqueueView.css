@@ -172,8 +172,10 @@
 }
 
 .btn-secondary:hover {
-  background-color: var(--bg-card-hover);
-  border-color: var(--text-muted);
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 .btn-secondary:focus-visible {
@@ -1116,4 +1118,8 @@
 
 [data-theme="dark"] .rrw-form-control {
   color-scheme: dark;
+}
+
+@media (max-width: 640px) {
+  .search-box { min-width: 0; width: 100%; }
 }

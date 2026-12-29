@@ -367,8 +367,10 @@
 }
 
 .cptdp-refresh-btn:hover {
-  background-color: var(--color-hover, #f1f5f9);
-  border-color: #cbd5e1;
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 /* Tab Header Box */

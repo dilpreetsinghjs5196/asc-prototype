@@ -140,7 +140,7 @@ export default function ImplantCarveoutDetectionView({
   // Handlers
   const handleOpenAttachInvoice = (item) => {
     setSelectedDiscrepancy(item);
-    setInvoiceNumberInput(item.invoice_number || `INV-${item.vendor_name.slice(0, 3).toUpperCase()}-${Math.floor(10000 + Math.random() * 90000)}`);
+    setInvoiceNumberInput(item.invoice_number || `INV-${String(item.vendor_name || 'VEN').slice(0, 3).toUpperCase()}-${Math.floor(10000 + Math.random() * 90000)}`);
     setInvoiceCostInput(String(item.invoice_cost || ''));
     setShowInvoiceModal(true);
   };
@@ -500,13 +500,13 @@ export default function ImplantCarveoutDetectionView({
                     <td>
                       <div className="financial-cell">
                         <div className="variance-amount text-crimson font-bold">
-                          -${item.carveout_variance.toFixed(2)}
+                          -${Number(item.carveout_variance ?? item.leakage_amount ?? 0).toFixed(2)}
                         </div>
                         <div className="financial-sub">
-                          Expected: ${item.expected_carveout_amount.toFixed(2)}
+                          Expected: ${Number(item.expected_carveout_amount ?? item.expected_reimbursement ?? 0).toFixed(2)}
                         </div>
                         <div className="financial-sub">
-                          Payer Paid: ${item.payer_paid_carveout.toFixed(2)}
+                          Payer Paid: ${Number(item.payer_paid_carveout ?? 0).toFixed(2)}
                         </div>
                       </div>
                     </td>

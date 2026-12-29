@@ -487,7 +487,9 @@ export default function DenialsModelView({
                       </td>
                       <td style={{ width: '130px' }} className="text-center">
                         <span className={`urgency-pill ${d.urgency.badgeClass}`}>
-                          {d.daysRemaining < 0
+                          {d.daysRemaining == null
+                            ? 'No deadline'
+                            : d.daysRemaining < 0
                             ? `${Math.abs(d.daysRemaining)}d OVERDUE`
                             : `${d.daysRemaining}d remaining`}
                         </span>

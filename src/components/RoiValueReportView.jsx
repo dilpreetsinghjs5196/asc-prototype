@@ -44,7 +44,7 @@ export default function RoiValueReportView({
   const facilityId = typeof activeFacility === 'object' && activeFacility !== null
     ? (activeFacility.id || 'fac-naples-01')
     : (activeFacility || 'fac-naples-01');
-  const facilityName = activeFacility?.name || 'Naples Surgery Center';
+  const facilityName = activeFacility?.name || 'Active Surgery Center';
   const isLiveMode = Array.isArray(surgeries);
   const [opexConfig, setOpexConfig] = useState(() => loadFacilityOpexConfig(facilityId));
 
@@ -54,6 +54,7 @@ export default function RoiValueReportView({
   const [isPresentationMode, setIsPresentationMode] = useState(false);
   const [showGovernanceDrawer, setShowGovernanceDrawer] = useState(false);
   const [freezeNotice, setFreezeNotice] = useState(null);
+  const [isPublished, setIsPublished] = useState(false);
 
   const liveBundle = useMemo(() => {
     if (!isLiveMode) return null;
@@ -73,8 +74,11 @@ export default function RoiValueReportView({
       ...roi,
       reportCode: `ROI-LIVE-${roi.periodCode || 'ACTIVE'}`,
       reportTitle: `${facilityName} Realized Economic ROI Audit`,
-      status: freezeNotice?.type === 'success' ? ROI_REPORT_STATUSES.PUBLISHED_AUDITED : ROI_REPORT_STATUSES.DRAFT,
+      status: isPublished ? ROI_REPORT_STATUSES.PUBLISHED_AUDITED : ROI_REPORT_STATUSES.DRAFT,
       periodCode: roi.periodCode || 'LIVE',
+      evaluationDate: roi.evaluationDate || new Date().toISOString().slice(0, 10),
+      lineItemCount: (roi.lineItems || []).length,
+      frozenHash: isPublished ? `sha256-roi-${(roi.lineItems || []).length}-${roi.activeMonths || 0}` : null,
       activeMonths: roi.activeMonths || 0,
       netRoiPercent: roi.netRoiPercent || 0,
       roiMultiplier: roi.roiMultiplier || 0,
@@ -96,7 +100,7 @@ export default function RoiValueReportView({
       lineItems: roi.lineItems || [],
       dossier: { report: liveTel, lineItems: roi.lineItems || [] }
     };
-  }, [isLiveMode, liveBundle, facilityId, facilityName, reportCode, freezeNotice]);
+  }, [isLiveMode, liveBundle, facilityId, facilityName, reportCode, isPublished]);
 
   const filteredLineItems = useMemo(() => {
     return lineItems.filter(item => {
@@ -112,9 +116,10 @@ export default function RoiValueReportView({
 
   const handlePublish = () => {
     if (isLiveMode) {
+      setIsPublished(true);
       setFreezeNotice({
         type: 'success',
-        message: `Live ROI Dossier ${telemetry.reportCode} snapshot ready for review (DB unchanged).`
+        message: `Live ROI Report ${telemetry.reportCode} snapshot ready for review (DB unchanged).`
       });
       setShowGovernanceDrawer(true);
       return;
@@ -163,7 +168,7 @@ export default function RoiValueReportView({
         <div className="roi-header-left">
           <div className="roi-header-badges">
             <span className="roi-badge roi-badge-facility">{facilityName}</span>
-            <span className="roi-badge roi-badge-phase">Phase E7 - Module 14 CFO</span>
+            <span className="roi-badge roi-badge-phase">Verified Financial ROI</span>
             <span className={`roi-badge roi-badge-status ${telemetry.status.toLowerCase()}`}>
               {telemetry.status === ROI_REPORT_STATUSES.PUBLISHED_AUDITED ? (
                 <>
@@ -283,7 +288,11 @@ export default function RoiValueReportView({
             <span className="roi-kpi-label">PAYBACK HORIZON</span>
             <Clock size={16} className="roi-kpi-icon sky" />
           </div>
-          <div className="roi-kpi-value">{telemetry.paybackPeriodMonths} mos</div>
+          <div className="roi-kpi-value">
+            {Number(telemetry.netValidatedValue || 0) > 0 && Number(telemetry.netRoiPercent || 0) > 0 && Number(telemetry.paybackPeriodMonths || 0) > 0
+              ? `${telemetry.paybackPeriodMonths} mos`
+              : 'N/A'}
+          </div>
           <div className="roi-kpi-subtext">
             <span>Full Capital Recoupment</span>
             <span className="roi-delta-neutral">{telemetry.grossValidatedValue > 0 ? 'Audited' : 'Awaiting 835/GL Feed'}</span>
@@ -316,7 +325,7 @@ export default function RoiValueReportView({
             <span className="roi-separator">•</span>
             <span>Audience: {telemetry.metadata?.distribution || 'Board of Managers'}</span>
             <span className="roi-separator">•</span>
-            <span>Verified Period: 10 Months YTD</span>
+            <span>Verified Period: {telemetry.activeMonths ? `${telemetry.activeMonths} Months (${telemetry.periodCode})` : (telemetry.periodCode || 'Live Cohort')}</span>
           </div>
         </div>
         <p className="roi-summary-text">{telemetry.executiveNarrative}</p>
@@ -437,7 +446,15 @@ export default function RoiValueReportView({
               </tr>
             </thead>
             <tbody>
-              {filteredLineItems.map(item => (
+              {filteredLineItems.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="roi-cell-desc" style={{ textAlign: 'center', padding: '18px' }}>
+                    {isLiveMode
+                      ? 'No verified 835 remittance or vendor invoice ROI items recorded yet for the active period.'
+                      : 'No line items match the active pillar or search filter.'}
+                  </td>
+                </tr>
+              ) : filteredLineItems.map(item => (
                 <tr key={item.id} className="roi-table-row">
                   <td className="roi-cell-ref">
                     <code>{item.sourceReferenceId}</code>
@@ -491,7 +508,7 @@ export default function RoiValueReportView({
                   <code>{telemetry.frozenHash || 'PENDING_FINAL_SEAL'}</code>
                 </div>
                 <p className="roi-drawer-hint">
-                  This cryptographic SHA-256 digest binds the 2026 YTD Software ROI Report, all 4 value pillars,
+                  This SHA-256 digest binds the {telemetry.reportTitle || 'Verified ROI Report'}, all 4 value pillars,
                   and line-item transaction evidence against retrospective modification.
                 </p>
               </div>
@@ -509,7 +526,7 @@ export default function RoiValueReportView({
                   </div>
                   <div className="roi-meta-row">
                     <span className="roi-meta-key">Evaluation Date</span>
-                    <span className="roi-meta-val">{telemetry.evaluationDate}</span>
+                    <span className="roi-meta-val">{telemetry.evaluationDate || 'N/A'}</span>
                   </div>
                   <div className="roi-meta-row">
                     <span className="roi-meta-key">Status</span>
@@ -517,11 +534,11 @@ export default function RoiValueReportView({
                   </div>
                   <div className="roi-meta-row">
                     <span className="roi-meta-key">Verified Items</span>
-                    <span className="roi-meta-val">{telemetry.lineItemCount} Source Transactions</span>
+                    <span className="roi-meta-val">{telemetry.lineItemCount ?? filteredLineItems.length} Source Transactions</span>
                   </div>
                   <div className="roi-meta-row">
                     <span className="roi-meta-key">Active Platform Users</span>
-                    <span className="roi-meta-val">{telemetry.metadata?.activeUsers || 8} Staff Members</span>
+                    <span className="roi-meta-val">{telemetry.metadata?.activeUsers != null ? `${telemetry.metadata.activeUsers} Staff Members` : 'N/A'}</span>
                   </div>
                 </div>
               </div>

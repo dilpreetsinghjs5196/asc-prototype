@@ -223,12 +223,14 @@ export const URGENCY_TIERS = {
  * Calculates remaining calendar days until filing deadline.
  */
 export function calculateDaysToDeadline(appealDeadlineDate, currentDate = new Date()) {
+  if (!appealDeadlineDate || !currentDate) return null;
   const deadline = new Date(appealDeadlineDate);
   const current = new Date(currentDate);
+  if (Number.isNaN(deadline.getTime()) || Number.isNaN(current.getTime())) return null;
   
-  // Normalize both dates to midnight UTC to prevent daylight saving off-by-one errors
-  const utcDeadline = Date.UTC(deadline.getFullYear(), deadline.getMonth(), deadline.getDate());
-  const utcCurrent = Date.UTC(current.getFullYear(), current.getMonth(), current.getDate());
+  // Normalize both dates to midnight UTC to prevent timezone/DST off-by-one errors
+  const utcDeadline = Date.UTC(deadline.getUTCFullYear(), deadline.getUTCMonth(), deadline.getUTCDate());
+  const utcCurrent = Date.UTC(current.getUTCFullYear(), current.getUTCMonth(), current.getUTCDate());
   
   const diffMs = utcDeadline - utcCurrent;
   return Math.ceil(diffMs / (1000 * 60 * 60 * 24));
@@ -238,6 +240,9 @@ export function calculateDaysToDeadline(appealDeadlineDate, currentDate = new Da
  * Classifies deadline urgency tier based on remaining days.
  */
 export function getUrgencyTier(daysRemaining) {
+  if (daysRemaining === null || daysRemaining === undefined || Number.isNaN(Number(daysRemaining))) {
+    return URGENCY_TIERS.ON_TRACK;
+  }
   if (daysRemaining < 0) {
     return URGENCY_TIERS.CRITICAL_OVERDUE;
   }
@@ -282,7 +287,7 @@ export function calculateDenialKpis(denials = []) {
       expectedRecoverableOpportunity += calculateExpectedRecovery(denied, prob);
       
       const days = calculateDaysToDeadline(d.appealDeadlineDate);
-      if (days <= 14) {
+      if (days !== null && days <= 14) {
         criticalDeadlinesCount += 1;
       }
     }
@@ -298,7 +303,7 @@ export function calculateDenialKpis(denials = []) {
 
   const netOverturnRate = totalClosed > 0
     ? Math.round((totalOverturned / totalClosed) * 1000) / 10
-    : 72.5; // Realistic default ASC benchmark
+    : 0;
 
   return {
     totalDenialExposure: Math.round(totalDenialExposure * 100) / 100,

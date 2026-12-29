@@ -414,13 +414,15 @@
   background-color: #f8fafc;
   color: #475569;
   font-weight: 600;
-  padding: 10px 14px;
+  font-size: calc(10.5px * var(--app-font-scale, 1));
+  padding: 9px 8px;
   border-bottom: 1px solid #e2e8f0;
-  white-space: nowrap;
+  white-space: normal;
+  line-height: 1.2;
 }
 
 .si-table tbody td {
-  padding: 12px 14px;
+  padding: 10px 8px;
   border-bottom: 1px solid #e2e8f0;
   vertical-align: middle;
 }
@@ -429,37 +431,63 @@
   background-color: #f8fafc;
 }
 
+.si-row-clickable {
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+}
+
+.si-row-clickable:hover td {
+  background-color: rgba(2, 132, 199, 0.06);
+}
+
+.si-row-clickable:focus-visible {
+  outline: 2px solid #0284c7;
+  outline-offset: -2px;
+}
+
 .si-surgeon-cell {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-width: 145px;
 }
 
 .si-surgeon-name {
   font-weight: 600;
   color: #0f172a;
-  font-size: calc(13px * var(--app-font-scale, 1));
+  font-size: calc(12.5px * var(--app-font-scale, 1));
+}
+
+.si-surgeon-link {
+  color: #0284c7;
+  text-decoration: none;
+}
+
+.si-row-clickable:hover .si-surgeon-link {
+  text-decoration: underline;
 }
 
 .si-surgeon-sub {
-  font-size: calc(11px * var(--app-font-scale, 1));
+  font-size: calc(10.5px * var(--app-font-scale, 1));
   color: #64748b;
 }
 
 .si-tier-cell {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+  white-space: nowrap;
 }
 
 .si-tier-badge {
-  font-size: calc(11px * var(--app-font-scale, 1));
+  font-size: calc(10px * var(--app-font-scale, 1));
   font-weight: 700;
-  padding: 2px 8px;
+  padding: 2px 7px;
   border-radius: 12px;
   border: 1px solid;
   text-transform: uppercase;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
 }
 
 .si-composite-score {
@@ -668,8 +696,10 @@
 }
 
 .si-btn-outline:hover {
-  background-color: #f1f5f9;
-  border-color: #94a3b8;
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 .si-btn-blue {
@@ -1130,8 +1160,11 @@
 }
 
 .si-kpi-clickable:hover {
+  background: var(--hover-bg) !important;
+  color: var(--hover-text) !important;
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
   transform: translateY(-2px);
-  border-color: #0284c7;
   box-shadow: 0 6px 18px rgba(2, 132, 199, 0.12);
 }
 

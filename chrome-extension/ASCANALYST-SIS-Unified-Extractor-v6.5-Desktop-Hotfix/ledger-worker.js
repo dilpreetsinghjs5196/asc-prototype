@@ -4,6 +4,7 @@ async function ascStopPending(){return (await chrome.storage.session.get("ascana
 async function ascCheckStop(){if(await ascStopPending())throw Error("Stopped by user");}
 chrome.runtime.onMessage.addListener((request,sender,reply)=>{
  if(request.type!=="STOP_ALL")return false;
+ if(sender?.id!==chrome.runtime.id||!sender.url?.startsWith(chrome.runtime.getURL('')))return false;
  (async()=>{
   cancelRequested=true; monthCancel=true;
   await chrome.storage.session.set({ascanalystStop:true});
@@ -11,7 +12,6 @@ chrome.runtime.onMessage.addListener((request,sender,reply)=>{
   const d=(await chrome.storage.session.get("batchState")).batchState;
   if(m?.running)await chrome.storage.session.set({monthState:{...m,stopRequested:true,current:"Stopping — cancellation requested"}});
   if(d?.running)await chrome.storage.session.set({batchState:{...d,stopRequested:true,current:"Stopping — cancellation requested"}});
-  const item=(await chrome.storage.local.get("ascanalystBookingProgress")).ascanalystBookingProgress;
   reply({ok:true,message:"Stop requested for all active operations. Current browser command may finish first."});
  })().catch(e=>reply({ok:false,message:String(e.message||e)}));
  return true;

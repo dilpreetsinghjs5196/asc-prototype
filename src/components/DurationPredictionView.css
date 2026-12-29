@@ -52,6 +52,8 @@
   gap: 16px;
   padding-bottom: 8px;
   border-bottom: 1px solid #e2e8f0;
+  flex-wrap: wrap;
+  max-width: 100%;
 }
 
 .dp-header-main {
@@ -287,6 +289,9 @@
   gap: 8px;
   border-bottom: 2px solid #e2e8f0;
   padding-bottom: 0;
+  overflow-x: auto;
+  max-width: 100%;
+  -webkit-overflow-scrolling: touch;
 }
 
 .dp-subtab-btn {
@@ -505,13 +510,14 @@
   font-size: 0.7188rem;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  padding: 10px 14px;
+  padding: 10px 8px;
   border-bottom: 1px solid #e2e8f0;
-  white-space: nowrap;
+  white-space: normal;
+  line-height: 1.2;
 }
 
 .dp-table td {
-  padding: 12px 14px;
+  padding: 10px 8px;
   border-bottom: 1px solid #f1f5f9;
   vertical-align: middle;
 }
@@ -534,7 +540,7 @@
 .dp-cell-proc {
   font-size: 0.75rem;
   color: #334155;
-  max-width: 220px;
+  max-width: 170px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -544,7 +550,7 @@
 .dp-insight-text {
   font-size: 0.7188rem;
   color: #475569;
-  max-width: 260px;
+  max-width: 190px;
   line-height: 1.35;
 }
 
@@ -807,8 +813,10 @@
 }
 
 .dp-btn-secondary:hover {
-  background: #f8fafc;
-  border-color: #94a3b8;
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 .dp-btn-ghost {
@@ -1036,3 +1044,8 @@
 }
 
 
+
+@media (max-width: 640px) {
+  .dp-percentile-ladder { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dp-grid-3, .dp-percentile-radio-group { grid-template-columns: 1fr; }
+}

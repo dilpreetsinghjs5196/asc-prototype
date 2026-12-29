@@ -1126,7 +1126,7 @@ export default function FinancialTestCasesView({
                 Overhead Rate per OR Hour (USD)
                 <input
                   type="number"
-                  step="1"
+                  step="0.01"
                   value={configDraft.overhead_rate_per_or_hour_usd}
                   onChange={(e) =>
                     setConfigDraft((d) => ({

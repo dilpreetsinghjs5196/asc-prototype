@@ -2,15 +2,61 @@ import React, { useState } from 'react';
 import { Upload, FileText, CheckCircle, AlertTriangle, Loader } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { supabase, db } from '../lib/supabase';
+import { QUARTER_OPTIONS, getQuarterDateBounds, getDayBeforeIso } from '../utils/cptPricingVersion';
+import { detectCptHeaderAndColumns, parseCptRowsWithMapping } from '../utils/cptFileParser';
 import './CPTUpload.css';
 
 const CPTUpload = () => {
   const [file, setFile] = useState(null);
+  const [rawSheetRows, setRawSheetRows] = useState([]);
+  const [detectedColumns, setDetectedColumns] = useState([]);
+  const [dataStartRow, setDataStartRow] = useState(4);
+  const [colMapping, setColMapping] = useState({
+    codeCol: 0,
+    descriptionCol: 1,
+    reimbursementCol: 5,
+    grossChargeCol: -1
+  });
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(false);
   const [progress, setProgress] = useState(0);
+  const [targetYear, setTargetYear] = useState(() => new Date().getFullYear());
+  const [targetQuarter, setTargetQuarter] = useState(() => `Q${Math.ceil((new Date().getMonth() + 1) / 3)}`);
+  const [effectiveDate, setEffectiveDate] = useState(() => getQuarterDateBounds(new Date().getFullYear(), `Q${Math.ceil((new Date().getMonth() + 1) / 3)}`)?.effectiveDate || new Date().toISOString().split('T')[0]);
+  const [terminationDate, setTerminationDate] = useState(() => getQuarterDateBounds(new Date().getFullYear(), `Q${Math.ceil((new Date().getMonth() + 1) / 3)}`)?.terminationDate || '');
+
+  const rebuildPreview = (rows, startRow, mapping, eff, term) => {
+    const parsedData = parseCptRowsWithMapping(rows, {
+      dataStartRow: startRow,
+      mapping,
+      effectiveDate: eff,
+      terminationDate: term || null
+    });
+    setData(parsedData);
+  };
+
+  const applyQuarterPreset = (yr, q) => {
+    setTargetYear(yr);
+    setTargetQuarter(q);
+    const bounds = getQuarterDateBounds(yr, q);
+    if (bounds) {
+      setEffectiveDate(bounds.effectiveDate);
+      setTerminationDate(bounds.terminationDate);
+      if (rawSheetRows.length > 0) {
+        rebuildPreview(rawSheetRows, dataStartRow, colMapping, bounds.effectiveDate, bounds.terminationDate);
+      }
+    }
+  };
+
+  const handleMappingChange = (field, nextIdx) => {
+    const updated = { ...colMapping, [field]: Number(nextIdx) };
+    setColMapping(updated);
+    if (rawSheetRows.length > 0) {
+      rebuildPreview(rawSheetRows, dataStartRow, updated, effectiveDate, terminationDate);
+    }
+  };
 
   const handleFileUpload = (e) => {
     const selectedFile = e.target.files[0];
@@ -34,36 +80,20 @@ const CPTUpload = () => {
         const sheetName = workbook.SheetNames[0];
         const worksheet = workbook.Sheets[sheetName];
         
-        const rawData = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
-        
-        const parsedData = [];
-        
-        for (let i = 4; i < rawData.length; i++) {
-          const row = rawData[i];
-          if (row && row[0]) {
-            const code = String(row[0]).trim();
-            const description = row[1] ? String(row[1]).trim() : '';
-            const reimbursement = row[5] !== undefined && row[5] !== '' ? parseFloat(row[5]) : null;
-            // 350% Gross Charge from column H (index 7) or calculated as ROUND(reimbursement * 3.5, 0)
-            let grossCharge = row[7] !== undefined && row[7] !== '' ? parseFloat(row[7]) : null;
-            if ((grossCharge === null || isNaN(grossCharge)) && reimbursement !== null && !isNaN(reimbursement)) {
-              grossCharge = Math.round(reimbursement * 3.5);
-            }
-            
-            // Only add rows that have a valid code AND a valid gross charge
-            if (code && grossCharge !== null && !isNaN(grossCharge)) {
-              parsedData.push({
-                code: code,
-                description: description,
-                reimbursement: isNaN(reimbursement) ? 0 : reimbursement,
-                gross_charge: grossCharge,
-                effective_date: new Date().toISOString().split('T')[0],
-                termination_date: null
-              });
-            }
-          }
-        }
-        
+        const rawData = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: '' });
+        const detected = detectCptHeaderAndColumns(rawData);
+        setRawSheetRows(rawData);
+        setDetectedColumns(detected.columns);
+        setDataStartRow(detected.dataStartRow);
+        setColMapping(detected.mapping);
+
+        const parsedData = parseCptRowsWithMapping(rawData, {
+          dataStartRow: detected.dataStartRow,
+          mapping: detected.mapping,
+          effectiveDate,
+          terminationDate: terminationDate || null
+        });
+
         setData(parsedData);
         setLoading(false);
       } catch (err) {
@@ -85,8 +115,9 @@ const CPTUpload = () => {
     
     try {
       const activeFacility = db.getActiveFacility()?.id || null;
-      const effectiveDateStr = new Date().toISOString().split('T')[0];
-      const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0];
+      const effectiveDateStr = effectiveDate || new Date().toISOString().split('T')[0];
+      const priorDay = getDayBeforeIso(effectiveDateStr) || new Date(Date.now() - 86400000).toISOString().split('T')[0];
+      const termDateStr = terminationDate || null;
 
       // Fetch existing codes in chunks to identify rate changes & prior versions
       const existingMap = {};
@@ -98,7 +129,7 @@ const CPTUpload = () => {
         
         const { data: existingRecords } = await supabase
           .from('cpt_codes')
-          .select('id, code, reimbursement, gross_charge, termination_date, effective_date')
+          .select('id, code, description, category, procedure_group, body_part, cost, reimbursement, gross_charge, termination_date, effective_date')
           .in('code', codes)
           .order('effective_date', { ascending: false });
           
@@ -134,7 +165,7 @@ const CPTUpload = () => {
           const chunkIds = codesToTerminate.slice(i, i + 200);
           await supabase
             .from('cpt_codes')
-            .update({ termination_date: yesterday, is_active: false })
+            .update({ termination_date: priorDay, is_active: false })
             .in('id', chunkIds);
         }
       }
@@ -156,7 +187,8 @@ const CPTUpload = () => {
           // Enforce whole-dollar 350% gross charge rule
           gross_charge: item.gross_charge ? item.gross_charge : Math.round(Number(item.reimbursement || 0) * 3.5),
           effective_date: effectiveDateStr,
-          termination_date: null,
+          termination_date: termDateStr,
+          version_year: String(effectiveDateStr).slice(0, 4),
           cost: existing.cost !== undefined ? existing.cost : 0,
           original_filename: file?.name || 'CPT_EXCEL_UPLOAD'
         };
@@ -189,21 +221,84 @@ const CPTUpload = () => {
     <div className="cpt-upload-container p-6">
       <div className="card">
         <div className="card-header">
-          <h3>Upload CPT Codes Excel File</h3>
+          <h3>Upload Quarterly CPT Fee Schedule (Excel / CSV)</h3>
         </div>
         <div className="card-body">
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', alignItems: 'flex-end', marginBottom: '16px', padding: '12px', borderRadius: '8px', background: 'rgba(13, 148, 136, 0.06)', border: '1px solid rgba(13, 148, 136, 0.25)' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+              <label style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Year</label>
+              <input
+                type="number"
+                min="2020"
+                max="2035"
+                value={targetYear}
+                onChange={(e) => applyQuarterPreset(Number(e.target.value) || targetYear, targetQuarter)}
+                style={{ width: '90px', padding: '6px 8px', borderRadius: '6px', border: '1px solid var(--border-color)' }}
+              />
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+              <label style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Quarter Preset</label>
+              <div style={{ display: 'flex', gap: '4px' }}>
+                {QUARTER_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.quarter}
+                    type="button"
+                    onClick={() => applyQuarterPreset(targetYear, opt.quarter)}
+                    style={{
+                      padding: '6px 10px',
+                      borderRadius: '6px',
+                      fontSize: '0.75rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      border: `1px solid ${targetQuarter === opt.quarter ? '#0d9488' : 'var(--border-color)'}`,
+                      background: targetQuarter === opt.quarter ? '#0d9488' : 'var(--bg-card, #fff)',
+                      color: targetQuarter === opt.quarter ? '#fff' : 'var(--text-primary)'
+                    }}
+                  >
+                    {opt.quarter}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+              <label style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Effective Date</label>
+              <input
+                type="date"
+                value={effectiveDate}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setEffectiveDate(val);
+                  if (rawSheetRows.length > 0) rebuildPreview(rawSheetRows, dataStartRow, colMapping, val, terminationDate);
+                }}
+                style={{ padding: '6px 8px', borderRadius: '6px', border: '1px solid var(--border-color)' }}
+              />
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+              <label style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Termination Date</label>
+              <input
+                type="date"
+                value={terminationDate}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setTerminationDate(val);
+                  if (rawSheetRows.length > 0) rebuildPreview(rawSheetRows, dataStartRow, colMapping, effectiveDate, val);
+                }}
+                style={{ padding: '6px 8px', borderRadius: '6px', border: '1px solid var(--border-color)' }}
+              />
+            </div>
+          </div>
           <div className="upload-section">
             <input
               type="file"
               id="file-upload"
-              accept=".xlsx, .xls"
+              accept=".xlsx, .xls, .csv"
               onChange={handleFileUpload}
               className="hidden-input"
             />
             <label htmlFor="file-upload" className="upload-dropzone">
               <Upload size={32} className="upload-icon" />
               <h4>{file ? file.name : "Click or drag to upload"}</h4>
-              <p>Supports .xlsx and .xls formats</p>
+              <p>Supports .xlsx, .xls, and .csv formats</p>
             </label>
           </div>
 
@@ -238,6 +333,33 @@ const CPTUpload = () => {
             </div>
           )}
 
+          {detectedColumns.length > 0 && !loading && !success && (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', alignItems: 'flex-end', marginTop: '14px', marginBottom: '10px', padding: '12px', borderRadius: '8px', background: 'var(--bg-subtab, #f8fafc)', border: '1px solid var(--border-color)' }}>
+              {[
+                { key: 'codeCol', label: 'Code Column', allowNone: false },
+                { key: 'descriptionCol', label: 'Description Column', allowNone: true },
+                { key: 'reimbursementCol', label: 'Reimbursement ($) Column', allowNone: true },
+                { key: 'grossChargeCol', label: 'Gross Charge ($) Column', allowNone: true, noneLabel: 'Auto (350% × Reimbursement)' }
+              ].map((cfg) => (
+                <div key={cfg.key} style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: '165px', flex: '1 1 165px' }}>
+                  <label style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-secondary)' }}>{cfg.label}</label>
+                  <select
+                    value={colMapping[cfg.key]}
+                    onChange={(e) => handleMappingChange(cfg.key, e.target.value)}
+                    style={{ padding: '6px 8px', borderRadius: '6px', border: '1px solid var(--border-color)', background: 'var(--bg-card, #fff)', color: 'var(--text-primary)', fontSize: '0.78rem' }}
+                  >
+                    {cfg.allowNone && <option value={-1}>{cfg.noneLabel || '— None —'}</option>}
+                    {detectedColumns.map((col) => (
+                      <option key={col.index} value={col.index}>
+                        Col {col.letter}: {col.header.slice(0, 32)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ))}
+            </div>
+          )}
+
           {data.length > 0 && !loading && !success && (
             <div className="preview-section">
               <div className="preview-header">
@@ -250,7 +372,7 @@ const CPTUpload = () => {
                 </button>
               </div>
               
-              <div className="table-container">
+              <div className="table-container table-responsive">
                 <table className="preview-table">
                   <thead>
                     <tr>
@@ -265,7 +387,7 @@ const CPTUpload = () => {
                     {data.slice(0, 10).map((row, idx) => (
                       <tr key={idx}>
                         <td>{row.code}</td>
-                        <td>{row.description}</td>
+                        <td>{row.description || <span style={{ color: 'var(--text-muted)', fontStyle: 'italic' }}>— (select Description column above)</span>}</td>
                         <td>{row.reimbursement !== null ? row.reimbursement.toFixed(2) : '-'}</td>
                         <td>{row.gross_charge !== null ? row.gross_charge.toFixed(2) : '-'}</td>
                         <td>{row.effective_date}</td>

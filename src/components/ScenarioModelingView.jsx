@@ -197,7 +197,7 @@ export default function ScenarioModelingView({
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
       currency: 'USD',
-      maximumFractionDigits: 0
+      minimumFractionDigits: 2, maximumFractionDigits: 2
     }).format(val);
   };
 
@@ -584,50 +584,59 @@ export default function ScenarioModelingView({
             </span>
           </div>
 
-          <div className="scen-capacity-body">
-            <div className="scen-meter-container">
-              <div className="scen-meter-labels">
-                <span>OR Minutes Utilized:</span>
-                <span className="font-mono font-bold">{telemetry.orMinutesUtilized.toLocaleString()} / 40,320 mins</span>
-              </div>
-              <div className="scen-progress-bar-bg">
-                <div
-                  className={`scen-progress-bar-fill ${telemetry.orCapacityUtilizationPercent > 80 ? 'high' : 'normal'}`}
-                  style={{ width: `${Math.min(telemetry.orCapacityUtilizationPercent, 100)}%` }}
-                ></div>
-              </div>
-              <div className="scen-meter-footer">
-                <span>0%</span>
-                <span>75% (Target Threshold)</span>
-                <span>100% (40,320 mins)</span>
-              </div>
-            </div>
+          {(() => {
+            const totalAvailMins = Number(baseData?.availableOrMinutes) || OR_CAPACITY_CONSTANTS.TOTAL_AVAILABLE_OR_MINUTES;
+            const activeRoomsCount = (Array.isArray(operatingRooms) && operatingRooms.length > 0) ? operatingRooms.length : 4;
+            const operatingDays = Number(opexConfig?.operatingDaysPerMonth) || 21;
+            const dailyAvailHours = operatingDays > 0 ? (totalAvailMins / operatingDays / 60).toFixed(1) : '0.0';
+            const dailyDemandHours = operatingDays > 0 ? ((telemetry.orMinutesUtilized || 0) / operatingDays / 60).toFixed(1) : '0.0';
+            return (
+              <div className="scen-capacity-body">
+                <div className="scen-meter-container">
+                  <div className="scen-meter-labels">
+                    <span>OR Minutes Utilized:</span>
+                    <span className="font-mono font-bold">{telemetry.orMinutesUtilized.toLocaleString()} / {totalAvailMins.toLocaleString()} mins</span>
+                  </div>
+                  <div className="scen-progress-bar-bg">
+                    <div
+                      className={`scen-progress-bar-fill ${telemetry.orCapacityUtilizationPercent > 80 ? 'high' : 'normal'}`}
+                      style={{ width: `${Math.min(telemetry.orCapacityUtilizationPercent, 100)}%` }}
+                    ></div>
+                  </div>
+                  <div className="scen-meter-footer">
+                    <span>0%</span>
+                    <span>75% (Target Threshold)</span>
+                    <span>100% ({totalAvailMins.toLocaleString()} mins)</span>
+                  </div>
+                </div>
 
-            <div className="scen-capacity-stats">
-              <div className="scen-cstat-row">
-                <span className="scen-cstat-label">Operating Rooms:</span>
-                <span className="scen-cstat-val font-mono">4 Suites</span>
+                <div className="scen-capacity-stats">
+                  <div className="scen-cstat-row">
+                    <span className="scen-cstat-label">Operating Rooms:</span>
+                    <span className="scen-cstat-val font-mono">{activeRoomsCount} Suites</span>
+                  </div>
+                  <div className="scen-cstat-row">
+                    <span className="scen-cstat-label">Operating Days:</span>
+                    <span className="scen-cstat-val font-mono">{operatingDays} Days / Month</span>
+                  </div>
+                  <div className="scen-cstat-row">
+                    <span className="scen-cstat-label">Daily Available Capacity:</span>
+                    <span className="scen-cstat-val font-mono">{dailyAvailHours} OR Hours</span>
+                  </div>
+                  <div className="scen-cstat-row">
+                    <span className="scen-cstat-label">Projected Daily Demand:</span>
+                    <span className="scen-cstat-val font-mono">{dailyDemandHours} OR Hours / Day</span>
+                  </div>
+                  <div className="scen-cstat-row">
+                    <span className="scen-cstat-label">Overtime Exposure Risk:</span>
+                    <span className={`scen-cstat-val font-mono ${telemetry.orCapacityUtilizationPercent > 75 ? 'text-amber' : 'text-emerald'}`}>
+                      {telemetry.orCapacityUtilizationPercent > 75 ? 'Elevated' : 'Minimal'}
+                    </span>
+                  </div>
+                </div>
               </div>
-              <div className="scen-cstat-row">
-                <span className="scen-cstat-label">Operating Days:</span>
-                <span className="scen-cstat-val font-mono">21 Days / Month</span>
-              </div>
-              <div className="scen-cstat-row">
-                <span className="scen-cstat-label">Daily Available Capacity:</span>
-                <span className="scen-cstat-val font-mono">32.0 OR Hours</span>
-              </div>
-              <div className="scen-cstat-row">
-                <span className="scen-cstat-label">Projected Daily Demand:</span>
-                <span className="scen-cstat-val font-mono">{(telemetry.orMinutesUtilized / 21 / 60).toFixed(1)} OR Hours / Day</span>
-              </div>
-              <div className="scen-cstat-row">
-                <span className="scen-cstat-label">Overtime Exposure Risk:</span>
-                <span className={`scen-cstat-val font-mono ${telemetry.orCapacityUtilizationPercent > 75 ? 'text-amber' : 'text-emerald'}`}>
-                  {telemetry.orCapacityUtilizationPercent > 75 ? 'Elevated' : 'Minimal'}
-                </span>
-              </div>
-            </div>
-          </div>
+            );
+          })()}
         </div>
       </div>
 

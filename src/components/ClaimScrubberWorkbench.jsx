@@ -561,7 +561,7 @@ export default function ClaimScrubberWorkbench({ activeFacility, surgeries = nul
 
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem' }}>
                       <span style={{ color: '#2563eb', fontWeight: '600' }}>{c.payers?.name || 'Commercial Payer'}</span>
-                      <span style={{ fontWeight: '700', color: '#059669', fontVariantNumeric: 'tabular-nums' }}>${parseFloat(c.total_gross_charge || 0).toLocaleString()}</span>
+                      <span style={{ fontWeight: '700', color: '#059669', fontVariantNumeric: 'tabular-nums' }}>${parseFloat(c.total_gross_charge || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                     </div>
                   </div>
                 );

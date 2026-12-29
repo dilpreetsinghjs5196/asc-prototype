@@ -66,12 +66,55 @@ async function scheduleAlarm(c){
 const pauseFor=ms=>new Promise(r=>setTimeout(r,ms));
 async function gridDate(tabId){
  const r=await chrome.scripting.executeScript({target:{tabId},func:()=>{
-  const root=document.querySelector('#crDatePicker .date-picker-display');
-  const text=root?.textContent||'';
-  const match=text.match(/\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2}),\s*(\d{4})/i);
-  if(!match)return {iso:null,grid:false};
-  const months=['january','february','march','april','may','june','july','august','september','october','november','december'];
-  return {iso:`${match[3]}-${String(months.indexOf(match[1].toLowerCase())+1).padStart(2,'0')}-${match[2].padStart(2,'0')}`,grid:!!document.querySelector('#crDatePicker'),events:document.querySelectorAll('.fc-timegrid-event.case-event').length};
+  const fullMonths=['january','february','march','april','may','june','july','august','september','october','november','december'];
+  const abbrMonths=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+  const toIso=(raw)=>{
+   const text=String(raw||'').replace(/\u00a0/g,' ').replace(/\s+/g,' ').trim();
+   if(!text||text.length>200)return null;
+   let y=0,m=0,d=0;
+   let match=text.match(/\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2}),?\s+(\d{4})\b/i);
+   if(match){m=fullMonths.indexOf(match[1].toLowerCase())+1;d=Number(match[2]);y=Number(match[3]);}
+   else{
+    match=text.match(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.?\s+(\d{1,2}),?\s+(\d{4})\b/i);
+    if(match){m=abbrMonths.indexOf(match[1].toLowerCase().slice(0,3))+1;d=Number(match[2]);y=Number(match[3]);}
+    else{
+     match=text.match(/\b(\d{4})-(\d{2})-(\d{2})\b/);
+     if(match){y=Number(match[1]);m=Number(match[2]);d=Number(match[3]);}
+     else{
+      match=text.match(/\b(\d{1,2})\/(\d{1,2})\/(\d{4})\b/);
+      if(match){m=Number(match[1]);d=Number(match[2]);y=Number(match[3]);}
+     }
+    }
+   }
+   if(!y||m<1||m>12||d<1||d>new Date(Date.UTC(y,m,0)).getUTCDate())return null;
+   return `${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+  };
+  const selectors=['#crDatePicker .date-picker-display','#crDatePicker','[id*="DatePicker"]','[class*="date-picker-display"]','[class*="date-picker"]','.fc-toolbar-title','[data-test-id*="date"]'];
+  let iso=null;
+  for(const sel of selectors){
+   for(const el of document.querySelectorAll(sel)){
+    for(const v of [el.textContent,el.innerText,el.value,el.getAttribute?.('title'),el.getAttribute?.('aria-label')]){
+     const parsed=toIso(v);if(parsed){iso=parsed;break;}
+    }
+    if(iso)break;
+   }
+   if(iso)break;
+  }
+  if(!iso){
+   const hits=[];
+   for(const e of document.querySelectorAll('body *')){
+    if(!e.getClientRects().length)continue;
+    if(e.closest('.fc-timegrid-event,.case-event,table,[role="gridcell"],[role="dialog"],.modal'))continue;
+    const txt=(e.innerText||e.textContent||'').replace(/\s+/g,' ').trim();
+    if(!txt||txt.length>160)continue;
+    const parsed=toIso(txt);
+    if(parsed)hits.push({iso:parsed,size:txt.length});
+   }
+   hits.sort((a,b)=>a.size-b.size);
+   iso=hits[0]?.iso||null;
+  }
+  const hasGrid=Boolean(document.querySelector('#crDatePicker,.fc-timegrid,.fc-timegrid-event,.case-event,[class*="date-picker"]'));
+  return {iso,grid:hasGrid,events:document.querySelectorAll('.fc-timegrid-event.case-event').length};
  }});
  return r[0]?.result||{iso:null,grid:false};
 }
@@ -184,21 +227,195 @@ function eachCivilDay(start,end){const days=[];for(let t=dateISO(start).getTime(
 // Single authoritative date source; the probe must agree with gridDate().
 async function bookingGridProbe(tabId){
  const r=await chrome.scripting.executeScript({target:{tabId},func:()=>{
-  const root=document.querySelector('#crDatePicker .date-picker-display');
-  const dateText=(root?.textContent||'').replace(/\s+/g,' ');
-  const match=dateText.match(/\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2}),\s*(\d{4})/i);
-  const months=['january','february','march','april','may','june','july','august','september','october','november','december'];
-  const iso=match?`${match[3]}-${String(months.indexOf(match[1].toLowerCase())+1).padStart(2,'0')}-${match[2].padStart(2,'0')}`:null;
-  const selectors='.fc-timegrid-event,.fc-daygrid-event,.fc-event,.case-event,[data-event-id],[data-appointment-id]';
-  const candidates=[...new Set(document.querySelectorAll(selectors))].filter(el=>el.getClientRects().length&&el.getAttribute('aria-hidden')!=='true');
+  const fullMonths=['january','february','march','april','may','june','july','august','september','october','november','december'];
+  const abbrMonths=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+  const toIso=(raw)=>{
+   const text=String(raw||'').replace(/\u00a0/g,' ').replace(/\s+/g,' ').trim();
+   if(!text||text.length>200)return null;
+   let y=0,m=0,d=0;
+   let match=text.match(/\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2}),?\s+(\d{4})\b/i);
+   if(match){m=fullMonths.indexOf(match[1].toLowerCase())+1;d=Number(match[2]);y=Number(match[3]);}
+   else{
+    match=text.match(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.?\s+(\d{1,2}),?\s+(\d{4})\b/i);
+    if(match){m=abbrMonths.indexOf(match[1].toLowerCase().slice(0,3))+1;d=Number(match[2]);y=Number(match[3]);}
+    else{
+     match=text.match(/\b(\d{4})-(\d{2})-(\d{2})\b/);
+     if(match){y=Number(match[1]);m=Number(match[2]);d=Number(match[3]);}
+     else{
+      match=text.match(/\b(\d{1,2})\/(\d{1,2})\/(\d{4})\b/);
+      if(match){m=Number(match[1]);d=Number(match[2]);y=Number(match[3]);}
+     }
+    }
+   }
+   if(!y||m<1||m>12||d<1||d>new Date(Date.UTC(y,m,0)).getUTCDate())return null;
+   return `${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+  };
+  const pickerSelectors=['#crDatePicker .date-picker-display','#crDatePicker','[id*="DatePicker"]','[class*="date-picker-display"]','[class*="date-picker"]','.fc-toolbar-title','[data-test-id*="date"]'];
+  let iso=null,dateText='';
+  for(const sel of pickerSelectors){
+   for(const el of document.querySelectorAll(sel)){
+    for(const v of [el.textContent,el.innerText,el.value,el.getAttribute?.('title'),el.getAttribute?.('aria-label')]){
+     const parsed=toIso(v);if(parsed){iso=parsed;dateText=String(v||'').replace(/\s+/g,' ').trim();break;}
+    }
+    if(iso)break;
+   }
+   if(iso)break;
+  }
+  if(!iso){
+   const hits=[];
+   for(const e of document.querySelectorAll('body *')){
+    if(!e.getClientRects().length)continue;
+    if(e.closest('.fc-timegrid-event,.case-event,table,[role="gridcell"],[role="dialog"],.modal'))continue;
+    const txt=(e.innerText||e.textContent||'').replace(/\s+/g,' ').trim();
+    if(!txt||txt.length>160)continue;
+    const parsed=toIso(txt);
+    if(parsed)hits.push({iso:parsed,text:txt,size:txt.length});
+   }
+   hits.sort((a,b)=>a.size-b.size);
+   if(hits[0]){iso=hits[0].iso;dateText=hits[0].text;}
+  }
+  const hasGrid=Boolean(document.querySelector('#crDatePicker,.fc-timegrid,.fc-timegrid-event,.case-event,[class*="date-picker"],.fc-view-harness,.fc-scrollgrid'));
+  const primaryCaseEls=[...new Set(document.querySelectorAll('.fc-timegrid-event.case-event'))].filter(el=>el.getClientRects().length&&el.getAttribute('aria-hidden')!=='true'&&!el.classList.contains('block-event')&&!el.closest('.block-event'));
+  const fallbackSelectors='.fc-timegrid-event:not(.block-event),.fc-daygrid-event:not(.block-event),.fc-event:not(.block-event),.case-event:not(.block-event),[data-event-id]:not(.block-event),[data-appointment-id]:not(.block-event)';
+  const candidates=primaryCaseEls.length?primaryCaseEls:[...new Set(document.querySelectorAll(fallbackSelectors))].filter(el=>el.getClientRects().length&&el.getAttribute('aria-hidden')!=='true'&&!el.classList.contains('block-event')&&!el.closest('.block-event'));
   // Eliminate wrapper matches when a nested node is also a recognized event.
   const leaf=candidates.filter(el=>!candidates.some(other=>other!==el&&el.contains(other)));
-  const rows=leaf.map((el,i)=>({title:(el.querySelector('#schedule-event-title,.fc-event-title')?.textContent||el.textContent||'').trim().replace(/\s+/g,' ').slice(0,800),position:i,appointment_id:el.getAttribute('data-event-id')||el.getAttribute('data-id')||el.getAttribute('data-appointment-id')||el.dataset?.appointmentId||null})).filter(x=>x.title&&!/^(OR CLOSED|CLOSED|BLOCKED)$/i.test(x.title));
-  const loading=!![...document.querySelectorAll('.fc-loading,.loading,[aria-busy="true"],.spinner')].find(el=>el.getClientRects().length && getComputedStyle(el).visibility!=='hidden' && (el.matches('[aria-busy="true"]')||getComputedStyle(el).display!=='none'));
+  // Map FullCalendar resource headers (e.g., OR 1, OR 2) by resource ID and visual column X-range.
+  const roomByResId=new Map();
+  const colHeaders=[];
+  for(const hdr of document.querySelectorAll('th[data-resource-id],.fc-col-header-cell[data-resource-id],.fc-resource,[data-resource-id]')){
+   if(!hdr.getClientRects().length)continue;
+   if(hdr.matches('.fc-timegrid-event,.case-event,.fc-event'))continue;
+   if(hdr.querySelector('.fc-timegrid-event,.case-event'))continue;
+   const rid=hdr.getAttribute('data-resource-id')||'';
+   const lbl=String(hdr.innerText||hdr.textContent||'').replace(/\s+/g,' ').trim();
+   const roomMatch=lbl.match(/\b((?:OR|Suite|Room)\s*\d+[A-Za-z]?)\b/i);
+   const cleanLbl=roomMatch?roomMatch[1].replace(/\s+/g,' ').toUpperCase():(lbl.length<=24?lbl:'');
+   if(rid&&cleanLbl&&!roomByResId.has(rid))roomByResId.set(rid,cleanLbl);
+   if(roomMatch){
+    const rect=hdr.getBoundingClientRect();
+    if(rect.width>20)colHeaders.push({label:cleanLbl,left:rect.left,right:rect.right});
+   }
+  }
+  const inferRoom=(el)=>{
+   const resNode=el.closest('[data-resource-id]');
+   if(resNode){
+    const rid=resNode.getAttribute('data-resource-id')||'';
+    if(roomByResId.has(rid))return roomByResId.get(rid);
+    const direct=rid.match(/(?:^|\b)(?:or|room|suite)[-_ ]?(\d+)/i);
+    if(direct)return `OR ${direct[1]}`;
+   }
+   const r=el.getBoundingClientRect();
+   const mid=(r.left+r.right)/2;
+   const hit=colHeaders.find(c=>mid>=c.left-4&&mid<=c.right+4);
+   return hit?hit.label:'';
+  };
+  const parseTileTime=(el)=>{
+   const timeEl=el.querySelector('.fc-event-time,[class*="event-time"]');
+   const raw=String(timeEl?.textContent||el.getAttribute('data-start')||'').trim();
+   const range=raw.match(/(\d{1,2}:\d{2})\s*(AM|PM)?\s*[-–]\s*(\d{1,2}:\d{2})\s*(AM|PM)?/i);
+   const to24=(hm,ampm)=>{
+    const [hStr,mStr]=hm.split(':');let h=Number(hStr);const ap=(ampm||'').toUpperCase();
+    if(ap==='PM'&&h<12)h+=12;if(ap==='AM'&&h===12)h=0;
+    return `${String(h).padStart(2,'0')}:${mStr}`;
+   };
+   if(range){
+    const st=to24(range[1],range[2]||range[4]);
+    const et=to24(range[3],range[4]||range[2]);
+    const [sh,sm]=st.split(':').map(Number);const [eh,em]=et.split(':').map(Number);
+    const dur=(eh*60+em)-(sh*60+sm);
+    return {startTime:st,endTime:et,durationMinutes:dur>0&&dur<960?dur:null};
+   }
+   const single=raw.match(/(\d{1,2}:\d{2})\s*(AM|PM)?/i);
+   return {startTime:single?to24(single[1],single[2]):null,endTime:null,durationMinutes:null};
+  };
+  const nonCaseLabelRe=/^(?:OR\s*CLOSED|CLOSED|BLOCKED|BLOCK\s*TIME|VACATION|VAC|HOLIDAY|PTO|OOO|OUT\s+OF\s+OFFICE|DAY\s+OFF|OFF\s+DUTY|MAINTENANCE|ADMIN|UNAVAILABLE|NO\s+CASES?)(?:\s*[-|:].*|\s*$)/i;
+  const isSurgeonLine=s=>/^Dr\.?\s+/i.test(s)||/,\s*(?:M\.?D\.?|D\.?O\.?|D\.?P\.?M\.?|D\.?D\.?S\.?|D\.?M\.?D\.?|PA-?C|N\.?P\.?|CRNA)\b/i.test(s);
+  const isMetaOnlyLine=s=>/^\d{1,3}$/.test(s)||/^(?:male|female|other|m|f|u|unknown|mrn|dob|age|case|or|room|suite)$/i.test(s)||/^\d{1,3}\s*(?:yrs?|y\/o|yo|years?)(?:\s*[mf])?$/i.test(s)||/^(?:age|room|or|suite|count|cases?|qty|dur(?:ation)?)\s*[:#]?\s*\d+$/i.test(s)||/^\d{1,2}:\d{2}(?:\s*[AP]M)?(?:\s*[-–]\s*\d{1,2}:\d{2}(?:\s*[AP]M)?)?$/i.test(s)||/^\d+(?:\.\d+)?\s*(?:hrs?|hours?|mins?|minutes?|cases?)$/i.test(s);
+  const rows=leaf.map((el,i)=>{
+   const rawNode=el.querySelector('#schedule-event-title,.fc-event-title')||el;
+   const lines=String(rawNode.innerText||rawNode.textContent||'').split(/\r?\n/).map(x=>x.replace(/\s+/g,' ').trim()).filter(Boolean);
+   const title=lines.join(' | ').slice(0,800);
+   const hasGenderLine=lines.some(x=>/^(?:male|female|m|f)$/i.test(x));
+   let mrn='', mrnLineIdx=-1;
+   for(let li=0;li<lines.length;li++){
+    const lm=lines[li].match(/\bMRN\s*[:#]?\s*(\d{2,12})\b/i);
+    if(lm){mrn=lm[1];mrnLineIdx=li;break;}
+    if(/^MRN\s*:?$/i.test(lines[li])&&li+1<lines.length&&/^\d{2,12}$/.test(lines[li+1])){mrn=lines[li+1];mrnLineIdx=li+1;break;}
+   }
+   if(!mrn){
+    const digitCandidates=[];
+    for(let li=0;li<lines.length;li++){
+     if(!/^\d{2,12}$/.test(lines[li]))continue;
+     const prev=li>0?lines[li-1]:'';
+     const next=li+1<lines.length?lines[li+1]:'';
+     if(/\b(?:age|room|or|suite|count|cases?|qty|bed|bay|dur(?:ation)?)\s*:?$/i.test(prev))continue;
+     if(/^(?:yrs?|y\/o|yo|years?|mins?|minutes?|hrs?|hours?|cases?)\b/i.test(next))continue;
+     digitCandidates.push({val:lines[li],idx:li,len:lines[li].length});
+    }
+    const longCands=digitCandidates.filter(c=>c.len>=4);
+    if(longCands.length){
+     const nonYear=longCands.find(c=>!/^(?:19|20)\d{2}$/.test(c.val));
+     const pick=nonYear||longCands[0];
+     mrn=pick.val;mrnLineIdx=pick.idx;
+    }else if(digitCandidates.length===1){
+     const only=digitCandidates[0];
+     const num=Number(only.val);
+     const looksLikeAge=hasGenderLine&&num>0&&num<=120;
+     if(!looksLikeAge&&only.len>=3){mrn=only.val;mrnLineIdx=only.idx;}
+    }
+   }
+   const contentLines=lines.filter((x,li)=>li!==mrnLineIdx&&!/^MRN\s*[:#]?\s*\d{2,12}$/i.test(x)&&!isMetaOnlyLine(x));
+   let surgeonIdx=contentLines.findIndex(isSurgeonLine);
+   let patientIdx=-1;
+   for(let ci=0;ci<contentLines.length;ci++){
+    if(ci===surgeonIdx)continue;
+    patientIdx=ci;break;
+   }
+   if(surgeonIdx<0){
+    const lastFirstIdx=contentLines.findIndex((x,ci)=>ci!==patientIdx&&/^[A-Za-z][A-Za-z'-]+,\s+[A-Za-z][A-Za-z'.-]*(?:\s+[A-Za-z]\.?)?$/.test(x));
+    if(lastFirstIdx>=0&&contentLines.length>=3)surgeonIdx=lastFirstIdx;
+   }
+   const remainingIdx=[];
+   for(let ci=0;ci<contentLines.length;ci++){if(ci!==patientIdx&&ci!==surgeonIdx)remainingIdx.push(ci);}
+   const procedureIdx=remainingIdx.length?remainingIdx[0]:-1;
+   if(surgeonIdx<0&&remainingIdx.length>=2)surgeonIdx=remainingIdx[1];
+   const patientName=patientIdx>=0?contentLines[patientIdx].replace(/^Patient\s*(?:Name)?\s*:\s*/i,'').replace(/\s+\d{1,3}\s*(?:yrs?|y\/o|years?)\b.*$/i,'').trim():'';
+   const procedure=procedureIdx>=0?contentLines[procedureIdx]:'';
+   const surgeon=surgeonIdx>=0?contentLines[surgeonIdx].replace(/^(?:Surgeon|Physician)\s*:\s*/i,''):'';
+   const cls=String(el.className||'').toLowerCase();
+   const status=/cancel|void/.test(cls)||/\b(cancelled|canceled|void)\b/i.test(title)?'Cancelled':'Scheduled';
+   const tm=parseTileTime(el);
+   return {
+    title,
+    position:i,
+    appointment_id:el.getAttribute('data-event-id')||el.getAttribute('data-id')||el.getAttribute('data-appointment-id')||el.dataset?.appointmentId||null,
+    orRoom:inferRoom(el),
+    startTime:tm.startTime,
+    endTime:tm.endTime,
+    durationMinutes:tm.durationMinutes,
+    mrn,
+    patientName,
+    procedure,
+    surgeon,
+    status
+   };
+  }).filter(x=>x.title&&!nonCaseLabelRe.test(x.title));
+  const loadingEl=[...document.querySelectorAll('.fc-loading,.loading,[aria-busy="true"],.spinner')].find(el=>{
+   if(!el.getClientRects().length)return false;
+   if(el.closest('nav,aside,.sidebar,.left-sidebar,.sidenav,header,footer,.toast,.snackbar,.notification'))return false;
+   const cs=getComputedStyle(el);
+   if(cs.visibility==='hidden'||cs.display==='none'||Number(cs.opacity||'1')===0)return false;
+   const rect=el.getBoundingClientRect();
+   if(rect.width<4||rect.height<4)return false;
+   return el.matches('[aria-busy="true"]')||cs.display!=='none';
+  });
+  const loading=Boolean(loadingEl);
+  const loadingMatch=loadingEl?`${loadingEl.tagName.toLowerCase()}.${String(loadingEl.className||'').trim().split(/\s+/).slice(0,2).join('.')}`:'';
   const explicitEmpty=!![...document.querySelectorAll('.fc-empty,.no-events,.no-appointments,.empty-state,[data-testid*="empty"]')].find(el=>el.getClientRects().length && /no (cases|surgeries|appointments|events)|nothing scheduled/i.test(el.textContent||''));
-  return {iso,rows,loading,signature:JSON.stringify(rows.map(x=>[x.title,x.appointment_id])),grid:!!root,domCandidates:candidates.length,leafCandidates:leaf.length,explicitEmpty,dateText};
+  return {iso,rows,loading,loadingMatch,signature:JSON.stringify(rows.map(x=>[x.title,x.appointment_id])),grid:hasGrid,domCandidates:candidates.length,leafCandidates:leaf.length,explicitEmpty,dateText};
  }});
- return r[0]?.result||{iso:null,rows:[],loading:true,signature:'',grid:false,domCandidates:0};
+ return r[0]?.result||{iso:null,rows:[],loading:true,loadingMatch:'no_probe',signature:'',grid:false,domCandidates:0};
 }
 async function waitForVerifiedBookingGrid(tabId,expectedIso,{minWait=6500,stableMs=2800,timeout=22000}={}){
  const start=Date.now();let lastSig=null,stableSince=0,latest=null;
@@ -213,7 +430,12 @@ async function waitForVerifiedBookingGrid(tabId,expectedIso,{minWait=6500,stable
   }
   await pauseFor(550);
  }
- return {kind:'not_ready',...(latest||{}),reason:`Grid did not stabilize within ${timeout/1000}s`};
+ const why=!latest?'no probe response'
+  :latest.iso!==expectedIso?`gridDate=${latest.iso||'null'}, expected=${expectedIso}, dateText="${String(latest.dateText||'').slice(0,40)}"`
+  :!latest.grid?'grid container missing'
+  :latest.loading?`loading indicator stuck (${latest.loadingMatch||'unknown'})`
+  :`events=${latest.domCandidates||0}, rows=${latest.rows?.length||0}`;
+ return {kind:'not_ready',...(latest||{}),reason:`Grid did not stabilize within ${timeout/1000}s (${why})`};
 }
 async function waitForGridDay(tabId,previous,deadline=20000){
  const until=Date.now()+deadline;
@@ -302,7 +524,7 @@ async function scanUpcomingBookings(){
    }else consecutiveUnverified=0;
    const rows=verified.kind==='rows'?verified.rows:[];
    for(const row of rows){
-    const mrn=(row.title.match(/(?:^|\s)(\d{3,10})(?:\s|$)/)||[])[1]||null;
+    const mrn=row.mrn||(row.title.match(/\bMRN\s*[:#]?\s*(\d{2,12})\b/i)||[])[1]||null;
     entries.push({schedule_date:today,title:row.title,mrn,source_position:row.position,source_appointment_id:row.appointment_id});
    }
    if(verified.kind==='rows'||verified.kind==='verified_empty')visited.add(today);

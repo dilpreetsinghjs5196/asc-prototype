@@ -13,7 +13,7 @@ const SEVERITY_PRIORITY = {
 const COMPLETED_STATUSES = new Set(['completed', 'billed', 'posted', 'closed', 'performed']);
 
 const fmtMoney = (n) =>
-  new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(Number(n) || 0);
+  new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(n) || 0);
 
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 

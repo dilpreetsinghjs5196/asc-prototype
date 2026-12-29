@@ -403,11 +403,11 @@ export default function PatientBalancesView({
     }
 
     const surg = surgeryById.get(String(discountModalItem.surgeryId));
-    const curWriteOff = Number(surg?.write_off ?? 0);
+    const curDiscount = Number(surg?.discount_amount ?? surg?.discount ?? 0);
     await persistLivePatientUpdate(discountModalItem, {
       surgeryPatch: {
         patient_balance: settledAmount,
-        write_off: round2(curWriteOff + discountAmount)
+        discount_amount: round2(curDiscount + discountAmount)
       },
       rcmBalancePatch: {
         adjustments_amount: newAdjustments,

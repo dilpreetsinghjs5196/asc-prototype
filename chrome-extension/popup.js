@@ -147,24 +147,32 @@ btnScan.addEventListener('click', async () => {
 
 btnPush.addEventListener('click', async () => {
   if (!lastPayload) return;
-  try {
+  const copyToClipboardFallback = async () => {
     try {
       await navigator.clipboard.writeText(JSON.stringify(lastPayload));
+      return true;
     } catch {
-      // Clipboard fallback optional
+      return false;
     }
+  };
 
+  try {
     const tabs = await chrome.tabs.query({
       url: [
         'http://localhost/*',
         'http://127.0.0.1/*',
-        'https://asc-management.japnaazsoftware.com/*',
-        'https://*.vercel.app/*'
+        'https://asc-management.japnaazsoftware.com/*'
       ]
     });
 
     if (tabs.length === 0) {
-      showStatus('Snapshot copied to clipboard! Open ASC Analyst → SIS Integration → Chrome Extractor & Staging and click "Paste Clipboard".', 'warn');
+      const copied = await copyToClipboardFallback();
+      showStatus(
+        copied
+          ? 'No ASC tab found — snapshot copied to clipboard as fallback. Open ASC Analyst → SIS Integration → Chrome Extractor & Staging and click "Paste Clipboard".'
+          : 'No open ASC Analyst tab found. Open ASC Analyst first, then push again (or use Download JSON).',
+        'warn'
+      );
       return;
     }
 
@@ -174,9 +182,15 @@ btnPush.addEventListener('click', async () => {
       payload: lastPayload
     });
     await chrome.tabs.update(targetTab.id, { active: true });
-    showStatus('Delivered to your open ASC Analyst tab! Review diffs before saving.');
+    showStatus('Delivered directly to your open ASC Analyst tab! Review diffs before saving.');
   } catch (err) {
-    showStatus(`Copied to clipboard instead (${err?.message || 'ASC bridge idle'}). Use "Paste Clipboard" inside SIS Integration.`, 'warn');
+    const copied = await copyToClipboardFallback();
+    showStatus(
+      copied
+        ? `Direct delivery unavailable (${err?.message || 'ASC bridge idle'}). Copied to clipboard as fallback — use "Paste Clipboard" inside SIS Integration.`
+        : `Direct delivery failed (${err?.message || 'ASC bridge idle'}). Reload the ASC tab or use Download JSON.`,
+      'warn'
+    );
   }
 });
 

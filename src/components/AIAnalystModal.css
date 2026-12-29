@@ -239,7 +239,10 @@
 }
 
 .recommendation-item:hover {
-    border-color: var(--text-muted, #cbd5e1);
+    background: var(--hover-bg);
+    color: var(--hover-text);
+    --text-secondary: var(--hover-text-soft);
+    --text-muted: var(--hover-text-soft);
 }
 
 .rec-info {

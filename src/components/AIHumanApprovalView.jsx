@@ -369,6 +369,7 @@ export default function AIHumanApprovalView({ activeFacility = 'fac-naples-01' }
               </div>
             </div>
 
+            <div className="table-responsive">
             <table className="executions-table">
               <thead>
                 <tr>
@@ -426,6 +427,7 @@ export default function AIHumanApprovalView({ activeFacility = 'fac-naples-01' }
                 })}
               </tbody>
             </table>
+            </div>
           </div>
         </div>
       )}

@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   caseImplantUsageService,
+  createScanDraft,
+  buildScanPayload,
   SOURCING_CHANNEL_METADATA,
   WASTE_REASONS,
   WASTE_REASON_METADATA,
@@ -8,6 +10,7 @@ import {
   AMENDMENT_REASON_CODES
 } from '../lib/caseImplantUsageService';
 import { db } from '../lib/supabase';
+import { buildCsv } from '../utils/secureExport';
 import {
   Cpu,
   Barcode,
@@ -78,6 +81,9 @@ export default function CaseImplantUsage({ activeFacility, userPermissions = [],
   // Barcode Console State
   const [barcodeInput, setBarcodeInput] = useState('');
   const [lastParsedBarcode, setLastParsedBarcode] = useState(null);
+  const [scanDraft, setScanDraft] = useState(null);
+  const [scanError, setScanError] = useState('');
+  const [scanSaving, setScanSaving] = useState(false);
 
   // Waste Modal State
   const [wasteModalOpen, setWasteModalOpen] = useState(false);
@@ -106,6 +112,16 @@ export default function CaseImplantUsage({ activeFacility, userPermissions = [],
   const [recallSearchType, setRecallSearchType] = useState('lotNumber');
   const [recallResults, setRecallResults] = useState([]);
   const [recallSearching, setRecallSearching] = useState(false);
+  // The search the results belong to, so "no cases" is only shown for a completed search.
+  const [recallSearched, setRecallSearched] = useState('');
+  const [recallError, setRecallError] = useState('');
+
+  const [amendmentError, setAmendmentError] = useState('');
+  const [amendmentSaving, setAmendmentSaving] = useState(false);
+  const [unlockOpen, setUnlockOpen] = useState(false);
+  const [unlockReason, setUnlockReason] = useState('');
+  const [unlockError, setUnlockError] = useState('');
+  const [lockSaving, setLockSaving] = useState(false);
 
   // Permission Checks
   const canViewCosts = useMemo(() => {
@@ -141,6 +157,7 @@ export default function CaseImplantUsage({ activeFacility, userPermissions = [],
       const data = await caseImplantUsageService.getCaseDevices(selectedCaseId);
       setDevices(data || []);
     } catch (err) {
+      setDevices([]);
       console.error('[CaseImplantUsage] loadCaseData error:', err);
       setActionError('Failed to load documented case devices: ' + err.message);
     } finally {
@@ -191,53 +208,53 @@ export default function CaseImplantUsage({ activeFacility, userPermissions = [],
     };
   }, [devices]);
 
-  // Barcode Scan Handler
-  const handleScanBarcode = async (rawCode) => {
-    const code = (rawCode || barcodeInput).trim();
+  // Decode the barcode and open the confirmation form. Nothing is saved here.
+  const handleScanBarcode = () => {
+    const code = barcodeInput.trim();
     if (!code) return;
 
     setActionError('');
     setActionSuccess('');
+    if (!selectedCaseId) {
+      setActionError('Select a case before scanning an implant.');
+      return;
+    }
 
     const parsed = caseImplantUsageService.parseUdiBarcode(code);
     setLastParsedBarcode(parsed);
+    setScanError('');
+    setScanDraft(createScanDraft(parsed, code, selectedCaseId));
+  };
 
-    // Auto-generate device from scan
+  const updateScanDraft = (field) => (e) => {
+    const { value } = e.target;
+    setScanDraft((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const handleSaveScan = async (e) => {
+    e.preventDefault();
+    if (scanSaving) return;
+    setScanError('');
+    setScanSaving(true);
     try {
-      const newDevice = {
-        facility_id: activeFacility?.id,
-        surgery_id: selectedCaseId,
-        device_name: parsed.udi_di ? `Implant SKU (${parsed.udi_di})` : `Catalog Item #${String(code || '').substring(0, 12)}`,
-        manufacturer: 'Authorized Device OEM',
-        model_number: parsed.catalog_number || 'MOD-2026',
-        catalog_number: parsed.catalog_number || parsed.udi_di || 'CAT-9901',
-        serial_number: parsed.serial_number || `SN-${Math.floor(100000 + Math.random() * 900000)}`,
-        lot_number: parsed.lot_number || `LOT-${Math.floor(1000 + Math.random() * 9000)}A`,
-        expiration_date: parsed.expiration_date || '2028-12-31',
-        udi_di: parsed.udi_di,
-        udi_pi: parsed.udi_pi,
-        raw_scan_payload: code,
-        symbology: parsed.symbology,
-        quantity_opened: 1,
-        quantity_implanted: 1,
-        quantity_wasted: 0,
-        quantity_returned: 0,
-        unit_cost: 1250.00,
-        verified_acquisition_cost: 1250.00,
-        charge_amount: 3600.00,
-        sourcing_channel: 'VENDOR_CONSIGNMENT',
-        usage_status: 'IMPLANTED',
-        duration_classification: 'PERMANENT',
-        unit_of_measure: 'EA',
-        package_size: 1
-      };
-
-      await caseImplantUsageService.recordImplantUsage(newDevice);
+      const payload = buildScanPayload(scanDraft);
+      const saved = await caseImplantUsageService.recordImplantUsage({
+        ...payload,
+        facility_id: activeFacility?.id
+      });
+      setScanDraft(null);
       setBarcodeInput('');
-      setActionSuccess(`Scanned & Documented: ${newDevice.device_name} (Lot: ${newDevice.lot_number})`);
       await loadCaseData();
+      const trace = [
+        payload.lot_number && `Lot: ${payload.lot_number}`,
+        payload.serial_number && `SN: ${payload.serial_number}`
+      ].filter(Boolean).join(', ');
+      setActionSuccess(`Implant saved: ${payload.device_name} (${trace})`);
+      if (saved.warnings) setActionError(`Implant saved, but ${saved.warnings.join(' and ')}.`);
     } catch (err) {
-      setActionError('Error logging scanned implant: ' + err.message);
+      setScanError(`Implant not saved. ${err.message}`);
+    } finally {
+      setScanSaving(false);
     }
   };
 
@@ -329,48 +346,73 @@ export default function CaseImplantUsage({ activeFacility, userPermissions = [],
     }
   };
 
-  // Toggle Case Lock
+  // Lock the case, or open the unlock form (a reason is required).
   const handleToggleLock = async () => {
-    try {
-      if (summary.isClosed) {
-        await caseImplantUsageService.unlockCaseImplantDocumentation(
-          selectedCaseId,
-          '00000000-0000-0000-0001-000000000001',
-          'Clinical Manager unlocked for operative adjustment'
-        );
-        setActionSuccess(`Case #${selectedCaseId} documentation unlocked for editing.`);
-      } else {
-        await caseImplantUsageService.closeCaseImplantDocumentation(
-          selectedCaseId,
-          '00000000-0000-0000-0001-000000000001'
-        );
-        setActionSuccess(`Case #${selectedCaseId} locked. Future changes require two-person amendment.`);
-      }
-      await loadCaseData();
-    } catch (err) {
-      setActionError('Lock toggle error: ' + err.message);
+    if (!selectedCaseId || lockSaving) return;
+    setActionError('');
+    setActionSuccess('');
+    if (summary.isClosed) {
+      setUnlockReason('');
+      setUnlockError('');
+      setUnlockOpen(true);
+      return;
     }
+    setLockSaving(true);
+    try {
+      await caseImplantUsageService.closeCaseImplantDocumentation(selectedCaseId);
+      await loadCaseData();
+      setActionSuccess(`Case #${selectedCaseId} locked. Further changes need a correction with a reason.`);
+    } catch (err) {
+      setActionError('Case not locked. ' + err.message);
+    } finally {
+      setLockSaving(false);
+    }
+  };
+
+  const handleConfirmUnlock = async (e) => {
+    e.preventDefault();
+    if (lockSaving) return;
+    setUnlockError('');
+    setLockSaving(true);
+    try {
+      await caseImplantUsageService.unlockCaseImplantDocumentation(selectedCaseId, null, unlockReason);
+      setUnlockOpen(false);
+      await loadCaseData();
+      setActionSuccess(`Case #${selectedCaseId} unlocked for editing.`);
+    } catch (err) {
+      setUnlockError('Case not unlocked. ' + err.message);
+    } finally {
+      setLockSaving(false);
+    }
+  };
+
+  const closeAmendmentModal = () => {
+    setAmendmentModalOpen(false);
+    setAmendmentError('');
   };
 
   // Submit Amendment
   const handleSubmitAmendment = async (e) => {
     e.preventDefault();
-    if (!amendmentTargetDevice) return;
+    if (!amendmentTargetDevice || amendmentSaving) return;
+    setAmendmentError('');
+    setAmendmentSaving(true);
     try {
       await caseImplantUsageService.submitDeviceAmendment(amendmentTargetDevice.id, {
         fieldName: amendmentField,
         newValue: amendmentNewValue,
         reasonCode: amendmentReasonCode,
-        justification: amendmentJustification,
-        actorId: '00000000-0000-0000-0001-000000000001'
+        justification: amendmentJustification
       });
-      setAmendmentModalOpen(false);
+      closeAmendmentModal();
       setAmendmentTargetDevice(null);
       setAmendmentJustification('');
-      setActionSuccess(`Amendment recorded for ${amendmentTargetDevice.device_name}`);
       await loadCaseData();
+      setActionSuccess(`Correction saved for ${amendmentTargetDevice.device_name}`);
     } catch (err) {
-      setActionError('Amendment failed: ' + err.message);
+      setAmendmentError('Correction not saved. ' + err.message);
+    } finally {
+      setAmendmentSaving(false);
     }
   };
 
@@ -402,20 +444,27 @@ export default function CaseImplantUsage({ activeFacility, userPermissions = [],
     }
   };
 
+  const resetRecallResults = () => {
+    setRecallResults([]);
+    setRecallSearched('');
+    setRecallError('');
+  };
+
   // Execute Recall Search
   const handleExecuteRecallSearch = async () => {
-    if (!recallQuery.trim()) return;
+    const query = recallQuery.trim();
+    if (!query || recallSearching) return;
+    resetRecallResults();
     setRecallSearching(true);
     try {
-      const params = {};
-      if (recallSearchType === 'lotNumber') params.lotNumber = recallQuery.trim();
-      else if (recallSearchType === 'serialNumber') params.serialNumber = recallQuery.trim();
-      else if (recallSearchType === 'catalogNumber') params.catalogNumber = recallQuery.trim();
-
-      const results = await caseImplantUsageService.searchRecalledCases(params);
-      setRecallResults(results || []);
+      const results = await caseImplantUsageService.searchRecalledCases({
+        facilityId: activeFacility?.id,
+        [recallSearchType]: query
+      });
+      setRecallResults(results);
+      setRecallSearched(query);
     } catch (err) {
-      setActionError('Recall query failed: ' + err.message);
+      setRecallError('Recall search failed. Do not treat this as "no patients affected". ' + err.message);
     } finally {
       setRecallSearching(false);
     }
@@ -471,10 +520,11 @@ export default function CaseImplantUsage({ activeFacility, userPermissions = [],
           <button
             className={`ciu-btn-lock ${summary.isClosed ? 'locked' : 'unlocked'}`}
             onClick={handleToggleLock}
+            disabled={lockSaving || !selectedCaseId}
             title={summary.isClosed ? 'Unlock Case Documentation' : 'Close and Lock Implants'}
           >
             {summary.isClosed ? <Lock size={15} /> : <Unlock size={15} />}
-            <span>{summary.isClosed ? 'Locked (Amend)' : 'Lock & Close Documentation'}</span>
+            <span>{summary.isClosed ? 'Unlock Case' : 'Lock & Close Documentation'}</span>
           </button>
 
           <button
@@ -641,33 +691,7 @@ export default function CaseImplantUsage({ activeFacility, userPermissions = [],
             onClick={() => handleScanBarcode()}
             disabled={summary.isClosed || !barcodeInput.trim()}
           >
-            Log Scan
-          </button>
-        </div>
-
-        {/* 1-Click Test Scanners */}
-        <div className="ciu-quick-barcodes">
-          <span className="ciu-quick-barcodes-label">Quick Scan Simulation:</span>
-          <button
-            className="ciu-quick-btn"
-            onClick={() => handleScanBarcode('(01)00888888123451(17)281031(10)LOT-9821A(21)SN-24K8912')}
-            disabled={summary.isClosed}
-          >
-            + Stryker Femoral GS1-128
-          </button>
-          <button
-            className="ciu-quick-btn"
-            onClick={() => handleScanBarcode('(01)00888888123468(17)280915(10)LOT-7712B(21)SN-24L0041')}
-            disabled={summary.isClosed}
-          >
-            + Stryker Tibial Tray GS1-128
-          </button>
-          <button
-            className="ciu-quick-btn"
-            onClick={() => handleScanBarcode('(01)00888888123475(17)280420(10)LOT-3321C')}
-            disabled={summary.isClosed}
-          >
-            + Polyethylene Insert GS1-128
+            Review Scan
           </button>
         </div>
 
@@ -688,7 +712,7 @@ export default function CaseImplantUsage({ activeFacility, userPermissions = [],
               gap: '4px'
             }}>
               {lastParsedBarcode.parse_success ? <CheckCircle2 size={13} /> : <AlertTriangle size={13} />}
-              {lastParsedBarcode.parse_success ? 'UDI Validated' : 'Fallback Match'}
+              {lastParsedBarcode.parse_success ? 'Barcode decoded' : 'Barcode not recognized'}
             </span>
           </div>
         )}
@@ -750,6 +774,7 @@ export default function CaseImplantUsage({ activeFacility, userPermissions = [],
                   const returned = Number(d.quantity_returned || 0);
                   const uCost = Number(d.verified_acquisition_cost || d.unit_cost || 0);
                   const extCost = implanted * uCost;
+                  const costMissing = uCost === 0 && (d.verified_acquisition_cost ?? null) === null;
 
                   return (
                     <tr key={d.id}>
@@ -757,7 +782,7 @@ export default function CaseImplantUsage({ activeFacility, userPermissions = [],
                       <td>
                         <div style={{ fontWeight: '700', color: '#f8fafc' }}>{d.device_name}</div>
                         <div style={{ fontSize: '0.75rem', color: '#94a3b8', marginTop: '2px' }}>
-                          {d.manufacturer || 'OEM Vendor'} • HCPCS: <code style={{ color: '#60a5fa' }}>{d.hcpcs_c_code || d.hcpcs_code || 'C1776'}</code>
+                          {d.manufacturer || 'Manufacturer not recorded'} • HCPCS: <code style={{ color: '#60a5fa' }}>{d.hcpcs_c_code || d.hcpcs_code || '—'}</code>
                         </div>
                       </td>
 
@@ -881,12 +906,12 @@ export default function CaseImplantUsage({ activeFacility, userPermissions = [],
 
                       {/* 5. Unit Cost */}
                       <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>
-                        {canViewCosts ? `$${uCost.toFixed(2)}` : '••••••'}
+                        {canViewCosts ? (costMissing ? 'Not recorded' : `$${uCost.toFixed(2)}`) : '••••••'}
                       </td>
 
                       {/* 6. Extended Cost */}
                       <td style={{ textAlign: 'right', fontFamily: 'monospace', fontWeight: '700', color: '#f8fafc' }}>
-                        {canViewCosts ? `$${extCost.toFixed(2)}` : '••••••'}
+                        {canViewCosts ? (costMissing ? '—' : `$${extCost.toFixed(2)}`) : '••••••'}
                       </td>
 
                       {/* 7. Actions */}
@@ -917,6 +942,86 @@ export default function CaseImplantUsage({ activeFacility, userPermissions = [],
           </div>
         )}
       </div>
+
+      {/* ==========================================
+          MODAL 0: CONFIRM SCANNED IMPLANT
+          ========================================== */}
+      {scanDraft && (
+        <div className="ciu-modal-backdrop">
+          <div className="ciu-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="ciu-scan-title">
+            <form onSubmit={handleSaveScan}>
+              <div className="ciu-modal-header">
+                <h3 id="ciu-scan-title">Confirm Scanned Implant</h3>
+              </div>
+              <div className="ciu-modal-body">
+                <p style={{ margin: 0, fontSize: '0.85rem' }}>
+                  Case #{scanDraft.surgery_id}{String(activeCase.id) === String(scanDraft.surgery_id) ? ` • ${activeCase.patientName}` : ''}.
+                  {' '}Check every value against the package label. Blank fields were not in the barcode.
+                </p>
+                <div className="ciu-form-group">
+                  <label htmlFor="ciu-scan-device_name">Device name (required)</label>
+                  <input id="ciu-scan-device_name" className="ciu-form-input" value={scanDraft.device_name} onChange={updateScanDraft('device_name')} maxLength={150} required autoFocus />
+                </div>
+                <div className="ciu-form-group">
+                  <label htmlFor="ciu-scan-lot_number">Lot number (lot or serial required)</label>
+                  <input id="ciu-scan-lot_number" className="ciu-form-input" value={scanDraft.lot_number} onChange={updateScanDraft('lot_number')} maxLength={50} />
+                </div>
+                <div className="ciu-form-group">
+                  <label htmlFor="ciu-scan-serial_number">Serial number (lot or serial required)</label>
+                  <input id="ciu-scan-serial_number" className="ciu-form-input" value={scanDraft.serial_number} onChange={updateScanDraft('serial_number')} maxLength={50} />
+                </div>
+                <div className="ciu-form-group">
+                  <label htmlFor="ciu-scan-expiration_date">Expiration date</label>
+                  <input id="ciu-scan-expiration_date" className="ciu-form-input" value={scanDraft.expiration_date} onChange={updateScanDraft('expiration_date')} type="date" />
+                </div>
+                <div className="ciu-form-group">
+                  <label htmlFor="ciu-scan-manufacturer">Manufacturer</label>
+                  <input id="ciu-scan-manufacturer" className="ciu-form-input" value={scanDraft.manufacturer} onChange={updateScanDraft('manufacturer')} maxLength={100} />
+                </div>
+                <div className="ciu-form-group">
+                  <label htmlFor="ciu-scan-catalog_number">Catalog number</label>
+                  <input id="ciu-scan-catalog_number" className="ciu-form-input" value={scanDraft.catalog_number} onChange={updateScanDraft('catalog_number')} maxLength={50} />
+                </div>
+                <div className="ciu-form-group">
+                  <label htmlFor="ciu-scan-sourcing_channel">Sourcing (required)</label>
+                  <select id="ciu-scan-sourcing_channel" className="ciu-form-select" value={scanDraft.sourcing_channel} onChange={updateScanDraft('sourcing_channel')} required>
+                    <option value="">Select…</option>
+                    {Object.entries(SOURCING_CHANNEL_METADATA).map(([key, meta]) => (
+                      <option key={key} value={key}>{meta.label}</option>
+                    ))}
+                  </select>
+                </div>
+                {canViewCosts && (
+                  <>
+                <div className="ciu-form-group">
+                  <label htmlFor="ciu-scan-unit_cost">Unit cost ($, leave blank if unknown)</label>
+                  <input id="ciu-scan-unit_cost" className="ciu-form-input" value={scanDraft.unit_cost} onChange={updateScanDraft('unit_cost')} type="number" min="0" step="0.01" />
+                </div>
+                <div className="ciu-form-group">
+                  <label htmlFor="ciu-scan-charge_amount">Charge ($, leave blank if unknown)</label>
+                  <input id="ciu-scan-charge_amount" className="ciu-form-input" value={scanDraft.charge_amount} onChange={updateScanDraft('charge_amount')} type="number" min="0" step="0.01" />
+                </div>
+                  </>
+                )}
+                <div style={{ fontSize: '0.75rem' }}>UDI-DI: {scanDraft.udi_di || 'not in barcode'}</div>
+              </div>
+              {scanError && (
+                <div role="alert" style={{ padding: '10px 24px', color: 'var(--danger-color, #dc2626)', fontWeight: '600', fontSize: '0.85rem' }}>
+                  {scanError}
+                </div>
+              )}
+              <div className="ciu-modal-footer">
+                <button type="button" className="ciu-btn-secondary" onClick={() => setScanDraft(null)} disabled={scanSaving}>
+                  Cancel
+                </button>
+                <button type="submit" className="ciu-btn-primary" disabled={scanSaving}>
+                  {scanSaving ? 'Saving…' : 'Save Implant'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* ==========================================
           MODAL 1: CLINICAL WASTE & DAMAGE ATTRIBUTION
@@ -1013,11 +1118,50 @@ export default function CaseImplantUsage({ activeFacility, userPermissions = [],
         </div>
       )}
 
+      {unlockOpen && (
+        <div className="ciu-modal-backdrop">
+          <div className="ciu-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="ciu-unlock-title">
+            <form onSubmit={handleConfirmUnlock}>
+              <div className="ciu-modal-header">
+                <h3 id="ciu-unlock-title">Unlock Case #{selectedCaseId}</h3>
+              </div>
+              <div className="ciu-modal-body">
+                <div className="ciu-form-group">
+                  <label htmlFor="ciu-unlock-reason">Reason (min 10 characters)</label>
+                  <textarea
+                    id="ciu-unlock-reason"
+                    className="ciu-form-textarea"
+                    rows={3}
+                    value={unlockReason}
+                    onChange={(e) => setUnlockReason(e.target.value)}
+                    required
+                    autoFocus
+                  />
+                </div>
+                {unlockError && (
+                  <div role="alert" style={{ color: 'var(--danger-color, #dc2626)', fontWeight: '600', fontSize: '0.85rem' }}>
+                    {unlockError}
+                  </div>
+                )}
+              </div>
+              <div className="ciu-modal-footer">
+                <button type="button" className="ciu-btn-secondary" onClick={() => setUnlockOpen(false)} disabled={lockSaving}>
+                  Cancel
+                </button>
+                <button type="submit" className="ciu-btn-primary" disabled={lockSaving || unlockReason.trim().length < 10}>
+                  {lockSaving ? 'Saving…' : 'Confirm Unlock'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* ==========================================
-          MODAL 2: TWO-PERSON POST-CLOSURE AMENDMENT
+          MODAL 2: CORRECTION TO A LOCKED CASE
           ========================================== */}
       {amendmentModalOpen && amendmentTargetDevice && (
-        <div className="ciu-modal-backdrop" onClick={() => setAmendmentModalOpen(false)}>
+        <div className="ciu-modal-backdrop" onClick={() => closeAmendmentModal()}>
           <div className="ciu-modal-dialog" onClick={(e) => e.stopPropagation()}>
             <form onSubmit={handleSubmitAmendment}>
               <div className="ciu-modal-header">
@@ -1025,7 +1169,7 @@ export default function CaseImplantUsage({ activeFacility, userPermissions = [],
                 <button
                   type="button"
                   className="ciu-btn-secondary"
-                  onClick={() => setAmendmentModalOpen(false)}
+                  onClick={() => closeAmendmentModal()}
                   style={{ border: 'none', padding: '4px' }}
                 >
                   ✕
@@ -1041,7 +1185,7 @@ export default function CaseImplantUsage({ activeFacility, userPermissions = [],
                   fontSize: '0.8rem',
                   color: '#fbbf24'
                 }}>
-                  This case is locked. Under ASC regulatory compliance, corrections require an immutable diff record and separation-of-duties justification.
+                  This case is locked. The correction is applied right away and logged with your name, the old value and your reason.
                 </div>
 
                 <div className="ciu-form-group">
@@ -1049,12 +1193,14 @@ export default function CaseImplantUsage({ activeFacility, userPermissions = [],
                   <select
                     className="ciu-form-select"
                     value={amendmentField}
-                    onChange={(e) => setAmendmentField(e.target.value)}
+                    onChange={(e) => { setAmendmentField(e.target.value); setAmendmentNewValue(''); }}
                   >
                     <option value="lot_number">Lot Number</option>
                     <option value="serial_number">Serial Number</option>
+                    <option value="quantity_opened">Quantity Opened</option>
                     <option value="quantity_implanted">Quantity Implanted</option>
                     <option value="quantity_wasted">Quantity Wasted</option>
+                    <option value="quantity_returned">Quantity Returned</option>
                     <option value="device_name">Device Description</option>
                     <option value="sourcing_channel">Sourcing Channel</option>
                   </select>
@@ -1065,20 +1211,36 @@ export default function CaseImplantUsage({ activeFacility, userPermissions = [],
                   <input
                     type="text"
                     className="ciu-form-input"
-                    value={String(amendmentTargetDevice[amendmentField] || '—')}
+                    value={String(amendmentTargetDevice[amendmentField] ?? '—')}
                     disabled
                   />
                 </div>
 
                 <div className="ciu-form-group">
                   <label>Corrected New Value</label>
-                  <input
-                    type="text"
-                    className="ciu-form-input"
-                    value={amendmentNewValue}
-                    onChange={(e) => setAmendmentNewValue(e.target.value)}
-                    required
-                  />
+                  {amendmentField === 'sourcing_channel' ? (
+                    <select
+                      className="ciu-form-select"
+                      value={amendmentNewValue}
+                      onChange={(e) => setAmendmentNewValue(e.target.value)}
+                      required
+                    >
+                      <option value="">Select…</option>
+                      {Object.entries(SOURCING_CHANNEL_METADATA).map(([key, meta]) => (
+                        <option key={key} value={key}>{meta.label}</option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      type={amendmentField.startsWith('quantity_') ? 'number' : 'text'}
+                      min="0"
+                      step="1"
+                      className="ciu-form-input"
+                      value={amendmentNewValue}
+                      onChange={(e) => setAmendmentNewValue(e.target.value)}
+                      required
+                    />
+                  )}
                 </div>
 
                 <div className="ciu-form-group">
@@ -1109,20 +1271,25 @@ export default function CaseImplantUsage({ activeFacility, userPermissions = [],
                 </div>
               </div>
 
+              {amendmentError && (
+                <div role="alert" style={{ padding: '10px 24px', color: 'var(--danger-color, #dc2626)', fontWeight: '600', fontSize: '0.85rem' }}>
+                  {amendmentError}
+                </div>
+              )}
               <div className="ciu-modal-footer">
                 <button
                   type="button"
                   className="ciu-btn-secondary"
-                  onClick={() => setAmendmentModalOpen(false)}
+                  onClick={() => closeAmendmentModal()}
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   className="ciu-btn-primary"
-                  disabled={amendmentJustification.trim().length < 10}
+                  disabled={amendmentSaving || amendmentJustification.trim().length < 10}
                 >
-                  Submit Authorized Amendment
+                  {amendmentSaving ? 'Saving…' : 'Save Correction'}
                 </button>
               </div>
             </form>
@@ -1168,7 +1335,7 @@ export default function CaseImplantUsage({ activeFacility, userPermissions = [],
                         <span style={{ fontWeight: '700', color: '#60a5fa' }}>
                           Rev #{a.amendment_sequence}: {a.field_name}
                         </span>
-                        <span style={{ color: '#34d399', fontWeight: '700' }}>{a.approval_status}</span>
+                        <span style={{ color: '#34d399', fontWeight: '700' }}>{a.approval_status === 'PENDING' ? 'Applied, not reviewed' : a.approval_status}</span>
                       </div>
                       <div style={{ fontSize: '0.8rem', color: '#cbd5e1', marginTop: '6px' }}>
                         <code>{a.old_value || 'null'}</code> ➔ <strong style={{ color: '#f8fafc' }}>{a.new_value}</strong>
@@ -1217,7 +1384,8 @@ export default function CaseImplantUsage({ activeFacility, userPermissions = [],
                   className="ciu-form-select"
                   style={{ width: '180px' }}
                   value={recallSearchType}
-                  onChange={(e) => setRecallSearchType(e.target.value)}
+                  disabled={recallSearching}
+                  onChange={(e) => { setRecallSearchType(e.target.value); resetRecallResults(); }}
                 >
                   <option value="lotNumber">Lot Number</option>
                   <option value="serialNumber">Serial Number</option>
@@ -1230,7 +1398,8 @@ export default function CaseImplantUsage({ activeFacility, userPermissions = [],
                   style={{ flex: 1 }}
                   placeholder="Enter lot, serial, or catalog # (e.g. LOT-9821A)..."
                   value={recallQuery}
-                  onChange={(e) => setRecallQuery(e.target.value)}
+                  disabled={recallSearching}
+                  onChange={(e) => { setRecallQuery(e.target.value); resetRecallResults(); }}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') {
                       e.preventDefault();
@@ -1248,11 +1417,21 @@ export default function CaseImplantUsage({ activeFacility, userPermissions = [],
                 </button>
               </div>
 
+              {recallError && (
+                <div role="alert" style={{ color: 'var(--danger-color, #dc2626)', fontWeight: '600', fontSize: '0.85rem' }}>
+                  {recallError}
+                </div>
+              )}
+
               {/* Recall Results */}
               <div className="ciu-recall-results">
                 {recallResults.length === 0 ? (
                   <div style={{ padding: '24px', textAlign: 'center', color: '#94a3b8', fontSize: '0.85rem' }}>
-                    {recallQuery ? 'Zero historical cases found matching this criteria.' : 'Enter criteria above to execute instant backward patient traceback.'}
+                    {recallSearching
+                      ? 'Searching…'
+                      : recallSearched
+                        ? `No recorded implant matches "${recallSearched}" at this facility. Implants that were never saved in this system will not appear.`
+                        : 'Enter a full lot or serial number, or part of a catalog number, then select Trace Cases.'}
                   </div>
                 ) : (
                   <table className="ciu-table" style={{ fontSize: '0.8rem' }}>
@@ -1271,11 +1450,11 @@ export default function CaseImplantUsage({ activeFacility, userPermissions = [],
                         <tr key={r.case_device_id || r.surgery_id}>
                           <td><strong>#{r.surgery_id}</strong></td>
                           <td>{r.surgery_date}</td>
-                          <td style={{ color: '#f8fafc', fontWeight: '600' }}>{r.patient_name}</td>
+                          <td style={{ fontWeight: '600' }}>{r.patient_name}</td>
                           <td>{r.surgeon_name}</td>
                           <td>{r.device_name}</td>
                           <td>
-                            <code style={{ color: '#60a5fa' }}>{r.lot_number || r.serial_number}</code>
+                            <code>{[r.lot_number && `LOT ${r.lot_number}`, r.serial_number && `SN ${r.serial_number}`].filter(Boolean).join(' / ') || '—'}</code>
                           </td>
                         </tr>
                       ))}
@@ -1289,8 +1468,10 @@ export default function CaseImplantUsage({ activeFacility, userPermissions = [],
               <button
                 className="ciu-btn-secondary"
                 onClick={() => {
-                  const rows = recallResults.map(r => [r.caseNumber || r.case_id || r.id || '', r.lotNumber || r.lot_number || '', r.implantName || r.product_name || '', r.surgeryDate || r.date || ''].map(v => `"${String(v).replace(/"/g, '""')}"`).join(','));
-                  const csv = ['Case,Lot Number,Product,Date', ...rows].join('\n');
+                  const csv = buildCsv(
+                    ['Case', 'Date', 'Device', 'Manufacturer', 'Lot Number', 'Serial Number'],
+                    recallResults.map((r) => [r.surgery_id, r.surgery_date, r.device_name, r.manufacturer, r.lot_number, r.serial_number])
+                  );
                   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
                   const url = URL.createObjectURL(blob);
                   const a = document.createElement('a');
@@ -1302,7 +1483,7 @@ export default function CaseImplantUsage({ activeFacility, userPermissions = [],
                 disabled={recallResults.length === 0}
               >
                 <FileDown size={14} style={{ marginRight: '6px' }} />
-                Export Patient Roster (CSV)
+                Export Case List (CSV)
               </button>
               <button className="ciu-btn-secondary" onClick={() => setRecallModalOpen(false)}>
                 Close

@@ -11,7 +11,9 @@ import {
   X,
   FileText,
   ClipboardCheck,
-  ShieldCheck
+  ShieldCheck,
+  Printer,
+  Download
 } from 'lucide-react';
 import {
   CANONICAL_ECONOMIC_QUADRANTS,
@@ -32,6 +34,7 @@ import {
 } from '../services/cptEconomicsReportService';
 import { buildLiveReportViewPayloads } from '../services/liveCaseLogAnalyticsService';
 import { loadFacilityOpexConfig } from '../utils/facilityOpexConfig';
+import { downloadRowsCsv, printReportView } from '../utils/reportExportUtils';
 import './CptEconomicsReportView.css';
 
 const QUADRANT_BADGE_CLASS = {
@@ -58,7 +61,7 @@ export default function CptEconomicsReportView({
       : null
   ), [isLiveMode, surgeries, surgeonsList, operatingRooms, orBlockSchedule, payers, cptCodes, staffList, activeFacility]);
   const facilityId = useMemo(() => normalizeFacilityId(activeFacility), [activeFacility]);
-  const facilityName = typeof activeFacility === 'object' && activeFacility?.name ? activeFacility.name : 'Naples Surgery Center';
+  const facilityName = typeof activeFacility === 'object' && activeFacility?.name ? activeFacility.name : 'Active Surgery Center';
 
   const [activeSubTab, setActiveSubTab] = useState('leaderboard'); // 'leaderboard' | 'benchmarks' | 'payer_rates' | 'reviews'
   const [selectedEditionId, setSelectedEditionId] = useState('cer-ed-2026q4');
@@ -81,6 +84,8 @@ export default function CptEconomicsReportView({
   const [payerRates, setPayerRates] = useState([]);
   const [reviews, setReviews] = useState([]);
   const [dispatchLogs, setDispatchLogs] = useState([]);
+  const [liveReviews, setLiveReviews] = useState([]);
+  const [liveDispatches, setLiveDispatches] = useState([]);
 
   const [draftConfig, setDraftConfig] = useState({
     facility_overhead_per_or_hour_usd: 450,
@@ -115,10 +120,6 @@ export default function CptEconomicsReportView({
 
         if (!isMounted) return;
         setConfig(cfg);
-        setBenchmarks(bms);
-        setPayerRates(rates);
-        setReviews(revs);
-        setDispatchLogs(dsps);
         const cardsToSet = isLiveMode && liveReports
           ? liveReports.cpt.scorecards.filter((c) => (
               (selectedSpecialty === 'ALL' || c.specialty === selectedSpecialty) &&
@@ -126,10 +127,52 @@ export default function CptEconomicsReportView({
             ))
           : cards;
         if (isLiveMode && liveReports) {
+          const allCpts = liveReports.cpt.scorecards || [];
+          const specMap = new Map();
+          allCpts.forEach((c) => {
+            const sp = c.specialty || 'ASC Surgery';
+            if (!specMap.has(sp)) specMap.set(sp, { margins: [], durs: [], cmPcts: [] });
+            const g = specMap.get(sp);
+            g.margins.push(Number(c.margin_per_or_hour_usd || 0));
+            g.durs.push(Number(c.avg_or_duration_minutes || 0));
+            g.cmPcts.push(Number(c.contribution_margin_pct || 0));
+          });
+          const liveBenchmarks = Array.from(specMap.entries()).map(([sp, g], idx) => ({
+            id: `live-cbm-${idx}`,
+            specialty: sp,
+            target_margin_per_or_hour_usd: g.margins.length ? Math.round((g.margins.reduce((a, b) => a + b, 0) / g.margins.length) * 100) / 100 : 2000,
+            target_duration_minutes: g.durs.length ? Math.round(g.durs.reduce((a, b) => a + b, 0) / g.durs.length) : 60,
+            max_implant_cost_pct: 35,
+            target_contribution_margin_pct: g.cmPcts.length ? Math.round((g.cmPcts.reduce((a, b) => a + b, 0) / g.cmPcts.length) * 10) / 10 : 45,
+          }));
+          const livePayerRates = [];
+          (liveReports.ent?.cptEconomics || []).forEach((c) => {
+            (c.payerYields || []).forEach((py, idx) => {
+              livePayerRates.push({
+                id: `live-pr-${c.cptCode}-${idx}`,
+                cpt_code: c.cptCode,
+                payer_code: py.payerCode || `PAY-${idx + 1}`,
+                payer_name: py.payerName,
+                case_count: py.casesCount || 0,
+                net_reimbursement_per_case_usd: py.avgNetCollections || 0,
+                net_margin_per_case_usd: py.contributionMarginPerCase || 0,
+                medicare_parity_pct: 100,
+              });
+            });
+          });
           setTelemetry(liveReports.cpt.telemetry);
           setEditions(liveReports.cpt.editions);
+          setSelectedEditionId(liveReports.cpt.editions[0]?.id || 'cer-live-1');
           setScorecards(cardsToSet);
+          setBenchmarks(liveBenchmarks);
+          setPayerRates(livePayerRates);
+          setReviews(liveReviews);
+          setDispatchLogs(liveDispatches);
         } else {
+          setBenchmarks(bms);
+          setPayerRates(rates);
+          setReviews(revs);
+          setDispatchLogs(dsps);
           setTelemetry(tel);
           setEditions(eds);
           setScorecards(cards);
@@ -166,6 +209,15 @@ export default function CptEconomicsReportView({
   const handleCompileEdition = async () => {
     setIsCompiling(true);
     try {
+      if (isLiveMode && liveReports) {
+        setRefreshKey(k => k + 1);
+        setBanner({
+          show: true,
+          type: 'success',
+          message: `Refreshed CPT profitability (${scorecards.length} CPT procedures ranked).`
+        });
+        return;
+      }
       const res = await compileCptEconomicsEdition(facilityId, { period_code: '2026-12' });
       setSelectedEditionId(res.edition.id);
       setRefreshKey(k => k + 1);
@@ -184,13 +236,32 @@ export default function CptEconomicsReportView({
   const handleDispatch = async () => {
     if (!editions[0]) return;
     try {
+      if (isLiveMode && liveReports) {
+        const log = {
+          id: `cer-live-dsp-${Date.now()}`,
+          rpt_execution_code: `CER-DIST-${Date.now().toString().slice(-6)}`,
+          delivery_channel: 'INTERNAL_LOG',
+          export_format: 'CSV/PRINT',
+          recipient_count: 1,
+          dispatch_status: 'LOGGED',
+          sha256_sync_seal: telemetry?.latest_sync_seal || `sha256-cer-${Date.now().toString(16)}`,
+        };
+        setLiveDispatches((prev) => [log, ...prev]);
+        setDispatchLogs((prev) => [log, ...prev]);
+        setBanner({
+          show: true,
+          type: 'success',
+          message: `Procedure profitability distribution logged (${log.rpt_execution_code}).`
+        });
+        return;
+      }
       const edId = selectedEditionId || editions[0].id;
       const log = await dispatchCptEconomicsDigest(facilityId, edId);
       setRefreshKey(k => k + 1);
       setBanner({
         show: true,
         type: 'success',
-        message: `CPT Economics report dispatched via H0 (${log.rpt_execution_code}).`
+        message: `Procedure profitability report logged (${log.rpt_execution_code}).`
       });
     } catch (err) {
       setBanner({ show: true, type: 'error', message: err.message });
@@ -213,6 +284,26 @@ export default function CptEconomicsReportView({
     e.preventDefault();
     if (!activeCard) return;
     try {
+      if (isLiveMode && liveReports) {
+        if (!actionNote || actionNote.trim().length < 5) {
+          throw new Error('Optimization plan note must be at least 5 characters.');
+        }
+        const rev = {
+          id: `cer-live-rev-${Date.now()}`,
+          cpt_code: activeCard.cpt_code,
+          action_type: actionType,
+          target_savings_per_case_usd: Number(targetSavings || 0),
+          actor_email: 'materials_mgr@facility.local',
+          actor_role: 'Cost Optimization Lead',
+          notes: actionNote.trim(),
+          sha256_seal: `sha256-cer-rev-${Date.now().toString(16)}`,
+        };
+        setLiveReviews((prev) => [rev, ...prev]);
+        setReviews((prev) => [rev, ...prev]);
+        setActionNote('');
+        setBanner({ show: true, type: 'success', message: `Optimization plan logged for CPT ${activeCard.cpt_code}.` });
+        return;
+      }
       await recordCostOptimizationReview(facilityId, activeCard.id, {
         action_type: actionType,
         target_savings_per_case_usd: Number(targetSavings || 0),
@@ -226,8 +317,27 @@ export default function CptEconomicsReportView({
     }
   };
 
+  const handleExportCsv = () => {
+    const file = `procedure-profitability-report-${editions[0]?.period_code || 'live'}.csv`;
+    downloadRowsCsv(file, [
+      { key: 'rank_in_facility', label: 'Rank' },
+      { key: 'cpt_code', label: 'CPT Code' },
+      { key: 'procedure_label', label: 'Procedure' },
+      { key: 'specialty', label: 'Specialty' },
+      { key: 'case_count', label: 'Cases' },
+      { key: 'avg_or_duration_minutes', label: 'Avg OR Mins' },
+      { key: 'avg_net_reimbursement_usd', label: 'Avg Net Reimb ($)' },
+      { key: 'avg_direct_cost_usd', label: 'Avg Direct Cost ($)' },
+      { key: 'contribution_margin_per_case_usd', label: 'Contribution Margin / Case ($)' },
+      { key: 'margin_per_or_hour_usd', label: 'Margin / OR Hr ($)' },
+      { key: 'net_operating_income_per_case_usd', label: 'NOI / Case ($)' },
+      { key: 'economic_quadrant', label: 'Category' },
+    ], scorecards);
+    setBanner({ show: true, type: 'success', message: `Exported ${file}.` });
+  };
+
   const fmtCurrency = (v) =>
-    new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(Number(v || 0));
+    new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(v || 0));
 
   return (
     <div className="cer-container">
@@ -236,21 +346,27 @@ export default function CptEconomicsReportView({
         <div className="cer-header-title">
           <div className="cer-title-icon"><Layers size={20} /></div>
           <div>
-            <h2>CPT Reimbursement, Cost, Margin & OR Duration Report (H6)</h2>
+            <h2>CPT Reimbursement, Cost, Margin & OR Duration Report</h2>
             <p className="cer-subtitle">
               {facilityName} · Activity-Based Unit Decomposition · Overhead ({fmtCurrency(config?.facility_overhead_per_or_hour_usd ?? 450)}/hr) & Net Operating Income
             </p>
           </div>
         </div>
         <div className="cer-header-actions">
+          <button type="button" className="cer-btn-secondary" onClick={handleExportCsv}>
+            <Download size={14} /> Export CSV
+          </button>
+          <button type="button" className="cer-btn-secondary" onClick={() => printReportView(`${facilityName} - Procedure Profitability Report`)}>
+            <Printer size={14} /> Print
+          </button>
           <button type="button" className="cer-btn-secondary" onClick={() => setIsConfigOpen(true)}>
             <Sliders size={14} /> Overhead & Config
           </button>
           <button type="button" className="cer-btn-secondary" onClick={handleCompileEdition} disabled={isCompiling}>
-            <TrendingUp size={14} /> {isCompiling ? 'Compiling...' : 'Compile Edition'}
+            <TrendingUp size={14} /> {isCompiling ? 'Refreshing...' : (isLiveMode ? 'Refresh Report' : 'Compile Edition')}
           </button>
           <button type="button" className="cer-btn-primary" onClick={handleDispatch}>
-            <Send size={14} /> Dispatch H0 Packet
+            <Send size={14} /> Log Distribution
           </button>
         </div>
       </div>
@@ -337,8 +453,11 @@ export default function CptEconomicsReportView({
             aria-label="Specialty Filter"
           >
             <option value="ALL">All Specialties</option>
-            {benchmarks.map(b => (
-              <option key={b.id} value={b.specialty}>{b.specialty}</option>
+            {(isLiveMode && liveReports?.cpt?.scorecards?.length
+              ? [...new Set(liveReports.cpt.scorecards.map((c) => c.specialty).filter(Boolean))].sort()
+              : benchmarks.map((b) => b.specialty)
+            ).map((sp) => (
+              <option key={sp} value={sp}>{sp}</option>
             ))}
           </select>
 
@@ -621,7 +740,7 @@ export default function CptEconomicsReportView({
           </div>
 
           <div className="cer-card-panel">
-            <h3>H0 Confidential Dispatch History (RPT-H6-CPT-ECON)</h3>
+            <h3>Confidential Distribution History</h3>
             <div className="cer-table-wrap">
               <table className="cer-table">
                 <thead>

@@ -5,6 +5,8 @@
 //         FORECAST_YEAR (forecast year 1..5), NONE (single parameter effective from its date)
 // value:  NUMBER (value_numeric) or SCHEDULE (value_json)
 // assumptionOnly: forward-looking inputs can never be classified ACTUAL.
+import { normalizeReportRole } from '../reportAccess.js';
+
 export const INPUT_GROUPS = [
   ['OPERATING_EXPENSE', 'Operating expenses'],
   ['BUDGET', 'Budgets'],
@@ -80,8 +82,8 @@ export const EDITOR_ROLES = ['super_admin', 'org_admin', 'facility_admin', 'cfo'
 export const APPROVER_ROLES = ['super_admin', 'org_admin', 'facility_admin', 'cfo'];
 export const OPS_EDITOR_ROLES = ['super_admin', 'org_admin', 'facility_admin', 'clinical_director', 'clinical_manager', 'scheduler'];
 export const OPS_APPROVER_ROLES = ['super_admin', 'org_admin', 'facility_admin', 'clinical_director'];
-export const canEditDomain = (role, domain) => (domain === 'OPERATIONAL' ? OPS_EDITOR_ROLES : EDITOR_ROLES).includes(role);
-export const canApproveDomain = (role, domain) => (domain === 'OPERATIONAL' ? OPS_APPROVER_ROLES : APPROVER_ROLES).includes(role);
+export const canEditDomain = (role, domain) => (domain === 'OPERATIONAL' ? OPS_EDITOR_ROLES : EDITOR_ROLES).includes(normalizeReportRole(role));
+export const canApproveDomain = (role, domain) => (domain === 'OPERATIONAL' ? OPS_APPROVER_ROLES : APPROVER_ROLES).includes(normalizeReportRole(role));
 
 /**
  * Operating-expense keys counted as facility OpEx in reports. Clinical supplies and implants

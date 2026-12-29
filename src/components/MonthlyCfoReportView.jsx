@@ -11,7 +11,9 @@ import {
   Send,
   Lock,
   Check,
-  FileText
+  FileText,
+  Printer,
+  Download
 } from 'lucide-react';
 import {
   VALID_SIGNOFF_TRANSITIONS,
@@ -32,6 +34,7 @@ import {
 } from '../services/monthlyCfoReportService';
 import { buildLiveReportViewPayloads } from '../services/liveCaseLogAnalyticsService';
 import { loadFacilityOpexConfig } from '../utils/facilityOpexConfig';
+import { downloadRowsCsv, printReportView } from '../utils/reportExportUtils';
 import './MonthlyCfoReportView.css';
 
 export default function MonthlyCfoReportView({
@@ -51,7 +54,7 @@ export default function MonthlyCfoReportView({
       : null
   ), [isLiveMode, surgeries, surgeonsList, operatingRooms, orBlockSchedule, payers, cptCodes, staffList, activeFacility]);
   const facilityId = useMemo(() => normalizeFacilityId(activeFacility), [activeFacility]);
-  const facilityName = typeof activeFacility === 'object' && activeFacility?.name ? activeFacility.name : 'Naples Surgery Center';
+  const facilityName = typeof activeFacility === 'object' && activeFacility?.name ? activeFacility.name : 'Active Surgery Center';
 
   const [activeSubTab, setActiveSubTab] = useState('pnl'); // 'pnl' | 'cash' | 'variances' | 'signoffs'
   const [selectedEditionId, setSelectedEditionId] = useState('mcr-ed-202611');
@@ -69,6 +72,9 @@ export default function MonthlyCfoReportView({
   const [variances, setVariances] = useState([]);
   const [signoffs, setSignoffs] = useState([]);
   const [dispatchLogs, setDispatchLogs] = useState([]);
+  const [liveSignoffStatus, setLiveSignoffStatus] = useState(null);
+  const [liveSignoffs, setLiveSignoffs] = useState([]);
+  const [liveDispatches, setLiveDispatches] = useState([]);
 
   const [draftConfig, setDraftConfig] = useState({
     close_day_of_month: 5,
@@ -98,16 +104,20 @@ export default function MonthlyCfoReportView({
 
         if (!isMounted) return;
         setConfig(cfg);
-        setSignoffs(sgn);
-        setDispatchLogs(dsp);
         if (isLiveMode && liveReports) {
+          const baseEd = liveReports.monthly.edition;
+          const effEd = liveSignoffStatus ? { ...baseEd, signoff_status: liveSignoffStatus } : baseEd;
           setTelemetry(liveReports.monthly.telemetry);
-          setEditions([liveReports.monthly.edition]);
-          setSelectedEditionId(liveReports.monthly.edition.id);
+          setEditions([effEd]);
+          setSelectedEditionId(effEd.id);
           setPnlLines(liveReports.monthly.pnlLines);
           setCashBridge(liveReports.monthly.cashBridge);
           setVariances([]);
+          setSignoffs(liveSignoffs);
+          setDispatchLogs(liveDispatches);
         } else {
+          setSignoffs(sgn);
+          setDispatchLogs(dsp);
           setTelemetry(tel);
           setEditions(eds);
           setPnlLines(pnl);
@@ -133,8 +143,16 @@ export default function MonthlyCfoReportView({
     return editions.find(e => e.id === selectedEditionId) || editions[0] || null;
   }, [editions, selectedEditionId]);
 
+  const LIVE_SIGNOFF_TRANSITIONS = {
+    LIVE_PROVISIONAL: ['CONTROLLER_VERIFIED'],
+    DRAFT: ['CONTROLLER_VERIFIED'],
+    CONTROLLER_VERIFIED: ['CFO_SIGNED_OFF'],
+    CFO_SIGNED_OFF: ['LOCKED_CLOSED'],
+    LOCKED_CLOSED: []
+  };
+
   const nextCloseTarget = activeEdition
-    ? (VALID_SIGNOFF_TRANSITIONS[activeEdition.signoff_status] || [])[0] || null
+    ? ((isLiveMode ? LIVE_SIGNOFF_TRANSITIONS : VALID_SIGNOFF_TRANSITIONS)[activeEdition.signoff_status] || [])[0] || null
     : null;
 
   const showToast = (type, message) => {
@@ -144,6 +162,12 @@ export default function MonthlyCfoReportView({
   const handleCompileEdition = async () => {
     setIsCompiling(true);
     try {
+      if (isLiveMode && liveReports) {
+        const ed = liveReports.monthly.edition;
+        setRefreshKey(k => k + 1);
+        showToast('success', `Refreshed ${ed.report_code} ($${Number(ed.ebitda_usd || 0).toLocaleString('en-US')} EBITDA / ${ed.ebitda_margin_pct}%).`);
+        return;
+      }
       const period = `2026-${String(Math.min(12, 11 + editions.length)).padStart(2, '0')}`;
       const res = await compileMonthlyCfoReport(facilityId, { fiscal_period: period });
       setSelectedEditionId(res.edition.id);
@@ -161,7 +185,7 @@ export default function MonthlyCfoReportView({
       const note = varianceNotes[item.id] || item.driver_summary;
       const updated = await verifyVarianceCommentary(facilityId, item.id, {
         driver_summary: note,
-        actor_email: 'controller@naplessurgery.com'
+        actor_email: 'controller@facility.local'
       });
       setRefreshKey(k => k + 1);
       showToast('success', `Verified variance explanation ${updated.variance_code} (${updated.line_code}).`);
@@ -173,6 +197,23 @@ export default function MonthlyCfoReportView({
   const handleAdvanceSignoff = async () => {
     if (!activeEdition || !nextCloseTarget) return;
     try {
+      if (isLiveMode && liveReports) {
+        const entry = {
+          id: `mcr-live-sgn-${Date.now()}`,
+          from_status: activeEdition.signoff_status,
+          to_status: nextCloseTarget,
+          actor_email: 'cfo@facility.local',
+          actor_role: nextCloseTarget === 'CONTROLLER_VERIFIED' ? 'Controller' : 'CFO / Finance',
+          sha256_seal: activeEdition.sha256_report_seal || `sha256-cfo-${Date.now().toString(16)}`,
+          created_at: new Date().toISOString(),
+        };
+        setLiveSignoffStatus(nextCloseTarget);
+        setLiveSignoffs((prev) => [entry, ...prev]);
+        setSignoffs((prev) => [entry, ...prev]);
+        setEditions((prev) => prev.map((ed) => (ed.id === activeEdition.id ? { ...ed, signoff_status: nextCloseTarget } : ed)));
+        showToast('success', `${activeEdition.report_code} certified to ${nextCloseTarget}.`);
+        return;
+      }
       const res = await advanceCfoSignoff(facilityId, activeEdition.id, {
         target_status: nextCloseTarget
       });
@@ -186,6 +227,21 @@ export default function MonthlyCfoReportView({
   const handleDispatchDigest = async () => {
     if (!activeEdition) return;
     try {
+      if (isLiveMode && liveReports) {
+        const log = {
+          id: `mcr-live-dsp-${Date.now()}`,
+          rpt_execution_code: `MCR-DIST-${Date.now().toString().slice(-6)}`,
+          delivery_channel: 'INTERNAL_LOG',
+          export_format: 'CSV/PRINT',
+          recipient_count: 1,
+          dispatch_status: 'LOGGED',
+          sha256_sync_seal: activeEdition.sha256_report_seal || `sha256-mcr-${Date.now().toString(16)}`,
+        };
+        setLiveDispatches((prev) => [log, ...prev]);
+        setDispatchLogs((prev) => [log, ...prev]);
+        showToast('success', `Logged distribution ${log.rpt_execution_code}.`);
+        return;
+      }
       const log = await dispatchMonthlyCfoDigest(facilityId, activeEdition.id, {
         delivery_channel: 'EMAIL_DIGEST',
         export_format: 'PDF',
@@ -196,6 +252,20 @@ export default function MonthlyCfoReportView({
     } catch (err) {
       showToast('error', err.message);
     }
+  };
+
+  const handleExportCsv = () => {
+    const file = `monthly-cfo-pnl-${activeEdition?.fiscal_period || 'live'}.csv`;
+    downloadRowsCsv(file, [
+      { key: 'line_code', label: 'Code' },
+      { key: 'line_label', label: 'P&L Line Item' },
+      { key: 'section', label: 'Section' },
+      { key: 'actual_usd', label: 'Actual ($)' },
+      { key: 'budget_usd', label: 'Budget ($)' },
+      { key: 'variance_usd', label: 'Variance ($)' },
+      { key: 'variance_pct', label: 'Variance (%)' },
+    ], pnlLines);
+    showToast('success', `Exported ${file}.`);
   };
 
   const handleSaveConfig = async (e) => {
@@ -227,22 +297,30 @@ export default function MonthlyCfoReportView({
           <div>
             <h2>Monthly CFO Financial & Operational Report</h2>
             <p className="mcr-subtitle">
-              {facilityName} · {activeEdition?.report_code} ({activeEdition?.fiscal_period}) · Completed Cases: {activeEdition?.completed_cases} · AR DSO: {activeEdition?.ar_days_dso}d
+              {facilityName} · {activeEdition?.report_code} ({activeEdition?.fiscal_period}) · Completed Cases: {activeEdition?.completed_cases} · AR DSO: {activeEdition?.ar_days_dso === 'N/A' || activeEdition?.ar_days_dso == null ? 'N/A' : `${activeEdition.ar_days_dso}d`}
             </p>
           </div>
         </div>
         <div className="mcr-header-actions">
+          <button type="button" className="mcr-btn-secondary" onClick={handleExportCsv}>
+            <Download size={15} />
+            Export CSV
+          </button>
+          <button type="button" className="mcr-btn-secondary" onClick={() => printReportView(`${facilityName} - Monthly CFO Financial Report`)}>
+            <Printer size={15} />
+            Print
+          </button>
           <button className="mcr-btn-secondary" onClick={() => setIsConfigOpen(true)}>
             <Sliders size={15} />
             Close Rules
           </button>
           <button className="mcr-btn-secondary" onClick={handleDispatchDigest}>
             <Send size={15} />
-            Dispatch H0 Package
+            Log Distribution
           </button>
           <button className="mcr-btn-primary" onClick={handleCompileEdition} disabled={isCompiling}>
             <FileText size={15} />
-            {isCompiling ? 'Closing Period...' : 'Compile Next Month'}
+            {isCompiling ? 'Refreshing...' : (isLiveMode ? 'Refresh Report' : 'Compile Next Month')}
           </button>
         </div>
       </div>
@@ -264,7 +342,7 @@ export default function MonthlyCfoReportView({
           <div className="mcr-kpi-card">
             <div className="mcr-kpi-label"><DollarSign size={14} className="text-sky-600" />Net Patient Revenue</div>
             <div className="mcr-kpi-value">${Number(activeEdition.net_patient_revenue_usd).toLocaleString('en-US')}</div>
-            <div className="mcr-kpi-meta">Gross: ${Number(activeEdition.gross_charges_usd).toLocaleString('en-US')} · Budget Var: +${Number(activeEdition.budget_variance_usd).toLocaleString('en-US')}</div>
+            <div className="mcr-kpi-meta">Gross: ${Number(activeEdition.gross_charges_usd).toLocaleString('en-US')} · Budget Var: {Number(activeEdition.budget_variance_usd || 0) >= 0 ? '+' : '-'}${Math.abs(Number(activeEdition.budget_variance_usd || 0)).toLocaleString('en-US')}</div>
           </div>
 
           <div className="mcr-kpi-card">
@@ -275,8 +353,12 @@ export default function MonthlyCfoReportView({
 
           <div className="mcr-kpi-card">
             <div className="mcr-kpi-label"><Landmark size={14} className="text-emerald-600" />Ending Cash & Liquidity</div>
-            <div className="mcr-kpi-value">${Number(activeEdition.ending_cash_usd).toLocaleString('en-US')}</div>
-            <div className="mcr-kpi-meta">DCOH: {activeEdition.days_cash_on_hand}d · Cash/EBITDA: {activeEdition.cash_to_ebitda_conversion_pct}%</div>
+            <div className="mcr-kpi-value">
+              {activeEdition.ending_cash_usd == null || activeEdition.ending_cash_usd === 'NOT CONFIGURED' || Number.isNaN(Number(activeEdition.ending_cash_usd))
+                ? 'Not Configured'
+                : `$${Number(activeEdition.ending_cash_usd).toLocaleString('en-US')}`}
+            </div>
+            <div className="mcr-kpi-meta">DCOH: {activeEdition.days_cash_on_hand == null ? 'N/A' : `${activeEdition.days_cash_on_hand}d`} · Cash/EBITDA: {activeEdition.cash_to_ebitda_conversion_pct == null ? 'N/A' : `${activeEdition.cash_to_ebitda_conversion_pct}%`}</div>
           </div>
 
           <div className="mcr-kpi-card">
@@ -367,12 +449,31 @@ export default function MonthlyCfoReportView({
         <div className="mcr-card-panel">
           <h3>Monthly Cash Roll-Forward & GL Variance Check</h3>
           <div className="mcr-cash-grid">
-            <div className="mcr-cash-row"><span>Opening Cash Balance</span><strong>${Number(cashBridge.opening_cash_usd).toLocaleString('en-US', { minimumFractionDigits: 2 })}</strong></div>
+            <div className="mcr-cash-row">
+              <span>Opening Cash Balance</span>
+              <strong>
+                {cashBridge.opening_cash_usd == null || cashBridge.opening_cash_usd === 'NOT CONFIGURED' || Number.isNaN(Number(cashBridge.opening_cash_usd))
+                  ? 'Not Configured'
+                  : `$${Number(cashBridge.opening_cash_usd).toLocaleString('en-US', { minimumFractionDigits: 2 })}`}
+              </strong>
+            </div>
             <div className="mcr-cash-row"><span>(+) Operating Collections Inflows</span><strong className="text-emerald-600">+${Number(cashBridge.operating_cash_inflows_usd).toLocaleString('en-US', { minimumFractionDigits: 2 })}</strong></div>
             <div className="mcr-cash-row"><span>(-) Payroll & AP Supplier Outflows</span><strong className="text-rose-600">-${Number(cashBridge.payroll_ap_outflows_usd).toLocaleString('en-US', { minimumFractionDigits: 2 })}</strong></div>
             <div className="mcr-cash-row"><span>(-) CapEx & Debt Service Outflows</span><strong className="text-rose-600">-${Number(cashBridge.capex_debt_outflows_usd).toLocaleString('en-US', { minimumFractionDigits: 2 })}</strong></div>
-            <div className="mcr-cash-row mcr-cash-total"><span>Closing Reconciled Cash Balance</span><strong>${Number(cashBridge.closing_cash_usd).toLocaleString('en-US', { minimumFractionDigits: 2 })}</strong></div>
-            <div className="mcr-cash-row"><span>Sub-Ledger to Bank GL Variance</span><span className="mcr-badge mcr-badge-emerald">${Number(cashBridge.cash_variance_against_gl_usd).toFixed(2)} (RECONCILED)</span></div>
+            <div className="mcr-cash-row mcr-cash-total">
+              <span>Closing Reconciled Cash Balance</span>
+              <strong>
+                {cashBridge.closing_cash_usd == null || cashBridge.closing_cash_usd === 'NOT CONFIGURED' || Number.isNaN(Number(cashBridge.closing_cash_usd))
+                  ? 'Not Configured'
+                  : `$${Number(cashBridge.closing_cash_usd).toLocaleString('en-US', { minimumFractionDigits: 2 })}`}
+              </strong>
+            </div>
+            <div className="mcr-cash-row">
+              <span>Sub-Ledger to Bank GL Variance</span>
+              {cashBridge.closing_cash_usd == null || cashBridge.closing_cash_usd === 'NOT CONFIGURED'
+                ? <span className="mcr-badge mcr-badge-amber">Awaiting Opening Cash Balance</span>
+                : <span className="mcr-badge mcr-badge-emerald">${Number(cashBridge.cash_variance_against_gl_usd).toFixed(2)} (RECONCILED)</span>}
+            </div>
           </div>
         </div>
       )}
@@ -441,11 +542,11 @@ export default function MonthlyCfoReportView({
           </div>
 
           <div className="mcr-card-panel">
-            <h3>H0 Executive Distribution Dispatches ({dispatchLogs.length})</h3>
+            <h3>Executive Distribution History ({dispatchLogs.length})</h3>
             <div className="mcr-table-wrap">
               <table className="mcr-table">
                 <thead>
-                  <tr><th>H0 Execution #</th><th>Channel & Format</th><th>Recipients</th><th>Status</th><th>SHA-256 Seal</th></tr>
+                  <tr><th>Distribution #</th><th>Channel & Format</th><th>Recipients</th><th>Status</th><th>SHA-256 Seal</th></tr>
                 </thead>
                 <tbody>
                   {dispatchLogs.map(d => (
@@ -483,7 +584,7 @@ export default function MonthlyCfoReportView({
               </div>
               <label className="mcr-checkbox-row">
                 <input type="checkbox" checked={draftConfig.require_dq_trust_gate} onChange={(e) => setDraftConfig({ ...draftConfig, require_dq_trust_gate: e.target.checked })} />
-                <span>Require G2 Financial Completeness Gate Pass Before CFO Lock</span>
+                <span>Require Financial Completeness Gate Pass Before CFO Lock</span>
               </label>
               <div className="mcr-form-row">
                 <label>Secret Key Mask</label>

@@ -14,7 +14,8 @@ export const PAYER_CATEGORIES = {
   MEDICARE: { key: 'Medicare', label: 'Medicare Part B (MAC)', color: '#059669' },
   MEDICARE_ADVANTAGE: { key: 'Medicare_Advantage', label: 'Medicare Advantage', color: '#0d9488' },
   MEDICAID: { key: 'Medicaid', label: 'Medicaid / Managed Care', color: '#d97706' },
-  WORKERS_COMP: { key: 'Workers_Comp', label: "Workers' Compensation", color: '#475569' }
+  WORKERS_COMP: { key: 'Workers_Comp', label: "Workers' Compensation", color: '#475569' },
+  SELF_PAY: { key: 'Self_Pay', label: 'Self-Pay / Cosmetic', color: '#64748b' }
 };
 
 export const PERFORMANCE_GRADES = {

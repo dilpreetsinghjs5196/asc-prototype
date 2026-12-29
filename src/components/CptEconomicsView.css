@@ -292,8 +292,10 @@
 }
 
 .action-btn.secondary:hover {
-  background: var(--bg-hover, #f8fafc);
-  border-color: #94a3b8;
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 /* Filters Bar */
@@ -642,7 +644,10 @@
 }
 
 .cost-card:hover {
-  border-color: #94a3b8;
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 .cost-card-header {
@@ -972,7 +977,7 @@
 .exhibit-table-box {
   border: 1px solid var(--border-color, #e2e8f0);
   border-radius: 8px;
-  overflow: hidden;
+  overflow-x: auto;
 }
 
 .strategy-box {

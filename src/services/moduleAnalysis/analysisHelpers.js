@@ -6,7 +6,8 @@ import {
   buildLiveOrAndBlockUtilization,
   buildLiveManagementPnlAndCash,
   buildLiveRcmViewPayloads,
-  buildLiveDataQualityAudit
+  buildLiveDataQualityAudit,
+  normalizeOrRoomLabel
 } from '../liveCaseLogAnalyticsService.js';
 
 export const EXCLUDED_UTILITY_TABS = new Set([
@@ -31,7 +32,7 @@ export function roundTo(val, decimals = 1) {
   return Math.round((Number(val) || 0) * factor) / factor;
 }
 
-export function formatMoney(amount, decimals = 0) {
+export function formatMoney(amount, decimals = 2) {
   const num = Number(amount) || 0;
   const sign = num < 0 ? '-' : '';
   const abs = Math.abs(num);
@@ -129,6 +130,20 @@ export function extractFacilitySnapshot(appContext = {}) {
   const scheduled = rawSurgeries.filter((s) => String(s.status || '').toLowerCase() === 'scheduled');
   const active = rawSurgeries.filter((s) => !isCancelledCase(s) && String(s.status || '').toLowerCase() !== 'void');
 
+  const now = new Date();
+  const todayIso = typeof appContext.todayIso === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(appContext.todayIso)
+    ? appContext.todayIso
+    : `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const isFutureScheduledCase = (s) => {
+    if (isCancelledCase(s)) return false;
+    const st = String(s.status || 'Scheduled').toLowerCase();
+    if (st !== 'scheduled') return false;
+    const ds = String(s.date || '').slice(0, 10);
+    return /^\d{4}-\d{2}-\d{2}$/.test(ds) && ds > todayIso;
+  };
+  const futureScheduled = active.filter(isFutureScheduledCase);
+  const pastActive = active.filter((s) => !isFutureScheduledCase(s));
+
   let totalRevenue = 0;
   let totalSupplies = 0;
   let totalImplants = 0;
@@ -137,6 +152,7 @@ export function extractFacilitySnapshot(appContext = {}) {
   let totalMargin = 0;
   let totalDuration = 0;
   let totalTurnover = 0;
+  let turnoverCount = 0;
   let slowTurnoverCount = 0;
   let negativeMarginCount = 0;
   let missingCptCount = 0;
@@ -151,16 +167,20 @@ export function extractFacilitySnapshot(appContext = {}) {
     const rev = Number(s.revenue ?? s.expected_reimbursement ?? 0);
     const sup = Number(s.supplies ?? s.supplies_cost ?? 0);
     const imp = Number(s.implants ?? s.implants_cost ?? 0);
-    const lab = Number(s.labor ?? s.actual_labor_cost ?? 0);
-    const rmCost = Number(s.roomCost ?? s.actual_room_cost ?? 0);
+    const lab = Number(s.labor ?? s.actual_labor_cost ?? s.labour_cost ?? 0);
+    const rmCost = Number(s.roomCost ?? s.actual_room_cost ?? s.or_room_cost ?? 0);
     const meds = Number(s.medications_cost ?? 0);
     const tray = Number(s.tray_cost ?? 0);
+    const directCostTotal = sup + imp + lab + meds + tray;
+    const totalLoadedCost = directCostTotal + rmCost;
+    const isFuture = isFutureScheduledCase(s);
     const margin = Number.isFinite(Number(s.margin))
       ? Number(s.margin)
-      : rev - (sup + imp + lab + rmCost + meds + tray);
+      : rev - totalLoadedCost;
     const dur = Number(s.actual_duration_minutes || s.duration_minutes || 60);
-    const turn = Number(s.turnover_time ?? 20);
-    const room = String(s.or || s.or_room || 'OR 1').trim();
+    const rawTurn = s.turnover_time;
+    const turn = rawTurn !== null && rawTurn !== undefined && rawTurn !== '' && Number.isFinite(Number(rawTurn)) ? Number(rawTurn) : 0;
+    const room = normalizeOrRoomLabel(s.or || s.or_room || 'OR 1');
     const doc = String(s.doctor || s.doctor_name || 'Unassigned Surgeon').trim();
     let rawCpt = s.code || '';
     if (!rawCpt && s.cpt_codes) {
@@ -189,30 +209,41 @@ export function extractFacilitySnapshot(appContext = {}) {
     totalRoom += rmCost;
     totalMargin += margin;
     totalDuration += dur;
-    totalTurnover += turn;
+    if (turn > 0) {
+      totalTurnover += turn;
+      turnoverCount++;
+    }
 
     if (turn > 25) slowTurnoverCount++;
-    if (margin < 0) negativeMarginCount++;
-    if (!s.cpt_codes && !s.code) missingCptCount++;
-    if (rev > 0 && sup + imp + lab === 0) missingCostCount++;
+    if (!isFuture) {
+      if (margin < 0) negativeMarginCount++;
+      if (!s.cpt_codes && !s.code) missingCptCount++;
+      if (rev > 0 && directCostTotal === 0) missingCostCount++;
+    }
     if (!s.patient_id) missingPatientCount++;
     if (rev > 0 && imp / rev > 0.35) highImplantCount++;
 
-    if (!byRoom[room]) byRoom[room] = { room, cases: 0, mins: 0, turnover: 0, margin: 0, rev: 0 };
+    if (!byRoom[room]) byRoom[room] = { room, cases: 0, mins: 0, turnover: 0, turnoverCount: 0, margin: 0, rev: 0 };
     byRoom[room].cases++;
     byRoom[room].mins += dur;
-    byRoom[room].turnover += turn;
+    if (turn > 0) {
+      byRoom[room].turnover += turn;
+      byRoom[room].turnoverCount++;
+    }
     byRoom[room].margin += margin;
     byRoom[room].rev += rev;
 
-    if (!bySurgeon[doc]) bySurgeon[doc] = { doctor: doc, cases: 0, rev: 0, margin: 0, supplies: 0, implants: 0, mins: 0, turnover: 0 };
+    if (!bySurgeon[doc]) bySurgeon[doc] = { doctor: doc, cases: 0, rev: 0, margin: 0, supplies: 0, implants: 0, mins: 0, turnover: 0, turnoverCount: 0 };
     bySurgeon[doc].cases++;
     bySurgeon[doc].rev += rev;
     bySurgeon[doc].margin += margin;
     bySurgeon[doc].supplies += sup;
     bySurgeon[doc].implants += imp;
     bySurgeon[doc].mins += dur;
-    bySurgeon[doc].turnover += turn;
+    if (turn > 0) {
+      bySurgeon[doc].turnover += turn;
+      bySurgeon[doc].turnoverCount++;
+    }
 
     if (!byCpt[code]) byCpt[code] = { code, cases: 0, rev: 0, margin: 0, mins: 0, implants: 0 };
     byCpt[code].cases++;
@@ -223,7 +254,7 @@ export function extractFacilitySnapshot(appContext = {}) {
   });
 
   const activeCount = active.length;
-  const avgTurnover = activeCount > 0 ? roundTo(totalTurnover / activeCount, 1) : Number(orPerf.avgTurnover || 0);
+  const avgTurnover = turnoverCount > 0 ? roundTo(totalTurnover / turnoverCount, 1) : Number(orPerf.avgTurnover || 0);
   const avgDuration = activeCount > 0 ? Math.round(totalDuration / activeCount) : 0;
   const marginPct = totalRevenue > 0 ? roundTo((totalMargin / totalRevenue) * 100, 1) : 0;
   const supplyRatioPct = totalRevenue > 0 ? roundTo(((totalSupplies + totalImplants) / totalRevenue) * 100, 1) : 0;
@@ -235,17 +266,42 @@ export function extractFacilitySnapshot(appContext = {}) {
     .filter((w) => Number(w.margin || 0) > 0)
     .reduce((acc, w) => acc + Number(w.margin || 0), 0);
 
+  const operatingRooms = Array.isArray(appContext.operatingRooms)
+    ? appContext.operatingRooms
+    : (Array.isArray(appContext.operatingRoomsList) ? appContext.operatingRoomsList : []);
+  const orBlockSchedule = Array.isArray(appContext.orBlockSchedule)
+    ? appContext.orBlockSchedule
+    : (Array.isArray(appContext.orBlockScheduleList) ? appContext.orBlockScheduleList : orBlocks);
+  const blockDefinitions = Array.isArray(appContext.blockDefinitions)
+    ? appContext.blockDefinitions
+    : (Array.isArray(appContext.orBlockDefinitionsList) ? appContext.orBlockDefinitionsList : []);
+  const roomStaffingWindows = Array.isArray(appContext.roomStaffingWindows)
+    ? appContext.roomStaffingWindows
+    : (Array.isArray(appContext.roomStaffingWindowsList) ? appContext.roomStaffingWindowsList : []);
+
   let liveOrBlock = null;
   let livePnl = null;
   let liveRcm = null;
   let liveDq = null;
-  try { liveOrBlock = buildLiveOrAndBlockUtilization(rawSurgeries); } catch { /* safe fallback */ }
+  try {
+    liveOrBlock = buildLiveOrAndBlockUtilization({
+      surgeries: rawSurgeries,
+      operatingRooms,
+      orBlockSchedule,
+      blockDefinitions,
+      roomStaffingWindows,
+      surgeonsList: surgeons,
+      windowStartDate: appContext.windowStartDate || null,
+      windowEndDate: appContext.windowEndDate || null
+    });
+  } catch { /* safe fallback */ }
   try { livePnl = buildLiveManagementPnlAndCash(rawSurgeries); } catch { /* safe fallback */ }
   try { liveRcm = buildLiveRcmViewPayloads(rawSurgeries); } catch { /* safe fallback */ }
-  try { liveDq = buildLiveDataQualityAudit(rawSurgeries); } catch { /* safe fallback */ }
+  try { liveDq = buildLiveDataQualityAudit(rawSurgeries, patients, surgeons, cptCodes, [], { todayIso }); } catch { /* safe fallback */ }
 
   return {
     facilityName,
+    todayIso,
     liveOrBlock,
     livePnl,
     liveRcm,
@@ -254,6 +310,9 @@ export function extractFacilitySnapshot(appContext = {}) {
     rawSurgeries,
     allSurgeries,
     active,
+    pastActive,
+    futureScheduled,
+    futureScheduledCount: futureScheduled.length,
     cancelled,
     completed,
     scheduled,

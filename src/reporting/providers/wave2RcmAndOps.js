@@ -132,7 +132,17 @@ export function insurancePaymentReconciliation(ctx) {
     expected: sumMetric(rr, 'expectedReimbursement').value,
     insurance_paid: sumMetric(rr, 'insurancePayments').value,
     insurance_pending: sumMetric(rr, 'insuranceOutstanding').value,
-    unreconciled_gap: subMoney(sumMetric(rr, 'expectedReimbursement').value, (centsOf(sumMetric(rr, 'insurancePayments').value ?? 0) + centsOf(sumMetric(rr, 'insuranceOutstanding').value ?? 0)) / 100),
+    patient_paid: sumMetric(rr, 'patientPayments').value,
+    patient_pending: sumMetric(rr, 'patientOutstanding').value,
+    unreconciled_gap: subMoney(
+      sumMetric(rr, 'expectedReimbursement').value,
+      (
+        centsOf(sumMetric(rr, 'insurancePayments').value ?? 0)
+        + centsOf(sumMetric(rr, 'insuranceOutstanding').value ?? 0)
+        + centsOf(sumMetric(rr, 'patientPayments').value ?? 0)
+        + centsOf(sumMetric(rr, 'patientOutstanding').value ?? 0)
+      ) / 100
+    ),
   }));
   const t = table('byPayer', 'Insurance payment reconciliation by payer', cols('payer|Payer', 'cases|Cases|integer|sum', 'expected|Expected|currency|sum', 'insurance_paid|Insurance paid|currency|sum', 'insurance_pending|Insurance pending|currency|sum', 'unreconciled_gap|Gap|currency|sum'), rows);
   return {
@@ -174,11 +184,11 @@ export function expectedVsActualByCpt(ctx) {
 // ---------------------------------------------------------------------------- PR-58 (B23)
 export function agingBucketsDetail(ctx) {
   const pop = ctx.all.filter((r) => r.f.lifecycle.include && r.dos && r.dos <= ctx.asOf && ((val(r.f.insuranceOutstanding) ?? 0) > 0 || (val(r.f.patientOutstanding) ?? 0) > 0));
-  const buckets = ['0-30', '31-60', '61-90', '91-120', '121+'].map((b) => {
+  const buckets = ['0-30', '31-60', '61-90', '91-120', '120+'].map((b) => {
     const rr = pop.filter((r) => arAgingBucket(r.dos, ctx.asOf) === b);
     const ins = sumMetric(rr, 'insuranceOutstanding').value ?? 0;
     const pat = sumMetric(rr, 'patientOutstanding').value ?? 0;
-    return { bucket: `${b} days`, cases: rr.length, insurance: ins, patient: pat, total: (centsOf(ins) + centsOf(pat)) / 100 };
+    return { bucket: `${b === '120+' ? '121+' : b} days`, cases: rr.length, insurance: ins, patient: pat, total: (centsOf(ins) + centsOf(pat)) / 100 };
   });
   const t = table('buckets', 'Detailed AR aging buckets', cols('bucket|Aging bucket', 'cases|Cases|integer|sum', 'insurance|Insurance AR|currency|sum', 'patient|Patient AR|currency|sum', 'total|Total AR|currency|sum'), buckets);
   return {
@@ -261,19 +271,34 @@ export function casesMissingProcedureCodes(ctx) {
 // ---------------------------------------------------------------------------- PR-62 (D9)
 export function firstCaseOnTimeStart(ctx) {
   const P = performed(ctx);
-  const withActualStart = P.filter((r) => r.s?.actual_start_time && r.s?.start_time);
   const toMins = (t) => {
-    const m = String(t).match(/(\d{1,2}):(\d{2})/);
-    return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+    if (!t) return null;
+    const s = String(t).trim();
+    const ampm = s.match(/\b(am|pm)\b/i);
+    const m = s.match(/(\d{1,2}):(\d{2})/);
+    if (!m) return null;
+    let h = Number(m[1]);
+    const min = Number(m[2]);
+    if (!Number.isFinite(h) || !Number.isFinite(min) || h > 23 || min > 59) return null;
+    if (ampm) {
+      const mer = ampm[1].toLowerCase();
+      if (mer === 'pm' && h < 12) h += 12;
+      if (mer === 'am' && h === 12) h = 0;
+    }
+    return h * 60 + min;
   };
-  const firstCases = [];
-  groupBy(withActualStart, (r) => `${r.dos}|${F.operatingRoom(r.s) ?? 'UNK'}`).forEach(([, rr]) => {
-    const sorted = [...rr].sort((a, b) => (toMins(a.s.start_time) ?? 9999) - (toMins(b.s.start_time) ?? 9999));
-    if (sorted[0]) firstCases.push(sorted[0]);
+  const schedStr = (s) => s?.scheduled_start_time || s?.start_time || null;
+  const actualStr = (s) => s?.actual_start_time || s?.patient_in_room_time || s?.wheels_in_time || null;
+  const withSchedStart = P.filter((r) => toMins(schedStr(r.s)) !== null);
+  const trueFirstCases = [];
+  groupBy(withSchedStart, (r) => `${r.dos}|${F.operatingRoom(r.s) ?? 'UNK'}`).forEach(([, rr]) => {
+    const sorted = [...rr].sort((a, b) => (toMins(schedStr(a.s)) ?? 9999) - (toMins(schedStr(b.s)) ?? 9999));
+    if (sorted[0]) trueFirstCases.push(sorted[0]);
   });
+  const firstCases = trueFirstCases.filter((r) => toMins(actualStr(r.s)) !== null);
   const onTime = firstCases.filter((r) => {
-    const sch = toMins(r.s.start_time);
-    const act = toMins(r.s.actual_start_time);
+    const sch = toMins(schedStr(r.s));
+    const act = toMins(actualStr(r.s));
     return sch !== null && act !== null && (act - sch) <= 5;
   }).length;
   return {

@@ -39,6 +39,14 @@ import { db } from '../lib/supabase';
 import { extractSurgeryCptCodes } from '../agents/agentHelpers';
 import './DurationPredictionView.css';
 
+const formatProcedureLabel = (label) => {
+  const raw = String(label || 'Surgical Procedure');
+  return raw.replace(
+    /\[Full Total:\s*([0-9]+(?:\.[0-9]+)?)\]/gi,
+    (_, num) => `[Full Total: $${Number(num).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}]`
+  );
+};
+
 export default function DurationPredictionView({ surgeries: propSurgeries, activeFacility }) {
   const [activeSubTab, setActiveSubTab] = useState('models'); // 'models', 'calculator', 'ledger'
   const [models, setModels] = useState([]);
@@ -73,10 +81,13 @@ export default function DurationPredictionView({ surgeries: propSurgeries, activ
       activeSurgeries.forEach((s, idx) => {
         const surgeonName = s.doctor_name || s.surgeon_name || 'Unassigned Surgeon';
         const cptCode = extractSurgeryCptCodes(s)[0] || s.cpt_code || 'GENERAL';
-        const procName = s.label || s.procedure_name || 'Surgical Procedure';
+        const procName = formatProcedureLabel(s.label || s.procedure_name || 'Surgical Procedure');
         const spec = s.specialty || 'GENERAL';
-        const dur = Number(s.actual_duration_minutes || s.actual_duration || s.duration_minutes || s.duration || 60);
-        const schedDur = Number(s.duration_minutes || s.scheduled_duration || s.duration || dur);
+        const schedDur = Number(s.duration_minutes ?? s.scheduled_duration ?? s.duration ?? 60);
+        const rawActual = s.actual_duration_minutes ?? s.actual_duration;
+        const parsedActual = Number(rawActual);
+        const hasActual = rawActual !== null && rawActual !== undefined && rawActual !== '' && Number.isFinite(parsedActual) && parsedActual > 0;
+        const actualMins = hasActual ? parsedActual : null;
 
         const key = `${surgeonName}::${cptCode}`;
         if (!groupMap.has(key)) {
@@ -88,61 +99,76 @@ export default function DurationPredictionView({ surgeries: propSurgeries, activ
             durations: []
           });
         }
-        groupMap.get(key).durations.push(dur);
+        if (hasActual) {
+          groupMap.get(key).durations.push(actualMins);
+        }
 
-        const err = calculatePredictionError(schedDur, dur);
-        logs.push({
-          id: s.id || `dp-log-${idx}`,
-          caseId: s.case_number || `CASE-${idx + 1}`,
-          surgeryDate: s.date || new Date().toISOString().slice(0, 10),
-          surgeonName,
-          primaryCptCode: cptCode,
-          procedureName: procName,
-          predictedDurationMinutes: schedDur,
-          scheduledMinutes: schedDur,
-          predictedMinutes: schedDur,
-          actualDurationMinutes: dur,
-          predictionErrorMinutes: err,
-          percentileUsed: 'P80',
-          targetPercentile: 'P80',
-          withinTargetWindow: Math.abs(err) <= 15,
-          overtimeShieldActive: false
+        const err = hasActual ? calculatePredictionError(actualMins, schedDur) : 0;
+        if (hasActual) {
+          logs.push({
+            id: s.id || `dp-log-${idx}`,
+            caseId: s.case_number || `CASE-${idx + 1}`,
+            surgeryDate: s.date || new Date().toISOString().slice(0, 10),
+            surgeonName,
+            primaryCptCode: cptCode,
+            procedureName: procName,
+            scheduledDurationMinutes: schedDur,
+            recommendedDurationMinutes: schedDur,
+            predictedDurationMinutes: schedDur,
+            scheduledMinutes: schedDur,
+            predictedMinutes: schedDur,
+            actualDurationMinutes: actualMins,
+            predictionErrorMinutes: err,
+            selectedPercentile: 'P80',
+            percentileUsed: 'P80',
+            targetPercentile: 'P80',
+            withinTargetWindow: Math.abs(err) <= 15,
+            overtimeShieldActive: false
+          });
+        }
+      });
+
+      const builtModels = Array.from(groupMap.values())
+        .filter((g) => g.durations.length > 0)
+        .map((g, idx) => {
+          const stats = calculateDistributionStatistics(g.durations);
+          const conf = determineConfidenceLevel(g.durations.length, stats.coefficientOfVariation);
+          return {
+            id: `dp-mod-${idx}`,
+            surgeonName: g.surgeonName,
+            primaryCptCode: g.primaryCptCode,
+            procedureName: g.procedureName,
+            specialtyCode: g.specialtyCode,
+            sampleSize: g.durations.length,
+            modelTier: g.durations.length >= 20 ? 'TIER_1_SURGEON_CPT' : 'TIER_3_FACILITY_CPT',
+            confidenceLevel: conf,
+            p50: stats.p50,
+            p75: stats.p75,
+            p80: stats.p80,
+            p90: stats.p90,
+            p50DurationMinutes: stats.p50,
+            p75DurationMinutes: stats.p75,
+            p80DurationMinutes: stats.p80,
+            p90DurationMinutes: stats.p90,
+            p50Minutes: stats.p50,
+            p75Minutes: stats.p75,
+            p80Minutes: stats.p80,
+            p90Minutes: stats.p90,
+            meanMinutes: stats.mean,
+            stdDevMinutes: stats.stdDev,
+            coefficientOfVariation: stats.mean > 0 ? Number((stats.stdDev / stats.mean).toFixed(3)) : 0,
+            schedulingInsight: `Live cohort (${g.durations.length} cases): P80=${stats.p80}m, Mean=${stats.mean}m.`
+          };
         });
-      });
 
-      const builtModels = Array.from(groupMap.values()).map((g, idx) => {
-        const stats = calculateDistributionStatistics(g.durations);
-        const conf = determineConfidenceLevel(g.durations.length);
-        return {
-          id: `dp-mod-${idx}`,
-          surgeonName: g.surgeonName,
-          primaryCptCode: g.primaryCptCode,
-          procedureName: g.procedureName,
-          specialtyCode: g.specialtyCode,
-          sampleSize: g.durations.length,
-          modelTier: g.durations.length >= 20 ? 'TIER_1_SURGEON_CPT' : 'TIER_2_FACILITY_CPT',
-          confidenceLevel: conf,
-          p50: stats.p50,
-          p75: stats.p75,
-          p80: stats.p80,
-          p90: stats.p90,
-          p50DurationMinutes: stats.p50,
-          p75DurationMinutes: stats.p75,
-          p80DurationMinutes: stats.p80,
-          p90DurationMinutes: stats.p90,
-          p50Minutes: stats.p50,
-          p75Minutes: stats.p75,
-          p80Minutes: stats.p80,
-          p90Minutes: stats.p90,
-          meanMinutes: stats.mean,
-          stdDevMinutes: stats.stdDev,
-          coefficientOfVariation: stats.mean > 0 ? Number((stats.stdDev / stats.mean).toFixed(3)) : 0,
-          schedulingInsight: `Live cohort (${g.durations.length} cases): P80=${stats.p80}m, Mean=${stats.mean}m.`
-        };
-      });
+      const confByGroup = new Map(builtModels.map((m) => [`${m.surgeonName}::${m.primaryCptCode}`, m.confidenceLevel]));
+      const enrichedLogs = logs.map((l) => ({
+        ...l,
+        confidenceLevel: confByGroup.get(`${l.surgeonName}::${l.primaryCptCode}`) || 'INSUFFICIENT'
+      }));
 
       setModels(builtModels);
-      setPredictionLogs(logs);
+      setPredictionLogs(enrichedLogs);
       if (builtModels.length > 0) {
         setCalcSurgeon(prev => prev || builtModels[0].surgeonName);
         setCalcCpt(prev => prev || builtModels[0].primaryCptCode);
@@ -541,16 +567,16 @@ export default function DurationPredictionView({ surgeries: propSurgeries, activ
                             {m.sampleSize}
                           </td>
                           <td className="text-right font-mono text-blue font-bold">
-                            {m.p50DurationMinutes} m
+                            {m.sampleSize > 0 ? `${m.p50DurationMinutes} m` : '—'}
                           </td>
                           <td className="text-right font-mono text-muted">
-                            {m.p75DurationMinutes} m
+                            {m.sampleSize > 0 ? `${m.p75DurationMinutes} m` : '—'}
                           </td>
                           <td className="text-right font-mono text-emerald font-bold dp-bg-target">
-                            {m.p80DurationMinutes} m
+                            {m.sampleSize > 0 ? `${m.p80DurationMinutes} m` : '—'}
                           </td>
                           <td className="text-right font-mono text-amber font-bold">
-                            {m.p90DurationMinutes} m
+                            {m.sampleSize > 0 ? `${m.p90DurationMinutes} m` : '—'}
                           </td>
                           <td className="text-center font-mono">
                             <span className={`dp-pill ${m.coefficientOfVariation <= 0.15 ? 'dp-pill-emerald' : 'dp-pill-amber'}`}>

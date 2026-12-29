@@ -189,14 +189,16 @@
 }
 
 .btn-secondary:hover {
-  background-color: var(--bg-card-hover, #f8fafc);
-  border-color: #94a3b8;
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 /* 5-Card Telemetry Ribbon - Responsive & Non-Clipping */
 .bva-telemetry-ribbon {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr));
   gap: 0.85rem;
   width: 100%;
   box-sizing: border-box;
@@ -376,7 +378,7 @@
 
 .bridge-waterfall-grid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr));
   gap: 0.75rem;
   width: 100%;
   box-sizing: border-box;
@@ -1049,9 +1051,10 @@
 
 [data-theme="dark"] .btn-secondary:hover,
 .dark .btn-secondary:hover {
-  background-color: #1e293b;
-  border-color: #475569;
-  color: #ffffff;
+  background: var(--hover-bg);
+  color: var(--hover-text);
+  --text-secondary: var(--hover-text-soft);
+  --text-muted: var(--hover-text-soft);
 }
 
 /* Ribbon Metric Cards Dark Mode */
@@ -1489,4 +1492,9 @@
 .budget-variance-view textarea:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
+}
+
+@media (max-width: 768px) {
+  .bva-decomp-grid, .bridge-waterfall-grid { grid-template-columns: 1fr; }
+  .bva-drawer-container { width: 100%; max-width: 100vw; }
 }

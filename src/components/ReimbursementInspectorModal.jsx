@@ -260,7 +260,7 @@ export default function ReimbursementInspectorModal({
             </div>
           ) : activeTab === 'lines' ? (
             <div>
-              <div className="reimb-table-container">
+              <div className="reimb-table-container table-responsive">
                 <table className="reimb-table">
                   <thead>
                     <tr>
@@ -297,7 +297,7 @@ export default function ReimbursementInspectorModal({
                                 <span className="reimb-adj-tag">MPPR 50%</span>
                               )}
                               {line.j8_device_offset_deducted > 0 && (
-                                <span className="reimb-adj-tag">J8 Offset -${parseFloat(line.j8_device_offset_deducted).toFixed(0)}</span>
+                                <span className="reimb-adj-tag">J8 Offset -${parseFloat(line.j8_device_offset_deducted).toFixed(2)}</span>
                               )}
                               {line.mppr_rank === 1 && (
                                 <span className="reimb-adj-tag" style={{ background: '#0c4a6e', color: '#7dd3fc', borderColor: '#0369a1' }}>
@@ -405,7 +405,7 @@ export default function ReimbursementInspectorModal({
                 All calculations are permanently immutable. Each recalculation generates a new sequence number preserving the previous state.
               </p>
 
-              <div className="reimb-table-container">
+              <div className="reimb-table-container table-responsive">
                 <table className="reimb-table">
                   <thead>
                     <tr>

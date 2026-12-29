@@ -21,7 +21,13 @@ export const TAB_ALIASES = {
   profitability: 'cpt_economics',
   or_util_metrics: 'or_utilization',
   financial_reconcile: 'reconciliation_engine',
-  surgeon_scorecards: 'surgeon_financial_scorecard'
+  surgeon_scorecards: 'surgeon_financial_scorecard',
+  voice_command: 'voice_commands',
+  assistant_commands: 'voice_commands',
+  sha_commands: 'voice_commands',
+  targets_hub: 'targets_governance',
+  management_targets: 'targets_governance',
+  clinical_quality_log: 'targets_governance'
 };
 
 const ROLE_ALIASES = {
@@ -68,6 +74,16 @@ export const NAVIGATION_GROUPS = [
         label: 'Ask ASCANALYST',
         subTabs: ['ai_ops_analyst', 'recommendation_priority_model', 'recommendation_approvals', 'decision_ledger'],
         roles: ['super_admin', 'org_admin', 'facility_admin', 'cfo', 'clinical_manager', 'biller', 'scheduler']
+      },
+      {
+        tabId: 'voice_commands',
+        label: 'Voice Commands',
+        roles: ['super_admin', 'org_admin', 'facility_admin', 'cfo', 'clinical_manager', 'scheduler', 'biller', 'surgeon', 'viewer']
+      },
+      {
+        tabId: 'targets_governance',
+        label: 'Targets & Quality Hub',
+        roles: ['super_admin', 'org_admin', 'facility_admin', 'cfo', 'clinical_manager']
       }
     ]
   },
@@ -254,6 +270,11 @@ export const NAVIGATION_GROUPS = [
         tabId: 'surgeon_scorecard_report',
         label: 'Surgeon Performance Report',
         roles: ['super_admin', 'org_admin', 'facility_admin', 'cfo', 'clinical_manager', 'surgeon']
+      },
+      {
+        tabId: 'denial_ar_report',
+        label: 'Denials & A/R Report',
+        roles: ['super_admin', 'org_admin', 'facility_admin', 'cfo', 'biller']
       },
       {
         tabId: 'board_package_report',
@@ -614,13 +635,13 @@ export const WORKSPACES = [
   {
     id: 'report_center',
     title: 'Report Center',
-    description: '166 standardized ASC reports, Data Readiness Center, daily/weekly briefs, CFO monthly, and Board packages.',
+    description: '188 catalogued ASC reports (172 ready templates), Data Readiness Center, executive briefs, financial statements, and Board packages.',
     whyItMatters: 'Delivers audit-ready PDF, Excel, CSV, and print packages with explicit data-completeness status.',
     relevantFilters: ['facilityId', 'reportingMonth', 'dateRange', 'surgeonId', 'payerId'],
     tabs: [
       { tabId: 'report_center', label: 'All Reports & Readiness' },
       { tabId: 'daily_admin_brief', label: 'Daily Brief' },
-      { tabId: 'weekly_revenue_leakage_report', label: 'Weekly Leakage' },
+      { tabId: 'weekly_revenue_leakage_report', label: 'Weekly Recovery' },
       { tabId: 'monthly_cfo_report', label: 'Monthly CFO' },
       { tabId: 'board_package_report', label: 'Board Package' },
       { tabId: 'denial_ar_report', label: 'Denial & AR Report' }

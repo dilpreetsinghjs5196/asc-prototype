@@ -12,6 +12,9 @@ export const ALLOWED_REPORTING_VIEWS = new Set([
   'vw_dq_integrity_checks',
 ]);
 
+/** Unique row key per view within a facility; keeps paging stable. The surgeon view is aggregated and has no surgery_id. */
+const viewRowKey = (viewName) => (viewName === 'vw_surgeon_allocation_base' ? 'surgeon_id' : 'surgery_id');
+
 /** Maps a vw_case_financials_base SQL row into the canonical shape expected by financialMetricEngine. */
 export function mapSqlBaseRowToEngineCase(r) {
   const raw = r.raw_json || {};
@@ -78,12 +81,15 @@ export async function fetchReportingView(client, viewName, {
     let q = client.from(viewName).select('*').eq('facility_id', facilityId);
     if (startDate && dateColumn) q = q.gte(dateColumn, startDate);
     if (endDate && dateColumn) q = q.lte(dateColumn, endDate);
-    if (typeof q.order === 'function') q = q.order(dateColumn || 'surgery_id', { ascending: true });
+    if (typeof q.order === 'function') {
+      if (dateColumn) q = q.order(dateColumn, { ascending: true });
+      q = q.order(viewRowKey(viewName), { ascending: true });
+    }
     if (typeof q.range === 'function') q = q.range(from, from + pageSize - 1);
 
     const { data, error } = await q;
     if (error) {
-      return { ok: false, reason: 'QUERY_FAILED', error: error.message || String(error), rows: [] };
+      return { ok: false, reason: 'QUERY_FAILED', view: viewName, error: error.message || String(error), rows: [] };
     }
     const batch = Array.isArray(data) ? data : [];
     allRows.push(...batch);
