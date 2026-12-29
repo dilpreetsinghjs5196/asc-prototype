@@ -378,7 +378,7 @@
 /* Milestone Cards Grid */
 .sis-milestones-cards-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
   gap: 16px;
 }
 
@@ -1235,4 +1235,8 @@
     background: #ffffff !important;
     color: #000000 !important;
   }
+}
+
+@media (max-width: 640px) {
+  .sis-header-left { min-width: 0; width: 100%; }
 }

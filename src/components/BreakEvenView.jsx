@@ -144,12 +144,12 @@ export default function BreakEvenView({
     setFixedCostShift(0);
   };
 
-  const formatCurrency = (val, maxDecimals = 0) => {
+  const formatCurrency = (val, maxDecimals = 2) => {
     if (val === undefined || val === null || isNaN(val)) return '$0';
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
       currency: 'USD',
-      maximumFractionDigits: maxDecimals
+      minimumFractionDigits: maxDecimals, maximumFractionDigits: maxDecimals
     }).format(val);
   };
 
@@ -642,22 +642,31 @@ export default function BreakEvenView({
                 </p>
 
                 <div className="be-breakdown-list">
-                  <div className="be-breakdown-row">
-                    <span className="be-brow-label">Facility & OR Space Lease:</span>
-                    <span className="be-brow-val font-mono">$110,000.00 (45.8%)</span>
-                  </div>
-                  <div className="be-breakdown-row">
-                    <span className="be-brow-label">Clinical Equipment Depreciation:</span>
-                    <span className="be-brow-val font-mono">$55,000.00 (22.9%)</span>
-                  </div>
-                  <div className="be-breakdown-row">
-                    <span className="be-brow-label">Administrative, RCM & IT Overhead:</span>
-                    <span className="be-brow-val font-mono">$45,000.00 (18.8%)</span>
-                  </div>
-                  <div className="be-breakdown-row">
-                    <span className="be-brow-label">Utilities, Insurance & Licenses:</span>
-                    <span className="be-brow-val font-mono">$30,000.00 (12.5%)</span>
-                  </div>
+                  {isLiveMode ? (
+                    <div className="be-breakdown-row">
+                      <span className="be-brow-label">Monthly Fixed Overhead (Facility Baseline Inputs):</span>
+                      <span className="be-brow-val font-mono">{formatCurrency(telemetry.fixedOverheadCosts)} (100.0%)</span>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="be-breakdown-row">
+                        <span className="be-brow-label">Facility & OR Space Lease:</span>
+                        <span className="be-brow-val font-mono">$110,000.00 (45.8%)</span>
+                      </div>
+                      <div className="be-breakdown-row">
+                        <span className="be-brow-label">Clinical Equipment Depreciation:</span>
+                        <span className="be-brow-val font-mono">$55,000.00 (22.9%)</span>
+                      </div>
+                      <div className="be-breakdown-row">
+                        <span className="be-brow-label">Administrative, RCM & IT Overhead:</span>
+                        <span className="be-brow-val font-mono">$45,000.00 (18.8%)</span>
+                      </div>
+                      <div className="be-breakdown-row">
+                        <span className="be-brow-label">Utilities, Insurance & Licenses:</span>
+                        <span className="be-brow-val font-mono">$30,000.00 (12.5%)</span>
+                      </div>
+                    </>
+                  )}
                   <div className="be-breakdown-row total font-bold">
                     <span className="be-brow-label">Total Monthly Fixed Costs:</span>
                     <span className="be-brow-val font-mono text-amber">{formatCurrency(telemetry.fixedOverheadCosts)} (100.0%)</span>

@@ -35,7 +35,15 @@ const EXCLUDED_STATUSES = new Set(['cancelled', 'canceled', 'void', 'voided', 'd
 
 /** YYYY-MM-DD for "today" in an IANA timezone. */
 export function todayIso(timeZone = 'UTC', now = new Date()) {
-  const parts = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now);
+  let safeTz = timeZone || 'UTC';
+  let formatter;
+  try {
+    formatter = new Intl.DateTimeFormat('en-CA', { timeZone: safeTz, year: 'numeric', month: '2-digit', day: '2-digit' });
+  } catch {
+    safeTz = 'UTC';
+    formatter = new Intl.DateTimeFormat('en-CA', { timeZone: safeTz, year: 'numeric', month: '2-digit', day: '2-digit' });
+  }
+  const parts = formatter.formatToParts(now);
   const get = (t) => parts.find((p) => p.type === t).value;
   return `${get('year')}-${get('month')}-${get('day')}`;
 }
@@ -47,7 +55,7 @@ export function classifyCaseForReporting(surgery, { asOfDate } = {}) {
   if (surgery.deleted_at || surgery.is_active === false) return { include: false, reason: 'DELETED' };
   if (EXCLUDED_STATUSES.has(status) || surgery.cancelled_at) return { include: false, reason: 'CANCELLED' };
   const asOf = asOfDate || todayIso();
-  const dos = String(surgery.date || '').slice(0, 10);
+  const dos = String(surgery.date ?? surgery.dos ?? '').slice(0, 10);
   if (!dos) return { include: false, reason: 'NO_DATE_OF_SERVICE' };
   if (dos > asOf) return { include: false, reason: 'FUTURE', projected: true };
   return { include: true, reason: 'PERFORMED' };
@@ -160,7 +168,13 @@ export function computeCaseFinancials(surgery, { transactions = null, asOfDate }
   const grossCollections = insurancePaid + secondaryInsurancePaid + patientPaid;
   const netCollections = grossCollections - refunds - recoupments;
 
-  // Recognized (net patient) revenue = expected allowed net of implicit price concessions
+  // Dedicated patient / self-pay / prompt-pay / courtesy discount (separate from contractual write_off)
+  const discount = Math.max(0, num(surgery?.discount_amount ?? surgery?.discountAmount ?? surgery?.discount));
+
+  // Recognized (net patient) revenue = expected allowed net of discounts and implicit price concessions.
+  // When actual net collections exceed the expected estimate AND match/fall within billed_amount
+  // (e.g., settled case billed $1,800 & paid $1,800 with a stale $1,258 estimate), recognize actual collected.
+  const rawBilledAmt = has(surgery?.billed_amount) ? Math.max(0, num(surgery.billed_amount)) : 0;
   let recognized;
   if (!lifecycle.include) recognized = metric(null, BASIS.UNAVAILABLE, `Not recognized: ${lifecycle.reason}`);
   else if (probono) recognized = metric(0, BASIS.ACTUAL, 'Pro bono');
@@ -168,7 +182,14 @@ export function computeCaseFinancials(surgery, { transactions = null, asOfDate }
     recognized = cashBasis === BASIS.ACTUAL
       ? metric(netCollections, BASIS.ACTUAL, 'Cash basis: no expected reimbursement')
       : metric(null, BASIS.UNAVAILABLE, 'No expected reimbursement or payments');
-  } else recognized = metric(Math.max(0, expectedReimb.value - badDebt - charity), BASIS.EXPECTED);
+  } else {
+    const expectedNet = Math.max(0, expectedReimb.value - discount - badDebt - charity);
+    if (netCollections > expectedNet + 0.009 && rawBilledAmt >= netCollections - 0.009) {
+      recognized = metric(netCollections, BASIS.ACTUAL, 'Actual collected matches billed amount (exceeds estimate)');
+    } else {
+      recognized = metric(expectedNet, BASIS.EXPECTED);
+    }
+  }
 
   // Outstanding balances
   let insuranceOutstanding = metric(null, BASIS.UNAVAILABLE);
@@ -178,7 +199,7 @@ export function computeCaseFinancials(surgery, { transactions = null, asOfDate }
     insuranceOutstanding = metric(0, BASIS.ACTUAL);
     patientOutstanding = metric(0, BASIS.ACTUAL);
   } else if (expectedReimb.value !== null && lifecycle.include) {
-    const remaining = Math.max(0, expectedReimb.value - netCollections - badDebt - charity);
+    const remaining = Math.max(0, expectedReimb.value - discount - netCollections - badDebt - charity);
     if (selfPay) {
       patientOutstanding = metric(has(surgery?.patient_balance) ? Math.max(0, num(surgery.patient_balance)) : remaining,
         has(surgery?.patient_balance) ? BASIS.ACTUAL : BASIS.ESTIMATED);
@@ -197,6 +218,19 @@ export function computeCaseFinancials(surgery, { transactions = null, asOfDate }
   const directCost = anyCost
     ? metric(costFields.reduce((a, f) => a + Math.max(0, num(surgery?.[f])), 0), BASIS.ACTUAL)
     : metric(null, BASIS.UNAVAILABLE, 'No direct cost recorded');
+
+  const suppliesCost = has(surgery?.supplies_cost)
+    ? metric(Math.max(0, num(surgery.supplies_cost)), BASIS.ACTUAL)
+    : metric(null, BASIS.UNAVAILABLE, 'No supplies cost recorded');
+  const implantsCost = has(surgery?.implants_cost)
+    ? metric(Math.max(0, num(surgery.implants_cost)), BASIS.ACTUAL)
+    : metric(null, BASIS.UNAVAILABLE, 'No implants cost recorded');
+  const laborCost = has(surgery?.actual_labor_cost)
+    ? metric(Math.max(0, num(surgery.actual_labor_cost)), BASIS.ACTUAL)
+    : metric(null, BASIS.UNAVAILABLE, 'No labor cost recorded');
+  const roomCost = has(surgery?.actual_room_cost)
+    ? metric(Math.max(0, num(surgery.actual_room_cost)), BASIS.ACTUAL)
+    : metric(null, BASIS.UNAVAILABLE, 'No room cost recorded');
 
   const contribution = (recognized.value !== null && directCost.value !== null)
     ? metric(recognized.value - directCost.value, recognized.basis === BASIS.ACTUAL ? BASIS.ACTUAL : BASIS.EXPECTED)
@@ -222,6 +256,10 @@ export function computeCaseFinancials(surgery, { transactions = null, asOfDate }
     insuranceOutstanding,
     patientOutstanding,
     recognizedRevenue: recognized,
+    suppliesCost,
+    implantsCost,
+    laborCost,
+    roomCost,
     directClinicalCost: directCost,
     contributionMargin: contribution,
   };

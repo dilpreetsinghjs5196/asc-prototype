@@ -174,6 +174,33 @@ export function implantProfitability(ctx) {
 
 // ---------------------------------------------------------------------------- PR-17
 const STANDARD_OR_DAY_MINUTES = 540; // 9 hours
+const normRoom = (raw) => {
+  if (raw === null || raw === undefined) return '';
+  return String(raw).trim().replace(/^(?:or|suite|room)\s*#?\s*/i, '').trim().toLowerCase();
+};
+const displayRoom = (roomKey, rawLabel = null) => {
+  const label = String(rawLabel || roomKey || '').trim();
+  if (!label) return 'Unassigned OR';
+  return /^or\s/i.test(label) ? label : `OR ${label}`;
+};
+const normSurgeonKey = (name) => {
+  if (!name) return '';
+  return String(name)
+    .toLowerCase()
+    .replace(/\b(?:dr|md|do|facs|pa-c|np|rn)\b\.?/gi, ' ')
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean)
+    .sort()
+    .join(' ');
+};
+const matchesBlockSurgeon = (surgery, b) => {
+  if (b?.surgeon_id && surgery?.surgeon_id && String(b.surgeon_id) === String(surgery.surgeon_id)) return true;
+  if (b?.surgeonId && surgery?.surgeon_id && String(b.surgeonId) === String(surgery.surgeon_id)) return true;
+  const target = normSurgeonKey(b?.surgeon);
+  if (!target) return false;
+  return F.attributedSurgeons(surgery).some((a) => normSurgeonKey(a.name) === target) || normSurgeonKey(F.surgeonName(surgery)) === target;
+};
 
 export function orUtilization(ctx) {
   // Active-OR-day 9-hour rule:
@@ -184,26 +211,52 @@ export function orUtilization(ctx) {
   //       2. If roomAvailability[room][date] === 0 (explicit closure), use 0 unless cases were performed (fallback).
   //       3. Otherwise use plannedRoomHoursPerDay * 60 when configured, or STANDARD_OR_DAY_MINUTES (540 min = 9 hrs).
   const P = performed(ctx);
-  const avail = ctx.config?.roomAvailability || null;
+  const filterRoomKey = ctx.filters?.operatingRoom ? normRoom(ctx.filters.operatingRoom) : null;
+  const rawAvail = ctx.config?.roomAvailability || null;
+  const avail = rawAvail
+    ? Object.fromEntries(
+        Object.entries(rawAvail)
+          .filter(([k]) => !filterRoomKey || normRoom(k) === filterRoomKey)
+          .map(([k, v]) => [normRoom(k), v])
+      )
+    : null;
   const blocks = Array.isArray(ctx.config?.blockSchedule)
     ? ctx.config.blockSchedule.filter((b) => !b?.closed
         && b?.room !== null && b?.room !== undefined
-        && b?.date >= ctx.period.start && b?.date <= ctx.period.end
+        && (!filterRoomKey || normRoom(b.room) === filterRoomKey)
+        && String(b?.date || '').slice(0, 10) >= ctx.period.start
+        && String(b?.date || '').slice(0, 10) <= ctx.period.end
         && (b?.minutes === undefined || b?.minutes === null || Number(b.minutes) > 0))
     : [];
   const plannedRaw = ctx.config?.opsAssumptions?.plannedRoomHoursPerDay ?? ctx.config?.roomHoursPerDay;
   const planned = Number.isFinite(Number(plannedRaw)) && Number(plannedRaw) > 0 ? Number(plannedRaw) : null;
   const fallbackDayMinutes = planned ? planned * 60 : STANDARD_OR_DAY_MINUTES;
 
-  const byRoom = new Map(groupBy(P, (r) => (F.operatingRoom(r.s) ? String(F.operatingRoom(r.s)) : null)));
+  const roomLabels = new Map();
+  const byRoom = new Map(groupBy(P, (r) => {
+    const raw = F.operatingRoom(r.s);
+    const key = normRoom(raw);
+    if (key && !roomLabels.has(key)) roomLabels.set(key, raw);
+    return key || null;
+  }));
   const blockDaysByRoom = new Map();
   blocks.forEach((b) => {
-    const room = String(b.room);
+    const raw = String(b.room);
+    const room = normRoom(raw);
+    if (!room) return;
+    if (!roomLabels.has(room)) roomLabels.set(room, raw);
     if (!byRoom.has(room)) byRoom.set(room, []);
     if (!blockDaysByRoom.has(room)) blockDaysByRoom.set(room, new Set());
     blockDaysByRoom.get(room).add(String(b.date).slice(0, 10));
   });
-  if (avail) Object.keys(avail).forEach((room) => { if (!byRoom.has(room)) byRoom.set(room, []); });
+  if (rawAvail) {
+    Object.keys(rawAvail).forEach((raw) => {
+      const room = normRoom(raw);
+      if (!room || (filterRoomKey && room !== filterRoomKey)) return;
+      if (!roomLabels.has(room)) roomLabels.set(room, raw);
+      if (!byRoom.has(room)) byRoom.set(room, []);
+    });
+  }
 
   let usedActualWindow = false;
   let usedPlannedFallback = false;
@@ -243,7 +296,7 @@ export function orUtilization(ctx) {
       const occupied = caseMin + turnMin;
       const unused = Math.max(0, available - occupied);
       return {
-        room: `OR ${room}`,
+        room: displayRoom(room, roomLabels.get(room)),
         cases: rr.length,
         operating_days: operatingDays,
         case_minutes: caseMin,
@@ -296,10 +349,19 @@ export function orUtilization(ctx) {
 
 // ---------------------------------------------------------------------------- PR-18
 export function blockUtilization(ctx) {
-  const blocks = Array.isArray(ctx.config?.blockSchedule) ? ctx.config.blockSchedule.filter((b) => b.date >= ctx.period.start && b.date <= ctx.period.end) : null;
+  const filterSurg = ctx.filters?.surgeon ? normSurgeonKey(ctx.filters.surgeon) : null;
+  const filterRoom = ctx.filters?.operatingRoom ? normRoom(ctx.filters.operatingRoom) : null;
+  const blocks = Array.isArray(ctx.config?.blockSchedule)
+    ? ctx.config.blockSchedule.filter((b) => !b?.closed
+        && (b?.minutes === undefined || b?.minutes === null || Number(b.minutes) > 0)
+        && String(b?.date || '').slice(0, 10) >= ctx.period.start
+        && String(b?.date || '').slice(0, 10) <= ctx.period.end
+        && (!filterSurg || normSurgeonKey(b.surgeon) === filterSurg)
+        && (!filterRoom || normRoom(b.room) === filterRoom))
+    : null;
   if (!blocks) {
     return {
-      kpis: ['blocks', 'allocatedMinutes', 'usedMinutes', 'utilizationPct'].map((k) => kpi(k, { blocks: 'Blocks', allocatedMinutes: 'Allocated minutes', usedMinutes: 'Used minutes', utilizationPct: 'Block utilization %' }[k], null, k === 'utilizationPct' ? 'percent' : 'integer', 'UNAVAILABLE', 'OR block schedule not configured')),
+      kpis: ['blocks', 'allocatedMinutes', 'usedMinutes', 'utilizationPct'].map((k) => kpi(k, { blocks: 'Blocks', allocatedMinutes: 'Allocated minutes', usedMinutes: 'Used minutes', utilizationPct: 'Block utilization %' }[k], null, k === 'utilizationPct' ? 'percent' : (k === 'blocks' ? 'integer' : 'minutes'), 'UNAVAILABLE', 'OR block schedule not configured')),
       sections: [table('bySurgeon', 'Block utilization by surgeon', cols('surgeon|Surgeon'), [])],
       executiveSummary: ['Block utilization cannot be calculated: no OR block schedule is configured for this facility.'],
       missingData: [{ metric: 'OR block schedule', reason: 'Required input; configure block allocations (date, room, surgeon, minutes).' }],
@@ -307,12 +369,27 @@ export function blockUtilization(ctx) {
     };
   }
   const P = performed(ctx);
+  const remainingMinutesByKey = new Map();
+  P.forEach((r) => {
+    const rm = normRoom(F.operatingRoom(r.s));
+    const sg = normSurgeonKey(F.surgeonName(r.s));
+    const key = `${r.dos}|${rm}|${sg}`;
+    remainingMinutesByKey.set(key, (remainingMinutesByKey.get(key) || 0) + (caseMinutes(r) ?? 0));
+  });
   const rows = groupBy(blocks.map((b) => ({ b })), (x) => x.b.surgeon).map(([surgeon, list]) => {
     let alloc = 0; let used = 0;
     list.forEach(({ b }) => {
-      alloc += Number(b.minutes) || 0;
-      const m = P.filter((r) => r.dos === b.date && String(F.operatingRoom(r.s)) === String(b.room) && F.surgeonName(r.s) === surgeon).reduce((a, r) => a + (caseMinutes(r) ?? 0), 0);
-      used += Math.min(m, Number(b.minutes) || 0);
+      const cap = Number(b.minutes) || 0;
+      alloc += cap;
+      const bKey = `${String(b.date).slice(0, 10)}|${normRoom(b.room)}|${normSurgeonKey(surgeon)}`;
+      let availMins = remainingMinutesByKey.get(bKey);
+      if (availMins === undefined) {
+        availMins = P.filter((r) => r.dos === String(b.date).slice(0, 10) && normRoom(F.operatingRoom(r.s)) === normRoom(b.room) && matchesBlockSurgeon(r.s, b))
+          .reduce((a, r) => a + (caseMinutes(r) ?? 0), 0);
+      }
+      const take = Math.min(availMins, cap);
+      used += take;
+      remainingMinutesByKey.set(bKey, Math.max(0, availMins - take));
     });
     return { surgeon, blocks: list.length, allocated_minutes: alloc, used_minutes: used, released_or_idle_minutes: alloc - used, utilization_pct: pct(used, alloc) };
   });
@@ -332,10 +409,20 @@ export function blockUtilization(ctx) {
 
 // ---------------------------------------------------------------------------- PR-27 (D5)
 export function blockUtilizationBySpecialty(ctx) {
-  const blocks = Array.isArray(ctx.config?.blockSchedule) ? ctx.config.blockSchedule.filter((b) => b.date >= ctx.period.start && b.date <= ctx.period.end) : null;
-  if (!blocks) {
+  const filterSurg = ctx.filters?.surgeon ? normSurgeonKey(ctx.filters.surgeon) : null;
+  const filterRoom = ctx.filters?.operatingRoom ? normRoom(ctx.filters.operatingRoom) : null;
+  const filterSpec = ctx.filters?.specialty ? String(ctx.filters.specialty).trim().toLowerCase() : null;
+  const rawBlocks = Array.isArray(ctx.config?.blockSchedule)
+    ? ctx.config.blockSchedule.filter((b) => !b?.closed
+        && (b?.minutes === undefined || b?.minutes === null || Number(b.minutes) > 0)
+        && String(b?.date || '').slice(0, 10) >= ctx.period.start
+        && String(b?.date || '').slice(0, 10) <= ctx.period.end
+        && (!filterSurg || normSurgeonKey(b.surgeon) === filterSurg)
+        && (!filterRoom || normRoom(b.room) === filterRoom))
+    : null;
+  if (!rawBlocks) {
     return {
-      kpis: ['blocks', 'allocatedMinutes', 'usedMinutes', 'utilizationPct'].map((k) => kpi(k, { blocks: 'Blocks', allocatedMinutes: 'Allocated minutes', usedMinutes: 'Used minutes', utilizationPct: 'Block utilization %' }[k], null, k === 'utilizationPct' ? 'percent' : 'integer', 'UNAVAILABLE', 'OR block schedule not configured')),
+      kpis: ['blocks', 'allocatedMinutes', 'usedMinutes', 'utilizationPct'].map((k) => kpi(k, { blocks: 'Blocks', allocatedMinutes: 'Allocated minutes', usedMinutes: 'Used minutes', utilizationPct: 'Block utilization %' }[k], null, k === 'utilizationPct' ? 'percent' : (k === 'blocks' ? 'integer' : 'minutes'), 'UNAVAILABLE', 'OR block schedule not configured')),
       sections: [table('bySpecialty', 'Block utilization by specialty', cols('specialty|Specialty'), [])],
       executiveSummary: ['Block utilization by specialty cannot be calculated: no OR block schedule is configured for this facility.'],
       missingData: [{ metric: 'OR block schedule', reason: 'Required input; configure block allocations (date, room, surgeon, minutes).' }],
@@ -346,18 +433,33 @@ export function blockUtilizationBySpecialty(ctx) {
   const surgeonSpecialty = new Map();
   ctx.all.forEach((r) => {
     const sp = F.specialty(r.s);
-    const sg = F.surgeonName(r.s);
+    const sg = normSurgeonKey(F.surgeonName(r.s));
     if (sg && sp && !surgeonSpecialty.has(sg)) surgeonSpecialty.set(sg, sp);
   });
-  const specialtyOfBlock = (b) => (b.specialty && String(b.specialty).trim()) || surgeonSpecialty.get(b.surgeon) || F.UNKNOWN;
+  const specialtyOfBlock = (b) => (b.specialty && String(b.specialty).trim()) || surgeonSpecialty.get(normSurgeonKey(b.surgeon)) || F.UNKNOWN;
+  const blocks = filterSpec
+    ? rawBlocks.filter((b) => specialtyOfBlock(b).toLowerCase() === filterSpec)
+    : rawBlocks;
+  const remainingMinutesByKey = new Map();
+  P.forEach((r) => {
+    const rm = normRoom(F.operatingRoom(r.s));
+    const sg = normSurgeonKey(F.surgeonName(r.s));
+    const key = `${r.dos}|${rm}|${sg}`;
+    remainingMinutesByKey.set(key, (remainingMinutesByKey.get(key) || 0) + (caseMinutes(r) ?? 0));
+  });
   const rows = groupBy(blocks.map((b) => ({ b, sp: specialtyOfBlock(b) })), (x) => x.sp).map(([specialty, list]) => {
     let alloc = 0; let used = 0; let cases = 0;
     list.forEach(({ b }) => {
-      alloc += Number(b.minutes) || 0;
-      const matched = P.filter((r) => r.dos === b.date && String(F.operatingRoom(r.s)) === String(b.room) && F.surgeonName(r.s) === b.surgeon);
+      const cap = Number(b.minutes) || 0;
+      alloc += cap;
+      const bDate = String(b.date).slice(0, 10);
+      const matched = P.filter((r) => r.dos === bDate && normRoom(F.operatingRoom(r.s)) === normRoom(b.room) && matchesBlockSurgeon(r.s, b));
       cases += matched.length;
-      const m = matched.reduce((a, r) => a + (caseMinutes(r) ?? 0), 0);
-      used += Math.min(m, Number(b.minutes) || 0);
+      const bKey = `${bDate}|${normRoom(b.room)}|${normSurgeonKey(b.surgeon)}`;
+      const availMins = remainingMinutesByKey.get(bKey) ?? matched.reduce((a, r) => a + (caseMinutes(r) ?? 0), 0);
+      const take = Math.min(availMins, cap);
+      used += take;
+      remainingMinutesByKey.set(bKey, Math.max(0, availMins - take));
     });
     return { specialty, blocks: list.length, cases, allocated_minutes: alloc, used_minutes: used, unused_minutes: alloc - used, utilization_pct: pct(used, alloc) };
   }).sort((a, b) => b.allocated_minutes - a.allocated_minutes);

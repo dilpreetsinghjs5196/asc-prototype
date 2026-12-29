@@ -561,7 +561,7 @@
   gap: 14px;
 }
 
-.form-row {
+.modal-form .form-row {
   display: flex;
   gap: 12px;
 }

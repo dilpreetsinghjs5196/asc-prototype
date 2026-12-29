@@ -142,7 +142,7 @@ describe('Phase 40 — CPT Master Model, Code-Year Versioning & 350% Pricing Rul
 
     it('syncSurgeryProcedures selects latest active CPT version deterministically', () => {
       assert.ok(supabaseJs.includes('.order(\'effective_date\', { ascending: false })'), 'Must order matched CPT codes by effective_date DESC');
-      assert.ok(supabaseJs.includes('if (!codeMap[String(c.code)])'), 'Must keep only first (latest) occurrence in codeMap');
+      assert.ok(supabaseJs.includes('codeMap[key] = c') && supabaseJs.includes('resolveCPTPricing'), 'Must prefer facility-specific/DOS-resolved CPT version');
     });
 
     it('Provides staged batch import service methods', () => {
@@ -158,12 +158,20 @@ describe('Phase 40 — CPT Master Model, Code-Year Versioning & 350% Pricing Rul
     const managementJsx = fs.readFileSync(path.join(rootDir, 'src', 'components', 'CPTManagement.jsx'), 'utf8');
 
     it('CPTUpload.jsx calculates whole-dollar 350% gross charge from reimbursement', () => {
-      assert.ok(uploadJsx.includes('Math.round(reimbursement * 3.5)'), 'CPTUpload must compute 3.5x whole-dollar gross charge');
+      const parserJs = fs.readFileSync(path.join(rootDir, 'src', 'utils', 'cptFileParser.js'), 'utf8');
+      assert.ok(
+        uploadJsx.includes('Math.round(Number(item.reimbursement || 0) * 3.5)') ||
+        parserJs.includes('Math.round(reimbursement * 3.5)'),
+        'CPTUpload/cptFileParser must compute 3.5x whole-dollar gross charge'
+      );
     });
 
     it('CPTUpload.jsx terminates prior active versions and inserts in chunks', () => {
       assert.ok(uploadJsx.includes('codesToTerminate'), 'CPTUpload must identify codes to terminate');
-      assert.ok(uploadJsx.includes('termination_date: yesterday'), 'CPTUpload must set termination date on prior active versions');
+      assert.ok(
+        uploadJsx.includes('termination_date: priorDay') || uploadJsx.includes('termination_date: yesterday'),
+        'CPTUpload must set termination date on prior active versions'
+      );
       assert.ok(uploadJsx.includes('chunkSize = 200'), 'CPTUpload must chunk inserts safely');
     });
 

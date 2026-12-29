@@ -43,6 +43,30 @@ export const MODULE_CATALOG = {
       'Generates prioritized improvement levers ranked by annualized EBITDA impact.'
     ]
   },
+  voice_commands: {
+    id: 'voice_commands',
+    title: 'Assistant SHA Voice Commands',
+    domain: 'Executive Command',
+    analyzerGroup: 'dashboard_scheduling',
+    subtitle: 'Searchable catalogue of 400 executive, operational, financial, RCM, and governance voice commands.',
+    howItWorks: [
+      'Organizes verified Zero-PHI questions across nine ASC business domains with live/partial/feed status tags.',
+      'Lets administrators and CFOs launch any command directly into Assistant SHA with one click.',
+      'Documents honestly where external clinical, ERA, or bank feeds are required.'
+    ]
+  },
+  targets_governance: {
+    id: 'targets_governance',
+    title: 'Targets & Quality Hub',
+    domain: 'Executive Command',
+    analyzerGroup: 'dashboard_scheduling',
+    subtitle: 'Configured facility targets, CMS ASCQR clinical quality inputs, debt/DSCR assumptions, and governance tracking.',
+    howItWorks: [
+      'Captures approved monthly volume, revenue, OR utilization, turnover, EBITDA, and denial targets.',
+      'Stores validated clinical quality and debt-service parameters separately from raw case logs.',
+      'Feeds Assistant SHA and Executive Overview benchmarks deterministically with no fabricated defaults.'
+    ]
+  },
 
   // Scheduling & OR Capacity (17 modules)
   scheduler: {

@@ -3,13 +3,19 @@ import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, BarChart, 
 import { DollarSign, Clock, TrendingUp, Search, Sparkles, ArrowRight, Calculator, ChevronLeft, ChevronRight, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import TermTooltip from './TermTooltip';
 import MetricCalculationModal from './MetricCalculationModal';
-import { buildCommandCenterMetricPayload } from '../utils/executiveKpiBreakdowns';
+import DataConfidenceBadge from './ui/DataConfidenceBadge';
+import {
+  buildCommandCenterMetricPayload,
+  computeAvgRevenuePerCaseMetrics,
+  formatExactCurrency
+} from '../utils/executiveKpiBreakdowns';
 import { buildLiveOrAndBlockUtilization } from '../services/liveCaseLogAnalyticsService';
 import {
   isDateInFilter,
   getAvailableDayCountForTimeframe,
   formatTimeFilterPeriodLabel,
-  getTimeframeDateWindow
+  getTimeframeDateWindow,
+  formatLocalIsoDate
 } from '../utils/timeframeFilter';
 import './CommandCenter.css';
 
@@ -32,7 +38,8 @@ export default function CommandCenter({
   periodLabel = null,
   windowStartDate = null,
   windowEndDate = null,
-  includeAdvancedCosts = false
+  includeAdvancedCosts = false,
+  surgeonFilter = null
 }) {
   const [internalSubTab, setInternalSubTab] = useState('overview');
   const [patientSearch, setPatientSearch] = useState('');
@@ -192,7 +199,13 @@ export default function CommandCenter({
     const effectiveInRoomMins = cap.totalStaffedMinutes > 0 && cap.totalInRoomMinutes >= 0
       ? cap.totalInRoomMinutes
       : totalDurationMins;
-    const orUtil = totalAvailableMins > 0 ? (effectiveInRoomMins / totalAvailableMins) * 100 : 0;
+    const effectiveTurnoverMins = cap.totalStaffedMinutes > 0
+      ? Number(cap.totalTurnoverMinutes || 0)
+      : totalTurnoverMins;
+    const orUtilRaw = totalAvailableMins > 0 ? (effectiveInRoomMins / totalAvailableMins) * 100 : 0;
+    const orUtil = totalAvailableMins > 0
+      ? ((effectiveInRoomMins + effectiveTurnoverMins) / totalAvailableMins) * 100
+      : 0;
 
     // Profitable Utilization (% of time spent on positive-margin cases)
     let profitableMins = 0;
@@ -216,16 +229,21 @@ export default function CommandCenter({
     const avgTurnover = filteredSurgeries.length > 0 && turnoverCount > 0
       ? Math.round(totalTurnoverMins / turnoverCount)
       : 0;
+    const revPerCase = computeAvgRevenuePerCaseMetrics(surgeries, filterDate);
 
     return {
       totalRevenue,
       totalCosts,
       ebitda,
       ebitdaPercent: ebitdaPercent.toFixed(1),
-      orUtil: Math.round(orUtil),
-      profitableUtil: Math.round(totalAvailableMins > 0 ? (profitableMins / totalAvailableMins) * 100 : 0),
-      revPerHour: Math.round(revPerHour),
-      marginPerHour: Math.round(marginPerHour),
+      orUtil: Number(orUtil.toFixed(2)),
+      orUtilRaw: Number(orUtilRaw.toFixed(2)),
+      orUtilWithTo: Number(orUtil.toFixed(2)),
+      effectiveInRoomMins,
+      effectiveTurnoverMins,
+      profitableUtil: Number((totalAvailableMins > 0 ? (profitableMins / totalAvailableMins) * 100 : 0).toFixed(2)),
+      revPerHour: Math.round(revPerHour * 100) / 100,
+      marginPerHour: Math.round(marginPerHour * 100) / 100,
       avgTurnover,
       totalDurationMins,
       totalAvailableMins,
@@ -234,12 +252,14 @@ export default function CommandCenter({
       activeRoomDaysCount: cap.activeRoomDaysCount || 0,
       avgDailyRoomMins: cap.avgDailyStaffedMinsPerActiveRoomDay || avgDailyRoomMins,
       totalUnusedOrMins: cap.totalUnusedOrMinutes || 0,
+      hasEstimatedTurnover: Number(cap.default25mTurnoverCasesCount || 0) > 0 || Number(cap.totalImputedTurnoverMinutes || 0) > 0,
       profitableMins,
       profitableCaseCount,
       totalTurnoverMins,
-      turnoverCount
+      turnoverCount,
+      ...revPerCase
     };
-  }, [filteredSurgeries, timeframe, filterDate, selectedWeek, includeAdvancedCosts, liveCapacity, activeRoomCount, avgDailyRoomMins]);
+  }, [surgeries, filteredSurgeries, timeframe, filterDate, selectedWeek, includeAdvancedCosts, liveCapacity, activeRoomCount, avgDailyRoomMins]);
 
   // Surgeon Performance Data
   const surgeonPerf = useMemo(() => {
@@ -322,20 +342,26 @@ export default function CommandCenter({
       .sort((a, b) => a.isoMonth.localeCompare(b.isoMonth));
 
     return sortedMonths.map(m => {
+      const [yy, mm] = m.isoMonth.split('-').map(Number);
+      const lastDay = yy && mm ? new Date(yy, mm, 0).getDate() : 31;
       const mCap = buildLiveOrAndBlockUtilization({
         surgeries: m.cases,
         operatingRooms,
         orBlockSchedule,
         blockDefinitions,
         roomStaffingWindows,
-        surgeonsList
+        surgeonsList,
+        windowStartDate: `${m.isoMonth}-01`,
+        windowEndDate: `${m.isoMonth}-${String(lastDay).padStart(2, '0')}`
       });
       const monthlyAvailable = mCap.facilityCapacitySummary.totalStaffedMinutes || 0;
+      const monthlyInRoom = mCap.facilityCapacitySummary.totalInRoomMinutes ?? m.totalMins;
+      const monthlyTurnover = mCap.facilityCapacitySummary.totalTurnoverMinutes || 0;
       return {
         isoMonth: m.isoMonth,
         name: m.name,
-        util: monthlyAvailable > 0 ? Math.round((m.totalMins / monthlyAvailable) * 100) : 0,
-        profUtil: monthlyAvailable > 0 ? Math.round((m.profMins / monthlyAvailable) * 100) : 0
+        util: monthlyAvailable > 0 ? Number((((monthlyInRoom + monthlyTurnover) / monthlyAvailable) * 100).toFixed(2)) : 0,
+        profUtil: monthlyAvailable > 0 ? Number(((m.profMins / monthlyAvailable) * 100).toFixed(2)) : 0
       };
     });
   }, [surgeries, includeAdvancedCosts, operatingRooms, orBlockSchedule, blockDefinitions, roomStaffingWindows, surgeonsList]);
@@ -347,7 +373,15 @@ export default function CommandCenter({
     }
     const windowSize = 6;
     const minEnd = Math.min(windowSize, total);
-    const endIdx = Math.max(minEnd, total - orTrendOffset * windowSize);
+    let anchorEnd = total;
+    if (timeframe !== 'All' && filterDate) {
+      const anchorMonth = formatLocalIsoDate(filterDate).slice(0, 7);
+      if (/^\d{4}-\d{2}$/.test(anchorMonth)) {
+        const idx = allOrUtilMonths.reduce((acc, m, i) => (m.isoMonth <= anchorMonth ? i + 1 : acc), 0);
+        if (idx > 0) anchorEnd = Math.max(minEnd, idx);
+      }
+    }
+    const endIdx = Math.min(total, Math.max(minEnd, anchorEnd - orTrendOffset * windowSize));
     const startIdx = Math.max(0, endIdx - windowSize);
     const items = allOrUtilMonths.slice(startIdx, endIdx);
     const rangeLabel = items.length > 1
@@ -356,10 +390,10 @@ export default function CommandCenter({
     return {
       items,
       canPrev: startIdx > 0,
-      canNext: orTrendOffset > 0 && endIdx < total,
+      canNext: endIdx < total,
       rangeLabel
     };
-  }, [allOrUtilMonths, orTrendOffset]);
+  }, [allOrUtilMonths, orTrendOffset, timeframe, filterDate]);
 
   const orUtilTrend = orTrendWindow.items;
 
@@ -410,12 +444,21 @@ export default function CommandCenter({
   const topAiActions = useMemo(() => {
     if (filteredSurgeries.length === 0) return [];
     const actions = [];
-    const activeCases = filteredSurgeries.filter(s => String(s.status || '').toLowerCase() !== 'cancelled');
+    const todayLocalIso = formatLocalIsoDate(new Date());
+    const activeCases = filteredSurgeries.filter((s) => {
+      const st = String(s.status || '').toLowerCase();
+      return st !== 'cancelled' && st !== 'canceled' && !s.cancelled_at;
+    });
     const longTurnovers = activeCases.filter(s => {
       const t = parseFloat(s.turnover_time);
       return Number.isFinite(t) && t > 25;
     });
-    const negativeMarginCases = activeCases.filter(s => getCaseRevenue(s) < getCaseCost(s, includeAdvancedCosts));
+    const negativeMarginCases = activeCases.filter((s) => {
+      const caseDateIso = s.date ? String(s.date).trim().slice(0, 10) : '';
+      if (caseDateIso && caseDateIso > todayLocalIso) return false;
+      if (s.is_probono) return false;
+      return getCaseRevenue(s) < getCaseCost(s, includeAdvancedCosts);
+    });
     const negativeShortfall = negativeMarginCases.reduce(
       (sum, s) => sum + Math.max(0, getCaseCost(s, includeAdvancedCosts) - getCaseRevenue(s)),
       0
@@ -460,7 +503,7 @@ export default function CommandCenter({
         id: 'negative-margin',
         priority: 'HIGH',
         title: 'Audit Negative-Margin Cases',
-        summary: `${negativeMarginCases.length} case(s) with direct costs exceeding expected/billed revenue (-$${Math.round(negativeShortfall).toLocaleString()}).`,
+        summary: `${negativeMarginCases.length} case(s) with direct costs exceeding expected/billed revenue (-$${Number(negativeShortfall || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}).`,
         targetTab: 'case_ledger',
         cta: 'Open Case Profitability'
       });
@@ -471,9 +514,13 @@ export default function CommandCenter({
 
   const exceptionWorklist = useMemo(() => {
     if (filteredSurgeries.length === 0) return [];
+    const todayLocalIso = formatLocalIsoDate(new Date());
     const items = [];
     filteredSurgeries.forEach((s, idx) => {
       const statusLower = String(s.status || '').toLowerCase();
+      const isCancelled = statusLower === 'cancelled' || statusLower === 'canceled' || Boolean(s.cancelled_at);
+      const caseDateIso = s.date ? String(s.date).trim().slice(0, 10) : '';
+      const isFutureScheduled = Boolean(caseDateIso && caseDateIso > todayLocalIso);
       const room = s.or_room || s.room || 'Unassigned OR';
       const surgeon = s.doctor_name || s.doctor || 'Unassigned Surgeon';
       const proc = s.procedure_name || s.cpt_code || 'Surgical Case';
@@ -481,7 +528,7 @@ export default function CommandCenter({
       const cost = getCaseCost(s, includeAdvancedCosts);
       const turnover = parseFloat(s.turnover_time);
 
-      if (statusLower === 'cancelled') {
+      if (isCancelled) {
         items.push({
           id: s.id || `cancel-${idx}`,
           severity: 'HIGH',
@@ -491,7 +538,7 @@ export default function CommandCenter({
           detail: s.cancellation_reason || 'Open slot available for backfill',
           targetTab: 'cancellations'
         });
-      } else if (rev <= 0) {
+      } else if (rev <= 0 && !s.is_probono && !isFutureScheduled) {
         items.push({
           id: s.id || `norev-${idx}`,
           severity: 'HIGH',
@@ -501,15 +548,15 @@ export default function CommandCenter({
           detail: 'Expected reimbursement / charge not yet posted',
           targetTab: 'revenue_leakage'
         });
-      } else if (rev < cost) {
-        const loss = Math.round(cost - rev);
+      } else if (!isFutureScheduled && !s.is_probono && rev < cost) {
+        const loss = Math.round((cost - rev) * 100) / 100;
         items.push({
           id: s.id || `neg-${idx}`,
           severity: 'HIGH',
           rank: 3,
-          title: `${proc} — Negative Margin (-$${loss.toLocaleString()})`,
+          title: `${proc} — Negative Margin (-$${Number(loss || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })})`,
           meta: `${s.date || 'No date'} · ${room} · ${surgeon}`,
-          detail: `Revenue $${Math.round(rev).toLocaleString()} vs Cost $${Math.round(cost).toLocaleString()}`,
+          detail: `Revenue $${Number(rev || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} vs Cost $${Number(cost || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
           targetTab: 'case_ledger'
         });
       } else if (Number.isFinite(turnover) && turnover > 25) {
@@ -602,8 +649,8 @@ export default function CommandCenter({
         </div>
       )}
 
-      {/* 5 KPI Cards Row */}
-      <div className="kpi-row" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))' }}>
+      {/* 6 KPI Cards Row */}
+      <div className="kpi-row">
         <div
           className="kpi-card kpi-card-clickable"
           role="button"
@@ -619,7 +666,10 @@ export default function CommandCenter({
             </span>
           </div>
           <span className="kpi-value">{kpis.orUtil}%</span>
-          <span className="kpi-click-hint"><Calculator size={11} /> Unused OR: {(kpis.totalUnusedOrMins / 60).toFixed(1)}h ({Math.round(kpis.totalUnusedOrMins)}m) · Click to see calculation</span>
+          <span className="kpi-click-hint"><Calculator size={11} /> Includes TO · In-room: {kpis.orUtilRaw}% · Unused OR: {Number((kpis.totalUnusedOrMins / 60).toFixed(2))}h ({Number(kpis.totalUnusedOrMins.toFixed(2))}m) · Click to see calculation</span>
+          <div style={{ marginTop: '4px' }}>
+            <DataConfidenceBadge status={filteredSurgeries.length === 0 ? 'no_activity' : (kpis.hasEstimatedTurnover ? 'estimated' : 'recorded_actual')} compact />
+          </div>
           <div className="sparkline-container">
             <svg viewBox="0 0 100 30" width="100%" height="100%" preserveAspectRatio="none">
               <path d="M0,25 Q15,10 30,22 T60,8 T90,12 T100,5" fill="none" stroke="var(--color-blue)" strokeWidth="2" />
@@ -640,6 +690,9 @@ export default function CommandCenter({
             <div className="kpi-icon-container green"><TrendingUp size={12} /></div>
           </div>
           <span className="kpi-value">{kpis.profitableUtil}%</span>
+          <div style={{ marginTop: '4px' }}>
+            <DataConfidenceBadge status={filteredSurgeries.length === 0 ? 'no_activity' : 'estimated'} compact />
+          </div>
           <span className="kpi-click-hint"><Calculator size={11} /> Click to see calculation</span>
           <div className="sparkline-container">
             <svg viewBox="0 0 100 30" width="100%" height="100%" preserveAspectRatio="none">
@@ -660,13 +713,38 @@ export default function CommandCenter({
             <span className="kpi-label"><TermTooltip term="Revenue per OR Hour">Revenue per OR Hour</TermTooltip></span>
             <div className="kpi-icon-container blue"><DollarSign size={12} /></div>
           </div>
-          <span className="kpi-value">${kpis.revPerHour.toLocaleString()}</span>
+          <span className="kpi-value">${Number(kpis.revPerHour || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+          <div style={{ marginTop: '4px' }}>
+            <DataConfidenceBadge status={filteredSurgeries.length === 0 ? 'no_activity' : 'recorded_actual'} compact />
+          </div>
           <span className="kpi-click-hint"><Calculator size={11} /> Click to see calculation</span>
           <div className="sparkline-container">
             <svg viewBox="0 0 100 30" width="100%" height="100%" preserveAspectRatio="none">
               <path d="M0,28 L30,24 L60,18 L100,10" fill="none" stroke="var(--color-green)" strokeWidth="2" />
             </svg>
           </div>
+        </div>
+
+        <div
+          className="kpi-card kpi-card-clickable"
+          role="button"
+          tabIndex={0}
+          aria-label="Inspect Average Revenue per Case calculation"
+          onClick={() => setSelectedMetricKey('avg_rev_per_case')}
+          onKeyDown={(e) => handleCardKeyDown(e, 'avg_rev_per_case')}
+        >
+          <div className="kpi-card-header">
+            <span className="kpi-label"><TermTooltip term="Average Revenue per Case">Avg Revenue / Case</TermTooltip></span>
+            <div className="kpi-icon-container blue" style={{ background: 'rgba(13, 148, 136, 0.14)', color: '#0f766e' }}><DollarSign size={12} /></div>
+          </div>
+          <span className="kpi-value">{formatExactCurrency(kpis.avgRevenuePerCaseMonth)}</span>
+          <span className="kpi-click-hint" style={{ color: '#0f766e', fontWeight: 600 }}>
+            {kpis.anchorMonthLabel}: {kpis.monthActiveCaseCount} case{kpis.monthActiveCaseCount === 1 ? '' : 's'}
+          </span>
+          <span className="kpi-click-hint" style={{ marginTop: '2px', color: 'var(--text-primary)', fontWeight: 600 }}>
+            Year ({kpis.anchorYear}): {formatExactCurrency(kpis.avgRevenuePerCaseYear)} / case ({kpis.yearActiveCaseCount})
+          </span>
+          <span className="kpi-click-hint"><Calculator size={11} /> Click to see calculation</span>
         </div>
 
         <div
@@ -682,7 +760,7 @@ export default function CommandCenter({
             <div className="kpi-icon-container green"><TrendingUp size={12} /></div>
           </div>
           <span className="kpi-value" style={{ color: kpis.marginPerHour >= 0 ? 'var(--color-green)' : 'var(--color-red)' }}>
-            {kpis.marginPerHour >= 0 ? '$' : '-$'}{Math.abs(kpis.marginPerHour).toLocaleString()}
+            {kpis.marginPerHour >= 0 ? '$' : '-$'}{Math.abs(Number(kpis.marginPerHour || 0)).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </span>
           <span className="kpi-click-hint"><Calculator size={11} /> Click to see calculation</span>
           <div className="sparkline-container">
@@ -765,7 +843,7 @@ export default function CommandCenter({
                   className="or-trend-nav-btn"
                   aria-label="Next 6 months"
                   disabled={!orTrendWindow.canNext}
-                  onClick={() => setOrTrendOffset((prev) => Math.max(0, prev - 1))}
+                  onClick={() => setOrTrendOffset((prev) => prev - 1)}
                   title="Next 6 months"
                 >
                   <span>Next 6M</span>
@@ -805,8 +883,8 @@ export default function CommandCenter({
             <ResponsiveContainer width="100%" height={220} minWidth={0}>
               <BarChart data={surgeonPerf} layout="vertical" margin={{ top: 5, right: 15, left: 20, bottom: 5 }}>
                 <XAxis type="number" stroke="var(--text-muted)" fontSize={10} tickLine={false} />
-                <YAxis dataKey="name" type="category" stroke="var(--text-muted)" fontSize={11} fontWeight={500} width={135} tickLine={false} tickFormatter={(str) => { const safe = String(str || ''); return safe.length > 18 ? `${safe.substring(0, 16)}...` : safe; }} />
-                <Tooltip contentStyle={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)', fontSize: '0.6875rem', color: 'var(--text-primary)', borderRadius: '8px', boxShadow: 'var(--shadow-card)' }} formatter={(value) => value >= 0 ? `$${Math.round(value).toLocaleString()}` : `-$${Math.abs(Math.round(value)).toLocaleString()}`} labelFormatter={(label) => label} />
+                <YAxis dataKey="name" type="category" stroke="var(--text-muted)" fontSize={11} fontWeight={500} width={110} tickLine={false} tickFormatter={(str) => { const safe = String(str || ''); return safe.length > 16 ? `${safe.substring(0, 14)}...` : safe; }} />
+                <Tooltip contentStyle={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)', fontSize: '0.6875rem', color: 'var(--text-primary)', borderRadius: '8px', boxShadow: 'var(--shadow-card)' }} formatter={(value) => value >= 0 ? `$${Number(value || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : `-$${Math.abs(Number(value || 0)).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`} labelFormatter={(label) => label} />
                 <Bar
                   dataKey="netMargin"
                   fill="var(--color-blue)"
@@ -1020,9 +1098,9 @@ export default function CommandCenter({
                     <td>{r.cases}</td>
                     <td>{Math.round(r.totalMins)} min ({(r.totalMins / 60).toFixed(1)} hrs)</td>
                     <td>{r.cases > 0 ? `${Math.round(r.turnoverSum / r.cases)} min` : '0 min'}</td>
-                    <td style={{ textAlign: 'right', fontWeight: '600' }}>${Math.round(r.revenue).toLocaleString()}</td>
+                    <td style={{ textAlign: 'right', fontWeight: '600' }}>${Number(r.revenue || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                     <td style={{ textAlign: 'right', fontWeight: '700', color: r.netMargin >= 0 ? 'var(--color-green)' : 'var(--color-red)' }}>
-                      {r.netMargin >= 0 ? `$${Math.round(r.netMargin).toLocaleString()}` : `-$${Math.abs(Math.round(r.netMargin)).toLocaleString()}`}
+                      {r.netMargin >= 0 ? `$${Number(r.netMargin || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : `-$${Math.abs(Math.round(r.netMargin)).toLocaleString()}`}
                     </td>
                   </tr>
                 ))}
@@ -1064,13 +1142,13 @@ export default function CommandCenter({
                     <td style={{ fontWeight: '600' }}>{doc.name}</td>
                     <td>{doc.cases}</td>
                     <td>{(doc.totalMins / 60).toFixed(1)} hrs</td>
-                    <td style={{ textAlign: 'right' }}>${Math.round(doc.revenue).toLocaleString()}</td>
-                    <td style={{ textAlign: 'right', color: 'var(--text-secondary)' }}>${Math.round(doc.cost).toLocaleString()}</td>
+                    <td style={{ textAlign: 'right' }}>${Number(doc.revenue || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                    <td style={{ textAlign: 'right', color: 'var(--text-secondary)' }}>${Number(doc.cost || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                     <td style={{ textAlign: 'right', fontWeight: '700', color: doc.netMargin >= 0 ? 'var(--color-green)' : 'var(--color-red)' }}>
-                      {doc.netMargin >= 0 ? `$${Math.round(doc.netMargin).toLocaleString()}` : `-$${Math.abs(Math.round(doc.netMargin)).toLocaleString()}`}
+                      {doc.netMargin >= 0 ? `$${Number(doc.netMargin || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : `-$${Math.abs(Math.round(doc.netMargin)).toLocaleString()}`}
                     </td>
                     <td style={{ textAlign: 'right', fontWeight: '600' }}>
-                      ${doc.cases > 0 ? Math.round(doc.netMargin / doc.cases).toLocaleString() : '0'}
+                      ${doc.cases > 0 ? Number(doc.netMargin / doc.cases).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '0.00'}
                     </td>
                   </tr>
                 ))}
@@ -1164,7 +1242,7 @@ export default function CommandCenter({
                     <td style={{ fontFamily: 'monospace' }}>{Array.isArray(c.cpt_codes) ? c.cpt_codes.join(', ') : (c.cpt_codes || '---')}</td>
                     <td>{c.cancellation_reason || c.cancellation_reason_text || 'Unspecified'}</td>
                     <td style={{ textAlign: 'right', fontWeight: '700', color: 'var(--color-red)' }}>
-                      ${Math.round(getCaseRevenue(c)).toLocaleString()}
+                      ${Number(getCaseRevenue(c) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </td>
                   </tr>
                 ))}
@@ -1187,7 +1265,7 @@ export default function CommandCenter({
               </button>
             )}
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '12px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(260px, 100%), 1fr))', gap: '12px' }}>
             <div className="ai-recommendation-item">
               <span className="ai-rec-icon">⚡</span>
               <div className="ai-rec-details">
@@ -1205,8 +1283,8 @@ export default function CommandCenter({
             <div className="ai-recommendation-item">
               <span className="ai-rec-icon">📊</span>
               <div className="ai-rec-details">
-                <div className="ai-rec-header">Yield per OR Hour (${kpis.revPerHour.toLocaleString()}/hr) <span className="ai-rec-impact med">Focus</span></div>
-                <span className="ai-rec-desc">Net margin per OR hour is {kpis.marginPerHour >= 0 ? `$${kpis.marginPerHour.toLocaleString()}` : `-$${Math.abs(kpis.marginPerHour).toLocaleString()}`}. Review {cancelledCases.length} cancelled cases for backfill opportunities.</span>
+                <div className="ai-rec-header">Yield per OR Hour (${Number(kpis.revPerHour || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}/hr) <span className="ai-rec-impact med">Focus</span></div>
+                <span className="ai-rec-desc">Net margin per OR hour is {kpis.marginPerHour >= 0 ? `$${Number(kpis.marginPerHour || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : `-$${Math.abs(Number(kpis.marginPerHour || 0)).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}. Review {cancelledCases.length} cancelled cases for backfill opportunities.</span>
               </div>
             </div>
           </div>
@@ -1215,6 +1293,7 @@ export default function CommandCenter({
 
       <MetricCalculationModal
         metric={selectedMetricPayload}
+        surgeonFilter={surgeonFilter}
         onClose={() => setSelectedMetricKey(null)}
         onNavigate={(tab, subTab) => {
           if (subTab && typeof onSubTabChange === 'function') onSubTabChange(subTab);

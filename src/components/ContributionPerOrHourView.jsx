@@ -25,10 +25,11 @@ import {
   DEFAULT_TARGET_HOURLY_HURDLE
 } from '../lib/contributionPerOrHourService.js';
 import { buildLiveCaseLedgerAndMargins } from '../services/liveCaseLogAnalyticsService.js';
+import { buildPatientLookup, resolveCaseIdentity } from '../utils/caseIdentity';
 import './ContributionPerOrHourView.css';
 import { secureLegacyCsvExport } from '../utils/secureExport';
 
-export default function ContributionPerOrHourView({ surgeries, cptCodes = [], activeFacility = null }) {
+export default function ContributionPerOrHourView({ surgeries, patients = [], cptCodes = [], activeFacility = null }) {
   const [targetHurdle, setTargetHurdle] = useState(DEFAULT_TARGET_HOURLY_HURDLE);
   const [activeTab, setActiveTab] = useState('case_matrix'); // case_matrix, surgeon_benchmarks, room_economics, specialty_matrix
   const [searchTerm, setSearchTerm] = useState('');
@@ -38,12 +39,31 @@ export default function ContributionPerOrHourView({ surgeries, cptCodes = [], ac
   const [inspectedCase, setInspectedCase] = useState(null);
 
   const isLiveMode = Array.isArray(surgeries);
+  const patientLookup = useMemo(() => buildPatientLookup(patients), [patients]);
+  const surgeryById = useMemo(() => {
+    const map = new Map();
+    (isLiveMode ? surgeries : []).forEach((s) => {
+      if (s?.id != null) map.set(String(s.id), s);
+    });
+    return map;
+  }, [isLiveMode, surgeries]);
   const allCases = useMemo(() => {
-    if (isLiveMode) {
-      return buildLiveCaseLedgerAndMargins(surgeries, { targetHourlyHurdle: targetHurdle }, activeFacility, cptCodes).orHourContributions || [];
-    }
-    return contributionPerOrHourService.getBaselineSampleCases();
-  }, [isLiveMode, surgeries, targetHurdle, activeFacility, cptCodes]);
+    const rows = isLiveMode
+      ? (buildLiveCaseLedgerAndMargins(surgeries, { targetHourlyHurdle: targetHurdle }, activeFacility, cptCodes).orHourContributions || [])
+      : contributionPerOrHourService.getBaselineSampleCases();
+    return rows.map((c) => {
+      const raw = surgeryById.get(String(c.id));
+      const identity = resolveCaseIdentity(raw || { patient_name: c.patient, patient_mrn: c.mrn, doctor_name: c.surgeonName }, patientLookup);
+      return {
+        ...c,
+        patient: identity.patientName,
+        mrn: identity.mrn,
+        surgeonName: identity.surgeonName,
+        displayTitle: identity.displayTitle,
+        identity
+      };
+    });
+  }, [isLiveMode, surgeries, targetHurdle, activeFacility, cptCodes, surgeryById, patientLookup]);
 
   // Filter cases
   const filteredCases = useMemo(() => {
@@ -51,6 +71,7 @@ export default function ContributionPerOrHourView({ surgeries, cptCodes = [], ac
       const matchesSearch =
         !searchTerm ||
         (c.patient && c.patient.toLowerCase().includes(searchTerm.toLowerCase())) ||
+        (c.mrn && c.mrn.toLowerCase().includes(searchTerm.toLowerCase())) ||
         (c.surgeonName && c.surgeonName.toLowerCase().includes(searchTerm.toLowerCase())) ||
         (c.procedure && c.procedure.toLowerCase().includes(searchTerm.toLowerCase())) ||
         (c.cpt_codes && c.cpt_codes.includes(searchTerm)) ||
@@ -398,8 +419,8 @@ export default function ContributionPerOrHourView({ surgeries, cptCodes = [], ac
                       <tr key={c.id} className="yield-row">
                         <td className="font-mono text-[var(--text-secondary)]">#{c.id}</td>
                         <td>
+                          <div className="patient-mrn" style={{ fontWeight: 600 }}>{c.mrn}</div>
                           <div className="patient-name">{c.patient}</div>
-                          <div className="patient-mrn">{c.mrn}</div>
                         </td>
                         <td>
                           <div className="procedure-name" title={c.procedure}>{c.procedure}</div>
@@ -647,9 +668,9 @@ export default function ContributionPerOrHourView({ surgeries, cptCodes = [], ac
               {/* Header details */}
               <div className="modal-case-summary">
                 <div className="summary-col">
-                  <div className="sum-label">Patient</div>
-                  <div className="sum-val">{inspectedCase.caseRecord.patient}</div>
-                  <div className="sum-sub">{inspectedCase.caseRecord.mrn}</div>
+                  <div className="sum-label">MRN & Patient</div>
+                  <div className="sum-val">{inspectedCase.caseRecord.displayTitle || `${inspectedCase.caseRecord.mrn} — ${inspectedCase.caseRecord.patient}`}</div>
+                  <div className="sum-sub">Case #{inspectedCase.caseRecord.id}</div>
                 </div>
                 <div className="summary-col">
                   <div className="sum-label">Procedure & CPT</div>

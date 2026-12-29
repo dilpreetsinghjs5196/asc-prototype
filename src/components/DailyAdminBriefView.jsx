@@ -12,7 +12,9 @@ import {
   Send,
   Check,
   Clock,
-  FileCheck2
+  FileCheck2,
+  Printer,
+  Download
 } from 'lucide-react';
 import {
   getDabConfig,
@@ -32,6 +34,7 @@ import {
 } from '../services/dailyAdminBriefService';
 import { buildLiveReportViewPayloads } from '../services/liveCaseLogAnalyticsService';
 import { loadFacilityOpexConfig } from '../utils/facilityOpexConfig';
+import { downloadRowsCsv, printReportView } from '../utils/reportExportUtils';
 import './DailyAdminBriefView.css';
 
 export default function DailyAdminBriefView({
@@ -51,7 +54,7 @@ export default function DailyAdminBriefView({
       : null
   ), [isLiveMode, surgeries, surgeonsList, operatingRooms, orBlockSchedule, payers, cptCodes, staffList, activeFacility]);
   const facilityId = useMemo(() => normalizeFacilityId(activeFacility), [activeFacility]);
-  const facilityName = typeof activeFacility === 'object' && activeFacility?.name ? activeFacility.name : 'Naples Surgery Center';
+  const facilityName = typeof activeFacility === 'object' && activeFacility?.name ? activeFacility.name : 'Active Surgery Center';
 
   const [activeSubTab, setActiveSubTab] = useState('blockers'); // 'blockers' | 'or_pulse' | 'surgeons' | 'history'
   const [selectedSnapshotId, setSelectedSnapshotId] = useState('snap-20261127');
@@ -69,6 +72,9 @@ export default function DailyAdminBriefView({
   const [surgeonRoster, setSurgeonRoster] = useState([]);
   const [acknowledgments, setAcknowledgments] = useState([]);
   const [dispatchLogs, setDispatchLogs] = useState([]);
+  const [liveActionOverrides, setLiveActionOverrides] = useState({});
+  const [liveAcks, setLiveAcks] = useState([]);
+  const [liveDispatches, setLiveDispatches] = useState([]);
 
   const [draftConfig, setDraftConfig] = useState({
     brief_cutoff_hour: 6,
@@ -94,16 +100,20 @@ export default function DailyAdminBriefView({
         ]);
         if (!isMounted) return;
         setConfig(cfg);
-        setAcknowledgments(acks);
-        setDispatchLogs(dlog);
         if (isLiveMode && liveReports) {
           setTelemetry(liveReports.daily.telemetry);
           setSnapshots([liveReports.daily.snapshot]);
           setSelectedSnapshotId(liveReports.daily.snapshot.id);
-          setActionItems(liveReports.daily.actions);
+          setActionItems(
+            (liveReports.daily.actions || []).map((a) => (liveActionOverrides[a.id] ? { ...a, ...liveActionOverrides[a.id] } : a))
+          );
           setOrPulse(liveReports.daily.orPulse);
           setSurgeonRoster(liveReports.daily.surgeons);
+          setAcknowledgments(liveAcks);
+          setDispatchLogs(liveDispatches);
         } else {
+          setAcknowledgments(acks);
+          setDispatchLogs(dlog);
           setTelemetry(tel);
           setSnapshots(snaps);
           setActionItems(acts);
@@ -144,10 +154,16 @@ export default function DailyAdminBriefView({
   const handleCompileBrief = async () => {
     setIsCompiling(true);
     try {
+      if (isLiveMode && liveReports) {
+        const snap = liveReports.daily.snapshot;
+        setRefreshKey(k => k + 1);
+        showToast('success', `Refreshed live edition ${snap.brief_code} (${snap.scheduled_cases_count} active cases).`);
+        return;
+      }
       const nextDate = new Date(Date.now() + snapshots.length * 86400000).toISOString().slice(0, 10);
       const compiled = await compileDailyAdminBrief(facilityId, {
         brief_date: nextDate,
-        actor_email: 'admin@naplessurgery.com'
+        actor_email: 'admin@facility.local'
       });
       setSelectedSnapshotId(compiled.id);
       setRefreshKey(k => k + 1);
@@ -162,10 +178,27 @@ export default function DailyAdminBriefView({
   const handleActionTransition = async (act, nextStatus) => {
     try {
       const note = resolutionNotes[act.id] || '';
+      if (isLiveMode && liveReports) {
+        setLiveActionOverrides((prev) => ({ ...prev, [act.id]: { status: nextStatus, resolution_note: note } }));
+        setActionItems((prev) => prev.map((item) => (item.id === act.id ? { ...item, status: nextStatus, resolution_note: note } : item)));
+        const ack = {
+          id: `dab-live-ack-${Date.now()}`,
+          action_type: `BLOCKER_${nextStatus}`,
+          actor_email: 'facility_admin@facility.local',
+          actor_role: 'Facility Administrator',
+          notes: `${act.action_code}: ${note || nextStatus}`,
+          sha256_seal: `sha256-live-${Date.now().toString(16)}`,
+          created_at: new Date().toISOString(),
+        };
+        setLiveAcks((prev) => [ack, ...prev]);
+        setAcknowledgments((prev) => [ack, ...prev]);
+        showToast('success', `${act.action_code} marked ${nextStatus}.`);
+        return;
+      }
       const res = await updateDabActionStatus(facilityId, act.id, {
         status: nextStatus,
         resolution_note: note,
-        actor_email: 'admin@naplessurgery.com',
+        actor_email: 'admin@facility.local',
         actor_role: 'Facility Administrator'
       });
       setRefreshKey(k => k + 1);
@@ -178,8 +211,23 @@ export default function DailyAdminBriefView({
   const handleSignOff = async () => {
     if (!activeSnapshot) return;
     try {
+      if (isLiveMode && liveReports) {
+        const ack = {
+          id: `dab-live-signoff-${Date.now()}`,
+          action_type: 'MORNING_SIGN_OFF',
+          actor_email: 'facility_admin@facility.local',
+          actor_role: 'Facility Administrator',
+          notes: `Morning Operational Huddle Signed Off (${activeSnapshot.brief_code})`,
+          sha256_seal: activeSnapshot.sha256_brief_seal || `sha256-signoff-${Date.now().toString(16)}`,
+          created_at: new Date().toISOString(),
+        };
+        setLiveAcks((prev) => [ack, ...prev]);
+        setAcknowledgments((prev) => [ack, ...prev]);
+        showToast('success', `Administrator Sign-Off recorded for ${activeSnapshot.brief_code}.`);
+        return;
+      }
       const ack = await signOffDailyBrief(facilityId, activeSnapshot.id, {
-        actor_email: 'admin@naplessurgery.com',
+        actor_email: 'admin@facility.local',
         actor_role: 'Facility Administrator',
         notes: '06:30 AM Morning Operational Huddle Reviewed & Signed Off'
       });
@@ -193,17 +241,63 @@ export default function DailyAdminBriefView({
   const handleDispatchDigest = async () => {
     if (!activeSnapshot) return;
     try {
+      if (isLiveMode && liveReports) {
+        const log = {
+          id: `dab-live-dsp-${Date.now()}`,
+          rpt_execution_code: `DAB-DIST-${Date.now().toString().slice(-6)}`,
+          delivery_channel: 'INTERNAL_LOG',
+          export_format: 'CSV/PRINT',
+          recipient_count: 1,
+          dispatch_status: 'LOGGED',
+          dispatched_by: 'Facility Administrator',
+          sha256_sync_seal: activeSnapshot.sha256_brief_seal || `sha256-dab-${Date.now().toString(16)}`,
+        };
+        setLiveDispatches((prev) => [log, ...prev]);
+        setDispatchLogs((prev) => [log, ...prev]);
+        showToast('success', `Logged distribution ${log.rpt_execution_code}. Use CSV or Print to save a copy.`);
+        return;
+      }
       const log = await dispatchDailyBriefDigest(facilityId, activeSnapshot.id, {
         delivery_channel: 'EMAIL_DIGEST',
         export_format: 'PDF',
         recipient_count: 4,
-        actor_email: 'admin@naplessurgery.com'
+        actor_email: 'admin@facility.local'
       });
       setRefreshKey(k => k + 1);
       showToast('success', `Dispatched ${log.rpt_execution_code} via ${log.delivery_channel} (${log.recipient_count} recipients).`);
     } catch (err) {
       showToast('error', err.message);
     }
+  };
+
+  const handleExportCsv = () => {
+    const file = `daily-admin-brief-${activeSnapshot?.brief_date || 'live'}.csv`;
+    if (activeSubTab === 'or_pulse') {
+      downloadRowsCsv(file, [
+        { key: 'room_code', label: 'Suite' },
+        { key: 'scheduled_cases', label: 'Cases' },
+        { key: 'booked_minutes', label: 'Booked Mins' },
+        { key: 'available_prime_minutes', label: 'Staffed Mins' },
+        { key: 'utilization_pct', label: 'Utilization %' },
+      ], orPulse);
+    } else if (activeSubTab === 'surgeons') {
+      downloadRowsCsv(file, [
+        { key: 'surgeon_name', label: 'Surgeon' },
+        { key: 'specialty', label: 'Specialty' },
+        { key: 'scheduled_cases', label: 'Cases' },
+        { key: 'projected_margin_usd', label: 'Projected Margin ($)' },
+      ], surgeonRoster);
+    } else {
+      downloadRowsCsv(file, [
+        { key: 'action_code', label: 'Code' },
+        { key: 'priority_tier', label: 'Priority' },
+        { key: 'domain', label: 'Domain' },
+        { key: 'status', label: 'Status' },
+        { key: 'title', label: 'Issue' },
+        { key: 'financial_impact_usd', label: 'Impact ($)' },
+      ], scopedActions);
+    }
+    showToast('success', `Exported ${file}.`);
   };
 
   const handleSaveConfig = async (e) => {
@@ -251,17 +345,25 @@ export default function DailyAdminBriefView({
           </div>
         </div>
         <div className="dab-header-actions">
+          <button type="button" className="dab-btn-secondary" onClick={handleExportCsv}>
+            <Download size={15} />
+            Export CSV
+          </button>
+          <button type="button" className="dab-btn-secondary" onClick={() => printReportView(`${facilityName} - Daily Administrator Brief`)}>
+            <Printer size={15} />
+            Print
+          </button>
           <button className="dab-btn-secondary" onClick={() => setIsConfigOpen(true)}>
             <Sliders size={15} />
             Brief Rules
           </button>
           <button className="dab-btn-secondary" onClick={handleDispatchDigest}>
             <Send size={15} />
-            Dispatch H0 Digest
+            Log Distribution
           </button>
           <button className="dab-btn-primary" onClick={handleCompileBrief} disabled={isCompiling}>
             <Activity size={15} />
-            {isCompiling ? 'Compiling Brief...' : 'Compile Fresh Edition'}
+            {isCompiling ? 'Refreshing...' : (isLiveMode ? 'Refresh Brief' : 'Compile Fresh Edition')}
           </button>
         </div>
       </div>
@@ -515,12 +617,12 @@ export default function DailyAdminBriefView({
           </div>
 
           <div className="dab-card-panel">
-            <h3>H0 Daily Brief Digest Dispatches ({dispatchLogs.length})</h3>
+            <h3>Distribution History ({dispatchLogs.length})</h3>
             <div className="dab-table-wrap">
               <table className="dab-table">
                 <thead>
                   <tr>
-                    <th>H0 Execution #</th>
+                    <th>Distribution #</th>
                     <th>Channel & Format</th>
                     <th>Recipients</th>
                     <th>Status</th>

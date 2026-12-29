@@ -25,6 +25,7 @@ import {
   SEED_BLOCK_UTILIZATION_LEDGERS,
   SEED_BLOCK_GOVERNANCE_ACTIONS
 } from '../src/services/blockUtilizationMetricsService.js';
+import { buildLiveOrAndBlockUtilization } from '../src/services/liveCaseLogAnalyticsService.js';
 
 describe('Phase A5 — Block Utilization Metrics & Rightsizing Engine Test Suite', () => {
 
@@ -73,6 +74,47 @@ describe('Phase A5 — Block Utilization Metrics & Rightsizing Engine Test Suite
       assert.strictEqual(calculateUnusedBlockMinutes(480, 480, 0, 0), 0);
       // More used than allocated -> 0 unused
       assert.strictEqual(calculateUnusedBlockMinutes(480, 500, 0, 0), 0);
+      // Late release (180m) must NOT be deducted from unused block wastage
+      assert.strictEqual(calculateUnusedBlockMinutes(480, 120, 60, 180), 300);
+    });
+
+    test('buildLiveOrAndBlockUtilization: sums daily unused minutes and matches in-block cases by assigned room', () => {
+      const res = buildLiveOrAndBlockUtilization({
+        operatingRooms: [
+          { id: 1, room_name: 'OR 1', room_number: '1' },
+          { id: 2, room_name: 'OR 2', room_number: '2' }
+        ],
+        surgeonsList: [{ id: 10, firstname: 'Jordan', lastname: 'Ellis', specialty: 'Ortho' }],
+        orBlockSchedule: [
+          { date: '2026-12-01', room_name: 'OR 1', operating_room_id: 1, provider_name: 'Dr. Jordan Ellis', surgeon_id: 10, start_time: '07:00', end_time: '15:00' },
+          { date: '2026-12-02', room_name: 'OR 1', operating_room_id: 1, provider_name: 'Dr. Jordan Ellis', surgeon_id: 10, start_time: '07:00', end_time: '15:00' }
+        ],
+        surgeries: [
+          // Day 1: 10h in assigned OR 1 (overtime in 8h block -> 0h unused)
+          { id: 1, date: '2026-12-01', or_room: 'OR 1', doctor_name: 'Dr. Jordan Ellis', surgeon_id: 10, actual_duration_minutes: 600, status: 'Completed' },
+          // Day 2: 4h in assigned OR 1 (4h unused) + 2h in OR 2 (out-of-block, must NOT reduce OR 1 unused time)
+          { id: 2, date: '2026-12-02', or_room: 'OR 1', doctor_name: 'Dr. Jordan Ellis', surgeon_id: 10, actual_duration_minutes: 240, status: 'Completed' },
+          { id: 3, date: '2026-12-02', or_room: 'OR 2', doctor_name: 'Dr. Jordan Ellis', surgeon_id: 10, actual_duration_minutes: 120, status: 'Completed' }
+        ]
+      });
+
+      const ledger = res.surgeonLedgers.find((l) => l.surgeon_name === 'Dr. Ellis Jordan');
+      assert.ok(ledger);
+      assert.strictEqual(ledger.allocated_minutes, 960);
+      assert.strictEqual(ledger.in_block_minutes, 840);
+      assert.strictEqual(ledger.out_of_block_minutes, 120);
+      // Day 1 unused = 0 + Day 2 unused = 240 -> 240 (NOT 120 netted with overtime, NOT 0 credited with OR 2)
+      assert.strictEqual(ledger.unused_block_minutes, 240);
+      assert.strictEqual(ledger.unused_abandoned_minutes, 240);
+
+      const summedDailyUnused = res.dailySurgeonBreakdown
+        .filter((d) => d.allocation_mode === 'BLOCK_HOLDER' && d.surgeon_name === 'Dr. Ellis Jordan')
+        .reduce((sum, d) => sum + d.unused_block_minutes, 0);
+      assert.strictEqual(summedDailyUnused, 240);
+      const oobDaily = res.dailySurgeonBreakdown.find((d) => d.allocation_mode === 'OPEN_POOL' && d.date === '2026-12-02');
+      assert.ok(oobDaily);
+      assert.strictEqual(oobDaily.utilized_minutes, 120);
+      assert.strictEqual(oobDaily.unused_block_minutes, 0);
     });
 
     test('calculateOpportunityCost: accurately computes financial margin loss', () => {
@@ -80,6 +122,91 @@ describe('Phase A5 — Block Utilization Metrics & Rightsizing Engine Test Suite
       assert.strictEqual(calculateOpportunityCost(660, 1250), 13750.00);
       // 0 minutes = $0.00
       assert.strictEqual(calculateOpportunityCost(0, 1250), 0.00);
+    });
+
+    test('buildLiveOrAndBlockUtilization: values Hoarding Opportunity Cost per surgeon avg $/hr (with facility avg fallback)', () => {
+      const res = buildLiveOrAndBlockUtilization({
+        operatingRooms: [
+          { id: 1, room_name: 'OR 1', room_number: '1' },
+          { id: 2, room_name: 'OR 2', room_number: '2' },
+          { id: 3, room_name: 'OR 3', room_number: '3' }
+        ],
+        surgeonsList: [
+          { id: 1, firstname: 'Alpha', lastname: 'One', specialty: 'Ortho' },
+          { id: 2, firstname: 'Beta', lastname: 'Two', specialty: 'ENT' },
+          { id: 3, firstname: 'Gamma', lastname: 'Three', specialty: 'Ophth' }
+        ],
+        orBlockSchedule: [
+          { date: '2026-12-01', room_name: 'OR 1', operating_room_id: 1, provider_name: 'Dr. One Alpha', surgeon_id: 1, start_time: '07:00', end_time: '15:00' },
+          { date: '2026-12-01', room_name: 'OR 2', operating_room_id: 2, provider_name: 'Dr. Two Beta', surgeon_id: 2, start_time: '07:00', end_time: '15:00' },
+          { date: '2026-12-01', room_name: 'OR 3', operating_room_id: 3, provider_name: 'Dr. Three Gamma', surgeon_id: 3, start_time: '07:00', end_time: '11:00' }
+        ],
+        surgeries: [
+          // Surgeon A: 5h used, $10,000 margin -> $2,000/hr, 3h unused -> $6,000.00
+          { id: 101, date: '2026-12-01', or_room: 'OR 1', doctor_name: 'Dr. One Alpha', surgeon_id: 1, actual_duration_minutes: 300, revenue: 10000, status: 'Completed' },
+          // Surgeon B: 4h used, $3,200 margin -> $800/hr, 4h unused -> $3,200.00
+          { id: 102, date: '2026-12-01', or_room: 'OR 2', doctor_name: 'Dr. Two Beta', surgeon_id: 2, actual_duration_minutes: 240, revenue: 3200, status: 'Completed' }
+          // Surgeon C: 0 cases, 4h unused -> facility live avg = $13,200 / 9h = $1,466.67/hr -> 4h * $1,466.67 = $5,866.68
+        ]
+      });
+
+      const a = res.surgeonLedgers.find((l) => l.surgeon_name === 'Dr. One Alpha');
+      const b = res.surgeonLedgers.find((l) => l.surgeon_name === 'Dr. Two Beta');
+      const c = res.surgeonLedgers.find((l) => l.surgeon_name === 'Dr. Three Gamma');
+      assert.ok(a && b && c);
+
+      assert.strictEqual(a.avg_margin_per_or_hour, 2000);
+      assert.strictEqual(a.opportunity_cost_rate_source, 'SURGEON_ACTUAL');
+      assert.strictEqual(a.wastage_opportunity_cost, 6000);
+
+      assert.strictEqual(b.avg_margin_per_or_hour, 800);
+      assert.strictEqual(b.opportunity_cost_rate_source, 'SURGEON_ACTUAL');
+      assert.strictEqual(b.wastage_opportunity_cost, 3200);
+
+      assert.strictEqual(c.avg_margin_per_or_hour, 1466.67);
+      assert.strictEqual(c.opportunity_cost_rate_source, 'FACILITY_AVG');
+      assert.strictEqual(c.wastage_opportunity_cost, 5866.68);
+
+      const summary = calculateFacilityBlockSummaryKpis(res.surgeonLedgers);
+      assert.strictEqual(summary.totalWastedHours, 11);
+      assert.strictEqual(summary.totalOpportunityCost, 15066.68);
+      assert.strictEqual(summary.weightedAvgHourlyRate, 1369.7);
+      assert.strictEqual(summary.surgeonRatedCount, 2);
+    });
+
+    test('buildLiveOrAndBlockUtilization: matches numeric case room ("1"/"2") against "OR 1"/"OR 2" blocks', () => {
+      const res = buildLiveOrAndBlockUtilization({
+        surgeries: [
+          { id: 'c1', date: '2026-11-02', or: '1', doctor: 'Dr. Prysi Mark', status: 'COMPLETED', actual_duration_minutes: 360, expected_reimbursement: 5300 },
+          { id: 'c2', date: '2026-11-02', or: '2', doctor: 'Dr. Arcos George', status: 'COMPLETED', actual_duration_minutes: 30, expected_reimbursement: 11393 }
+        ],
+        operatingRooms: [
+          { id: 'rm-1', room_number: 1, room_name: 'OR 1', is_active: true },
+          { id: 'rm-2', room_number: 2, room_name: 'OR 2', is_active: true }
+        ],
+        orBlockSchedule: [
+          { id: 'b1', block_date: '2026-11-02', room_name: 'OR 1', surgeon_name: 'Dr. Prysi Mark', start_time: '07:30', end_time: '16:00' },
+          { id: 'b2', block_date: '2026-11-02', room_name: 'OR 2', surgeon_name: 'Dr. Arcos George', start_time: '07:30', end_time: '12:30' }
+        ],
+        windowStartDate: '2026-11-01',
+        windowEndDate: '2026-11-30'
+      });
+
+      const prysi = res.surgeonLedgers.find((l) => l.surgeon_name === 'Dr. Prysi Mark');
+      const arcos = res.surgeonLedgers.find((l) => l.surgeon_name === 'Dr. Arcos George');
+      assert.ok(prysi && arcos);
+      assert.strictEqual(prysi.in_block_case_count, 1);
+      assert.strictEqual(prysi.out_of_block_case_count, 0);
+      assert.strictEqual(prysi.in_block_minutes, 360);
+      assert.strictEqual(prysi.unused_abandoned_minutes, 150);
+
+      assert.strictEqual(arcos.in_block_case_count, 1);
+      assert.strictEqual(arcos.out_of_block_case_count, 0);
+      assert.strictEqual(arcos.in_block_minutes, 30);
+      assert.strictEqual(arcos.unused_abandoned_minutes, 270);
+
+      const oobRows = res.dailySurgeonBreakdown.filter((r) => r.allocation_mode === 'OPEN_POOL');
+      assert.strictEqual(oobRows.length, 0);
     });
 
     test('calculateReleaseCompliance: calculates on-time surrender ratio', () => {

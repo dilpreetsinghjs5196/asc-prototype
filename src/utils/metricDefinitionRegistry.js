@@ -90,6 +90,9 @@ export function getMetricDefinition(termOrKey) {
     calculationFormula: entry.formula || '',
     dataSource: entry.dataSource || inferDataSource(category),
     unit: inferUnit(entry),
+    valueType: entry.valueType || (/forecast|project|scenario|model/i.test(`${key} ${entry.definition || ''}`) ? 'forecast' : (/estimate|default|benchmark|target|expected|modeled/i.test(`${key} ${entry.definition || ''}`) ? 'estimated' : 'actual')),
+    includedRecords: entry.includedRecords || 'Active non-cancelled surgical cases scoped to selected facility and reporting period.',
+    reportingPeriod: entry.reportingPeriod || 'Follows active global facility & date-range filter.',
     interpretation: entry.interpretation || entry.benchmark || '',
     benchmarkOrTarget: entry.benchmark || '',
     limitations:

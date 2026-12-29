@@ -13,9 +13,11 @@ import {
   UserCheck,
   Sliders,
   Layers,
-  Sparkles
+  Sparkles,
+  AlertTriangle
 } from 'lucide-react';
 import ModuleOverviewAnalysisView from './ModuleOverviewAnalysisView';
+import DataTable from './ui/DataTable';
 import {
   BENCHMARK_TIERS,
   calculateFinancialYieldMetrics,
@@ -24,11 +26,13 @@ import {
   filterSurgeonBlockUtilization
 } from '../services/orUtilizationMetricsService';
 import { buildLiveOrAndBlockUtilization } from '../services/liveCaseLogAnalyticsService';
+import { formatSurgeonLabel } from '../utils/caseIdentity';
 import { db } from '../lib/supabase';
 import './OrUtilizationMetricsView.css';
 
 export default function OrUtilizationMetricsView({
   surgeries: propSurgeries,
+  patients: _patients = [],
   operatingRooms: propOperatingRooms = null,
   orBlockSchedule: propOrBlockSchedule = null,
   blockDefinitions: propBlockDefinitions = null,
@@ -41,6 +45,8 @@ export default function OrUtilizationMetricsView({
   const [activeSubTab, setActiveSubTab] = useState('rooms'); // 'rooms', 'daily_or', 'surgeons', 'financial'
   const [roomSnapshots, setRoomSnapshots] = useState([]);
   const [dailyRoomBreakdown, setDailyRoomBreakdown] = useState([]);
+  const [missingTurnoverCases, setMissingTurnoverCases] = useState([]);
+  const [missingToScope, setMissingToScope] = useState('follow_on'); // 'follow_on' | 'all'
   const [surgeonSnapshots, setSurgeonSnapshots] = useState([]);
   const [toastMessage, setToastMessage] = useState(null);
   const [showOverview, setShowOverview] = useState(false);
@@ -70,12 +76,15 @@ export default function OrUtilizationMetricsView({
         windowEndDate
       });
 
-      const mappedRooms = utilBundle.roomSnapshots.map((r) => ({
-        ...r,
-        utilization_tier: r.raw_utilization_pct >= 85
-          ? 'EXCEEDS_BENCHMARK'
-          : (r.raw_utilization_pct >= 75 ? 'MEETS_BENCHMARK' : (r.raw_utilization_pct >= 60 ? 'UNDERUTILIZED_WARNING' : 'CRITICAL_UNDERUTILIZATION'))
-      }));
+      const mappedRooms = utilBundle.roomSnapshots.map((r) => {
+        const primaryUtil = Number(r.turnover_inclusive_utilization_pct ?? r.raw_utilization_pct ?? 0);
+        return {
+          ...r,
+          utilization_tier: primaryUtil >= 85
+            ? 'EXCEEDS_BENCHMARK'
+            : (primaryUtil >= 75 ? 'MEETS_BENCHMARK' : (primaryUtil >= 60 ? 'UNDERUTILIZED_WARNING' : 'CRITICAL_UNDERUTILIZATION'))
+        };
+      });
 
       const mappedSurgeons = utilBundle.surgeonSnapshots.map((s) => ({
         ...s,
@@ -88,6 +97,7 @@ export default function OrUtilizationMetricsView({
 
       setRoomSnapshots(mappedRooms);
       setDailyRoomBreakdown(utilBundle.dailyRoomBreakdown);
+      setMissingTurnoverCases(utilBundle.missingTurnoverCases || []);
       setSurgeonSnapshots(mappedSurgeons);
     } catch (err) {
       console.error('Failed to load OR utilization metrics:', err);
@@ -119,10 +129,22 @@ export default function OrUtilizationMetricsView({
     setTimeout(() => setToastMessage(null), 3000);
   };
 
+  const followOnMissingTurnoverCount = useMemo(
+    () => missingTurnoverCases.filter((m) => !m.is_first_case).length,
+    [missingTurnoverCases]
+  );
+
+  const visibleMissingTurnoverCases = useMemo(
+    () => (missingToScope === 'follow_on'
+      ? missingTurnoverCases.filter((m) => !m.is_first_case)
+      : missingTurnoverCases),
+    [missingTurnoverCases, missingToScope]
+  );
+
   // Facility Rollup KPIs
   const kpis = useMemo(() => {
-    return calculateFacilityUtilizationKpis(roomSnapshots, surgeonSnapshots);
-  }, [roomSnapshots, surgeonSnapshots]);
+    return calculateFacilityUtilizationKpis(dailyRoomBreakdown.length > 0 ? dailyRoomBreakdown : roomSnapshots, surgeonSnapshots);
+  }, [dailyRoomBreakdown, roomSnapshots, surgeonSnapshots]);
 
   // Filtered Room Snapshots
   const filteredRooms = useMemo(() => {
@@ -218,14 +240,14 @@ export default function OrUtilizationMetricsView({
 
       {/* 5-Card Operational Ribbon */}
       <div className="metrics-ribbon">
-        <div className="metric-card card-accent-blue" style={{ cursor: 'help' }} title="Gross Staffed Util: Percentage of total staffed operating room hours spent in-room with a patient.">
+        <div className="metric-card card-accent-blue" style={{ cursor: 'help' }} title="OR Utilization (with Turnover): Percentage of total staffed operating room hours occupied by both in-room surgical case time and room turnover time.">
           <div className="metric-header">
-            <span className="metric-title">Gross Staffed Util</span>
+            <span className="metric-title">OR Utilization (w/ TO)</span>
             <Activity size={18} className="text-blue" />
           </div>
-          <div className="metric-value">{kpis.grossStaffedUtilPct}%</div>
+          <div className="metric-value">{kpis.turnoverInclusivePct}%</div>
           <div className="metric-footer">
-            {kpis.totalInRoomHours}h in-room of {kpis.totalStaffedHours}h staffed
+            {kpis.totalInRoomHours}h in-room + {kpis.totalTurnoverHours}h TO of {kpis.totalStaffedHours}h staffed
           </div>
         </div>
 
@@ -240,14 +262,14 @@ export default function OrUtilizationMetricsView({
           </div>
         </div>
 
-        <div className="metric-card card-accent-teal" style={{ cursor: 'help' }} title="Turnover Occupancy: Percentage of staffed OR hours occupied by both in-room case time and capped room turnover time.">
+        <div className="metric-card card-accent-teal" style={{ cursor: 'help' }} title="In-Room Only Util: Gross staffed utilization excluding turnover changeover time.">
           <div className="metric-header">
-            <span className="metric-title">Turnover Occupancy</span>
+            <span className="metric-title">In-Room Only Util</span>
             <Layers size={18} className="text-teal" />
           </div>
-          <div className="metric-value">{kpis.turnoverInclusivePct}%</div>
+          <div className="metric-value">{kpis.grossStaffedUtilPct}%</div>
           <div className="metric-footer">
-            Includes {kpis.totalTurnoverHours}h capped changeover time
+            {kpis.totalInRoomHours}h in-room of {kpis.totalStaffedHours}h staffed (excl. TO)
           </div>
         </div>
 
@@ -308,6 +330,14 @@ export default function OrUtilizationMetricsView({
           <DollarSign size={16} />
           <span>Financial Yield & Contribution per OR Hour</span>
         </button>
+        <button
+          type="button"
+          className={`tab-btn ${activeSubTab === 'missing_to' ? 'active' : ''}`}
+          onClick={() => setActiveSubTab('missing_to')}
+        >
+          <AlertTriangle size={16} />
+          <span>Missing Turnover ({followOnMissingTurnoverCount})</span>
+        </button>
       </div>
 
       {/* VIEW 1: OPERATING SUITE UTILIZATION MATRIX */}
@@ -358,8 +388,8 @@ export default function OrUtilizationMetricsView({
                     <th style={{ cursor: 'help' }} title="In-Room Case Time: Total wheels-in to wheels-out surgical case time.">In-Room Case Time</th>
                     <th style={{ cursor: 'help' }} title="Turnover Time: Total changeover time between consecutive cases.">Turnover Time</th>
                     <th style={{ cursor: 'help' }} title="Idle Staffed Time: Unutilized staffed OR time remaining after case and turnover minutes.">Idle Staffed Time</th>
-                    <th style={{ cursor: 'help' }} title="Raw Util %: In-Room Case Time divided by Staffed Shift time.">Raw Util %</th>
-                    <th style={{ cursor: 'help' }} title="Turnover-Inclusive %: (In-Room Case Time + Turnover Time) divided by Staffed Shift time.">Turnover-Inclusive %</th>
+                    <th style={{ cursor: 'help' }} title="OR Util % (with Turnover): (In-Room Case Time + Turnover Time) divided by Staffed Shift time.">OR Util % (w/ TO)</th>
+                    <th style={{ cursor: 'help' }} title="In-Room Only %: In-Room Case Time divided by Staffed Shift time (excluding turnover).">In-Room Only %</th>
                     <th style={{ cursor: 'help' }} title="Prime-Time Util %: Case utilization within the core 07:00–15:00 prime-time window.">Prime-Time Util %</th>
                     <th style={{ cursor: 'help' }} title="Cases: Total number of non-cancelled surgical cases performed in this room.">Cases</th>
                   </tr>
@@ -373,10 +403,10 @@ export default function OrUtilizationMetricsView({
                     </tr>
                   ) : (
                     filteredRooms.map(r => {
-                      const staffedHrs = (r.staffed_minutes / 60).toFixed(1);
-                      const inRoomHrs = (r.in_room_case_minutes / 60).toFixed(1);
-                      const turnoverHrs = (r.turnover_minutes / 60).toFixed(1);
-                      const idleHrs = (r.unutilized_staffed_minutes / 60).toFixed(1);
+                      const staffedHrs = (r.staffed_minutes / 60).toFixed(2);
+                      const inRoomHrs = (r.in_room_case_minutes / 60).toFixed(2);
+                      const turnoverHrs = (r.turnover_minutes / 60).toFixed(2);
+                      const idleHrs = (r.unutilized_staffed_minutes / 60).toFixed(2);
 
                       return (
                         <tr
@@ -420,6 +450,17 @@ export default function OrUtilizationMetricsView({
                             <div className="numeric-cell">
                               <span>{turnoverHrs} hrs</span>
                               <span className="cell-subtext">{r.turnover_minutes} mins</span>
+                              {r.turnover_minutes > 0 && (
+                                <span
+                                  className="cell-subtext"
+                                  title="Manual = turnover entered on the case record. Default = no turnover entered, so the 25-minute rule (or the actual gap if under 25m) was applied."
+                                  style={{ cursor: 'help' }}
+                                >
+                                  <span style={{ color: '#0f766e', fontWeight: 700 }}>Manual {Number(r.recorded_turnover_minutes || 0)}m</span>
+                                  {' · '}
+                                  <span style={{ color: '#b45309', fontWeight: 700 }}>Default {Number(r.imputed_turnover_minutes || 0)}m</span>
+                                </span>
+                              )}
                             </div>
                           </td>
                           <td>
@@ -433,18 +474,18 @@ export default function OrUtilizationMetricsView({
                           <td>
                             <div className="progress-cell-group">
                               <div className="progress-value-row">
-                                <span className="font-bold">{r.raw_utilization_pct}%</span>
+                                <span className="font-bold">{r.turnover_inclusive_utilization_pct}%</span>
                               </div>
                               <div className="util-progress-bar">
                                 <div
-                                  className={`util-progress-fill ${r.raw_utilization_pct >= 80 ? 'fill-emerald' : r.raw_utilization_pct >= 65 ? 'fill-blue' : 'fill-amber'}`}
-                                  style={{ width: `${Math.min(100, r.raw_utilization_pct)}%` }}
+                                  className={`util-progress-fill ${r.turnover_inclusive_utilization_pct >= 80 ? 'fill-emerald' : r.turnover_inclusive_utilization_pct >= 65 ? 'fill-blue' : 'fill-amber'}`}
+                                  style={{ width: `${Math.min(100, r.turnover_inclusive_utilization_pct)}%` }}
                                 />
                               </div>
                             </div>
                           </td>
                           <td>
-                            <span className="turnover-pill">{r.turnover_inclusive_utilization_pct}%</span>
+                            <span className="turnover-pill">{r.raw_utilization_pct}%</span>
                           </td>
                           <td>
                             <span className={`prime-pill ${r.prime_time_utilization_pct >= 80 ? 'pill-emerald' : r.prime_time_utilization_pct >= 70 ? 'pill-blue' : 'pill-amber'}`}>
@@ -536,7 +577,7 @@ export default function OrUtilizationMetricsView({
                     >
                       <span>{g.room_name || `OR ${g.room_number}`}</span>
                       <span className="or-wise-pill-meta">
-                        {g.days.length}d · {(g.unusedMins / 60).toFixed(1)}h unused
+                        {g.days.length}d · {(g.unusedMins / 60).toFixed(2)}h unused
                       </span>
                     </button>
                   ))}
@@ -551,6 +592,7 @@ export default function OrUtilizationMetricsView({
                 <div className="or-wise-groups-list">
                   {visibleGroups.map((g) => {
                     const rawPct = g.staffedMins > 0 ? ((g.inRoomMins / g.staffedMins) * 100).toFixed(2) : '0.00';
+                    const toInclPct = g.staffedMins > 0 ? (((g.inRoomMins + g.turnoverMins) / g.staffedMins) * 100).toFixed(2) : '0.00';
                     return (
                       <div key={g.key} className="or-wise-group-card">
                         <div className="or-wise-group-header">
@@ -564,12 +606,13 @@ export default function OrUtilizationMetricsView({
                             </div>
                           </div>
                           <div className="or-wise-group-totals">
-                            <span>Staffed: <strong>{(g.staffedMins / 60).toFixed(1)}h</strong></span>
-                            <span>Used: <strong>{(g.usedMins / 60).toFixed(1)}h</strong></span>
+                            <span>Staffed: <strong>{(g.staffedMins / 60).toFixed(2)}h</strong></span>
+                            <span>Used: <strong>{(g.usedMins / 60).toFixed(2)}h</strong></span>
                             <span className="or-wise-unused-chip">
-                              Unused: <strong>{(g.unusedMins / 60).toFixed(1)} hrs</strong> ({g.unusedMins.toLocaleString()} mins)
+                              Unused: <strong>{(g.unusedMins / 60).toFixed(2)} hrs</strong> ({g.unusedMins.toLocaleString()} mins)
                             </span>
-                            <span>Raw Util: <strong>{rawPct}%</strong></span>
+                            <span>OR Util (w/ TO): <strong>{toInclPct}%</strong></span>
+                            <span className="cell-subtext">In-room: {rawPct}%</span>
                           </div>
                         </div>
 
@@ -582,7 +625,8 @@ export default function OrUtilizationMetricsView({
                                 <th>Capacity Source</th>
                                 <th>In-Room + Turnover</th>
                                 <th>Daily Unused OR Time</th>
-                                <th>Raw Util %</th>
+                                <th>OR Util % (w/ TO)</th>
+                                <th>In-Room Only %</th>
                                 <th>Cases (Surgeons)</th>
                               </tr>
                             </thead>
@@ -592,26 +636,34 @@ export default function OrUtilizationMetricsView({
                                   <td><strong style={{ whiteSpace: 'nowrap' }}>{d.date}</strong></td>
                                   <td>
                                     <div className="numeric-cell">
-                                      <strong>{(d.staffed_minutes / 60).toFixed(1)} hrs</strong>
+                                      <strong>{(d.staffed_minutes / 60).toFixed(2)} hrs</strong>
                                       <span className="cell-subtext">{d.staffed_minutes} mins</span>
                                     </div>
                                   </td>
                                   <td><span className="cell-subtext">{d.capacity_source}</span></td>
                                   <td>
                                     <div className="numeric-cell">
-                                      <span>{(d.used_total_minutes / 60).toFixed(1)} hrs</span>
+                                      <span>{(d.used_total_minutes / 60).toFixed(2)} hrs</span>
                                       <span className="cell-subtext">{d.in_room_case_minutes}m case + {d.turnover_minutes}m TO</span>
+                                      {d.turnover_minutes > 0 && (d.recorded_turnover_minutes != null || d.imputed_turnover_minutes != null) && (
+                                        <span className="cell-subtext">
+                                          <span style={{ color: '#0f766e', fontWeight: 700 }}>Manual {Number(d.recorded_turnover_minutes || 0)}m</span>
+                                          {' · '}
+                                          <span style={{ color: '#b45309', fontWeight: 700 }}>Default {Number(d.imputed_turnover_minutes || 0)}m</span>
+                                        </span>
+                                      )}
                                     </div>
                                   </td>
                                   <td>
                                     <div className="numeric-cell">
                                       <span className={d.unused_or_minutes >= 120 ? 'text-amber font-bold' : 'text-slate'}>
-                                        {(d.unused_or_minutes / 60).toFixed(1)} hrs
+                                        {(d.unused_or_minutes / 60).toFixed(2)} hrs
                                       </span>
                                       <span className="cell-subtext">{d.unused_or_minutes} mins unused</span>
                                     </div>
                                   </td>
-                                  <td><strong>{d.raw_utilization_pct}%</strong></td>
+                                  <td><strong>{d.turnover_inclusive_utilization_pct}%</strong></td>
+                                  <td><span className="turnover-pill">{d.raw_utilization_pct}%</span></td>
                                   <td>
                                     <span>{d.case_count} case{d.case_count === 1 ? '' : 's'}</span>
                                     <span className="cell-subtext"> · {d.surgeons_count} doc{d.surgeons_count === 1 ? '' : 's'}</span>
@@ -871,6 +923,113 @@ export default function OrUtilizationMetricsView({
         </div>
       )}
 
+      {/* VIEW 5: CASES WITH NO TURNOVER TIME ADDED */}
+      {activeSubTab === 'missing_to' && (
+        <div className="util-tab-content">
+          <div className="table-card">
+            <div className="table-header-info">
+              <AlertTriangle size={18} className="text-amber" />
+              <h3>Cases With No Turnover Time Recorded</h3>
+              <span className="table-hint">
+                Highlights cases missing SIS turnover minutes or recorded as 0m. Every active surgery receives <strong>Manual</strong> (when recorded &gt; 0m), <strong>Default (gap)</strong> (when a 1–24m clock gap sits between consecutive cases), or <strong>Default 25m</strong> (Case 1, gap ≥ 25m, back-to-back 0m gap, or missing clock times).
+              </span>
+            </div>
+
+            <div className="or-wise-filter-strip">
+              <button
+                type="button"
+                className={`or-wise-pill ${missingToScope === 'follow_on' ? 'active' : ''}`}
+                onClick={() => setMissingToScope('follow_on')}
+              >
+                <span>Follow-On Cases Only (Case 2+)</span>
+                <span className="or-wise-pill-meta">{followOnMissingTurnoverCount}</span>
+              </button>
+              <button
+                type="button"
+                className={`or-wise-pill ${missingToScope === 'all' ? 'active' : ''}`}
+                onClick={() => setMissingToScope('all')}
+              >
+                <span>All Cases w/ No Turnover (incl. Case 1)</span>
+                <span className="or-wise-pill-meta">{missingTurnoverCases.length}</span>
+              </button>
+            </div>
+
+            <DataTable
+              tableClassName="or-util-table"
+              data={visibleMissingTurnoverCases}
+              rowKey="id"
+              defaultSortKey="date"
+              defaultSortDir="desc"
+              defaultPageSize={25}
+              searchPlaceholder="Search date, suite, surgeon, procedure..."
+              emptyMessage="All follow-on cases in this period have turnover time recorded."
+              columns={[
+                { key: 'date', header: 'Date (DOS)', cellStyle: { whiteSpace: 'nowrap' }, render: (r) => <strong>{r.date}</strong> },
+                { key: 'room_name', header: 'Suite', render: (r) => <span className="badge-room" style={{ whiteSpace: 'nowrap' }}>{r.room_name}</span> },
+                {
+                  key: 'case_index',
+                  header: 'Seq',
+                  render: (r) => (
+                    <span className="cell-subtext" style={{ whiteSpace: 'nowrap' }}>
+                      {r.case_index} of {r.cases_in_room_day}
+                    </span>
+                  )
+                },
+                {
+                  key: 'start_time',
+                  header: 'Time Window',
+                  cellStyle: { whiteSpace: 'nowrap' },
+                  render: (r) => <span>{r.start_time}–{r.end_time}</span>
+                },
+                { key: 'surgeon_name', header: 'Surgeon', render: (r) => <strong>{formatSurgeonLabel(r.surgeon_name)}</strong> },
+                { key: 'procedure_label', header: 'Procedure / CPT', render: (r) => <span className="cell-subtext">{r.procedure_label}</span> },
+                { key: 'duration_minutes', header: 'Duration', render: (r) => <span>{r.duration_minutes}m</span> },
+                {
+                  key: 'recorded_turnover_minutes',
+                  header: 'Recorded TO',
+                  sortValue: (r) => (r.has_recorded_turnover ? r.recorded_turnover_minutes : -1),
+                  render: (r) => (r.has_recorded_turnover ? <strong>0m</strong> : <span className="text-amber font-bold">Not Set</span>)
+                },
+                {
+                  key: 'clock_gap_minutes',
+                  header: 'Clock Gap',
+                  sortValue: (r) => (r.clock_gap_minutes ?? -1),
+                  render: (r) => {
+                    if (r.is_first_case) return <span className="cell-subtext">— (Case 1)</span>;
+                    if (r.clock_gap_minutes === null) return <span className="cell-subtext">—</span>;
+                    return r.clock_gap_minutes > 0
+                      ? <strong className="text-amber">{r.clock_gap_minutes}m gap</strong>
+                      : <span className="cell-subtext">0m back-to-back</span>;
+                  }
+                },
+                {
+                  key: 'applied_turnover_minutes',
+                  header: 'Applied TO (25m Rule)',
+                  sortValue: (r) => (r.applied_turnover_minutes ?? 0),
+                  render: (r) => {
+                    if (r.applied_turnover_source === 'GAP_CAPPED') {
+                      return <strong className="text-amber">{r.applied_turnover_minutes}m (Default · Actual Gap)</strong>;
+                    }
+                    return <strong style={{ color: '#0f766e' }}>{r.applied_turnover_minutes ?? 25}m (Default 25m)</strong>;
+                  }
+                },
+                {
+                  key: 'status_code',
+                  header: 'Audit Status',
+                  render: (r) => {
+                    if (r.status_code === 'MISSING_WITH_GAP') return <span className="prime-pill pill-amber">Missing TO · Gap</span>;
+                    if (r.status_code === 'ZERO_WITH_GAP') return <span className="prime-pill pill-amber">0m Recorded · Gap</span>;
+                    if (r.status_code === 'ZERO_BACK_TO_BACK') return <span className="prime-pill pill-blue">Back-to-Back (0m)</span>;
+                    if (r.status_code === 'CASE_1') return <span className="prime-pill pill-blue">Case 1 (No Prior)</span>;
+                    return <span className="prime-pill pill-amber">Not Set</span>;
+                  }
+                }
+              ]}
+            />
+          </div>
+        </div>
+      )}
+
       {/* Modal: Surgeon Block Rightsizing Governance */}
       {showRightsizingModal && selectedSurgeonBlock && (
         <div className="or-util-modal-backdrop">
@@ -992,26 +1151,33 @@ export default function OrUtilizationMetricsView({
             <div className="or-util-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
               <div className="or-room-formula-box">
                 <div><strong>Staffed Shift Rule:</strong> Active Operating Days × 540 mins (9 hrs/day, or configured block/shift window)</div>
-                <div><strong>Raw Util %:</strong> ({selectedRoom.in_room_case_minutes.toLocaleString()} in-room mins ÷ {selectedRoom.staffed_minutes.toLocaleString()} staffed mins) × 100 = <strong>{selectedRoom.raw_utilization_pct}%</strong></div>
-                <div><strong>Turnover-Inclusive %:</strong> (({selectedRoom.in_room_case_minutes.toLocaleString()} + {selectedRoom.turnover_minutes.toLocaleString()}) ÷ {selectedRoom.staffed_minutes.toLocaleString()}) × 100 = <strong>{selectedRoom.turnover_inclusive_utilization_pct}%</strong></div>
+                <div><strong>OR Util % (with Turnover):</strong> (({selectedRoom.in_room_case_minutes.toLocaleString()} in-room + {selectedRoom.turnover_minutes.toLocaleString()} TO) ÷ {selectedRoom.staffed_minutes.toLocaleString()} staffed) × 100 = <strong>{selectedRoom.turnover_inclusive_utilization_pct}%</strong></div>
+                <div><strong>In-Room Only %:</strong> ({selectedRoom.in_room_case_minutes.toLocaleString()} ÷ {selectedRoom.staffed_minutes.toLocaleString()}) × 100 = <strong>{selectedRoom.raw_utilization_pct}%</strong></div>
               </div>
 
               <div className="or-room-stats-grid">
                 <div className="or-room-stat-card">
                   <span>Staffed Shift</span>
-                  <strong>{(selectedRoom.staffed_minutes / 60).toFixed(1)} hrs ({selectedRoom.staffed_minutes.toLocaleString()}m)</strong>
+                  <strong>{(selectedRoom.staffed_minutes / 60).toFixed(2)} hrs ({selectedRoom.staffed_minutes.toLocaleString()}m)</strong>
                 </div>
                 <div className="or-room-stat-card">
                   <span>In-Room Case Time</span>
-                  <strong>{(selectedRoom.in_room_case_minutes / 60).toFixed(1)} hrs ({selectedRoom.in_room_case_minutes.toLocaleString()}m)</strong>
+                  <strong>{(selectedRoom.in_room_case_minutes / 60).toFixed(2)} hrs ({selectedRoom.in_room_case_minutes.toLocaleString()}m)</strong>
                 </div>
                 <div className="or-room-stat-card">
                   <span>Turnover Time</span>
-                  <strong>{(selectedRoom.turnover_minutes / 60).toFixed(1)} hrs ({selectedRoom.turnover_minutes.toLocaleString()}m)</strong>
+                  <strong>{(selectedRoom.turnover_minutes / 60).toFixed(2)} hrs ({selectedRoom.turnover_minutes.toLocaleString()}m)</strong>
+                  <span style={{ fontSize: '0.75rem', marginTop: '2px' }}>
+                    <span style={{ color: '#0f766e', fontWeight: 700 }}>Manual {Number(selectedRoom.recorded_turnover_minutes || 0)}m</span>
+                    {' · '}
+                    <span style={{ color: '#b45309', fontWeight: 700 }}>
+                      Default {Number(selectedRoom.imputed_turnover_minutes || 0)}m ({Number(selectedRoom.default_25m_turnover_count || 0)} × 25m, {Number(selectedRoom.gap_capped_turnover_count || 0)} gap-based)
+                    </span>
+                  </span>
                 </div>
                 <div className="or-room-stat-card">
                   <span>Idle Staffed Time</span>
-                  <strong>{(selectedRoom.unutilized_staffed_minutes / 60).toFixed(1)} hrs ({selectedRoom.unutilized_staffed_minutes.toLocaleString()}m)</strong>
+                  <strong>{(selectedRoom.unutilized_staffed_minutes / 60).toFixed(2)} hrs ({selectedRoom.unutilized_staffed_minutes.toLocaleString()}m)</strong>
                 </div>
                 <div className="or-room-stat-card">
                   <span>Prime-Time Util %</span>
@@ -1033,9 +1199,9 @@ export default function OrUtilizationMetricsView({
                 return (
                   <div>
                     <div style={{ fontSize: '0.78rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)', marginBottom: '6px' }}>
-                      Daily Activity ({roomDays.length} day{roomDays.length === 1 ? '' : 's'}, showing latest {Math.min(12, roomDays.length)})
+                      Daily Activity ({roomDays.length} day{roomDays.length === 1 ? '' : 's'})
                     </div>
-                    <div style={{ maxHeight: '220px', overflowY: 'auto', border: '1px solid var(--border-light)', borderRadius: '8px' }}>
+                    <div style={{ maxHeight: '300px', overflowY: 'auto', border: '1px solid var(--border-light)', borderRadius: '8px' }}>
                       <table className="or-util-table" style={{ fontSize: '0.78rem' }}>
                         <thead>
                           <tr>
@@ -1045,19 +1211,30 @@ export default function OrUtilizationMetricsView({
                             <th>Turnover</th>
                             <th>Staffed</th>
                             <th>Idle</th>
-                            <th>Util %</th>
+                            <th>OR Util % (w/ TO)</th>
+                            <th>In-Room Only %</th>
                           </tr>
                         </thead>
                         <tbody>
-                          {roomDays.slice(0, 12).map((d, idx) => (
+                          {roomDays.map((d, idx) => (
                             <tr key={idx}>
                               <td>{d.date}</td>
                               <td>{d.case_count ?? d.cases ?? 0}</td>
                               <td>{d.in_room_case_minutes ?? d.in_room_minutes ?? d.occupied_minutes ?? 0}m</td>
-                              <td>{d.turnover_minutes ?? 0}m</td>
+                              <td>
+                                <div>{d.turnover_minutes ?? 0}m</div>
+                                {d.turnover_minutes > 0 && (d.recorded_turnover_minutes != null || d.imputed_turnover_minutes != null) && (
+                                  <div style={{ fontSize: '0.68rem', whiteSpace: 'nowrap' }}>
+                                    <span style={{ color: '#0f766e', fontWeight: 700 }}>M {Number(d.recorded_turnover_minutes || 0)}m</span>
+                                    {' · '}
+                                    <span style={{ color: '#b45309', fontWeight: 700 }}>D {Number(d.imputed_turnover_minutes || 0)}m</span>
+                                  </div>
+                                )}
+                              </td>
                               <td>{d.staffed_minutes ?? 540}m</td>
                               <td>{d.unused_or_minutes ?? d.idle_minutes ?? d.unutilized_minutes ?? 0}m</td>
-                              <td><strong>{d.raw_utilization_pct ?? d.utilization_pct ?? 0}%</strong></td>
+                              <td><strong>{d.turnover_inclusive_utilization_pct ?? d.raw_utilization_pct ?? 0}%</strong></td>
+                              <td><span className="turnover-pill">{d.raw_utilization_pct ?? d.utilization_pct ?? 0}%</span></td>
                             </tr>
                           ))}
                         </tbody>

@@ -87,7 +87,9 @@ export default function RevenueLeakageView({
 
   // Refresh data handler
   const handleRefresh = () => {
-    setOpportunities([...revenueLeakageService.getOpportunities()]);
+    if (!isLiveMode) {
+      setLocalOpportunities([...revenueLeakageService.getOpportunities()]);
+    }
     setRules([...revenueLeakageService.getRules()]);
   };
 
@@ -136,7 +138,9 @@ export default function RevenueLeakageView({
         });
       }
 
-      setOpportunities([...revenueLeakageService.getOpportunities()]);
+      if (!isLiveMode) {
+        setLocalOpportunities([...revenueLeakageService.getOpportunities()]);
+      }
       closeModal();
     } catch (err) {
       alert(`Action failed: ${err.message}`);
@@ -396,7 +400,7 @@ export default function RevenueLeakageView({
                             {statusMeta.label}
                           </span>
                         </td>
-                        <td style={{ fontSize: '0.75rem', color: opp.status === 'UNDER_REVIEW' && opp.filing_deadline && opp.filing_deadline < '2026-12-01' ? '#f43f5e' : 'var(--text-secondary)' }}>
+                        <td style={{ fontSize: '0.75rem', color: opp.status === 'UNDER_REVIEW' && opp.filing_deadline && opp.filing_deadline < new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10) ? '#f43f5e' : 'var(--text-secondary)' }}>
                           {opp.filing_deadline || 'N/A'}
                         </td>
                         <td>

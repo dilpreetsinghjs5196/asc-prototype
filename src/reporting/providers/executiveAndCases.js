@@ -189,9 +189,10 @@ export function monthlyCfo(ctx) {
 
 // ---------------------------------------------------------------------------- PR-03
 export function monthlyCaseLog(ctx) {
+  const isPresent = (v) => v !== null && v !== undefined && String(v).trim() !== '' && v !== F.UNKNOWN;
   const completeness = (r) => {
-    const checks = [r.f.grossCharges.value !== null, r.f.expectedReimbursement.value !== null, F.payerName(r.s) !== null, F.cptCodes(r.s).length > 0,
-      F.operatingRoom(r.s) !== null, r.f.directClinicalCost.value !== null, r.f.netCollections.value !== null, F.surgeonName(r.s) !== null];
+    const checks = [r.f.grossCharges.value !== null, r.f.expectedReimbursement.value !== null, isPresent(F.payerName(r.s)), F.cptCodes(r.s).length > 0,
+      F.operatingRoom(r.s) !== null, r.f.directClinicalCost.value !== null, r.f.netCollections.value !== null, isPresent(F.surgeonName(r.s))];
     return Math.round((checks.filter(Boolean).length / checks.length) * 1000) / 10;
   };
   const sorted = [...ctx.inScope].sort((a, b) => (a.dos === b.dos ? String(F.caseId(a.s)).localeCompare(String(F.caseId(b.s))) : a.dos.localeCompare(b.dos)));

@@ -347,24 +347,24 @@ export default function FacilityImplantPricing({
       <div className="pricing-metrics-grid">
         <div className="pricing-metric-card card-emerald">
           <span className="metric-card-label">Active Schedules</span>
-          <span className="metric-card-value">{scheduleMetrics.activeSchedules || 2}</span>
+          <span className="metric-card-value">{scheduleMetrics.activeSchedules ?? 0}</span>
           <span className="metric-card-subtitle">Authoritative contract price books</span>
         </div>
         <div className="pricing-metric-card card-blue">
           <span className="metric-card-label">Matched Invoices</span>
-          <span className="metric-card-value">{invoiceMetrics.fullyMatchedCount || 1}</span>
+          <span className="metric-card-value">{invoiceMetrics.fullyMatchedCount ?? 0}</span>
           <span className="metric-card-subtitle">Reconciled to PO & case devices</span>
         </div>
         <div className="pricing-metric-card card-rose">
           <span className="metric-card-label">Price Variance Breaches</span>
-          <span className="metric-card-value">{invoiceMetrics.varianceFlaggedCount || 1}</span>
+          <span className="metric-card-value">{invoiceMetrics.varianceFlaggedCount ?? 0}</span>
           <span className="metric-card-subtitle">Exceeding contract rates</span>
         </div>
         <div className="pricing-metric-card card-amber">
           <span className="metric-card-label">Benchmark Savings Opportunity</span>
           <span className="metric-card-value">
             {canViewCosts
-              ? `$${(benchmarkOpportunity || 15400).toLocaleString()}`
+              ? `$${(benchmarkOpportunity ?? 0).toLocaleString()}`
               : '[CONFIDENTIAL]'}
           </span>
           <span className="metric-card-subtitle">Annualized GPO 25th percentile delta</span>
@@ -728,7 +728,7 @@ export default function FacilityImplantPricing({
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: '1rem' }}>
             {benchmarks.map((bench) => (
               <div key={bench.id} className="benchmark-card">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>

@@ -407,7 +407,7 @@ export default function ClaimsModelView({
             </span>
           </div>
           <div className="kpi-meta-row mt-2">
-            <span className="kpi-badge badge-sky">Billed: ${kpis.totalBilledAmount.toLocaleString()}</span>
+            <span className="kpi-badge badge-sky">Billed: ${Number(kpis.totalBilledAmount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
             <span className="kpi-subtext">{filteredClaims.length} of {claims.length} Claims</span>
           </div>
         </div>
@@ -475,7 +475,7 @@ export default function ClaimsModelView({
               <span className="stage-count">{pipelineStats.preSubmission.count}</span>
             </div>
             <div className="stage-bar"><div className="stage-fill fill-slate" style={{ width: '100%' }}></div></div>
-            <div className="stage-amt">${pipelineStats.preSubmission.amount.toLocaleString()}</div>
+            <div className="stage-amt">${Number(pipelineStats.preSubmission.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
           </div>
 
           <div className="pipeline-stage">
@@ -484,7 +484,7 @@ export default function ClaimsModelView({
               <span className="stage-count">{pipelineStats.transmission.count}</span>
             </div>
             <div className="stage-bar"><div className="stage-fill fill-sky" style={{ width: '100%' }}></div></div>
-            <div className="stage-amt">${pipelineStats.transmission.amount.toLocaleString()}</div>
+            <div className="stage-amt">${Number(pipelineStats.transmission.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
           </div>
 
           <div className="pipeline-stage">
@@ -493,7 +493,7 @@ export default function ClaimsModelView({
               <span className="stage-count">{pipelineStats.adjudication.count}</span>
             </div>
             <div className="stage-bar"><div className="stage-fill fill-amber" style={{ width: '100%' }}></div></div>
-            <div className="stage-amt">${pipelineStats.adjudication.amount.toLocaleString()}</div>
+            <div className="stage-amt">${Number(pipelineStats.adjudication.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
           </div>
 
           <div className="pipeline-stage">
@@ -502,7 +502,7 @@ export default function ClaimsModelView({
               <span className="stage-count">{pipelineStats.paid.count}</span>
             </div>
             <div className="stage-bar"><div className="stage-fill fill-emerald" style={{ width: '100%' }}></div></div>
-            <div className="stage-amt">${pipelineStats.paid.amount.toLocaleString()}</div>
+            <div className="stage-amt">${Number(pipelineStats.paid.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
           </div>
 
           <div className="pipeline-stage">
@@ -511,7 +511,7 @@ export default function ClaimsModelView({
               <span className="stage-count">{pipelineStats.denied.count}</span>
             </div>
             <div className="stage-bar"><div className="stage-fill fill-rose" style={{ width: '100%' }}></div></div>
-            <div className="stage-amt">${pipelineStats.denied.amount.toLocaleString()}</div>
+            <div className="stage-amt">${Number(pipelineStats.denied.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
           </div>
         </div>
       </div>

@@ -52,3 +52,6 @@ verify_jwt = true
 
 [functions.ingest-sis-staging]
 verify_jwt = true
+
+[functions.send-assistant-email]
+verify_jwt = true

@@ -13,7 +13,9 @@ import {
   AlertTriangle,
   X,
   FileText,
-  ClipboardCheck
+  ClipboardCheck,
+  Printer,
+  Download
 } from 'lucide-react';
 import {
   CANONICAL_REVIEW_ACTIONS,
@@ -33,6 +35,7 @@ import {
 } from '../services/surgeonScorecardReportService';
 import { buildLiveReportViewPayloads } from '../services/liveCaseLogAnalyticsService';
 import { loadFacilityOpexConfig } from '../utils/facilityOpexConfig';
+import { downloadRowsCsv, printReportView } from '../utils/reportExportUtils';
 import './SurgeonScorecardReportView.css';
 
 const TIER_BADGE_CLASS = {
@@ -59,7 +62,7 @@ export default function SurgeonScorecardReportView({
       : null
   ), [isLiveMode, surgeries, surgeonsList, operatingRooms, orBlockSchedule, payers, cptCodes, staffList, activeFacility]);
   const facilityId = useMemo(() => normalizeFacilityId(activeFacility), [activeFacility]);
-  const facilityName = typeof activeFacility === 'object' && activeFacility?.name ? activeFacility.name : 'Naples Surgery Center';
+  const facilityName = typeof activeFacility === 'object' && activeFacility?.name ? activeFacility.name : 'Active Surgery Center';
 
   const [activeSubTab, setActiveSubTab] = useState('leaderboard'); // 'leaderboard' | 'benchmarks' | 'cpt_mix' | 'reviews'
   const [selectedEditionId, setSelectedEditionId] = useState('ssr-ed-202611');
@@ -81,6 +84,8 @@ export default function SurgeonScorecardReportView({
   const [cptMix, setCptMix] = useState([]);
   const [peerReviews, setPeerReviews] = useState([]);
   const [dispatchLogs, setDispatchLogs] = useState([]);
+  const [livePeerReviews, setLivePeerReviews] = useState([]);
+  const [liveDispatches, setLiveDispatches] = useState([]);
 
   const [draftWeights, setDraftWeights] = useState({
     weight_contribution_margin_pct: 35,
@@ -118,21 +123,90 @@ export default function SurgeonScorecardReportView({
 
         if (!isMounted) return;
         setConfig(cfg);
-        setBenchmarks(bms);
-        setCptMix(cptRows);
-        setPeerReviews(revs);
-        setDispatchLogs(dsps);
         if (isLiveMode && liveReports) {
+          const isSelfView = actorRole === 'Surgeon Self-View';
+          const rawScorecards = liveReports.surgeon.scorecards || [];
+          let liveCards = rawScorecards.filter(
+            (c) => selectedSpecialty === 'ALL' || String(c.specialty || '').toLowerCase() === String(selectedSpecialty).toLowerCase()
+          );
+          if (isSelfView && liveCards.length > 0) {
+            liveCards = liveCards.map((c, idx) => (idx === 0
+              ? { ...c, is_anonymized_peer: false }
+              : { ...c, surgeon_name: `Peer Surgeon #${idx}`, is_anonymized_peer: true }));
+          }
+          const bySpec = new Map();
+          rawScorecards.forEach((sc) => {
+            const sp = sc.specialty || 'ASC Surgery';
+            if (!bySpec.has(sp)) bySpec.set(sp, []);
+            bySpec.get(sp).push(sc.margin_per_or_hour_usd || 0);
+          });
+          const liveBenchmarks = Array.from(bySpec.entries()).map(([sp, vals], idx) => {
+            const sorted = [...vals].sort((a, b) => a - b);
+            const med = sorted[Math.floor(sorted.length / 2)] || 0;
+            const top = sorted[Math.max(0, Math.floor(sorted.length * 0.75))] || med;
+            return {
+              id: `live-bm-${idx}`,
+              specialty: sp,
+              median_margin_per_or_hour_usd: Math.round(med * 100) / 100,
+              top_quartile_margin_per_or_hour_usd: Math.round(top * 100) / 100,
+              benchmark_turnover_minutes: 15,
+              benchmark_supply_variance_pct: 5,
+              benchmark_doc_completeness_pct: 95,
+            };
+          });
+          const codeByName = new Map(rawScorecards.map((sc) => [sc.surgeon_name, sc.surgeon_code]));
+          const cptAcc = new Map();
+          (surgeries || []).filter((s) => String(s?.status || '').toLowerCase() !== 'cancelled').forEach((s) => {
+            const docName = s.doctor_name || s.surgeon_name || s.doctor || s.surgeons?.name || '';
+            const sCode = codeByName.get(docName) || '';
+            const cpts = Array.isArray(s.cpt_codes) ? s.cpt_codes : String(s.cpt_codes || '').split(/[,;|]/);
+            const primaryCpt = String(cpts[0] || '').trim();
+            if (!sCode || !primaryCpt) return;
+            const key = `${sCode}||${primaryCpt}`;
+            if (!cptAcc.has(key)) {
+              cptAcc.set(key, {
+                id: `live-cmix-${cptAcc.size + 1}`,
+                surgeon_code: sCode,
+                cpt_code: primaryCpt,
+                procedure_label: s.procedure_name || s.label || `CPT ${primaryCpt}`,
+                case_count: 0,
+                marginSum: 0,
+                implantSum: 0,
+                variance_vs_peer_pct: 0,
+              });
+            }
+            const r = cptAcc.get(key);
+            r.case_count += 1;
+            r.marginSum += Number(s.margin || 0);
+            r.implantSum += Number(s.implants_cost ?? s.implants ?? 0);
+          });
+          const liveCptMix = Array.from(cptAcc.values()).map((r) => ({
+            ...r,
+            avg_margin_per_case_usd: r.case_count > 0 ? Math.round((r.marginSum / r.case_count) * 100) / 100 : 0,
+            implant_cost_per_case_usd: r.case_count > 0 ? Math.round((r.implantSum / r.case_count) * 100) / 100 : 0,
+          }));
           setTelemetry(liveReports.surgeon.telemetry);
           setEditions(liveReports.surgeon.editions);
-          setScorecards(liveReports.surgeon.scorecards);
-          if (liveReports.surgeon.scorecards.length > 0) {
-            setSelectedSurgeonId((prev) => (liveReports.surgeon.scorecards.some((c) => c.id === prev) ? prev : liveReports.surgeon.scorecards[0].id));
+          setSelectedEditionId(liveReports.surgeon.editions[0]?.id || 'ssr-live-1');
+          setScorecards(liveCards);
+          setBenchmarks(liveBenchmarks);
+          setCptMix(liveCptMix);
+          setPeerReviews(livePeerReviews);
+          setDispatchLogs(liveDispatches);
+          if (liveCards.length > 0) {
+            setSelectedSurgeonId((prev) => (liveCards.some((c) => c.id === prev) ? prev : liveCards[0].id));
           }
         } else {
+          setBenchmarks(bms);
+          setCptMix(cptRows);
+          setPeerReviews(revs);
+          setDispatchLogs(dsps);
           setTelemetry(tel);
           setEditions(eds);
           setScorecards(cards);
+          if (cards.length > 0) {
+            setSelectedSurgeonId(prev => (cards.some(c => c.id === prev) ? prev : cards[0].id));
+          }
         }
         setDraftWeights({
           weight_contribution_margin_pct: cfg.weight_contribution_margin_pct,
@@ -142,9 +216,6 @@ export default function SurgeonScorecardReportView({
           anonymize_peer_names_for_surgeon_view: cfg.anonymize_peer_names_for_surgeon_view,
           min_cases_for_benchmark: cfg.min_cases_for_benchmark
         });
-        if (cards.length > 0) {
-          setSelectedSurgeonId(prev => (cards.some(c => c.id === prev) ? prev : cards[0].id));
-        }
       } catch (err) {
         if (isMounted) {
           setBanner({ show: true, type: 'error', message: `Failed to load Surgeon Scorecard: ${err.message}` });
@@ -175,6 +246,15 @@ export default function SurgeonScorecardReportView({
   const handleCompileEdition = async () => {
     setIsCompiling(true);
     try {
+      if (isLiveMode && liveReports) {
+        setRefreshKey(k => k + 1);
+        setBanner({
+          show: true,
+          type: 'success',
+          message: `Refreshed live surgeon scorecards (${scorecards.length} surgeons ranked).`
+        });
+        return;
+      }
       const res = await compileSurgeonScorecardEdition(facilityId, { period_code: '2026-12' });
       setSelectedEditionId(res.edition.id);
       setRefreshKey(k => k + 1);
@@ -193,13 +273,32 @@ export default function SurgeonScorecardReportView({
   const handleDispatch = async () => {
     if (!editions[0]) return;
     try {
+      if (isLiveMode && liveReports) {
+        const log = {
+          id: `ssr-live-dsp-${Date.now()}`,
+          rpt_execution_code: `SSR-DIST-${Date.now().toString().slice(-6)}`,
+          delivery_channel: 'INTERNAL_LOG',
+          export_format: 'CSV/PRINT',
+          recipient_count: 1,
+          dispatch_status: 'LOGGED',
+          sha256_sync_seal: telemetry?.latest_sync_seal || `sha256-ssr-${Date.now().toString(16)}`,
+        };
+        setLiveDispatches((prev) => [log, ...prev]);
+        setDispatchLogs((prev) => [log, ...prev]);
+        setBanner({
+          show: true,
+          type: 'success',
+          message: `Logged confidential scorecard distribution (${log.rpt_execution_code}).`
+        });
+        return;
+      }
       const edId = selectedEditionId || editions[0].id;
       const log = await dispatchSurgeonScorecardDigest(facilityId, edId);
       setRefreshKey(k => k + 1);
       setBanner({
         show: true,
         type: 'success',
-        message: `Confidential scorecard packet dispatched via H0 (${log.rpt_execution_code}).`
+        message: `Confidential scorecard packet logged (${log.rpt_execution_code}).`
       });
     } catch (err) {
       setBanner({ show: true, type: 'error', message: err.message });
@@ -222,6 +321,25 @@ export default function SurgeonScorecardReportView({
     e.preventDefault();
     if (!activeCard) return;
     try {
+      if (isLiveMode && liveReports) {
+        if (!reviewNote || reviewNote.trim().length < 5) {
+          throw new Error('Review notes must be at least 5 characters.');
+        }
+        const rev = {
+          id: `ssr-live-rev-${Date.now()}`,
+          surgeon_code: activeCard.surgeon_code,
+          action_type: reviewAction,
+          actor_email: 'medical_director@facility.local',
+          actor_role: actorRole,
+          notes: reviewNote.trim(),
+          sha256_seal: `sha256-ssr-rev-${Date.now().toString(16)}`,
+        };
+        setLivePeerReviews((prev) => [rev, ...prev]);
+        setPeerReviews((prev) => [rev, ...prev]);
+        setReviewNote('');
+        setBanner({ show: true, type: 'success', message: `Peer review logged for ${activeCard.surgeon_name}.` });
+        return;
+      }
       await recordSurgeonPeerReview(facilityId, activeCard.id, {
         action_type: reviewAction,
         notes: reviewNote,
@@ -235,8 +353,23 @@ export default function SurgeonScorecardReportView({
     }
   };
 
+  const handleExportCsv = () => {
+    const file = `surgeon-performance-scorecard-${editions[0]?.period_code || 'live'}.csv`;
+    downloadRowsCsv(file, [
+      { key: 'rank_in_facility', label: 'Rank' },
+      { key: 'surgeon_name', label: 'Surgeon' },
+      { key: 'specialty', label: 'Specialty' },
+      { key: 'completed_cases', label: 'Cases' },
+      { key: 'margin_per_or_hour_usd', label: 'Margin / OR Hr ($)' },
+      { key: 'avg_turnover_minutes', label: 'Avg Turnover (min)' },
+      { key: 'composite_score', label: 'Composite Score' },
+      { key: 'tier', label: 'Performance Tier' },
+    ], scorecards);
+    setBanner({ show: true, type: 'success', message: `Exported ${file}.` });
+  };
+
   const fmtCurrency = (v) =>
-    new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(Number(v || 0));
+    new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(v || 0));
 
   return (
     <div className="ssr-container">
@@ -245,21 +378,27 @@ export default function SurgeonScorecardReportView({
         <div className="ssr-header-title">
           <div className="ssr-title-icon"><Award size={20} /></div>
           <div>
-            <h2>Surgeon Performance Scorecard & Peer Benchmarking (H4)</h2>
+            <h2>Surgeon Performance Scorecard & Peer Benchmarking</h2>
             <p className="ssr-subtitle">
               {facilityName} · Conserved 4-Pillar Composite (35/25/25/15) · Specialty Benchmarks & Role-Aware Peer Privacy
             </p>
           </div>
         </div>
         <div className="ssr-header-actions">
+          <button type="button" className="ssr-btn-secondary" onClick={handleExportCsv}>
+            <Download size={14} /> Export CSV
+          </button>
+          <button type="button" className="ssr-btn-secondary" onClick={() => printReportView(`${facilityName} - Surgeon Performance Report`)}>
+            <Printer size={14} /> Print
+          </button>
           <button type="button" className="ssr-btn-secondary" onClick={() => setIsConfigOpen(true)}>
             <Sliders size={14} /> Rubric Weights
           </button>
           <button type="button" className="ssr-btn-secondary" onClick={handleCompileEdition} disabled={isCompiling}>
-            <TrendingUp size={14} /> {isCompiling ? 'Compiling...' : 'Compile Edition'}
+            <TrendingUp size={14} /> {isCompiling ? 'Refreshing...' : (isLiveMode ? 'Refresh Scores' : 'Compile Edition')}
           </button>
           <button type="button" className="ssr-btn-primary" onClick={handleDispatch}>
-            <Send size={14} /> Dispatch H0 Packet
+            <Send size={14} /> Log Distribution
           </button>
         </div>
       </div>
@@ -356,8 +495,11 @@ export default function SurgeonScorecardReportView({
             aria-label="Specialty Filter"
           >
             <option value="ALL">All Specialties</option>
-            {benchmarks.map(b => (
-              <option key={b.id} value={b.specialty}>{b.specialty}</option>
+            {(isLiveMode && liveReports?.surgeon?.scorecards?.length
+              ? [...new Set(liveReports.surgeon.scorecards.map((c) => c.specialty).filter(Boolean))].sort()
+              : benchmarks.map((b) => b.specialty)
+            ).map((sp) => (
+              <option key={sp} value={sp}>{sp}</option>
             ))}
           </select>
 
@@ -628,7 +770,7 @@ export default function SurgeonScorecardReportView({
           </div>
 
           <div className="ssr-card-panel">
-            <h3>H0 Confidential Dispatch History (RPT-H4-SURGEON-CARD)</h3>
+            <h3>Confidential Distribution History</h3>
             <div className="ssr-table-wrap">
               <table className="ssr-table">
                 <thead>

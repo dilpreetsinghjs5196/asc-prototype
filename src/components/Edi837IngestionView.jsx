@@ -23,6 +23,7 @@ import edi837IngestionService, {
   calculateIngestionKpis
 } from '../lib/edi837IngestionService';
 import { buildLiveRcmViewPayloads } from '../services/liveCaseLogAnalyticsService';
+import { buildPatientLookup, resolveCaseIdentity } from '../utils/caseIdentity';
 import './Edi837IngestionView.css';
 import { secureLegacyCsvExport } from '../utils/secureExport';
 
@@ -35,6 +36,14 @@ export default function Edi837IngestionView({
   activeFacility = null
 }) {
   const isLiveMode = Array.isArray(propSurgeries);
+  const patientLookup = useMemo(() => buildPatientLookup(patients), [patients]);
+  const surgeryById = useMemo(() => {
+    const map = new Map();
+    (isLiveMode ? propSurgeries : []).forEach((s) => {
+      if (s?.id != null) map.set(String(s.id), s);
+    });
+    return map;
+  }, [isLiveMode, propSurgeries]);
   const livePayloads = useMemo(() => (
     isLiveMode ? buildLiveRcmViewPayloads(propSurgeries, patients, cptCodes, payerContracts, staffList) : null
   ), [isLiveMode, propSurgeries, patients, cptCodes, payerContracts, staffList]);
@@ -496,6 +505,8 @@ export default function Edi837IngestionView({
               ) : (
                 filteredClaims.map(c => {
                   const isMatched = c.matchScore >= 90;
+                  const matchedRaw = c.matchedSurgeryId != null ? surgeryById.get(String(c.matchedSurgeryId)) : null;
+                  const idInfo = resolveCaseIdentity(matchedRaw || { patient_name: c.patientName, patient_mrn: c.patientMrn || c.mrn, doctor_name: c.renderingProviderName || c.surgeonName }, patientLookup);
                   return (
                     <tr key={c.id}>
                       <td>
@@ -503,8 +514,8 @@ export default function Edi837IngestionView({
                         <div style={{ fontSize: '0.6875rem', color: '#64748b' }}>Batch: {c.batchId}</div>
                       </td>
                       <td>
-                        <div style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{c.patientName}</div>
-                        <div style={{ fontSize: '0.6875rem', color: '#64748b', fontFamily: 'monospace' }}>ID: {c.subscriberMemberId}</div>
+                        <div style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{idInfo.patientName}</div>
+                        <div style={{ fontSize: '0.6875rem', color: '#64748b', fontFamily: 'monospace' }}>{idInfo.mrn} • ID: {c.subscriberMemberId}</div>
                       </td>
                       <td>{c.dateOfService}</td>
                       <td>
@@ -527,8 +538,8 @@ export default function Edi837IngestionView({
                       <td>
                         {c.matchedSurgeryId ? (
                           <div>
-                            <span style={{ color: '#059669', fontWeight: 600 }}>Case #{c.matchedSurgeryId}</span>
-                            <div style={{ fontSize: '0.6875rem', color: '#64748b' }}>Verified in OR Log</div>
+                            <span style={{ color: '#059669', fontWeight: 600 }}>{idInfo.displayTitle}</span>
+                            <div style={{ fontSize: '0.6875rem', color: '#64748b' }}>{idInfo.surgeonName} • Case #{c.matchedSurgeryId}</div>
                           </div>
                         ) : (
                           <span style={{ color: '#fb7185', fontSize: '0.75rem', fontWeight: 500 }}>No Surgery Link</span>
@@ -740,11 +751,14 @@ export default function Edi837IngestionView({
               <div>
                 <strong>Candidate Surgery to Link:</strong>
                 <select id="surgery-link-select" className="edi837-select" style={{ width: '100%', marginTop: '6px' }}>
-                  {surgeries.map(s => (
-                    <option key={s.id} value={s.id}>
-                      Case #{s.id} — {s.patientName} ({s.procedureName}) - DOS: {s.date}
-                    </option>
-                  ))}
+                  {surgeries.map(s => {
+                    const sId = resolveCaseIdentity(s, patientLookup);
+                    return (
+                      <option key={s.id} value={s.id}>
+                        {sId.displayTitle} • {sId.surgeonName} ({s.procedureName || s.procedure_name || s.label || 'Procedure'}) - DOS: {s.date}
+                      </option>
+                    );
+                  })}
                 </select>
               </div>
 

@@ -37,6 +37,10 @@ import {
   normalizeOrRoomLabel,
   resolveSurgeonName
 } from '../services/liveCaseLogAnalyticsService';
+import {
+  listLiveSisSyncBatches,
+  listCloudStagedBatches
+} from '../services/sisStagingService';
 import './SisIntegrationView.css';
 
 export default function SisIntegrationView({ activeFacility, surgeries = null, onSisSyncCommitted = null }) {
@@ -72,8 +76,49 @@ export default function SisIntegrationView({ activeFacility, surgeries = null, o
   // Banners & Notifications
   const [banner, setBanner] = useState({ show: false, type: 'info', message: '' });
 
-  // Refresh trigger
+  // Refresh trigger & persisted live sync history state
   const [refreshKey, setRefreshKey] = useState(0);
+  const [liveSyncBatches, setLiveSyncBatches] = useState([]);
+  const [liveCloudPendingCount, setLiveCloudPendingCount] = useState(0);
+
+  useEffect(() => {
+    if (!isLiveMode || !facilityId) return undefined;
+    let cancelled = false;
+    (async () => {
+      const [batchesRes, stagedRes] = await Promise.all([
+        listLiveSisSyncBatches(facilityId, 25),
+        listCloudStagedBatches(facilityId, { limit: 25 })
+      ]);
+      if (cancelled) return;
+      if (batchesRes.ok) {
+        setLiveSyncBatches(
+          (batchesRes.data || []).map((row) => ({
+            id: row.id,
+            batchCode: row.batch_code,
+            syncType: row.sync_type || 'INCREMENTAL',
+            status: row.status || 'COMPLETED',
+            casesRetrieved: row.cases_retrieved ?? 0,
+            casesInserted: row.cases_inserted ?? 0,
+            casesUpdated: row.cases_updated ?? 0,
+            milestonesParsed: row.milestones_parsed ?? 0,
+            chargesSynced: row.charges_synced ?? 0,
+            exceptionsFlagged: row.exceptions_flagged ?? 0,
+            durationMs: row.duration_ms ?? 0,
+            startedAt: row.started_at,
+            completedAt: row.completed_at,
+            sha256SyncSeal: row.sha256_sync_seal || ''
+          }))
+        );
+      } else {
+        setLiveSyncBatches([]);
+      }
+      if (stagedRes.ok) {
+        const pending = (stagedRes.data || []).filter((b) => b.review_status === 'PENDING_MATCH').length;
+        setLiveCloudPendingCount(pending);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [isLiveMode, facilityId, refreshKey]);
 
   // Load Data (refreshKey invalidates cached in-memory telemetry after sync)
   const config = useMemo(() => { void refreshKey; return getSisConnectorConfig(facilityId); }, [facilityId, refreshKey]);
@@ -84,16 +129,23 @@ export default function SisIntegrationView({ activeFacility, surgeries = null, o
       const count = surgeries.length;
       const rooms = new Set(surgeries.map((s) => normalizeOrRoomLabel(s.or_room || s.or))).size;
       const avgTurn = count > 0 ? Math.round(surgeries.reduce((sum, s) => sum + getCaseTurnoverMins(s), 0) / count) : 0;
+      const latestLiveSeal = liveSyncBatches[0]?.sha256SyncSeal || 'No live commit seal yet';
       return {
         ...base,
         syncedCasesCount: count,
         activeOrRooms: rooms,
-        avgTurnoverMinutes: avgTurn
+        avgTurnoverMinutes: avgTurn,
+        latestSyncSeal: latestLiveSeal,
+        pendingCloudBatches: liveCloudPendingCount
       };
     }
     return getSisTelemetry(facilityId);
-  }, [facilityId, refreshKey, isLiveMode, surgeries]);
-  const batches = useMemo(() => { void refreshKey; return getSisSyncBatches(facilityId); }, [facilityId, refreshKey]);
+  }, [facilityId, refreshKey, isLiveMode, surgeries, liveSyncBatches, liveCloudPendingCount]);
+  const batches = useMemo(() => {
+    void refreshKey;
+    if (isLiveMode) return liveSyncBatches;
+    return getSisSyncBatches(facilityId);
+  }, [facilityId, refreshKey, isLiveMode, liveSyncBatches]);
   const caseMappings = useMemo(() => {
     void refreshKey;
     if (isLiveMode && surgeries.length > 0) {
@@ -362,6 +414,7 @@ export default function SisIntegrationView({ activeFacility, surgeries = null, o
       {activeSubTab === 'chrome_extractor' && (
         <SisChromeExtractorPanel
           facilityId={facilityId}
+          activeFacility={activeFacility}
           onSyncCommitted={(receipt) => {
             setRefreshKey((k) => k + 1);
             onSisSyncCommitted?.(receipt);
@@ -582,7 +635,13 @@ export default function SisIntegrationView({ activeFacility, surgeries = null, o
                 </tr>
               </thead>
               <tbody>
-                {batches.map((b) => (
+                {batches.length === 0 ? (
+                  <tr>
+                    <td colSpan={9} style={{ textAlign: 'center', color: '#64748b', padding: '24px' }}>
+                      No persisted SIS sync batches recorded for this facility yet. Commit a cloud-staged batch or extension upload to record cryptographic sync history.
+                    </td>
+                  </tr>
+                ) : batches.map((b) => (
                   <tr key={b.id}>
                     <td className="sis-font-mono sis-batch-code">{b.batchCode}</td>
                     <td>

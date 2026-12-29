@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { db } from '../lib/supabase';
 import { rbacService } from '../lib/rbacService';
+import './Management.css';
 
 export default function AuditLogViewer({ activeFacility, _theme }) {
   const session = db.getSession();

@@ -38,6 +38,7 @@ import recoveryEvidenceService, {
   calculateRecoveryProgress
 } from '../lib/recoveryEvidenceService';
 import { buildLiveRcmViewPayloads } from '../services/liveCaseLogAnalyticsService';
+import { buildPatientLookup, resolveCaseIdentity } from '../utils/caseIdentity';
 import './RecoveryEvidenceTimelineView.css';
 import { secureLegacyCsvExport } from '../utils/secureExport';
 
@@ -49,6 +50,14 @@ export default function RecoveryEvidenceTimelineView({
   staffList = []
 }) {
   const isLiveMode = Array.isArray(surgeries);
+  const patientLookup = useMemo(() => buildPatientLookup(patients), [patients]);
+  const surgeryById = useMemo(() => {
+    const map = new Map();
+    (isLiveMode ? surgeries : []).forEach((s) => {
+      if (s?.id != null) map.set(String(s.id), s);
+    });
+    return map;
+  }, [isLiveMode, surgeries]);
   const livePayloads = useMemo(() => (
     isLiveMode ? buildLiveRcmViewPayloads(surgeries, patients, cptCodes, payerContracts, staffList) : null
   ), [isLiveMode, surgeries, patients, cptCodes, payerContracts, staffList]);
@@ -481,6 +490,8 @@ export default function RecoveryEvidenceTimelineView({
                   filteredCases.map(item => {
                     const statusConfig = RECOVERY_CASE_STATUSES[item.status] || { label: item.status, badgeColor: '#64748b' };
                     const isSelected = selectedCase && selectedCase.id === item.id;
+                    const raw = surgeryById.get(String(item.case_id ?? item.surgery_id));
+                    const idInfo = resolveCaseIdentity(raw || { patient_name: item.patient_name, patient_mrn: item.patient_mrn || item.mrn, doctor_name: item.surgeon_name || item.doctor_name }, patientLookup);
                     return (
                       <tr
                         key={item.id}
@@ -489,8 +500,8 @@ export default function RecoveryEvidenceTimelineView({
                         style={{ cursor: 'pointer' }}
                       >
                         <td>
-                          <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{item.claim_number}</div>
-                          <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{item.patient_name} (Case #{item.case_id})</div>
+                          <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{idInfo.displayTitle}</div>
+                          <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{idInfo.surgeonName} • {item.claim_number}</div>
                         </td>
                         <td>
                           <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{item.payer_name}</div>

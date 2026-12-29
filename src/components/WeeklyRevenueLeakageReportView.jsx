@@ -12,7 +12,9 @@ import {
   Layers,
   Building2,
   History,
-  Check
+  Check,
+  Printer,
+  Download
 } from 'lucide-react';
 import {
   CANONICAL_LEAKAGE_CATEGORIES,
@@ -33,6 +35,7 @@ import {
 } from '../services/weeklyLeakageReportService';
 import { buildLiveReportViewPayloads } from '../services/liveCaseLogAnalyticsService';
 import { loadFacilityOpexConfig } from '../utils/facilityOpexConfig';
+import { downloadRowsCsv, printReportView } from '../utils/reportExportUtils';
 import './WeeklyRevenueLeakageReportView.css';
 
 export default function WeeklyRevenueLeakageReportView({
@@ -52,7 +55,7 @@ export default function WeeklyRevenueLeakageReportView({
       : null
   ), [isLiveMode, surgeries, surgeonsList, operatingRooms, orBlockSchedule, dbPayers, cptCodes, staffList, activeFacility]);
   const facilityId = useMemo(() => normalizeFacilityId(activeFacility), [activeFacility]);
-  const facilityName = typeof activeFacility === 'object' && activeFacility?.name ? activeFacility.name : 'Naples Surgery Center';
+  const facilityName = typeof activeFacility === 'object' && activeFacility?.name ? activeFacility.name : 'Active Surgery Center';
 
   const [activeSubTab, setActiveSubTab] = useState('queue'); // 'queue' | 'categories' | 'payers' | 'audit'
   const [categoryFilter, setCategoryFilter] = useState('ALL');
@@ -72,6 +75,9 @@ export default function WeeklyRevenueLeakageReportView({
   const [payers, setPayers] = useState([]);
   const [actions, setActions] = useState([]);
   const [dispatchLogs, setDispatchLogs] = useState([]);
+  const [liveOppOverrides, setLiveOppOverrides] = useState({});
+  const [liveActions, setLiveActions] = useState([]);
+  const [liveDispatches, setLiveDispatches] = useState([]);
 
   const [draftConfig, setDraftConfig] = useState({
     materiality_threshold_usd: 250,
@@ -96,15 +102,19 @@ export default function WeeklyRevenueLeakageReportView({
         ]);
         if (!isMounted) return;
         setConfig(cfg);
-        setActions(acts);
-        setDispatchLogs(dsp);
         if (isLiveMode && liveReports) {
           setTelemetry(liveReports.weekly.telemetry);
           setEditions([liveReports.weekly.edition]);
-          setOpportunities(liveReports.weekly.opportunities);
-          setCategories([]);
-          setPayers([]);
+          setOpportunities(
+            (liveReports.weekly.opportunities || []).map((o) => (liveOppOverrides[o.id] ? { ...o, ...liveOppOverrides[o.id] } : o))
+          );
+          setCategories(liveReports.weekly.categories || []);
+          setPayers(liveReports.weekly.payers || []);
+          setActions(liveActions);
+          setDispatchLogs(liveDispatches);
         } else {
+          setActions(acts);
+          setDispatchLogs(dsp);
           setTelemetry(tel);
           setEditions(eds);
           setOpportunities(opps);
@@ -149,7 +159,13 @@ export default function WeeklyRevenueLeakageReportView({
   const handleCompileEdition = async () => {
     setIsCompiling(true);
     try {
-      const res = await compileWeeklyLeakageReport(facilityId, { actor_email: 'cfo@naplessurgery.com' });
+      if (isLiveMode && liveReports) {
+        const ed = liveReports.weekly.edition;
+        setRefreshKey(k => k + 1);
+        showToast('success', `Refreshed weekly recovery edition ${ed.week_code} ($${Number(ed.expected_net_recovery_usd || 0).toLocaleString('en-US')} expected recovery).`);
+        return;
+      }
+      const res = await compileWeeklyLeakageReport(facilityId, { actor_email: 'cfo@facility.local' });
       setRefreshKey(k => k + 1);
       showToast('success', `Compiled weekly edition ${res.edition.week_code} ($${res.edition.expected_net_recovery_usd.toLocaleString('en-US')} expected recovery).`);
     } catch (err) {
@@ -162,14 +178,29 @@ export default function WeeklyRevenueLeakageReportView({
   const handleDispatchDigest = async () => {
     if (!activeEdition) return;
     try {
+      if (isLiveMode && liveReports) {
+        const log = {
+          id: `wlr-live-dsp-${Date.now()}`,
+          rpt_execution_code: `WLR-DIST-${Date.now().toString().slice(-6)}`,
+          delivery_channel: 'INTERNAL_LOG',
+          export_format: 'CSV/PRINT',
+          recipient_count: 1,
+          dispatch_status: 'LOGGED',
+          sha256_sync_seal: activeEdition.sha256_report_seal || `sha256-wlr-${Date.now().toString(16)}`,
+        };
+        setLiveDispatches((prev) => [log, ...prev]);
+        setDispatchLogs((prev) => [log, ...prev]);
+        showToast('success', `Logged recovery report distribution ${log.rpt_execution_code}.`);
+        return;
+      }
       const log = await dispatchWeeklyLeakageDigest(facilityId, activeEdition.id, {
         delivery_channel: 'EMAIL_DIGEST',
         export_format: 'XLSX',
         recipient_count: 3,
-        actor_email: 'cfo@naplessurgery.com'
+        actor_email: 'cfo@facility.local'
       });
       setRefreshKey(k => k + 1);
-      showToast('success', `Dispatched Monday H0 leakage digest ${log.rpt_execution_code} (${log.sha256_sync_seal.slice(0, 20)}...).`);
+      showToast('success', `Dispatched weekly recovery digest ${log.rpt_execution_code} (${log.sha256_sync_seal.slice(0, 20)}...).`);
     } catch (err) {
       showToast('error', err.message);
     }
@@ -178,11 +209,30 @@ export default function WeeklyRevenueLeakageReportView({
   const handleUpdateOpp = async (opp, nextStatus) => {
     const input = recoveryInputs[opp.id] || {};
     try {
+      if (isLiveMode && liveReports) {
+        const recUsd = nextStatus === 'RECOVERED' ? Number(input.amount ?? opp.expected_net_recovery_usd ?? 0) : 0;
+        const note = input.note || (nextStatus === 'SUBMITTED_PAYER' ? 'Submitted payer appeal packet' : 'Marked recovered');
+        setLiveOppOverrides((prev) => ({ ...prev, [opp.id]: { status: nextStatus } }));
+        setOpportunities((prev) => prev.map((item) => (item.id === opp.id ? { ...item, status: nextStatus } : item)));
+        const act = {
+          id: `wlr-live-act-${Date.now()}`,
+          action_type: nextStatus,
+          actor_email: 'rcm_lead@facility.local',
+          recovered_amount_usd: recUsd,
+          notes: `${opp.opportunity_code}: ${note}`,
+          sha256_seal: `sha256-opp-${Date.now().toString(16)}`,
+          created_at: new Date().toISOString(),
+        };
+        setLiveActions((prev) => [act, ...prev]);
+        setActions((prev) => [act, ...prev]);
+        showToast('success', `${opp.opportunity_code} updated to ${nextStatus}.`);
+        return;
+      }
       const res = await updateOpportunityRecoveryStatus(facilityId, opp.id, {
         status: nextStatus,
         recovered_usd: nextStatus === 'RECOVERED' ? Number(input.amount ?? opp.expected_net_recovery_usd) : 0,
         resolution_note: input.note || (nextStatus === 'SUBMITTED_PAYER' ? 'Submitted payer appeal packet' : ''),
-        actor_email: 'rcm_lead@naplessurgery.com',
+        actor_email: 'rcm_lead@facility.local',
         actor_role: 'RCM Billing Lead'
       });
       setRefreshKey(k => k + 1);
@@ -190,6 +240,22 @@ export default function WeeklyRevenueLeakageReportView({
     } catch (err) {
       showToast('error', err.message);
     }
+  };
+
+  const handleExportCsv = () => {
+    const file = `weekly-revenue-recovery-${activeEdition?.week_code || 'live'}.csv`;
+    downloadRowsCsv(file, [
+      { key: 'opportunity_code', label: 'Opportunity Code' },
+      { key: 'priority_tier', label: 'Priority' },
+      { key: 'leakage_category', label: 'Category' },
+      { key: 'status', label: 'Status' },
+      { key: 'payer_name', label: 'Payer' },
+      { key: 'surgeon_name', label: 'Surgeon' },
+      { key: 'gross_leakage_usd', label: 'Gross Missed Revenue ($)' },
+      { key: 'expected_net_recovery_usd', label: 'Expected Net Recovery ($)' },
+      { key: 'days_to_timely_filing_limit', label: 'Filing Days Left' },
+    ], filteredOpps);
+    showToast('success', `Exported ${file}.`);
   };
 
   const handleSaveConfig = async (e) => {
@@ -226,24 +292,32 @@ export default function WeeklyRevenueLeakageReportView({
             <TrendingUp size={20} />
           </div>
           <div>
-            <h2>Weekly Revenue Leakage & Prioritized Recovery Report</h2>
+            <h2>Weekly Missed Revenue & Prioritized Recovery Report</h2>
             <p className="wlr-subtitle">
               {facilityName} · {activeEdition?.week_code || 'WLR'} ({activeEdition?.week_start_date} → {activeEdition?.week_end_date}) · WoW Delta: {activeEdition?.wow_leakage_delta_pct}%
             </p>
           </div>
         </div>
         <div className="wlr-header-actions">
+          <button type="button" className="wlr-btn-secondary" onClick={handleExportCsv}>
+            <Download size={15} />
+            Export CSV
+          </button>
+          <button type="button" className="wlr-btn-secondary" onClick={() => printReportView(`${facilityName} - Weekly Revenue Recovery`)}>
+            <Printer size={15} />
+            Print
+          </button>
           <button className="wlr-btn-secondary" onClick={() => setIsConfigOpen(true)}>
             <Sliders size={15} />
             Report Rules
           </button>
           <button className="wlr-btn-secondary" onClick={handleDispatchDigest}>
             <Send size={15} />
-            Dispatch H0 Digest
+            Log Distribution
           </button>
           <button className="wlr-btn-primary" onClick={handleCompileEdition} disabled={isCompiling}>
             <TrendingUp size={15} />
-            {isCompiling ? 'Compiling Week...' : 'Compile Weekly Report'}
+            {isCompiling ? 'Refreshing...' : (isLiveMode ? 'Refresh Report' : 'Compile Weekly Report')}
           </button>
         </div>
       </div>
@@ -518,12 +592,12 @@ export default function WeeklyRevenueLeakageReportView({
           </div>
 
           <div className="wlr-card-panel">
-            <h3>H0 Monday Digest Dispatches ({dispatchLogs.length})</h3>
+            <h3>Distribution History ({dispatchLogs.length})</h3>
             <div className="wlr-table-wrap">
               <table className="wlr-table">
                 <thead>
                   <tr>
-                    <th>H0 Execution #</th>
+                    <th>Distribution #</th>
                     <th>Channel & Format</th>
                     <th>Recipients</th>
                     <th>Status</th>

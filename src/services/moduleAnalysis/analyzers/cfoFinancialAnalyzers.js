@@ -19,8 +19,8 @@ export function analyzeCfoFinancial(tabId, meta, snap) {
     ? Math.ceil(fixedMonthlyOverhead / avgMarginPerCase)
     : 0;
   const estimatedEbitda = fixedMonthlyOverhead > 0
-    ? Math.round(snap.totalMargin - fixedMonthlyOverhead)
-    : Math.round(snap.totalMargin);
+    ? Math.round((snap.totalMargin - fixedMonthlyOverhead) * 100) / 100
+    : Math.round(snap.totalMargin * 100) / 100;
   const ebitdaMarginPct = netRev > 0 ? roundTo((estimatedEbitda / netRev) * 100, 1) : 0;
   const missingCostCases = snap.missingCostCount;
   const completenessPct = snap.activeCount > 0
@@ -101,7 +101,7 @@ export function analyzeCfoFinancial(tabId, meta, snap) {
       driver: 'Supply & Implant Cost Absorption',
       count: snap.activeCount,
       sharePct: netRev > 0 ? ((snap.totalSupplies + snap.totalImplants) / netRev) * 100 : 0,
-      dollarImpact: Math.round(snap.totalSupplies + snap.totalImplants),
+      dollarImpact: Math.round((snap.totalSupplies + snap.totalImplants) * 100) / 100,
       severity: snap.supplyRatioPct > 32 ? 'high' : 'medium',
       detail: `Direct medical consumables represent ${snap.supplyRatioPct}% of net revenue.`
     }),
@@ -176,7 +176,7 @@ export function analyzeCfoFinancial(tabId, meta, snap) {
       priority: 'P1',
       title: 'Shift Prime OR Capacity Toward >$1,250/OR-Hr Procedures',
       rationale: `Current facility yield is ${formatMoney(snap.marginPerOrHour)}/OR-hr. Reallocating idle/low-margin time lifts EBITDA disproportionately due to fixed-cost leverage.`,
-      quantifiedImpact: `+${formatMoney(Math.max(4500, Math.round(netRev * 0.04)))} EBITDA uplift`,
+      quantifiedImpact: `+${formatMoney(Math.max(4500, Math.round(netRev * 0.04 * 100) / 100))} EBITDA uplift`,
       ownerRole: 'CFO & ASC Administrator',
       timeframe: 'Next 30 Days',
       playbookSteps: [
@@ -192,7 +192,7 @@ export function analyzeCfoFinancial(tabId, meta, snap) {
       priority: 'P1',
       title: 'Accelerate AR Collections to Strengthen 13-Week Cash Buffer',
       rationale: 'Converting unbilled/aged claims and underpayment recoveries directly lowers DSO and improves cash headroom.',
-      quantifiedImpact: `+${formatMoney(Math.max(5000, Math.round(netRev * 0.05)))} near-term cash`,
+      quantifiedImpact: `+${formatMoney(Math.max(5000, Math.round(netRev * 0.05 * 100) / 100))} near-term cash`,
       ownerRole: 'CFO / RCM Director',
       timeframe: 'Weekly Cash Huddle',
       playbookSteps: [

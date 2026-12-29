@@ -371,6 +371,9 @@
   border: 1px solid var(--border-color, #e2e8f0);
   border-radius: 0.55rem;
   padding: 0.25rem;
+  overflow-x: auto;
+  max-width: 100%;
+  -webkit-overflow-scrolling: touch;
 }
 
 .pay-subtab-btn {
@@ -411,6 +414,8 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
+  flex-wrap: wrap;
+  max-width: 100%;
 }
 
 .pay-search-box {

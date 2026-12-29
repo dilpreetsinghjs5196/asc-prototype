@@ -22,6 +22,8 @@ export function toOperationalConfig(schedule) {
   });
   const blockSchedule = (schedule.blocks || []).filter((b) => !b.closed).map((b) => ({
     date: String(b.date).slice(0, 10), room: String(b.room), surgeon: b.surgeon,
+    surgeonId: b.surgeon_id ?? b.surgeonId ?? null,
+    specialty: b.specialty ?? b.specialty_code ?? null,
     minutes: Math.max(0, Number(b.minutes) - Number(b.released_minutes || 0)), releasedMinutes: Number(b.released_minutes || 0),
   })).filter((b) => b.minutes > 0);
   return {

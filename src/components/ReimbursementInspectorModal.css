@@ -107,7 +107,7 @@
 /* KPI Summary Bar */
 .reimb-kpi-grid {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr));
   gap: 10px;
   padding: 16px 24px;
   background: #0b1120;

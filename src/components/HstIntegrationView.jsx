@@ -26,10 +26,12 @@ import {
   computeHstProvenanceSeal,
   normalizeFacilityId
 } from '../services/hstIntegrationService';
+import { buildPatientLookup, resolveCaseIdentity } from '../utils/caseIdentity';
 import './HstIntegrationView.css';
 
-export default function HstIntegrationView({ activeFacility, surgeries = null }) {
+export default function HstIntegrationView({ activeFacility, surgeries = null, patients = [] }) {
   const isLiveMode = Array.isArray(surgeries);
+  const patientLookup = useMemo(() => buildPatientLookup(patients), [patients]);
   const facilityId = useMemo(() => normalizeFacilityId(activeFacility), [activeFacility]);
   const facilityName = typeof activeFacility === 'object' && activeFacility?.name ? activeFacility.name : 'Active Facility';
 
@@ -69,24 +71,29 @@ export default function HstIntegrationView({ activeFacility, surgeries = null })
 
   const caseMappings = useMemo(() => {
     if (!isLiveMode) return getHstCaseMappings(facilityId);
-    return hstLiveSurgeries.map((s) => ({
-      id: `hst-live-${s.id}`,
-      facilityId,
-      hstCaseId: s.case_number || `HST-${s.id}`,
-      hstCaseNumber: s.case_number || `CASE-${s.id}`,
-      hstPatientMrn: s.patients?.mrn || `PT-${s.patient_id || s.id}`,
-      hstAccountNumber: `ACT-${s.id}`,
-      surgeryDate: s.date || '',
-      surgeonNpi: 'N/A',
-      surgeonName: s.doctor_name || s.doctor || 'Unassigned',
-      primaryCpt: Array.isArray(s.cpt_codes) ? (s.cpt_codes[0] || '') : String(s.cpt_codes || '').split(',')[0],
-      orRoomName: s.or_room || s.or || 'OR 1',
-      caseStatus: String(s.status || 'SCHEDULED').toUpperCase(),
-      echartDocumentationStatus: String(s.status || '').toLowerCase() === 'completed' ? 'LOCKED' : 'IN_PROGRESS',
-      billingStatus: s.claim_status || 'UNBILLED',
-      lastSyncedAt: s.updated_at || s.date || new Date().toISOString()
-    }));
-  }, [isLiveMode, hstLiveSurgeries, facilityId, refreshKey]);
+    return hstLiveSurgeries.map((s) => {
+      const identity = resolveCaseIdentity(s, patientLookup);
+      return {
+        id: `hst-live-${s.id}`,
+        facilityId,
+        hstCaseId: s.case_number || `HST-${s.id}`,
+        hstCaseNumber: s.case_number || `CASE-${s.id}`,
+        hstPatientMrn: identity.mrn,
+        patientName: identity.patientName,
+        displayTitle: identity.displayTitle,
+        hstAccountNumber: `ACT-${s.id}`,
+        surgeryDate: s.date || '',
+        surgeonNpi: 'N/A',
+        surgeonName: identity.surgeonName,
+        primaryCpt: Array.isArray(s.cpt_codes) ? (s.cpt_codes[0] || '') : String(s.cpt_codes || '').split(',')[0],
+        orRoomName: s.or_room || s.or || 'OR 1',
+        caseStatus: String(s.status || 'SCHEDULED').toUpperCase(),
+        echartDocumentationStatus: String(s.status || '').toLowerCase() === 'completed' ? 'LOCKED' : 'IN_PROGRESS',
+        billingStatus: s.claim_status || 'UNBILLED',
+        lastSyncedAt: s.updated_at || s.date || new Date().toISOString()
+      };
+    });
+  }, [isLiveMode, hstLiveSurgeries, facilityId, patientLookup, refreshKey]);
 
   const milestones = useMemo(() => {
     if (!isLiveMode) return getHstMilestones(facilityId);
@@ -317,7 +324,7 @@ export default function HstIntegrationView({ activeFacility, surgeries = null })
         <div className="hst-stepper-header">
           <div className="hst-stepper-title">
             <Clock size={16} className="text-sky" />
-            <span>HST eChart Perioperative Chronology: <strong>{selectedCase ? selectedCase.hstCaseId : 'Standby — No Live HST Cases Synced'}</strong>{selectedCase ? ` (${selectedCase.surgeonName} \u2022 CPT ${selectedCase.primaryCpt} \u2022 ${selectedCase.orRoomName})` : ' — Waiting for live HST Pathway / eChart encounter ingest'}</span>
+            <span>HST eChart Perioperative Chronology: <strong>{selectedCase ? (selectedCase.displayTitle || selectedCase.hstCaseId) : 'Standby — No Live HST Cases Synced'}</strong>{selectedCase ? ` (${selectedCase.surgeonName} \u2022 CPT ${selectedCase.primaryCpt} \u2022 ${selectedCase.orRoomName})` : ' — Waiting for live HST Pathway / eChart encounter ingest'}</span>
           </div>
           <div className="hst-stepper-actions">
             <span className="hst-badge-pill">Turnover: {selectedMilestone?.turnoverMinutes ? `${selectedMilestone.turnoverMinutes} min` : 'N/A'}</span>
@@ -588,7 +595,10 @@ export default function HstIntegrationView({ activeFacility, surgeries = null })
                   <tr key={c.id}>
                     <td className="font-mono font-weight-600 text-sky">{c.hstCaseId}</td>
                     <td className="font-mono">{c.hstCaseNumber}</td>
-                    <td className="font-mono text-slate">{c.hstPatientMrn}</td>
+                    <td className="font-mono text-slate">
+                      <div>{c.hstPatientMrn}</div>
+                      {c.patientName && <div className="hst-cell-subtext">{c.patientName}</div>}
+                    </td>
                     <td>{c.surgeryDate}</td>
                     <td>
                       <div className="font-weight-600">{c.surgeonName}</div>

@@ -159,16 +159,50 @@ describe('Phase A4 — OR Utilization Metrics & Benchmarking Engine Test Suite',
       assert.strictEqual(or1Day.room_name, 'OR 1');
       assert.strictEqual(or1Day.staffed_minutes, 540);
       assert.strictEqual(or1Day.in_room_case_minutes, 120);
-      assert.strictEqual(or1Day.unused_or_minutes, 420);
+      assert.strictEqual(or1Day.prime_time_staffed_minutes, 480);
+      assert.strictEqual(or1Day.prime_time_case_minutes, 120);
+      // Surgical-only unused (excluding imputed 25m default turnover) = 540 - 120 = 420m
+      assert.strictEqual(or1Day.surgical_unused_or_minutes, 420);
+      assert.strictEqual(or1Day.recorded_turnover_minutes, 0);
+      assert.strictEqual(or1Day.imputed_turnover_minutes, 25);
+      // Occupied unused (including approved 25m default turnover rule) = 540 - (120 + 25) = 395m
+      assert.strictEqual(or1Day.unused_or_minutes, 395);
       assert.strictEqual(or1Day.raw_utilization_pct, 22.22);
       assert.strictEqual(Number(or1Day.raw_utilization_pct.toFixed(1)), 22.2);
 
-      // Facility summary reflects only active OR-days (540 staffed, 120 in-room, 420 unused)
+      // Facility summary reflects only active OR-days (540 staffed, 120 in-room, 25m imputed TO, 395 unused)
       assert.strictEqual(result.facilityCapacitySummary.activeRoomDaysCount, 1);
       assert.strictEqual(result.facilityCapacitySummary.activeRoomsCount, 1);
       assert.strictEqual(result.facilityCapacitySummary.totalStaffedMinutes, 540);
       assert.strictEqual(result.facilityCapacitySummary.totalInRoomMinutes, 120);
-      assert.strictEqual(result.facilityCapacitySummary.totalUnusedOrMinutes, 420);
+      assert.strictEqual(result.facilityCapacitySummary.totalUnusedOrMinutes, 395);
+    });
+
+    test('buildLiveOrAndBlockUtilization: sorts day cases chronologically and flags missing/zero turnover with clock gap', () => {
+      const result = buildLiveOrAndBlockUtilization({
+        operatingRooms: [{ id: 'or-1', room_number: '1', room_name: 'OR 1', is_active: true }],
+        surgeries: [
+          // Intentionally out of order to verify chronological sorting
+          { id: 'c2', date: '2026-11-09', start_time: '10:15', or_room: 'OR 1', status: 'completed', actual_duration_minutes: 180, turnover_time: 0 },
+          { id: 'c1', date: '2026-11-09', start_time: '07:30', or_room: 'OR 1', status: 'completed', actual_duration_minutes: 150, turnover_time: 0 },
+          { id: 'c3', date: '2026-11-09', start_time: '13:35', or_room: 'OR 1', status: 'completed', actual_duration_minutes: 60, turnover_time: null }
+        ]
+      });
+
+      assert.strictEqual(result.missingTurnoverCases.length, 3);
+      const byId = Object.fromEntries(result.missingTurnoverCases.map((m) => [m.case_id, m]));
+      assert.strictEqual(byId.c1.is_first_case, true);
+      assert.strictEqual(byId.c1.status_code, 'CASE_1');
+
+      assert.strictEqual(byId.c2.is_first_case, false);
+      assert.strictEqual(byId.c2.status_code, 'ZERO_WITH_GAP');
+      assert.strictEqual(byId.c2.clock_gap_minutes, 15);
+
+      assert.strictEqual(byId.c3.is_first_case, false);
+      assert.strictEqual(byId.c3.has_recorded_turnover, false);
+      assert.strictEqual(byId.c3.status_code, 'MISSING_WITH_GAP');
+      assert.strictEqual(byId.c3.clock_gap_minutes, 20);
+      assert.strictEqual(result.facilityCapacitySummary.missingTurnoverFollowOnCount, 2);
     });
   });
 
@@ -197,10 +231,10 @@ describe('Phase A4 — OR Utilization Metrics & Benchmarking Engine Test Suite',
       assert.strictEqual(or1.length, 1);
       assert.strictEqual(or1[0].room_number, 'OR-1');
 
-      // Filter by min utilization >= 80%
+      // Filter by min utilization >= 80% (primary OR Utilization includes turnover)
       const highUtil = filterRoomUtilization(SEED_DAILY_ROOM_UTILIZATION, { minUtilPct: 80 });
       assert.ok(highUtil.length >= 3);
-      assert.ok(highUtil.every(r => r.raw_utilization_pct >= 80));
+      assert.ok(highUtil.every(r => (r.turnover_inclusive_utilization_pct ?? r.raw_utilization_pct) >= 80));
 
       // Filter by search text
       const searchEndo = filterRoomUtilization(SEED_DAILY_ROOM_UTILIZATION, { search: 'Endoscopy' });

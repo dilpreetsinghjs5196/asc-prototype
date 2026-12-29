@@ -255,14 +255,14 @@ export default function CptDenialPaymentView({
             </div>
           </div>
           <div className="cptdp-card-value">
-            ${facilityKpis.totalUnderpaymentVariance.toLocaleString()}
+            ${Number(facilityKpis.totalUnderpaymentVariance || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </div>
           <div className="cptdp-card-footer">
             <span className="cptdp-badge cptdp-badge-crimson">
               Fee Schedule Delta
             </span>
             <span className="cptdp-card-subtext">
-              ${facilityKpis.totalOverturnedDollars.toLocaleString()} Appealed Recovered
+              ${Number(facilityKpis.totalOverturnedDollars || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Appealed Recovered
             </span>
           </div>
         </div>
@@ -520,7 +520,7 @@ export default function CptDenialPaymentView({
                                   : 'cptdp-text-emerald'
                               }
                             >
-                              ${cpt.underpaymentVarianceDollars.toLocaleString()}
+                              ${Number(cpt.underpaymentVarianceDollars || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                             </span>
                           </td>
                           <td className="cptdp-num-cell">
@@ -632,7 +632,7 @@ export default function CptDenialPaymentView({
                         {carc.occurrenceCount}
                       </td>
                       <td className="cptdp-num-cell cptdp-text-crimson">
-                        ${carc.deniedAmount.toLocaleString()}
+                        ${Number(carc.deniedAmount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </td>
                       <td>
                         {carc.preventableByScrubber ? (
@@ -770,7 +770,7 @@ export default function CptDenialPaymentView({
                                 : 'cptdp-text-emerald'
                             }
                           >
-                            ${pv.underpaymentVariance.toLocaleString()}
+                            ${Number(pv.underpaymentVariance || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                           </span>
                         </td>
                         <td className="cptdp-num-cell">
@@ -896,7 +896,7 @@ export default function CptDenialPaymentView({
                 <div className="cptdp-modal-kpi">
                   <span className="cptdp-modal-kpi-label">UNDERPAYMENT</span>
                   <span className="cptdp-modal-kpi-value cptdp-text-crimson">
-                    ${selectedCpt.underpaymentVarianceDollars.toLocaleString()}
+                    ${Number(selectedCpt.underpaymentVarianceDollars || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </span>
                 </div>
               </div>
@@ -954,7 +954,7 @@ export default function CptDenialPaymentView({
                             </td>
                             <td>{carc.occurrenceCount}</td>
                             <td className="cptdp-text-crimson">
-                              ${carc.deniedAmount.toLocaleString()}
+                              ${Number(carc.deniedAmount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                             </td>
                             <td>
                               {carc.preventableByScrubber ? (
@@ -1033,7 +1033,7 @@ export default function CptDenialPaymentView({
                               </span>
                             </td>
                             <td className="cptdp-text-crimson">
-                              ${pv.underpaymentVariance.toLocaleString()}
+                              ${Number(pv.underpaymentVariance || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                             </td>
                             <td>
                               <span

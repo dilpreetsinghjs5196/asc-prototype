@@ -1367,10 +1367,67 @@ export async function processAnalystQueryWithLLM(
     const payerSnapshot = executeToolCall('getPayerIntelligenceSummary', {}, sessionContext);
     const cptSnapshot = executeToolCall('getCptEconomicsProfile', {}, sessionContext);
 
+    const rawLiveSurgeries = Array.isArray(sessionContext?.liveContext?.allSurgeries)
+      ? sessionContext.liveContext.allSurgeries
+      : (Array.isArray(sessionContext?.liveContext?.surgeries) ? sessionContext.liveContext.surgeries : []);
+    const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    const monthlyMap = new Map();
+    rawLiveSurgeries.forEach((s) => {
+      const ds = String(s?.date || '').slice(0, 10);
+      if (!/^\d{4}-\d{2}/.test(ds)) return;
+      const ym = ds.slice(0, 7);
+      const st = String(s?.status || '').toLowerCase();
+      const isCancelled = st === 'cancelled' || st === 'canceled' || Boolean(s?.cancelled_at) || Boolean(s?.deleted_at);
+      if (!monthlyMap.has(ym)) {
+        const [y, m] = ym.split('-').map(Number);
+        monthlyMap.set(ym, {
+          monthKey: ym,
+          monthName: `${monthNames[(m || 1) - 1]} ${y}`,
+          activeCases: 0,
+          cancelledCases: 0,
+          orMinutes: 0,
+          grossCharges: 0,
+          expectedNet: 0,
+          actualCollected: 0,
+          pendingAr: 0,
+          directCost: 0
+        });
+      }
+      const bucket = monthlyMap.get(ym);
+      if (isCancelled) {
+        bucket.cancelledCases += 1;
+        return;
+      }
+      bucket.activeCases += 1;
+      bucket.orMinutes += Number(s?.actual_duration_minutes || s?.duration_minutes || 0) || 0;
+      bucket.grossCharges += Number(s?.billed_amount || s?.gross_charge || s?.billed_charges || 0) || 0;
+      bucket.expectedNet += Number(s?.revenue ?? s?.expected_reimbursement ?? 0) || 0;
+      bucket.actualCollected += (Number(s?.insurance_paid || 0) || 0) + (Number(s?.patient_paid || 0) || 0);
+      bucket.pendingAr += (Number(s?.insurance_pending || 0) || 0) + (Number(s?.patient_balance || 0) || 0);
+      bucket.directCost +=
+        (Number(s?.supplies_cost || 0) || 0) +
+        (Number(s?.implants_cost || 0) || 0) +
+        (Number(s?.medications_cost || 0) || 0) +
+        (Number(s?.tray_cost || 0) || 0) +
+        (Number(s?.actual_labor_cost || 0) || 0);
+    });
+    const monthlyBreakdown = Array.from(monthlyMap.values())
+      .sort((a, b) => b.monthKey.localeCompare(a.monthKey))
+      .map((m) => ({
+        ...m,
+        grossCharges: Number(m.grossCharges.toFixed(2)),
+        expectedNet: Number(m.expectedNet.toFixed(2)),
+        actualCollected: Number(m.actualCollected.toFixed(2)),
+        pendingAr: Number(m.pendingAr.toFixed(2)),
+        directCost: Number(m.directCost.toFixed(2)),
+        clinicalMargin: Number((m.expectedNet - m.directCost).toFixed(2))
+      }));
+
     const groundedBundle = {
       facilityName: sessionContext?.liveContext?.activeFacility?.name || 'ASC Facility',
       executiveKpis: execSnapshot.status === EXECUTION_STATUSES.SUCCESS ? execSnapshot.data : null,
       orAndBlockUtilization: orSnapshot.status === EXECUTION_STATUSES.SUCCESS ? orSnapshot.data?.facilityCapacitySummary : null,
+      monthlyBreakdown,
       billingAndRemittance: billingSnapshot.status === EXECUTION_STATUSES.SUCCESS ? {
         totalCases: billingSnapshot.data?.totalCases,
         totalGrossCharges: billingSnapshot.data?.totalGrossCharges,

@@ -143,9 +143,9 @@ export default function MultiAgentConsole({
     const p = patients.find((x) => String(x.id) === String(id));
     if (p) {
       const rawName = p.name || `${p.firstname || p.first_name || ''} ${p.lastname || p.last_name || ''}`.trim() || 'Unknown Patient';
-      const rawMrn = p.mrn || `MRN-${p.id}`;
+      const rawMrn = p.mrn || '';
       setPatientName(canViewPHI ? rawName : maskPatientName(rawName));
-      setMrn(canViewPHI ? rawMrn : maskMRN(rawMrn));
+      setMrn(rawMrn ? (canViewPHI ? rawMrn : maskMRN(rawMrn)) : '');
       if (!selectedPayerId && p.payer_id) {
         const matchedPayer = payers.find((py) => String(py.id) === String(p.payer_id));
         if (matchedPayer) setSelectedPayerId(String(matchedPayer.id));
@@ -242,7 +242,7 @@ export default function MultiAgentConsole({
     );
 
     const matchedPatientObj = patients.find((x) => String(x.id) === String(selectedPatientId))
-      || patients.find((x) => (x.mrn || `MRN-${x.id}`) === mrn)
+      || (mrn ? patients.find((x) => x.mrn && String(x.mrn) === String(mrn)) : null)
       || null;
     const rawPatientName = matchedPatientObj
       ? (matchedPatientObj.name || `${matchedPatientObj.firstname || matchedPatientObj.first_name || ''} ${matchedPatientObj.lastname || matchedPatientObj.last_name || ''}`.trim())

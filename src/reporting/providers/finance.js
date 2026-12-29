@@ -100,13 +100,20 @@ export function budgetVsActual(ctx) {
     add('Direct clinical cost', budget.directClinicalCost, act.direct, 'lower', 'directClinicalCost');
     add('Operating expenses', budget.operatingExpenses, act.opex, 'lower', 'operatingExpenses');
   });
-  const sumV = (l) => rows.filter((r) => r.line === l && r.variance !== null).reduce((a, r) => a + centsOf(r.variance), 0) / 100;
+  const sumV = (l) => {
+    const valid = rows.filter((r) => r.line === l && r.variance !== null);
+    if (valid.length === 0) return null;
+    return valid.reduce((a, r) => a + centsOf(r.variance), 0) / 100;
+  };
+  const revVar = sumV('Recognized revenue');
+  const costVar = sumV('Direct clinical cost');
+  const opexVar = sumV('Operating expenses');
   const revRow = (mk, k) => rows.find((r) => r.month === mk && r.line === 'Recognized revenue')[k];
   return {
     kpis: [
-      kpi('revenueVariance', 'Revenue variance', sumV('Recognized revenue'), 'currency', 'EXPECTED'),
-      kpi('costVariance', 'Direct cost variance', sumV('Direct clinical cost'), 'currency', 'ACTUAL'),
-      kpi('opexVariance', 'Operating expense variance', sumV('Operating expenses'), 'currency', 'ACTUAL'),
+      kpi('revenueVariance', 'Revenue variance', revVar, 'currency', revVar === null ? 'UNAVAILABLE' : 'EXPECTED'),
+      kpi('costVariance', 'Direct cost variance', costVar, 'currency', costVar === null ? 'UNAVAILABLE' : 'ACTUAL'),
+      kpi('opexVariance', 'Operating expense variance', opexVar, 'currency', opexVar === null ? 'UNAVAILABLE' : 'ACTUAL'),
     ],
     sections: [
       chart('linesChart', 'Revenue: budget vs actual', 'bar', months, [
@@ -137,7 +144,7 @@ export function breakEven(ctx) {
   ].map(([item, v, f]) => ({ item, value: formatValue(v, f) }));
   return {
     kpis: [
-      kpi('breakEvenCases', 'Break-even cases', m.breakEvenCases, 'integer', m.breakEvenCases === null ? 'UNAVAILABLE' : 'EXPECTED', m.reason || null),
+      kpi('breakEvenCases', 'Break-even cases', m.breakEvenCases, 'integer', m.breakEvenCases === null ? 'UNAVAILABLE' : 'EXPECTED', m.unavailableReason || m.reason || null),
       kpi('breakEvenRevenue', 'Break-even revenue', m.breakEvenRevenue, 'currency', m.breakEvenRevenue === null ? 'UNAVAILABLE' : 'EXPECTED'),
       kpi('marginOfSafetyPct', 'Margin of safety %', m.marginOfSafetyPct, 'percent', m.marginOfSafetyPct === null ? 'UNAVAILABLE' : 'EXPECTED'),
       kpi('contributionPerCase', 'Contribution per case', m.contributionPerCase, 'currency', m.contributionPerCase === null ? 'UNAVAILABLE' : 'EXPECTED'),
@@ -148,7 +155,7 @@ export function breakEven(ctx) {
         { name: 'Total cost', values: curve.map((c) => r2((m.fixedOpex ?? 0) + c * (m.variableCostPerCase ?? 0))) }]),
       table('model', 'Break-even model', cols('item|Item', 'value|Value'), model),
     ],
-    executiveSummary: [m.breakEvenCases === null ? `Break-even is unavailable (${m.reason}).` : `${m.breakEvenCases} cases cover fixed costs for ${ctx.period.label}; ${n} were performed.`],
+    executiveSummary: [m.breakEvenCases === null ? `Break-even is unavailable (${m.unavailableReason || m.reason || 'required inputs missing'}).` : `${m.breakEvenCases} cases cover fixed costs for ${ctx.period.label}; ${n} were performed.`],
     missingData: opex === null ? [{ metric: 'Facility operating expenses', reason: 'Required for break-even; configure monthly OpEx.' }] : [],
     completeness: m.breakEvenCases === null ? 'UNAVAILABLE' : 'COMPLETE',
   };

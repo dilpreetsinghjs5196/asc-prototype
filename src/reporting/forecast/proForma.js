@@ -68,7 +68,7 @@ export function computeProForma(base, a = {}) {
   const assumptionRows = PRO_FORMA_INPUTS.map((i) => {
     let value = a[i.key];
     let src = source;
-    if (i.key === 'directCostPctOfRevenue' && !isNum(value) && histRatio !== null) { value = r2(histRatio * 100); src = 'HISTORICAL'; }
+    if (i.key === 'directCostPctOfRevenue' && !Array.isArray(value) && !isNum(value) && histRatio !== null) { value = r2(histRatio * 100); src = 'HISTORICAL'; }
     const provided = Array.isArray(value) ? value.join(' / ') : (isNum(value) ? String(value) : null);
     return { assumption: i.label, value: provided ?? 'NOT PROVIDED', source: provided === null ? '—' : src, needed_for: i.required ?? 'direct cost (falls back to historical ratio)' };
   });

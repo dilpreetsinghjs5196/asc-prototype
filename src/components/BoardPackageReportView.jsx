@@ -11,7 +11,9 @@ import {
   AlertTriangle,
   X,
   FileText,
-  ClipboardCheck
+  ClipboardCheck,
+  Printer,
+  Download
 } from 'lucide-react';
 import {
   VALID_PACKAGE_TRANSITIONS,
@@ -33,6 +35,7 @@ import {
 } from '../services/boardPackageReportService';
 import { buildLiveReportViewPayloads } from '../services/liveCaseLogAnalyticsService';
 import { loadFacilityOpexConfig } from '../utils/facilityOpexConfig';
+import { downloadRowsCsv, printReportView } from '../utils/reportExportUtils';
 import './BoardPackageReportView.css';
 
 const STATUS_BADGE_CLASS = {
@@ -65,7 +68,7 @@ export default function BoardPackageReportView({
       : null
   ), [isLiveMode, surgeries, surgeonsList, operatingRooms, orBlockSchedule, payers, cptCodes, staffList, activeFacility]);
   const facilityId = useMemo(() => normalizeFacilityId(activeFacility), [activeFacility]);
-  const facilityName = typeof activeFacility === 'object' && activeFacility?.name ? activeFacility.name : 'Naples Surgery Center';
+  const facilityName = typeof activeFacility === 'object' && activeFacility?.name ? activeFacility.name : 'Active Surgery Center';
 
   const [activeSubTab, setActiveSubTab] = useState('dossier'); // 'dossier' | 'covenants' | 'resolutions' | 'audit'
   const [selectedPkgId, setSelectedPkgId] = useState('bpk-pkg-2026q4');
@@ -86,6 +89,9 @@ export default function BoardPackageReportView({
   const [resolutions, setResolutions] = useState([]);
   const [signoffAudit, setSignoffAudit] = useState([]);
   const [dispatchLogs, setDispatchLogs] = useState([]);
+  const [livePkgStatus, setLivePkgStatus] = useState(null);
+  const [liveSignoffAudit, setLiveSignoffAudit] = useState([]);
+  const [liveDispatches, setLiveDispatches] = useState([]);
 
   const [draftConfig, setDraftConfig] = useState({
     min_dq_trust_score_for_board: 80,
@@ -116,20 +122,31 @@ export default function BoardPackageReportView({
 
         if (!isMounted) return;
         setConfig(cfg);
-        setResolutions(ress);
-        setSignoffAudit(auds);
-        setDispatchLogs(dsps);
         if (isLiveMode && liveReports) {
-          setTelemetry(liveReports.board.telemetry);
-          setPackages(liveReports.board.packages);
-          setSelectedPkgId(liveReports.board.packages[0].id);
+          const basePkg = liveReports.board.packages[0];
+          const effPkg = livePkgStatus ? { ...basePkg, package_status: livePkgStatus } : basePkg;
+          setTelemetry({
+            ...liveReports.board.telemetry,
+            latest_package_status: effPkg.package_status,
+          });
+          setPackages([effPkg]);
+          setSelectedPkgId(effPkg.id);
           setCovenants(liveReports.board.covenants);
           setSections(liveReports.board.sections);
+          setResolutions([]);
+          setSignoffAudit(liveSignoffAudit);
+          setDispatchLogs(liveDispatches);
         } else {
+          setResolutions(ress);
+          setSignoffAudit(auds);
+          setDispatchLogs(dsps);
           setTelemetry(tel);
           setPackages(pkgs);
           setCovenants(covs);
           setSections(secs);
+          if (ress.length > 0) {
+            setSelectedResolutionId(prev => (ress.some(r => r.id === prev) ? prev : ress[0].id));
+          }
         }
         setDraftConfig({
           min_dq_trust_score_for_board: cfg.min_dq_trust_score_for_board,
@@ -137,9 +154,6 @@ export default function BoardPackageReportView({
           max_leverage_ratio: cfg.max_leverage_ratio,
           require_cfo_and_chair_signoff: cfg.require_cfo_and_chair_signoff
         });
-        if (ress.length > 0) {
-          setSelectedResolutionId(prev => (ress.some(r => r.id === prev) ? prev : ress[0].id));
-        }
       } catch (err) {
         if (isMounted) {
           setBanner({ show: true, type: 'error', message: `Failed to load Board Package: ${err.message}` });
@@ -148,7 +162,7 @@ export default function BoardPackageReportView({
     }
     loadData();
     return () => { isMounted = false; };
-  }, [facilityId, selectedPkgId, refreshKey, isLiveMode, liveReports]);
+  }, [facilityId, refreshKey, isLiveMode, liveReports, livePkgStatus, liveSignoffAudit, liveDispatches]);
 
   const activePackage = useMemo(
     () => packages.find(p => p.id === selectedPkgId) || packages[0] || null,
@@ -163,13 +177,22 @@ export default function BoardPackageReportView({
   const handleCompilePackage = async () => {
     setIsCompiling(true);
     try {
+      if (isLiveMode && liveReports) {
+        setRefreshKey(k => k + 1);
+        setBanner({
+          show: true,
+          type: 'success',
+          message: `Refreshed Board Report ${activePackage?.package_code || 'LIVE'} from current case data.`
+        });
+        return;
+      }
       const res = await compileBoardPackageEdition(facilityId, { period_code: '2027-Q1' });
       setSelectedPkgId(res.package.id);
       setRefreshKey(k => k + 1);
       setBanner({
         show: true,
         type: 'success',
-        message: `Compiled Board Dossier ${res.package.package_code} in DRAFT status.`
+        message: `Compiled Board Report ${res.package.package_code} in DRAFT status.`
       });
     } catch (err) {
       setBanner({ show: true, type: 'error', message: err.message });
@@ -181,6 +204,26 @@ export default function BoardPackageReportView({
   const handleAdvanceStatus = async (targetStatus) => {
     if (!activePackage) return;
     try {
+      if (isLiveMode && liveReports) {
+        const entry = {
+          id: `bpk-live-aud-${Date.now()}`,
+          from_status: activePackage.package_status,
+          to_status: targetStatus,
+          actor_email: targetStatus === 'CFO_VERIFIED' ? 'cfo@facility.local' : 'board_chair@facility.local',
+          actor_role: targetStatus === 'CFO_VERIFIED' ? 'CFO / Finance' : 'Board Chair',
+          notes: signoffNote || `Board package governance transition to ${targetStatus}.`,
+          sha256_seal: telemetry?.latest_sync_seal || `sha256-bpk-${Date.now().toString(16)}`,
+        };
+        setLivePkgStatus(targetStatus);
+        setLiveSignoffAudit((prev) => [entry, ...prev]);
+        setSignoffNote('');
+        setBanner({
+          show: true,
+          type: 'success',
+          message: `${activePackage.package_code} transitioned cleanly to ${targetStatus}.`
+        });
+        return;
+      }
       await advanceBoardPackageStatus(facilityId, activePackage.id, targetStatus, {
         notes: signoffNote || `Board package governance transition to ${targetStatus}.`
       });
@@ -219,16 +262,46 @@ export default function BoardPackageReportView({
   const handleDispatch = async () => {
     if (!activePackage) return;
     try {
+      if (isLiveMode && liveReports) {
+        const log = {
+          id: `bpk-live-dsp-${Date.now()}`,
+          rpt_execution_code: `BPK-DIST-${Date.now().toString().slice(-6)}`,
+          delivery_channel: 'INTERNAL_LOG',
+          export_format: 'CSV/PRINT',
+          recipient_count: 1,
+          dispatch_status: 'LOGGED',
+          sha256_sync_seal: telemetry?.latest_sync_seal || `sha256-bpk-${Date.now().toString(16)}`,
+        };
+        setLiveDispatches((prev) => [log, ...prev]);
+        setDispatchLogs((prev) => [log, ...prev]);
+        setBanner({
+          show: true,
+          type: 'success',
+          message: `Board Governance Report distribution logged (${log.rpt_execution_code}).`
+        });
+        return;
+      }
       const log = await dispatchBoardPackageDigest(facilityId, activePackage.id);
       setRefreshKey(k => k + 1);
       setBanner({
         show: true,
         type: 'success',
-        message: `Board Governance Dossier distributed via H0 (${log.rpt_execution_code}).`
+        message: `Board Governance Report logged (${log.rpt_execution_code}).`
       });
     } catch (err) {
       setBanner({ show: true, type: 'error', message: err.message });
     }
+  };
+
+  const handleExportCsv = () => {
+    const file = `quarterly-board-package-${activePackage?.period_code || 'live'}.csv`;
+    downloadRowsCsv(file, [
+      { key: 'section_title', label: 'Section' },
+      { key: 'source_phase_ref', label: 'Data Source' },
+      { key: 'headline_metric', label: 'Headline Metric' },
+      { key: 'executive_summary', label: 'Executive Summary' },
+    ], sections);
+    setBanner({ show: true, type: 'success', message: `Exported ${file}.` });
   };
 
   const handleSaveConfig = async (e) => {
@@ -244,7 +317,7 @@ export default function BoardPackageReportView({
   };
 
   const fmtCurrency = (v) =>
-    new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(Number(v || 0));
+    new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(v || 0));
 
   return (
     <div className="bpk-container">
@@ -253,21 +326,27 @@ export default function BoardPackageReportView({
         <div className="bpk-header-title">
           <div className="bpk-title-icon"><BookOpen size={20} /></div>
           <div>
-            <h2>Quarterly Executive Board Governance Package (H9)</h2>
+            <h2>Quarterly Executive Board Governance Package</h2>
             <p className="bpk-subtitle">
-              {facilityName} · Cross-Report H1–H8 Synthesis · Debt Covenants, Trust Gate (&ge;{config?.min_dq_trust_score_for_board ?? 80}%) & Dual Sign-Off
+              {facilityName} · Cross-Report Executive Synthesis · Debt Covenants, Trust Gate (&ge;{config?.min_dq_trust_score_for_board ?? 80}%) & Dual Sign-Off
             </p>
           </div>
         </div>
         <div className="bpk-header-actions">
+          <button type="button" className="bpk-btn-secondary" onClick={handleExportCsv}>
+            <Download size={14} /> Export CSV
+          </button>
+          <button type="button" className="bpk-btn-secondary" onClick={() => printReportView(`${facilityName} - Quarterly Board Governance Package`)}>
+            <Printer size={14} /> Print
+          </button>
           <button type="button" className="bpk-btn-secondary" onClick={() => setIsConfigOpen(true)}>
             <Sliders size={14} /> Governance Gates
           </button>
           <button type="button" className="bpk-btn-secondary" onClick={handleCompilePackage} disabled={isCompiling}>
-            <TrendingUp size={14} /> {isCompiling ? 'Compiling...' : 'Compile Q1 Dossier'}
+            <TrendingUp size={14} /> {isCompiling ? 'Refreshing...' : (isLiveMode ? 'Refresh Package' : 'Compile Q1 Report')}
           </button>
           <button type="button" className="bpk-btn-primary" onClick={handleDispatch}>
-            <Send size={14} /> Distribute Board Packet
+            <Send size={14} /> Log Distribution
           </button>
         </div>
       </div>
@@ -424,7 +503,7 @@ export default function BoardPackageReportView({
               </div>
             ) : (
               <div className="bpk-locked-notice">
-                <Lock size={15} /> Dossier is cryptographically locked (`LOCKED_PUBLISHED`).
+                <Lock size={15} /> Report is locked and published (LOCKED PUBLISHED).
               </div>
             )}
           </div>
@@ -568,7 +647,7 @@ export default function BoardPackageReportView({
           </div>
 
           <div className="bpk-card-panel">
-            <h3>H0 Board Distribution History (RPT-H9-BOARD-PKG)</h3>
+            <h3>Board Distribution History</h3>
             <div className="bpk-table-wrap">
               <table className="bpk-table">
                 <thead>

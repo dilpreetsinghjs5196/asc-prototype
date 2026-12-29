@@ -185,8 +185,13 @@ export const SEED_ROOM_EXCEPTIONS = [
  * for a specific OR or all ORs over an arbitrary date range.
  */
 export function calculateNetStaffedMinutes(roomId, startDateStr, endDateStr, windows = SEED_STAFFING_WINDOWS, closures = SEED_ROOM_CLOSURES, exceptions = SEED_ROOM_EXCEPTIONS) {
-  const start = new Date(startDateStr);
-  const end = new Date(endDateStr);
+  const parseUtcDate = (str) => {
+    const s = String(str || '').trim().slice(0, 10);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return new Date(`${s}T00:00:00Z`);
+    return new Date(str);
+  };
+  const start = parseUtcDate(startDateStr);
+  const end = parseUtcDate(endDateStr);
 
   if (isNaN(start.getTime()) || isNaN(end.getTime()) || start > end) {
     return {
@@ -207,7 +212,7 @@ export function calculateNetStaffedMinutes(roomId, startDateStr, endDateStr, win
   const cur = new Date(start);
   while (cur <= end) {
     daysCount++;
-    const dayOfWeek = cur.getDay(); // 0-6
+    const dayOfWeek = cur.getUTCDay(); // 0-6, timezone-safe
     const dateStr = cur.toISOString().split('T')[0];
 
     // Find matching window(s)

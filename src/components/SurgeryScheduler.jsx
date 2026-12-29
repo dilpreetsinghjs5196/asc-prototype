@@ -1,16 +1,21 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import Swal from 'sweetalert2';
 import { db } from '../lib/supabase';
 import jsPDF from 'jspdf';
 import {
     Search, Edit, Trash2, Clock,
     DollarSign, AlertCircle, Check, ChevronDown, ChevronUp, Wand2, MessageSquare,
-    ArrowUp, ArrowDown, Tag, Star, Users, ShieldCheck, Sparkles, CreditCard, X
+    ArrowUp, ArrowDown, Tag, Star, Users, ShieldCheck, CreditCard, X, LayoutGrid, List,
+    RefreshCw, Download, CheckCircle2, Loader2
 } from 'lucide-react';
 import ModuleOverviewAnalysisView from './ModuleOverviewAnalysisView';
 import { validateProcedureLineClient, computeEndTime } from '../utils/hospitalUtils';
 import ORBlockSchedule from './ORBlockSchedule';
-import { findBlockScheduleWarnings } from '../utils/blockScheduleGuard';
+import {
+    findBlockScheduleWarnings,
+    surgeonHasBlockOnDate,
+    surgeonHoldsAnyBlock
+} from '../utils/blockScheduleGuard';
 import {
     buildSurgeonPattern,
     evaluateCaseAgainstPattern,
@@ -24,16 +29,39 @@ import CodingAssistantModal from './CodingAssistantModal';
 import PrebillCompletenessModal from './PrebillCompletenessModal';
 import SearchableSelect from './SearchableSelect';
 import TermTooltip from './TermTooltip';
-import { getCaseBillingPaymentBreakdown } from '../services/liveCaseLogAnalyticsService';
+import { getCaseBillingPaymentBreakdown, buildCaseTurnoverSourceMap } from '../services/liveCaseLogAnalyticsService';
 import { secureCsvExport, describeExportDenial } from '../utils/secureExport';
 import {
     PREPAYMENT_METHOD_OPTIONS,
     reconcilePrepaymentWithBilling
 } from '../utils/patientPrepaymentUtils';
+import { getUsHolidayInfo } from '../utils/usHolidays';
+import {
+    buildCptVersionIndex,
+    resolveCptVersionForDate,
+    selectActiveCptsForDate,
+    formatCptVersionBadge
+} from '../utils/cptPricingVersion';
+import {
+    normalizeSisBlockDateRange,
+    requestSisDateExtract,
+    stageSisCasesForScheduler,
+    readStagedSisCasesForScheduler,
+    clearStagedSisCasesForScheduler
+} from '../services/sisLiveAgentBridge';
+import {
+    parseSisCompleteRawPayload,
+    computeSisStagingDiff,
+    commitApprovedSisSync
+} from '../services/sisChromeExtractorService';
+import { buildPatientLookup, resolveCaseIdentity } from '../utils/caseIdentity.js';
 import './SurgeryScheduler.css';
 
 const getBillingStatusPillStyle = (status) => {
     const s = String(status || '').toUpperCase();
+    if (s === 'SELF_PAY' || s === 'SELF-PAY') {
+        return { background: 'rgba(13, 148, 136, 0.12)', color: '#0f766e', border: '1px solid rgba(13, 148, 136, 0.4)' };
+    }
     if (s === 'PAID' || s === 'CLOSED' || s === 'CLOSED_BALANCED') {
         return { background: '#ecfdf5', color: '#047857', border: '1px solid #a7f3d0' };
     }
@@ -49,6 +77,13 @@ const getBillingStatusPillStyle = (status) => {
     return { background: '#f1f5f9', color: '#475569', border: '1px solid #cbd5e1' };
 };
 
+const isSelfPaySurgery = (surgery) => {
+    if (!surgery) return false;
+    const pm = String(surgery.payment_model || '').trim().toLowerCase();
+    if (pm.includes('self') || pm.includes('cosmetic')) return true;
+    return Boolean(surgery.notes && String(surgery.notes).includes('Fixed Facility Fee Case'));
+};
+
 const isBillingRlsError = (err) => {
     const code = String(err?.code || '');
     const msg = String(err?.message || '');
@@ -60,9 +95,9 @@ const formatCurrency = (amount) => {
     return new Intl.NumberFormat('en-US', {
         style: 'currency',
         currency: 'USD',
-        minimumFractionDigits: 0,
-        maximumFractionDigits: 0
-    }).format(amount);
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+    }).format(Number(amount) || 0);
 };
 
 // Safe credentials formatter
@@ -117,6 +152,7 @@ const findSurgeonByFormName = (surgeons, doctorName) => surgeons.find(s =>
 const SurgeryScheduler = ({
     patients = [],
     surgeons = [],
+    payers = [],
     cptCodes = [],
     surgeries = [],
     historySurgeries = surgeries,
@@ -125,7 +161,8 @@ const SurgeryScheduler = ({
     isSuperAdmin: propIsSuperAdmin,
     onSchedule,
     onUpdate,
-    onDelete
+    onDelete,
+    onRefreshSurgeries
 }) => {
     // ----- State -----------------------------------------------------------
     const [isFormOpen, setIsFormOpen] = useState(false);
@@ -142,6 +179,7 @@ const SurgeryScheduler = ({
     const [monthSurgeriesPerPage, setMonthSurgeriesPerPage] = useState({});
     const [otExtraCosts, setOtExtraCosts] = useState([]);
     const [orBlocks, setOrBlocks] = useState([]);
+    const [orBlockDefinitions, setOrBlockDefinitions] = useState([]);
     const [staffList, setStaffList] = useState([]);
     const [operatingRoomsList, setOperatingRoomsList] = useState([]);
     const [facilitiesList, setFacilitiesList] = useState(facilities || []);
@@ -149,6 +187,7 @@ const SurgeryScheduler = ({
     const [prebillSurgery, setPrebillSurgery] = useState(null);
     const [codingAssistantOpen, setCodingAssistantOpen] = useState(false);
     const [billingModalSurgery, setBillingModalSurgery] = useState(null);
+    const [estimateModalData, setEstimateModalData] = useState(null);
     const [billingForm, setBillingForm] = useState({
         claim_status: 'READY_TO_BILL',
         payment_status: 'UNPAID',
@@ -157,6 +196,7 @@ const SurgeryScheduler = ({
         insurance_pending: '',
         patient_paid: '',
         patient_balance: '',
+        discount_amount: '',
         patient_prepayment: '',
         prepayment_date: '',
         prepayment_method: 'CARD',
@@ -170,6 +210,211 @@ const SurgeryScheduler = ({
     const [billingSaving, setBillingSaving] = useState(false);
     const [billingError, setBillingError] = useState('');
     const [billingToast, setBillingToast] = useState(null);
+    const billingBackdropMouseDownRef = useRef(false);
+    const billingBaseRef = useRef({ prepay: 0, paid: 0, balance: null });
+    // SIS Surgery Sync (mirrors ORBlockSchedule 1-click staging & review UX)
+    const [stagedSisCases, setStagedSisCases] = useState(() => readStagedSisCasesForScheduler());
+    const [sisCasePeriod, setSisCasePeriod] = useState('day');
+    const [sisCaseAnchorDate, setSisCaseAnchorDate] = useState(() => localIsoDate());
+    const [sisCasePullBusy, setSisCasePullBusy] = useState(false);
+    const [sisCaseCommitBusy, setSisCaseCommitBusy] = useState(false);
+    const [sisCaseError, setSisCaseError] = useState('');
+    const [sisCaseNotice, setSisCaseNotice] = useState('');
+    const [showSisCasePreview, setShowSisCasePreview] = useState(false);
+    const [sisCaseSurgeonOverrides, setSisCaseSurgeonOverrides] = useState({});
+    const [localPayers, setLocalPayers] = useState([]);
+
+    useEffect(() => {
+        if (Array.isArray(payers) && payers.length > 0) return undefined;
+        let cancelled = false;
+        const targetFac = activeFacility?.id || db.getActiveFacility()?.id;
+        if (typeof db.getPayers !== 'function') return undefined;
+        db.getPayers(targetFac)
+            .then((res) => {
+                if (!cancelled && Array.isArray(res)) setLocalPayers(res);
+            })
+            .catch(() => {
+                if (!cancelled) setLocalPayers([]);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [payers, activeFacility?.id]);
+
+    const effectivePayers = useMemo(
+        () => (Array.isArray(payers) && payers.length > 0 ? payers : localPayers),
+        [payers, localPayers]
+    );
+    // Listen for SIS surgical cases staged by Assistant SHA or the Pull SIS Surgeries toolbar
+    useEffect(() => {
+        const onCasesStaged = (event) => {
+            const next = event?.detail ?? readStagedSisCasesForScheduler();
+            setStagedSisCases(next || null);
+            setSisCaseSurgeonOverrides({});
+            setSisCaseError('');
+            const start = next?.stagedMeta?.startDate || next?.dateRange?.startDate;
+            if (start && /^\d{4}-\d{2}/.test(start)) {
+                const mk = start.slice(0, 7);
+                setExpandedMonths((prev) => {
+                    const s = new Set(prev);
+                    s.add(mk);
+                    return s;
+                });
+            }
+        };
+        window.addEventListener('asc_sis_cases_staged', onCasesStaged);
+        return () => window.removeEventListener('asc_sis_cases_staged', onCasesStaged);
+    }, []);
+
+    const sisCaseDiff = useMemo(() => {
+        if (!stagedSisCases) return null;
+        const normalized = parseSisCompleteRawPayload(stagedSisCases);
+        if (!Array.isArray(normalized.cases) || normalized.cases.length === 0) return null;
+        const diff = computeSisStagingDiff(normalized, {
+            surgeries: historySurgeries.length > 0 ? historySurgeries : surgeries,
+            operatingRooms: operatingRoomsList,
+            surgeons,
+            patients,
+            payers: effectivePayers,
+            dateRange: stagedSisCases.stagedMeta || stagedSisCases.dateRange || null
+        });
+        const surgeonLabel = (s) => `${s.firstname || ''} ${s.lastname || ''}`.trim() || s.name || '';
+        const rows = (diff.cases || []).map((item) => {
+            const overrideName = sisCaseSurgeonOverrides[item.stagingId] || '';
+            const resolvedName = item.resolvedSurgeon ? surgeonLabel(item.resolvedSurgeon) : '';
+            const effectiveName = overrideName || resolvedName || item.raw?.surgeonName || '';
+            const isSkipped = item.status === 'SKIPPED_NON_CASE';
+            const isMatched = !isSkipped && Boolean(overrideName || resolvedName || item.matchedExistingId);
+            return {
+                ...item,
+                overrideSurgeonName: overrideName,
+                resolvedSurgeonName: resolvedName,
+                effectiveSurgeonName: effectiveName,
+                isSkipped,
+                isMatched
+            };
+        });
+        const loadableRows = rows.filter(
+            (r) => r.isMatched && (r.status === 'NEW' || r.status === 'UPDATE')
+        );
+        return {
+            diff: { ...diff, cases: rows },
+            rows,
+            loadableRows,
+            newCount: rows.filter((r) => r.status === 'NEW').length,
+            updateCount: rows.filter((r) => r.status === 'UPDATE').length,
+            unchangedCount: rows.filter((r) => r.status === 'UNCHANGED').length,
+            skippedCount: rows.filter((r) => r.isSkipped).length,
+            unmatchedSurgeonCount: rows.filter((r) => !r.isMatched && !r.isSkipped).length,
+            startDate: stagedSisCases.stagedMeta?.startDate || stagedSisCases.dateRange?.startDate || rows[0]?.raw?.date || '',
+            endDate: stagedSisCases.stagedMeta?.endDate || stagedSisCases.dateRange?.endDate || rows[rows.length - 1]?.raw?.date || ''
+        };
+    }, [stagedSisCases, historySurgeries, surgeries, operatingRoomsList, surgeons, patients, effectivePayers, sisCaseSurgeonOverrides]);
+
+    const handlePullSisCases = async () => {
+        setSisCasePullBusy(true);
+        setSisCaseError('');
+        setSisCaseNotice('');
+        try {
+            const anchor = /^\d{4}-\d{2}-\d{2}$/.test(sisCaseAnchorDate) ? sisCaseAnchorDate : localIsoDate();
+            const [y, m] = anchor.split('-').map(Number);
+            const range = normalizeSisBlockDateRange(
+                sisCasePeriod === 'month'
+                    ? { period: 'month', year: y, month: m }
+                    : { period: sisCasePeriod, date: anchor }
+            );
+            if (!range.ok) {
+                setSisCaseError(range.error);
+                return;
+            }
+            const facId = activeFacility?.id || db.getActiveFacility()?.id || null;
+            const res = await requestSisDateExtract(range.startDate, range.endDate, { facilityId: facId });
+            if (!res?.ok || !res.rawPayload) {
+                setSisCaseError(res?.error || 'Could not extract surgeries from SIS. Ensure SIS Schedule Grid is open and the v6.5.1 extension is active.');
+                return;
+            }
+            const staged = stageSisCasesForScheduler(res.rawPayload, {
+                stagedBy: 'surgery_scheduler',
+                source: res.source,
+                period: sisCasePeriod,
+                startDate: res.startDate || range.startDate,
+                endDate: res.endDate || range.endDate,
+                facilityId: facId
+            });
+            if (staged.ok) {
+                setStagedSisCases(staged.envelope);
+                setShowSisCasePreview(true);
+                setSisCaseNotice(`Pulled ${(res.rawPayload.cases || []).length} surgical case(s) from SIS (${range.startDate} to ${range.endDate}). Review below before loading.`);
+            } else {
+                setSisCaseError(staged.error || 'Could not stage pulled surgeries.');
+            }
+        } catch (err) {
+            setSisCaseError(err?.message || 'Failed to pull surgical cases from SIS.');
+        } finally {
+            setSisCasePullBusy(false);
+        }
+    };
+
+    const handleOneClickLoadSisCases = async () => {
+        if (!sisCaseDiff || sisCaseDiff.loadableRows.length === 0) return;
+        setSisCaseCommitBusy(true);
+        setSisCaseError('');
+        setSisCaseNotice('');
+        try {
+            const facId = activeFacility?.id || db.getActiveFacility()?.id || null;
+            const selectedIds = new Set(sisCaseDiff.loadableRows.map((r) => r.stagingId));
+            const receipt = await commitApprovedSisSync({
+                stagedDiff: sisCaseDiff.diff,
+                selectedIds,
+                db,
+                facilityId: facId,
+                existingData: { surgeons }
+            });
+            if (receipt.errors.length > 0) {
+                setSisCaseError(`Loaded with ${receipt.errors.length} error(s): ${receipt.errors.slice(0, 3).join(' | ')}`);
+                setSisCaseNotice(`Partial sync: ${receipt.inserted} new & ${receipt.updated} updated (${receipt.skipped} skipped). Staged rows kept for review.`);
+                return;
+            }
+            clearStagedSisCasesForScheduler();
+            setStagedSisCases(null);
+            setShowSisCasePreview(false);
+            setSisCaseSurgeonOverrides({});
+            if (typeof onRefreshSurgeries === 'function') {
+                await onRefreshSurgeries();
+            }
+            setSisCaseNotice(`Loaded ${receipt.inserted} new & updated ${receipt.updated} surgical case(s) from SIS (${receipt.skipped} skipped).`);
+        } catch (err) {
+            setSisCaseError(err?.message || 'Failed to load matched surgeries into Case Log.');
+        } finally {
+            setSisCaseCommitBusy(false);
+        }
+    };
+
+    const handleClearStagedSisCases = () => {
+        clearStagedSisCasesForScheduler();
+        setStagedSisCases(null);
+        setShowSisCasePreview(false);
+        setSisCaseSurgeonOverrides({});
+        setSisCaseError('');
+        setSisCaseNotice('');
+    };
+
+    const [caseLogViewMode, setCaseLogViewMode] = useState(() => {
+        try {
+            return localStorage.getItem('asc_case_log_view_mode') === 'cards' ? 'cards' : 'list';
+        } catch {
+            return 'list';
+        }
+    });
+    const updateCaseLogViewMode = useCallback((mode) => {
+        const next = mode === 'cards' ? 'cards' : 'list';
+        setCaseLogViewMode(next);
+        try {
+            localStorage.setItem('asc_case_log_view_mode', next);
+        } catch {
+            // ignore storage quota / privacy errors
+        }
+    }, []);
 
     const session = db.getSession();
     const isSuperAdmin = propIsSuperAdmin !== undefined ? propIsSuperAdmin : (session?.role === 'super_admin');
@@ -184,15 +429,29 @@ const SurgeryScheduler = ({
         }
     }, [facilities]);
 
+    const refreshOrBlocks = useCallback((facilityIdOverride = null) => {
+        const targetFac = facilityIdOverride || activeFacility?.id || db.getActiveFacility()?.id;
+        db.getORBlockSchedule(targetFac).then(res => setOrBlocks(Array.isArray(res) ? res : [])).catch(console.error);
+        if (db.getORBlockDefinitions) {
+            db.getORBlockDefinitions(targetFac).then(res => setOrBlockDefinitions(Array.isArray(res) ? res : [])).catch(() => {});
+        }
+    }, [activeFacility?.id]);
+
     useEffect(() => {
         const targetFac = activeFacility?.id || db.getActiveFacility()?.id;
         db.getOTExtraCosts(targetFac).then(setOtExtraCosts).catch(console.error);
-        db.getORBlockSchedule(targetFac).then(setOrBlocks).catch(console.error);
+        refreshOrBlocks(targetFac);
         db.getStaff(targetFac).then(setStaffList).catch(console.error);
         db.getOperatingRooms(targetFac).then(rooms => {
             if (Array.isArray(rooms)) setOperatingRoomsList(rooms);
         }).catch(console.error);
-    }, [activeFacility?.id]);
+    }, [activeFacility?.id, refreshOrBlocks]);
+
+    useEffect(() => {
+        const onBlocksUpdated = () => refreshOrBlocks();
+        window.addEventListener('asc_or_blocks_updated', onBlocksUpdated);
+        return () => window.removeEventListener('asc_or_blocks_updated', onBlocksUpdated);
+    }, [refreshOrBlocks]);
 
     const getOperatingRoomOptionValue = (room) => {
         if (!room) return '';
@@ -262,6 +521,7 @@ const SurgeryScheduler = ({
         actualEndTime: computeEndTime('08:00', 60),
         actualDurationMinutes: 60,
         writeOff: 0,
+        discountAmount: 0,
         isProbono: false,
         orRoom: 'OR 1',
         cptExpenses: {},
@@ -284,67 +544,50 @@ const SurgeryScheduler = ({
     const targetDate = formData?.date;
     const availableSurgeons = useMemo(() => {
         if (!targetDate || !surgeons || surgeons.length === 0) return surgeons;
-        const [yearStr, monthStr, dayStr] = targetDate.split('-');
-        const year = parseInt(yearStr, 10);
-        const month = parseInt(monthStr, 10);
-        const day = parseInt(dayStr, 10);
+        return surgeons.filter(surgeon =>
+            surgeonHasBlockOnDate(surgeon, targetDate, orBlocks, orBlockDefinitions)
+        );
+    }, [targetDate, surgeons, orBlocks, orBlockDefinitions]);
 
-        return surgeons.filter(surgeon => {
-            const format1 = `${surgeon.firstname} ${surgeon.lastname}`.trim(); // e.g. "Kelly Malinoski"
-            const format2 = surgeon.name || `Dr. ${surgeon.lastname} ${surgeon.firstname}`.trim(); // e.g. "Dr. Malinoski Kelly"
-
-            // Check explicit DB blocks
-            if (orBlocks.some(b => b.date === targetDate && (b.provider_name === format1 || b.provider_name === format2))) {
-                return true;
-            }
-
-            // Check recurring templates
-            let templates = surgeon.block_templates;
-            if (typeof templates === 'string') {
-                try { templates = JSON.parse(templates); } catch { templates = []; }
-            }
-
-            if (Array.isArray(templates) && templates.length > 0) {
-                const dayNameToIndex = { 'Sunday': 0, 'Monday': 1, 'Tuesday': 2, 'Wednesday': 3, 'Thursday': 4, 'Friday': 5, 'Saturday': 6 };
-                const weekToMultiplier = { 'First': 0, 'Second': 1, 'Third': 2, 'Fourth': 3, 'Fifth': 4 };
-
-                return templates.some(template => {
-                    if (template.week === 'Specific Date') {
-                        return template.day === targetDate;
-                    } else {
-                        const targetDay = dayNameToIndex[template.day];
-                        if (targetDay !== undefined) {
-                            const firstDayOfMonth = new Date(year, month - 1, 1).getDay();
-                            let offset = targetDay - firstDayOfMonth;
-                            if (offset < 0) offset += 7;
-                            const dayOfMonth = 1 + offset + (weekToMultiplier[template.week] * 7);
-                            if (dayOfMonth === day) return true;
-                        }
-                    }
-                    return false;
-                });
-            }
-            return false;
-        });
-    }, [targetDate, surgeons, orBlocks]);
-
-    // Phase 35/41: Selectable surgeons ensures non-block days or open scheduling allows selecting affiliated surgeons
+    // Classify every surgeon as Block Holder (today vs other day) or Open-Pool / Non-Block
     const selectableSurgeons = useMemo(() => {
         if (!surgeons || surgeons.length === 0) return [];
-        const blockSurgeonIds = new Set((availableSurgeons || []).map(s => s.id));
-        const withBlock = [];
-        const withoutBlock = [];
+        const blockTodayIds = new Set((availableSurgeons || []).map(s => s.id));
+        const withBlockToday = [];
+        const blockHoldersOtherDay = [];
+        const openPool = [];
 
         surgeons.forEach(s => {
-            if (blockSurgeonIds.has(s.id)) {
-                withBlock.push({ ...s, hasBlock: true });
+            const hasBlock = blockTodayIds.has(s.id);
+            const isBlockHolder = hasBlock || surgeonHoldsAnyBlock(s, orBlocks, orBlockDefinitions);
+            const entry = { ...s, hasBlock, isBlockHolder };
+            if (hasBlock) {
+                withBlockToday.push(entry);
+            } else if (isBlockHolder) {
+                blockHoldersOtherDay.push(entry);
             } else {
-                withoutBlock.push({ ...s, hasBlock: false });
+                openPool.push(entry);
             }
         });
 
-        return [...withBlock, ...withoutBlock];
-    }, [surgeons, availableSurgeons]);
+        return [...withBlockToday, ...blockHoldersOtherDay, ...openPool];
+    }, [surgeons, availableSurgeons, orBlocks, orBlockDefinitions]);
+
+    const selectedSurgeonMeta = useMemo(() => {
+        if (!formData.doctorName || selectableSurgeons.length === 0) return null;
+        const cleanInput = String(formData.doctorName).replace(/^Dr\.\s*/i, '').trim().toLowerCase();
+        return selectableSurgeons.find(s => {
+            const label1 = `Dr. ${s.lastname} ${s.firstname}`.trim().toLowerCase();
+            const label2 = `${s.lastname} ${s.firstname}`.trim().toLowerCase();
+            const label3 = `${s.firstname} ${s.lastname}`.trim().toLowerCase();
+            return (
+                s.name === formData.doctorName ||
+                label1 === String(formData.doctorName).trim().toLowerCase() ||
+                label2 === cleanInput ||
+                label3 === cleanInput
+            );
+        }) || null;
+    }, [formData.doctorName, selectableSurgeons]);
 
     // Typical time for the selected procedures, from this surgeon's own completed cases
     const surgeonDurationHint = useMemo(() => {
@@ -421,6 +664,7 @@ const SurgeryScheduler = ({
             actualEndTime: computeEndTime('08:00', 60),
             actualDurationMinutes: 60,
             writeOff: 0,
+            discountAmount: 0,
             isProbono: false,
             orRoom: 'OR 1',
             cptExpenses: {},
@@ -536,6 +780,17 @@ const SurgeryScheduler = ({
         // Distribute any discrepancy (e.g. from past custom edits) to the first selected CPT
         if (selectedCpts.length > 0) {
             const first = selectedCpts[0];
+            if (!calcCptExpenses[first] || typeof calcCptExpenses[first] !== 'object' || Array.isArray(calcCptExpenses[first])) {
+                calcCptExpenses[first] = {
+                    suppliesCost: 0,
+                    implantsCost: 0,
+                    medicationsCost: 0,
+                    trayCost: 0,
+                    labourCost: 0,
+                    orRoomCost: 0
+                };
+            }
+            const firstExp = calcCptExpenses[first];
             const dbSupplies = parseFloat(surgery.supplies_cost || calcSupplies || 0);
             const dbImplants = parseFloat(surgery.implants_cost || calcImplants || 0);
             const dbMeds = parseFloat(surgery.medications_cost || calcMeds || 0);
@@ -543,12 +798,12 @@ const SurgeryScheduler = ({
             const dbLabour = parseFloat(surgery.actual_labor_cost || calcLabour || 0);
             const dbOrRoom = parseFloat(surgery.actual_room_cost || calcOrRoom || 0);
 
-            if (calcSupplies !== dbSupplies) calcCptExpenses[first].suppliesCost = Math.max(0, calcCptExpenses[first].suppliesCost + (dbSupplies - calcSupplies));
-            if (calcImplants !== dbImplants) calcCptExpenses[first].implantsCost = Math.max(0, calcCptExpenses[first].implantsCost + (dbImplants - calcImplants));
-            if (calcMeds !== dbMeds) calcCptExpenses[first].medicationsCost = Math.max(0, calcCptExpenses[first].medicationsCost + (dbMeds - calcMeds));
-            if (calcTray !== dbTray) calcCptExpenses[first].trayCost = Math.max(0, calcCptExpenses[first].trayCost + (dbTray - calcTray));
-            if (calcLabour !== dbLabour) calcCptExpenses[first].labourCost = Math.max(0, calcCptExpenses[first].labourCost + (dbLabour - calcLabour));
-            if (calcOrRoom !== dbOrRoom) calcCptExpenses[first].orRoomCost = Math.max(0, calcCptExpenses[first].orRoomCost + (dbOrRoom - calcOrRoom));
+            if (calcSupplies !== dbSupplies) firstExp.suppliesCost = Math.max(0, (parseFloat(firstExp.suppliesCost) || 0) + (dbSupplies - calcSupplies));
+            if (calcImplants !== dbImplants) firstExp.implantsCost = Math.max(0, (parseFloat(firstExp.implantsCost) || 0) + (dbImplants - calcImplants));
+            if (calcMeds !== dbMeds) firstExp.medicationsCost = Math.max(0, (parseFloat(firstExp.medicationsCost) || 0) + (dbMeds - calcMeds));
+            if (calcTray !== dbTray) firstExp.trayCost = Math.max(0, (parseFloat(firstExp.trayCost) || 0) + (dbTray - calcTray));
+            if (calcLabour !== dbLabour) firstExp.labourCost = Math.max(0, (parseFloat(firstExp.labourCost) || 0) + (dbLabour - calcLabour));
+            if (calcOrRoom !== dbOrRoom) firstExp.orRoomCost = Math.max(0, (parseFloat(firstExp.orRoomCost) || 0) + (dbOrRoom - calcOrRoom));
         }
 
         // Format the doctorName exactly how the dropdown expects it
@@ -565,8 +820,11 @@ const SurgeryScheduler = ({
             }
         }
 
+        const editFacId = surgery.facility_id || activeFacility?.id || null;
+        const editDos = surgery.date || formData.date || null;
         const initialProcedures = selectedCpts.map((cCode, idx) => {
-            const cpt = cptCodes.find(c => String(c.code) === String(cCode));
+            const cpt = resolveCptVersionForDate(cptCodes, cCode, editDos, editFacId) ||
+                cptCodes.find(c => String(c.code) === String(cCode));
             return {
                 code: cCode,
                 cpt_code_id: cpt?.id || null,
@@ -613,6 +871,7 @@ const SurgeryScheduler = ({
             actualEndTime: resolvedActualEnd,
             actualDurationMinutes: resolvedActualDur,
             writeOff: surgery.write_off || 0,
+            discountAmount: parseFloat(surgery.discount_amount ?? surgery.discount ?? 0) || 0,
             isProbono: surgery.payment_model === 'Pro_Bono' || !!surgery.is_probono,
             orRoom: (() => {
                 const matchedById = surgery.operating_room_id
@@ -893,7 +1152,7 @@ const SurgeryScheduler = ({
             title: 'Surgery Notes',
             html: notesHtml,
             icon: 'info',
-            width: '700px',
+            width: '700px', maxWidth: '95vw',
             showCancelButton: true,
             confirmButtonText: 'Save Notes',
             cancelButtonText: 'Cancel',
@@ -1032,21 +1291,33 @@ const SurgeryScheduler = ({
         if (useCosmeticOverride) {
             reimbursementSum = parseFloat(formData.cosmeticFacilityFee || 0);
             grossChargeSum = reimbursementSum;
-            noteText += (noteText ? '; ' : '') + `Fixed Facility Fee Case - Facility: $${reimbursementSum.toLocaleString()}, Anesthesia: $${parseFloat(formData.cosmeticAnesthesiaFee || 0).toLocaleString()}`;
+            noteText += (noteText ? '; ' : '') + `Fixed Facility Fee Case - Facility: $${reimbursementSum.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}, Anesthesia: $${parseFloat(formData.cosmeticAnesthesiaFee || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
         } else if (formData.procedureLines && formData.procedureLines.length > 0) {
+            const submitFacId = formData.facilityId || activeFacility?.id || null;
+            const dateChanged = Boolean(editingSurgery && String(editingSurgery.date || '').slice(0, 10) !== String(formData.date || '').slice(0, 10));
             formData.procedureLines.forEach(line => {
-                const cpt = cptCodes.find(c => String(c.code) === String(line.cpt_code || line.code));
-                if (cpt) {
-                    const rawUnits = parseFloat(line.units || 1);
-                    const units = Number.isFinite(rawUnits) && rawUnits > 0 ? rawUnits : 1;
+                const codeKey = line.cpt_code || line.code;
+                const cpt = resolveCptVersionForDate(cptCodes, codeKey, formData.date, submitFacId) ||
+                    cptCodes.find(c => String(c.code) === String(codeKey));
+                const rawUnits = parseFloat(line.units || 1);
+                const units = Number.isFinite(rawUnits) && rawUnits > 0 ? rawUnits : 1;
+                const snapGross = parseFloat(line.gross_charge ?? line.baseline_charge ?? 0);
+                const snapReimb = parseFloat(line.contracted_reimbursement ?? 0);
+                const useSnapshot = !dateChanged && (snapReimb > 0 || snapGross > 0);
+                if (useSnapshot) {
+                    grossChargeSum += (snapGross > 0 ? snapGross : parseFloat(cpt?.gross_charge || 0)) * units;
+                    reimbursementSum += snapReimb * units;
+                } else if (cpt) {
                     grossChargeSum += parseFloat(cpt.gross_charge || 0) * units;
                     if (!hasAllowableRate(cpt)) linesMissingAllowable += 1;
                     reimbursementSum += parseFloat(cpt.wage_adjusted_rate ?? cpt.contracted_reimbursement ?? cpt.reimbursement ?? 0) * units;
                 }
             });
         } else {
+            const submitFacId = formData.facilityId || activeFacility?.id || null;
             formData.selectedCptCodes.forEach(code => {
-                const cpt = cptCodes.find(c => String(c.code) === String(code));
+                const cpt = resolveCptVersionForDate(cptCodes, code, formData.date, submitFacId) ||
+                    cptCodes.find(c => String(c.code) === String(code));
                 if (cpt) {
                     grossChargeSum += parseFloat(cpt.gross_charge || 0);
                     if (!hasAllowableRate(cpt)) linesMissingAllowable += 1;
@@ -1087,17 +1358,18 @@ const SurgeryScheduler = ({
         // Calculate Full Total based on current UI toggle state
         const internalCost = (includeLaborSupplies ? (roomCost + laborCost + suppliesCostTotal) : 0) + calculatedStaffFee;
         const writeOff = parseFloat(formData.writeOff || 0);
+        const discountAmount = Math.max(0, parseFloat(formData.discountAmount || 0) || 0);
 
         let patientBillTotal;
         if (formData.isProbono) {
             patientBillTotal = 0;
         } else if (useCosmeticOverride) {
-            patientBillTotal = reimbursementSum + roomCost + laborCost + calculatedStaffFee + suppliesCostTotal - writeOff;
+            patientBillTotal = Math.max(0, reimbursementSum + roomCost + laborCost + calculatedStaffFee + suppliesCostTotal - writeOff - discountAmount);
         } else {
-            patientBillTotal = reimbursementSum - writeOff + internalCost;
+            patientBillTotal = Math.max(0, reimbursementSum - writeOff - discountAmount + internalCost);
         }
 
-        let netProfit = reimbursementSum - writeOff - (roomCost + laborCost + calculatedStaffFee + suppliesCostTotal);
+        let netProfit = reimbursementSum - writeOff - discountAmount - (roomCost + laborCost + calculatedStaffFee + suppliesCostTotal);
         if (formData.isProbono) netProfit = 0;
 
         // Replace any previous [Full Total: ...] tag so stale totals never stick in notes
@@ -1126,7 +1398,7 @@ const SurgeryScheduler = ({
             nextPrepayment,
             previousPatientPaid: editingSurgery ? (Number(editingSurgery.patient_paid || 0) || 0) : 0,
             previousPatientBalance: editingSurgery?.patient_balance != null ? Number(editingSurgery.patient_balance) : null,
-            expectedNet: reimbursementSum,
+            expectedNet: Math.max(0, reimbursementSum - discountAmount),
             insurancePaid: editingSurgery ? (Number(editingSurgery.insurance_paid || 0) || 0) : 0,
             insurancePending: editingSurgery?.insurance_pending != null ? Number(editingSurgery.insurance_pending) : 0,
             isSelfPayOrCosmetic: useCosmeticOverride || formData.paymentModel === 'Self_Pay',
@@ -1186,6 +1458,7 @@ const SurgeryScheduler = ({
                 ? { billed_amount: parseFloat(grossChargeSum) }
                 : {}),
             write_off: parseFloat(formData.writeOff || 0),
+            discount_amount: Math.max(0, parseFloat(formData.discountAmount || 0) || 0),
             is_probono: formData.paymentModel === 'Pro_Bono' || formData.isProbono,
             ...prepaymentPatch,
             or_room: (() => {
@@ -1221,6 +1494,7 @@ const SurgeryScheduler = ({
         const proceduresChanged = !editingSurgery ||
             [...extractSurgeryCptCodes(editingSurgery)].sort().join() !== [...new Set(bookedCodes)].sort().join();
         if (selectedSurgeonObj && formData.date && (scheduleSlotChanged || proceduresChanged)) {
+            const selectedMeta = selectableSurgeons.find(s => s.id === selectedSurgeonObj.id);
             const blockWarnings = !scheduleSlotChanged ? [] : findBlockScheduleWarnings({
                 blocks: orBlocks,
                 date: formData.date,
@@ -1228,6 +1502,7 @@ const SurgeryScheduler = ({
                 durationMinutes: parseInt(formData.durationMinutes || 60, 10),
                 surgeon: selectedSurgeonObj,
                 surgeonHasBlock: (availableSurgeons || []).some(s => s.id === selectedSurgeonObj.id),
+                isBlockHolder: selectedMeta ? selectedMeta.isBlockHolder : surgeonHoldsAnyBlock(selectedSurgeonObj, orBlocks, orBlockDefinitions),
                 roomId: surgeryData.operating_room_id,
                 roomLabel: formData.orRoom
             });
@@ -1432,19 +1707,32 @@ const SurgeryScheduler = ({
     const openBillingModal = (surgery) => {
         if (!surgery) return;
         const b = getCaseBillingPaymentBreakdown(surgery);
+        const initPrepay = Number(surgery.patient_prepayment != null ? surgery.patient_prepayment : (b.patientPrepayment || 0)) || 0;
+        const initPaid = Number(surgery.patient_paid != null ? surgery.patient_paid : (b.patientPaid || 0)) || 0;
+        const initBalRaw = surgery.patient_balance != null ? surgery.patient_balance : b.patientBalance;
+        const initBal = initBalRaw !== '' && initBalRaw !== null && initBalRaw !== undefined ? Number(initBalRaw) : null;
+        billingBaseRef.current = {
+            prepay: initPrepay,
+            paid: initPaid,
+            balance: Number.isFinite(initBal) ? initBal : null
+        };
         setBillingError('');
         setBillingModalSurgery(surgery);
+        const isSelfPay = isSelfPaySurgery(surgery);
         setBillingForm({
-            claim_status: surgery.claim_status || b.claimStatus || 'READY_TO_BILL',
-            payment_status: surgery.payment_status || b.paymentStatus || 'UNPAID',
+            claim_status: isSelfPay ? '' : (surgery.claim_status || b.claimStatus || 'READY_TO_BILL'),
+            payment_status: isSelfPay && (surgery.payment_status || b.paymentStatus) === 'PENDING_INSURANCE'
+                ? ((initBal ?? 0) > 0 ? 'PENDING_PATIENT' : 'UNPAID')
+                : (surgery.payment_status || b.paymentStatus || 'UNPAID'),
             billed_amount: surgery.billed_amount != null ? String(surgery.billed_amount) : String(b.billedAmount || 0),
             insurance_paid: surgery.insurance_paid != null ? String(surgery.insurance_paid) : String(b.insurancePaid || 0),
             insurance_pending: surgery.insurance_pending != null ? String(surgery.insurance_pending) : String(b.insurancePending || 0),
-            patient_paid: surgery.patient_paid != null ? String(surgery.patient_paid) : String(b.patientPaid || 0),
-            patient_balance: surgery.patient_balance != null ? String(surgery.patient_balance) : String(b.patientBalance || 0),
-            patient_prepayment: surgery.patient_prepayment != null ? String(surgery.patient_prepayment) : String(b.patientPrepayment || 0),
+            patient_paid: String(initPaid),
+            patient_balance: initBal !== null && Number.isFinite(initBal) ? String(initBal) : '0',
+            discount_amount: surgery.discount_amount != null ? String(surgery.discount_amount) : String(b.discount || 0),
+            patient_prepayment: String(initPrepay),
             prepayment_date: (surgery.prepayment_date || b.prepaymentDate || '').slice(0, 10),
-            prepayment_method: surgery.prepayment_method || b.prepaymentMethod || 'CARD',
+            prepayment_method: surgery.prepayment_method || b.prepaymentMethod || (initPrepay > 0 ? 'CARD' : ''),
             prepayment_reference: surgery.prepayment_reference || b.prepaymentReference || '',
             remittance_date: (surgery.remittance_date || b.remittanceDate || '').slice(0, 10),
             statement_date: (surgery.statement_date || b.statementDate || '').slice(0, 10),
@@ -1462,61 +1750,107 @@ const SurgeryScheduler = ({
         setBillingSaving(true);
         setBillingError('');
         try {
-            const toOptNum = (v) => (v === '' || v === null || v === undefined ? undefined : Number(v));
-            const rawPrepay = toOptNum(billingForm.patient_prepayment);
-            const rawPatPaid = toOptNum(billingForm.patient_paid);
+            const toNullableNum = (v) => {
+                if (v === '' || v === null || v === undefined) return null;
+                const n = Number(v);
+                return Number.isFinite(n) ? n : null;
+            };
+            const rawPrepay = toNullableNum(billingForm.patient_prepayment);
+            const rawPatPaid = toNullableNum(billingForm.patient_paid);
             const effectivePatPaid = rawPrepay != null && rawPrepay > 0
                 ? Math.max(rawPrepay, rawPatPaid ?? 0)
                 : rawPatPaid;
-            const billingPatch = {
-                claim_status: billingForm.claim_status,
-                payment_status: billingForm.payment_status,
-                billed_amount: toOptNum(billingForm.billed_amount),
-                insurance_paid: toOptNum(billingForm.insurance_paid),
-                insurance_pending: toOptNum(billingForm.insurance_pending),
-                patient_paid: effectivePatPaid,
-                patient_balance: toOptNum(billingForm.patient_balance),
-                patient_prepayment: rawPrepay,
-                prepayment_date: billingForm.prepayment_date || (rawPrepay > 0 ? new Date().toISOString().slice(0, 10) : undefined),
-                prepayment_method: billingForm.prepayment_method || undefined,
-                prepayment_reference: billingForm.prepayment_reference?.trim() || undefined,
-                remittance_date: billingForm.remittance_date || undefined,
-                statement_date: billingForm.statement_date || undefined,
-                carc_codes: billingForm.carc_codes?.trim() || undefined,
-                hp_cleared: Boolean(billingForm.hp_cleared),
-                labs_cleared: Boolean(billingForm.labs_cleared)
-            };
+            const isSelfPay = isSelfPaySurgery(billingModalSurgery);
+            const billingPatch = isSelfPay
+                ? {
+                    payment_model: billingModalSurgery.payment_model || 'Self_Pay',
+                    claim_status: null,
+                    payment_status: billingForm.payment_status === 'PENDING_INSURANCE'
+                        ? ((toNullableNum(billingForm.patient_balance) ?? 0) > 0 ? 'PENDING_PATIENT' : 'UNPAID')
+                        : billingForm.payment_status,
+                    billed_amount: toNullableNum(billingForm.billed_amount),
+                    insurance_paid: 0,
+                    insurance_pending: 0,
+                    patient_paid: effectivePatPaid,
+                    patient_balance: toNullableNum(billingForm.patient_balance),
+                    discount_amount: toNullableNum(billingForm.discount_amount),
+                    patient_prepayment: rawPrepay,
+                    prepayment_date: billingForm.prepayment_date ? billingForm.prepayment_date.trim() : null,
+                    prepayment_method: billingForm.prepayment_method ? billingForm.prepayment_method.trim() : null,
+                    prepayment_reference: billingForm.prepayment_reference?.trim() || null,
+                    remittance_date: null,
+                    statement_date: billingForm.statement_date ? billingForm.statement_date.trim() : null,
+                    carc_codes: null,
+                    hp_cleared: Boolean(billingForm.hp_cleared),
+                    labs_cleared: Boolean(billingForm.labs_cleared)
+                }
+                : {
+                    claim_status: billingForm.claim_status,
+                    payment_status: billingForm.payment_status,
+                    billed_amount: toNullableNum(billingForm.billed_amount),
+                    insurance_paid: toNullableNum(billingForm.insurance_paid),
+                    insurance_pending: toNullableNum(billingForm.insurance_pending),
+                    patient_paid: effectivePatPaid,
+                    patient_balance: toNullableNum(billingForm.patient_balance),
+                    discount_amount: toNullableNum(billingForm.discount_amount),
+                    patient_prepayment: rawPrepay,
+                    prepayment_date: billingForm.prepayment_date ? billingForm.prepayment_date.trim() : null,
+                    prepayment_method: billingForm.prepayment_method ? billingForm.prepayment_method.trim() : null,
+                    prepayment_reference: billingForm.prepayment_reference?.trim() || null,
+                    remittance_date: billingForm.remittance_date ? billingForm.remittance_date.trim() : null,
+                    statement_date: billingForm.statement_date ? billingForm.statement_date.trim() : null,
+                    carc_codes: billingForm.carc_codes?.trim() || null,
+                    hp_cleared: Boolean(billingForm.hp_cleared),
+                    labs_cleared: Boolean(billingForm.labs_cleared)
+                };
 
-            const updatedRow = await db.updateSurgeryBillingAndPayment(billingModalSurgery.id, billingPatch);
+            const updatedRow = await db.updateSurgeryBillingAndPayment(
+                billingModalSurgery.id,
+                billingPatch,
+                { strictColumns: true, isSelfPay }
+            );
+            if (!updatedRow) {
+                throw new Error('Save did not return the updated case from the database. Please refresh and verify your permissions.');
+            }
             const normalizedPatch = {
-                ...(billingPatch.claim_status ? { claim_status: updatedRow?.claim_status || billingPatch.claim_status } : {}),
-                ...(billingPatch.payment_status ? { payment_status: updatedRow?.payment_status || billingPatch.payment_status } : {}),
-                ...(billingPatch.billed_amount !== undefined ? { billed_amount: updatedRow?.billed_amount ?? billingPatch.billed_amount } : {}),
-                ...(billingPatch.insurance_paid !== undefined ? { insurance_paid: updatedRow?.insurance_paid ?? billingPatch.insurance_paid } : {}),
-                ...(billingPatch.insurance_pending !== undefined ? { insurance_pending: updatedRow?.insurance_pending ?? billingPatch.insurance_pending } : {}),
-                ...(billingPatch.patient_paid !== undefined ? { patient_paid: updatedRow?.patient_paid ?? billingPatch.patient_paid } : {}),
-                ...(billingPatch.patient_balance !== undefined ? { patient_balance: updatedRow?.patient_balance ?? billingPatch.patient_balance } : {}),
-                ...(billingPatch.patient_prepayment !== undefined ? { patient_prepayment: updatedRow?.patient_prepayment ?? billingPatch.patient_prepayment } : {}),
-                ...(billingPatch.prepayment_date ? { prepayment_date: updatedRow?.prepayment_date || billingPatch.prepayment_date } : {}),
-                ...(billingPatch.prepayment_method ? { prepayment_method: updatedRow?.prepayment_method || billingPatch.prepayment_method } : {}),
-                ...(billingPatch.prepayment_reference ? { prepayment_reference: updatedRow?.prepayment_reference || billingPatch.prepayment_reference } : {}),
-                ...(billingPatch.remittance_date ? { remittance_date: updatedRow?.remittance_date || billingPatch.remittance_date } : {}),
-                ...(billingPatch.statement_date ? { statement_date: updatedRow?.statement_date || billingPatch.statement_date } : {}),
-                ...(billingPatch.carc_codes ? { carc_codes: updatedRow?.carc_codes || billingPatch.carc_codes } : {}),
-                hp_cleared: updatedRow?.hp_cleared ?? billingPatch.hp_cleared,
-                labs_cleared: updatedRow?.labs_cleared ?? billingPatch.labs_cleared
+                claim_status: updatedRow.claim_status ?? null,
+                payment_status: updatedRow.payment_status ?? null,
+                billed_amount: updatedRow.billed_amount ?? null,
+                insurance_paid: updatedRow.insurance_paid ?? 0,
+                insurance_pending: updatedRow.insurance_pending ?? null,
+                patient_paid: updatedRow.patient_paid ?? 0,
+                patient_balance: updatedRow.patient_balance ?? 0,
+                discount_amount: updatedRow.discount_amount ?? 0,
+                patient_prepayment: updatedRow.patient_prepayment ?? 0,
+                prepayment_date: updatedRow.prepayment_date ?? null,
+                prepayment_method: updatedRow.prepayment_method ?? null,
+                prepayment_reference: updatedRow.prepayment_reference ?? null,
+                remittance_date: updatedRow.remittance_date ?? null,
+                statement_date: updatedRow.statement_date ?? null,
+                carc_codes: updatedRow.carc_codes ?? null,
+                hp_cleared: Boolean(updatedRow.hp_cleared),
+                labs_cleared: Boolean(updatedRow.labs_cleared)
             };
 
             if (onUpdate) {
-                await onUpdate(billingModalSurgery.id, normalizedPatch);
+                await onUpdate(billingModalSurgery.id, normalizedPatch, { skipPersist: true });
             }
             if (editingSurgery && String(editingSurgery.id) === String(billingModalSurgery.id)) {
                 setEditingSurgery((prev) => (prev ? { ...prev, ...normalizedPatch } : prev));
+                setFormData((prev) => ({
+                    ...prev,
+                    discountAmount: Number(normalizedPatch.discount_amount ?? 0) || 0,
+                    patientPrepayment: Number(normalizedPatch.patient_prepayment ?? 0) || 0,
+                    prepaymentDate: normalizedPatch.prepayment_date ? String(normalizedPatch.prepayment_date).slice(0, 10) : '',
+                    prepaymentMethod: normalizedPatch.prepayment_method || '',
+                    prepaymentReference: normalizedPatch.prepayment_reference || ''
+                }));
             }
+            const savedIdentity = resolveCaseIdentity(billingModalSurgery, patientLookup);
             setBillingModalSurgery(null);
             setBillingToast({
                 type: 'success',
-                message: `Billing & payment saved for Case #${billingModalSurgery.case_number || billingModalSurgery.id}.`
+                message: `Billing & payment saved for ${savedIdentity.displayTitle}.`
             });
             setTimeout(() => setBillingToast(null), 4500);
         } catch (err) {
@@ -1644,7 +1978,9 @@ const SurgeryScheduler = ({
 
             if (action === 'add') {
                 newCodes.push(code);
-                const cpt = cptCodes.find(c => String(c.code) === String(code));
+                const pickFacId = prev.facilityId || activeFacility?.id || null;
+                const cpt = resolveCptVersionForDate(cptCodes, code, prev.date, pickFacId) ||
+                    cptCodes.find(c => String(c.code) === String(code));
                 const pi = cpt?.payment_indicator || (['A2', 'G2', 'J8', 'N1', 'P3', 'P2', 'R2', 'Z2', 'K2', 'C', 'E5'].includes(cpt?.procedure_indicator) ? cpt?.procedure_indicator : (cpt ? 'A2' : 'N/A'));
                 const isDev = pi === 'J8' || Boolean(cpt?.is_device_intensive);
                 const devPct = Number(cpt?.device_offset_percentage || (isDev ? 0.35 : 0));
@@ -1686,7 +2022,9 @@ const SurgeryScheduler = ({
             let totalDuration = 0;
             let totalTurnover = 0;
             newCodes.forEach(cCode => {
-                const cpt = cptCodes.find(c => String(c.code) === String(cCode));
+                const pickFacId = prev.facilityId || activeFacility?.id || null;
+                const cpt = resolveCptVersionForDate(cptCodes, cCode, prev.date, pickFacId) ||
+                    cptCodes.find(c => String(c.code) === String(cCode));
                 if (cpt) {
                     totalDuration += parseInt(cpt.average_duration || 60);
                     totalTurnover += parseInt(cpt.turnover_time || 20);
@@ -1984,10 +2322,11 @@ const SurgeryScheduler = ({
         setFormData(prev => {
             const numVal = parseFloat(value) || 0;
 
+            const prevExpenses = prev.cptExpenses && typeof prev.cptExpenses === 'object' ? prev.cptExpenses : {};
             const newCptExpenses = {
-                ...prev.cptExpenses,
+                ...prevExpenses,
                 [cptCode]: {
-                    ...prev.cptExpenses[cptCode],
+                    ...(prevExpenses[cptCode] && typeof prevExpenses[cptCode] === 'object' ? prevExpenses[cptCode] : {}),
                     [field]: numVal
                 }
             };
@@ -2026,13 +2365,15 @@ const SurgeryScheduler = ({
         }
 
         // Parse persisted Full Total fallback from cpt_expenses or notes
-        let persistedFullTotal = parseFloat(surgery.cpt_expenses?._full_total || 0);
-        if (persistedFullTotal <= 0 && surgery.notes) {
+        const cptFullTotal = parseFloat(surgery.cpt_expenses?._full_total || 0);
+        let notesFullTotal = 0;
+        if (surgery.notes) {
             const ftMatches = [...surgery.notes.matchAll(/\[Full Total:\s*([\d.]+)\]/g)];
             if (ftMatches.length > 0) {
-                persistedFullTotal = parseFloat(ftMatches[ftMatches.length - 1][1]);
+                notesFullTotal = parseFloat(ftMatches[ftMatches.length - 1][1]);
             }
         }
+        const persistedFullTotal = cptFullTotal > 0 ? cptFullTotal : notesFullTotal;
 
         // Resolve CPT gross charge & reimbursement from catalog when needed
         let cptsArr = [];
@@ -2048,8 +2389,10 @@ const SurgeryScheduler = ({
         }
         let grossFromCpts = 0;
         let reimbFromCpts = 0;
+        const calcFacId = surgery.facility_id || activeFacility?.id || null;
         cptsArr.forEach(code => {
-            const cpt = (cptCodes || []).find(c => String(c.code) === String(code));
+            const cpt = resolveCptVersionForDate(cptCodes, code, surgery.date, calcFacId) ||
+                (cptCodes || []).find(c => String(c.code) === String(code));
             if (cpt) {
                 grossFromCpts += parseFloat(cpt.gross_charge || 0);
                 reimbFromCpts += parseFloat(cpt.reimbursement || 0);
@@ -2058,34 +2401,119 @@ const SurgeryScheduler = ({
 
         const cost = supplies + implants + meds + labor + room + trayCost;
         const writeOff = parseFloat(surgery.write_off || 0);
+        const discountAmount = Math.max(0, parseFloat(surgery.discount_amount ?? surgery.discount ?? 0) || 0);
         const grossRevenue = rawExpected > 0 ? rawExpected : (cosmeticFeeFallback > 0 ? cosmeticFeeFallback : grossFromCpts);
 
         let netRev = 0;
+        let estimateSource = 'None recorded';
+        let estimateFormula = '$0.00';
         if (!surgery.is_probono) {
             if (persistedFullTotal > 0) {
                 netRev = persistedFullTotal;
+                estimateSource = cptFullTotal > 0
+                    ? 'Saved cpt_expenses._full_total (Step 1)'
+                    : 'Saved [Full Total: X] in notes (Step 2)';
+                estimateFormula = `${formatCurrency(persistedFullTotal)} (persisted full total from Edit Case save)`;
             } else if (writeOff > 0 && rawExpected > 0 && rawExpected <= writeOff) {
-                // rawExpected is already net contracted reimbursement while writeOff is Gross-to-Net allowance
-                netRev = grossFromCpts > writeOff ? (grossFromCpts - writeOff) : rawExpected;
+                const base = grossFromCpts > writeOff ? (grossFromCpts - writeOff) : rawExpected;
+                netRev = Math.max(0, base - discountAmount);
+                estimateSource = 'Expected Reimbursement (Gross-to-Net safeguard, Step 3)';
+                estimateFormula = grossFromCpts > writeOff
+                    ? `(${formatCurrency(grossFromCpts)} CPT gross − ${formatCurrency(writeOff)} write-off) − ${formatCurrency(discountAmount)} discount`
+                    : `${formatCurrency(rawExpected)} expected − ${formatCurrency(discountAmount)} discount`;
             } else if (grossRevenue > 0) {
-                netRev = Math.max(0, grossRevenue - writeOff);
+                netRev = Math.max(0, grossRevenue - writeOff - discountAmount);
+                estimateSource = rawExpected > 0
+                    ? 'Expected Reimbursement − Write-Off − Discount (Step 3)'
+                    : (cosmeticFeeFallback > 0
+                        ? 'Cosmetic Facility Fee − Write-Off − Discount (Step 4)'
+                        : 'CPT Catalog Gross Charge − Write-Off − Discount (Step 5)');
+                estimateFormula = `${formatCurrency(grossRevenue)} − ${formatCurrency(writeOff)} write-off − ${formatCurrency(discountAmount)} discount`;
             } else if (reimbFromCpts > 0) {
-                netRev = reimbFromCpts;
+                netRev = Math.max(0, reimbFromCpts - discountAmount);
+                estimateSource = 'CPT Catalog Reimbursement − Discount (Step 6)';
+                estimateFormula = `${formatCurrency(reimbFromCpts)} CPT reimb − ${formatCurrency(discountAmount)} discount`;
             } else {
-                netRev = Math.max(0, parseFloat(surgery.revenue || 0) - writeOff);
+                const legacyRev = parseFloat(surgery.revenue || 0);
+                netRev = Math.max(0, legacyRev - writeOff - discountAmount);
+                estimateSource = 'Legacy surgery.revenue − Write-Off − Discount (Step 7)';
+                estimateFormula = `${formatCurrency(legacyRev)} − ${formatCurrency(writeOff)} write-off − ${formatCurrency(discountAmount)} discount`;
             }
+        } else {
+            estimateSource = 'Pro-Bono Case';
+            estimateFormula = '$0.00 (Pro-Bono)';
         }
 
         let displayProfit = netRev;
         let fullTotal = netRev;
+        const expectedTotal = netRev;
+        let overpaymentAmount = 0;
+        let priceBasis = 'expected';
+
+        const rawBilledAmt = Math.max(0, parseFloat(surgery.billed_amount || 0) || 0);
+        const insPaidAmt = Math.max(0, parseFloat(surgery.insurance_paid || 0) || 0);
+        const prepayAmt = Math.max(0, parseFloat(surgery.patient_prepayment || 0) || 0);
+        const patPaidAmt = Math.max(Math.max(0, parseFloat(surgery.patient_paid || 0) || 0), prepayAmt);
+        const totalCollectedAmt = Number((insPaidAmt + patPaidAmt).toFixed(2));
+
+        if (!surgery.is_probono && totalCollectedAmt > fullTotal + 0.009) {
+            if (rawBilledAmt >= totalCollectedAmt - 0.009) {
+                // Billed & collected agree (e.g. Case #5: billed $1,800, paid $1,800, stale expected $1,258)
+                fullTotal = totalCollectedAmt;
+                displayProfit = totalCollectedAmt;
+                priceBasis = 'collected';
+            } else {
+                // True overpayment against a lower billed/expected amount
+                const targetAmt = rawBilledAmt > 0 ? rawBilledAmt : fullTotal;
+                fullTotal = targetAmt;
+                overpaymentAmount = Number((totalCollectedAmt - targetAmt).toFixed(2));
+            }
+        }
 
         if (surgery.is_probono) {
             displayProfit = 0; // Charity loss
             fullTotal = 0;
+            overpaymentAmount = 0;
+            priceBasis = 'probono';
         }
 
+        const staffFeeSaved = Math.max(0, parseFloat(surgery.cpt_expenses?._staff_fee_total || 0) || 0);
+        const estimateDetails = {
+            caseId: surgery.id,
+            caseDate: surgery.date || '',
+            doctorName: surgery.doctor_name || '',
+            cptCodes: cptsArr,
+            source: estimateSource,
+            formula: estimateFormula,
+            cptFullTotal,
+            notesFullTotal,
+            rawExpected,
+            cosmeticFeeFallback,
+            grossFromCpts,
+            reimbFromCpts,
+            writeOff,
+            discountAmount,
+            supplies,
+            implants,
+            meds,
+            trayCost,
+            labor,
+            room,
+            staffFeeSaved,
+            includeLaborSuppliesFlag: surgery.cpt_expenses?._include_labor_supplies,
+            rawBilledAmt,
+            insPaidAmt,
+            patPaidAmt,
+            prepayAmt,
+            totalCollectedAmt,
+            expectedTotal,
+            fullTotal,
+            overpaymentAmount,
+            priceBasis
+        };
+
         return {
-            revenue: netRev,
+            revenue: fullTotal,
             grossRevenue,
             supplies,
             implants,
@@ -2095,7 +2523,11 @@ const SurgeryScheduler = ({
             trayCost,
             totalCost: cost,
             netProfit: displayProfit,
-            fullTotal
+            fullTotal,
+            expectedTotal,
+            overpaymentAmount,
+            priceBasis,
+            estimateDetails
         };
     };
 
@@ -2114,6 +2546,10 @@ const SurgeryScheduler = ({
         return Object.keys(surgeriesByMonth).sort().reverse();
     }, [surgeriesByMonth]);
 
+    // Per-case turnover with source (Manual vs Default 25m rule), same logic as OR Utilization.
+    const turnoverSourceMap = useMemo(() => buildCaseTurnoverSourceMap(surgeries), [surgeries]);
+    const patientLookup = useMemo(() => buildPatientLookup(patients), [patients]);
+
     const formatMonthDisplay = (monthKey) => {
         const [year, month] = monthKey.split('-');
         const date = new Date(year, parseInt(month) - 1);
@@ -2130,12 +2566,18 @@ const SurgeryScheduler = ({
         });
     };
 
-    // ----- Filtering CPT codes by Specialty / Keyword -----
+    // ----- Filtering CPT codes by DOS Quarter, Specialty & Keyword -----
+    const cptVersionIndex = useMemo(() => buildCptVersionIndex(cptCodes), [cptCodes]);
+    const activeDateCptCodes = useMemo(() => {
+        const targetFac = formData.facilityId || activeFacility?.id || null;
+        return selectActiveCptsForDate(cptVersionIndex, formData.date, targetFac);
+    }, [cptVersionIndex, formData.date, formData.facilityId, activeFacility?.id]);
+
     const filteredCptCodes = useMemo(() => {
         const surgeonObj = surgeons.find(s => s.name === formData.doctorName || `${s.lastname} ${s.firstname}`.trim() === formData.doctorName.replace(/^Dr\.\s*/i, '').trim());
         const specialty = surgeonObj?.specialty;
 
-        return cptCodes.filter(cpt => {
+        return activeDateCptCodes.filter(cpt => {
             // ALWAYS show selected CPTs so they can be viewed/removed at the top
             if (formData.selectedCptCodes.includes(cpt.code)) {
                 return true;
@@ -2144,7 +2586,7 @@ const SurgeryScheduler = ({
             // Search query filter
             const matchesQuery = !cptSearchQuery ||
                 cpt.code.toLowerCase().includes(cptSearchQuery.toLowerCase()) ||
-                cpt.description.toLowerCase().includes(cptSearchQuery.toLowerCase());
+                (cpt.description || '').toLowerCase().includes(cptSearchQuery.toLowerCase());
 
             // If user is actively searching, bypass the specialty/body part filters to allow finding any CPT
             if (cptSearchQuery) {
@@ -2165,13 +2607,16 @@ const SurgeryScheduler = ({
             if (!aSelected && bSelected) return 1;
             return 0;
         });
-    }, [cptCodes, formData.doctorName, surgeons, cptSearchQuery, selectedBodyPart, formData.selectedCptCodes]);
+    }, [activeDateCptCodes, formData.doctorName, surgeons, cptSearchQuery, selectedBodyPart, formData.selectedCptCodes]);
 
     const uniqueSelectedCodes = useMemo(() => {
+        const targetFac = formData.facilityId || activeFacility?.id || null;
         return formData.selectedCptCodes.map(code => {
-            return cptCodes.find(c => String(c.code) === String(code)) || { code, description: 'Selected CPT Code', gross_charge: 0 };
+            return resolveCptVersionForDate(cptVersionIndex, code, formData.date, targetFac) ||
+                cptCodes.find(c => String(c.code) === String(code)) ||
+                { code, description: 'Selected CPT Code', gross_charge: 0 };
         });
-    }, [formData.selectedCptCodes, cptCodes]);
+    }, [formData.selectedCptCodes, formData.date, formData.facilityId, activeFacility?.id, cptVersionIndex, cptCodes]);
 
     // Available body parts mapping from CPTs (Phase 42 fix: check cpt.body_part)
     const availableBodyParts = useMemo(() => {
@@ -2259,15 +2704,20 @@ const SurgeryScheduler = ({
                 <div
                     role="alert"
                     style={{
+                        position: 'fixed',
+                        bottom: '20px',
+                        right: '20px',
+                        zIndex: 1100,
+                        maxWidth: 'min(440px, calc(100vw - 32px))',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
                         gap: '12px',
-                        padding: '10px 14px',
-                        marginBottom: '14px',
-                        borderRadius: '8px',
+                        padding: '12px 16px',
+                        borderRadius: '10px',
                         fontSize: '0.84rem',
                         fontWeight: 600,
+                        boxShadow: '0 12px 30px rgba(15, 23, 42, 0.2)',
                         background: billingToast.type === 'error' ? '#fef2f2' : '#ecfdf5',
                         color: billingToast.type === 'error' ? '#b91c1c' : '#047857',
                         border: `1px solid ${billingToast.type === 'error' ? '#fecaca' : '#a7f3d0'}`
@@ -2291,7 +2741,14 @@ const SurgeryScheduler = ({
             {/* Visual calendar block schedule */}
             {showSchedule && (
                 <div className="content-card fade-in" style={{ marginBottom: '24px' }}>
-                    <ORBlockSchedule surgeons={surgeons} embedded={true} activeFacility={activeFacility} facilities={facilitiesList} isSuperAdmin={isSuperAdmin} />
+                    <ORBlockSchedule
+                        surgeons={surgeons}
+                        embedded={true}
+                        activeFacility={activeFacility}
+                        facilities={facilitiesList}
+                        isSuperAdmin={isSuperAdmin}
+                        onBlocksChange={refreshOrBlocks}
+                    />
                 </div>
             )}
 
@@ -2333,6 +2790,31 @@ const SurgeryScheduler = ({
                                         value={formData.date}
                                         onChange={(e) => setFormData({ ...formData, date: e.target.value })}
                                     />
+                                    {(() => {
+                                        const holiday = getUsHolidayInfo(formData.date);
+                                        if (!holiday) return null;
+                                        return (
+                                            <div
+                                                role="status"
+                                                style={{
+                                                    marginTop: '6px',
+                                                    padding: '6px 10px',
+                                                    borderRadius: '6px',
+                                                    background: '#fffbeb',
+                                                    border: '1px solid #fcd34d',
+                                                    color: '#92400e',
+                                                    fontSize: '0.75rem',
+                                                    fontWeight: 600,
+                                                    display: 'flex',
+                                                    alignItems: 'center',
+                                                    gap: '6px'
+                                                }}
+                                            >
+                                                <AlertCircle size={13} style={{ flexShrink: 0 }} />
+                                                <span>US Federal Holiday: {holiday.label} — confirm facility staffing before booking.</span>
+                                            </div>
+                                        );
+                                    })()}
                                 </div>
 
                                 <div className="form-group">
@@ -2360,10 +2842,15 @@ const SurgeryScheduler = ({
                                     <SearchableSelect
                                         options={selectableSurgeons.map(s => {
                                             const name = `Dr. ${s.lastname} ${s.firstname}`.trim();
+                                            const tag = s.hasBlock
+                                                ? ' ★ (Block Today)'
+                                                : s.isBlockHolder
+                                                    ? ' (Block Holder — Out of Block)'
+                                                    : ' (Open-Pool)';
                                             return {
                                                 value: name,
-                                                label: `${name} - ${s.specialty}${s.hasBlock ? ' ★ (Block Assigned)' : ''}`,
-                                                keywords: `${s.firstname || ''} ${s.lastname || ''} ${s.specialty || ''}`
+                                                label: `${name} - ${s.specialty}${tag}`,
+                                                keywords: `${s.firstname || ''} ${s.lastname || ''} ${s.specialty || ''} ${s.isBlockHolder ? 'block holder' : 'open pool non block'}`
                                             };
                                         })}
                                         value={formData.doctorName}
@@ -2391,9 +2878,50 @@ const SurgeryScheduler = ({
                                         required
                                         allowClear
                                     />
+                                    {selectedSurgeonMeta && (
+                                        <div
+                                            role="status"
+                                            style={{
+                                                marginTop: '6px',
+                                                padding: '6px 10px',
+                                                borderRadius: '6px',
+                                                fontSize: '0.78rem',
+                                                lineHeight: 1.35,
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                gap: '6px',
+                                                border: selectedSurgeonMeta.hasBlock
+                                                    ? '1px solid rgba(16, 185, 129, 0.35)'
+                                                    : selectedSurgeonMeta.isBlockHolder
+                                                        ? '1px solid rgba(245, 158, 11, 0.35)'
+                                                        : '1px solid rgba(13, 148, 136, 0.35)',
+                                                background: selectedSurgeonMeta.hasBlock
+                                                    ? 'rgba(16, 185, 129, 0.08)'
+                                                    : selectedSurgeonMeta.isBlockHolder
+                                                        ? 'rgba(245, 158, 11, 0.08)'
+                                                        : 'rgba(13, 148, 136, 0.08)',
+                                                color: 'var(--text-primary)'
+                                            }}
+                                        >
+                                            <span style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>
+                                                {selectedSurgeonMeta.hasBlock
+                                                    ? 'Block Today:'
+                                                    : selectedSurgeonMeta.isBlockHolder
+                                                        ? 'Out of Block:'
+                                                        : 'Open-Pool Booking:'}
+                                            </span>
+                                            <span style={{ color: 'var(--text-secondary)' }}>
+                                                {selectedSurgeonMeta.hasBlock
+                                                    ? `Scheduled inside this surgeon's block allocation on ${formData.date}.`
+                                                    : selectedSurgeonMeta.isBlockHolder
+                                                        ? `No block on ${formData.date}; will save as out-of-block / open-pool time.`
+                                                        : `No block time required — room & surgeon conflicts are still checked automatically.`}
+                                            </span>
+                                        </div>
+                                    )}
                                 </div>
 
-                                <div className="form-row" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                                <div className="form-row" style={{ gap: '12px' }}>
                                     <div className="form-group">
                                         <label>Start Time</label>
                                         <input
@@ -2468,9 +2996,9 @@ const SurgeryScheduler = ({
                                 </div>
 
                                 <div className="form-group">
-                                    <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                    <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '4px' }}>
                                         <span>Turnover Time (min)</span>
-                                        <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: '400' }}>avg room-flip time</span>
+                                        <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: '400', textTransform: 'none' }}>avg room-flip time</span>
                                     </label>
                                     <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                                         <input
@@ -2901,9 +3429,10 @@ const SurgeryScheduler = ({
                                         {filteredCptCodes.map(c => {
                                             const count = formData.selectedCptCodes.filter(code => code === c.code).length;
                                             const isSelected = count > 0;
+                                            const verBadge = formatCptVersionBadge(c);
                                             return (
                                                 <div
-                                                    key={c.code}
+                                                    key={c.id || `${c.code}-${c.effective_date || ''}`}
                                                     className={`cpt-card ${isSelected ? 'selected' : ''}`}
                                                     style={{ display: 'flex', flexDirection: 'column' }}
                                                 >
@@ -2911,6 +3440,11 @@ const SurgeryScheduler = ({
                                                         <span className="cpt-code-badge">{c.code} {count > 1 ? `(x${count})` : ''}</span>
                                                         <span className="cpt-price">{formatCurrency(c.gross_charge)}</span>
                                                     </div>
+                                                    {verBadge && (
+                                                        <span style={{ fontSize: '0.62rem', fontWeight: 700, color: '#0f766e', marginBottom: '2px' }}>
+                                                            {verBadge} Rate
+                                                        </span>
+                                                    )}
                                                     <span className="cpt-description" style={{ flex: 1 }}>{c.description}</span>
                                                     <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '12px', gap: '8px' }}>
                                                         {count > 0 && (
@@ -3773,6 +4307,23 @@ const SurgeryScheduler = ({
                                             />
                                         </div>
                                     </div>
+                                    <div className="form-group">
+                                        <label htmlFor="discountAmount">Discount ($)</label>
+                                        <div style={{ position: 'relative' }}>
+                                            <DollarSign size={12} style={{ position: 'absolute', left: '10px', top: '14px', color: 'var(--text-muted)' }} />
+                                            <input
+                                                id="discountAmount"
+                                                type="number"
+                                                min="0"
+                                                step="0.01"
+                                                className="form-input"
+                                                style={{ paddingLeft: '24px' }}
+                                                placeholder="Self-pay / prompt-pay / courtesy"
+                                                value={formData.discountAmount || ''}
+                                                onChange={(e) => setFormData({ ...formData, discountAmount: Math.max(0, parseFloat(e.target.value) || 0) })}
+                                            />
+                                        </div>
+                                    </div>
                                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', paddingTop: '16px' }}>
                                         <input
                                             type="checkbox"
@@ -3822,39 +4373,47 @@ const SurgeryScheduler = ({
                                                         const isChecked = e.target.checked;
                                                         setIncludeLaborSupplies(isChecked);
                                                         setFormData(prev => {
-                                                            const newCptExpenses = { ...prev.cptExpenses };
+                                                            const prevExpenses = prev?.cptExpenses && typeof prev.cptExpenses === 'object' ? prev.cptExpenses : {};
+                                                            const newCptExpenses = { ...prevExpenses };
                                                             let totalSupplies = 0, totalImplants = 0, totalMeds = 0, totalTray = 0, totalLabour = 0, totalOrRoom = 0;
 
                                                             if (!isChecked) {
                                                                 Object.keys(newCptExpenses).forEach(code => {
+                                                                    if (code.startsWith('_')) return;
+                                                                    const entry = newCptExpenses[code];
+                                                                    const safeEntry = entry && typeof entry === 'object' && !Array.isArray(entry) ? entry : {};
                                                                     newCptExpenses[code] = {
-                                                                        ...newCptExpenses[code],
+                                                                        ...safeEntry,
                                                                         suppliesCost: 0, implantsCost: 0, medicationsCost: 0, trayCost: 0, labourCost: 0, orRoomCost: 0
                                                                     };
                                                                 });
                                                             } else {
-                                                                prev.selectedCptCodes.forEach(code => {
+                                                                (prev?.selectedCptCodes || []).forEach(code => {
                                                                     const extraCostData = otExtraCosts.find(c => String(c.cpt_codes) === String(code));
-                                                                    const currentExp = newCptExpenses[code] || {};
+                                                                    const rawCurrent = newCptExpenses[code];
+                                                                    const currentExp = rawCurrent && typeof rawCurrent === 'object' && !Array.isArray(rawCurrent) ? rawCurrent : {};
                                                                     newCptExpenses[code] = {
                                                                         ...currentExp,
-                                                                        suppliesCost: currentExp.suppliesCost || parseFloat(extraCostData?.supply_cost || 0),
-                                                                        implantsCost: currentExp.implantsCost || parseFloat(extraCostData?.implant_cost || 0),
-                                                                        medicationsCost: currentExp.medicationsCost || parseFloat(extraCostData?.medication_cost || 0),
-                                                                        trayCost: currentExp.trayCost || parseFloat(extraCostData?.tray_cost || 0),
-                                                                        labourCost: currentExp.labourCost || parseFloat(extraCostData?.labour_cost || 0),
-                                                                        orRoomCost: currentExp.orRoomCost || parseFloat(extraCostData?.or_room_cost || 0)
+                                                                        suppliesCost: parseFloat(currentExp.suppliesCost) || parseFloat(extraCostData?.supply_cost || 0),
+                                                                        implantsCost: parseFloat(currentExp.implantsCost) || parseFloat(extraCostData?.implant_cost || 0),
+                                                                        medicationsCost: parseFloat(currentExp.medicationsCost) || parseFloat(extraCostData?.medication_cost || 0),
+                                                                        trayCost: parseFloat(currentExp.trayCost) || parseFloat(extraCostData?.tray_cost || 0),
+                                                                        labourCost: parseFloat(currentExp.labourCost) || parseFloat(extraCostData?.labour_cost || 0),
+                                                                        orRoomCost: parseFloat(currentExp.orRoomCost) || parseFloat(extraCostData?.or_room_cost || 0)
                                                                     };
                                                                 });
                                                             }
 
                                                             Object.keys(newCptExpenses).forEach(code => {
-                                                                totalSupplies += newCptExpenses[code].suppliesCost;
-                                                                totalImplants += newCptExpenses[code].implantsCost;
-                                                                totalMeds += newCptExpenses[code].medicationsCost;
-                                                                totalTray += newCptExpenses[code].trayCost;
-                                                                totalLabour += newCptExpenses[code].labourCost;
-                                                                totalOrRoom += newCptExpenses[code].orRoomCost;
+                                                                if (code.startsWith('_')) return;
+                                                                const exp = newCptExpenses[code];
+                                                                if (!exp || typeof exp !== 'object' || Array.isArray(exp)) return;
+                                                                totalSupplies += parseFloat(exp.suppliesCost) || 0;
+                                                                totalImplants += parseFloat(exp.implantsCost) || 0;
+                                                                totalMeds += parseFloat(exp.medicationsCost) || 0;
+                                                                totalTray += parseFloat(exp.trayCost) || 0;
+                                                                totalLabour += parseFloat(exp.labourCost) || 0;
+                                                                totalOrRoom += parseFloat(exp.orRoomCost) || 0;
                                                             });
 
                                                             return {
@@ -3881,16 +4440,25 @@ const SurgeryScheduler = ({
                                         if (useCosmeticSummary) {
                                             revenue = parseFloat(formData.cosmeticFacilityFee || 0);
                                         } else if (formData.procedureLines && formData.procedureLines.length > 0) {
+                                            const previewFac = formData.facilityId || activeFacility?.id || null;
                                             formData.procedureLines.forEach(line => {
-                                                const cpt = cptCodes.find(c => String(c.code) === String(line.cpt_code || line.code));
-                                                if (cpt) {
-                                                    const units = parseFloat(line.units || 1);
-                                                    revenue += parseFloat(cpt.gross_charge || 0) * (Number.isFinite(units) && units > 0 ? units : 1);
+                                                const codeKey = line.cpt_code || line.code;
+                                                const snapGross = parseFloat(line.gross_charge ?? line.baseline_charge ?? 0);
+                                                const cpt = resolveCptVersionForDate(cptVersionIndex, codeKey, formData.date, previewFac) ||
+                                                    cptCodes.find(c => String(c.code) === String(codeKey));
+                                                const units = parseFloat(line.units || 1);
+                                                const effUnits = Number.isFinite(units) && units > 0 ? units : 1;
+                                                if (snapGross > 0) {
+                                                    revenue += snapGross * effUnits;
+                                                } else if (cpt) {
+                                                    revenue += parseFloat(cpt.gross_charge || 0) * effUnits;
                                                 }
                                             });
                                         } else {
+                                            const previewFac = formData.facilityId || activeFacility?.id || null;
                                             formData.selectedCptCodes.forEach(code => {
-                                                const cpt = cptCodes.find(c => String(c.code) === String(code));
+                                                const cpt = resolveCptVersionForDate(cptVersionIndex, code, formData.date, previewFac) ||
+                                                    cptCodes.find(c => String(c.code) === String(code));
                                                 if (cpt) revenue += parseFloat(cpt.gross_charge || 0);
                                             });
                                         }
@@ -3919,6 +4487,7 @@ const SurgeryScheduler = ({
                                         const supplies = parseFloat(formData.suppliesCost || 0) + parseFloat(formData.implantsCost || 0) + parseFloat(formData.medicationsCost || 0) + parseFloat(formData.trayCost || 0);
                                         const internalCost = (includeLaborSupplies ? (room + labor + supplies) : 0) + calculatedStaffFee;
                                         const writeOff = parseFloat(formData.writeOff || 0);
+                                        const discountAmount = Math.max(0, parseFloat(formData.discountAmount || 0) || 0);
 
                                         return (
                                             <>
@@ -3940,9 +4509,13 @@ const SurgeryScheduler = ({
                                                                     <span style={{ color: labelColor }}>{useCosmeticSummary ? 'Facility Fee:' : 'Rev (CPT+Fee):'}</span>
                                                                     <span style={{ fontWeight: 'bold', color: valGreen }}>{formatCurrency(revenue)}</span>
                                                                 </div>
-                                                                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
-                                                                    <span style={{ color: valRed }}>Write-Off / Disc:</span>
+                                                                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', fontSize: '0.85rem' }}>
+                                                                    <span style={{ color: valRed }}>Write-Off:</span>
                                                                     <span style={{ fontWeight: 'bold', color: valRed }}>- {formatCurrency(writeOff)}</span>
+                                                                </div>
+                                                                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
+                                                                    <span style={{ color: valRed }}>Discount:</span>
+                                                                    <span style={{ fontWeight: 'bold', color: valRed }}>- {formatCurrency(discountAmount)}</span>
                                                                 </div>
                                                             </div>
                                                             <div>
@@ -3990,8 +4563,8 @@ const SurgeryScheduler = ({
                                                             let patientBillTotal = 0;
                                                             if (!formData.isProbono) {
                                                                 patientBillTotal = useCosmeticSummary ?
-                                                                    (parseFloat(formData.cosmeticFacilityFee || 0) + room + labor + calculatedStaffFee + supplies - writeOff) :
-                                                                    (revenue + internalCost - writeOff);
+                                                                    Math.max(0, parseFloat(formData.cosmeticFacilityFee || 0) + room + labor + calculatedStaffFee + supplies - writeOff - discountAmount) :
+                                                                    Math.max(0, revenue + internalCost - writeOff - discountAmount);
                                                             }
                                                             return (
                                                                 <span style={{ fontWeight: 'bold', fontSize: '1.2rem', color: useCosmeticSummary ? '#1d4ed8' : (patientBillTotal >= 0 ? 'var(--success-color)' : 'var(--danger-color)') }}>
@@ -4043,13 +4616,205 @@ const SurgeryScheduler = ({
                     </div>
                 )}
 
+                {/* SIS Surgery Sync Toolbar & 1-Click Staged Review Card */}
+                <div className="sis-case-sync-bar">
+                    <div className="sis-case-sync-left">
+                        <span className="sis-case-sync-label">SIS Surgery Sync</span>
+                        <div className="sis-case-period-pills" role="group" aria-label="SIS surgery extraction window">
+                            {[
+                                { id: 'day', label: 'Day' },
+                                { id: 'week', label: 'Week' },
+                                { id: 'month', label: 'Full Month' }
+                            ].map((p) => (
+                                <button
+                                    key={p.id}
+                                    type="button"
+                                    className={`sis-case-period-pill${sisCasePeriod === p.id ? ' active' : ''}`}
+                                    onClick={() => setSisCasePeriod(p.id)}
+                                    disabled={sisCasePullBusy}
+                                >
+                                    {p.label}
+                                </button>
+                            ))}
+                        </div>
+                        <input
+                            type="date"
+                            className="sis-case-anchor-input"
+                            value={sisCaseAnchorDate}
+                            onChange={(e) => setSisCaseAnchorDate(e.target.value)}
+                            disabled={sisCasePullBusy}
+                            aria-label="SIS surgery anchor date"
+                        />
+                    </div>
+                    <button
+                        type="button"
+                        className="sis-case-pull-btn"
+                        onClick={handlePullSisCases}
+                        disabled={sisCasePullBusy || sisCaseCommitBusy}
+                    >
+                        {sisCasePullBusy ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}
+                        <span>{sisCasePullBusy ? 'Pulling from SIS...' : 'Pull SIS Surgeries'}</span>
+                    </button>
+                </div>
+
+                {sisCaseError && (
+                    <div className="sis-case-feedback sis-case-feedback-error" role="alert">
+                        <AlertCircle size={15} />
+                        <span>{sisCaseError}</span>
+                    </div>
+                )}
+
+                {sisCaseNotice && !sisCaseError && (
+                    <div className="sis-case-feedback sis-case-feedback-ok" role="status">
+                        <CheckCircle2 size={15} />
+                        <span>{sisCaseNotice}</span>
+                    </div>
+                )}
+
+                {sisCaseDiff && (
+                    <div className="sis-case-review-card">
+                        <div className="sis-case-review-top">
+                            <div>
+                                <div className="sis-case-review-title">
+                                    SIS Surgeries Ready ({sisCaseDiff.startDate} to {sisCaseDiff.endDate})
+                                </div>
+                                <div className="sis-case-review-pills">
+                                    <span className="sis-case-pill pill-slate">{sisCaseDiff.rows.length} Extracted</span>
+                                    <span className="sis-case-pill pill-teal">{sisCaseDiff.loadableRows.length} Ready</span>
+                                    <span className="sis-case-pill pill-teal-outline">{sisCaseDiff.newCount} New</span>
+                                    <span className="sis-case-pill pill-amber">{sisCaseDiff.updateCount} Updates</span>
+                                    {sisCaseDiff.unchangedCount > 0 && (
+                                        <span className="sis-case-pill pill-slate">{sisCaseDiff.unchangedCount} Already Synced</span>
+                                    )}
+                                    {sisCaseDiff.unmatchedSurgeonCount > 0 && (
+                                        <span className="sis-case-pill pill-red">{sisCaseDiff.unmatchedSurgeonCount} Unmatched Surgeon</span>
+                                    )}
+                                    {sisCaseDiff.skippedCount > 0 && (
+                                        <span className="sis-case-pill pill-slate">{sisCaseDiff.skippedCount} Skipped</span>
+                                    )}
+                                </div>
+                            </div>
+                            <div className="sis-case-review-actions">
+                                <button
+                                    type="button"
+                                    className="sis-case-btn-secondary"
+                                    onClick={() => setShowSisCasePreview((v) => !v)}
+                                >
+                                    {showSisCasePreview ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                                    <span>{showSisCasePreview ? 'Hide Details' : `Review (${sisCaseDiff.rows.length})`}</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    className="sis-case-btn-secondary"
+                                    onClick={handleClearStagedSisCases}
+                                    disabled={sisCaseCommitBusy}
+                                >
+                                    Clear Staged
+                                </button>
+                                <button
+                                    type="button"
+                                    className="sis-case-btn-primary"
+                                    onClick={handleOneClickLoadSisCases}
+                                    disabled={sisCaseCommitBusy || sisCaseDiff.loadableRows.length === 0}
+                                >
+                                    {sisCaseCommitBusy ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />}
+                                    <span>
+                                        {sisCaseCommitBusy
+                                            ? 'Loading...'
+                                            : `Load ${sisCaseDiff.loadableRows.length} Matched Surger${sisCaseDiff.loadableRows.length === 1 ? 'y' : 'ies'} into Case Log`}
+                                    </span>
+                                </button>
+                            </div>
+                        </div>
+
+                        {showSisCasePreview && (
+                            <div className="sis-case-preview-wrap">
+                                <table className="sis-case-preview-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Date</th>
+                                            <th>OR / Time</th>
+                                            <th>SIS Surgeon</th>
+                                            <th>Matched Surgeon</th>
+                                            <th>Procedure / Patient</th>
+                                            <th>Status</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {sisCaseDiff.rows.map((row) => (
+                                            <tr key={row.stagingId}>
+                                                <td>{row.raw?.date || '—'}</td>
+                                                <td>{row.resolvedRoom?.room_name || row.raw?.orRoom || '—'} · {row.raw?.startTime || '?'}</td>
+                                                <td>{row.raw?.surgeonName || '—'}</td>
+                                                <td>
+                                                    <select
+                                                        className={`sis-case-surgeon-select${row.isMatched || row.isSkipped ? '' : ' unmatched'}`}
+                                                        value={row.overrideSurgeonName || row.resolvedSurgeonName || ''}
+                                                        disabled={row.isSkipped}
+                                                        onChange={(e) => {
+                                                            const val = e.target.value;
+                                                            setSisCaseSurgeonOverrides((prev) => ({ ...prev, [row.stagingId]: val }));
+                                                        }}
+                                                    >
+                                                        <option value="">{row.isSkipped ? 'Skipped' : '-- Match Surgeon --'}</option>
+                                                        {surgeons.map((s) => {
+                                                            const label = `${s.firstname || ''} ${s.lastname || ''}`.trim() || s.name || '';
+                                                            return label ? <option key={s.id || label} value={label}>{label}</option> : null;
+                                                        })}
+                                                    </select>
+                                                </td>
+                                                <td>
+                                                    <div style={{ fontWeight: 600 }}>{row.raw?.procedureName || 'Surgical Case'}</div>
+                                                    <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>
+                                                        {row.patientLinkStatus === 'MATCHED' ? 'Patient linked' : (row.raw?.mrn ? `MRN ${row.raw.mrn}` : 'No MRN')}
+                                                    </div>
+                                                </td>
+                                                <td>
+                                                    <span className={`sis-case-pill ${
+                                                        row.status === 'NEW' ? 'pill-teal-outline'
+                                                            : row.status === 'UPDATE' ? 'pill-amber'
+                                                                : row.isSkipped ? 'pill-slate'
+                                                                    : 'pill-slate'
+                                                    }`}>
+                                                        {row.status}
+                                                    </span>
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        )}
+                    </div>
+                )}
+
                 {/* Monthly Surgeries Log Tables */}
                 <div>
                     <div className="content-card">
-                        <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
                             <div>
                                 <h3>Monthly Case Logs</h3>
                                 <p className="card-subtitle">Review MTD case list sorted by calendar month with itemized financials.</p>
+                            </div>
+                            <div className="case-log-view-toggle" role="group" aria-label="Case log display mode">
+                                <button
+                                    type="button"
+                                    className={`case-log-toggle-btn${caseLogViewMode === 'list' ? ' active' : ''}`}
+                                    aria-pressed={caseLogViewMode === 'list'}
+                                    onClick={() => updateCaseLogViewMode('list')}
+                                >
+                                    <List size={14} />
+                                    <span>List</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    className={`case-log-toggle-btn${caseLogViewMode === 'cards' ? ' active' : ''}`}
+                                    aria-pressed={caseLogViewMode === 'cards'}
+                                    onClick={() => updateCaseLogViewMode('cards')}
+                                >
+                                    <LayoutGrid size={14} />
+                                    <span>Cards</span>
+                                </button>
                             </div>
                         </div>
 
@@ -4066,9 +4831,8 @@ const SurgeryScheduler = ({
                                 // Apply month-specific search
                                 const searchQuery = (monthSearchQueries[monthKey] || '').toLowerCase().trim();
                                 const filteredMonthSurgeries = searchQuery ? monthSurgeries.filter(surg => {
-                                    const patientObj = patients.find(p => String(p.id) === String(surg.patient_id));
-                                    const patientMrn = patientObj ? patientObj.mrn : (surg.patients ? surg.patients.mrn : '');
-                                    const searchable = `${patientMrn} ${surg.doctor_name || ''} ${surg.cpt_codes || ''} ${surg.status || ''} ${surg.claim_status || ''} ${surg.payment_status || ''}`.toLowerCase();
+                                    const idInfo = resolveCaseIdentity(surg, patientLookup);
+                                    const searchable = `${idInfo.rawMrn} ${idInfo.mrn} ${idInfo.rawPatientName} ${idInfo.surgeonName} ${surg.doctor_name || ''} ${surg.cpt_codes || ''} ${surg.status || ''} ${surg.claim_status || ''} ${surg.payment_status || ''}`.toLowerCase();
                                     return searchable.includes(searchQuery);
                                 }) : monthSurgeries;
 
@@ -4120,7 +4884,7 @@ const SurgeryScheduler = ({
                                                         e.stopPropagation();
                                                         const headers = [
                                                             'Patient MRN', 'Date', 'Time', 'Surgeon', 'CPT Code(s)',
-                                                            'Duration (mins)', 'Turnover (mins)', 'Tray Cost', 'Total Price', 'Status',
+                                                            'Duration (mins)', 'Turnover (mins)', 'Turnover Source', 'Tray Cost', 'Total Price', 'Status',
                                                             'Claim Status', 'Payment Status', 'Billed Amount', 'Insurance Paid',
                                                             'Insurance Pending', 'Patient Prepayment', 'Prepayment Date', 'Prepayment Method',
                                                             'Patient Paid', 'Patient Balance', 'Remittance Date', 'CARC Codes'
@@ -4152,8 +4916,10 @@ const SurgeryScheduler = ({
                                                             const isCosmetic = s.notes && s.notes.includes('Fixed Facility Fee Case');
                                                             const cpts = cptsArr.length > 0 ? cptsArr.join('; ') : (isCosmetic ? 'Cosmetic Surgery' : (s.cpt_code || ''));
                                                             const dur = Number(s.duration_minutes || s.duration || 0);
-                                                            const turn = Number(s.turnover_minutes || s.turnover_time || 20);
-                                                            const { trayCost, fullTotal } = calculateSurgeryFinancials(s);
+                                                            const toInfo = turnoverSourceMap.get(String(s.id));
+                                                            const turn = toInfo ? Number(toInfo.appliedMinutes || 0) : Number(s.turnover_time || 0);
+                                                            const turnSource = toInfo ? toInfo.label : '';
+                                                            const { trayCost, fullTotal, expectedTotal, overpaymentAmount, priceBasis, estimateDetails } = calculateSurgeryFinancials(s);
                                                             const billing = getCaseBillingPaymentBreakdown(s);
                                                             totalDur += dur;
                                                             totalTurn += turn;
@@ -4173,10 +4939,11 @@ const SurgeryScheduler = ({
                                                                 cpts,
                                                                 dur,
                                                                 turn,
+                                                                turnSource,
                                                                 Number(trayCost || 0),
                                                                 Number(fullTotal || 0),
                                                                 s.status || '',
-                                                                billing.claimStatus || '',
+                                                                isSelfPaySurgery(s) ? 'N/A (Self-Pay)' : (billing.claimStatus || ''),
                                                                 billing.paymentStatus || '',
                                                                 Number(billing.billedAmount || 0),
                                                                 Number(billing.insurancePaid || 0),
@@ -4195,6 +4962,7 @@ const SurgeryScheduler = ({
                                                             '', '', '', '',
                                                             totalDur,
                                                             totalTurn,
+                                                            '',
                                                             totalTray,
                                                             totalPriceSum,
                                                             '',
@@ -4279,12 +5047,239 @@ const SurgeryScheduler = ({
                                             </div>
                                         </div>
 
-                                        {isExpanded && (
+                                        {isExpanded && (() => {
+                                            const buildCaseView = (s) => {
+                                                const identity = resolveCaseIdentity(s, patientLookup);
+                                                const patientMrn = identity.rawMrn || identity.mrn || '---';
+                                                const patientName = identity.patientName || '';
+                                                const surgeonName = identity.surgeonName || s.doctor_name || 'Unassigned Surgeon';
+                                                let selectedCpts = [];
+                                                if (Array.isArray(s.cpt_codes)) {
+                                                    selectedCpts = s.cpt_codes;
+                                                } else if (typeof s.cpt_codes === 'string') {
+                                                    try {
+                                                        const parsed = JSON.parse(s.cpt_codes);
+                                                        if (Array.isArray(parsed)) {
+                                                            selectedCpts = parsed.map(String);
+                                                        } else {
+                                                            selectedCpts = s.cpt_codes.replace(/[[\]"']/g, '').split(',').map(str => str.trim()).filter(Boolean);
+                                                        }
+                                                    } catch {
+                                                        selectedCpts = s.cpt_codes.replace(/[[\]"']/g, '').split(',').map(str => str.trim()).filter(Boolean);
+                                                    }
+                                                }
+                                                const { trayCost, fullTotal, expectedTotal, overpaymentAmount, priceBasis, estimateDetails } = calculateSurgeryFinancials(s);
+                                                const billing = getCaseBillingPaymentBreakdown(s);
+                                                const isSelfPay = isSelfPaySurgery(s) || Boolean(billing.isSelfPayOrCosmetic);
+                                                const primaryBillingStatus = isSelfPay
+                                                    ? (billing.paymentStatus || 'UNPAID')
+                                                    : (billing.paymentStatus === 'UNPAID'
+                                                        ? (billing.claimStatus === 'SCHEDULED' ? 'UNBILLED' : billing.claimStatus)
+                                                        : billing.paymentStatus);
+                                                const isCosmetic = s.notes && s.notes.includes('Fixed Facility Fee Case');
+                                                const toInfo = turnoverSourceMap.get(String(s.id));
+                                                const appliedTo = toInfo ? toInfo.appliedMinutes : (s.turnover_time || 0);
+                                                const toBadgeStyle = toInfo?.kind === 'manual'
+                                                    ? { background: 'rgba(13, 148, 136, 0.12)', color: '#0f766e', border: '1px solid rgba(13, 148, 136, 0.4)' }
+                                                    : toInfo?.kind === 'default'
+                                                        ? { background: 'rgba(245, 158, 11, 0.12)', color: '#b45309', border: '1px solid rgba(217, 119, 6, 0.4)' }
+                                                        : { background: 'var(--bg-subtab, #f1f5f9)', color: 'var(--text-secondary)', border: '1px solid var(--border-color)' };
+                                                const statusLower = String(s.status || '').toLowerCase();
+                                                const canTransition = statusLower !== 'completed' && statusLower !== 'cancelled' && statusLower !== 'billed' && statusLower !== 'void';
+                                                const todayIsoLocal = new Date().toLocaleDateString('en-CA');
+                                                const isFutureCase = Boolean(s.date && String(s.date).slice(0, 10) > todayIsoLocal);
+                                                const isCompletedOrClosed = ['completed', 'billed', 'paid', 'cancelled', 'void'].includes(statusLower);
+                                                const showEstimateSubLabel = !s.is_probono && isFutureCase && !isCompletedOrClosed && priceBasis === 'collected' && expectedTotal > 0 && Math.abs(expectedTotal - fullTotal) > 0.009;
+                                                return { patientMrn, rawMrn: identity.rawMrn, patientName, rawPatientName: identity.rawPatientName, surgeonName, displayTitle: identity.displayTitle, displaySub: identity.displaySub, selectedCpts, trayCost, fullTotal, expectedTotal, overpaymentAmount, priceBasis, estimateDetails, showEstimateSubLabel, billing, isSelfPay, primaryBillingStatus, isCosmetic, toInfo, appliedTo, toBadgeStyle, canTransition };
+                                            };
+
+                                            const renderCaseActions = (s, canTransition) => (
+                                                <div className="actions-cell">
+                                                    <button type="button" className="btn-icon btn-edit" title="Edit Case" onClick={() => handleEdit(s)}>
+                                                        <Edit size={14} />
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        className="btn-icon btn-prebill"
+                                                        title="Quick Billing & Payment"
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            openBillingModal(s);
+                                                        }}
+                                                    >
+                                                        <CreditCard size={14} />
+                                                    </button>
+                                                    <button type="button" className="btn-icon btn-notes" title="Case Notes" onClick={() => handleNotes(s)}>
+                                                        <MessageSquare size={14} />
+                                                    </button>
+                                                    <button type="button" className="btn-icon btn-timeline" title="View Case Timeline" onClick={() => setTimelineSurgery(s)}>
+                                                        <Clock size={14} />
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        className="btn-icon btn-prebill"
+                                                        title="Pre-Bill Completeness Review"
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            setPrebillSurgery(s);
+                                                        }}
+                                                    >
+                                                        <ShieldCheck size={14} />
+                                                    </button>
+                                                    {canTransition && (
+                                                        <>
+                                                            <button type="button" className="btn-icon btn-reschedule" title="Mark Completed" onClick={() => handleCompleteSurgery(s.id)}>
+                                                                <Check size={14} />
+                                                            </button>
+                                                            <button type="button" className="btn-icon btn-action-cancel" title="Cancel Surgery" onClick={() => handleCancelSurgery(s.id)}>
+                                                                <AlertCircle size={14} />
+                                                            </button>
+                                                        </>
+                                                    )}
+                                                    <button type="button" className="btn-icon btn-delete" title="Delete Case" onClick={() => handleDeleteSurgery(s.id)}>
+                                                        <Trash2 size={14} />
+                                                    </button>
+                                                </div>
+                                            );
+
+                                            return (
                                             <div className="table-container">
+                                                {caseLogViewMode === 'cards' ? (
+                                                    <div className="case-cards-grid">
+                                                        {currentSurgeries.map(s => {
+                                                            const v = buildCaseView(s);
+                                                            return (
+                                                                <div key={s.id} className="case-log-card">
+                                                                    <div className="case-log-card-top">
+                                                                        <div className="case-log-card-id">
+                                                                            <span className="case-log-mrn">{v.patientMrn}</span>
+                                                                            {v.patientName && (
+                                                                                <span style={{ fontSize: '0.88rem', fontWeight: 700, color: 'var(--text-primary)' }}>{v.patientName}</span>
+                                                                            )}
+                                                                            <span className="case-log-date">{s.date} • {formatTimeForInput(s.start_time)}{s.or_room ? ` • ${s.or_room}` : ''}</span>
+                                                                        </div>
+                                                                        <span className={`status-badge status-${s.status}`}>{s.status}</span>
+                                                                    </div>
+
+                                                                    <div className="case-log-card-surgeon">{v.surgeonName}</div>
+
+                                                                    <div className="case-log-card-tags">
+                                                                        {v.isCosmetic && (
+                                                                            <span style={{ backgroundColor: '#f59e0b', color: '#fff', padding: '2px 8px', borderRadius: '12px', fontSize: '0.7rem', fontWeight: 'bold', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                                                                                <Wand2 size={11} />
+                                                                                Cosmetic Surgery
+                                                                            </span>
+                                                                        )}
+                                                                        {v.selectedCpts.length > 0 ? (
+                                                                            v.selectedCpts.map((code, cIdx) => (
+                                                                                <span key={`${code}-${cIdx}`} className="badge badge-blue">{code}</span>
+                                                                            ))
+                                                                        ) : (!v.isCosmetic && (
+                                                                            <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>No CPT codes</span>
+                                                                        ))}
+                                                                    </div>
+
+                                                                    <div className="case-log-card-metrics">
+                                                                        <div>
+                                                                            <span className="case-metric-label">Occupancy</span>
+                                                                            <span className="case-metric-val">
+                                                                                {s.duration_minutes || 0}m + <span style={{ color: '#d97706' }}>{v.appliedTo}m</span>
+                                                                            </span>
+                                                                            {v.toInfo && (
+                                                                                <span
+                                                                                    title={v.toInfo.title}
+                                                                                    style={{ ...v.toBadgeStyle, fontSize: '0.6rem', fontWeight: 700, padding: '1px 6px', borderRadius: '999px', width: 'fit-content', marginTop: '2px', cursor: 'help' }}
+                                                                                >
+                                                                                    {v.toInfo.label}
+                                                                                </span>
+                                                                            )}
+                                                                        </div>
+                                                                        <div>
+                                                                            <span className="case-metric-label">Tray Cost</span>
+                                                                            <span className="case-metric-val mono">{formatCurrency(v.trayCost)}</span>
+                                                                        </div>
+                                                                        <div>
+                                                                            <span className="case-metric-label">Total Price</span>
+                                                                            <span className="case-metric-val mono" style={{ color: '#059669' }}>
+                                                                                {s.is_probono ? 'Pro-Bono' : formatCurrency(v.fullTotal)}
+                                                                            </span>
+                                                                            {v.showEstimateSubLabel && (
+                                                                                <button
+                                                                                    type="button"
+                                                                                    onClick={(e) => { e.stopPropagation(); setEstimateModalData({ mrn: v.rawMrn || v.patientMrn, patientName: v.rawPatientName || v.patientName, surgeonName: v.surgeonName, displayTitle: v.displayTitle, ...v.estimateDetails }); }}
+                                                                                    style={{ background: 'none', border: 'none', padding: 0, fontSize: '0.62rem', color: 'var(--text-muted)', fontFamily: 'monospace', textDecoration: 'underline dotted', cursor: 'pointer' }}
+                                                                                    title="Click for full estimate calculation details"
+                                                                                >
+                                                                                    Est. {formatCurrency(v.expectedTotal)}
+                                                                                </button>
+                                                                            )}
+                                                                            {!s.is_probono && v.overpaymentAmount > 0 && (
+                                                                                <span style={{ fontSize: '0.62rem', color: '#b45309', fontWeight: 700, fontFamily: 'monospace' }}>
+                                                                                    Overpaid +{formatCurrency(v.overpaymentAmount)}
+                                                                                </span>
+                                                                            )}
+                                                                        </div>
+                                                                    </div>
+
+                                                                    <div className="case-log-card-billing">
+                                                                        <div className="case-log-card-billing-head">
+                                                                            {v.isSelfPay && (
+                                                                                <span style={{ ...getBillingStatusPillStyle('SELF_PAY'), padding: '2px 8px', borderRadius: '999px', fontSize: '0.67rem', fontWeight: 700 }}>
+                                                                                    SELF-PAY
+                                                                                </span>
+                                                                            )}
+                                                                            <span style={{ ...getBillingStatusPillStyle(v.primaryBillingStatus), padding: '2px 8px', borderRadius: '999px', fontSize: '0.67rem', fontWeight: 700 }}>
+                                                                                {v.primaryBillingStatus}
+                                                                            </span>
+                                                                            {!v.isSelfPay && v.billing.claimStatus && v.billing.claimStatus !== v.primaryBillingStatus && (
+                                                                                <span style={{ fontSize: '0.66rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
+                                                                                    {v.billing.claimStatus}
+                                                                                </span>
+                                                                            )}
+                                                                        </div>
+                                                                        <div className="case-log-card-billing-lines">
+                                                                            {!v.isSelfPay && (
+                                                                                <div>
+                                                                                    <span style={{ color: '#047857', fontWeight: 600 }}>Ins: {formatCurrency(v.billing.insurancePaid)}</span>
+                                                                                    {' / '}
+                                                                                    <span style={{ color: v.billing.insurancePending > 0 ? '#b45309' : 'var(--text-secondary)' }}>{formatCurrency(v.billing.insurancePending)} pend</span>
+                                                                                </div>
+                                                                            )}
+                                                                            <div>
+                                                                                <span style={{ color: '#0369a1', fontWeight: 600 }}>Pat: {formatCurrency(v.billing.patientPaid)}</span>
+                                                                                {' / '}
+                                                                                <span style={{ color: v.billing.patientBalance > 0 ? '#b45309' : 'var(--text-secondary)' }}>{formatCurrency(v.billing.patientBalance)} bal</span>
+                                                                            </div>
+                                                                            {v.billing.patientPrepayment > 0 && (
+                                                                                <div style={{ color: '#0f766e', fontWeight: 700 }}>
+                                                                                    Prepaid: {formatCurrency(v.billing.patientPrepayment)}{v.billing.prepaymentDate ? ` (${v.billing.prepaymentDate})` : ''}
+                                                                                </div>
+                                                                            )}
+                                                                            {v.billing.discount > 0 && (
+                                                                                <div style={{ color: '#0f766e', fontWeight: 600 }}>
+                                                                                    Discount: {formatCurrency(v.billing.discount)}
+                                                                                </div>
+                                                                            )}
+                                                                            {!v.isSelfPay && Array.isArray(v.billing.carcCodes) && v.billing.carcCodes.length > 0 && (
+                                                                                <div style={{ color: '#b45309', fontWeight: 700 }}>
+                                                                                    CARC: {v.billing.carcCodes.join(', ')}
+                                                                                </div>
+                                                                            )}
+                                                                        </div>
+                                                                    </div>
+
+                                                                    <div className="case-log-card-footer">
+                                                                        {renderCaseActions(s, v.canTransition)}
+                                                                    </div>
+                                                                </div>
+                                                            );
+                                                        })}
+                                                    </div>
+                                                ) : (
                                                 <table className="data-table">
                                                     <thead>
                                                         <tr>
-                                                            <th style={{ width: '100px', cursor: 'help' }} title="Patient MRN: Unique Medical Record Number identifying the patient.">Patient MRN</th>
+                                                            <th style={{ minWidth: '150px', cursor: 'help' }} title="Patient MRN & Name: Unique Medical Record Number and patient name.">Patient / MRN</th>
                                                             <th style={{ width: '110px', cursor: 'help' }} title="Date: Scheduled or completed date of the surgical procedure.">Date</th>
                                                             <th style={{ width: '85px', cursor: 'help' }} title="Time: Scheduled start time of the surgical case.">Time</th>
                                                             <th style={{ minWidth: '160px', cursor: 'help' }} title="Surgeon: Primary attending surgeon performing the procedure.">Surgeon</th>
@@ -4306,66 +5301,73 @@ const SurgeryScheduler = ({
                                                     </thead>
                                                     <tbody>
                                                         {currentSurgeries.map(s => {
-                                                            const patientObj = patients.find(p => String(p.id) === String(s.patient_id));
-                                                            const patientMrn = patientObj ? patientObj.mrn : (s.patients ? s.patients.mrn : '---');
-
-                                                            // Parse CPT codes array
-                                                            let selectedCpts = [];
-                                                            if (Array.isArray(s.cpt_codes)) {
-                                                                selectedCpts = s.cpt_codes;
-                                                            } else if (typeof s.cpt_codes === 'string') {
-                                                                try {
-                                                                    const parsed = JSON.parse(s.cpt_codes);
-                                                                    if (Array.isArray(parsed)) {
-                                                                        selectedCpts = parsed.map(String);
-                                                                    } else {
-                                                                        selectedCpts = s.cpt_codes.replace(/[[\]"']/g, '').split(',').map(str => str.trim()).filter(Boolean);
-                                                                    }
-                                                                } catch {
-                                                                    selectedCpts = s.cpt_codes.replace(/[[\]"']/g, '').split(',').map(str => str.trim()).filter(Boolean);
-                                                                }
-                                                            }
-
-                                                            const { trayCost, fullTotal } = calculateSurgeryFinancials(s);
-                                                            const billing = getCaseBillingPaymentBreakdown(s);
-                                                            const primaryBillingStatus = billing.paymentStatus === 'UNPAID'
-                                                                ? (billing.claimStatus === 'SCHEDULED' ? 'UNBILLED' : billing.claimStatus)
-                                                                : billing.paymentStatus;
-
-                                                            const isCosmetic = s.notes && s.notes.includes('Fixed Facility Fee Case');
-
+                                                            const v = buildCaseView(s);
                                                             return (
                                                                 <tr key={s.id}>
-                                                                    <td style={{ color: '#2563eb', fontWeight: '700', fontFamily: 'monospace', fontSize: '0.85rem' }}>{patientMrn}</td>
+                                                                    <td>
+                                                                        <div style={{ color: '#2563eb', fontWeight: '700', fontFamily: 'monospace', fontSize: '0.83rem' }}>{v.patientMrn}</div>
+                                                                        {v.patientName && (
+                                                                            <div style={{ fontSize: '0.78rem', fontWeight: '600', color: 'var(--text-primary)', marginTop: '1px' }}>{v.patientName}</div>
+                                                                        )}
+                                                                    </td>
                                                                     <td style={{ fontWeight: '500' }}>{s.date}</td>
                                                                     <td style={{ color: 'var(--text-secondary)', fontWeight: '500' }}>{formatTimeForInput(s.start_time)}</td>
-                                                                    <td style={{ fontWeight: '600', color: 'var(--text-primary)' }}>{s.doctor_name}</td>
+                                                                    <td style={{ fontWeight: '600', color: 'var(--text-primary)' }}>{v.surgeonName}</td>
                                                                     <td>
                                                                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', alignItems: 'center' }}>
-                                                                            {isCosmetic && (
+                                                                            {v.isCosmetic && (
                                                                                 <span style={{ backgroundColor: '#f59e0b', color: '#fff', padding: '2px 8px', borderRadius: '12px', fontSize: '0.7rem', fontWeight: 'bold', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                                                                                     <Wand2 size={12} />
                                                                                     Cosmetic Surgery
                                                                                 </span>
                                                                             )}
-                                                                            {selectedCpts.length > 0 ? (
-                                                                                selectedCpts.map((code, cIdx) => (
+                                                                            {v.selectedCpts.length > 0 ? (
+                                                                                v.selectedCpts.map((code, cIdx) => (
                                                                                     <span key={`${code}-${cIdx}`} className="badge badge-blue">{code}</span>
                                                                                 ))
-                                                                            ) : (!isCosmetic && (
+                                                                            ) : (!v.isCosmetic && (
                                                                                 <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>None</span>
                                                                             ))}
                                                                         </div>
                                                                     </td>
                                                                     <td>
-                                                                        <div><span style={{ fontWeight: '600', color: 'var(--text-primary)' }}>{s.duration_minutes || 0}m</span> + <span style={{ color: '#d97706', fontWeight: '600' }}>{s.turnover_time || 0}m</span></div>
-                                                                        <div style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>turnover</div>
+                                                                        <div><span style={{ fontWeight: '600', color: 'var(--text-primary)' }}>{s.duration_minutes || 0}m</span> + <span style={{ color: '#d97706', fontWeight: '600' }}>{v.appliedTo}m</span></div>
+                                                                        <div style={{ display: 'flex', alignItems: 'center', gap: '4px', marginTop: '2px' }}>
+                                                                            <span style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>turnover</span>
+                                                                            {v.toInfo && (
+                                                                                <span
+                                                                                    title={v.toInfo.title}
+                                                                                    style={{ ...v.toBadgeStyle, fontSize: '0.62rem', fontWeight: 700, padding: '1px 6px', borderRadius: '999px', whiteSpace: 'nowrap', cursor: 'help' }}
+                                                                                >
+                                                                                    {v.toInfo.label}
+                                                                                </span>
+                                                                            )}
+                                                                        </div>
                                                                     </td>
-                                                                    <td style={{ fontFamily: 'monospace', textAlign: 'right', fontWeight: '500', color: 'var(--text-secondary)' }}>{formatCurrency(trayCost)}</td>
+                                                                    <td style={{ fontFamily: 'monospace', textAlign: 'right', fontWeight: '500', color: 'var(--text-secondary)' }}>{formatCurrency(v.trayCost)}</td>
                                                                     <td style={{ fontWeight: '700', color: '#059669', fontFamily: 'monospace', textAlign: 'right' }}>
                                                                         {s.is_probono ? (
                                                                             <span style={{ backgroundColor: '#0d9488', color: '#fff', padding: '2px 8px', borderRadius: '12px', fontSize: '0.7rem', fontWeight: 'bold' }}>Pro-Bono</span>
-                                                                        ) : formatCurrency(fullTotal)}
+                                                                        ) : (
+                                                                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '2px' }}>
+                                                                                <span>{formatCurrency(v.fullTotal)}</span>
+                                                                                {v.showEstimateSubLabel && (
+                                                                                    <button
+                                                                                        type="button"
+                                                                                        onClick={(e) => { e.stopPropagation(); setEstimateModalData({ mrn: v.rawMrn || v.patientMrn, patientName: v.rawPatientName || v.patientName, surgeonName: v.surgeonName, displayTitle: v.displayTitle, ...v.estimateDetails }); }}
+                                                                                        style={{ background: 'none', border: 'none', padding: 0, fontSize: '0.62rem', fontWeight: 500, color: 'var(--text-muted)', textDecoration: 'underline dotted', cursor: 'pointer', fontFamily: 'monospace' }}
+                                                                                        title="Click for full estimate calculation details"
+                                                                                    >
+                                                                                        Est. {formatCurrency(v.expectedTotal)}
+                                                                                    </button>
+                                                                                )}
+                                                                                {v.overpaymentAmount > 0 && (
+                                                                                    <span style={{ fontSize: '0.62rem', fontWeight: 700, color: '#b45309' }}>
+                                                                                        Overpaid +{formatCurrency(v.overpaymentAmount)}
+                                                                                    </span>
+                                                                                )}
+                                                                            </div>
+                                                                        )}
                                                                     </td>
                                                                     <td style={{ textAlign: 'center' }}>
                                                                         <span className={`status-badge status-${s.status}`}>
@@ -4375,9 +5377,14 @@ const SurgeryScheduler = ({
                                                                     <td>
                                                                         <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                                                                             <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap' }}>
+                                                                                {v.isSelfPay && (
+                                                                                    <span style={{ ...getBillingStatusPillStyle('SELF_PAY'), padding: '2px 8px', borderRadius: '999px', fontSize: '0.68rem', fontWeight: 700, letterSpacing: '0.02em' }}>
+                                                                                        SELF-PAY
+                                                                                    </span>
+                                                                                )}
                                                                                 <span
                                                                                     style={{
-                                                                                        ...getBillingStatusPillStyle(primaryBillingStatus),
+                                                                                        ...getBillingStatusPillStyle(v.primaryBillingStatus),
                                                                                         padding: '2px 8px',
                                                                                         borderRadius: '999px',
                                                                                         fontSize: '0.68rem',
@@ -4385,90 +5392,54 @@ const SurgeryScheduler = ({
                                                                                         letterSpacing: '0.02em'
                                                                                     }}
                                                                                 >
-                                                                                    {primaryBillingStatus}
+                                                                                    {v.primaryBillingStatus}
                                                                                 </span>
-                                                                                {billing.claimStatus && billing.claimStatus !== primaryBillingStatus && (
+                                                                                {!v.isSelfPay && v.billing.claimStatus && v.billing.claimStatus !== v.primaryBillingStatus && (
                                                                                     <span style={{ fontSize: '0.66rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
-                                                                                        {billing.claimStatus}
+                                                                                        {v.billing.claimStatus}
                                                                                     </span>
                                                                                 )}
                                                                             </div>
                                                                             <div style={{ fontSize: '0.68rem', color: 'var(--text-secondary)', lineHeight: 1.35, fontFamily: 'monospace' }}>
+                                                                                {!v.isSelfPay && (
+                                                                                    <div>
+                                                                                        <span style={{ color: '#047857', fontWeight: 600 }}>Ins: {formatCurrency(v.billing.insurancePaid)}</span>
+                                                                                        {' / '}
+                                                                                        <span style={{ color: v.billing.insurancePending > 0 ? '#b45309' : 'var(--text-secondary)' }}>{formatCurrency(v.billing.insurancePending)} pend</span>
+                                                                                    </div>
+                                                                                )}
                                                                                 <div>
-                                                                                    <span style={{ color: '#047857', fontWeight: 600 }}>Ins: {formatCurrency(billing.insurancePaid)}</span>
+                                                                                    <span style={{ color: '#0369a1', fontWeight: 600 }}>Pat: {formatCurrency(v.billing.patientPaid)}</span>
                                                                                     {' / '}
-                                                                                    <span style={{ color: billing.insurancePending > 0 ? '#b45309' : 'var(--text-secondary)' }}>{formatCurrency(billing.insurancePending)} pend</span>
+                                                                                    <span style={{ color: v.billing.patientBalance > 0 ? '#b45309' : 'var(--text-secondary)' }}>{formatCurrency(v.billing.patientBalance)} bal</span>
                                                                                 </div>
-                                                                                <div>
-                                                                                    <span style={{ color: '#0369a1', fontWeight: 600 }}>Pat: {formatCurrency(billing.patientPaid)}</span>
-                                                                                    {' / '}
-                                                                                    <span style={{ color: billing.patientBalance > 0 ? '#b45309' : 'var(--text-secondary)' }}>{formatCurrency(billing.patientBalance)} bal</span>
-                                                                                </div>
-                                                                                {billing.patientPrepayment > 0 && (
+                                                                                {v.billing.patientPrepayment > 0 && (
                                                                                     <div style={{ fontSize: '0.64rem', color: '#0f766e', fontWeight: 700 }}>
-                                                                                        Prepaid: {formatCurrency(billing.patientPrepayment)}{billing.prepaymentDate ? ` (${billing.prepaymentDate})` : ''}
+                                                                                        Prepaid: {formatCurrency(v.billing.patientPrepayment)}{v.billing.prepaymentDate ? ` (${v.billing.prepaymentDate})` : ''}
+                                                                                    </div>
+                                                                                )}
+                                                                                {v.billing.discount > 0 && (
+                                                                                    <div style={{ fontSize: '0.64rem', color: '#0f766e', fontWeight: 600 }}>
+                                                                                        Discount: {formatCurrency(v.billing.discount)}
                                                                                     </div>
                                                                                 )}
                                                                             </div>
-                                                                            {Array.isArray(billing.carcCodes) && billing.carcCodes.length > 0 && (
+                                                                            {!v.isSelfPay && Array.isArray(v.billing.carcCodes) && v.billing.carcCodes.length > 0 && (
                                                                                 <div style={{ fontSize: '0.64rem', color: '#b45309', fontWeight: 700 }}>
-                                                                                    CARC: {billing.carcCodes.join(', ')}
+                                                                                    CARC: {v.billing.carcCodes.join(', ')}
                                                                                 </div>
                                                                             )}
                                                                         </div>
                                                                     </td>
                                                                     <td style={{ textAlign: 'right', paddingRight: '16px' }}>
-                                                                        <div className="actions-cell">
-                                                                            <button className="btn-icon btn-edit" title="Edit Case" onClick={() => handleEdit(s)}>
-                                                                                <Edit size={14} />
-                                                                            </button>
-                                                                            <button
-                                                                                type="button"
-                                                                                className="btn-icon btn-prebill"
-                                                                                title="Quick Billing & Payment"
-                                                                                onClick={(e) => {
-                                                                                    e.stopPropagation();
-                                                                                    openBillingModal(s);
-                                                                                }}
-                                                                            >
-                                                                                <CreditCard size={14} />
-                                                                            </button>
-                                                                            <button className="btn-icon btn-notes" title="Case Notes" onClick={() => handleNotes(s)}>
-                                                                                <MessageSquare size={14} />
-                                                                            </button>
-                                                                            <button className="btn-icon btn-timeline" title="View Case Timeline" onClick={() => setTimelineSurgery(s)}>
-                                                                                <Clock size={14} />
-                                                                            </button>
-                                                                            <button
-                                                                                className="btn-icon btn-prebill"
-                                                                                title="Pre-Bill Completeness Review"
-                                                                                onClick={(e) => {
-                                                                                    e.stopPropagation();
-                                                                                    setPrebillSurgery(s);
-                                                                                }}
-                                                                            >
-                                                                                <ShieldCheck size={14} />
-                                                                            </button>
-                                                                            {String(s.status || '').toLowerCase() !== 'completed' && String(s.status || '').toLowerCase() !== 'cancelled' && String(s.status || '').toLowerCase() !== 'billed' && String(s.status || '').toLowerCase() !== 'void' && (
-                                                                                <>
-                                                                                    <button className="btn-icon btn-reschedule" title="Mark Completed" onClick={() => handleCompleteSurgery(s.id)}>
-                                                                                        <Check size={14} />
-                                                                                    </button>
-                                                                                    <button className="btn-icon btn-action-cancel" title="Cancel Surgery" onClick={() => handleCancelSurgery(s.id)}>
-                                                                                        <AlertCircle size={14} />
-                                                                                    </button>
-                                                                                </>
-                                                                            )}
-                                                                            <button className="btn-icon btn-delete" title="Delete Case" onClick={() => handleDeleteSurgery(s.id)}>
-                                                                                <Trash2 size={14} />
-                                                                            </button>
-                                                                        </div>
+                                                                        {renderCaseActions(s, v.canTransition)}
                                                                     </td>
                                                                 </tr>
                                                             );
                                                         })}
                                                     </tbody>
                                                 </table>
+                                                )}
 
                                                 {/* Pagination controls */}
                                                 {totalPages > 1 && (
@@ -4476,6 +5447,7 @@ const SurgeryScheduler = ({
                                                         <span>Page {currentPage} of {totalPages}</span>
                                                         <div style={{ display: 'flex', gap: '4px' }}>
                                                             <button
+                                                                type="button"
                                                                 className="page-btn"
                                                                 disabled={currentPage === 1}
                                                                 onClick={() => setMonthPages({ ...monthPages, [monthKey]: currentPage - 1 })}
@@ -4484,6 +5456,7 @@ const SurgeryScheduler = ({
                                                             </button>
                                                             {Array.from({ length: totalPages }, (_, i) => i + 1).map(num => (
                                                                 <button
+                                                                    type="button"
                                                                     key={num}
                                                                     className={`page-num ${num === currentPage ? 'active' : ''}`}
                                                                     onClick={() => setMonthPages({ ...monthPages, [monthKey]: num })}
@@ -4492,6 +5465,7 @@ const SurgeryScheduler = ({
                                                                 </button>
                                                             ))}
                                                             <button
+                                                                type="button"
                                                                 className="page-btn"
                                                                 disabled={currentPage === totalPages}
                                                                 onClick={() => setMonthPages({ ...monthPages, [monthKey]: currentPage + 1 })}
@@ -4502,7 +5476,8 @@ const SurgeryScheduler = ({
                                                     </div>
                                                 )}
                                             </div>
-                                        )}
+                                            );
+                                        })()}
                                     </div>
                                 );
                             })
@@ -4515,6 +5490,7 @@ const SurgeryScheduler = ({
             {/* Case Timeline Drawer / Modal */}
             <CaseTimelineModal
                 surgery={timelineSurgery}
+                patients={patients}
                 isOpen={!!timelineSurgery}
                 onClose={() => setTimelineSurgery(null)}
             />
@@ -4535,6 +5511,7 @@ const SurgeryScheduler = ({
                 isOpen={!!prebillSurgery}
                 onClose={() => setPrebillSurgery(null)}
                 surgery={prebillSurgery}
+                patients={patients}
                 onSignoffComplete={() => {
                     onUpdate?.(prebillSurgery);
                 }}
@@ -4556,7 +5533,16 @@ const SurgeryScheduler = ({
                         padding: '16px',
                         zIndex: 1050
                     }}
-                    onClick={() => !billingSaving && setBillingModalSurgery(null)}
+                    onMouseDown={(e) => {
+                        billingBackdropMouseDownRef.current = e.target === e.currentTarget;
+                    }}
+                    onClick={(e) => {
+                        const startedOnBackdrop = billingBackdropMouseDownRef.current;
+                        billingBackdropMouseDownRef.current = false;
+                        if (!billingSaving && startedOnBackdrop && e.target === e.currentTarget) {
+                            setBillingModalSurgery(null);
+                        }
+                    }}
                 >
                     <div
                         style={{
@@ -4565,7 +5551,7 @@ const SurgeryScheduler = ({
                             border: '1px solid var(--border-color, #e2e8f0)',
                             borderRadius: '12px',
                             width: '100%',
-                            maxWidth: '640px',
+                            maxWidth: 'min(720px, 95vw)',
                             maxHeight: '90vh',
                             overflowY: 'auto',
                             padding: '20px 24px',
@@ -4573,14 +5559,24 @@ const SurgeryScheduler = ({
                         }}
                         onClick={(e) => e.stopPropagation()}
                     >
+                        {(() => {
+                            const billingIsSelfPay = isSelfPaySurgery(billingModalSurgery);
+                            const billingIdentity = resolveCaseIdentity(billingModalSurgery, patientLookup);
+                            return (
+                            <>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--border-color, #e2e8f0)', paddingBottom: '12px', marginBottom: '16px' }}>
                             <div>
-                                <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                                     <CreditCard size={18} style={{ color: '#0d9488' }} />
-                                    <span>Billing &amp; Payment — {billingModalSurgery.case_number || `Case #${billingModalSurgery.id}`}</span>
+                                    <span>{billingIsSelfPay ? 'Self-Pay Billing & Payment' : 'Billing & Payment'} — {billingIdentity.displayTitle}</span>
+                                    {billingIsSelfPay && (
+                                        <span style={{ ...getBillingStatusPillStyle('SELF_PAY'), fontSize: '0.68rem', fontWeight: 700, padding: '2px 8px', borderRadius: '999px' }}>
+                                            Self-Pay — No Insurance Claim
+                                        </span>
+                                    )}
                                 </h3>
                                 <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary, #64748b)', marginTop: '2px' }}>
-                                    {billingModalSurgery.date || '—'} • {billingModalSurgery.doctor_name || 'Surgeon'}
+                                    {billingIdentity.surgeonName} · {billingModalSurgery.date || '—'}
                                 </div>
                             </div>
                             <button
@@ -4616,35 +5612,37 @@ const SurgeryScheduler = ({
                         )}
 
                         <form onSubmit={handleSaveBillingModal} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '12px' }}>
+                            <div style={{ display: 'grid', gridTemplateColumns: billingIsSelfPay ? 'minmax(0, 1fr)' : 'repeat(2, minmax(0, 1fr))', gap: '12px' }}>
+                                {!billingIsSelfPay && (
+                                    <div className="form-group">
+                                        <label>
+                                            <TermTooltip term="Claim Status" definition="RCM claim lifecycle status synced across surgeries and claims.">
+                                                Claim Status
+                                            </TermTooltip>
+                                        </label>
+                                        <select
+                                            className="form-input"
+                                            value={billingForm.claim_status}
+                                            onChange={(e) => setBillingForm((prev) => ({ ...prev, claim_status: e.target.value }))}
+                                        >
+                                            <option value="SCHEDULED">SCHEDULED</option>
+                                            <option value="READY_TO_BILL">READY_TO_BILL</option>
+                                            <option value="ON_HOLD">ON_HOLD</option>
+                                            <option value="BILLED">BILLED</option>
+                                            <option value="SUBMITTED">SUBMITTED</option>
+                                            <option value="IN_ADJUDICATION">IN_ADJUDICATION</option>
+                                            <option value="PARTIALLY_PAID">PARTIALLY_PAID</option>
+                                            <option value="PAID">PAID</option>
+                                            <option value="DENIED">DENIED</option>
+                                            <option value="APPEALED">APPEALED</option>
+                                            <option value="VOIDED">VOIDED</option>
+                                            <option value="CLOSED">CLOSED</option>
+                                        </select>
+                                    </div>
+                                )}
                                 <div className="form-group">
                                     <label>
-                                        <TermTooltip term="Claim Status" definition="RCM claim lifecycle status synced across surgeries and claims.">
-                                            Claim Status
-                                        </TermTooltip>
-                                    </label>
-                                    <select
-                                        className="form-input"
-                                        value={billingForm.claim_status}
-                                        onChange={(e) => setBillingForm((prev) => ({ ...prev, claim_status: e.target.value }))}
-                                    >
-                                        <option value="SCHEDULED">SCHEDULED</option>
-                                        <option value="READY_TO_BILL">READY_TO_BILL</option>
-                                        <option value="ON_HOLD">ON_HOLD</option>
-                                        <option value="BILLED">BILLED</option>
-                                        <option value="SUBMITTED">SUBMITTED</option>
-                                        <option value="IN_ADJUDICATION">IN_ADJUDICATION</option>
-                                        <option value="PARTIALLY_PAID">PARTIALLY_PAID</option>
-                                        <option value="PAID">PAID</option>
-                                        <option value="DENIED">DENIED</option>
-                                        <option value="APPEALED">APPEALED</option>
-                                        <option value="VOIDED">VOIDED</option>
-                                        <option value="CLOSED">CLOSED</option>
-                                    </select>
-                                </div>
-                                <div className="form-group">
-                                    <label>
-                                        <TermTooltip term="Payment Status" definition="Cash settlement status across payer remittance and patient responsibility.">
+                                        <TermTooltip term="Payment Status" definition={billingIsSelfPay ? 'Direct patient payment settlement status (no insurance claim).' : 'Cash settlement status across payer remittance and patient responsibility.'}>
                                             Payment Status
                                         </TermTooltip>
                                     </label>
@@ -4654,19 +5652,19 @@ const SurgeryScheduler = ({
                                         onChange={(e) => setBillingForm((prev) => ({ ...prev, payment_status: e.target.value }))}
                                     >
                                         <option value="UNPAID">UNPAID</option>
-                                        <option value="PENDING_INSURANCE">PENDING_INSURANCE</option>
+                                        {!billingIsSelfPay && <option value="PENDING_INSURANCE">PENDING_INSURANCE</option>}
                                         <option value="PENDING_PATIENT">PENDING_PATIENT</option>
                                         <option value="PARTIAL">PARTIAL</option>
                                         <option value="PAID">PAID</option>
-                                        <option value="DENIED">DENIED</option>
+                                        {!billingIsSelfPay && <option value="DENIED">DENIED</option>}
                                         <option value="WRITEOFF">WRITEOFF</option>
                                     </select>
                                 </div>
                             </div>
 
-                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '12px' }}>
+                            <div style={{ display: 'grid', gridTemplateColumns: billingIsSelfPay ? 'repeat(2, minmax(0, 1fr))' : 'repeat(3, minmax(0, 1fr))', gap: '12px' }}>
                                 <div className="form-group">
-                                    <label>Billed Amount ($)</label>
+                                    <label>{billingIsSelfPay ? 'Procedure Charge ($)' : 'Billed Amount ($)'}</label>
                                     <input
                                         type="number"
                                         step="0.01"
@@ -4676,35 +5674,49 @@ const SurgeryScheduler = ({
                                         onChange={(e) => setBillingForm((prev) => ({ ...prev, billed_amount: e.target.value }))}
                                     />
                                 </div>
-                                <div className="form-group">
-                                    <label>Insurance Paid ($)</label>
-                                    <input
-                                        type="number"
-                                        step="0.01"
-                                        min="0"
-                                        className="form-input"
-                                        value={billingForm.insurance_paid}
-                                        onChange={(e) => setBillingForm((prev) => ({ ...prev, insurance_paid: e.target.value }))}
-                                    />
-                                </div>
-                                <div className="form-group">
-                                    <label>
-                                        <TermTooltip term="Insurance Pending" definition="Open insurance receivable balance awaiting payer adjudication or ERA 835 settlement.">
-                                            Insurance Pending ($)
-                                        </TermTooltip>
-                                    </label>
-                                    <input
-                                        type="number"
-                                        step="0.01"
-                                        min="0"
-                                        className="form-input"
-                                        value={billingForm.insurance_pending}
-                                        onChange={(e) => setBillingForm((prev) => ({ ...prev, insurance_pending: e.target.value }))}
-                                    />
-                                </div>
+                                {billingIsSelfPay ? (
+                                    <div className="form-group">
+                                        <label>Statement Date</label>
+                                        <input
+                                            type="date"
+                                            className="form-input"
+                                            value={billingForm.statement_date}
+                                            onChange={(e) => setBillingForm((prev) => ({ ...prev, statement_date: e.target.value }))}
+                                        />
+                                    </div>
+                                ) : (
+                                    <>
+                                        <div className="form-group">
+                                            <label>Insurance Paid ($)</label>
+                                            <input
+                                                type="number"
+                                                step="0.01"
+                                                min="0"
+                                                className="form-input"
+                                                value={billingForm.insurance_paid}
+                                                onChange={(e) => setBillingForm((prev) => ({ ...prev, insurance_paid: e.target.value }))}
+                                            />
+                                        </div>
+                                        <div className="form-group">
+                                            <label>
+                                                <TermTooltip term="Insurance Pending" definition="Open insurance receivable balance awaiting payer adjudication or ERA 835 settlement.">
+                                                    Insurance Pending ($)
+                                                </TermTooltip>
+                                            </label>
+                                            <input
+                                                type="number"
+                                                step="0.01"
+                                                min="0"
+                                                className="form-input"
+                                                value={billingForm.insurance_pending}
+                                                onChange={(e) => setBillingForm((prev) => ({ ...prev, insurance_pending: e.target.value }))}
+                                            />
+                                        </div>
+                                    </>
+                                )}
                             </div>
 
-                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '12px', padding: '10px 12px', borderRadius: '8px', background: 'rgba(13, 148, 136, 0.06)', border: '1px solid rgba(13, 148, 136, 0.25)' }}>
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px', padding: '12px 14px', borderRadius: '8px', background: 'rgba(13, 148, 136, 0.06)', border: '1px solid rgba(13, 148, 136, 0.25)' }}>
                                 <div className="form-group" style={{ marginBottom: 0 }}>
                                     <label>
                                         <TermTooltip term="Patient Prepayment">Patient Prepayment ($)</TermTooltip>
@@ -4717,19 +5729,19 @@ const SurgeryScheduler = ({
                                         value={billingForm.patient_prepayment}
                                         onChange={(e) => {
                                             const nextStr = e.target.value;
-                                            const prevPrepay = Number(billingForm.patient_prepayment || 0) || 0;
                                             const nextPrepay = Number(nextStr || 0) || 0;
-                                            const delta = Math.round((nextPrepay - prevPrepay) * 100) / 100;
+                                            const base = billingBaseRef.current;
+                                            const deltaFromBase = Math.round((nextPrepay - base.prepay) * 100) / 100;
                                             setBillingForm((prev) => {
-                                                const curPaid = Number(prev.patient_paid || 0) || 0;
-                                                const curBal = prev.patient_balance !== '' ? (Number(prev.patient_balance || 0) || 0) : null;
-                                                const nextPaid = Math.max(nextPrepay, Math.round((curPaid + delta) * 100) / 100);
-                                                const nextBal = curBal !== null ? Math.max(0, Math.round((curBal - delta) * 100) / 100) : '';
+                                                const nextPaid = Math.max(nextPrepay, Math.round((base.paid + deltaFromBase) * 100) / 100);
+                                                const nextBal = base.balance !== null
+                                                    ? Math.max(0, Math.round((base.balance - deltaFromBase) * 100) / 100)
+                                                    : null;
                                                 return {
                                                     ...prev,
                                                     patient_prepayment: nextStr,
                                                     patient_paid: String(nextPaid),
-                                                    ...(curBal !== null ? { patient_balance: String(nextBal) } : {}),
+                                                    ...(nextBal !== null ? { patient_balance: String(nextBal) } : {}),
                                                     prepayment_date: nextPrepay > 0 && !prev.prepayment_date
                                                         ? new Date().toISOString().slice(0, 10)
                                                         : prev.prepayment_date
@@ -4742,38 +5754,38 @@ const SurgeryScheduler = ({
                                     <label>Prepayment Method</label>
                                     <select
                                         className="form-input"
-                                        value={billingForm.prepayment_method || 'CARD'}
+                                        value={billingForm.prepayment_method || ''}
                                         onChange={(e) => setBillingForm((prev) => ({ ...prev, prepayment_method: e.target.value }))}
                                     >
+                                        <option value="">— Select Method —</option>
                                         {PREPAYMENT_METHOD_OPTIONS.map((opt) => (
                                             <option key={opt.value} value={opt.value}>{opt.label}</option>
                                         ))}
                                     </select>
                                 </div>
                                 <div className="form-group" style={{ marginBottom: 0 }}>
-                                    <label>Prepayment Date / Ref</label>
-                                    <div style={{ display: 'flex', gap: '6px' }}>
-                                        <input
-                                            type="date"
-                                            className="form-input"
-                                            style={{ flex: 1, minWidth: 0 }}
-                                            value={billingForm.prepayment_date || ''}
-                                            onChange={(e) => setBillingForm((prev) => ({ ...prev, prepayment_date: e.target.value }))}
-                                        />
-                                        <input
-                                            type="text"
-                                            maxLength={120}
-                                            className="form-input"
-                                            style={{ width: '92px' }}
-                                            placeholder="Ref #"
-                                            value={billingForm.prepayment_reference || ''}
-                                            onChange={(e) => setBillingForm((prev) => ({ ...prev, prepayment_reference: e.target.value }))}
-                                        />
-                                    </div>
+                                    <label>Prepayment Date</label>
+                                    <input
+                                        type="date"
+                                        className="form-input"
+                                        value={billingForm.prepayment_date || ''}
+                                        onChange={(e) => setBillingForm((prev) => ({ ...prev, prepayment_date: e.target.value }))}
+                                    />
+                                </div>
+                                <div className="form-group" style={{ marginBottom: 0 }}>
+                                    <label>Prepayment Ref #</label>
+                                    <input
+                                        type="text"
+                                        maxLength={120}
+                                        className="form-input"
+                                        placeholder="Receipt / check / auth #"
+                                        value={billingForm.prepayment_reference || ''}
+                                        onChange={(e) => setBillingForm((prev) => ({ ...prev, prepayment_reference: e.target.value }))}
+                                    />
                                 </div>
                             </div>
 
-                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '12px' }}>
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '12px' }}>
                                 <div className="form-group">
                                     <label>Patient Paid ($ Total incl. Prepay)</label>
                                     <input
@@ -4800,46 +5812,63 @@ const SurgeryScheduler = ({
                                         onChange={(e) => setBillingForm((prev) => ({ ...prev, patient_balance: e.target.value }))}
                                     />
                                 </div>
-                            </div>
-
-                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '12px' }}>
                                 <div className="form-group">
                                     <label>
-                                        <TermTooltip term="Remittance Date" definition="Date of ERA 835 / EOB payer remittance posting.">
-                                            Remittance Date
+                                        <TermTooltip term="Discount ($)" definition="Self-pay / prompt-pay / courtesy discount applied to this case (Migration 198). Reduces collectible total once without double-counting against write-offs.">
+                                            Discount ($)
                                         </TermTooltip>
                                     </label>
                                     <input
-                                        type="date"
+                                        type="number"
+                                        step="0.01"
+                                        min="0"
                                         className="form-input"
-                                        value={billingForm.remittance_date}
-                                        onChange={(e) => setBillingForm((prev) => ({ ...prev, remittance_date: e.target.value }))}
-                                    />
-                                </div>
-                                <div className="form-group">
-                                    <label>Statement Date</label>
-                                    <input
-                                        type="date"
-                                        className="form-input"
-                                        value={billingForm.statement_date}
-                                        onChange={(e) => setBillingForm((prev) => ({ ...prev, statement_date: e.target.value }))}
-                                    />
-                                </div>
-                                <div className="form-group">
-                                    <label>
-                                        <TermTooltip term="CARC Codes" definition="Claim Adjustment Reason Codes (e.g., CO-45 contractual write-off, PR-1 deductible).">
-                                            CARC Codes
-                                        </TermTooltip>
-                                    </label>
-                                    <input
-                                        type="text"
-                                        className="form-input"
-                                        placeholder="e.g. CO-45, PR-1"
-                                        value={billingForm.carc_codes}
-                                        onChange={(e) => setBillingForm((prev) => ({ ...prev, carc_codes: e.target.value }))}
+                                        value={billingForm.discount_amount}
+                                        onChange={(e) => setBillingForm((prev) => ({ ...prev, discount_amount: e.target.value }))}
                                     />
                                 </div>
                             </div>
+
+                            {!billingIsSelfPay && (
+                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '12px' }}>
+                                    <div className="form-group">
+                                        <label>
+                                            <TermTooltip term="Remittance Date" definition="Date of ERA 835 / EOB payer remittance posting.">
+                                                Remittance Date
+                                            </TermTooltip>
+                                        </label>
+                                        <input
+                                            type="date"
+                                            className="form-input"
+                                            value={billingForm.remittance_date}
+                                            onChange={(e) => setBillingForm((prev) => ({ ...prev, remittance_date: e.target.value }))}
+                                        />
+                                    </div>
+                                    <div className="form-group">
+                                        <label>Statement Date</label>
+                                        <input
+                                            type="date"
+                                            className="form-input"
+                                            value={billingForm.statement_date}
+                                            onChange={(e) => setBillingForm((prev) => ({ ...prev, statement_date: e.target.value }))}
+                                        />
+                                    </div>
+                                    <div className="form-group">
+                                        <label>
+                                            <TermTooltip term="CARC Codes" definition="Claim Adjustment Reason Codes (e.g., CO-45 contractual write-off, PR-1 deductible).">
+                                                CARC Codes
+                                            </TermTooltip>
+                                        </label>
+                                        <input
+                                            type="text"
+                                            className="form-input"
+                                            placeholder="e.g. CO-45, PR-1"
+                                            value={billingForm.carc_codes}
+                                            onChange={(e) => setBillingForm((prev) => ({ ...prev, carc_codes: e.target.value }))}
+                                        />
+                                    </div>
+                                </div>
+                            )}
 
                             <div style={{ display: 'flex', gap: '20px', alignItems: 'center', paddingTop: '4px' }}>
                                 <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.82rem', fontWeight: 600, cursor: 'pointer' }}>
@@ -4875,10 +5904,111 @@ const SurgeryScheduler = ({
                                     disabled={billingSaving}
                                     style={{ background: '#0d9488', borderColor: '#0d9488' }}
                                 >
-                                    {billingSaving ? 'Saving...' : 'Save Billing & Payment'}
+                                    {billingSaving ? 'Saving...' : (billingIsSelfPay ? 'Save Self-Pay Payment' : 'Save Billing & Payment')}
                                 </button>
                             </div>
                         </form>
+                            </>
+                            );
+                        })()}
+                    </div>
+                </div>
+            )}
+
+            {estimateModalData && (
+                <div
+                    className="modal-overlay"
+                    onClick={() => setEstimateModalData(null)}
+                    style={{ zIndex: 10050 }}
+                >
+                    <div
+                        className="modal-content"
+                        onClick={(e) => e.stopPropagation()}
+                        style={{ maxWidth: '580px', width: '95%', maxHeight: '90vh', overflowY: 'auto' }}
+                    >
+                        <div className="modal-header" style={{ borderBottom: '1px solid var(--border-color, #e2e8f0)' }}>
+                            <div>
+                                <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                                    Estimate Breakdown — {estimateModalData.displayTitle || `${estimateModalData.mrn ? `MRN ${estimateModalData.mrn}` : `Case #${estimateModalData.caseId}`}${estimateModalData.patientName ? ` · ${estimateModalData.patientName}` : ''}`}
+                                </h3>
+                                <p style={{ margin: '2px 0 0 0', fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                                    {estimateModalData.caseDate} · {estimateModalData.surgeonName || estimateModalData.doctorName || '—'} · CPTs: {estimateModalData.cptCodes?.length ? estimateModalData.cptCodes.join(', ') : 'None'}
+                                </p>
+                            </div>
+                            <button type="button" className="modal-close-btn" onClick={() => setEstimateModalData(null)} aria-label="Close">×</button>
+                        </div>
+
+                        <div style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: '14px', fontSize: '0.84rem' }}>
+                            <div style={{ padding: '10px 12px', borderRadius: '8px', background: 'rgba(15, 118, 110, 0.08)', border: '1px solid rgba(15, 118, 110, 0.25)' }}>
+                                <div style={{ fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase', color: '#0f766e', letterSpacing: '0.03em' }}>
+                                    Winning Estimate Rule
+                                </div>
+                                <div style={{ fontWeight: 700, color: 'var(--text-primary)', marginTop: '2px' }}>{estimateModalData.source}</div>
+                                <div style={{ fontFamily: 'monospace', fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '4px' }}>
+                                    {estimateModalData.formula} = <strong>{formatCurrency(estimateModalData.expectedTotal)}</strong>
+                                </div>
+                            </div>
+
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '8px' }}>
+                                <div style={{ padding: '10px 12px', borderRadius: '8px', background: 'var(--bg-main)', border: '1px solid var(--border-color)' }}>
+                                    <div style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-muted)' }}>ESTIMATED PRICE (SHOWN AS EST.)</div>
+                                    <div style={{ fontSize: '1.15rem', fontWeight: 700, fontFamily: 'monospace', color: 'var(--text-primary)' }}>{formatCurrency(estimateModalData.expectedTotal)}</div>
+                                </div>
+                                <div style={{ padding: '10px 12px', borderRadius: '8px', background: 'rgba(21, 128, 61, 0.08)', border: '1px solid rgba(21, 128, 61, 0.25)' }}>
+                                    <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#15803d' }}>DISPLAYED TOTAL ({String(estimateModalData.priceBasis || '').toUpperCase()})</div>
+                                    <div style={{ fontSize: '1.15rem', fontWeight: 700, fontFamily: 'monospace', color: '#15803d' }}>{formatCurrency(estimateModalData.fullTotal)}</div>
+                                </div>
+                            </div>
+
+                            <div style={{ border: '1px solid var(--border-color)', borderRadius: '8px', overflow: 'hidden' }}>
+                                <div style={{ padding: '8px 12px', background: 'var(--bg-main)', fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
+                                    Saved Priority Source Values
+                                </div>
+                                <table className="data-table" style={{ fontSize: '0.8rem' }}>
+                                    <tbody>
+                                        <tr><td>1. cpt_expenses._full_total</td><td style={{ textAlign: 'right', fontFamily: 'monospace', fontWeight: 600 }}>{formatCurrency(estimateModalData.cptFullTotal)}</td></tr>
+                                        <tr><td>2. notes [Full Total: X]</td><td style={{ textAlign: 'right', fontFamily: 'monospace', fontWeight: 600 }}>{formatCurrency(estimateModalData.notesFullTotal)}</td></tr>
+                                        <tr><td>3. expected_reimbursement</td><td style={{ textAlign: 'right', fontFamily: 'monospace', fontWeight: 600 }}>{formatCurrency(estimateModalData.rawExpected)}</td></tr>
+                                        <tr><td>4. cosmetic_facility_fee</td><td style={{ textAlign: 'right', fontFamily: 'monospace', fontWeight: 600 }}>{formatCurrency(estimateModalData.cosmeticFeeFallback)}</td></tr>
+                                        <tr><td>5. CPT Catalog Gross Charge</td><td style={{ textAlign: 'right', fontFamily: 'monospace', fontWeight: 600 }}>{formatCurrency(estimateModalData.grossFromCpts)}</td></tr>
+                                        <tr><td>6. CPT Catalog Reimbursement</td><td style={{ textAlign: 'right', fontFamily: 'monospace', fontWeight: 600 }}>{formatCurrency(estimateModalData.reimbFromCpts)}</td></tr>
+                                        <tr><td>Write-Off / Contractual Adj.</td><td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#b45309' }}>−{formatCurrency(estimateModalData.writeOff)}</td></tr>
+                                        <tr><td>Discount Amount</td><td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#0f766e' }}>−{formatCurrency(estimateModalData.discountAmount)}</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <div style={{ border: '1px solid var(--border-color)', borderRadius: '8px', overflow: 'hidden' }}>
+                                <div style={{ padding: '8px 12px', background: 'var(--bg-main)', fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
+                                    Cost Inputs Saved on Case (Included if Toggle Was ON: {estimateModalData.includeLaborSuppliesFlag === true ? 'YES' : estimateModalData.includeLaborSuppliesFlag === false ? 'NO' : '—'})
+                                </div>
+                                <table className="data-table" style={{ fontSize: '0.8rem' }}>
+                                    <tbody>
+                                        <tr><td>Supplies / Implants / Meds / Tray</td><td style={{ textAlign: 'right', fontFamily: 'monospace' }}>{formatCurrency(estimateModalData.supplies)} / {formatCurrency(estimateModalData.implants)} / {formatCurrency(estimateModalData.meds)} / {formatCurrency(estimateModalData.trayCost)}</td></tr>
+                                        <tr><td>OR Labor / OR Room / Staff Fee</td><td style={{ textAlign: 'right', fontFamily: 'monospace' }}>{formatCurrency(estimateModalData.labor)} / {formatCurrency(estimateModalData.room)} / {formatCurrency(estimateModalData.staffFeeSaved)}</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <div style={{ border: '1px solid var(--border-color)', borderRadius: '8px', overflow: 'hidden' }}>
+                                <div style={{ padding: '8px 12px', background: 'var(--bg-main)', fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
+                                    Billing &amp; Collections Comparison
+                                </div>
+                                <table className="data-table" style={{ fontSize: '0.8rem' }}>
+                                    <tbody>
+                                        <tr><td>Billed Amount</td><td style={{ textAlign: 'right', fontFamily: 'monospace', fontWeight: 600 }}>{formatCurrency(estimateModalData.rawBilledAmt)}</td></tr>
+                                        <tr><td>Insurance Paid</td><td style={{ textAlign: 'right', fontFamily: 'monospace' }}>{formatCurrency(estimateModalData.insPaidAmt)}</td></tr>
+                                        <tr><td>Patient Paid (incl. Prepay {formatCurrency(estimateModalData.prepayAmt)})</td><td style={{ textAlign: 'right', fontFamily: 'monospace' }}>{formatCurrency(estimateModalData.patPaidAmt)}</td></tr>
+                                        <tr><td><strong>Total Collected</strong></td><td style={{ textAlign: 'right', fontFamily: 'monospace', fontWeight: 700, color: '#15803d' }}>{formatCurrency(estimateModalData.totalCollectedAmt)}</td></tr>
+                                        <tr><td>Variance (Collected − Estimate)</td><td style={{ textAlign: 'right', fontFamily: 'monospace', fontWeight: 700, color: '#0f766e' }}>{estimateModalData.totalCollectedAmt - estimateModalData.expectedTotal >= 0 ? '+' : ''}{formatCurrency(estimateModalData.totalCollectedAmt - estimateModalData.expectedTotal)}</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <div className="modal-actions" style={{ marginTop: 0 }}>
+                                <button type="button" className="btn-save" onClick={() => setEstimateModalData(null)}>Close</button>
+                            </div>
+                        </div>
                     </div>
                 </div>
             )}

@@ -506,14 +506,14 @@ export default function ArAgingView({
                 >
                   <div className="ar-bucket-title">{bucket.label}</div>
                   <div className={`ar-bucket-dollars text-${bucket.colorToken}`}>
-                    ${data.dollars.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
+                    ${data.dollars.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </div>
                   <div className="ar-bucket-meta">
                     <span>{data.count} Claims</span>
                     <span>{kpis.totalArBalance > 0 ? ((data.dollars / kpis.totalArBalance) * 100).toFixed(0) : 0}%</span>
                   </div>
                   <div className="text-[11px] text-[var(--text-secondary)] mt-1 font-mono">
-                    Ins: ${Math.round(split.insurancePending).toLocaleString()} | Pt: ${Math.round(split.patientBalance).toLocaleString()}
+                    Ins: ${Number(split.insurancePending || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} | Pt: ${Number(split.patientBalance || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </div>
                 </div>
               );
@@ -803,7 +803,7 @@ export default function ArAgingView({
                 <div key={fc.id} className="ar-kpi-card" style={{ padding: '14px' }}>
                   <div className="ar-kpi-label">{fc.label}</div>
                   <div className="ar-kpi-number text-sky mt-2">
-                    ${data.dollars.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
+                    ${data.dollars.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </div>
                   <div className="ar-kpi-subtext mt-1">
                     <span>{data.count} Claims ({pct}% Share)</span>
@@ -853,10 +853,10 @@ export default function ArAgingView({
                         ${data.dollars.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </td>
                       <td className="font-mono text-sky">{pct}%</td>
-                      <td className="font-mono text-[var(--text-secondary)]">${b0_30.toFixed(0)}</td>
-                      <td className="font-mono text-[var(--text-secondary)]">${b31_60.toFixed(0)}</td>
-                      <td className="font-mono text-amber">${b61_90.toFixed(0)}</td>
-                      <td className="font-mono text-rose font-bold">${bOver90.toFixed(0)}</td>
+                      <td className="font-mono text-[var(--text-secondary)]">${b0_30.toFixed(2)}</td>
+                      <td className="font-mono text-[var(--text-secondary)]">${b31_60.toFixed(2)}</td>
+                      <td className="font-mono text-amber">${b61_90.toFixed(2)}</td>
+                      <td className="font-mono text-rose font-bold">${bOver90.toFixed(2)}</td>
                       <td>
                         <span className={`ar-badge ${bOver90 > 0 ? 'bg-amber-950/40 text-amber-600 border-amber-800' : 'bg-emerald-950/40 text-emerald-600 border-emerald-800'}`}>
                           {bOver90 > 0 ? 'Action Required' : 'Compliant'}

@@ -430,7 +430,7 @@ export function PayerMasterDirectory({ activeFacility, surgeries = null, payers:
             <span className="kpi-value">{livePayerMetrics.length}</span>
             <span className="kpi-sub">
               {livePayerMetrics.reduce((s, p) => s + (p.claimsCount || 0), 0)} cases • $
-              {Math.round(livePayerMetrics.reduce((s, p) => s + (p.totalNetCollections || 0), 0)).toLocaleString()} net
+              {Number(livePayerMetrics.reduce((s, p) => s + (p.totalNetCollections || 0), 0) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} net
             </span>
           </div>
         )}

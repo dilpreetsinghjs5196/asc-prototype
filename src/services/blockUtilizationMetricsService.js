@@ -81,15 +81,16 @@ export function calculateRawBlockUtilization(utilizedInBlockMinutes, allocatedBl
 
 /**
  * Calculates unused abandoned block minutes:
- * Unused = Max(0, Allocated - Utilized - OnTimeReleased - LateReleased)
+ * Unused = Max(0, Allocated - Utilized - OnTimeReleased)
+ * Late cancellations are NOT deducted because the OR could not be backfilled in time.
  */
 export function calculateUnusedBlockMinutes(allocatedMinutes, utilizedMinutes, onTimeReleasedMinutes = 0, lateReleasedMinutes = 0) {
   const allocated = Number(allocatedMinutes) || 0;
   const utilized = Number(utilizedMinutes) || 0;
   const onTime = Number(onTimeReleasedMinutes) || 0;
-  const late = Number(lateReleasedMinutes) || 0;
+  void lateReleasedMinutes;
 
-  return Math.max(0, allocated - utilized - onTime - late);
+  return Math.max(0, allocated - utilized - onTime);
 }
 
 /**
@@ -157,6 +158,8 @@ export function calculateFacilityBlockSummaryKpis(periodLedgers = []) {
       avgReleaseCompliancePct: 0.00,
       totalWastedHours: 0,
       totalOpportunityCost: 0.00,
+      weightedAvgHourlyRate: 0.00,
+      surgeonRatedCount: 0,
       probationaryCount: 0,
       expandCandidateCount: 0,
       totalAllocatedHours: 0,
@@ -167,7 +170,11 @@ export function calculateFacilityBlockSummaryKpis(periodLedgers = []) {
   const totalAllocatedMinutes = periodLedgers.reduce((acc, l) => acc + Number(l.allocated_minutes || 0), 0);
   const totalUtilizedMinutes = periodLedgers.reduce((acc, l) => acc + Number(l.utilized_minutes || 0), 0);
   const totalWastedMinutes = periodLedgers.reduce((acc, l) => acc + Number(l.unused_abandoned_minutes || 0), 0);
-  const totalCost = periodLedgers.reduce((acc, l) => acc + Number(l.wastage_opportunity_cost || 0), 0);
+  const totalCost = Number(periodLedgers.reduce((acc, l) => acc + Number(l.wastage_opportunity_cost || 0), 0).toFixed(2));
+  const weightedAvgHourlyRate = totalWastedMinutes > 0
+    ? Number((totalCost / (totalWastedMinutes / 60)).toFixed(2))
+    : 0.00;
+  const surgeonRatedCount = periodLedgers.filter(l => l.opportunity_cost_rate_source === 'SURGEON_ACTUAL').length;
 
   const blockLedgers = periodLedgers.filter(l => l.allocation_mode !== 'OPEN_POOL');
 
@@ -187,6 +194,8 @@ export function calculateFacilityBlockSummaryKpis(periodLedgers = []) {
     avgReleaseCompliancePct,
     totalWastedHours: Number((totalWastedMinutes / 60).toFixed(1)),
     totalOpportunityCost: totalCost,
+    weightedAvgHourlyRate,
+    surgeonRatedCount,
     probationaryCount,
     expandCandidateCount,
     totalAllocatedHours: Number((totalAllocatedMinutes / 60).toFixed(1)),

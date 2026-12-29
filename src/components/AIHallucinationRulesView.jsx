@@ -337,7 +337,7 @@ export default function AIHallucinationRulesView({ activeFacility = 'fac-naples-
             </div>
           </div>
 
-          <div className="intercepts-table-card">
+          <div className="intercepts-table-card table-responsive">
             <table className="intercepts-table">
               <thead>
                 <tr>

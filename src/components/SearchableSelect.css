@@ -192,3 +192,5 @@
 [data-theme="dark"] .searchable-select-option.is-highlighted {
   background-color: rgba(56, 189, 248, 0.18);
 }
+
+.searchable-select-popover { max-width: calc(100vw - 24px); }

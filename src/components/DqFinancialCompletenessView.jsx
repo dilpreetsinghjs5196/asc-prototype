@@ -34,6 +34,7 @@ import {
   buildLiveCaseLedgerAndMargins,
   getCaseCptCodes
 } from '../services/liveCaseLogAnalyticsService';
+import { buildPatientLookup, resolveCaseIdentity } from '../utils/caseIdentity';
 import './DqFinancialCompletenessView.css';
 
 export default function DqFinancialCompletenessView({
@@ -45,6 +46,14 @@ export default function DqFinancialCompletenessView({
   auditLogs = []
 }) {
   const isLiveMode = Array.isArray(surgeries);
+  const patientLookup = useMemo(() => buildPatientLookup(patients), [patients]);
+  const surgeryById = useMemo(() => {
+    const map = new Map();
+    (isLiveMode ? surgeries : []).forEach((s) => {
+      if (s?.id != null) map.set(String(s.id), s);
+    });
+    return map;
+  }, [isLiveMode, surgeries]);
   const facilityId = useMemo(() => normalizeFacilityId(activeFacility), [activeFacility]);
   const facilityName = typeof activeFacility === 'object' && activeFacility?.name ? activeFacility.name : 'Naples Surgery Center';
 
@@ -84,11 +93,17 @@ export default function DqFinancialCompletenessView({
             const ledger = buildLiveCaseLedgerAndMargins(surgeries, {}, null, cptCodes);
             const ledgerCases = ledger.ledgerCases || [];
             const allMarginRows = ledgerCases.map((lc, idx) => {
+              const raw = surgeryById.get(String(lc.surgery_id ?? lc.id));
+              const identity = resolveCaseIdentity(raw || { patient_name: lc.patient, patient_mrn: lc.mrn, doctor_name: lc.surgeon }, patientLookup);
               const supplyImplant = (lc.implants_cost || 0) + (lc.supplies_cost || 0);
               const laborCost = lc.labor_cost || 0;
               return {
                 id: `live-finm-${lc.surgery_id ?? idx}`,
                 case_identifier: lc.case_number || `CASE-${lc.surgery_id ?? idx + 1}`,
+                patient_mrn: identity.mrn,
+                patient_name: identity.patientName,
+                surgeon_name: identity.surgeonName,
+                display_title: identity.displayTitle,
                 service_date: lc.dos || 'N/A',
                 primary_cpt: lc.primary_cpt || getCaseCptCodes(lc)[0] || '—',
                 billed_revenue: lc.net_revenue || 0,
@@ -155,7 +170,7 @@ export default function DqFinancialCompletenessView({
     }
     loadData();
     return () => { isMounted = false; };
-  }, [facilityId, refreshKey, isLiveMode, surgeries, patients, surgeonsList, cptCodes, auditLogs]);
+  }, [facilityId, refreshKey, isLiveMode, surgeries, patients, patientLookup, surgeryById, surgeonsList, cptCodes, auditLogs]);
 
   const handleRunTrustAudit = async () => {
     setIsAuditing(true);
@@ -472,7 +487,7 @@ export default function DqFinancialCompletenessView({
             <table className="fcs-table">
               <thead>
                 <tr>
-                  <th>Case Identifier</th>
+                  <th>MRN & Patient / Surgeon</th>
                   <th>DOS</th>
                   <th>CPT</th>
                   <th>Billed Revenue</th>
@@ -487,7 +502,10 @@ export default function DqFinancialCompletenessView({
                   const netMargin = Number(m.billed_revenue) - Number(m.direct_supply_implant_cost) - Number(m.direct_labor_cost);
                   return (
                     <tr key={m.id}>
-                      <td className="fcs-mono-text font-bold">{m.case_identifier}</td>
+                      <td className="fcs-mono-text font-bold">
+                        <div>{m.patient_mrn ? m.display_title : m.case_identifier}</div>
+                        {m.surgeon_name && <div className="fcs-muted" style={{ fontWeight: 400, fontFamily: 'inherit', fontSize: '0.75rem' }}>{m.surgeon_name}</div>}
+                      </td>
                       <td className="fcs-muted">{m.service_date}</td>
                       <td className="fcs-mono-text">{m.primary_cpt}</td>
                       <td className="font-semibold">${Number(m.billed_revenue).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>

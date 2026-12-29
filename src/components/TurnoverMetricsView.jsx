@@ -38,13 +38,15 @@ import {
   filterTurnoverEvents
 } from '../services/turnoverMetricsService';
 import { db } from '../lib/supabase';
+import { buildPatientLookup, resolveCaseIdentity } from '../utils/caseIdentity';
 import './TurnoverMetricsView.css';
 
-export default function TurnoverMetricsView({ surgeries: propSurgeries, activeFacility }) {
+export default function TurnoverMetricsView({ surgeries: propSurgeries, patients = [], activeFacility }) {
   const [activeSubTab, setActiveSubTab] = useState('ledger'); // 'ledger', 'pareto', 'benchmarks'
   const [turnoverEvents, setTurnoverEvents] = useState([]);
   const [benchmarks, setBenchmarks] = useState([]);
   const [toastMessage, setToastMessage] = useState(null);
+  const patientLookup = useMemo(() => buildPatientLookup(patients), [patients]);
 
   const loadData = useCallback(async () => {
     try {
@@ -152,8 +154,10 @@ export default function TurnoverMetricsView({ surgeries: propSurgeries, activeFa
             wheelsOutTime = formatMinutesToHHMM(Math.max(0, wheelsInMins - turnMins));
           }
 
-          const priorSurgeonName = prev.doctor_name || prev.surgeon_name || 'Prior Surgeon';
-          const nextSurgeonName = next.doctor_name || next.surgeon_name || 'Attending Surgeon';
+          const priorIdentity = resolveCaseIdentity(prev, patientLookup);
+          const nextIdentity = resolveCaseIdentity(next, patientLookup);
+          const priorSurgeonName = priorIdentity.surgeonName;
+          const nextSurgeonName = nextIdentity.surgeonName;
           const type = determineTurnoverType(priorSurgeonName, nextSurgeonName);
           const targetMins = type === 'SAME_SURGEON' ? 20 : 35;
           const variance = calculateTurnoverVariance(turnMins, targetMins);
@@ -169,10 +173,12 @@ export default function TurnoverMetricsView({ surgeries: propSurgeries, activeFa
             roomNumber: group.roomName,
             surgeryDate,
             priorCaseId: prev.case_number || prev.id || `CASE-${i}`,
+            priorDisplayTitle: priorIdentity.displayTitle,
             priorSurgeonName,
             priorSpecialtyCode: prev.specialty || 'GENERAL',
             priorProcedureName: prev.procedure_name || prev.procedure || 'Surgical Procedure',
             nextCaseId: next.case_number || next.id || `CASE-${i + 1}`,
+            nextDisplayTitle: nextIdentity.displayTitle,
             nextSurgeonName,
             nextSpecialtyCode: next.specialty || 'GENERAL',
             nextProcedureName: next.procedure_name || next.procedure || 'Surgical Procedure',
@@ -220,7 +226,7 @@ export default function TurnoverMetricsView({ surgeries: propSurgeries, activeFa
     } catch (err) {
       console.error('Failed to load turnover metrics:', err);
     }
-  }, [activeFacility?.id, propSurgeries]);
+  }, [activeFacility?.id, propSurgeries, patientLookup]);
 
   useEffect(() => {
     loadData();
@@ -608,12 +614,12 @@ export default function TurnoverMetricsView({ surgeries: propSurgeries, activeFa
                             <div className="to-room-badge">{ev.roomName}</div>
                           </td>
                           <td>
-                            <div className="to-cell-strong">{ev.priorCaseId}</div>
+                            <div className="to-cell-strong">{ev.priorDisplayTitle || ev.priorCaseId}</div>
                             <div className="to-cell-sub">{ev.priorSurgeonName}</div>
                             <div className="to-cell-proc" title={ev.priorProcedureName}>{ev.priorProcedureName}</div>
                           </td>
                           <td>
-                            <div className="to-cell-strong">{ev.nextCaseId}</div>
+                            <div className="to-cell-strong">{ev.nextDisplayTitle || ev.nextCaseId}</div>
                             <div className="to-cell-sub">{ev.nextSurgeonName}</div>
                             <div className="to-cell-proc" title={ev.nextProcedureName}>{ev.nextProcedureName}</div>
                           </td>
@@ -863,11 +869,11 @@ export default function TurnoverMetricsView({ surgeries: propSurgeries, activeFa
                   </div>
                   <div className="to-summary-row">
                     <span className="to-summary-label">Prior Case:</span>
-                    <span className="to-summary-val">{selectedEvent.priorCaseId} ({selectedEvent.priorSurgeonName})</span>
+                    <span className="to-summary-val">{selectedEvent.priorDisplayTitle || selectedEvent.priorCaseId} • {selectedEvent.priorSurgeonName}</span>
                   </div>
                   <div className="to-summary-row">
                     <span className="to-summary-label">Next Case:</span>
-                    <span className="to-summary-val">{selectedEvent.nextCaseId} ({selectedEvent.nextSurgeonName})</span>
+                    <span className="to-summary-val">{selectedEvent.nextDisplayTitle || selectedEvent.nextCaseId} • {selectedEvent.nextSurgeonName}</span>
                   </div>
                   <div className="to-summary-row">
                     <span className="to-summary-label">Actual vs Benchmark:</span>

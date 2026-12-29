@@ -163,9 +163,12 @@ export function calculateSeasonalProjection(baselineRunRate, monthSeasonalityFac
  */
 export function calculateCapacityConstrainedCases(unconstrainedCases, availableMinutes, utilizationRate, avgCaseMinutes) {
   const reqCases = Number(unconstrainedCases) || 0;
-  const avail = Number(availableMinutes) || FACILITY_CAPACITY_CONSTRAINTS.TOTAL_AVAILABLE_MINUTES_PER_MONTH;
-  const util = Number(utilizationRate) || FACILITY_CAPACITY_CONSTRAINTS.TARGET_UTILIZATION_RATE;
-  const avgMin = Number(avgCaseMinutes) || FACILITY_CAPACITY_CONSTRAINTS.AVERAGE_CASE_DURATION_MINUTES;
+  const rawAvail = Number(availableMinutes);
+  const rawUtil = Number(utilizationRate);
+  const rawAvg = Number(avgCaseMinutes);
+  const avail = Number.isFinite(rawAvail) && rawAvail >= 0 ? rawAvail : FACILITY_CAPACITY_CONSTRAINTS.TOTAL_AVAILABLE_MINUTES_PER_MONTH;
+  const util = Number.isFinite(rawUtil) && rawUtil >= 0 ? rawUtil : FACILITY_CAPACITY_CONSTRAINTS.TARGET_UTILIZATION_RATE;
+  const avgMin = Number.isFinite(rawAvg) && rawAvg > 0 ? rawAvg : FACILITY_CAPACITY_CONSTRAINTS.AVERAGE_CASE_DURATION_MINUTES;
 
   const maxCases = Math.floor((avail * util) / avgMin);
   return Math.min(reqCases, maxCases);
@@ -196,8 +199,11 @@ export function calculateScenarioAmount(baselineAmount, lineCode, scenario) {
     if (lineCode === STATEMENT_LINE_CODES.CASE_VOLUME || lineCode === STATEMENT_LINE_CODES.TOTAL_OR_MINUTES) {
       return Math.round(base * 1.08);
     }
-    if ([STATEMENT_LINE_CODES.REV_SURGICAL_GROSS, STATEMENT_LINE_CODES.REV_IMPLANT_GROSS, STATEMENT_LINE_CODES.NPR, STATEMENT_LINE_CODES.CLINICAL_MARGIN, STATEMENT_LINE_CODES.EBITDA, STATEMENT_LINE_CODES.NOI].includes(lineCode)) {
+    if ([STATEMENT_LINE_CODES.REV_SURGICAL_GROSS, STATEMENT_LINE_CODES.REV_IMPLANT_GROSS, STATEMENT_LINE_CODES.NPR].includes(lineCode)) {
       return Number((base * 1.10).toFixed(2)); // volume + price yield
+    }
+    if ([STATEMENT_LINE_CODES.CLINICAL_MARGIN, STATEMENT_LINE_CODES.EBITDA, STATEMENT_LINE_CODES.NOI].includes(lineCode)) {
+      return Number((base >= 0 ? base * 1.10 : base * 0.90).toFixed(2)); // never worsen losses in optimistic scenario
     }
     if ([STATEMENT_LINE_CODES.COST_IMPLANTS, STATEMENT_LINE_CODES.COST_SUPPLIES].includes(lineCode)) {
       return Number((base * 1.07).toFixed(2)); // volume 8% with 1% bulk savings
@@ -215,8 +221,11 @@ export function calculateScenarioAmount(baselineAmount, lineCode, scenario) {
     if (lineCode === STATEMENT_LINE_CODES.CASE_VOLUME || lineCode === STATEMENT_LINE_CODES.TOTAL_OR_MINUTES) {
       return Math.round(base * 0.90);
     }
-    if ([STATEMENT_LINE_CODES.REV_SURGICAL_GROSS, STATEMENT_LINE_CODES.REV_IMPLANT_GROSS, STATEMENT_LINE_CODES.NPR, STATEMENT_LINE_CODES.CLINICAL_MARGIN, STATEMENT_LINE_CODES.EBITDA, STATEMENT_LINE_CODES.NOI].includes(lineCode)) {
+    if ([STATEMENT_LINE_CODES.REV_SURGICAL_GROSS, STATEMENT_LINE_CODES.REV_IMPLANT_GROSS, STATEMENT_LINE_CODES.NPR].includes(lineCode)) {
       return Number((base * 0.87).toFixed(2)); // volume -10% plus yield contraction
+    }
+    if ([STATEMENT_LINE_CODES.CLINICAL_MARGIN, STATEMENT_LINE_CODES.EBITDA, STATEMENT_LINE_CODES.NOI].includes(lineCode)) {
+      return Number((base >= 0 ? base * 0.87 : base * 1.13).toFixed(2)); // never reduce losses in conservative scenario
     }
     if ([STATEMENT_LINE_CODES.COST_IMPLANTS, STATEMENT_LINE_CODES.COST_SUPPLIES].includes(lineCode)) {
       return Number((base * 0.94).toFixed(2)); // lower volume but 4% inflation
@@ -527,11 +536,11 @@ export function calculateForecastMethodProjections(facilityId, methodCode, basel
     if (methodCode === FORECAST_METHODS.T3M_RUN_RATE) {
       // Steady weighted run-rate without strong seasonal swings
       projectedCases = Math.round(calculateT3MRunRate(baselineCases, 238, 232));
-      projectedNpr = Math.round(calculateT3MRunRate(baselineNpr, 1140000, 1110000));
+      projectedNpr = Math.round(calculateT3MRunRate(baselineNpr, 1140000, 1110000) * 100) / 100;
     } else if (methodCode === FORECAST_METHODS.SEASONAL_INDEX) {
       // Strongly driven by empirical seasonality
       projectedCases = Math.round(calculateSeasonalProjection(baselineCases, p.seasonalityIndex));
-      projectedNpr = Math.round(calculateSeasonalProjection(baselineNpr, p.seasonalityIndex));
+      projectedNpr = Math.round(calculateSeasonalProjection(baselineNpr, p.seasonalityIndex) * 100) / 100;
     } else if (methodCode === FORECAST_METHODS.CAPACITY_PIPELINE) {
       // Capped by 78% OR utilization target
       projectedCases = calculateCapacityConstrainedCases(
@@ -558,7 +567,7 @@ export function calculateForecastMethodProjections(facilityId, methodCode, basel
       quarterCode: p.quarterCode,
       projectedCases,
       projectedNpr,
-      projectedEbitda: Math.round(projectedNpr * 0.28)
+      projectedEbitda: Math.round(projectedNpr * 0.28 * 100) / 100
     });
   });
 

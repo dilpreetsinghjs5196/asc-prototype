@@ -690,7 +690,7 @@
 
 .modal-stats-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
   gap: 10px;
 }
 
@@ -745,7 +745,7 @@
 
 .sim-header-banner {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
   gap: 12px;
   background: var(--bg-main);
   border: 1px solid rgba(56, 189, 248, 0.25);

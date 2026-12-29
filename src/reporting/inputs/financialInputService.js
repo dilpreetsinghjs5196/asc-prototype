@@ -54,7 +54,9 @@ export async function loadReportConfig(facilityId, { asOf, asOfTimestamp = null 
 
 export function describeInputError(reason) {
   return ({
-    BACKEND_UNAVAILABLE: 'The secure financial input store is not connected (migration 183 not applied or offline).',
+    BACKEND_UNAVAILABLE: 'The secure financial input store is currently unavailable.',
+    NO_FACILITY: 'Select an active facility before viewing or saving financial inputs.',
+    RPC_ERROR: 'Could not reach the secure financial input store. Please retry.',
     FINANCE_EDITOR_ROLE_REQUIRED: 'Only finance, CFO or administrator roles can enter financial inputs.',
     FINANCE_APPROVER_ROLE_REQUIRED: 'Only CFO or administrator roles can approve financial inputs.',
     AUTHOR_CANNOT_APPROVE: 'An input must be approved by someone other than its author.',

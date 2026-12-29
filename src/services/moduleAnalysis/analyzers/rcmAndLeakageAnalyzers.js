@@ -14,10 +14,10 @@ export function analyzeRcmAndLeakage(tabId, meta, snap) {
   const unbilledCases = snap.completed.filter((s) => !s.cpt_codes && !s.code);
   const unpricedCompleted = snap.completed.filter((s) => Number(s.revenue || s.expected_reimbursement || 0) <= 0 && !s.is_probono);
   const unbilledExposure = unbilledCases.length * 2650 + unpricedCompleted.length * 2100;
-  const underpaymentExposure = Math.round(snap.totalRevenue * 0.036);
-  const carveoutExposure = Math.round(snap.totalImplants * 0.09);
-  const denialExposure = Math.round(snap.totalRevenue * 0.048);
-  const totalRecoverable = unbilledExposure + underpaymentExposure + carveoutExposure + Math.round(denialExposure * 0.55);
+  const underpaymentExposure = Math.round(snap.totalRevenue * 0.036 * 100) / 100;
+  const carveoutExposure = Math.round(snap.totalImplants * 0.09 * 100) / 100;
+  const denialExposure = Math.round(snap.totalRevenue * 0.048 * 100) / 100;
+  const totalRecoverable = Math.round((unbilledExposure + underpaymentExposure + carveoutExposure + Math.round(denialExposure * 0.55 * 100) / 100) * 100) / 100;
   const cleanClaimEst = clamp(roundTo(98.5 - (snap.missingCptCount / Math.max(1, snap.activeCount)) * 40 - (snap.missingPatientCount / Math.max(1, snap.activeCount)) * 20, 1), 65, 99.8);
   const estDso = Math.round(32 + (snap.missingCptCount * 0.8) + (snap.highImplantCount * 0.4));
 
@@ -60,8 +60,8 @@ export function analyzeRcmAndLeakage(tabId, meta, snap) {
     buildRootCause({
       driver: 'Denial Friction & Prior-Auth / Medical Necessity Holds',
       count: Math.max(1, Math.round(snap.activeCount * 0.04)),
-      sharePct: (Math.round(denialExposure * 0.55) / totalLeakBase) * 100,
-      dollarImpact: Math.round(denialExposure * 0.55),
+      sharePct: ((Math.round(denialExposure * 0.55 * 100) / 100) / totalLeakBase) * 100,
+      dollarImpact: Math.round(denialExposure * 0.55 * 100) / 100,
       severity: 'high',
       detail: 'Appeals-eligible CARC CO-50, CO-197, and modifier denials requiring op-note packets.'
     }),
@@ -81,7 +81,7 @@ export function analyzeRcmAndLeakage(tabId, meta, snap) {
       metric: 'Projected DSO',
       value: `${estDso} days`,
       benchmark: '<= 32 days',
-      impact: formatMoney(Math.round(denialExposure * 0.35)),
+      impact: formatMoney(Math.round(denialExposure * 0.35 * 100) / 100),
       severity: estDso > 36 ? 'high' : 'medium',
       note: 'Prioritize expiring claims before 90/120-day payer cutoffs'
     }),
@@ -111,7 +111,7 @@ export function analyzeRcmAndLeakage(tabId, meta, snap) {
       priority: 'P0',
       title: 'Work Top ROPS Recovery Queue Items with <30-Day Filing Deadlines',
       rationale: `${formatMoney(totalRecoverable)} in estimated recoverable revenue spans unbilled cases, underpayments, denials, and implant carve-outs.`,
-      quantifiedImpact: `Recover ${formatMoney(Math.round(totalRecoverable * 0.65))} net cash`,
+      quantifiedImpact: `Recover ${formatMoney(Math.round(totalRecoverable * 0.65 * 100) / 100)} net cash`,
       ownerRole: 'RCM Billing Manager',
       timeframe: 'This Week',
       playbookSteps: [

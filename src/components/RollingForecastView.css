@@ -190,7 +190,7 @@
 /* Executive Horizon Telemetry Ribbon */
 .rf-ribbon-grid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr));
   gap: 1rem;
 }
 
@@ -846,7 +846,7 @@
 
 .rf-season-mini-grid {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr));
   gap: 0.5rem;
   background-color: #f8fafc;
   border: 1px solid #e2e8f0;
@@ -1152,4 +1152,9 @@
 .rf-container textarea:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
+}
+
+@media (max-width: 640px) {
+  .rf-drawer-container { width: 100%; max-width: 100vw; }
+  .rf-season-mini-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }

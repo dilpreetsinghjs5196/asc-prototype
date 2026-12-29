@@ -1,0 +1,18 @@
+{
+  "name": "asc-sis-chrome-agent",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Local Playwright Chrome Agent companion for Assistant SHA date-wise SIS Complete checks and scheduled read-only extraction.",
+  "bin": {
+    "sis-agent": "./cli.mjs"
+  },
+  "scripts": {
+    "login": "node cli.mjs login",
+    "check": "node cli.mjs check",
+    "serve": "node cli.mjs serve"
+  },
+  "optionalDependencies": {
+    "playwright": "^1.49.0"
+  }
+}

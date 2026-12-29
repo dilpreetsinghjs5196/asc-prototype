@@ -12,34 +12,144 @@ const batchRead=()=>chrome.storage.session.get('batchState').then(r=>r.batchStat
 async function batchSave(changes){const before=await batchRead();const next={...before,...changes,updatedAt:new Date().toISOString()};await chrome.storage.session.set({batchState:next});return next}
 const script=async(tabId,func,args=[])=>{await unifiedOrigin(tabId);const r=await chrome.scripting.executeScript({target:{tabId},func,args});return r[0]?.result};
 async function waitUntil(check,timeout=12000){let elapsed=0;while(elapsed<timeout){await throwIfStopped();const x=await check().catch(()=>null);if(x)return x;await pause(300);elapsed+=300;}return null}
-function gridCases(){
- const entries=[...document.querySelectorAll('.fc-timegrid-event.case-event')].filter(x=>x.getClientRects().length);
- const cases=entries.map((el,index)=>{
-  const lines=(el.querySelector('#schedule-event-title')||el).innerText.split('\n').map(x=>x.trim()).filter(Boolean);
-  const mrn=lines.find(x=>/^\d{2,12}$/.test(x))||'';
-  return {index,mrn,title:lines.slice(0,3).join(' | '),raw:lines.join(' | ')};
- });
- const pattern=/(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\s*\(\s*(January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},\s*\d{4}\s*\)/i;
- const candidates=[];
- for(const e of document.querySelectorAll('body *')){
-  if(!e.getClientRects().length)continue;
-  const value=(e.innerText||'').trim();
-  if(value.length>150)continue;
-  const match=value.match(pattern);
-  if(match)candidates.push({label:match[0].replace(/\s+/g,' '),size:value.length});
+function extractTileMrn(lines,rawText=''){
+ const list=(Array.isArray(lines)&&lines.length?lines:String(rawText||'').split(/\r?\n/)).map(x=>String(x||'').trim()).filter(Boolean);
+ const hasGenderLine=list.some(x=>/^(?:male|female|m|f)$/i.test(x));
+ for(let li=0;li<list.length;li++){
+  const lm=list[li].match(/\bMRN\s*[:#]?\s*(\d{2,12})\b/i);
+  if(lm)return lm[1];
+  if(/^MRN\s*:?$/i.test(list[li])&&li+1<list.length&&/^\d{2,12}$/.test(list[li+1]))return list[li+1];
  }
- candidates.sort((a,b)=>a.size-b.size);
- const dateString=candidates[0]?.label||'';
+ if(rawText){
+  const rm=String(rawText).match(/\bMRN\s*[:#]?\s*(\d{2,12})\b/i);
+  if(rm)return rm[1];
+ }
+ const digitCands=[];
+ for(let li=0;li<list.length;li++){
+  if(!/^\d{2,12}$/.test(list[li]))continue;
+  const prev=li>0?list[li-1]:'';
+  const next=li+1<list.length?list[li+1]:'';
+  if(/\b(?:age|room|or|suite|count|cases?|qty|bed|bay|dur(?:ation)?)\s*:?$/i.test(prev))continue;
+  if(/^(?:yrs?|y\/o|yo|years?|mins?|minutes?|hrs?|hours?|cases?)\b/i.test(next))continue;
+  digitCands.push({val:list[li],len:list[li].length});
+ }
+ const longCands=digitCands.filter(c=>c.len>=4);
+ if(longCands.length)return (longCands.find(c=>!/^(?:19|20)\d{2}$/.test(c.val))||longCands[0]).val;
+ if(digitCands.length===1){
+  const only=digitCands[0];
+  if(!(hasGenderLine&&Number(only.val)>0&&Number(only.val)<=120)&&only.len>=3)return only.val;
+ }
+ return '';
+}
+function gridCases(){
+ // Keep MRN parsing in sync with extractTileMrn() (self-contained for executeScript).
+ const extractMrn=(lines,rawText='')=>{
+  const list=(Array.isArray(lines)&&lines.length?lines:String(rawText||'').split(/\r?\n/)).map(x=>String(x||'').trim()).filter(Boolean);
+  const hasGenderLine=list.some(x=>/^(?:male|female|m|f)$/i.test(x));
+  for(let li=0;li<list.length;li++){
+   const lm=list[li].match(/\bMRN\s*[:#]?\s*(\d{2,12})\b/i);
+   if(lm)return lm[1];
+   if(/^MRN\s*:?$/i.test(list[li])&&li+1<list.length&&/^\d{2,12}$/.test(list[li+1]))return list[li+1];
+  }
+  if(rawText){
+   const rm=String(rawText).match(/\bMRN\s*[:#]?\s*(\d{2,12})\b/i);
+   if(rm)return rm[1];
+  }
+  const digitCands=[];
+  for(let li=0;li<list.length;li++){
+   if(!/^\d{2,12}$/.test(list[li]))continue;
+   const prev=li>0?list[li-1]:'';
+   const next=li+1<list.length?list[li+1]:'';
+   if(/\b(?:age|room|or|suite|count|cases?|qty|bed|bay|dur(?:ation)?)\s*:?$/i.test(prev))continue;
+   if(/^(?:yrs?|y\/o|yo|years?|mins?|minutes?|hrs?|hours?|cases?)\b/i.test(next))continue;
+   digitCands.push({val:list[li],len:list[li].length});
+  }
+  const longCands=digitCands.filter(c=>c.len>=4);
+  if(longCands.length)return (longCands.find(c=>!/^(?:19|20)\d{2}$/.test(c.val))||longCands[0]).val;
+  if(digitCands.length===1){
+   const only=digitCands[0];
+   if(!(hasGenderLine&&Number(only.val)>0&&Number(only.val)<=120)&&only.len>=3)return only.val;
+  }
+  return '';
+ };
+ const entries=[...document.querySelectorAll('.fc-timegrid-event.case-event')].filter(x=>x.getClientRects().length&&!x.classList.contains('block-event')&&!x.closest('.block-event'));
+ const cases=entries.map((el,index)=>{
+  const rawEl=el.querySelector('#schedule-event-title')||el;
+  const rawText=rawEl.innerText||'';
+  const lines=rawText.split('\n').map(x=>x.trim()).filter(Boolean);
+  const mrn=extractMrn(lines,rawText);
+  const appointmentId=el.getAttribute('data-event-id')||el.getAttribute('data-id')||el.getAttribute('data-appointment-id')||el.dataset?.appointmentId||null;
+  return {index,appointmentId,mrn,title:lines.slice(0,3).join(' | '),raw:lines.join(' | ')};
+ });
+ const fullMonths=['January','February','March','April','May','June','July','August','September','October','November','December'];
+ const abbrMonths=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+ const weekdays=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+ const parseDateText=(raw)=>{
+  const text=String(raw||'').replace(/\u00a0/g,' ').replace(/\s+/g,' ').trim();
+  if(!text||text.length>200)return null;
+  let y=0,m=0,d=0;
+  let match=text.match(/\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2}),?\s+(\d{4})\b/i);
+  if(match){m=fullMonths.findIndex(x=>x.toLowerCase()===match[1].toLowerCase())+1;d=Number(match[2]);y=Number(match[3]);}
+  else{
+   match=text.match(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.?\s+(\d{1,2}),?\s+(\d{4})\b/i);
+   if(match){m=abbrMonths.indexOf(match[1].toLowerCase().slice(0,3))+1;d=Number(match[2]);y=Number(match[3]);}
+   else{
+    match=text.match(/\b(\d{4})-(\d{2})-(\d{2})\b/);
+    if(match){y=Number(match[1]);m=Number(match[2]);d=Number(match[3]);}
+    else{
+     match=text.match(/\b(\d{1,2})\/(\d{1,2})\/(\d{4})\b/);
+     if(match){m=Number(match[1]);d=Number(match[2]);y=Number(match[3]);}
+    }
+   }
+  }
+  if(!y||m<1||m>12||d<1||d>new Date(Date.UTC(y,m,0)).getUTCDate())return null;
+  const dt=new Date(Date.UTC(y,m-1,d));
+  return `${weekdays[dt.getUTCDay()]} (${fullMonths[m-1]} ${String(d).padStart(2,'0')}, ${y})`;
+ };
+ const selectors=['#crDatePicker .date-picker-display','#crDatePicker','[id*="DatePicker"]','[class*="date-picker-display"]','[class*="date-picker"]','.fc-toolbar-title','[data-test-id*="date"]'];
+ let dateString='';
+ for(const sel of selectors){
+  for(const el of document.querySelectorAll(sel)){
+   const vals=[el.textContent,el.innerText,el.value,el.getAttribute?.('title'),el.getAttribute?.('aria-label')];
+   for(const v of vals){const parsed=parseDateText(v);if(parsed){dateString=parsed;break;}}
+   if(dateString)break;
+  }
+  if(dateString)break;
+ }
+ if(!dateString){
+  const candidates=[];
+  for(const e of document.querySelectorAll('body *')){
+   if(!e.getClientRects().length)continue;
+   if(e.closest('.fc-timegrid-event,.case-event,table,[role="gridcell"],[role="dialog"],.modal'))continue;
+   const value=(e.innerText||e.textContent||'').replace(/\s+/g,' ').trim();
+   if(!value||value.length>160)continue;
+   const parsed=parseDateText(value);
+   if(parsed)candidates.push({label:parsed,size:value.length});
+  }
+  candidates.sort((a,b)=>a.size-b.size);
+  dateString=candidates[0]?.label||'';
+ }
  return {cases,dateString};
 }
-function clickGridCase(idx,mrn){
- const els=[...document.querySelectorAll('.fc-timegrid-event.case-event')].filter(x=>x.getClientRects().length);
- const el=els.find(e=>new RegExp('(?:^|\\D)'+mrn+'(?:\\D|$)').test(e.innerText||''));
- if(!el)return {ok:false,reason:'Schedule tile for expected MRN was not found'};
+function clickGridCase(idx,mrn,usedIndices=[]){
+ const safeMrn=String(mrn||'').trim();
+ if(!safeMrn)return {ok:false,reason:'Expected MRN is empty'};
+ const escapedMrn=safeMrn.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+ const mrnRe=new RegExp('(?:^|\\D)'+escapedMrn+'(?:\\D|$)');
+ const used=new Set(Array.isArray(usedIndices)?usedIndices.map(Number):[]);
+ const els=[...document.querySelectorAll('.fc-timegrid-event.case-event')].filter(x=>x.getClientRects().length&&!x.classList.contains('block-event')&&!x.closest('.block-event'));
+ let matchedIndex=-1;
+ if(Number.isInteger(idx)&&idx>=0&&idx<els.length&&!used.has(idx)&&mrnRe.test(els[idx].innerText||'')){
+  matchedIndex=idx;
+ }else{
+  matchedIndex=els.findIndex((e,i)=>!used.has(i)&&mrnRe.test(e.innerText||''));
+ }
+ if(matchedIndex<0)return {ok:false,reason:'Schedule tile for expected MRN was not found'};
+ const el=els[matchedIndex];
  el.scrollIntoView({block:'center',inline:'nearest'});
  // FullCalendar binds its event selection to the anchor; click the actual anchor.
  el.click();
- return {ok:true};
+ return {ok:true,matchedIndex};
 }
 function popupForMRN(expectedMRN){
  // SIS creates a popover around the Facesheet icon. Restrict MRN lookup to
@@ -100,7 +210,7 @@ function extractCaseDetails(expectedMRN){
  }
  if(!root)return {ok:false,reason:'Verified Case Details card not found for MRN '+expectedMRN};
  const lines=raw.split(/\r?\n/).map(clean).filter(Boolean);
- const labels=['Patient Name','MRN','Physician','Ref. Physician','Ref Physician','Anes. Type','Anes Type','Procedure','Start Time','Duration','Deposit'];
+ const labels=['Patient Name','MRN','Physician','Ref. Physician','Ref Physician','Anes. Type','Anes Type','Procedure','CPT','CPT Code','CPT Codes','Procedure Code','Procedure Codes','Diagnosis','Pre-Op Diagnosis','Pre-Op Dx','Preop Diagnosis','Preop Dx','ICD-10','ICD10','ICD-10 Code','ICD-10 Codes','Start Time','Actual Start','Actual Start Time','Actual End','Actual End Time','Wheels In','Wheels Out','OR Time In','OR Time Out','OR In','OR Out','Turnover','Turnover Time','Duration','Deposit','OR','Room','Location','Insurance','Primary Ins.','Primary Insurance','Payer','Status'];
  const isLabel=x=>labels.some(l=>new RegExp('^'+l.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\s*:?$','i').test(x));
  const valueAfter=(names)=>{
   for(const name of names){
@@ -130,15 +240,39 @@ function extractCaseDetails(expectedMRN){
  const orTime=durationMinutes==null?'':durationMinutes%60===0?(durationMinutes/60)+'HRS':durationMinutes<60?durationMinutes+'MINS':(Math.floor(durationMinutes/60)+'HR '+(durationMinutes%60)+'MINS');
  const mrn=valueAfter(['MRN']).match(/\d{2,12}/)?.[0]||'';
  if(mrn!==String(expectedMRN))return {ok:false,reason:'Case Details MRN mismatch',mrn};
+ const procedure=valueAfter(['Procedure']);
+ const cptRaw=valueAfter(['CPT Codes','CPT Code','CPT','Procedure Codes','Procedure Code']);
+ const cptSet=new Set();
+ for(const m of cptRaw.matchAll(/\b(\d{4}[0-9A-Za-z])\b/g))cptSet.add(m[1].toUpperCase());
+ for(const m of raw.matchAll(/\b(?:CPT(?:\s*Codes?)?|Procedure\s*Codes?)\s*[:#]?\s*([0-9A-Za-z]{5})\b/gi))cptSet.add(m[1].toUpperCase());
+ if(!cptSet.size&&procedure){
+  for(const m of procedure.matchAll(/(?:^|[\s(\[-])(\d{5})(?=$|[\s)\],;:-])/g))cptSet.add(m[1]);
+ }
+ const preOpDiagnosis=valueAfter(['Pre-Op Diagnosis','Pre-Op Dx','Preop Diagnosis','Preop Dx','ICD-10 Codes','ICD-10 Code','ICD-10','ICD10','Diagnosis']);
+ const wheelsIn=valueAfter(['Wheels In','OR Time In','OR In']);
+ const wheelsOut=valueAfter(['Wheels Out','OR Time Out','OR Out']);
+ const actualStartTime=valueAfter(['Actual Start Time','Actual Start'])||wheelsIn;
+ const actualEndTime=valueAfter(['Actual End Time','Actual End'])||wheelsOut;
+ const turnoverTime=valueAfter(['Turnover Time','Turnover']);
  return {ok:true,mrn,
   patientName:valueAfter(['Patient Name']),
   physician:valueAfter(['Physician']),
   refPhysician:valueAfter(['Ref. Physician','Ref Physician']),
   anesthesia:valueAfter(['Anes. Type','Anes Type']),
-  procedure:valueAfter(['Procedure']),
+  procedure,
+  cptCodes:[...cptSet],
+  preOpDiagnosis,
   startTime:valueAfter(['Start Time']),
+  actualStartTime,
+  actualEndTime,
+  wheelsIn,
+  wheelsOut,
+  turnoverTime,
   durationRaw,durationMinutes,orTimeBooked:orTime,
-  deposit:valueAfter(['Deposit'])
+  deposit:valueAfter(['Deposit']),
+  orRoom:valueAfter(['OR','Room','Location']),
+  primaryInsurance:valueAfter(['Primary Insurance','Primary Ins.','Insurance','Payer']),
+  caseStatus:valueAfter(['Status'])
  };
 }
 function caseFacesheet(expectedMRN, strategy='label'){
@@ -174,20 +308,90 @@ function scheduleReady(){return document.querySelectorAll('.fc-timegrid-event.ca
 function scheduleSnapshot(){
  const grid=document.querySelector('.fc-timegrid-event.case-event');
  if(!grid)return null;
- const pattern=/(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\s*\(\s*(January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},\s*\d{4}\s*\)/i;
- const candidates=[];
- for(const e of document.querySelectorAll('body *')){
-  if(!e.getClientRects().length)continue;
-  const value=(e.innerText||'').trim();
-  if(value.length>150)continue;
-  const match=value.match(pattern);
-  if(match)candidates.push({label:match[0].replace(/\s+/g,' '),size:value.length});
+ const fullMonths=['January','February','March','April','May','June','July','August','September','October','November','December'];
+ const abbrMonths=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+ const weekdays=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+ const parseDateText=(raw)=>{
+  const text=String(raw||'').replace(/\u00a0/g,' ').replace(/\s+/g,' ').trim();
+  if(!text||text.length>200)return null;
+  let y=0,m=0,d=0;
+  let match=text.match(/\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2}),?\s+(\d{4})\b/i);
+  if(match){m=fullMonths.findIndex(x=>x.toLowerCase()===match[1].toLowerCase())+1;d=Number(match[2]);y=Number(match[3]);}
+  else{
+   match=text.match(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.?\s+(\d{1,2}),?\s+(\d{4})\b/i);
+   if(match){m=abbrMonths.indexOf(match[1].toLowerCase().slice(0,3))+1;d=Number(match[2]);y=Number(match[3]);}
+   else{
+    match=text.match(/\b(\d{4})-(\d{2})-(\d{2})\b/);
+    if(match){y=Number(match[1]);m=Number(match[2]);d=Number(match[3]);}
+    else{
+     match=text.match(/\b(\d{1,2})\/(\d{1,2})\/(\d{4})\b/);
+     if(match){m=Number(match[1]);d=Number(match[2]);y=Number(match[3]);}
+    }
+   }
+  }
+  if(!y||m<1||m>12||d<1||d>new Date(Date.UTC(y,m,0)).getUTCDate())return null;
+  const dt=new Date(Date.UTC(y,m-1,d));
+  return `${weekdays[dt.getUTCDay()]} (${fullMonths[m-1]} ${String(d).padStart(2,'0')}, ${y})`;
+ };
+ const selectors=['#crDatePicker .date-picker-display','#crDatePicker','[id*="DatePicker"]','[class*="date-picker-display"]','[class*="date-picker"]','.fc-toolbar-title','[data-test-id*="date"]'];
+ let dateString='';
+ for(const sel of selectors){
+  for(const el of document.querySelectorAll(sel)){
+   const vals=[el.textContent,el.innerText,el.value,el.getAttribute?.('title'),el.getAttribute?.('aria-label')];
+   for(const v of vals){const parsed=parseDateText(v);if(parsed){dateString=parsed;break;}}
+   if(dateString)break;
+  }
+  if(dateString)break;
  }
- candidates.sort((a,b)=>a.size-b.size);
- const dateString=candidates[0]?.label||'';
- const mrns=[...document.querySelectorAll('.fc-timegrid-event.case-event')].map(el=>{
-  const lines=(el.querySelector('#schedule-event-title')||el).innerText.split('\n').map(x=>x.trim());
-  return lines.find(x=>/^\d{2,12}$/.test(x))||'';
+ if(!dateString){
+  const candidates=[];
+  for(const e of document.querySelectorAll('body *')){
+   if(!e.getClientRects().length)continue;
+   if(e.closest('.fc-timegrid-event,.case-event,table,[role="gridcell"],[role="dialog"],.modal'))continue;
+   const value=(e.innerText||e.textContent||'').replace(/\s+/g,' ').trim();
+   if(!value||value.length>160)continue;
+   const parsed=parseDateText(value);
+   if(parsed)candidates.push({label:parsed,size:value.length});
+  }
+  candidates.sort((a,b)=>a.size-b.size);
+  dateString=candidates[0]?.label||'';
+ }
+ // Keep MRN parsing in sync with extractTileMrn() (self-contained for executeScript).
+ const extractMrn=(lines,rawText='')=>{
+  const list=(Array.isArray(lines)&&lines.length?lines:String(rawText||'').split(/\r?\n/)).map(x=>String(x||'').trim()).filter(Boolean);
+  const hasGenderLine=list.some(x=>/^(?:male|female|m|f)$/i.test(x));
+  for(let li=0;li<list.length;li++){
+   const lm=list[li].match(/\bMRN\s*[:#]?\s*(\d{2,12})\b/i);
+   if(lm)return lm[1];
+   if(/^MRN\s*:?$/i.test(list[li])&&li+1<list.length&&/^\d{2,12}$/.test(list[li+1]))return list[li+1];
+  }
+  if(rawText){
+   const rm=String(rawText).match(/\bMRN\s*[:#]?\s*(\d{2,12})\b/i);
+   if(rm)return rm[1];
+  }
+  const digitCands=[];
+  for(let li=0;li<list.length;li++){
+   if(!/^\d{2,12}$/.test(list[li]))continue;
+   const prev=li>0?list[li-1]:'';
+   const next=li+1<list.length?list[li+1]:'';
+   if(/\b(?:age|room|or|suite|count|cases?|qty|bed|bay|dur(?:ation)?)\s*:?$/i.test(prev))continue;
+   if(/^(?:yrs?|y\/o|yo|years?|mins?|minutes?|hrs?|hours?|cases?)\b/i.test(next))continue;
+   digitCands.push({val:list[li],len:list[li].length});
+  }
+  const longCands=digitCands.filter(c=>c.len>=4);
+  if(longCands.length)return (longCands.find(c=>!/^(?:19|20)\d{2}$/.test(c.val))||longCands[0]).val;
+  if(digitCands.length===1){
+   const only=digitCands[0];
+   if(!(hasGenderLine&&Number(only.val)>0&&Number(only.val)<=120)&&only.len>=3)return only.val;
+  }
+  return '';
+ };
+ const entries=[...document.querySelectorAll('.fc-timegrid-event.case-event')].filter(x=>x.getClientRects().length&&!x.classList.contains('block-event')&&!x.closest('.block-event'));
+ const mrns=entries.map(el=>{
+  const rawEl=el.querySelector('#schedule-event-title')||el;
+  const rawText=rawEl.innerText||'';
+  const lines=rawText.split('\n').map(x=>x.trim()).filter(Boolean);
+  return extractMrn(lines,rawText);
  });
  return {dateString,mrns};
 }
@@ -210,11 +414,13 @@ function scheduleGridLink(){
  a.click();return true;
 }
 function appRouteToGrid(gridUrl){
- const target=new URL(gridUrl,location.href);
- if(target.origin!==location.origin||!/\/Gemini\/?$/i.test(target.pathname))return false;
+ let target;
+ try{target=new URL(gridUrl,location.href);}catch{return false;}
+ if(target.origin!==location.origin)return false;
+ if(/\/(facesheet|login|signin|sign-in|logout)\b/i.test(target.pathname))return false;
  // Request a router navigation via popstate, preserving the existing tab/document.
  // Angular can handle popstate; verify that the schedule grid actually appears afterward.
- history.pushState({ascanalystReturn:true},'',target.pathname+target.search);
+ history.pushState({ascanalystReturn:true},'',target.pathname+target.search+target.hash);
  dispatchEvent(new PopStateEvent('popstate',{state:history.state}));
  return true;
 }
@@ -222,10 +428,15 @@ async function returnToOriginalSchedule(tabId, expectedDate, knownMRNs, gridUrl)
  const checked=async()=>{
   const snapshot=await script(tabId,scheduleSnapshot).catch(()=>null);
   if(!snapshot)return null;
-  if(expectedDate && snapshot.dateString!==expectedDate){
-   throw Error('Schedule Grid date changed from '+expectedDate+' to '+(snapshot.dateString||'unknown')+'; stopped for safety');
+  if(expectedDate){
+   const expectedIso=typeof normalizeSISDate==='function'?normalizeSISDate(expectedDate):null;
+   const actualIso=typeof normalizeSISDate==='function'?normalizeSISDate(snapshot.dateString):null;
+   const datesMatch=(expectedIso&&actualIso)?(expectedIso===actualIso):(String(snapshot.dateString||'').trim()===String(expectedDate).trim());
+   if(!datesMatch){
+    throw Error('Schedule Grid date changed from '+expectedDate+' to '+(snapshot.dateString||'unknown')+'; stopped for safety');
+   }
   }
-  const missing=knownMRNs.filter(x=>!snapshot.mrns.includes(x));
+  const missing=(knownMRNs||[]).filter(Boolean).filter(x=>!snapshot.mrns.includes(x));
   if(missing.length)throw Error('Schedule Grid missing queued MRNs: '+missing.join(', '));
   return snapshot;
  };
@@ -290,10 +501,38 @@ function extractCaseIdFromFacesheet(expectedMRN='', expectedDate=''){
   const next=lab.nextSibling;
   if(next&&next.nodeType===3)add('Case ID: '+clean(next.textContent),'label-next-text');
  }
- // Multiple current/past cases may be listed. Only accept a unique ID.
+ // Multiple current/past cases may be listed. Prefer row matching expectedDate before falling back to unique ID.
  for(const m of (document.body?.innerText||'').matchAll(/\bCase\s*(?:ID|#|Number|No\.?)[ \t]*:[ \t]*([A-Za-z0-9][A-Za-z0-9_-]{0,35})\b/gi))candidates.push({id:m[1],source:'visible-text'});
  const ids=[...new Set(candidates.map(x=>x.id).filter(Boolean))];
  if(ids.length===1)return {ok:true,id:ids[0],source:candidates.find(x=>x.id===ids[0]).source,mrn:faceMRN};
+ if(ids.length>1&&expectedDate){
+  const normDate=clean(expectedDate);
+  const full=normDate.match(/\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2}),?\s+(\d{4})\b/i);
+  const iso=normDate.match(/\b(\d{4})-(\d{2})-(\d{2})\b/);
+  const months=['january','february','march','april','may','june','july','august','september','october','november','december'];
+  const y=iso?iso[1]:(full?full[3]:'');
+  const mo=iso?Number(iso[2]):(full?months.indexOf(full[1].toLowerCase())+1:0);
+  const dy=iso?Number(iso[3]):(full?Number(full[2]):0);
+  if(y&&mo&&dy){
+   const datePats=[
+    new RegExp(`\\b${y}-${String(mo).padStart(2,'0')}-${String(dy).padStart(2,'0')}\\b`),
+    new RegExp(`\\b0?${mo}\\/0?${dy}\\/${y}\\b`),
+    new RegExp(`\\b${months[mo-1]}\\s+0?${dy},?\\s+${y}\\b`,'i')
+   ];
+   const rows=[...document.querySelectorAll('tr,[role="row"],li,.case-item,.card')].filter(visible);
+   const matchedIds=new Set();
+   for(const r of rows){
+    const txt=clean(r.innerText||r.textContent||'');
+    if(!datePats.some(p=>p.test(txt)))continue;
+    const cm=txt.match(/\bCase\s*(?:ID|#|Number|No\.?)[\s:#]*([A-Za-z0-9][A-Za-z0-9_-]{0,35})\b/i);
+    if(cm)matchedIds.add(cm[1]);
+   }
+   if(matchedIds.size===1){
+    const only=[...matchedIds][0];
+    return {ok:true,id:only,source:'expected-date-row',mrn:faceMRN};
+   }
+  }
+ }
  return {ok:false,reason:ids.length?'Multiple SIS Case IDs found; cannot safely select a surgery':'Case ID not visible in Facesheet Current Cases',candidateCount:ids.length,mrn:faceMRN};
 }
 function extractMRNFromFacesheet(){const t=document.body?.innerText||'';return t.match(/\bMRN\s*:?\s*(\d{2,12})\b/i)?.[1]||'';}
@@ -371,23 +610,30 @@ async function startBatch(requestedTabId=null){
  const onGrid=await script(tab.id,()=>!!document.querySelector('.fc-timegrid-event.case-event'));
  if(!onGrid)return {ok:false,message:'Open SIS Schedule Grid with the surgeries for the intended date first.'};
  const start=await script(tab.id,gridCases);if(!start?.cases?.length)return {ok:false,message:'No cases detected in the visible date. Scroll/load Schedule Grid first.'};
- const seen=new Set();const cases=start.cases.filter(c=>{const key=c.index+'|'+c.raw;if(seen.has(key))return false;seen.add(key);return true});
+ const seen=new Set();const cases=start.cases.filter(c=>{const key=c.appointmentId?('id|'+String(c.appointmentId)):(String(c.mrn||'').trim()+'|'+String(c.raw||'').trim());if(seen.has(key))return false;seen.add(key);return true});
  if(!start.dateString)return {ok:false,message:'Cannot identify the selected Schedule Grid date. Confirm the date heading is visible before starting.'};
- if(cases.some(c=>!c.mrn))return {ok:false,message:'One or more schedule entries have no MRN. Cannot safely identify every surgery.'};
+ const quarantined=cases.filter(c=>!c.mrn).map(c=>({...c,status:'NEEDS_REVIEW',failedStage:'SCHEDULE',reason:'Schedule tile has no readable MRN; quarantined for manual review and not opened.'}));
+ const known=cases.filter(c=>Boolean(c.mrn));
  cancelRequested=false;monthCancel=false;
  await chrome.storage.session.set({ascanalystStop:false});
- await chrome.storage.session.set({batchState:{running:true,startedAt:new Date().toISOString(),dateLabel:start.dateString,cases,processed:[],current:null,done:0,total:cases.length}});
- void runBatch(tab.id,tab.url,cases).catch(async e=>{await batchSave({running:false,error:String(e.message||e),current:null})});
- return {ok:true,message:`Started ${cases.length} scheduled case(s) for ${start.dateString||'the currently displayed date'}.`};
+ if(!known.length){
+  await chrome.storage.session.set({batchState:{running:false,startedAt:new Date().toISOString(),finishedAt:new Date().toISOString(),dateLabel:start.dateString,cases,processed:quarantined,current:null,done:quarantined.length,total:cases.length,quarantinedCount:quarantined.length}});
+  return {ok:true,message:`No tiles had a readable MRN on ${start.dateString}; quarantined ${quarantined.length} tile(s) as NEEDS_REVIEW.`};
+ }
+ await chrome.storage.session.set({batchState:{running:true,startedAt:new Date().toISOString(),dateLabel:start.dateString,cases,processed:quarantined,current:null,done:quarantined.length,total:cases.length,quarantinedCount:quarantined.length}});
+ void runBatch(tab.id,tab.url,known).catch(async e=>{await batchSave({running:false,error:String(e.message||e),current:null})});
+ return {ok:true,message:`Started ${known.length} scheduled case(s)${quarantined.length?` (${quarantined.length} MRN-less tile(s) quarantined as NEEDS_REVIEW)`:''} for ${start.dateString||'the currently displayed date'}.`};
 }
 async function runBatch(tabId,baseUrl,cases){
  const starting=await batchRead();
  const expectedDate=starting.dateLabel;
- const mrns=cases.map(c=>c.mrn);
+ const mrns=cases.map(c=>c.mrn).filter(Boolean);
+ const usedIndices=[];
  for(const entry of cases){
   if(await cancellationPending())break;
   let status={...entry,status:'FAILED',reason:'Unknown issue',failedStage:'INITIAL',stages:[]};
   let stage='SCHEDULE';
+  let lastMatchedIndex=-1;
   const advance=async(name)=>{await throwIfStopped();stage=name;status.stages.push(name);await batchSave({current:`${status.stages.length}. ${name} — ${entry.title}`})};
   try{
    await advance('SCHEDULE');
@@ -398,8 +644,9 @@ async function runBatch(tabId,baseUrl,cases){
    await advance('CASE_DETAILS');
    let found=false;
    for(let attempt=0;attempt<2&&!found;attempt++){
-    const selected=await script(tabId,clickGridCase,[entry.index,entry.mrn]);
+    const selected=await script(tabId,clickGridCase,[entry.index,entry.mrn,usedIndices]);
     if(!selected?.ok)throw Error(selected?.reason||'Could not click scheduled case');
+    if(Number.isInteger(selected.matchedIndex))lastMatchedIndex=selected.matchedIndex;
     found=!!await waitUntil(()=>script(tabId,casePopup,[entry.mrn]),9000);
     if(!found)await pause(650);
    }
@@ -409,8 +656,28 @@ async function runBatch(tabId,baseUrl,cases){
    }
    const details=await script(tabId,extractCaseDetails,[entry.mrn]);
    if(!details?.ok)throw Error(details?.reason||'Case Details could not be extracted');
-   status={...status,caseDetails:details,surgeon:details.physician||'',procedure:details.procedure||'',anesthesia:details.anesthesia||'',startTime:details.startTime||'',durationMinutes:details.durationMinutes,orTimeBooked:details.orTimeBooked||'',deposit:details.deposit||''};
-   entry.caseDetails=details;entry.surgeon=details.physician||'';entry.procedure=details.procedure||'';entry.anesthesia=details.anesthesia||'';entry.startTime=details.startTime||'';entry.durationMinutes=details.durationMinutes;entry.orTimeBooked=details.orTimeBooked||'';entry.deposit=details.deposit||'';
+   const extraFields={
+    caseDetails:details,
+    surgeon:details.physician||'',
+    refPhysician:details.refPhysician||'',
+    primaryInsurance:details.primaryInsurance||'',
+    orRoom:details.orRoom||'',
+    procedure:details.procedure||'',
+    cptCodes:Array.isArray(details.cptCodes)?details.cptCodes:[],
+    preOpDiagnosis:details.preOpDiagnosis||'',
+    anesthesia:details.anesthesia||'',
+    startTime:details.startTime||'',
+    actualStartTime:details.actualStartTime||'',
+    actualEndTime:details.actualEndTime||'',
+    wheelsIn:details.wheelsIn||'',
+    wheelsOut:details.wheelsOut||'',
+    turnoverTime:details.turnoverTime||'',
+    durationMinutes:details.durationMinutes,
+    orTimeBooked:details.orTimeBooked||'',
+    deposit:details.deposit||''
+   };
+   status={...status,...extraFields};
+   Object.assign(entry,extraFields);
    await advance('FACESHEET');
    let opened=false;
    const clickAttempts=[];
@@ -450,11 +717,42 @@ async function runBatch(tabId,baseUrl,cases){
    if(!invoice.transactions?.length)throw Error('No verified invoice transaction rows');
    status={...status,status:'COMPLETE',invoiceStatus:'EXTRACTED',reason:entry.caseId? '':'Invoice extracted; '+entry.caseIdReason,failedStage:'',invoice,caseId:entry.caseId,caseIdStatus:entry.caseIdStatus,caseIdReason:entry.caseIdReason};
    }
-  }catch(e){status.failedStage=stage;status.reason=String(e.message||e).slice(0,500);status.invoiceStatus='EXTRACTION_ERROR';if(status.caseId)status.status='NEEDS_REVIEW'}
+  }catch(e){
+   status.failedStage=stage;
+   status.reason=String(e.message||e).slice(0,500);
+   if(!status.invoice)status.invoiceStatus='EXTRACTION_ERROR';
+   if(status.caseId||status.caseDetails||status.invoice)status.status='NEEDS_REVIEW';
+  }
+  if(lastMatchedIndex>=0&&!usedIndices.includes(lastMatchedIndex))usedIndices.push(lastMatchedIndex);
   const prev=await batchRead();
   await batchSave({processed:[...(prev.processed||[]),status],done:(prev.processed||[]).length+1,current:null});
   if(await cancellationPending())break;
-  try{await returnToOriginalSchedule(tabId,expectedDate,mrns,baseUrl)}catch(e){await batchSave({running:false,error:'Batch stopped on return: '+e.message,haltedAt:(await batchRead()).done});break}
+  try{
+   await returnToOriginalSchedule(tabId,expectedDate,mrns,baseUrl);
+  }catch(e){
+   let recovered=false;
+   let lastErr=e;
+   try{
+    await pause(1200);
+    await throwIfStopped();
+    const expectedIso=typeof normalizeSISDate==='function'?normalizeSISDate(expectedDate):null;
+    if(expectedIso&&typeof alignGridDate==='function'&&typeof gridDate==='function'){
+     const curGrid=await gridDate(tabId).catch(()=>null);
+     if(curGrid?.iso&&curGrid.iso!==expectedIso){
+      await alignGridDate(tabId,expectedIso).catch(()=>null);
+      await pause(600);
+     }
+    }
+    await returnToOriginalSchedule(tabId,expectedDate,mrns,baseUrl);
+    recovered=true;
+   }catch(e2){
+    lastErr=e2;
+   }
+   if(!recovered){
+    await batchSave({running:false,error:'Batch stopped on return (after retry): '+String(lastErr?.message||lastErr),haltedAt:(await batchRead()).done});
+    break;
+   }
+  }
  }
  await batchSave({running:false,stopped:cancelRequested,current:null,finishedAt:new Date().toISOString()});
  // Uploads are deliberately triggered by the scheduled watcher or explicit user action.
@@ -471,23 +769,49 @@ function dateFromGrid(){
  // Self-contained because chrome.scripting.executeScript serializes this function
  // into the SIS tab; closure variables from the extension are not available there.
  const names=['January','February','March','April','May','June','July','August','September','October','November','December'];
- const display=document.querySelector('#crDatePicker .date-picker-display');
- const picker=document.querySelector('#crDatePicker');
- if(!picker)return null;
- // SIS renders the readable day in the wrapper's own text, not the calendar input value.
- const candidates=[display?.innerText,display?.textContent,picker?.innerText,picker?.textContent]
-   .filter(x=>typeof x==='string'&&x.trim());
- const pattern=/\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2}),\s*(\d{4})\b/i;
- for(const raw of candidates){
-  const text=raw.replace(/\s+/g,' ').trim();
-  const m=text.match(pattern);
-  if(!m)continue;
-  const month=names.findIndex(x=>x.toLowerCase()===m[1].toLowerCase())+1;
-  const day=Number(m[2]),year=Number(m[3]);
-  if(month<1||day<1||day>new Date(year,month,0).getDate())continue;
-  return {year,month,day,label:text};
+ const abbr=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+ const weekdays=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+ const parseDate=(raw)=>{
+  const text=String(raw||'').replace(/\u00a0/g,' ').replace(/\s+/g,' ').trim();
+  if(!text||text.length>200)return null;
+  let year=0,month=0,day=0;
+  let m=text.match(/\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2}),?\s+(\d{4})\b/i);
+  if(m){month=names.findIndex(x=>x.toLowerCase()===m[1].toLowerCase())+1;day=Number(m[2]);year=Number(m[3]);}
+  else{
+   m=text.match(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.?\s+(\d{1,2}),?\s+(\d{4})\b/i);
+   if(m){month=abbr.indexOf(m[1].toLowerCase().slice(0,3))+1;day=Number(m[2]);year=Number(m[3]);}
+   else{
+    m=text.match(/\b(\d{4})-(\d{2})-(\d{2})\b/);
+    if(m){year=Number(m[1]);month=Number(m[2]);day=Number(m[3]);}
+    else{
+     m=text.match(/\b(\d{1,2})\/(\d{1,2})\/(\d{4})\b/);
+     if(m){month=Number(m[1]);day=Number(m[2]);year=Number(m[3]);}
+    }
+   }
+  }
+  if(!year||month<1||month>12||day<1||day>new Date(Date.UTC(year,month,0)).getUTCDate())return null;
+  const dt=new Date(Date.UTC(year,month-1,day));
+  const label=`${weekdays[dt.getUTCDay()]} (${names[month-1]} ${String(day).padStart(2,'0')}, ${year})`;
+  return {year,month,day,label};
+ };
+ const selectors=['#crDatePicker .date-picker-display','#crDatePicker','[id*="DatePicker"]','[class*="date-picker-display"]','[class*="date-picker"]','.fc-toolbar-title','[data-test-id*="date"]'];
+ for(const sel of selectors){
+  for(const el of document.querySelectorAll(sel)){
+   const candidates=[el.innerText,el.textContent,el.value,el.getAttribute?.('title'),el.getAttribute?.('aria-label')];
+   for(const raw of candidates){const parsed=parseDate(raw);if(parsed)return parsed;}
+  }
  }
- return null;
+ const hits=[];
+ for(const e of document.querySelectorAll('body *')){
+  if(!e.getClientRects().length)continue;
+  if(e.closest('.fc-timegrid-event,.case-event,table,[role="gridcell"],[role="dialog"],.modal'))continue;
+  const txt=(e.innerText||e.textContent||'').replace(/\s+/g,' ').trim();
+  if(!txt||txt.length>160)continue;
+  const parsed=parseDate(txt);
+  if(parsed)hits.push({parsed,size:txt.length});
+ }
+ hits.sort((a,b)=>a.size-b.size);
+ return hits[0]?.parsed||null;
 }
 function nextGridDay(){
  if(!document.querySelector('#crDatePicker'))return {ok:false,reason:'Schedule Grid date picker missing'};
@@ -609,6 +933,8 @@ async function runMonth(tabId,start){
  await monthSave({running:false,finishedAt:new Date().toISOString(),stopped,stopRequested:false,activeDate:null,current:stopped?'Monthly run stopped by user':'Monthly run finished',daysDone:final.daysDone||0});
 }
 chrome.runtime.onMessage.addListener((req,sender,reply)=>{
+ if(!req?.type||!['BATCH_START','BATCH_STOP','MONTH_START','MONTH_STOP'].includes(req.type))return false;
+ if(sender?.id!==chrome.runtime.id||!sender.url?.startsWith(chrome.runtime.getURL('')))return false;
  if(req.type==='BATCH_START'){startBatch().then(reply).catch(e=>reply({ok:false,message:String(e.message||e)}));return true;}
  if(req.type==='BATCH_STOP'){cancelRequested=true;monthCancel=true;chrome.storage.session.set({ascanalystStop:true}).then(()=>reply({ok:true,message:'Stop requested'})).catch(e=>reply({ok:false,message:String(e)}));return true;}
  if(req.type==='MONTH_START'){startMonth(req).then(reply).catch(e=>reply({ok:false,message:e.message}));return true;}
@@ -622,9 +948,13 @@ chrome.runtime.onMessage.addListener((req,sender,reply)=>{
   })().catch(e=>reply({ok:false,message:String(e.message||e)}));
   return true;
  }
+ return false;
 });
 
 // v4: allow scheduler to request the same verified daily batch used by the UI.
 chrome.runtime.onMessage.addListener((req,sender,reply)=>{
- if(req.type==='SCHEDULED_BATCH_START'){startBatch(req.tabId||null).then(reply).catch(e=>reply({ok:false,message:String(e?.message||e)}));return true;}
+ if(req?.type!=='SCHEDULED_BATCH_START')return false;
+ if(sender?.id!==chrome.runtime.id||!sender.url?.startsWith(chrome.runtime.getURL('')))return false;
+ startBatch(req.tabId||null).then(reply).catch(e=>reply({ok:false,message:String(e?.message||e)}));
+ return true;
 });

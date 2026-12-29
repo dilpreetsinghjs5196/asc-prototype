@@ -27,16 +27,39 @@ import {
   DEFAULT_FACILITY_RATES
 } from '../lib/caseCostModelService.js';
 import { buildLiveCaseLedgerAndMargins } from '../services/liveCaseLogAnalyticsService.js';
+import { buildPatientLookup, resolveCaseIdentity } from '../utils/caseIdentity';
 import './CaseCostModelView.css';
 
-export default function CaseCostModelView({ surgeries, cptCodes = [], activeFacility = null }) {
+export default function CaseCostModelView({ surgeries, patients = [], cptCodes = [], activeFacility = null }) {
   const isLiveMode = Array.isArray(surgeries);
+  const patientLookup = useMemo(() => buildPatientLookup(patients), [patients]);
+  const surgeryById = useMemo(() => {
+    const map = new Map();
+    (isLiveMode ? surgeries : []).forEach((s) => {
+      if (s?.id != null) map.set(String(s.id), s);
+    });
+    return map;
+  }, [isLiveMode, surgeries]);
   const liveData = useMemo(() => {
     if (!isLiveMode) return null;
     return buildLiveCaseLedgerAndMargins(surgeries, {}, activeFacility, cptCodes);
   }, [isLiveMode, surgeries, activeFacility, cptCodes]);
 
-  const availableCases = useMemo(() => liveData?.ledgerCases || [], [liveData]);
+  const availableCases = useMemo(() => {
+    const list = liveData?.ledgerCases || [];
+    return list.map((c) => {
+      const raw = surgeryById.get(String(c.id));
+      const identity = resolveCaseIdentity(raw || { patient_name: c.patient, patient_mrn: c.mrn, doctor_name: c.surgeon }, patientLookup);
+      return {
+        ...c,
+        patient: identity.patientName,
+        mrn: identity.mrn,
+        surgeon: identity.surgeonName,
+        displayTitle: identity.displayTitle,
+        identity
+      };
+    });
+  }, [liveData, surgeryById, patientLookup]);
   const [selectedCaseId, setSelectedCaseId] = useState(null);
   const [activeCategoryFilter, setActiveCategoryFilter] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
@@ -172,7 +195,7 @@ export default function CaseCostModelView({ surgeries, cptCodes = [], activeFaci
       };
       setSessionItemsByCase(prev => ({ ...prev, [key]: [...(prev[key] || []), newLine] }));
 
-      setSuccessMessage(`Session cost item added to Case #${currentCase.id} (live DB unchanged).`);
+      setSuccessMessage(`Session cost item added to ${currentCase.displayTitle || `${currentCase.mrn} — ${currentCase.patient}`} (${currentCase.surgeon}) (live DB unchanged).`);
       setShowAddModal(false);
 
       // Reset form
@@ -241,7 +264,7 @@ export default function CaseCostModelView({ surgeries, cptCodes = [], activeFaci
             >
               {availableCases.map(c => (
                 <option key={c.id} value={String(c.id)}>
-                  Case #{c.id}: {c.patient} — {c.procedure}
+                  {c.displayTitle} • {c.surgeon} — {c.procedure}
                 </option>
               ))}
             </select>
@@ -309,13 +332,13 @@ export default function CaseCostModelView({ surgeries, cptCodes = [], activeFaci
       <div className="case-meta-card">
         <div className="meta-left">
           <div className="patient-avatar">
-            {currentCase.patient.split(' ').map(n => n[0]).join('')}
+            {String(currentCase.patient || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(n => n[0]).join('')}
           </div>
           <div className="patient-details">
             <div className="patient-title">
               <span className="patient-name">{currentCase.patient}</span>
               <span className="patient-mrn">{currentCase.mrn}</span>
-              <span className="case-badge">Case #{currentCase.id}</span>
+              <span className="case-badge">#{currentCase.id}</span>
             </div>
             <div className="procedure-sub">
               <span className="proc-name">{currentCase.procedure}</span>

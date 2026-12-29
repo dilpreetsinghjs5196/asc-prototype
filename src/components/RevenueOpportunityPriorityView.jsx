@@ -427,7 +427,7 @@ export default function RevenueOpportunityPriorityView({
                           </span>
                           <span className="yield-velocity-pill" title="Recovery cash velocity per staff labor hour">
                             <Zap size={11} className="text-amber" />
-                            ${item.yield_per_hour.toFixed(0)}/hr
+                            ${item.yield_per_hour.toFixed(2)}/hr
                           </span>
                         </div>
                       </div>

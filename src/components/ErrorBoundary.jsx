@@ -1,26 +1,58 @@
 import React from 'react';
+import { recordRuntimeError } from '../utils/runtimeTelemetry.js';
+
+const CHUNK_RELOAD_KEY = 'asc_chunk_reload_at';
+
+function isStaleChunkError(error) {
+  const msg = String(error?.message || error || '');
+  return /Failed to fetch dynamically imported module|Importing a module script failed|ChunkLoadError|Loading chunk \d+ failed|Unable to preload CSS/i.test(msg);
+}
 
 /**
  * Enterprise Application Error Boundary.
  * Catches unhandled JavaScript errors anywhere in the component tree,
+ * auto-recovers once from stale code-split chunk hashes after a deployment,
  * logs the diagnostic stack, and displays a resilient fallback UI instead of a white screen.
  */
 export class ErrorBoundary extends React.Component {
   constructor(props) {
     super(props);
-    this.state = { hasError: false, error: null, errorInfo: null };
+    this.state = { hasError: false, error: null, errorInfo: null, isChunkError: false };
   }
 
   static getDerivedStateFromError(error) {
-    return { hasError: true, error };
+    return { hasError: true, error, isChunkError: isStaleChunkError(error) };
   }
 
   componentDidCatch(error, errorInfo) {
+    if (isStaleChunkError(error)) {
+      try {
+        const last = Number(sessionStorage.getItem(CHUNK_RELOAD_KEY) || 0);
+        if (Date.now() - last > 15000) {
+          sessionStorage.setItem(CHUNK_RELOAD_KEY, String(Date.now()));
+          window.location.reload();
+          return;
+        }
+      } catch {
+        // ignore storage errors and fall through to UI
+      }
+    }
     console.error('ErrorBoundary caught unhandled application exception:', error, errorInfo);
+    recordRuntimeError({
+      source: 'ErrorBoundary',
+      message: error?.message || String(error),
+      stack: error?.stack || '',
+      componentStack: errorInfo?.componentStack || ''
+    });
     this.setState({ errorInfo });
   }
 
   handleReload = () => {
+    try {
+      sessionStorage.removeItem(CHUNK_RELOAD_KEY);
+    } catch {
+      // ignore
+    }
     window.location.reload();
   };
 
@@ -74,10 +106,12 @@ export class ErrorBoundary extends React.Component {
               </div>
               <div>
                 <h2 style={{ color: '#f8fafc', margin: 0, fontSize: '1.25rem' }}>
-                  Application Render Notice
+                  {this.state.isChunkError ? 'New Version Available' : 'Application Render Notice'}
                 </h2>
                 <p style={{ color: '#94a3b8', margin: 0, fontSize: '0.85rem' }}>
-                  A component error was caught safely without crashing the browser session.
+                  {this.state.isChunkError
+                    ? 'The app was updated since this tab was opened. Click Reload Interface to load the latest files.'
+                    : 'A component error was caught safely without crashing the browser session.'}
                 </p>
               </div>
             </div>
@@ -105,7 +139,7 @@ export class ErrorBoundary extends React.Component {
                 type="button"
                 onClick={this.handleReload}
                 style={{
-                  backgroundColor: '#2563eb',
+                  backgroundColor: '#0f766e',
                   color: 'white',
                   border: 'none',
                   padding: '0.65rem 1.25rem',

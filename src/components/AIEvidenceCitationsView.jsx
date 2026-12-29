@@ -446,7 +446,7 @@ export default function AIEvidenceCitationsView({ activeFacility = 'fac-naples-0
                   </div>
                 </div>
 
-                <div className="audit-table-card">
+                <div className="audit-table-card table-responsive">
                   <h3>Audit Ledger Exceptions</h3>
                   <table className="audit-table">
                     <thead>

@@ -256,7 +256,40 @@ export default function ReconciliationEngineView({
           <button
             className="recon-btn recon-btn-secondary"
             onClick={() => {
-              const csv = 'Section,Status\nReconciliation Ledger,Exported';
+              const csvCell = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+              const headers = [
+                'Control Number',
+                'Claim Number',
+                'Date of Service',
+                'Payer',
+                'Financial Class',
+                'Billed Amount',
+                'Expected Reimbursement',
+                'Remittance Paid',
+                'Bank Deposit',
+                'Contractual Adjustment',
+                'Patient Responsibility',
+                'Variance',
+                'Status',
+                'Notes'
+              ];
+              const rows = filteredRecords.map((r) => [
+                r.reconciliationControlNumber,
+                r.claimNumber,
+                r.dateOfService,
+                r.primaryPayerName,
+                r.financialClass,
+                Number(r.billedAmount || 0).toFixed(2),
+                Number(r.expectedReimbursementAmount || r.expectedReimbursement || 0).toFixed(2),
+                Number(r.remittancePaidAmount || 0).toFixed(2),
+                Number(r.bankDepositAmount || 0).toFixed(2),
+                Number(r.contractualAdjustmentAmount || 0).toFixed(2),
+                Number(r.patientResponsibilityAmount || 0).toFixed(2),
+                Number(r.varianceAmount || 0).toFixed(2),
+                r.status,
+                r.notes || ''
+              ]);
+              const csv = [headers.map(csvCell).join(','), ...rows.map((row) => row.map(csvCell).join(','))].join('\n');
               const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
               const url = URL.createObjectURL(blob);
               const a = document.createElement('a');

@@ -753,3 +753,7 @@
     transform: rotate(360deg);
   }
 }
+
+@media (max-width: 640px) {
+  .opt-proof-metrics { grid-template-columns: 1fr; }
+}

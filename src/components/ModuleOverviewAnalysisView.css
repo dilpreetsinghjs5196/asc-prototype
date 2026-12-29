@@ -286,7 +286,7 @@
 /* Shared Cards & Grids */
 .moa-two-col {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
   gap: 18px;
 }
 
@@ -782,7 +782,7 @@
 /* Recommendations Grid */
 .moa-rec-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
   gap: 16px;
 }
 
@@ -932,4 +932,9 @@
   .moa-header-actions {
     display: none;
   }
+}
+
+@media (max-width: 768px) {
+  .moa-header-titles, .moa-thesis-content { min-width: 0; width: 100%; }
+  .moa-health-score-box { border-right: none; border-bottom: 1px solid var(--border-color); padding: 0 0 12px; width: 100%; }
 }

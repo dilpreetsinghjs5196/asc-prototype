@@ -1119,3 +1119,7 @@
 [data-theme="dark"] .rrw-form-control {
   color-scheme: dark;
 }
+
+@media (max-width: 640px) {
+  .search-box { min-width: 0; width: 100%; }
+}

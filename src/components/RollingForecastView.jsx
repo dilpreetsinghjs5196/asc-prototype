@@ -63,21 +63,29 @@ export default function RollingForecastView({
     }
     const rf = liveBundle?.rollingForecast;
     const scenarioScale = activeScenario === SCENARIOS.OPTIMISTIC ? 1.08 : (activeScenario === SCENARIOS.CONSERVATIVE ? 0.90 : 1.0);
+    const methodScale = 1.0;
     const horizonCount = activeHorizon === HORIZON_TYPES.THREE_MONTH ? 3 : (activeHorizon === HORIZON_TYPES.SIX_MONTH ? 6 : 12);
+    const maxAvailOrMins = Number(rf?.totalAvailableMinutesPerMonth) || Number(FACILITY_CAPACITY_CONSTRAINTS?.TOTAL_AVAILABLE_MINUTES_PER_MONTH) || 0;
     const basePeriods = (rf?.periods || []).slice(0, horizonCount);
     const periods = basePeriods.map((p, idx) => {
       const m = Number(String(p.periodCode || '').split('-')[1] || 1);
       const qNum = Math.ceil(m / 3);
-      const plannedCases = Math.round((p.plannedCases || 0) * scenarioScale);
-      const npr = Number(((p.NPR || 0) * scenarioScale).toFixed(2));
-      const directCosts = Number(((p.DIR_COSTS || 0) * scenarioScale).toFixed(2));
+      const rawFactor = scenarioScale * methodScale;
+      const rawOrMins = Math.round((p.orMinutes || 0) * rawFactor);
+      const capFactor = (activeMethod === FORECAST_METHODS.CAPACITY_PIPELINE && maxAvailOrMins > 0 && rawOrMins > maxAvailOrMins)
+        ? (maxAvailOrMins / rawOrMins)
+        : 1.0;
+      const factor = rawFactor * capFactor;
+      const plannedCases = Math.round((p.plannedCases || 0) * factor);
+      const npr = Number(((p.NPR || 0) * factor).toFixed(2));
+      const directCosts = Number(((p.DIR_COSTS || 0) * factor).toFixed(2));
       const clinicalMargin = Number((npr - directCosts).toFixed(2));
-      const varExp = Number(((p.VAR_FACILITY ?? p.varExp ?? 0) * scenarioScale).toFixed(2));
+      const varExp = Number(((p.VAR_FACILITY ?? p.varExp ?? 0) * factor).toFixed(2));
       const ebitda = Number((clinicalMargin - varExp - (opexConfig.monthlyFixedOpex || 0)).toFixed(2));
       return {
         ...p,
         plannedCases,
-        orMinutes: Math.round((p.orMinutes || 0) * scenarioScale),
+        orMinutes: Math.round((p.orMinutes || 0) * factor),
         quarterCode: `Q${qNum}`,
         confidenceScore: Number(Math.max(0.75, 0.98 - idx * 0.02).toFixed(2)),
         npr,
@@ -85,6 +93,7 @@ export default function RollingForecastView({
         NPR: npr,
         DIR_COSTS: directCosts,
         CLINICAL_MARGIN: clinicalMargin,
+        VAR_FACILITY: varExp,
         EBITDA: ebitda,
         FIXED_OPEX: opexConfig.monthlyFixedOpex || 0
       };
@@ -101,6 +110,7 @@ export default function RollingForecastView({
       buildRow('NPR', 'Net Patient Revenue (NPR)', 'NET_REVENUE'),
       buildRow('DIR_COSTS', 'Total Direct Clinical Costs', 'DIRECT_COST'),
       buildRow('CLINICAL_MARGIN', 'Direct Clinical Margin', 'MARGIN'),
+      buildRow('VAR_FACILITY', 'Variable Facility & Suite Overhead', 'VARIABLE_COST'),
       buildRow('FIXED_OPEX', 'Fixed Overhead (Facility Baseline Inputs)', 'FIXED_OVERHEAD'),
       buildRow('EBITDA', 'Projected Operating EBITDA', 'EBITDA')
     ] : [];
@@ -109,7 +119,7 @@ export default function RollingForecastView({
     const projEbitda = sumField('EBITDA');
     const projCases = sumField('plannedCases');
     const projCm = sumField('CLINICAL_MARGIN');
-    const horizonMonths = activeHorizon === '3_MONTH' ? 3 : (activeHorizon === '6_MONTH' ? 6 : 12);
+    const horizonMonths = activeHorizon === HORIZON_TYPES.THREE_MONTH ? 3 : (activeHorizon === HORIZON_TYPES.SIX_MONTH ? 6 : 12);
     const annualTarget = (opexConfig.budgetNpr || 0) * horizonMonths;
 
     return {
@@ -128,7 +138,14 @@ export default function RollingForecastView({
         avgConfidenceScore: periods.length > 0 ? periods.reduce((s, p) => s + p.confidenceScore, 0) / periods.length : 0
       }
     };
-  }, [isLiveMode, liveBundle, activeFacility, activeScenario, activeHorizon, opexConfig]);
+  }, [isLiveMode, liveBundle, activeFacility, activeScenario, activeHorizon, activeMethod, opexConfig]);
+
+  const horizonMonthsLabel = activeHorizon === HORIZON_TYPES.THREE_MONTH
+    ? '3-MONTH'
+    : (activeHorizon === HORIZON_TYPES.SIX_MONTH ? '6-MONTH' : '12-MONTH');
+  const horizonShortLabel = activeHorizon === HORIZON_TYPES.THREE_MONTH
+    ? '3-MO'
+    : (activeHorizon === HORIZON_TYPES.SIX_MONTH ? '6-MO' : '12-MO');
 
   const toggleSection = (sectionKey) => {
     setCollapsedSections((prev) => ({
@@ -152,7 +169,7 @@ export default function RollingForecastView({
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
       currency: 'USD',
-      maximumFractionDigits: 0
+      minimumFractionDigits: 2, maximumFractionDigits: 2
     }).format(val);
   };
 
@@ -235,7 +252,7 @@ export default function RollingForecastView({
         {/* Card 1: 12-Month Projected NPR */}
         <div className="rf-ribbon-card">
           <div className="rf-card-top">
-            <span className="rf-card-label">12-MONTH PROJECTED NPR</span>
+            <span className="rf-card-label">{horizonMonthsLabel} PROJECTED NPR</span>
             <TrendingUp size={16} className="text-emerald" />
           </div>
           <div className="rf-card-value font-mono">
@@ -253,7 +270,7 @@ export default function RollingForecastView({
         {/* Card 2: 12-Month Projected EBITDA */}
         <div className="rf-ribbon-card">
           <div className="rf-card-top">
-            <span className="rf-card-label">12-MONTH PROJECTED EBITDA</span>
+            <span className="rf-card-label">{horizonMonthsLabel} PROJECTED EBITDA</span>
             <Activity size={16} className="text-sky" />
           </div>
           <div className="rf-card-value font-mono">
@@ -391,7 +408,7 @@ export default function RollingForecastView({
           <div className="rf-traj-title-group">
             <h3 className="rf-section-title">Forward Monthly Trajectory & Horizon Milestones</h3>
             <span className="rf-section-sub">
-              Projected volume progression, seasonality indices, and confidence decay across the 12-month horizon
+              Projected volume progression, seasonality indices, and confidence decay across the {horizonMonthsLabel.toLowerCase()} horizon
             </span>
           </div>
           <div className="rf-legend-group">
@@ -452,7 +469,7 @@ export default function RollingForecastView({
       <div className="rf-statement-card">
         <div className="rf-statement-header">
           <div className="rf-stmt-title-group">
-            <h3 className="rf-section-title">12-Month Continuous Rolling Forecast Statement</h3>
+            <h3 className="rf-section-title">{horizonMonthsLabel.replace('-MONTH', '-Month')} Continuous Rolling Forecast Statement</h3>
             <span className="rf-section-sub">
               GAAP-aligned managerial accounting matrix with monthly projections, quarterly rollups, and EBITDA bridges
             </span>
@@ -475,7 +492,7 @@ export default function RollingForecastView({
                     <span className="rf-th-qcode">{p.quarterCode}</span>
                   </th>
                 ))}
-                <th className="rf-th-total">12-MO TOTAL</th>
+                <th className="rf-th-total">{horizonShortLabel} TOTAL</th>
               </tr>
             </thead>
             <tbody>

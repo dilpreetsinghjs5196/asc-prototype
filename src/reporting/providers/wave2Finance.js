@@ -384,7 +384,7 @@ export function kpiScorecard(ctx) {
 
 // ---------------------------------------------------------------------------- PR-73 (J19)
 export function timezoneConsistency(ctx) {
-  const tz = ctx.facilityTimezone || 'America/New_York';
+  const tz = ctx.period?.timezone || ctx.facilityTimezone || 'America/New_York';
   const rows = ctx.all.map((r) => {
     const raw = String(r.s?.date || '');
     const dos = r.dos || '';

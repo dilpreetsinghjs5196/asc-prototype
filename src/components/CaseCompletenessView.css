@@ -127,7 +127,10 @@
 .ccs-pillar-desc { margin: 0; font-size: 0.72rem; color: var(--text-secondary); line-height: 1.35; }
 
 .ccs-nav-bar { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
-.ccs-subtabs { display: flex; align-items: center; gap: 0.35rem; background: var(--bg-card); border: 1px solid var(--border-card, var(--border-color)); border-radius: 0.55rem; padding: 0.25rem; }
+.ccs-subtabs { display: flex; align-items: center; gap: 0.35rem; background: var(--bg-card); border: 1px solid var(--border-card, var(--border-color)); border-radius: 0.55rem; padding: 0.25rem;   overflow-x: auto;
+  max-width: 100%;
+  -webkit-overflow-scrolling: touch;
+}
 .ccs-subtab-btn { display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.45rem 0.8rem; border-radius: 0.375rem; border: none; background: transparent; color: var(--text-secondary); font-size: 0.8rem; font-weight: 600; cursor: pointer; transition: background-color 0.15s ease, color 0.15s ease; }
 .ccs-subtab-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
 .ccs-subtab-btn:focus-visible { outline: none; box-shadow: var(--focus-ring); }

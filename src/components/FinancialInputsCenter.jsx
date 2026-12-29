@@ -17,7 +17,29 @@ const fmt = (r) => {
   return u === 'USD' ? formatValue(v, 'currency') : `${v}${u === 'PERCENT' ? '%' : u === 'MULTIPLE' ? 'x' : ` ${u.toLowerCase()}`}`;
 };
 const period = (r) => (r.period_start ? `${r.period_start} – ${r.period_end}` : r.forecast_year ? `Forecast year ${r.forecast_year}` : `From ${r.effective_date}`);
-const STATUS_COLOR = { APPROVED: '#0f7b3d', PENDING_APPROVAL: '#9a6700', DRAFT: '#475569', REJECTED: '#b42318', SUPERSEDED: '#98a2b3' };
+const STATUS_COLOR = {
+  APPROVED: 'var(--accent-success, #0f7b3d)',
+  PENDING_APPROVAL: 'var(--accent-warning, #b45309)',
+  DRAFT: 'var(--text-secondary, #475569)',
+  REJECTED: 'var(--accent-danger, #dc2626)',
+  SUPERSEDED: 'var(--text-muted, #94a3b8)',
+};
+const isImportableCandidate = (c) => c && c.value !== null && c.value !== undefined && !/not importable/i.test(c.note || '');
+const formatSourceLabel = (s) => String(s || '').replace(/_/g, ' ');
+const formatHistoryDetails = (d) => {
+  if (!d) return '—';
+  if (typeof d === 'string') return d;
+  if (typeof d === 'object') {
+    const parts = [];
+    if (d.input_key) parts.push(INPUT_BY_KEY[d.input_key]?.label || d.input_key);
+    if (d.label) parts.push(d.label);
+    if (d.reason) parts.push(`Reason: ${d.reason}`);
+    if (d.status) parts.push(`Status: ${String(d.status).replace(/_/g, ' ')}`);
+    if (parts.length) return parts.join(' · ');
+    return Object.entries(d).map(([k, v]) => `${k.replace(/_/g, ' ')}: ${v}`).join(', ');
+  }
+  return String(d);
+};
 const EMPTY = { input_key: '', label: '', gl_account: '', value_numeric: '', value_json: '', effective_date: todayIso(), period_start: '', period_end: '', forecast_year: '', source: 'GENERAL_LEDGER', source_reference: '', classification: 'ACTUAL', notes: '' };
 
 export default function FinancialInputsCenter({ activeFacility, userRole = 'viewer', onClose }) {
@@ -36,6 +58,8 @@ export default function FinancialInputsCenter({ activeFacility, userRole = 'view
   const [events, setEvents] = useState([]);
   const [imp, setImp] = useState(null);
   const [cands, setCands] = useState([]);
+  const [rejectingId, setRejectingId] = useState(null);
+  const [rejectReason, setRejectReason] = useState('');
 
   const refresh = async () => {
     if (!fac) return;
@@ -101,7 +125,7 @@ export default function FinancialInputsCenter({ activeFacility, userRole = 'view
         <h3 style={{ margin: 0 }}>Financial Inputs Center — {activeFacility?.name}</h3>
         <button type="button" className="btn-header" onClick={onClose}>Back to reports</button>
       </div>
-      <p style={{ fontSize: 12, color: '#475569' }}>
+      <p style={{ fontSize: 12, color: 'var(--text-secondary, #475569)' }}>
         Reports use only APPROVED inputs, each with its source and ACTUAL/ASSUMPTION label. Anything not entered is shown as unavailable. Your role: {userRole}
         {canEdit ? (canApprove ? ' (enter and approve; not your own entries)' : ' (enter and submit)') : ' (read only)'}.
       </p>
@@ -111,8 +135,8 @@ export default function FinancialInputsCenter({ activeFacility, userRole = 'view
           .map(([k, l]) => <button key={k} type="button" className="btn-header" aria-pressed={tab === k} style={{ fontWeight: tab === k ? 700 : 400 }}
             onClick={async () => { setTab(k); setMsg(null); if (k === 'history') { const r = await inputHistory(fac); setEvents(r.ok ? r.events : []); } if (k === 'local') setCands(reviewLocalSettings(window.localStorage, fac, { today: todayIso() })); }}>{l}</button>)}
       </div>
-      {msg && <div role="status" style={{ fontSize: 13, margin: '6px 0', color: '#0f172a' }}>{msg}</div>}
-      {state.error && <div role="alert" style={{ color: '#b42318', fontSize: 13 }}>{state.error}</div>}
+      {msg && <div role="status" style={{ fontSize: 13, margin: '6px 0', color: 'var(--text-primary, #0f172a)' }}>{msg}</div>}
+      {state.error && <div role="alert" style={{ color: 'var(--accent-danger, #dc2626)', fontSize: 13 }}>{state.error}</div>}
 
       {tab === 'inputs' && (
         <>
@@ -133,11 +157,16 @@ export default function FinancialInputsCenter({ activeFacility, userRole = 'view
                 <label>Period end<input required type="date" value={form.period_end} onChange={(e) => setForm({ ...form, period_end: e.target.value })} /></label>
               </>}
               {cat?.period === 'FORECAST_YEAR' && <label>Forecast year<input required type="number" min="1" max="10" value={form.forecast_year} onChange={(e) => setForm({ ...form, forecast_year: e.target.value })} /></label>}
-              <label>Source<select value={form.source} onChange={(e) => setForm({ ...form, source: e.target.value })}>{INPUT_SOURCES.filter((s) => s !== 'IMPORTED_FILE' && s !== 'BROWSER_LOCAL_REVIEWED').map((s) => <option key={s}>{s}</option>)}</select></label>
+              <label>Source<select value={form.source} onChange={(e) => setForm({ ...form, source: e.target.value })}>{INPUT_SOURCES.filter((s) => s !== 'IMPORTED_FILE' && s !== 'BROWSER_LOCAL_REVIEWED').map((s) => <option key={s} value={s}>{formatSourceLabel(s)}</option>)}</select></label>
               <label>Source reference<input value={form.source_reference} placeholder="e.g. GL 6100, Nov statement" onChange={(e) => setForm({ ...form, source_reference: e.target.value })} /></label>
               <label>Classification<select value={form.classification} disabled={cat?.assumptionOnly} onChange={(e) => setForm({ ...form, classification: e.target.value })}><option>ACTUAL</option><option>ASSUMPTION</option></select></label>
               <label>Notes<input value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></label>
-              <div style={{ alignSelf: 'end' }}><button type="submit" className="btn-header">{form.lineage_id ? 'Save new version' : 'Save draft'}</button></div>
+              <div style={{ alignSelf: 'end', display: 'flex', gap: 6 }}>
+                <button type="submit" className="btn-header">{form.lineage_id ? 'Save new version' : 'Save draft'}</button>
+                {form.lineage_id && (
+                  <button type="button" className="btn-header" onClick={() => setForm(EMPTY)}>Cancel revision</button>
+                )}
+              </div>
             </form>
           )}
           {state.loading ? <p>Loading…</p> : INPUT_GROUPS.map(([g, gl]) => {
@@ -147,18 +176,34 @@ export default function FinancialInputsCenter({ activeFacility, userRole = 'view
               <div key={g} style={{ marginBottom: 10 }}>
                 <h4 style={{ margin: '8px 0 4px' }}>{gl}</h4>
                 <table style={{ width: '100%', fontSize: 12, borderCollapse: 'collapse' }}>
-                  <thead><tr>{['Input', 'Label', 'Period', 'Value', 'Basis', 'Source', 'Version', 'Status', ''].map((h) => <th key={h} style={{ textAlign: 'left', borderBottom: '1px solid #e2e8f0' }}>{h}</th>)}</tr></thead>
+                  <thead><tr>{['Input', 'Label', 'Period', 'Value', 'Basis', 'Source', 'Version', 'Status', ''].map((h) => <th key={h} style={{ textAlign: 'left', borderBottom: '1px solid var(--border-color, #e2e8f0)' }}>{h}</th>)}</tr></thead>
                   <tbody>{gr.map((r) => (
                     <tr key={r.id} style={{ opacity: r.status === 'SUPERSEDED' ? 0.55 : 1 }}>
                       <td>{INPUT_BY_KEY[r.input_key].label}</td><td>{r.label}{r.gl_account ? ` (GL ${r.gl_account})` : ''}</td><td>{period(r)}</td>
-                      <td style={{ textAlign: 'right' }}>{fmt(r)}</td><td>{r.classification}</td><td title={r.source_reference || ''}>{r.source}</td><td>v{r.version}</td>
+                      <td style={{ textAlign: 'right' }}>{fmt(r)}</td><td>{r.classification}</td><td title={r.source_reference || ''}>{formatSourceLabel(r.source)}</td><td>v{r.version}</td>
                       <td style={{ color: STATUS_COLOR[r.status] }} title={r.review_reason || ''}>{r.status.replace(/_/g, ' ')}</td>
                       <td style={{ whiteSpace: 'nowrap' }}>
                         {editKey(r.input_key) && r.status === 'DRAFT' && <button type="button" onClick={() => act(submitInput(r.id), 'Submitted for approval.')}>Submit</button>}
-                        {approveKey(r.input_key) && r.status === 'PENDING_APPROVAL' && <>
-                          <button type="button" onClick={() => act(reviewInput(r.id, 'APPROVE'), 'Approved; reports now use this value.')}>Approve</button>
-                          <button type="button" onClick={() => { const why = window.prompt('Reason for rejection'); if (why) act(reviewInput(r.id, 'REJECT', why), 'Rejected.'); }}>Reject</button>
-                        </>}
+                        {approveKey(r.input_key) && r.status === 'PENDING_APPROVAL' && (
+                          rejectingId === r.id ? (
+                            <span style={{ display: 'inline-flex', gap: 4, alignItems: 'center' }}>
+                              <input
+                                type="text"
+                                placeholder="Reason for rejection"
+                                value={rejectReason}
+                                onChange={(e) => setRejectReason(e.target.value)}
+                                style={{ fontSize: 11, padding: '2px 6px', width: 150 }}
+                              />
+                              <button type="button" onClick={() => { if (!rejectReason.trim()) { setMsg('Give a reason for the rejection.'); return; } act(reviewInput(r.id, 'REJECT', rejectReason.trim()), 'Rejected.'); setRejectingId(null); setRejectReason(''); }}>Confirm</button>
+                              <button type="button" onClick={() => { setRejectingId(null); setRejectReason(''); }}>Cancel</button>
+                            </span>
+                          ) : (
+                            <>
+                              <button type="button" onClick={() => act(reviewInput(r.id, 'APPROVE'), 'Approved; reports now use this value.')}>Approve</button>
+                              <button type="button" onClick={() => { setRejectingId(r.id); setRejectReason(''); }}>Reject</button>
+                            </>
+                          )
+                        )}
                         {editKey(r.input_key) && ['APPROVED', 'REJECTED'].includes(r.status) && !rows.some((x) => x.lineage_id === r.lineage_id && x.version > r.version) && (
                           <button type="button" onClick={() => { setForm({ ...EMPTY, ...Object.fromEntries(Object.keys(EMPTY).map((k) => [k, r[k] ?? ''])), value_json: r.value_json ? JSON.stringify(r.value_json) : '', lineage_id: r.lineage_id }); window.scrollTo?.(0, 0); }}>Revise</button>
                         )}
@@ -195,7 +240,7 @@ export default function FinancialInputsCenter({ activeFacility, userRole = 'view
                 {imp.headers.map((h) => <label key={h}>{h} → <select value={imp.mapping[h] || ''} onChange={(e) => remap(h, e.target.value)}><option value="">(ignore)</option>{IMPORT_FIELDS.map((f) => <option key={f}>{f}</option>)}</select></label>)}
               </div>
               <div>{imp.preview.rows.length} valid · {imp.preview.errors.length} error(s) · {imp.preview.duplicates.length} duplicate(s) in file</div>
-              {imp.preview.errors.length > 0 && <ul style={{ color: '#b42318' }}>{imp.preview.errors.slice(0, 50).map((e) => <li key={e.row}>Row {e.row}: {e.message}</li>)}</ul>}
+              {imp.preview.errors.length > 0 && <ul style={{ color: 'var(--accent-danger, #dc2626)' }}>{imp.preview.errors.slice(0, 50).map((e) => <li key={e.row}>Row {e.row}: {e.message}</li>)}</ul>}
               <table style={{ fontSize: 11, marginTop: 6 }}><tbody>{imp.preview.rows.slice(0, 25).map((r) => <tr key={r.sourceRow}><td>{r.sourceRow}</td><td>{r.input_key}</td><td>{r.label}</td><td>{r.period_start || (r.forecast_year ? `Y${r.forecast_year}` : r.effective_date)}</td><td style={{ textAlign: 'right' }}>{r.value_numeric}</td><td>{r.classification}</td></tr>)}</tbody></table>
               <button type="button" className="btn-header" disabled={!imp.preview.rows.length || imp.preview.errors.length > 0} onClick={confirmImport}>
                 Confirm import of {imp.preview.rows.length} row(s)
@@ -212,16 +257,19 @@ export default function FinancialInputsCenter({ activeFacility, userRole = 'view
           <p>Values found in this browser&apos;s earlier report settings. They were never verified. Select only figures you can support, choose a category and basis, and they are saved as DRAFT for approval. Nothing is uploaded unless you confirm.</p>
           {!cands.length ? <p>No browser-stored financial settings found for this facility.</p> : (
             <>
-              <table style={{ width: '100%' }}><tbody>{cands.map((c, i) => (
-                <tr key={c.id}>
-                  <td><input type="checkbox" checked={!!c.selected} onChange={(e) => setCands(cands.map((x, j) => (j === i ? { ...x, selected: e.target.checked } : x)))} /></td>
-                  <td>{c.origin}: {c.field}</td><td style={{ textAlign: 'right' }}>{c.value}</td>
-                  <td><select value={c.input.input_key || ''} onChange={(e) => setCands(cands.map((x, j) => (j === i ? { ...x, input: { ...x.input, input_key: e.target.value || null } } : x)))}>
+              <table style={{ width: '100%' }}><tbody>{cands.map((c, i) => {
+                const canSelect = isImportableCandidate(c);
+                return (
+                <tr key={c.id} style={{ opacity: canSelect ? 1 : 0.65 }}>
+                  <td><input type="checkbox" disabled={!canSelect} checked={canSelect && !!c.selected} onChange={(e) => setCands(cands.map((x, j) => (j === i ? { ...x, selected: e.target.checked } : x)))} /></td>
+                  <td>{c.origin}: {c.field}</td><td style={{ textAlign: 'right' }}>{c.value ?? '—'}</td>
+                  <td><select disabled={!canSelect} value={c.input.input_key || ''} onChange={(e) => setCands(cands.map((x, j) => (j === i ? { ...x, input: { ...x.input, input_key: e.target.value || null } } : x)))}>
                     <option value="">Choose category…</option>{INPUT_CATALOG.filter((k) => k.value === 'NUMBER').map((k) => <option key={k.key} value={k.key}>{k.label}</option>)}</select></td>
-                  <td><select value={c.input.classification || ''} onChange={(e) => setCands(cands.map((x, j) => (j === i ? { ...x, input: { ...x.input, classification: e.target.value } } : x)))}>
+                  <td><select disabled={!canSelect} value={c.input.classification || ''} onChange={(e) => setCands(cands.map((x, j) => (j === i ? { ...x, input: { ...x.input, classification: e.target.value } } : x)))}>
                     <option value="">Basis…</option><option>ACTUAL</option><option>ASSUMPTION</option></select></td>
-                  <td style={{ color: '#9a6700' }}>{c.note || ''}</td>
-                </tr>))}</tbody></table>
+                  <td style={{ color: 'var(--accent-warning, #b45309)' }}>{c.note || ''}</td>
+                </tr>);
+              })}</tbody></table>
               <button type="button" className="btn-header" disabled={!cands.some((c) => c.selected)} onClick={importLocal}>Save selected as drafts</button>
             </>
           )}
@@ -231,7 +279,7 @@ export default function FinancialInputsCenter({ activeFacility, userRole = 'view
       {tab === 'history' && (
         <table style={{ width: '100%', fontSize: 12 }}>
           <thead><tr>{['When', 'Action', 'Role', 'Details'].map((h) => <th key={h} style={{ textAlign: 'left' }}>{h}</th>)}</tr></thead>
-          <tbody>{events.map((e) => <tr key={e.id}><td>{String(e.created_at).slice(0, 19).replace('T', ' ')}</td><td>{e.action}</td><td>{e.actor_role || '—'}</td><td>{JSON.stringify(e.details)}</td></tr>)}</tbody>
+          <tbody>{events.map((e) => <tr key={e.id}><td>{e.created_at ? String(e.created_at).slice(0, 19).replace('T', ' ') : '—'}</td><td>{String(e.action || '').replace(/_/g, ' ')}</td><td>{e.actor_role ? String(e.actor_role).replace(/_/g, ' ') : '—'}</td><td>{formatHistoryDetails(e.details)}</td></tr>)}</tbody>
         </table>
       )}
     </div>

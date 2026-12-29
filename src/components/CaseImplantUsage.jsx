@@ -11,6 +11,7 @@ import {
 } from '../lib/caseImplantUsageService';
 import { db } from '../lib/supabase';
 import { buildCsv } from '../utils/secureExport';
+import { buildPatientLookup, resolveCaseIdentity, formatSurgeonLabel } from '../utils/caseIdentity';
 import {
   Cpu,
   Barcode,
@@ -35,27 +36,33 @@ import {
 } from 'lucide-react';
 import './CaseImplantUsage.css';
 
-export default function CaseImplantUsage({ activeFacility, userPermissions = [], surgeries: propSurgeries }) {
+export default function CaseImplantUsage({ activeFacility, patients = [], userPermissions = [], surgeries: propSurgeries }) {
   const [liveCases, setLiveCases] = useState([]);
   const [selectedCaseId, setSelectedCaseId] = useState('');
   const [devices, setDevices] = useState([]);
   const [loading, setLoading] = useState(false);
   const [actionError, setActionError] = useState('');
   const [actionSuccess, setActionSuccess] = useState('');
+  const patientLookup = useMemo(() => buildPatientLookup(patients), [patients]);
 
   useEffect(() => {
     let cancelled = false;
-    const mapSurgery = (s, idx) => ({
-      id: s.id,
-      caseNumber: s.case_number || `CASE-${s.id || idx + 1}`,
-      patientName: s.patient_name || s.patients?.name || (s.patient_id ? `Patient #${s.patient_id}` : 'Recorded Patient'),
-      surgeonName: s.doctor_name || s.doctor || s.surgeon_name || 'Attending Surgeon',
-      cptCode: Array.isArray(s.cpt_codes) && s.cpt_codes.length > 0 ? String(s.cpt_codes[0]) : (s.cpt_code || '—'),
-      procedureName: s.procedure_name || s.label || s.specialty || 'Surgical Procedure',
-      orRoom: s.or_room || s.or || 'OR 1',
-      date: s.date || '—',
-      status: s.status || 'SCHEDULED'
-    });
+    const mapSurgery = (s, idx) => {
+      const identity = resolveCaseIdentity(s, patientLookup);
+      return {
+        id: s.id,
+        caseNumber: s.case_number || `CASE-${s.id || idx + 1}`,
+        patientName: identity.patientName,
+        patientMrn: identity.mrn,
+        displayTitle: identity.displayTitle,
+        surgeonName: identity.surgeonName,
+        cptCode: Array.isArray(s.cpt_codes) && s.cpt_codes.length > 0 ? String(s.cpt_codes[0]) : (s.cpt_code || '—'),
+        procedureName: s.procedure_name || s.label || s.specialty || 'Surgical Procedure',
+        orRoom: s.or_room || s.or || 'OR 1',
+        date: s.date || '—',
+        status: s.status || 'SCHEDULED'
+      };
+    };
 
     const loadCases = async () => {
       try {
@@ -76,7 +83,7 @@ export default function CaseImplantUsage({ activeFacility, userPermissions = [],
     };
     loadCases();
     return () => { cancelled = true; };
-  }, [activeFacility?.id, propSurgeries]);
+  }, [activeFacility?.id, propSurgeries, patientLookup]);
 
   // Barcode Console State
   const [barcodeInput, setBarcodeInput] = useState('');
@@ -361,7 +368,7 @@ export default function CaseImplantUsage({ activeFacility, userPermissions = [],
     try {
       await caseImplantUsageService.closeCaseImplantDocumentation(selectedCaseId);
       await loadCaseData();
-      setActionSuccess(`Case #${selectedCaseId} locked. Further changes need a correction with a reason.`);
+      setActionSuccess(`${activeCase.displayTitle || `Case #${selectedCaseId}`} (${activeCase.surgeonName}) locked. Further changes need a correction with a reason.`);
     } catch (err) {
       setActionError('Case not locked. ' + err.message);
     } finally {
@@ -378,7 +385,7 @@ export default function CaseImplantUsage({ activeFacility, userPermissions = [],
       await caseImplantUsageService.unlockCaseImplantDocumentation(selectedCaseId, null, unlockReason);
       setUnlockOpen(false);
       await loadCaseData();
-      setActionSuccess(`Case #${selectedCaseId} unlocked for editing.`);
+      setActionSuccess(`${activeCase.displayTitle || `Case #${selectedCaseId}`} (${activeCase.surgeonName}) unlocked for editing.`);
     } catch (err) {
       setUnlockError('Case not unlocked. ' + err.message);
     } finally {
@@ -480,7 +487,7 @@ export default function CaseImplantUsage({ activeFacility, userPermissions = [],
           </div>
           <div className="ciu-case-meta">
             <h2>
-              Case #{activeCase.id}: {activeCase.procedureName}
+              {activeCase.id ? (activeCase.displayTitle || `Case #${activeCase.id}`) : 'No Case Selected'}: {activeCase.procedureName}
               <span className={`ciu-status-pill ${summary.isClosed ? 'locked' : 'active'}`}>
                 {summary.isClosed ? <Lock size={12} /> : <CheckCircle2 size={12} />}
                 {summary.isClosed ? 'DOCUMENTATION CLOSED' : 'INTRA-OP ACTIVE'}
@@ -503,7 +510,7 @@ export default function CaseImplantUsage({ activeFacility, userPermissions = [],
               <option value="">No surgical cases in active facility/filter</option>
             ) : liveCases.slice(0, 150).map((c) => (
               <option key={c.id} value={c.id}>
-                {c.caseNumber} - {c.surgeonName} ({c.cptCode}) [{c.date}]
+                {c.displayTitle || c.caseNumber} - {c.surgeonName} ({c.cptCode}) [{c.date}]
               </option>
             ))}
           </select>
@@ -548,7 +555,7 @@ export default function CaseImplantUsage({ activeFacility, userPermissions = [],
         <div className="ciu-ribbon-divider" />
         <div className="ciu-ribbon-item">
           <User size={15} style={{ color: '#34d399' }} />
-          <span>Patient: <strong>{activeCase.patientName}</strong></span>
+          <span>MRN / Patient: <strong>{activeCase.patientMrn ? `${activeCase.patientMrn} — ` : ''}{activeCase.patientName}</strong></span>
         </div>
         <div className="ciu-ribbon-divider" />
         <div className="ciu-ribbon-item">
@@ -955,7 +962,7 @@ export default function CaseImplantUsage({ activeFacility, userPermissions = [],
               </div>
               <div className="ciu-modal-body">
                 <p style={{ margin: 0, fontSize: '0.85rem' }}>
-                  Case #{scanDraft.surgery_id}{String(activeCase.id) === String(scanDraft.surgery_id) ? ` • ${activeCase.patientName}` : ''}.
+                  {String(activeCase.id) === String(scanDraft.surgery_id) ? `${activeCase.displayTitle} • ${activeCase.surgeonName}` : `Case #${scanDraft.surgery_id}`}.
                   {' '}Check every value against the package label. Blank fields were not in the barcode.
                 </p>
                 <div className="ciu-form-group">
@@ -1123,7 +1130,7 @@ export default function CaseImplantUsage({ activeFacility, userPermissions = [],
           <div className="ciu-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="ciu-unlock-title">
             <form onSubmit={handleConfirmUnlock}>
               <div className="ciu-modal-header">
-                <h3 id="ciu-unlock-title">Unlock Case #{selectedCaseId}</h3>
+                <h3 id="ciu-unlock-title">Unlock {activeCase.displayTitle || `Case #${selectedCaseId}`}</h3>
               </div>
               <div className="ciu-modal-body">
                 <div className="ciu-form-group">
@@ -1446,18 +1453,29 @@ export default function CaseImplantUsage({ activeFacility, userPermissions = [],
                       </tr>
                     </thead>
                     <tbody>
-                      {recallResults.map((r) => (
+                      {recallResults.map((r) => {
+                        const rId = resolveCaseIdentity({
+                          patient_id: r.patient_id,
+                          patient_mrn: r.patient_mrn || r.mrn,
+                          patient_name: r.patient_name,
+                          doctor_name: r.surgeon_name
+                        }, patientLookup);
+                        return (
                         <tr key={r.case_device_id || r.surgery_id}>
                           <td><strong>#{r.surgery_id}</strong></td>
                           <td>{r.surgery_date}</td>
-                          <td style={{ fontWeight: '600' }}>{r.patient_name}</td>
-                          <td>{r.surgeon_name}</td>
+                          <td style={{ fontWeight: '600' }}>
+                            <div>{rId.patientName}</div>
+                            <div style={{ fontSize: '0.72rem', fontWeight: 400, color: '#64748b' }}>{rId.mrn}</div>
+                          </td>
+                          <td>{formatSurgeonLabel(r.surgeon_name)}</td>
                           <td>{r.device_name}</td>
                           <td>
                             <code>{[r.lot_number && `LOT ${r.lot_number}`, r.serial_number && `SN ${r.serial_number}`].filter(Boolean).join(' / ') || '—'}</code>
                           </td>
                         </tr>
-                      ))}
+                        );
+                      })}
                     </tbody>
                   </table>
                 )}

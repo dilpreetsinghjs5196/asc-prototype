@@ -52,6 +52,8 @@
   gap: 16px;
   padding-bottom: 8px;
   border-bottom: 1px solid #e2e8f0;
+  flex-wrap: wrap;
+  max-width: 100%;
 }
 
 .dp-header-main {
@@ -287,6 +289,9 @@
   gap: 8px;
   border-bottom: 2px solid #e2e8f0;
   padding-bottom: 0;
+  overflow-x: auto;
+  max-width: 100%;
+  -webkit-overflow-scrolling: touch;
 }
 
 .dp-subtab-btn {
@@ -1039,3 +1044,8 @@
 }
 
 
+
+@media (max-width: 640px) {
+  .dp-percentile-ladder { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dp-grid-3, .dp-percentile-radio-group { grid-template-columns: 1fr; }
+}

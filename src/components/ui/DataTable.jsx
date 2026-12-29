@@ -228,7 +228,7 @@ export default function DataTable({
                     onClick={() => handleSort(col)}
                   >
                     <span className="maestro-dt-th-inner">
-                      <span>{col.header}</span>
+                      <span>{col.header ?? col.label}</span>
                       {isSortable && (
                         <span className={`maestro-dt-sort-icon ${isActive ? 'active' : ''}`}>
                           {isActive ? (sortDir === 'asc' ? <ArrowUp size={12} /> : <ArrowDown size={12} />) : <ArrowUpDown size={12} />}

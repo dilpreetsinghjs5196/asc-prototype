@@ -11,7 +11,9 @@ import {
   X,
   FileText,
   ClipboardCheck,
-  ShieldCheck
+  ShieldCheck,
+  Printer,
+  Download
 } from 'lucide-react';
 import {
   CANONICAL_BLOCK_TIERS,
@@ -32,6 +34,7 @@ import {
 } from '../services/orBlockReportService';
 import { buildLiveReportViewPayloads } from '../services/liveCaseLogAnalyticsService';
 import { loadFacilityOpexConfig } from '../utils/facilityOpexConfig';
+import { downloadRowsCsv, printReportView } from '../utils/reportExportUtils';
 import './OrBlockReportView.css';
 
 const TIER_BADGE_CLASS = {
@@ -64,7 +67,7 @@ export default function OrBlockReportView({
       : null
   ), [isLiveMode, surgeries, surgeonsList, operatingRooms, orBlockSchedule, payers, cptCodes, staffList, activeFacility]);
   const facilityId = useMemo(() => normalizeFacilityId(activeFacility), [activeFacility]);
-  const facilityName = typeof activeFacility === 'object' && activeFacility?.name ? activeFacility.name : 'Naples Surgery Center';
+  const facilityName = typeof activeFacility === 'object' && activeFacility?.name ? activeFacility.name : 'Active Surgery Center';
 
   const [activeSubTab, setActiveSubTab] = useState('leaderboard'); // 'leaderboard' | 'suites' | 'releases' | 'governance'
   const [selectedEditionId, setSelectedEditionId] = useState('obr-ed-202611');
@@ -87,6 +90,8 @@ export default function OrBlockReportView({
   const [releaseEvents, setReleaseEvents] = useState([]);
   const [mecActions, setMecActions] = useState([]);
   const [dispatchLogs, setDispatchLogs] = useState([]);
+  const [liveMecActions, setLiveMecActions] = useState([]);
+  const [liveDispatches, setLiveDispatches] = useState([]);
 
   const [draftConfig, setDraftConfig] = useState({
     target_block_utilization_pct: 75,
@@ -121,10 +126,6 @@ export default function OrBlockReportView({
 
         if (!isMounted) return;
         setConfig(cfg);
-        setSuiteBenchmarks(bms);
-        setReleaseEvents(rels);
-        setMecActions(acts);
-        setDispatchLogs(dsps);
         const cardsToSet = isLiveMode && liveReports
           ? liveReports.orBlock.scorecards.filter((c) => (
               (selectedTier === 'ALL' || c.block_tier === selectedTier) &&
@@ -132,10 +133,28 @@ export default function OrBlockReportView({
             ))
           : cards;
         if (isLiveMode && liveReports) {
+          const liveRooms = liveReports.ent?.orBlockReport?.activePeriodRooms || [];
+          const liveSuites = (liveRooms.length > 0 ? liveRooms : liveReports.orBlock.scorecards).map((r, idx) => ({
+            id: `live-sb-${idx + 1}`,
+            suite_name: r.room_name || r.suite_name || `OR ${idx + 1}`,
+            target_utilization_pct: cfg.target_block_utilization_pct ?? 75,
+            target_turnover_minutes: cfg.max_allowable_turnover_mins ?? 25,
+            fcots_target_pct: 90,
+            revenue_per_hour_target_usd: cfg.hourly_margin_benchmark_usd ?? 1250,
+          }));
           setTelemetry(liveReports.orBlock.telemetry);
           setEditions(liveReports.orBlock.editions);
+          setSelectedEditionId(liveReports.orBlock.editions[0]?.id || 'obr-live-1');
           setScorecards(cardsToSet);
+          setSuiteBenchmarks(liveSuites);
+          setReleaseEvents([]);
+          setMecActions(liveMecActions);
+          setDispatchLogs(liveDispatches);
         } else {
+          setSuiteBenchmarks(bms);
+          setReleaseEvents(rels);
+          setMecActions(acts);
+          setDispatchLogs(dsps);
           setTelemetry(tel);
           setEditions(eds);
           setScorecards(cards);
@@ -177,6 +196,15 @@ export default function OrBlockReportView({
   const handleCompileEdition = async () => {
     setIsCompiling(true);
     try {
+      if (isLiveMode && liveReports) {
+        setRefreshKey(k => k + 1);
+        setBanner({
+          show: true,
+          type: 'success',
+          message: `Refreshed OR Block metrics (${telemetry?.facility_adjusted_util_pct ?? 0}% adjusted utilization).`
+        });
+        return;
+      }
       const res = await compileOrBlockEdition(facilityId, { period_code: '2026-12' });
       setSelectedEditionId(res.edition.id);
       setRefreshKey(k => k + 1);
@@ -195,13 +223,32 @@ export default function OrBlockReportView({
   const handleDispatch = async () => {
     if (!editions[0]) return;
     try {
+      if (isLiveMode && liveReports) {
+        const log = {
+          id: `obr-live-dsp-${Date.now()}`,
+          rpt_execution_code: `OBR-DIST-${Date.now().toString().slice(-6)}`,
+          delivery_channel: 'INTERNAL_LOG',
+          export_format: 'CSV/PRINT',
+          recipient_count: 1,
+          dispatch_status: 'LOGGED',
+          sha256_sync_seal: telemetry?.latest_sync_seal || `sha256-obr-${Date.now().toString(16)}`,
+        };
+        setLiveDispatches((prev) => [log, ...prev]);
+        setDispatchLogs((prev) => [log, ...prev]);
+        setBanner({
+          show: true,
+          type: 'success',
+          message: `OR Block report distribution logged (${log.rpt_execution_code}).`
+        });
+        return;
+      }
       const edId = selectedEditionId || editions[0].id;
       const log = await dispatchOrBlockDigest(facilityId, edId);
       setRefreshKey(k => k + 1);
       setBanner({
         show: true,
         type: 'success',
-        message: `OR Block report packet dispatched via H0 (${log.rpt_execution_code}).`
+        message: `OR Block report packet logged (${log.rpt_execution_code}).`
       });
     } catch (err) {
       setBanner({ show: true, type: 'error', message: err.message });
@@ -224,6 +271,26 @@ export default function OrBlockReportView({
     e.preventDefault();
     if (!activeBlock) return;
     try {
+      if (isLiveMode && liveReports) {
+        if (!mecNote || mecNote.trim().length < 5) {
+          throw new Error('MEC governance note must be at least 5 characters.');
+        }
+        const act = {
+          id: `obr-live-mec-${Date.now()}`,
+          block_owner_code: activeBlock.block_owner_code,
+          action_type: mecActionType,
+          hours_delta: Number(hoursDelta || 0),
+          actor_email: 'or_director@facility.local',
+          actor_role: 'OR Committee',
+          notes: mecNote.trim(),
+          sha256_seal: `sha256-obr-mec-${Date.now().toString(16)}`,
+        };
+        setLiveMecActions((prev) => [act, ...prev]);
+        setMecActions((prev) => [act, ...prev]);
+        setMecNote('');
+        setBanner({ show: true, type: 'success', message: `MEC governance action logged for ${activeBlock.block_owner_code}.` });
+        return;
+      }
       await recordMecGovernanceAction(facilityId, activeBlock.id, {
         action_type: mecActionType,
         hours_delta: Number(hoursDelta || 0),
@@ -237,8 +304,27 @@ export default function OrBlockReportView({
     }
   };
 
+  const handleExportCsv = () => {
+    const file = `or-block-utilization-report-${editions[0]?.period_code || 'live'}.csv`;
+    downloadRowsCsv(file, [
+      { key: 'rank_in_facility', label: 'Rank' },
+      { key: 'block_owner_name', label: 'Owner / Suite' },
+      { key: 'suite_name', label: 'Suite' },
+      { key: 'specialty', label: 'Specialty' },
+      { key: 'allocated_minutes', label: 'Allocated (min)' },
+      { key: 'utilized_in_block_minutes', label: 'Utilized (min)' },
+      { key: 'on_time_released_minutes', label: 'Released (min)' },
+      { key: 'abandoned_idle_minutes', label: 'Unused (min)' },
+      { key: 'raw_utilization_pct', label: 'Raw Util %' },
+      { key: 'adjusted_utilization_pct', label: 'Adjusted Util %' },
+      { key: 'opportunity_cost_usd', label: 'Opportunity Cost ($)' },
+      { key: 'block_tier', label: 'Tier' },
+    ], scorecards);
+    setBanner({ show: true, type: 'success', message: `Exported ${file}.` });
+  };
+
   const fmtCurrency = (v) =>
-    new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(Number(v || 0));
+    new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(v || 0));
 
   const fmtHours = (mins) => `${(Number(mins || 0) / 60).toFixed(1)}h`;
 
@@ -249,21 +335,27 @@ export default function OrBlockReportView({
         <div className="obr-header-title">
           <div className="obr-title-icon"><CalendarDays size={20} /></div>
           <div>
-            <h2>OR Utilization, Block Releases & Financial Yield Report (H7)</h2>
+            <h2>OR Utilization, Block Releases & Financial Yield Report</h2>
             <p className="obr-subtitle">
               {facilityName} · Block Utilization (Utilized / Net Allocated) vs 540m OR Utilization · {config?.release_notice_cutoff_hours ?? 72}h Release Cutoff
             </p>
           </div>
         </div>
         <div className="obr-header-actions">
+          <button type="button" className="obr-btn-secondary" onClick={handleExportCsv}>
+            <Download size={14} /> Export CSV
+          </button>
+          <button type="button" className="obr-btn-secondary" onClick={() => printReportView(`${facilityName} - OR Utilization & Block Report`)}>
+            <Printer size={14} /> Print
+          </button>
           <button type="button" className="obr-btn-secondary" onClick={() => setIsConfigOpen(true)}>
             <Sliders size={14} /> Utilization Targets
           </button>
           <button type="button" className="obr-btn-secondary" onClick={handleCompileEdition} disabled={isCompiling}>
-            <TrendingUp size={14} /> {isCompiling ? 'Compiling...' : 'Compile Edition'}
+            <TrendingUp size={14} /> {isCompiling ? 'Refreshing...' : (isLiveMode ? 'Refresh Report' : 'Compile Edition')}
           </button>
           <button type="button" className="obr-btn-primary" onClick={handleDispatch}>
-            <Send size={14} /> Dispatch H0 Packet
+            <Send size={14} /> Log Distribution
           </button>
         </div>
       </div>
@@ -631,7 +723,7 @@ export default function OrBlockReportView({
           </div>
 
           <div className="obr-card-panel">
-            <h3>H0 Confidential Dispatch History (RPT-H7-OR-BLOCK)</h3>
+            <h3>Confidential Distribution History</h3>
             <div className="obr-table-wrap">
               <table className="obr-table">
                 <thead>

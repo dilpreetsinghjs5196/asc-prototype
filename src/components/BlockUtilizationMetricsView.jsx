@@ -14,7 +14,8 @@ import {
   Sparkles,
   Layers,
   Download,
-  Printer
+  Printer,
+  Calculator
 } from 'lucide-react';
 import ModuleOverviewAnalysisView from './ModuleOverviewAnalysisView';
 import {
@@ -104,6 +105,7 @@ export default function BlockUtilizationMetricsView({
 
   // Modal State: Rightsizing Action
   const [showActionModal, setShowActionModal] = useState(false);
+  const [showHoardingModal, setShowHoardingModal] = useState(false);
   const [selectedLedger, setSelectedLedger] = useState(null);
   const [actionFormData, setActionFormData] = useState(() => ({
     action_type: 'RIGHTSIZE_DOWNGRADE',
@@ -269,6 +271,112 @@ export default function BlockUtilizationMetricsView({
     return [...blockLedgers].sort((a, b) => b.wastage_opportunity_cost - a.wastage_opportunity_cost);
   }, [blockLedgers]);
 
+  const hoardingBreakdown = useMemo(() => {
+    const rows = wastageLeaderboard.map((w) => {
+      const unusedMins = Number(w.unused_abandoned_minutes || 0);
+      const unusedHrsExact = unusedMins / 60;
+      const utilizedMins = Number(w.utilized_minutes || 0);
+      const utilizedHrsExact = utilizedMins / 60;
+      const totalMargin = Number(w.surgeon_total_margin || 0);
+      const hourlyRate = Number(w.avg_margin_per_or_hour ?? 1250);
+      const cost = Number(w.wastage_opportunity_cost || 0);
+      const rateSource = w.opportunity_cost_rate_source || 'FACILITY_BENCHMARK';
+      const rateLabel = rateSource === 'SURGEON_ACTUAL'
+        ? 'Surgeon Avg'
+        : (rateSource === 'FACILITY_AVG' ? 'Facility Avg' : 'Benchmark ($1,250)');
+      return {
+        ...w,
+        unusedMins,
+        unusedHrsExact,
+        utilizedMins,
+        utilizedHrsExact,
+        totalMargin,
+        hourlyRate,
+        cost,
+        rateSource,
+        rateLabel
+      };
+    });
+
+    const totalUnusedMins = rows.reduce((s, r) => s + r.unusedMins, 0);
+    const totalUnusedHrsExact = totalUnusedMins / 60;
+    const totalCost = rows.reduce((s, r) => s + r.cost, 0);
+    const totalMargin = rows.reduce((s, r) => s + r.totalMargin, 0);
+    const blendedRate = totalUnusedHrsExact > 0 ? totalCost / totalUnusedHrsExact : 0;
+    const surgeonActualCount = rows.filter((r) => r.rateSource === 'SURGEON_ACTUAL').length;
+    const facilityAvgCount = rows.filter((r) => r.rateSource === 'FACILITY_AVG').length;
+    const benchmarkCount = rows.filter((r) => r.rateSource === 'FACILITY_BENCHMARK').length;
+
+    return {
+      rows,
+      totalUnusedMins,
+      totalUnusedHrsExact,
+      totalCost,
+      totalMargin,
+      blendedRate,
+      surgeonActualCount,
+      facilityAvgCount,
+      benchmarkCount
+    };
+  }, [wastageLeaderboard]);
+
+  const formatExactHrs = (hours) => {
+    const num = Number(hours) || 0;
+    return Number(num.toFixed(4)).toString();
+  };
+
+  useEffect(() => {
+    if (!showHoardingModal) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setShowHoardingModal(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showHoardingModal]);
+
+  const handleExportHoardingCsv = () => {
+    const headers = [
+      'Rank',
+      'Surgeon',
+      'Suite',
+      'Allocated Mins',
+      'Utilized Mins',
+      'Utilized Hrs',
+      'Surgeon Total Margin',
+      'Avg Margin Per OR Hr',
+      'Rate Source',
+      'Abandoned Unused Mins',
+      'Abandoned Unused Hrs',
+      'Opportunity Cost'
+    ];
+    const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const lines = [headers.join(',')];
+    hoardingBreakdown.rows.forEach((r, idx) => {
+      lines.push([
+        idx + 1,
+        esc(r.surgeon_name),
+        esc(r.room_number),
+        r.allocated_minutes || 0,
+        r.utilizedMins,
+        formatExactHrs(r.utilizedHrsExact),
+        r.totalMargin.toFixed(2),
+        r.hourlyRate.toFixed(2),
+        esc(r.rateLabel),
+        r.unusedMins,
+        formatExactHrs(r.unusedHrsExact),
+        r.cost.toFixed(2)
+      ].join(','));
+    });
+    const url = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `hoarding-opportunity-cost-breakdown-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  };
+
   // Open Governance Review Modal
   const handleOpenActionModal = (ledger) => {
     setSelectedLedger(ledger);
@@ -404,14 +512,33 @@ export default function BlockUtilizationMetricsView({
           </div>
         </div>
 
-        <div className="metric-card card-accent-crimson" style={{ cursor: 'help' }} title="Hoarding Opportunity Cost: Estimated forfeited facility contribution margin from abandoned block hours ($1,250/hr).">
+        <div
+          className="metric-card card-accent-crimson metric-card-clickable"
+          role="button"
+          tabIndex={0}
+          aria-label="Open Hoarding Opportunity Cost calculation breakdown modal"
+          onClick={() => setShowHoardingModal(true)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              setShowHoardingModal(true);
+            }
+          }}
+          title="Click to inspect the exact per-surgeon Hoarding Opportunity Cost calculation."
+        >
           <div className="metric-header">
             <span className="metric-title">Hoarding Opportunity Cost</span>
             <DollarSign size={18} className="text-crimson" />
           </div>
-          <div className="metric-value">${kpis.totalOpportunityCost.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
+          <div className="metric-value">${kpis.totalOpportunityCost.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
           <div className="metric-footer">
-            Valued at $1,250.00/hr facility margin
+            {kpis.totalWastedHours > 0 && kpis.weightedAvgHourlyRate > 0
+              ? `Per-surgeon unused hrs × avg $/hr (blended $${kpis.weightedAvgHourlyRate.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}/hr)`
+              : 'Per-surgeon unused hrs × surgeon avg $/hr'}
+          </div>
+          <div className="metric-click-hint">
+            <Calculator size={12} />
+            <span>Click to see calculation</span>
           </div>
         </div>
 
@@ -553,7 +680,14 @@ export default function BlockUtilizationMetricsView({
                     filteredLedgers.map(l => {
                       const actionMeta = RIGHTSIZING_ACTIONS[l.rightsizing_action || l.recommended_action] || RIGHTSIZING_ACTIONS.MAINTAIN;
                       const allocHrs = (l.allocated_minutes / 60).toFixed(1);
-                      const utilHrs = (l.utilized_minutes / 60).toFixed(1);
+                      const isBlockHolder = l.allocation_mode !== 'OPEN_POOL';
+                      const primaryUtilMins = isBlockHolder && l.in_block_minutes !== undefined
+                        ? Number(l.in_block_minutes)
+                        : Number(l.utilized_minutes || 0);
+                      const utilHrs = (primaryUtilMins / 60).toFixed(1);
+                      const outOfBlockHrs = isBlockHolder && Number(l.out_of_block_minutes) > 0
+                        ? (Number(l.out_of_block_minutes) / 60).toFixed(1)
+                        : null;
                       const onTimeHrs = (l.on_time_released_minutes / 60).toFixed(1);
 
                       return (
@@ -573,7 +707,7 @@ export default function BlockUtilizationMetricsView({
                               <span className="cell-subtext">
                                 {l.allocation_mode === 'OPEN_POOL'
                                   ? 'Booked as needed (no fixed block)'
-                                  : `${l.raw_utilization_pct}% raw util`}
+                                  : `${l.raw_utilization_pct}% raw util${outOfBlockHrs ? ` · +${outOfBlockHrs}h out-of-block` : ''}`}
                               </span>
                             </div>
                           </td>
@@ -1041,7 +1175,7 @@ export default function BlockUtilizationMetricsView({
               <TrendingDown size={18} className="text-crimson" />
               <h3>Block Wastage & Opportunity Cost Financial Leaderboard</h3>
               <span className="table-hint">
-                Calculates realized financial margin forfeiture: Unused Abandoned Hours × $1,250.00/hr facility contribution margin.
+                Calculates each surgeon&apos;s Unused Abandoned Hours × Surgeon Avg Margin/OR Hr (using facility live avg when 0 cases in period), then sums to facility total.
               </span>
             </div>
 
@@ -1054,7 +1188,8 @@ export default function BlockUtilizationMetricsView({
                     <th style={{ cursor: 'help' }} title="Specialty: Primary clinical specialty.">Specialty</th>
                     <th style={{ cursor: 'help' }} title="Allocated Hours: Total block hours assigned.">Allocated Hours</th>
                     <th style={{ cursor: 'help' }} title="Abandoned Unused Hours: Unutilized and unreleased prime-time block hours.">Abandoned Unused Hours</th>
-                    <th style={{ cursor: 'help' }} title="Hoarding Opportunity Cost: Forfeited contribution margin (Abandoned Hours x $1,250/hr).">Hoarding Opportunity Cost</th>
+                    <th style={{ cursor: 'help' }} title="Avg Margin / OR Hr: Each surgeon's average contribution margin per utilized OR hour (falls back to facility live avg when 0 cases in period, or $1,250/hr benchmark if no margin data).">Avg Margin / OR Hr</th>
+                    <th style={{ cursor: 'help' }} title="Hoarding Opportunity Cost: Surgeon's Abandoned Unused Hours × Surgeon Avg Margin/OR Hr.">Hoarding Opportunity Cost</th>
                     <th style={{ cursor: 'help' }} title="Release Discipline: On-time surrender compliance rate.">Release Discipline</th>
                     <th style={{ cursor: 'help' }} title="Governance Risk Rating: Risk classification for MEC review.">Governance Risk Rating</th>
                   </tr>
@@ -1063,6 +1198,10 @@ export default function BlockUtilizationMetricsView({
                   {wastageLeaderboard.map((w, idx) => {
                     const wastedHrs = (w.unused_abandoned_minutes / 60).toFixed(1);
                     const allocHrs = (w.allocated_minutes / 60).toFixed(1);
+                    const hourlyRate = Number(w.avg_margin_per_or_hour ?? 1250);
+                    const rateLabel = w.opportunity_cost_rate_source === 'SURGEON_ACTUAL'
+                      ? 'Surgeon avg'
+                      : (w.opportunity_cost_rate_source === 'FACILITY_AVG' ? 'Facility avg' : 'Benchmark');
 
                     return (
                       <tr key={w.id}>
@@ -1087,6 +1226,12 @@ export default function BlockUtilizationMetricsView({
                           <strong className={w.unused_abandoned_minutes > 1000 ? 'text-crimson' : 'text-amber'}>
                             {wastedHrs} hrs
                           </strong>
+                        </td>
+                        <td>
+                          <div className="numeric-cell">
+                            <strong>${hourlyRate.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}/hr</strong>
+                            <span className="cell-subtext">{rateLabel}</span>
+                          </div>
                         </td>
                         <td>
                           <strong className="text-crimson font-large">
@@ -1185,6 +1330,196 @@ export default function BlockUtilizationMetricsView({
         </div>
       )}
 
+      {/* Modal: Hoarding Opportunity Cost Calculation Breakdown */}
+      {showHoardingModal && (
+        <div
+          className="or-blockutil-modal-backdrop"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowHoardingModal(false);
+          }}
+        >
+          <div
+            className="or-blockutil-modal-container or-blockutil-modal-wide"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="hoarding-modal-title"
+          >
+            <div className="or-blockutil-modal-header">
+              <div className="or-blockutil-modal-title-group">
+                <Calculator size={18} className="text-crimson" />
+                <h3 id="hoarding-modal-title" className="or-blockutil-modal-title">
+                  Hoarding Opportunity Cost — Calculation Breakdown
+                </h3>
+              </div>
+              <button
+                type="button"
+                className="or-blockutil-modal-close-btn"
+                aria-label="Close calculation modal"
+                onClick={() => setShowHoardingModal(false)}
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="or-blockutil-modal-body">
+              <div className="hoarding-formula-banner">
+                <div className="hoarding-formula-label">Exact Mathematical Formula</div>
+                <div className="hoarding-formula-expr">
+                  Total Hoarding Cost = &Sigma; (Surgeon Abandoned Unused Hrs &times; Surgeon Avg Margin / OR Hr)
+                </div>
+                <div className="hoarding-formula-sub">
+                  Where <strong>Surgeon Avg Margin / OR Hr</strong> = Surgeon Total Contribution Margin &divide; Utilized OR Hours
+                  (falls back to live <strong>Facility Avg</strong> when a block holder has 0 cases or non-positive margin in the period, or <strong>$1,250.00/hr</strong> benchmark if no positive margin exists).
+                </div>
+              </div>
+
+              <div className="hoarding-kpi-grid">
+                <div className="hoarding-kpi-tile">
+                  <span className="hoarding-kpi-label">Total Opportunity Cost</span>
+                  <strong className="hoarding-kpi-value text-crimson">
+                    ${hoardingBreakdown.totalCost.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </strong>
+                  <span className="hoarding-kpi-sub">Sum of {hoardingBreakdown.rows.length} block holder{hoardingBreakdown.rows.length === 1 ? '' : 's'}</span>
+                </div>
+                <div className="hoarding-kpi-tile">
+                  <span className="hoarding-kpi-label">Abandoned Unused Time</span>
+                  <strong className="hoarding-kpi-value text-amber">
+                    {formatExactHrs(hoardingBreakdown.totalUnusedHrsExact)} hrs
+                  </strong>
+                  <span className="hoarding-kpi-sub">{hoardingBreakdown.totalUnusedMins.toLocaleString()} exact mins</span>
+                </div>
+                <div className="hoarding-kpi-tile">
+                  <span className="hoarding-kpi-label">Blended Avg Rate</span>
+                  <strong className="hoarding-kpi-value">
+                    ${hoardingBreakdown.blendedRate.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}/hr
+                  </strong>
+                  <span className="hoarding-kpi-sub">Total Cost &divide; Total Unused Hrs</span>
+                </div>
+                <div className="hoarding-kpi-tile">
+                  <span className="hoarding-kpi-label">Rate Sources</span>
+                  <strong className="hoarding-kpi-value" style={{ fontSize: '0.95rem' }}>
+                    {hoardingBreakdown.surgeonActualCount} Surgeon &middot; {hoardingBreakdown.facilityAvgCount} Facility
+                  </strong>
+                  <span className="hoarding-kpi-sub">
+                    {hoardingBreakdown.benchmarkCount > 0 ? `${hoardingBreakdown.benchmarkCount} benchmark ($1,250/hr)` : '0 benchmark fallbacks'}
+                  </span>
+                </div>
+              </div>
+
+              <div className="table-responsive hoarding-table-wrap">
+                <table className="or-blockutil-table">
+                  <thead>
+                    <tr>
+                      <th>Surgeon</th>
+                      <th>Suite</th>
+                      <th>Utilized Time</th>
+                      <th>Total Margin</th>
+                      <th>Avg Margin / OR Hr</th>
+                      <th>Unused Abandoned</th>
+                      <th>Step-by-Step Math</th>
+                      <th>Opportunity Cost</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {hoardingBreakdown.rows.length === 0 ? (
+                      <tr>
+                        <td colSpan={8} className="empty-table-cell">
+                          No block-holding surgeons with scheduled blocks in this period.
+                        </td>
+                      </tr>
+                    ) : (
+                      hoardingBreakdown.rows.map((r) => (
+                        <tr key={r.id}>
+                          <td>
+                            <div className="surgeon-info-cell">
+                              <strong>{r.surgeon_name}</strong>
+                              <span className="block-subname">{r.case_count || 0} case{r.case_count === 1 ? '' : 's'} ({r.in_block_case_count || 0} in-block)</span>
+                            </div>
+                          </td>
+                          <td><span className="badge-room">{r.room_number}</span></td>
+                          <td>
+                            <div className="numeric-cell">
+                              <span>{formatExactHrs(r.utilizedHrsExact)} hrs</span>
+                              <span className="cell-subtext">{r.utilizedMins.toLocaleString()} mins</span>
+                            </div>
+                          </td>
+                          <td>
+                            <span>${r.totalMargin.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                          </td>
+                          <td>
+                            <div className="numeric-cell">
+                              <strong>${r.hourlyRate.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}/hr</strong>
+                              <span className={`hoarding-rate-badge hoarding-rate-${r.rateSource === 'SURGEON_ACTUAL' ? 'actual' : (r.rateSource === 'FACILITY_AVG' ? 'facility' : 'bench')}`}>
+                                {r.rateLabel}
+                              </span>
+                            </div>
+                          </td>
+                          <td>
+                            <div className="numeric-cell">
+                              <strong className={r.unusedMins > 0 ? 'text-amber' : 'text-slate'}>
+                                {formatExactHrs(r.unusedHrsExact)} hrs
+                              </strong>
+                              <span className="cell-subtext">{r.unusedMins.toLocaleString()} mins</span>
+                            </div>
+                          </td>
+                          <td>
+                            <span className="cell-subtext" style={{ whiteSpace: 'nowrap' }}>
+                              {formatExactHrs(r.unusedHrsExact)}h &times; ${r.hourlyRate.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                            </span>
+                          </td>
+                          <td>
+                            <strong className="text-crimson">
+                              ${r.cost.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                            </strong>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                  {hoardingBreakdown.rows.length > 0 && (
+                    <tfoot>
+                      <tr className="hoarding-total-row">
+                        <td colSpan={3}>Total ({hoardingBreakdown.rows.length} Block Holders)</td>
+                        <td>${hoardingBreakdown.totalMargin.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                        <td>${hoardingBreakdown.blendedRate.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}/hr blended</td>
+                        <td>{formatExactHrs(hoardingBreakdown.totalUnusedHrsExact)} hrs ({hoardingBreakdown.totalUnusedMins.toLocaleString()}m)</td>
+                        <td>&Sigma; rows</td>
+                        <td className="text-crimson">
+                          ${hoardingBreakdown.totalCost.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </td>
+                      </tr>
+                    </tfoot>
+                  )}
+                </table>
+              </div>
+
+              <div className="summary-spec-box">
+                <div><strong>Note:</strong> Open-Pool (&ldquo;Book-as-Needed&rdquo;) surgeons are excluded because they do not hold fixed prime-time blocks.</div>
+                <div><strong>Abandoned Unused Time:</strong> Allocated Block Minutes &minus; On-Time Released Minutes &minus; Late Released Minutes &minus; In-Block Used Minutes (unrounded exact minutes &divide; 60).</div>
+              </div>
+            </div>
+
+            <div className="or-blockutil-modal-footer">
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={handleExportHoardingCsv}
+              >
+                <Download size={14} />
+                <span>Export CSV</span>
+              </button>
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={() => setShowHoardingModal(false)}
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Modal: MEC Rightsizing Committee Review */}
       {showActionModal && selectedLedger && (
         <div className="or-blockutil-modal-backdrop">
@@ -1217,7 +1552,10 @@ export default function BlockUtilizationMetricsView({
                   </div>
                   <div>
                     <strong>Unused Abandoned Time:</strong> {(selectedLedger.unused_abandoned_minutes / 60).toFixed(1)} hrs
-                    (${Number(selectedLedger.wastage_opportunity_cost || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} opportunity cost)
+                    (${Number(selectedLedger.wastage_opportunity_cost || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} opportunity cost
+                    {selectedLedger.avg_margin_per_or_hour
+                      ? ` at $${Number(selectedLedger.avg_margin_per_or_hour).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}/hr`
+                      : ''})
                   </div>
                 </div>
 

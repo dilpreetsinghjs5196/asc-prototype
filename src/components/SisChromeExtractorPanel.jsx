@@ -15,15 +15,36 @@ import {
 import { db } from '../lib/supabase';
 import { preferenceCardService } from '../lib/preferenceCardService';
 import TermTooltip from './TermTooltip';
+import './SisIntegrationView.css';
 import {
   SIS_DATASETS,
   ALIGNMENT_STATUSES,
   parseSisCompleteRawPayload,
   decryptAscAnalystEncryptedPayload,
   computeSisStagingDiff,
-  buildAlignmentAuditTable,
+  extractStagingExceptions,
+  runAutoMatchOnStagedPayload,
+  setSisFacilityTimeZone,
+  buildDatasetAuditTable,
   commitApprovedSisSync
 } from '../services/sisChromeExtractorService';
+import {
+  listCloudStagedBatches,
+  getCloudStagedBatch,
+  recordCloudBatchReconciliation,
+  resolveStagingException,
+  recordManualSisSyncBatch
+} from '../services/sisStagingService';
+import {
+  pingSisLiveBridge,
+  requestSisVisualInspection,
+  requestSisDateExtract,
+  requestSisBlockScheduleExtract,
+  normalizeSisBlockDateRange,
+  stageSisBlocksForCalendar,
+  requestSisTrackerCapture,
+  VALID_SIS_TRACKERS
+} from '../services/sisLiveAgentBridge';
 import './SisChromeExtractorPanel.css';
 import { secureLegacyCsvExport } from '../utils/secureExport';
 
@@ -201,8 +222,19 @@ const DRY_RUN_SAMPLE = {
   ]
 };
 
-export default function SisChromeExtractorPanel({ facilityId, onSyncCommitted }) {
+export default function SisChromeExtractorPanel({ facilityId, activeFacility = null, onSyncCommitted }) {
   const [extensionOnline, setExtensionOnline] = useState(false);
+  const [bridgeInfo, setBridgeInfo] = useState({
+    version: null,
+    bound: false,
+    facility: null,
+    tabConnected: false,
+    gridIso: null,
+    localAgentConnected: false
+  });
+  const [liveDate, setLiveDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [liveTracker, setLiveTracker] = useState('financial_clearance');
+  const [liveActionBusy, setLiveActionBusy] = useState(null);
   const [rawText, setRawText] = useState('');
   const [lastRawInput, setLastRawInput] = useState(null);
   const [requestedScopes, setRequestedScopes] = useState(DEFAULT_SCOPES);
@@ -224,11 +256,46 @@ export default function SisChromeExtractorPanel({ facilityId, onSyncCommitted })
   const [isCommitting, setIsCommitting] = useState(false);
   const [commitReceipt, setCommitReceipt] = useState(null);
   const [panelError, setPanelError] = useState('');
+  const [panelNotice, setPanelNotice] = useState('');
   const [pendingEncryptedEnvelope, setPendingEncryptedEnvelope] = useState(null);
   const [decryptPassphrase, setDecryptPassphrase] = useState('');
   const [isDecrypting, setIsDecrypting] = useState(false);
+  const [cloudBatches, setCloudBatches] = useState([]);
+  const [isLoadingCloudBatches, setIsLoadingCloudBatches] = useState(false);
+  const [cloudMigrationPending, setCloudMigrationPending] = useState(false);
+  const [activeCloudBatch, setActiveCloudBatch] = useState(null);
+  const [loadingCloudBatchId, setLoadingCloudBatchId] = useState(null);
+  const [localExceptionOverrides, setLocalExceptionOverrides] = useState({});
+  const [resolvingExceptionKey, setResolvingExceptionKey] = useState(null);
   const fileInputRef = useRef(null);
   const requestedScopesRef = useRef(requestedScopes);
+  const skipNextAutoSelectRef = useRef(false);
+
+  useEffect(() => {
+    const tz =
+      (typeof activeFacility === 'object' ? activeFacility?.timezone : null) ||
+      db.getActiveFacility()?.timezone ||
+      'America/New_York';
+    setSisFacilityTimeZone(tz);
+  }, [activeFacility, facilityId]);
+
+  const loadCloudQueue = useCallback(async () => {
+    const targetFac = facilityId || db.getActiveFacility()?.id;
+    if (!targetFac) return;
+    setIsLoadingCloudBatches(true);
+    try {
+      const res = await listCloudStagedBatches(targetFac, { limit: 25 });
+      if (res.migrationPending) {
+        setCloudMigrationPending(true);
+        setCloudBatches([]);
+      } else {
+        setCloudMigrationPending(false);
+        setCloudBatches(res.data || []);
+      }
+    } finally {
+      setIsLoadingCloudBatches(false);
+    }
+  }, [facilityId]);
 
   useEffect(() => {
     requestedScopesRef.current = requestedScopes;
@@ -261,9 +328,14 @@ export default function SisChromeExtractorPanel({ facilityId, onSyncCommitted })
     }
   }, [facilityId]);
 
-  const ingestPayload = useCallback((rawInput, scopesOverride = null) => {
+  const ingestPayload = useCallback((rawInput, scopesOverride = null, cloudBatchMeta = null) => {
     setPanelError('');
+    setPanelNotice('');
     setCommitReceipt(null);
+    if (!cloudBatchMeta) {
+      setActiveCloudBatch(null);
+    }
+    setLocalExceptionOverrides({});
     const activeScopes = scopesOverride || requestedScopesRef.current;
     const { normalized, meta } = extractRawMetaAndApplyScopes(rawInput, activeScopes);
     if (normalized.isEncryptedV1 && normalized.encryptedEnvelope) {
@@ -290,6 +362,42 @@ export default function SisChromeExtractorPanel({ facilityId, onSyncCommitted })
     else if (normalized.preferenceCards.length > 0) setActiveDatasetTab(SIS_DATASETS.PREFERENCE_CARDS);
     else setActiveDatasetTab(SIS_DATASETS.BILLING);
   }, []);
+
+  const handleLoadCloudBatch = useCallback(async (batchId) => {
+    const targetFac = facilityId || db.getActiveFacility()?.id;
+    if (!targetFac || !batchId) return;
+    setLoadingCloudBatchId(batchId);
+    setPanelError('');
+    setPanelNotice('');
+    try {
+      const res = await getCloudStagedBatch(targetFac, batchId);
+      if (!res.ok || !res.data) {
+        setPanelError(res.error || `Unable to load staged batch ${batchId}.`);
+        return;
+      }
+      const batch = res.data;
+      const autoMatch = runAutoMatchOnStagedPayload(batch.payload, existingData, requestedScopesRef.current);
+      const reconRes = await recordCloudBatchReconciliation(targetFac, batchId, {
+        reviewStatus: batch.review_status === 'COMMITTED' || batch.review_status === 'COMMITTED_WITH_EXCEPTIONS'
+          ? batch.review_status
+          : 'MATCHED',
+        matchSummary: autoMatch.summary,
+        exceptions: autoMatch.exceptions
+      });
+      const refreshed = reconRes.ok ? await getCloudStagedBatch(targetFac, batchId) : null;
+      const latestBatch = refreshed?.ok && refreshed.data ? refreshed.data : batch;
+      setActiveCloudBatch(latestBatch);
+      skipNextAutoSelectRef.current = true;
+      ingestPayload(latestBatch.payload, requestedScopesRef.current, latestBatch);
+      setSelectedIds(new Set(autoMatch.cleanMatchIds));
+      setPanelNotice(
+        `Cloud batch ${String(batchId).slice(0, 8)} auto-matched: ${autoMatch.summary.cleanMatchCount} clean match(es), ${autoMatch.summary.exceptionCount} exception(s).`
+      );
+      await loadCloudQueue();
+    } finally {
+      setLoadingCloudBatchId(null);
+    }
+  }, [facilityId, existingData, ingestPayload, loadCloudQueue]);
 
   const handleDecryptEnvelope = async (e) => {
     e?.preventDefault();
@@ -337,8 +445,166 @@ export default function SisChromeExtractorPanel({ facilityId, onSyncCommitted })
     });
   };
 
+  const handlePingLiveBridge = useCallback(async () => {
+    setLiveActionBusy('ping');
+    try {
+      const res = await pingSisLiveBridge({ deep: false });
+      const ext = res?.extension || {};
+      const local = res?.localAgent || {};
+      setExtensionOnline(Boolean(ext.connected || local.connected));
+      setBridgeInfo({
+        version: ext.version || null,
+        bound: Boolean(ext.bound),
+        facility: ext.facility || null,
+        tabConnected: Boolean(ext.tabConnected),
+        gridIso: ext.gridIso || null,
+        localAgentConnected: Boolean(local.connected)
+      });
+      if (ext.connected) {
+        setPanelNotice(
+          `Connected to ASCANALYST v${ext.version || '6.5.1'}${ext.bound ? ` · Facility: ${ext.facility}` : ' · Not bound yet (bind in extension popup)'}${ext.tabConnected ? ' · SIS tab ready.' : ' · Open your SIS tab.'}`
+        );
+        setPanelError('');
+      } else if (local.connected) {
+        setPanelNotice('Connected to Local Playwright Chrome Agent.');
+        setPanelError('');
+      } else if (ext.error) {
+        setPanelNotice(ext.error);
+      }
+    } finally {
+      setLiveActionBusy(null);
+    }
+  }, []);
+
+  const handleVisualExtractLive = useCallback(async () => {
+    setLiveActionBusy('visual');
+    setPanelError('');
+    setPanelNotice('');
+    try {
+      const res = await requestSisVisualInspection({ includeScreenshot: false, extractVisibleData: true });
+      if (!res?.ok) {
+        setPanelError(res?.error || 'Visual SIS extraction failed.');
+        return;
+      }
+      if (res.rawPayload) {
+        ingestPayload(res.rawPayload);
+        setPanelNotice(
+          `Visually extracted ${Number(res.rowCount || 0)} row(s) (${res.extractionKind || 'visual'}) from SIS via ${res.source} — review diffs below; nothing committed.`
+        );
+      } else {
+        setPanelNotice(
+          `Visual screen inspected (${res.visualSnapshot?.routePath || '/'}): ${res.visualSnapshot?.safeElements?.length || 0} safe control(s) mapped. Open a Case Details popup, Schedule Grid with cases, or Inventory/tracker table to extract rows.`
+        );
+      }
+    } finally {
+      setLiveActionBusy(null);
+    }
+  }, [ingestPayload]);
+
+  const handlePullDateGridLive = useCallback(async () => {
+    if (!liveDate) return;
+    setLiveActionBusy('date');
+    setPanelError('');
+    setPanelNotice('');
+    try {
+      const targetFac = facilityId || db.getActiveFacility()?.id || null;
+      const res = await requestSisDateExtract(liveDate, liveDate, { facilityId: targetFac });
+      if (!res?.ok) {
+        setPanelError(res?.error || `Could not extract Schedule Grid for ${liveDate}.`);
+        return;
+      }
+      if (res.rawPayload) {
+        ingestPayload(res.rawPayload);
+        const total = Array.isArray(res.dayResults)
+          ? res.dayResults.reduce((acc, d) => acc + Number(d.rowCount || 0), 0)
+          : 0;
+        setPanelNotice(`Extracted ${total} scheduled surgery row(s) for ${liveDate} via ${res.source} — review diffs below.`);
+      } else {
+        setPanelNotice(res.message || `No live Schedule Grid rows returned for ${liveDate}.`);
+      }
+    } finally {
+      setLiveActionBusy(null);
+    }
+  }, [liveDate, facilityId, ingestPayload]);
+
+  const handlePullMonthDateGridLive = useCallback(async () => {
+    if (!liveDate) return;
+    setLiveActionBusy('date_month');
+    setPanelError('');
+    setPanelNotice('');
+    try {
+      const range = normalizeSisBlockDateRange({ period: 'month', date: liveDate });
+      const targetFac = facilityId || db.getActiveFacility()?.id || null;
+      const res = await requestSisDateExtract(range.startDate, range.endDate, { facilityId: targetFac });
+      if (!res?.ok) {
+        setPanelError(res?.error || `Could not extract full-month Schedule Grid (${range.startDate} to ${range.endDate}).`);
+        return;
+      }
+      if (res.rawPayload) {
+        ingestPayload(res.rawPayload);
+        const total = Array.isArray(res.dayResults)
+          ? res.dayResults.reduce((acc, d) => acc + Number(d.rowCount || 0), 0)
+          : 0;
+        setPanelNotice(`Extracted ${total} scheduled surgery row(s) & times for ${range.startDate} to ${range.endDate} via ${res.source} — review diffs below.`);
+      } else {
+        setPanelNotice(res.message || `No live Schedule Grid rows returned for ${range.startDate} to ${range.endDate}.`);
+      }
+    } finally {
+      setLiveActionBusy(null);
+    }
+  }, [liveDate, facilityId, ingestPayload]);
+
+  const handlePullTrackerLive = useCallback(async () => {
+    setLiveActionBusy('tracker');
+    setPanelError('');
+    setPanelNotice('');
+    try {
+      if (liveTracker === 'block_schedule') {
+        const range = normalizeSisBlockDateRange({ period: 'month', date: liveDate });
+        const targetFac = facilityId || db.getActiveFacility()?.id || null;
+        const res = await requestSisBlockScheduleExtract(range.startDate, range.endDate, { facilityId: targetFac });
+        if (!res?.ok) {
+          setPanelError(res?.error || 'Could not extract Block Schedule from SIS.');
+          return;
+        }
+        if (res.rawPayload) {
+          stageSisBlocksForCalendar(res.rawPayload, {
+            source: res.source,
+            period: 'month',
+            startDate: range.startDate,
+            endDate: range.endDate,
+            facilityId: targetFac
+          });
+          ingestPayload(res.rawPayload);
+          setPanelNotice(
+            `Extracted ${Number(res.blockCount || 0)} surgeon block(s) for ${range.startDate} to ${range.endDate} — review below or open Block Calendar for 1-click Load.`
+          );
+        } else {
+          setPanelNotice(`No blocks detected on SIS Block Schedule for ${range.startDate} to ${range.endDate}.`);
+        }
+        return;
+      }
+      const res = await requestSisTrackerCapture(liveTracker, { maxPages: 5 });
+      if (!res?.ok) {
+        setPanelError(res?.error || `Could not capture ${liveTracker}.`);
+        return;
+      }
+      if (res.rawPayload) {
+        ingestPayload(res.rawPayload);
+        setPanelNotice(
+          `Captured ${Number(res.rowCount || 0)} row(s) across ${Number(res.pagesCaptured || 0)} page(s) from ${liveTracker} — review diffs below.`
+        );
+      } else {
+        setPanelNotice(`Tracker ${liveTracker} opened, but 0 table rows were detected.`);
+      }
+    } finally {
+      setLiveActionBusy(null);
+    }
+  }, [liveTracker, liveDate, facilityId, ingestPayload]);
+
   useEffect(() => {
     loadExistingFacilityContext();
+    loadCloudQueue();
 
     try {
       const cached = window.sessionStorage.getItem(STAGED_STORAGE_KEY);
@@ -352,8 +618,25 @@ export default function SisChromeExtractorPanel({ facilityId, onSyncCommitted })
 
     const handleMessage = (event) => {
       if (event.origin !== window.location.origin) return;
-      if (event.data?.type === 'ASC_SIS_EXTENSION_PONG') {
+      if (event.data?.type === 'ASC_SIS_EXTENSION_PONG' && event.data?.bridgeKind !== 'v1_legacy') {
+        if (event.data?.ok) {
+          setExtensionOnline(true);
+          setBridgeInfo((prev) => ({
+            ...prev,
+            version: event.data?.version || prev.version,
+            bound: Boolean(event.data?.data?.bound ?? prev.bound),
+            facility: event.data?.data?.facility ?? prev.facility,
+            tabConnected: Boolean(event.data?.data?.tabConnected ?? prev.tabConnected),
+            gridIso: event.data?.data?.gridIso ?? prev.gridIso
+          }));
+        }
+      }
+      if (event.data?.type === 'ASC_SIS_EXTRACTION_ACK') {
         setExtensionOnline(true);
+        setPanelNotice(
+          event.data.message ||
+            'Click the ASCANALYST extension icon on your open SIS Complete tab to scan and push the active page.'
+        );
       }
       if (event.data?.type === 'ASC_SIS_EXTENSION_PAYLOAD' && event.data.payload) {
         setExtensionOnline(true);
@@ -368,21 +651,81 @@ export default function SisChromeExtractorPanel({ facilityId, onSyncCommitted })
     };
 
     window.addEventListener('message', handleMessage);
-    window.postMessage(
-      { type: 'ASC_SIS_EXTENSION_PING', requestedScopes: requestedScopesRef.current },
-      window.location.origin
-    );
+    void handlePingLiveBridge();
     return () => window.removeEventListener('message', handleMessage);
-  }, [loadExistingFacilityContext, ingestPayload]);
+  }, [loadExistingFacilityContext, loadCloudQueue, ingestPayload, handlePingLiveBridge]);
 
   const stagedDiff = useMemo(() => {
     if (!extractedPayload) return null;
     return computeSisStagingDiff(extractedPayload, existingData);
   }, [extractedPayload, existingData]);
 
+  const stagingExceptions = useMemo(() => {
+    if (!stagedDiff) return [];
+    const base = extractStagingExceptions(stagedDiff);
+    const dbMap = new Map();
+    for (const exc of activeCloudBatch?.exceptions || []) {
+      dbMap.set(`${exc.staging_row_id}::${exc.exception_code}`, exc);
+    }
+    return base.map((item) => {
+      const key = `${item.stagingRowId}::${item.exceptionCode}`;
+      const dbExc = dbMap.get(key);
+      const localOvr = localExceptionOverrides[key];
+      return {
+        ...item,
+        key,
+        id: dbExc?.id || null,
+        status: localOvr?.status || dbExc?.status || 'OPEN',
+        resolutionNote: localOvr?.resolutionNote ?? dbExc?.resolution_note ?? ''
+      };
+    });
+  }, [stagedDiff, activeCloudBatch, localExceptionOverrides]);
+
+  const cleanMatchIds = useMemo(() => {
+    if (!stagedDiff) return new Set();
+    const highExcRowIds = new Set(
+      stagingExceptions.filter((e) => e.severity === 'HIGH' && e.status === 'OPEN').map((e) => e.stagingRowId)
+    );
+    const ids = new Set();
+    [
+      ...(stagedDiff.blocks || []),
+      ...(stagedDiff.cases || []),
+      ...(stagedDiff.preferenceCards || []),
+      ...(stagedDiff.billingAndClearance || [])
+    ].forEach((row) => {
+      if (row.dataset === SIS_DATASETS.BLOCKS && !row.resolvedSurgeon && !row.resolvedSurgeonName && !row.overrideSurgeonName) {
+        return;
+      }
+      if ((row.status === 'NEW' || row.status === 'UPDATE') && !highExcRowIds.has(row.stagingId)) {
+        ids.add(row.stagingId);
+      }
+    });
+    return ids;
+  }, [stagedDiff, stagingExceptions]);
+
+  const matchedBlockConflictIds = useMemo(() => {
+    if (!stagedDiff?.blocks) return [];
+    return stagedDiff.blocks
+      .filter((row) => row.status === 'CONFLICT' && (row.resolvedSurgeon || row.resolvedSurgeonName || row.overrideSurgeonName))
+      .map((row) => row.stagingId);
+  }, [stagedDiff]);
+
+  const handleSelectBlockConflicts = () => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      matchedBlockConflictIds.forEach((id) => next.add(id));
+      return next;
+    });
+  };
+
   useEffect(() => {
     if (!stagedDiff) {
+      skipNextAutoSelectRef.current = false;
       setSelectedIds(new Set());
+      return;
+    }
+    if (skipNextAutoSelectRef.current) {
+      skipNextAutoSelectRef.current = false;
       return;
     }
     const defaults = new Set();
@@ -406,18 +749,43 @@ export default function SisChromeExtractorPanel({ facilityId, onSyncCommitted })
     });
   };
 
-  const handleSelectSafe = () => {
-    if (!stagedDiff) return;
-    const safe = new Set();
-    [
-      ...(stagedDiff.blocks || []),
-      ...(stagedDiff.cases || []),
-      ...(stagedDiff.preferenceCards || []),
-      ...(stagedDiff.billingAndClearance || [])
-    ].forEach((row) => {
-      if (row.status === 'NEW' || row.status === 'UPDATE') safe.add(row.stagingId);
-    });
-    setSelectedIds(safe);
+  const handleSelectCleanMatches = () => {
+    setSelectedIds(new Set(cleanMatchIds));
+  };
+
+  const handleResolveExceptionItem = async (exc, nextStatus) => {
+    setResolvingExceptionKey(exc.key);
+    try {
+      const targetFac = facilityId || db.getActiveFacility()?.id;
+      if (activeCloudBatch && exc.id && targetFac) {
+        const res = await resolveStagingException(targetFac, exc.id, {
+          status: nextStatus,
+          resolutionNote: `${nextStatus} from Exception Queue`
+        });
+        if (!res.ok) {
+          setPanelError(res.error || 'Failed to update exception status.');
+          return;
+        }
+        setActiveCloudBatch((prev) =>
+          prev
+            ? {
+                ...prev,
+                exceptions: (prev.exceptions || []).map((e) =>
+                  e.id === exc.id ? { ...e, status: nextStatus } : e
+                )
+              }
+            : prev
+        );
+        await loadCloudQueue();
+      } else {
+        setLocalExceptionOverrides((prev) => ({
+          ...prev,
+          [exc.key]: { status: nextStatus, resolutionNote: `${nextStatus} in session` }
+        }));
+      }
+    } finally {
+      setResolvingExceptionKey(null);
+    }
   };
 
   const handlePasteClipboard = async () => {
@@ -448,14 +816,17 @@ export default function SisChromeExtractorPanel({ facilityId, onSyncCommitted })
 
   const handleExportAuditCsv = () => {
     if (!stagedDiff) return;
-    const { headers, rows } = buildAlignmentAuditTable(stagedDiff);
-    // Field diffs can contain any changed SIS field (including patient identifiers): treated as PHI.
+    const { headers, rows, fileSlug, tableName, phiHeaders } = buildDatasetAuditTable(
+      stagedDiff,
+      activeDatasetTab,
+      stagingExceptions
+    );
     secureLegacyCsvExport({
-      fileName: `sis-case-alignment-audit-${new Date().toISOString().slice(0, 10)}.csv`,
+      fileName: `${fileSlug || 'sis-alignment-audit'}-${new Date().toISOString().slice(0, 10)}.csv`,
       headers,
       rows,
-      tableName: 'sis_case_alignment_audit',
-      phiHeaders: ['Field Diffs'],
+      tableName: tableName || 'sis_case_alignment_audit',
+      phiHeaders: Array.isArray(phiHeaders) ? phiHeaders : [],
     });
   };
 
@@ -470,7 +841,8 @@ export default function SisChromeExtractorPanel({ facilityId, onSyncCommitted })
         selectedIds,
         db,
         facilityId: targetFac,
-        preferenceCardService
+        preferenceCardService,
+        existingData
       });
       setCommitReceipt(receipt);
       if (receipt.errors?.length > 0) {
@@ -488,6 +860,49 @@ export default function SisChromeExtractorPanel({ facilityId, onSyncCommitted })
         }
       }
       if (receipt.inserted > 0 || receipt.updated > 0) {
+        const openExceptions = stagingExceptions.filter((e) => e.status === 'OPEN');
+        const openHighOrMedium = openExceptions.filter((e) => e.severity === 'HIGH' || e.severity === 'MEDIUM').length;
+        if (activeCloudBatch?.batch_id && targetFac) {
+          await recordCloudBatchReconciliation(targetFac, activeCloudBatch.batch_id, {
+            reviewStatus: openHighOrMedium > 0 ? 'COMMITTED_WITH_EXCEPTIONS' : 'COMMITTED',
+            matchSummary: {
+              totalExtracted: stagedDiff.summary?.total || 0,
+              cleanMatchCount: cleanMatchIds.size,
+              exceptionCount: stagingExceptions.length,
+              openExceptionsCount: openExceptions.length,
+              inserted: receipt.inserted,
+              updated: receipt.updated
+            },
+            exceptions: stagingExceptions.map((e) => ({
+              stagingRowId: e.stagingRowId,
+              dataset: e.dataset,
+              exceptionCode: e.exceptionCode,
+              severity: e.severity,
+              summary: e.summary,
+              details: e.details
+            })),
+            syncReceipt: {
+              inserted: receipt.inserted,
+              updated: receipt.updated,
+              casesRetrieved: stagedDiff.summary?.total || receipt.inserted + receipt.updated,
+              provenanceSeal: receipt.provenanceSeal
+            }
+          }).catch(() => {});
+          await loadCloudQueue();
+        } else if (targetFac) {
+          await recordManualSisSyncBatch(targetFac, {
+            syncType: 'MANUAL_TRIGGER',
+            casesRetrieved: stagedDiff.summary?.total || receipt.inserted + receipt.updated,
+            casesInserted: receipt.inserted,
+            casesUpdated: receipt.updated,
+            exceptionsFlagged: openExceptions.length,
+            sha256Seal: receipt.provenanceSeal,
+            metadata: {
+              sourceUrl: payloadMeta.sourceUrl || '',
+              detectedTracker: payloadMeta.detectedTracker || null
+            }
+          }).catch(() => {});
+        }
         await loadExistingFacilityContext();
         onSyncCommitted?.(receipt);
       }
@@ -538,11 +953,18 @@ export default function SisChromeExtractorPanel({ facilityId, onSyncCommitted })
             <Globe size={18} className="text-teal" />
             <span>SIS Complete Live Chrome Extractor &amp; Case Alignment Bridge</span>
             <span className={`sce-status-pill ${extensionOnline ? 'sce-pill-online' : 'sce-pill-standby'}`}>
-              {extensionOnline ? 'Extension Bridge Connected' : 'Live DB Reconciliation Ready'}
+              {extensionOnline
+                ? `Extension v${bridgeInfo.version || '6.5.1'} Connected`
+                : 'Live DB Reconciliation Ready'}
             </span>
+            {bridgeInfo.bound && bridgeInfo.facility && (
+              <span className="sce-status-pill sce-pill-online" style={{ fontSize: '0.68rem' }}>
+                Bound: {bridgeInfo.facility}
+              </span>
+            )}
           </h3>
           <p>
-            Compares live SIS Complete Schedule Grid, Blocks, Preference Cards, and Billing against your ASC database across 29 clinical/cost/timestamp fields (read-only audit until approved; 0 existing cases deleted).
+            Zero-PHI Vision · Safe Click · Schedule Grid · Coding/Op Note · Inventory Multi-Table (Implants/Supplies/Meds) · Case Ledgers. Read-only audit until approved; 0 existing cases deleted.
           </p>
         </div>
 
@@ -550,19 +972,21 @@ export default function SisChromeExtractorPanel({ facilityId, onSyncCommitted })
           <button
             type="button"
             className="sis-btn-secondary"
-            onClick={() => window.postMessage({ type: 'ASC_SIS_EXTENSION_PING', requestedScopes }, window.location.origin)}
+            onClick={handlePingLiveBridge}
+            disabled={liveActionBusy !== null}
           >
             <RefreshCw size={14} />
-            <span>Ping Extension</span>
+            <span>{liveActionBusy === 'ping' ? 'Pinging...' : 'Ping Extension'}</span>
           </button>
           <button
             type="button"
             className="sis-btn-secondary"
-            onClick={() => window.postMessage({ type: 'ASC_SIS_REQUEST_EXTRACTION', requestedScopes }, window.location.origin)}
-            title="Send active scope filter to the Chrome Extension for live SIS extraction"
+            onClick={handleVisualExtractLive}
+            disabled={liveActionBusy !== null}
+            title="Extract the currently visible SIS Case Details popup, Schedule Grid, or Inventory/tracker tables via Zero-PHI bridge"
           >
             <Globe size={14} />
-            <span>Trigger Live Scan</span>
+            <span>{liveActionBusy === 'visual' ? 'Extracting...' : 'Visual Extract SIS Screen'}</span>
           </button>
           <button
             type="button"
@@ -579,6 +1003,78 @@ export default function SisChromeExtractorPanel({ facilityId, onSyncCommitted })
             onClick={() => ingestPayload(DRY_RUN_SAMPLE)}
           >
             <span>Preview Diff Format (Dry-Run)</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Live v6.5.1 Direct Pull Strip */}
+      <div
+        className="sce-card"
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          gap: '12px 18px',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          borderColor: '#0d9488',
+          background: 'rgba(13, 148, 136, 0.04)'
+        }}
+      >
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+          <span style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: '#0f766e' }}>
+            Live Date Grid:
+          </span>
+          <input
+            type="date"
+            value={liveDate}
+            onChange={(e) => setLiveDate(e.target.value)}
+            aria-label="SIS extraction date"
+            style={{ padding: '6px 8px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.78rem' }}
+          />
+          <button
+            type="button"
+            className="sis-btn-secondary"
+            onClick={handlePullDateGridLive}
+            disabled={liveActionBusy !== null || !liveDate}
+          >
+            <Globe size={13} />
+            <span>{liveActionBusy === 'date' ? 'Pulling Grid...' : 'Pull Schedule Grid'}</span>
+          </button>
+          <button
+            type="button"
+            className="sis-btn-secondary"
+            onClick={handlePullMonthDateGridLive}
+            disabled={liveActionBusy !== null || !liveDate}
+            title="Extract scheduled surgery times (start, end, duration) for the entire selected month (up to 31 days)"
+          >
+            <Globe size={13} />
+            <span>{liveActionBusy === 'date_month' ? 'Pulling Month...' : 'Pull Full Month'}</span>
+          </button>
+        </div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+          <span style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: '#0f766e' }}>
+            Live Tracker:
+          </span>
+          <select
+            value={liveTracker}
+            onChange={(e) => setLiveTracker(e.target.value)}
+            aria-label="SIS tracker module"
+            style={{ padding: '6px 8px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.78rem' }}
+          >
+            {VALID_SIS_TRACKERS.map((t) => (
+              <option key={t} value={t}>
+                {t.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            className="sis-btn-secondary"
+            onClick={handlePullTrackerLive}
+            disabled={liveActionBusy !== null}
+          >
+            <RefreshCw size={13} />
+            <span>{liveActionBusy === 'tracker' ? 'Capturing...' : 'Pull Tracker'}</span>
           </button>
         </div>
       </div>
@@ -623,6 +1119,97 @@ export default function SisChromeExtractorPanel({ facilityId, onSyncCommitted })
             </label>
           ))}
         </div>
+      </div>
+
+      {/* Automated Cloud Staging Queue (v6.5 Extension -> sis_staging.batches) */}
+      <div className="sce-card" style={{ marginBottom: '14px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '10px' }}>
+          <h4 className="sce-card-title" style={{ margin: 0 }}>
+            <Database size={15} className="text-teal" />
+            <span>Automated Cloud Staging Queue (SIS Connector v6.5)</span>
+          </h4>
+          <button
+            type="button"
+            className="sis-btn-secondary"
+            onClick={loadCloudQueue}
+            disabled={isLoadingCloudBatches}
+          >
+            <RefreshCw size={13} className={isLoadingCloudBatches ? 'sis-spin' : ''} />
+            <span>{isLoadingCloudBatches ? 'Refreshing Queue...' : 'Refresh Cloud Queue'}</span>
+          </button>
+        </div>
+
+        {cloudMigrationPending ? (
+          <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary, #475569)', background: 'rgba(14, 165, 233, 0.08)', border: '1px solid rgba(14, 165, 233, 0.25)', borderRadius: '8px', padding: '10px 12px' }}>
+            Cloud Staging Queue activates automatically once Migration 196 and Edge Function <code>ingest-sis-staging</code> are deployed. Live extension push, clipboard paste, and encrypted file upload remain ready below.
+          </div>
+        ) : cloudBatches.length === 0 ? (
+          <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary, #64748b)', padding: '6px 0' }}>
+            No cloud-staged SIS batches queued for this facility yet. Automated connector uploads appear here with status <code>PENDING_MATCH</code>.
+          </div>
+        ) : (
+          <div className="sce-table-wrap">
+            <table className="sce-table">
+              <thead>
+                <tr>
+                  <th>Batch ID</th>
+                  <th>Received</th>
+                  <th>Sources / Rows</th>
+                  <th>Review Status</th>
+                  <th>Open Exceptions</th>
+                  <th>SHA-256 Digest</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {cloudBatches.map((cb) => {
+                  const isActive = activeCloudBatch?.batch_id === cb.batch_id;
+                  const statusColor =
+                    cb.review_status === 'COMMITTED'
+                      ? '#059669'
+                      : cb.review_status === 'COMMITTED_WITH_EXCEPTIONS'
+                        ? '#d97706'
+                        : cb.review_status === 'MATCHED'
+                          ? '#0284c7'
+                          : '#475569';
+                  return (
+                    <tr key={cb.batch_id} style={isActive ? { background: 'rgba(13, 148, 136, 0.06)' } : undefined}>
+                      <td><code>{String(cb.batch_id).slice(0, 8)}</code></td>
+                      <td>{cb.received_at ? new Date(cb.received_at).toLocaleString() : '—'}</td>
+                      <td>
+                        <div>{(Array.isArray(cb.sources) && cb.sources.length > 0) ? cb.sources.join(', ') : 'tracker batch'}</div>
+                        <div style={{ fontSize: '0.72rem', color: '#64748b' }}>{cb.row_count ?? 0} rows ({cb.record_count ?? 0} module(s))</div>
+                      </td>
+                      <td>
+                        <span style={{ fontWeight: 700, fontSize: '0.74rem', color: statusColor }}>
+                          {cb.review_status || 'PENDING_MATCH'}
+                        </span>
+                      </td>
+                      <td>
+                        {cb.open_exceptions_count > 0 ? (
+                          <span style={{ color: '#dc2626', fontWeight: 700 }}>{cb.open_exceptions_count} OPEN</span>
+                        ) : (
+                          <span style={{ color: '#059669', fontWeight: 600 }}>0</span>
+                        )}
+                      </td>
+                      <td><code>{cb.sha256 ? `${String(cb.sha256).slice(0, 12)}...` : '—'}</code></td>
+                      <td>
+                        <button
+                          type="button"
+                          className={isActive ? 'sis-btn-primary' : 'sis-btn-secondary'}
+                          disabled={loadingCloudBatchId === cb.batch_id}
+                          onClick={() => handleLoadCloudBatch(cb.batch_id)}
+                        >
+                          {loadingCloudBatchId === cb.batch_id ? 'Auto-Matching...' : isActive ? 'Re-Run Auto-Match' : 'Load & Auto-Match'}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       {/* Ingest Controls + 30-Second Install Guide */}
@@ -731,6 +1318,15 @@ export default function SisChromeExtractorPanel({ facilityId, onSyncCommitted })
         </form>
       )}
 
+      {panelNotice && (
+        <div className="sis-banner" style={{ background: 'rgba(14, 165, 233, 0.1)', border: '1px solid rgba(14, 165, 233, 0.35)', color: 'var(--text-primary, #0f172a)', borderRadius: '8px', padding: '10px 14px', marginBottom: '10px' }}>
+          <div className="sis-banner-content">
+            <CheckCircle2 size={16} className="text-sky" />
+            <span>{panelNotice}</span>
+          </div>
+        </div>
+      )}
+
       {panelError && (
         <div className="sis-banner sis-banner-error">
           <div className="sis-banner-content">
@@ -745,7 +1341,7 @@ export default function SisChromeExtractorPanel({ facilityId, onSyncCommitted })
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 700 }}>
             <CheckCircle2 size={16} />
             <span>
-              Non-Destructive Sync Committed: {commitReceipt.inserted} inserted, {commitReceipt.updated} updated, {commitReceipt.skipped} skipped (0 cases deleted)
+              Non-Destructive Sync Committed: {commitReceipt.inserted} inserted, {commitReceipt.updated} updated{commitReceipt.conflictsResolved > 0 ? ` (${commitReceipt.conflictsResolved} conflict${commitReceipt.conflictsResolved === 1 ? '' : 's'} replaced)` : ''}, {commitReceipt.skipped} skipped (0 cases deleted)
             </span>
           </div>
           <div>Provenance Seal: <code>{commitReceipt.provenanceSeal}</code></div>
@@ -858,6 +1454,13 @@ export default function SisChromeExtractorPanel({ facilityId, onSyncCommitted })
               >
                 Standalone Billing ({stagedDiff.summary.byDataset.billingAndClearance})
               </button>
+              <button
+                type="button"
+                className={`sce-tab-pill ${activeDatasetTab === 'exceptions' ? 'active' : ''}`}
+                onClick={() => setActiveDatasetTab('exceptions')}
+              >
+                Exception Queue ({stagingExceptions.filter((e) => e.status === 'OPEN').length}/{stagingExceptions.length})
+              </button>
             </div>
 
             <div className="sce-bridge-actions">
@@ -865,9 +1468,19 @@ export default function SisChromeExtractorPanel({ facilityId, onSyncCommitted })
                 <Download size={14} />
                 <span>Export Audit CSV</span>
               </button>
-              <button type="button" className="sis-btn-secondary" onClick={handleSelectSafe}>
-                Select Safe Inserts/Updates
+              <button type="button" className="sis-btn-secondary" onClick={handleSelectCleanMatches}>
+                Select Clean Matches ({cleanMatchIds.size})
               </button>
+              {activeDatasetTab === SIS_DATASETS.BLOCKS && matchedBlockConflictIds.length > 0 && (
+                <button
+                  type="button"
+                  className="sis-btn-secondary"
+                  onClick={handleSelectBlockConflicts}
+                  style={{ borderColor: 'rgba(245, 158, 11, 0.55)', color: '#b45309' }}
+                >
+                  Select Conflicts to Replace ({matchedBlockConflictIds.length})
+                </button>
+              )}
               <button type="button" className="sis-btn-secondary" onClick={() => setSelectedIds(new Set())}>
                 Clear
               </button>
@@ -914,6 +1527,90 @@ export default function SisChromeExtractorPanel({ facilityId, onSyncCommitted })
             </div>
           )}
 
+          {activeDatasetTab === 'exceptions' ? (
+            <div className="sce-table-wrap">
+              <table className="sce-table">
+                <thead>
+                  <tr>
+                    <th>Severity</th>
+                    <th>Exception Code</th>
+                    <th>Dataset</th>
+                    <th>Summary</th>
+                    <th>Status</th>
+                    <th>Resolution Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {stagingExceptions.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} style={{ textAlign: 'center', color: '#059669', padding: '24px', fontWeight: 600 }}>
+                        Zero exceptions detected — all extracted records matched cleanly.
+                      </td>
+                    </tr>
+                  ) : stagingExceptions.map((exc) => {
+                    const sevColor =
+                      exc.severity === 'HIGH' ? '#dc2626' : exc.severity === 'MEDIUM' ? '#d97706' : '#0284c7';
+                    const isOpen = exc.status === 'OPEN';
+                    return (
+                      <tr key={exc.key}>
+                        <td>
+                          <span style={{ fontWeight: 700, fontSize: '0.74rem', color: sevColor }}>
+                            {exc.severity}
+                          </span>
+                        </td>
+                        <td><code>{exc.exceptionCode}</code></td>
+                        <td>{exc.dataset}</td>
+                        <td>
+                          <div style={{ fontWeight: 600 }}>{exc.summary}</div>
+                          {exc.resolutionNote && (
+                            <div style={{ fontSize: '0.74rem', color: '#64748b' }}>Note: {exc.resolutionNote}</div>
+                          )}
+                        </td>
+                        <td>
+                          <span style={{ fontWeight: 700, fontSize: '0.74rem', color: isOpen ? '#dc2626' : '#059669' }}>
+                            {exc.status}
+                          </span>
+                        </td>
+                        <td>
+                          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                            {isOpen ? (
+                              <>
+                                <button
+                                  type="button"
+                                  className="sis-btn-secondary"
+                                  disabled={resolvingExceptionKey === exc.key}
+                                  onClick={() => handleResolveExceptionItem(exc, 'RESOLVED')}
+                                >
+                                  Resolve
+                                </button>
+                                <button
+                                  type="button"
+                                  className="sis-btn-secondary"
+                                  disabled={resolvingExceptionKey === exc.key}
+                                  onClick={() => handleResolveExceptionItem(exc, 'DISMISSED')}
+                                >
+                                  Dismiss
+                                </button>
+                              </>
+                            ) : (
+                              <button
+                                type="button"
+                                className="sis-btn-secondary"
+                                disabled={resolvingExceptionKey === exc.key}
+                                onClick={() => handleResolveExceptionItem(exc, 'OPEN')}
+                              >
+                                Reopen
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ) : (
           <div className="sce-table-wrap">
             <table className="sce-table">
               <thead>
@@ -936,9 +1633,19 @@ export default function SisChromeExtractorPanel({ facilityId, onSyncCommitted })
                   const r = row.raw || {};
                   const statusKey = row.alignmentStatus || row.status;
                   const isMissingInSis = statusKey === ALIGNMENT_STATUSES.MISSING_IN_SIS;
+                  const isSkippedNonBlock = statusKey === 'SKIPPED_NON_BLOCK';
+                  const isUnmatchedBlock =
+                    activeDatasetTab === SIS_DATASETS.BLOCKS &&
+                    !row.resolvedSurgeon &&
+                    !row.resolvedSurgeonName &&
+                    !row.overrideSurgeonName;
 
                   const title = activeDatasetTab === SIS_DATASETS.BLOCKS
-                    ? `${r.ownerName} (${r.startTime || '—'} - ${r.endTime || '—'})`
+                    ? (isSkippedNonBlock
+                      ? `${r.ownerName} — Skipped (vacation/non-block)`
+                      : row.resolvedSurgeonName
+                        ? `${row.resolvedSurgeonName} [SIS: ${r.ownerName}] (${r.startTime || '—'} - ${r.endTime || '—'})`
+                        : `${r.ownerName} (Unmatched — skipped) (${r.startTime || '—'} - ${r.endTime || '—'})`)
                     : activeDatasetTab === SIS_DATASETS.CASES
                       ? `${r.caseNumber || 'Case'} — ${r.procedureName || r.specialty || 'Procedure'}`
                       : activeDatasetTab === SIS_DATASETS.PREFERENCE_CARDS
@@ -975,7 +1682,7 @@ export default function SisChromeExtractorPanel({ facilityId, onSyncCommitted })
                       <td>
                         <input
                           type="checkbox"
-                          disabled={isMissingInSis}
+                          disabled={isMissingInSis || isSkippedNonBlock || isUnmatchedBlock}
                           checked={selectedIds.has(row.stagingId)}
                           onChange={() => toggleRow(row.stagingId)}
                           aria-label={`Select ${title}`}
@@ -1049,6 +1756,7 @@ export default function SisChromeExtractorPanel({ facilityId, onSyncCommitted })
               </tbody>
             </table>
           </div>
+          )}
         </>
         );
       })()}

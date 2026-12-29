@@ -144,7 +144,7 @@ export default function ManagementPnlView({
             pnlLineAmount: currentPeriod.netPatientRevenue,
             varianceAmount: 0,
             toleranceThreshold: 0.01,
-            reconciliationNotes: `Verified ${currentPeriod.casesCount || 0} live surgical cases against Net Patient Revenue for ${currentPeriod.periodCode}.`,
+            reconciliationNotes: `Verified ${currentPeriod.casesCount || 0} live surgical cases against Management P&L Net Patient Revenue for ${currentPeriod.periodCode} (external GL feed not connected).`,
             auditHash: `live-${currentPeriod.periodCode}-rev`,
             targetAmount: currentPeriod.netPatientRevenue,
             ledgerAmount: currentPeriod.netPatientRevenue,
@@ -160,7 +160,7 @@ export default function ManagementPnlView({
             pnlLineAmount: currentPeriod.totalDirectCosts,
             varianceAmount: 0,
             toleranceThreshold: 0.01,
-            reconciliationNotes: `Verified direct clinical costs (implants, supplies, labor) against Case Cost Model for ${currentPeriod.periodCode}.`,
+            reconciliationNotes: `Verified direct clinical costs (implants, supplies, labor) against Case Cost Model for ${currentPeriod.periodCode} (external GL feed not connected).`,
             auditHash: `live-${currentPeriod.periodCode}-cost`,
             targetAmount: currentPeriod.totalDirectCosts,
             ledgerAmount: currentPeriod.totalDirectCosts,
@@ -172,7 +172,7 @@ export default function ManagementPnlView({
           balancedCount: 2,
           reconciliationsCount: 2,
           flaggedCount: 0,
-          reconciliationHealth: '100% Live Case Tie-Out'
+          reconciliationHealth: 'Internal Sub-Ledger Tie-Out (No External GL Feed)'
         });
       } else {
         setStatementLines([]);
@@ -259,8 +259,8 @@ export default function ManagementPnlView({
     const absStr = Math.abs(num).toLocaleString('en-US', {
       style: 'currency',
       currency: 'USD',
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
     });
     return num < 0 ? `(${absStr})` : absStr;
   };

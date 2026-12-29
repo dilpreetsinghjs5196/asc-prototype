@@ -242,6 +242,8 @@
   padding: 10px 14px;
   border-bottom: 1px solid var(--border-light, #f1f5f9);
   font-size: 0.84rem;
+  flex-wrap: wrap;
+  max-width: 100%;
 }
 
 .mcm-breakdown-row:last-child {
@@ -296,6 +298,8 @@
   padding: 14px 24px;
   border-top: 1px solid var(--border-color, #e2e8f0);
   background: var(--bg-subtab, #f8fafc);
+  flex-wrap: wrap;
+  max-width: 100%;
 }
 
 .mcm-footer-note {
@@ -307,6 +311,8 @@
   display: flex;
   align-items: center;
   gap: 10px;
+  flex-wrap: wrap;
+  max-width: 100%;
 }
 
 .mcm-btn-secondary {
@@ -369,4 +375,176 @@
 [data-theme="dark"] .mcm-value-number,
 [data-theme="dark"] .mcm-breakdown-right {
   color: #2dd4bf;
+}
+
+/* Surgeon Calculation Filter (Teal / Slate / Amber Clinical Palette) */
+.mcm-surgeon-filter-box {
+  background: var(--bg-subtab, #f8fafc);
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: 12px;
+  padding: 13px 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.mcm-surgeon-filter-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.mcm-surgeon-filter-title-wrap {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.mcm-surgeon-filter-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mcm-filter-action-btn {
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border-color, #cbd5e1);
+  background: var(--bg-card, #ffffff);
+  color: var(--text-primary, #334155);
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.mcm-filter-action-btn:hover:not(:disabled) {
+  border-color: #0d9488;
+  color: #0f766e;
+  background: rgba(13, 148, 136, 0.08);
+}
+
+.mcm-filter-action-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.mcm-filter-toggle-btn {
+  border-color: rgba(13, 148, 136, 0.35);
+  color: #0f766e;
+}
+
+.mcm-surgeon-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 8px;
+  max-height: 196px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.mcm-surgeon-chip {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-color, #cbd5e1);
+  background: var(--bg-card, #ffffff);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, opacity 0.15s ease;
+}
+
+.mcm-surgeon-chip input[type="checkbox"] {
+  margin-top: 2px;
+  accent-color: #0d9488;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.mcm-surgeon-chip.is-included {
+  border-color: rgba(13, 148, 136, 0.45);
+  background: rgba(13, 148, 136, 0.06);
+}
+
+.mcm-surgeon-chip.is-included:hover {
+  border-color: #0d9488;
+  background: rgba(13, 148, 136, 0.11);
+}
+
+.mcm-surgeon-chip.is-excluded {
+  border-color: rgba(217, 119, 6, 0.45);
+  background: rgba(245, 158, 11, 0.08);
+  opacity: 0.85;
+}
+
+.mcm-surgeon-chip-content {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.mcm-surgeon-chip-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.mcm-surgeon-chip-name {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text-primary, #0f172a);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mcm-surgeon-chip.is-excluded .mcm-surgeon-chip-name {
+  text-decoration: line-through;
+  color: var(--text-secondary, #475569);
+}
+
+.mcm-surgeon-excluded-pill {
+  font-size: 0.65rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(217, 119, 6, 0.16);
+  color: #b45309;
+  flex-shrink: 0;
+}
+
+.mcm-surgeon-chip-meta {
+  font-size: 0.72rem;
+  color: var(--text-muted, #64748b);
+  font-variant-numeric: tabular-nums;
+}
+
+[data-theme="dark"] .mcm-filter-toggle-btn {
+  color: #2dd4bf;
+  border-color: rgba(45, 212, 191, 0.35);
+}
+
+[data-theme="dark"] .mcm-surgeon-chip.is-included {
+  border-color: rgba(45, 212, 191, 0.4);
+  background: rgba(13, 148, 136, 0.16);
+}
+
+[data-theme="dark"] .mcm-surgeon-chip.is-excluded {
+  border-color: rgba(251, 191, 36, 0.4);
+  background: rgba(217, 119, 6, 0.14);
+}
+
+[data-theme="dark"] .mcm-surgeon-excluded-pill {
+  color: #fbbf24;
+  background: rgba(217, 119, 6, 0.25);
 }

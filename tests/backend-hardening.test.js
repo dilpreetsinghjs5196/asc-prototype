@@ -83,16 +83,16 @@ describe('Non-Destructive Backend Hardening & Data Truth Fixes', () => {
     const supaSrc = fs.readFileSync(path.join(ROOT, 'src', 'lib', 'supabase.js'), 'utf8');
 
     // Required Migration 174 & RCM persistence methods
-    assert.match(supaSrc, /async updateSurgeryBillingAndPayment\(surgeryId, billingPatch = \{\}\)/);
+    assert.match(supaSrc, /async updateSurgeryBillingAndPayment\(surgeryId, billingPatch = \{\}(?:, options = \{\})?\)/);
     assert.match(supaSrc, /async postRcmPaymentTransaction\(tx = \{\}\)/);
     assert.match(supaSrc, /async upsertRcmPatientBalance\(balance = \{\}\)/);
     assert.match(supaSrc, /async importEdi835Batch\(batchPayload = \{\}\)/);
 
     // 42703 / PGRST204 column fallback retry engine
-    assert.match(supaSrc, /async function executeWriteWithColumnFallback\(tableName, initialPayload, writeFn, fallbackColumns = MIGRATION_174_BILLING_COLUMNS\)/);
+    assert.match(supaSrc, /(?:export )?async function executeWriteWithColumnFallback\(tableName, initialPayload, writeFn, fallbackColumns = MIGRATION_174_BILLING_COLUMNS/);
     assert.match(supaSrc, /if \(!isMissingColumnError\(result\.error\)\) return result;/);
     assert.match(supaSrc, /delete currentPayload\[missingCol\]/);
-    assert.match(supaSrc, /presentFallbackCols\.forEach\(\(col\) => delete currentPayload\[col\]\)/);
+    assert.match(supaSrc, /presentFallbackCols\.forEach\(\(col\) => \{[\s\S]*?delete currentPayload\[col\];/);
 
     // 42501 RLS administrator error wrapping
     assert.match(supaSrc, /function isRlsPermissionError\(error\)/);

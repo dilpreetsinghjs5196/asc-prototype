@@ -116,8 +116,15 @@ export function orBottleneckAnalysis(ctx) {
 export function surgicalScheduleDelays(ctx) {
   const P = performed(ctx);
   const toMins = (t) => {
-    const m = String(t || '').match(/(\d{1,2}):(\d{2})/);
-    return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+    const s = String(t || '').trim();
+    const m = s.match(/(\d{1,2}):(\d{2})\s*(AM|PM)?/i);
+    if (!m) return null;
+    let h = Number(m[1]);
+    const min = Number(m[2]);
+    const mer = m[3] ? m[3].toUpperCase() : null;
+    if (mer === 'PM' && h < 12) h += 12;
+    if (mer === 'AM' && h === 12) h = 0;
+    return h * 60 + min;
   };
   const evaluated = P.map((r) => {
     const sch = toMins(r.s?.start_time);
@@ -208,13 +215,23 @@ export function capacityForecasting(ctx) {
 export function strategicExpansionScenario(ctx) {
   const pf = proForma(ctx);
   const annualSec = (pf.sections || []).find((s) => s.id === 'annual');
-  const yr1 = annualSec?.rows?.[0] || null;
+  const yr1 = annualSec?.rows?.[1] || annualSec?.rows?.[0] || null;
   const baseRev = yr1?.revenue ?? null;
   const baseEbitda = yr1?.ebitda ?? null;
+  const yr1DirectCost = yr1?.directCost ?? yr1?.direct_cost ?? null;
+  const cmRatio = yr1 && yr1.revenue > 0 && yr1DirectCost !== null && yr1DirectCost !== undefined
+    ? (yr1.revenue - yr1DirectCost) / yr1.revenue
+    : null;
+  const ebitdaPlus10 = baseEbitda !== null
+    ? r2(cmRatio !== null && baseRev !== null ? baseEbitda + (baseRev * 0.1 * cmRatio) : baseEbitda * 1.1)
+    : null;
+  const ebitdaPlus20 = baseEbitda !== null
+    ? r2(cmRatio !== null && baseRev !== null ? baseEbitda + (baseRev * 0.2 * cmRatio) : baseEbitda * 1.2)
+    : null;
   const rows = baseRev !== null ? [
     { scenario: 'Baseline (Year 1 Pro Forma)', volume_lift_pct: 0, projected_revenue: r2(baseRev), projected_ebitda: baseEbitda !== null ? r2(baseEbitda) : null, basis: 'PROJECTED' },
-    { scenario: 'Expansion +10% Case Volume', volume_lift_pct: 10, projected_revenue: r2(baseRev * 1.1), projected_ebitda: baseEbitda !== null ? r2(baseEbitda * 1.15) : null, basis: 'PROJECTED' },
-    { scenario: 'Expansion +20% Case Volume (+1 OR)', volume_lift_pct: 20, projected_revenue: r2(baseRev * 1.2), projected_ebitda: baseEbitda !== null ? r2(baseEbitda * 1.28) : null, basis: 'PROJECTED' },
+    { scenario: 'Expansion +10% Case Volume', volume_lift_pct: 10, projected_revenue: r2(baseRev * 1.1), projected_ebitda: ebitdaPlus10, basis: 'PROJECTED' },
+    { scenario: 'Expansion +20% Case Volume (+1 OR)', volume_lift_pct: 20, projected_revenue: r2(baseRev * 1.2), projected_ebitda: ebitdaPlus20, basis: 'PROJECTED' },
   ] : [];
   return {
     kpis: [
@@ -231,7 +248,7 @@ export function strategicExpansionScenario(ctx) {
 // PR-137 (I9): Compliance-Related Reporting — PARTIALLY_AVAILABLE
 export function complianceReporting(ctx) {
   const P = performed(ctx);
-  const C = ctx.inScope.filter((r) => !r.f.lifecycle.include);
+  const C = ctx.inScope.filter((r) => r.f.lifecycle.reason === 'CANCELLED');
   const hp = P.filter((r) => r.s?.hp_cleared === true).length;
   const labs = P.filter((r) => r.s?.labs_cleared === true).length;
   const cancelWithReason = C.filter((r) => Boolean(r.s?.cancellation_reason || r.s?.cancel_reason)).length;
@@ -254,13 +271,14 @@ export function complianceReporting(ctx) {
 }
 
 // PR-138 (J4): Extraction Completeness — AVAILABLE
+const isMissingVal = (v) => v === null || v === undefined || String(v).trim() === '' || v === F.UNKNOWN;
 export function extractionCompleteness(ctx) {
   const all = ctx.all;
   const fields = [
     ['Date of service (date)', (r) => Boolean(r.dos)],
     ['Operating room (or_room)', (r) => Boolean(F.operatingRoom(r.s))],
-    ['Surgeon mapped', (r) => F.surgeonName(r.s) !== F.UNKNOWN],
-    ['Insurance payer mapped', (r) => F.payerName(r.s) !== F.UNKNOWN],
+    ['Surgeon mapped', (r) => !isMissingVal(F.surgeonName(r.s))],
+    ['Insurance payer mapped', (r) => !isMissingVal(F.payerName(r.s))],
     ['CPT codes present', (r) => F.cptCodes(r.s).length > 0],
     ['Gross charges (billed_amount)', (r) => val(r.f.grossCharges) !== null],
     ['Expected reimbursement', (r) => val(r.f.expectedReimbursement) !== null],
@@ -285,15 +303,15 @@ export function extractionCompleteness(ctx) {
 // PR-139 (J5): Missing Records — AVAILABLE
 export function missingRecordsReport(ctx) {
   const P = performed(ctx);
-  const missingCore = P.filter((r) => !F.operatingRoom(r.s) || F.cptCodes(r.s).length === 0 || F.payerName(r.s) === F.UNKNOWN || F.surgeonName(r.s) === F.UNKNOWN || val(r.f.grossCharges) === null);
+  const missingCore = P.filter((r) => !F.operatingRoom(r.s) || F.cptCodes(r.s).length === 0 || isMissingVal(F.payerName(r.s)) || isMissingVal(F.surgeonName(r.s)) || val(r.f.grossCharges) === null);
   const rows = missingCore.slice(0, 100).map((r) => ({
     case_id: F.caseId(r.s),
     date: r.dos,
     missing_fields: [
       !F.operatingRoom(r.s) ? 'or_room' : null,
       F.cptCodes(r.s).length === 0 ? 'cpt_codes' : null,
-      F.payerName(r.s) === F.UNKNOWN ? 'payer' : null,
-      F.surgeonName(r.s) === F.UNKNOWN ? 'surgeon' : null,
+      isMissingVal(F.payerName(r.s)) ? 'payer' : null,
+      isMissingVal(F.surgeonName(r.s)) ? 'surgeon' : null,
       val(r.f.grossCharges) === null ? 'billed_amount' : null,
     ].filter(Boolean).join(', '),
   }));
@@ -350,7 +368,7 @@ export function sisExtractionAudit(ctx) {
     month,
     imported_cases: rr.length,
     performed: rr.filter((r) => r.f.lifecycle.include).length,
-    cancelled: rr.filter((r) => !r.f.lifecycle.include).length,
+    cancelled: rr.filter((r) => r.f.lifecycle.reason === 'CANCELLED').length,
   })).sort((a, b) => a.month.localeCompare(b.month));
   const t = table('byMonth', 'Imported SIS case volume by month', cols('month|Month', 'imported_cases|Imported cases|integer|sum', 'performed|Performed|integer|sum', 'cancelled|Cancelled / excluded|integer|sum'), byMonth);
   return {

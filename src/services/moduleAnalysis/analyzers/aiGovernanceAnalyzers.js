@@ -23,7 +23,7 @@ export function analyzeAiGovernance(tabId, meta, snap) {
     + snap.slowTurnoverCount * 420
     + Math.round(snap.totalImplants * 0.08)
     + snap.missingCptCount * 1400
-    + Math.round(snap.totalRevenue * 0.03);
+    + Math.round(snap.totalRevenue * 0.03 * 100) / 100;
 
   const groundingPct = snap.activeCount > 0
     ? roundTo(((snap.activeCount - snap.missingCptCount - snap.missingCostCount) / snap.activeCount) * 100, 1)
@@ -66,7 +66,7 @@ export function analyzeAiGovernance(tabId, meta, snap) {
       driver: 'Human Approval & Outcome Attribution Latency',
       count: Math.max(1, snap.waitlist.length),
       sharePct: 20,
-      dollarImpact: Math.round(addressableValue * 0.25),
+      dollarImpact: Math.round(addressableValue * 0.25 * 100) / 100,
       severity: 'medium',
       detail: 'Approved recommendations require closed-loop outcome attribution against 835/case ledger baselines.'
     })
@@ -99,7 +99,7 @@ export function analyzeAiGovernance(tabId, meta, snap) {
       priority: 'P0',
       title: 'Execute Top-Ranked Next Best Financial Actions with HITL Signoff',
       rationale: `${formatMoney(addressableValue)} in quantified operational upside is sitting across OR turnover, implant variance, and RCM leakage signals.`,
-      quantifiedImpact: `Capture ${formatMoney(Math.round(addressableValue * 0.6))} realized uplift`,
+      quantifiedImpact: `Capture ${formatMoney(Math.round(addressableValue * 0.6 * 100) / 100)} realized uplift`,
       ownerRole: 'ASC Administrator & CFO',
       timeframe: 'This Week',
       playbookSteps: [

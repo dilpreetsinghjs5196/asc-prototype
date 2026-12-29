@@ -399,7 +399,7 @@ export default function RoleManagement({ activeFacility, facilities = [], isSupe
       {viewMode === 'cards' && (
         <div style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 340px), 1fr))',
           gap: '16px'
         }}>
           {filteredRoles.map(role => {
@@ -636,7 +636,7 @@ export default function RoleManagement({ activeFacility, facilities = [], isSupe
           <div style={{
             backgroundColor: 'var(--bg-card)',
             borderRadius: '16px',
-            width: '640px',
+            width: '640px', maxWidth: '95vw',
             maxWidth: '100%',
             maxHeight: '90vh',
             display: 'flex',
@@ -740,7 +740,7 @@ export default function RoleManagement({ activeFacility, facilities = [], isSupe
           <div style={{
             backgroundColor: 'var(--bg-card)',
             borderRadius: '16px',
-            width: '680px',
+            width: '680px', maxWidth: '95vw',
             maxWidth: '100%',
             maxHeight: '90vh',
             display: 'flex',

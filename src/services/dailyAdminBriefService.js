@@ -486,7 +486,7 @@ export async function compileDailyAdminBrief(facilityInput, payload = {}) {
     open_ieq_exceptions_count: Number(opInputs.open_ieq_exceptions_count ?? 0),
     dq_trust_score: Number(opInputs.dq_trust_score ?? 96.40),
     readiness_status: metrics.readiness_status,
-    executive_headline: opInputs.executive_headline || `${Number(opInputs.scheduled_cases_count ?? 24)} cases compiled (${metrics.or_prime_time_util_pct}% prime util, $${metrics.projected_contribution_margin_usd.toLocaleString('en-US')} est. margin).`,
+    executive_headline: opInputs.executive_headline || `${Number(opInputs.scheduled_cases_count ?? 24)} cases compiled (${metrics.or_prime_time_util_pct}% prime util, $${Number(metrics.projected_contribution_margin_usd || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} est. margin).`,
     generated_by: actorEmail,
     sha256_brief_seal: seal,
     created_at: now

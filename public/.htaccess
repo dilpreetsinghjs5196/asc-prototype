@@ -1,0 +1,68 @@
+# ASCANALYST — Hostinger Apache Production Security Headers & SPA Routing
+# Verified compatible with Supabase Auth/REST/Realtime, Gemini Edge Proxy & Live Voice,
+# Google Fonts (Inter), Recharts, PDF/Excel/CSV Blob downloads, and lazy-loaded chunks.
+
+Options -Indexes
+
+<IfModule mod_headers.c>
+  # Enforce HTTPS (enable only when valid TLS certificate is active on the domain)
+  Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"
+
+  # Prevent MIME-type sniffing
+  Header always set X-Content-Type-Options "nosniff"
+
+  # Prevent clickjacking
+  Header always set X-Frame-Options "DENY"
+
+  # Restrict referrer leakage
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+
+  # Restrict browser features (microphone allowed on self only for Assistant SHA Live Voice)
+  Header always set Permissions-Policy "camera=(), geolocation=(), payment=(), usb=(), microphone=(self)"
+
+  # Isolate browsing context where safe
+  Header always set Cross-Origin-Opener-Policy "same-origin-allow-popups"
+
+  # Content Security Policy (Report-Only variant recommended first on staging before enforcement)
+  # Note: Remove https://generativelanguage.googleapis.com and wss://generativelanguage.googleapis.com
+  # once Live Voice also routes through an authenticated server-side relay.
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://generativelanguage.googleapis.com wss://generativelanguage.googleapis.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
+
+  # Remove server fingerprinting where permitted
+  Header always unset X-Powered-By
+  Header unset X-Powered-By
+</IfModule>
+
+# Cache Policy: Immutable hashed Vite assets, always-fresh index.html & lazy JSON
+<IfModule mod_headers.c>
+  <FilesMatch "\.(js|css|svg|png|jpg|jpeg|webp|woff2?)$">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </FilesMatch>
+  <FilesMatch "^index\.html$">
+    Header set Cache-Control "no-store, no-cache, must-revalidate, max-age=0"
+    Header set Pragma "no-cache"
+  </FilesMatch>
+  <FilesMatch "\.json$">
+    Header set Cache-Control "public, max-age=3600"
+  </FilesMatch>
+</IfModule>
+
+# Block direct access to sensitive dotfiles if ever uploaded accidentally
+<FilesMatch "^\.(env|git|htaccess|htpasswd)">
+  Require all denied
+</FilesMatch>
+
+# Gzip / Deflate compression for fast initial load
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/plain text/css text/javascript application/javascript application/json image/svg+xml
+</IfModule>
+
+# SPA Fallback Routing (preserve real static files and /data/*.json)
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteBase /
+  RewriteRule ^index\.html$ - [L]
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule . /index.html [L]
+</IfModule>

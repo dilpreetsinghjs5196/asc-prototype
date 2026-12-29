@@ -61,7 +61,7 @@ export function analyzeClinicalAndProvider(tabId, meta, snap) {
       driver: isImplantFocus ? 'Implant Construct & Off-Contract Price Variance' : 'Supply & Implant Burden vs. Reimbursement',
       count: snap.highImplantCount || snap.surgeonStats.length,
       sharePct: clamp(snap.supplyRatioPct, 5, 95),
-      dollarImpact: estWasteLeak || Math.round(totalDirectSupply * 0.08),
+      dollarImpact: estWasteLeak || Math.round(totalDirectSupply * 0.08 * 100) / 100,
       severity: snap.supplyRatioPct > 32 ? 'high' : 'medium',
       detail: `${snap.highImplantCount} case(s) had implant costs exceeding 35% of case reimbursement.`,
       calculation: {
@@ -75,7 +75,7 @@ export function analyzeClinicalAndProvider(tabId, meta, snap) {
           { label: 'Total Implants', value: formatMoney(snap.totalImplants) },
           { label: 'Total Revenue', value: formatMoney(snap.totalRevenue) },
           { label: 'Supply + Implant % of Rev', value: `${snap.supplyRatioPct}%` },
-          { label: 'Estimated Leakage Impact', value: formatMoney(estWasteLeak || Math.round(totalDirectSupply * 0.08)) }
+          { label: 'Estimated Leakage Impact', value: formatMoney(estWasteLeak || Math.round(totalDirectSupply * 0.08 * 100) / 100) }
         ]
       }
     }),
@@ -83,7 +83,7 @@ export function analyzeClinicalAndProvider(tabId, meta, snap) {
       driver: isPatientOrCoding ? 'Coding / Demographics / Fee Schedule Gaps' : 'Preference Card OPEN-vs-HOLD Over-Staging',
       count: isPatientOrCoding ? (snap.missingCptCount + patientsMissingInsurance + unpricedCpts) : Math.max(1, Math.round(snap.activeCount * 0.08)),
       sharePct: isPatientOrCoding ? 35 : 28,
-      dollarImpact: isPatientOrCoding ? (snap.missingCptCount * 1400 + unpricedCpts * 650) : Math.round(snap.totalSupplies * 0.07),
+      dollarImpact: isPatientOrCoding ? (snap.missingCptCount * 1400 + unpricedCpts * 650) : Math.round(snap.totalSupplies * 0.07 * 100) / 100,
       severity: (snap.missingCptCount + patientsMissingInsurance) > 0 ? 'high' : 'medium',
       detail: isPatientOrCoding
         ? `${snap.missingCptCount} cases without CPTs; ${patientsMissingInsurance} patient(s) missing payer details.`
@@ -108,7 +108,7 @@ export function analyzeClinicalAndProvider(tabId, meta, snap) {
               { label: 'Active Cases', value: String(snap.activeCount) },
               { label: 'Estimated Affected Cases (8%)', value: String(Math.max(1, Math.round(snap.activeCount * 0.08))) },
               { label: 'Total Supplies Spend', value: formatMoney(snap.totalSupplies) },
-              { label: 'Estimated 7% Waste Impact', value: formatMoney(Math.round(snap.totalSupplies * 0.07)) }
+              { label: 'Estimated 7% Waste Impact', value: formatMoney(Math.round(snap.totalSupplies * 0.07 * 100) / 100) }
             ]
           }
     }),
@@ -135,7 +135,7 @@ export function analyzeClinicalAndProvider(tabId, meta, snap) {
 
   const outliers = [];
   if (highestCostSurgeon) {
-    const perCase = Math.round((highestCostSurgeon.supplies + highestCostSurgeon.implants) / Math.max(1, highestCostSurgeon.cases));
+    const perCase = Math.round(((highestCostSurgeon.supplies + highestCostSurgeon.implants) / Math.max(1, highestCostSurgeon.cases)) * 100) / 100;
     outliers.push(buildOutlier({
       entity: highestCostSurgeon.doctor,
       metric: 'Highest Supply+Implant/Case',
@@ -231,7 +231,7 @@ export function analyzeClinicalAndProvider(tabId, meta, snap) {
       priority: 'P1',
       title: 'Enforce Contracted Implant Pricing & Dual-Source Equivalency',
       rationale: `${snap.highImplantCount} case(s) incurred implant costs >35% of reimbursement. Cross-vendor construct alignment closes off-contract price leaks.`,
-      quantifiedImpact: `Capture ${formatMoney(Math.max(3200, Math.round(snap.totalImplants * 0.06)))} savings`,
+      quantifiedImpact: `Capture ${formatMoney(Math.max(3200, Math.round(snap.totalImplants * 0.06 * 100) / 100))} savings`,
       ownerRole: 'Supply Chain Lead / CFO',
       timeframe: '30 Days',
       playbookSteps: [

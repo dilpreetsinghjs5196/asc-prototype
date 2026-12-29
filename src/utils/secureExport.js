@@ -107,7 +107,10 @@ export async function secureCsvExport({
   const phiExportsEnabled = deps.phiExportsEnabled ?? (await defaultPhiFlag());
   const download = deps.download || defaultDownload;
 
-  const phiSet = new Set(phiHeaders || headers.filter((h) => isPhiHeader(h)));
+  const phiSet = new Set([
+    ...(Array.isArray(phiHeaders) ? phiHeaders : []),
+    ...headers.filter((h) => isPhiHeader(h))
+  ]);
   const containsPhi = phiSet.size > 0;
 
   if (!facilityId) return { ok: false, reason: 'FACILITY_REQUIRED' };

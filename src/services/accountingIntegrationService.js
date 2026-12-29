@@ -380,9 +380,34 @@ let mockExceptions = [
  */
 export function getAccountingConnectorConfig(facilityId) {
   const normId = normalizeFacilityId(facilityId);
-  const cfg = mockConnectorConfigs[normId] || mockConnectorConfigs[NAPLES_FACILITY_ID];
+  const cfg = mockConnectorConfigs[normId];
+  if (!cfg) {
+    return {
+      id: null,
+      facilityId: normId,
+      accountingVendor: 'UNCONFIGURED',
+      gatewayMode: 'NOT_CONNECTED',
+      apiEndpointUrl: '',
+      subsidiaryCompanyId: '',
+      clientId: '',
+      clientSecretEncrypted: '',
+      clientSecretMasked: 'not_configured',
+      autoPostSchedule: 'MANUAL',
+      currentAccountingPeriod: new Date().toISOString().slice(0, 7),
+      lockClosedPeriods: false,
+      connectionStatus: 'DISCONNECTED',
+      healthStatus: 'UNVERIFIED',
+      isSimulated: false,
+      isConfigured: false,
+      lastSuccessfulPostAt: null
+    };
+  }
   return {
     ...cfg,
+    connectionStatus: cfg.liveApiVerified ? cfg.connectionStatus : 'DISCONNECTED',
+    healthStatus: cfg.liveApiVerified ? cfg.healthStatus : 'UNVERIFIED',
+    isSimulated: !cfg.liveApiVerified,
+    isConfigured: Boolean(cfg.liveApiVerified),
     clientSecretMasked: maskAccountingSecret(cfg.clientSecretEncrypted)
   };
 }
@@ -476,39 +501,70 @@ export function getAccountingExceptions(facilityId) {
 export function testAccountingConnection(facilityId) {
   const normId = normalizeFacilityId(facilityId);
   const cfg = getAccountingConnectorConfig(normId);
+  const hasLiveCredentials = Boolean(cfg?.liveApiVerified && cfg?.apiEndpointUrl);
+
+  if (!hasLiveCredentials) {
+    return {
+      success: false,
+      connected: false,
+      isSimulated: false,
+      statusCode: 503,
+      latencyMs: null,
+      timestamp: new Date().toISOString(),
+      vendor: cfg.accountingVendor,
+      endpoint: cfg.apiEndpointUrl || null,
+      message: `No live ${cfg.accountingVendor === 'UNCONFIGURED' ? 'accounting ERP' : cfg.accountingVendor} API credentials or authorized endpoint are connected for this facility. Connection remains Disconnected until server-side credentials are configured.`
+    };
+  }
 
   return {
     success: true,
+    connected: true,
+    isSimulated: false,
     statusCode: 200,
-    latencyMs: 168,
+    latencyMs: 0,
     timestamp: new Date().toISOString(),
     vendor: cfg.accountingVendor,
     endpoint: cfg.apiEndpointUrl,
-    message: `Secure REST API gateway connection verified with ${cfg.accountingVendor} ERP. Subsidiary ${cfg.subsidiaryCompanyId} authenticated.`
+    message: `Secure REST API gateway connection verified with ${cfg.accountingVendor} ERP.`
   };
 }
 
 /**
  * Manually generates and posts a balanced journal entry batch
  */
-export function triggerManualJournalPost(facilityId, batchType = 'DAILY_CASH_POSTING') {
+export function triggerManualJournalPost(facilityId, batchType = 'DAILY_CASH_POSTING', options = {}) {
   const normId = normalizeFacilityId(facilityId);
   const cfg = getAccountingConnectorConfig(normId);
 
-  const batchNum = `GL-BAT-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${String(mockJournalBatches.length + 1).padStart(2, '0')}`;
-  const amount = 42800.00;
+  const callerLines = Array.isArray(options?.lines) && options.lines.length >= 2 ? options.lines : null;
+  const callerAmount = Number(options?.amount);
+  const hasValidAmount = Number.isFinite(callerAmount) && callerAmount > 0;
 
-  const lines = [
+  // Never fabricate a hardcoded $42,800 journal batch when no real ledger entries are supplied.
+  if (!callerLines && !hasValidAmount) {
+    return {
+      success: false,
+      isSimulated: false,
+      batch: null,
+      lines: [],
+      seal: null,
+      message: 'No live journal lines or verified settlement amount supplied. Connect an authorized accounting ERP or provide real sub-ledger lines before posting.'
+    };
+  }
+
+  const batchNum = `GL-BAT-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${String(mockJournalBatches.length + 1).padStart(2, '0')}`;
+  const lines = callerLines || [
     {
       id: `line-${Date.now()}-1`,
       lineNumber: 1,
       accountCode: '1010',
-      accountName: 'First Horizon Operating Cash',
+      accountName: 'Operating Cash',
       departmentCode: 'OR_ADMIN',
-      debitAmount: amount,
+      debitAmount: callerAmount,
       creditAmount: 0.00,
-      description: 'Cash Settlement from Electronic Remittances',
-      referenceId: 'ERA-SETTLE-AUTOGEN'
+      description: 'Sub-ledger cash settlement entry (draft — ERP disconnected)',
+      referenceId: batchNum
     },
     {
       id: `line-${Date.now()}-2`,
@@ -517,14 +573,25 @@ export function triggerManualJournalPost(facilityId, batchType = 'DAILY_CASH_POS
       accountName: 'Accounts Receivable - Patient & Insurance',
       departmentCode: 'OR_SURGICAL',
       debitAmount: 0.00,
-      creditAmount: amount,
-      description: 'A/R Relief for Cash Settlement',
-      referenceId: 'ERA-SETTLE-AUTOGEN'
+      creditAmount: callerAmount,
+      description: 'A/R relief for cash settlement (draft — ERP disconnected)',
+      referenceId: batchNum
     }
   ];
 
   const validation = validateJournalDoubleEntry(lines);
-  const seal = computeAccountingProvenanceSeal(normId, batchNum, cfg.currentAccountingPeriod, validation.totalDebit, 'POSTED');
+  if (!validation.isBalanced) {
+    return {
+      success: false,
+      batch: null,
+      lines,
+      seal: null,
+      errors: validation.errors,
+      message: validation.errors[0] || 'Journal entry is not balanced.'
+    };
+  }
+  const status = cfg.isConfigured ? 'POSTED' : 'DRAFT_UNSYNCED';
+  const seal = computeAccountingProvenanceSeal(normId, batchNum, cfg.currentAccountingPeriod, validation.totalDebit, status);
 
   const newBatch = {
     id: `bat-acc-gen-${Date.now()}`,
@@ -532,13 +599,13 @@ export function triggerManualJournalPost(facilityId, batchType = 'DAILY_CASH_POS
     batchControlNumber: batchNum,
     periodCode: cfg.currentAccountingPeriod,
     batchType,
-    status: 'POSTED',
+    status,
     totalDebit: validation.totalDebit,
     totalCredit: validation.totalCredit,
     varianceAmount: validation.variance,
     isBalanced: validation.isBalanced,
     lineCount: lines.length,
-    durationMs: 190,
+    durationMs: 0,
     sha256SyncSeal: seal,
     postedAt: new Date().toISOString()
   };
@@ -548,6 +615,7 @@ export function triggerManualJournalPost(facilityId, batchType = 'DAILY_CASH_POS
 
   return {
     success: true,
+    isSimulated: !cfg.isConfigured,
     batch: newBatch,
     lines,
     seal
@@ -557,11 +625,23 @@ export function triggerManualJournalPost(facilityId, batchType = 'DAILY_CASH_POS
 /**
  * Executes automated subledger to bank reconciliation
  */
-export function runSubledgerBankReconciliation(facilityId, date = new Date().toISOString().slice(0, 10)) {
+export function runSubledgerBankReconciliation(facilityId, date = new Date().toISOString().slice(0, 10), amounts = null) {
   const normId = normalizeFacilityId(facilityId);
-  const reconAmount = 42800.00;
+  const subledgerCash = amounts?.subledgerCash;
+  const bankDeposit = amounts?.bankDeposit;
+  const hasRealAmounts = Number.isFinite(Number(subledgerCash)) && Number.isFinite(Number(bankDeposit)) && amounts !== null;
 
-  const result = validateSubledgerBankReconciliation(reconAmount, reconAmount);
+  if (!hasRealAmounts) {
+    return {
+      success: false,
+      isSimulated: false,
+      reconciliation: null,
+      result: null,
+      message: 'Bank deposit feed is not connected. Supply verified sub-ledger cash and bank deposit statement totals to run reconciliation.'
+    };
+  }
+
+  const result = validateSubledgerBankReconciliation(subledgerCash, bankDeposit);
   const reconCode = `REC-${date.replace(/-/g, '')}-${String(mockReconciliations.length + 1).padStart(2, '0')}`;
 
   const newRecon = {
@@ -573,14 +653,17 @@ export function runSubledgerBankReconciliation(facilityId, date = new Date().toI
     glBankDepositAmount: result.bankDeposit,
     varianceAmount: result.variance,
     status: result.status,
-    reconciledBy: 'automated_scheduler@naplesasc.com',
-    notes: 'Automated bank clearing verification matched operating deposit trace.'
+    reconciledBy: 'user_verified_reconciliation',
+    notes: result.isReconciled
+      ? 'Supplied sub-ledger cash matches supplied bank deposit total.'
+      : `Variance of $${result.variance.toFixed(2)} flagged between supplied sub-ledger cash and bank deposit.`
   };
 
   mockReconciliations.unshift(newRecon);
 
   return {
     success: true,
+    isSimulated: false,
     reconciliation: newRecon,
     result
   };

@@ -22,10 +22,19 @@ import {
   TIER_CONFIG
 } from '../lib/contributionMarginEngineService.js';
 import { buildLiveCaseLedgerAndMargins } from '../services/liveCaseLogAnalyticsService.js';
+import { buildPatientLookup, resolveCaseIdentity } from '../utils/caseIdentity';
 import './ContributionMarginEngineView.css';
 
-export default function ContributionMarginEngineView({ surgeries, cptCodes = [], activeFacility = null }) {
+export default function ContributionMarginEngineView({ surgeries, patients = [], cptCodes = [], activeFacility = null }) {
   const isLiveMode = Array.isArray(surgeries);
+  const patientLookup = useMemo(() => buildPatientLookup(patients), [patients]);
+  const surgeryById = useMemo(() => {
+    const map = new Map();
+    (isLiveMode ? surgeries : []).forEach((s) => {
+      if (s?.id != null) map.set(String(s.id), s);
+    });
+    return map;
+  }, [isLiveMode, surgeries]);
   const liveData = useMemo(() => {
     if (!isLiveMode) return null;
     return buildLiveCaseLedgerAndMargins(surgeries, {}, activeFacility, cptCodes);
@@ -38,9 +47,22 @@ export default function ContributionMarginEngineView({ surgeries, cptCodes = [],
 
   const profitabilityMatrix = useMemo(() => {
     void refreshTrigger;
-    if (isLiveMode) return liveData?.marginEvaluations || [];
-    return contributionMarginEngineService.getProfitabilityMatrix();
-  }, [isLiveMode, liveData, refreshTrigger]);
+    const rows = isLiveMode
+      ? (liveData?.marginEvaluations || [])
+      : contributionMarginEngineService.getProfitabilityMatrix();
+    return rows.map((r) => {
+      const raw = surgeryById.get(String(r.surgeryId ?? r.id));
+      const identity = resolveCaseIdentity(raw || { patient_name: r.patient, patient_mrn: r.mrn, doctor_name: r.surgeon }, patientLookup);
+      return {
+        ...r,
+        patient: identity.patientName,
+        mrn: identity.mrn,
+        surgeon: identity.surgeonName,
+        displayTitle: identity.displayTitle,
+        identity
+      };
+    });
+  }, [isLiveMode, liveData, refreshTrigger, surgeryById, patientLookup]);
 
   const marginMetrics = useMemo(() => {
     if (profitabilityMatrix.length === 0) return null;
@@ -79,7 +101,7 @@ export default function ContributionMarginEngineView({ surgeries, cptCodes = [],
             >
               {profitabilityMatrix.map(c => (
                 <option key={c.surgeryId} value={String(c.surgeryId)}>
-                  Case #{c.surgeryId}: {c.patient} — {c.procedure}
+                  {c.displayTitle} • {c.surgeon} — {c.procedure}
                 </option>
               ))}
             </select>
@@ -117,13 +139,13 @@ export default function ContributionMarginEngineView({ surgeries, cptCodes = [],
       <div className="case-meta-card">
         <div className="meta-left">
           <div className="patient-avatar">
-            {currentCase.patient.split(' ').map(n => n[0]).join('')}
+            {String(currentCase.patient || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(n => n[0]).join('')}
           </div>
           <div className="patient-details">
             <div className="patient-title">
               <span className="patient-name">{currentCase.patient}</span>
               <span className="patient-mrn">{currentCase.mrn}</span>
-              <span className="case-badge">Case #{currentCase.surgeryId ?? currentCase.id}</span>
+              <span className="case-badge">#{currentCase.surgeryId ?? currentCase.id}</span>
             </div>
             <div className="procedure-sub">
               <span>{currentCase.procedure}</span>
@@ -314,7 +336,7 @@ export default function ContributionMarginEngineView({ surgeries, cptCodes = [],
           <table className="matrix-table">
             <thead>
               <tr>
-                <th>Case ID & Patient</th>
+                <th>MRN & Patient</th>
                 <th>Procedure & Specialty</th>
                 <th>Surgeon</th>
                 <th>Primary Payer</th>
@@ -338,7 +360,7 @@ export default function ContributionMarginEngineView({ surgeries, cptCodes = [],
                   >
                     <td>
                       <div className="cell-case">
-                        <span className="case-num">Case #{row.surgeryId}</span>
+                        <span className="case-num">{row.mrn}</span>
                         <span className="patient-name-link">{row.patient}</span>
                       </div>
                     </td>

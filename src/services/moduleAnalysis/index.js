@@ -22,11 +22,11 @@ const GROUP_ANALYZERS = {
  * Generates an in-depth deterministic analysis + ranked actionable recommendations
  * for any operational/analytical module in MODULE_CATALOG.
  */
-export function analyzeModule(tabId, appContext = {}) {
+export function analyzeModule(tabId, appContext = {}, precomputedSnapshot = null) {
   const meta = getModuleMeta(tabId);
   if (!meta) return null;
 
-  const snap = extractFacilitySnapshot(appContext);
+  const snap = precomputedSnapshot || extractFacilitySnapshot(appContext);
   const analyzer = GROUP_ANALYZERS[meta.analyzerGroup] || analyzeEnterpriseOps;
   const result = analyzer(tabId, meta, snap);
 
@@ -60,4 +60,4 @@ export function buildGeminiDeepDivePrompt(analysis) {
   ].join('\n');
 }
 
-export { MODULE_CATALOG, isModuleAnalysisEligible, getModuleMeta };
+export { MODULE_CATALOG, isModuleAnalysisEligible, getModuleMeta, extractFacilitySnapshot };

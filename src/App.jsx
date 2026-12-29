@@ -1,8 +1,25 @@
 import React, { useState, useEffect } from 'react';
+import { installRuntimeTelemetry } from './utils/runtimeTelemetry.js';
 import { legacyCaseRevenue, todayIso } from './utils/financialMetricEngine.js';
 import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
 import { db, DEFAULT_FACILITIES } from './lib/supabase';
+import { runAutoMatchOnStagedPayload } from './services/sisChromeExtractorService.js';
+import {
+  SIS_STAGED_STORAGE_KEY,
+  requestSisPortalOpenDate,
+  requestSisDateExtract,
+  requestSisBlockScheduleExtract,
+  requestSisTrackerCapture,
+  requestSisLedgerBatchStart,
+  requestSisLedgerBatchStatus,
+  requestSisLedgerBatchStop,
+  requestSisVisualInspection,
+  requestSisSafeClick,
+  stageSisPayloadForReview,
+  stageSisBlocksForCalendar,
+  stageSisCasesForScheduler
+} from './services/sisLiveAgentBridge.js';
 import SurgeryScheduler from './components/SurgeryScheduler';
 import StaffManagement from './components/StaffManagement';
 import SurgeonManagement from './components/SurgeonManagement';
@@ -11,6 +28,8 @@ import OTCostManagement from './components/OTCostManagement';
 import SettingsView from './components/Settings';
 import CPTUpload from './components/CPTUpload';
 import Chatbot from './components/Chatbot';
+import AssistantVoiceCommandsView from './components/AssistantVoiceCommandsView';
+import OperationalTargetsHub from './components/OperationalTargetsHub';
 import AIAnalystModal from './components/AIAnalystModal';
 import AIOperationsAnalyst from './components/AIOperationsAnalyst';
 import CommandCenter from './components/CommandCenter';
@@ -181,16 +200,22 @@ import { isModuleAnalysisEligible } from './services/moduleAnalysis/index.js';
 import {
   buildLiveCaseLedgerAndMargins,
   buildLiveOrAndBlockUtilization,
-  getCaseBillingPaymentBreakdown
+  isSurgeonHidden,
+  computeHiddenSurgeonScenarioMetrics,
+  getCaseBillingPaymentBreakdown,
+  normalizeOrRoomLabel
 } from './services/liveCaseLogAnalyticsService';
 import {
   buildLiveDashboardInsights,
   buildExecutiveSummaryMetricPayload,
   getTabDataTruthBadge,
   buildFilteredSurgeonsDetails,
+  resolveSurgeonProfileKey,
   buildDynamicCptRows,
   buildDynamicSupplySummary,
-  formatCurrency
+  formatCurrency,
+  buildSurgeonFilterOptions,
+  formatSignedExactCurrency
 } from './utils/executiveKpiBreakdowns';
 import {
   parseLocalCalendarDate,
@@ -273,7 +298,8 @@ import {
   Calculator,
   Clock,
   FileBarChart,
-  ChevronRight
+  ChevronRight,
+  Menu
 } from 'lucide-react';
 
 const NAV_GROUP_ICONS = {
@@ -442,7 +468,8 @@ const MOCK_PATIENTS = [
 // COMPONENT: SURGEON PROFILE PAGE
 // ==========================================
 function SurgeonProfilePage({ surgeonName, onBack, activeProfileTab, setActiveProfileTab, surgeonsDetails }) {
-  const surg = surgeonsDetails[surgeonName];
+  const resolvedKey = resolveSurgeonProfileKey(surgeonName, surgeonsDetails);
+  const surg = resolvedKey ? surgeonsDetails[resolvedKey] : null;
   if (!surg) {
     return (
       <div className="dashboard-card" style={{ padding: '24px', textAlign: 'center' }}>
@@ -977,7 +1004,10 @@ const CustomDateInput = React.forwardRef(({ value, onClick, weekBadge }, ref) =>
 CustomDateInput.displayName = 'CustomDateInput';
 
 function AppShell() {
-  const { updateFilters: updateWorkspaceFilters } = useWorkspaceFilters();
+  const { updateFilters: updateWorkspaceFilters, resetFilters: resetWorkspaceFilters } = useWorkspaceFilters();
+  useEffect(() => {
+    installRuntimeTelemetry();
+  }, []);
   const [authUser, setAuthUser] = useState(() => db.getSession());
   const userRole = rbacService.normalizeRole(authUser?.role);
   const isSuperAdmin = userRole === 'super_admin';
@@ -999,6 +1029,7 @@ function AppShell() {
     db.clearSession();
     try {
       localStorage.removeItem('caseLogSchedulerState');
+      sessionStorage.removeItem(SIS_STAGED_STORAGE_KEY);
     } catch {
       // ignore
     }
@@ -1046,8 +1077,11 @@ function AppShell() {
     }
   });
   const facilityMenuRef = React.useRef(null);
+  const surgeonDropdownRef = React.useRef(null);
   const sidebarFacilityRef = React.useRef(null);
   const sidebarNavRef = React.useRef(null);
+  const [surgeonDropdownOpen, setSurgeonDropdownOpen] = useState(false);
+  const [surgeonFilterSearch, setSurgeonFilterSearch] = useState('');
 
   const toggleCleanMode = () => {
     setCleanMode((prev) => {
@@ -1071,7 +1105,7 @@ function AppShell() {
         const current = db.getActiveFacility();
         const found = list.find(f => f.id === current?.id);
         if (found) {
-          setActiveFacility(found);
+          setActiveFacility(prev => (prev?.id === found.id ? prev : found));
         } else {
           setActiveFacility(list[0]);
           db.setActiveFacility(list[0]);
@@ -1084,6 +1118,24 @@ function AppShell() {
   const [displayPrefs, setDisplayPrefs] = useState(() => loadDisplayPreferences());
   const [displayMenuOpen, setDisplayMenuOpen] = useState(false);
   const displayMenuRef = React.useRef(null);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+
+  const [assistantOpen, setAssistantOpen] = useState(() => {
+    try {
+      const saved = localStorage.getItem('asc_assistant_sha_open');
+      if (saved === 'true') return true;
+      if (saved === 'false') return false;
+    } catch { /* ignore */ }
+    return typeof window !== 'undefined' ? window.innerWidth >= 1440 : true;
+  });
+
+  const toggleAssistant = (nextVal) => {
+    setAssistantOpen((prev) => {
+      const resolved = typeof nextVal === 'boolean' ? nextVal : !prev;
+      try { localStorage.setItem('asc_assistant_sha_open', String(resolved)); } catch { /* ignore */ }
+      return resolved;
+    });
+  };
 
   useEffect(() => {
     applyDisplayPreferencesToDocument(displayPrefs);
@@ -1118,14 +1170,27 @@ function AppShell() {
       if (displayMenuRef.current && !displayMenuRef.current.contains(e.target)) {
         setDisplayMenuOpen(false);
       }
+      if (surgeonDropdownRef.current && !surgeonDropdownRef.current.contains(e.target)) {
+        setSurgeonDropdownOpen(false);
+      }
     };
-    if (accountMenuOpen || facilityDropdownOpen || displayMenuOpen) {
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setSurgeonDropdownOpen(false);
+        setFacilityDropdownOpen(false);
+        setAccountMenuOpen(false);
+        setDisplayMenuOpen(false);
+      }
+    };
+    if (accountMenuOpen || facilityDropdownOpen || displayMenuOpen || surgeonDropdownOpen) {
       document.addEventListener('mousedown', handleClickOutside);
+      document.addEventListener('keydown', handleKeyDown);
     }
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [accountMenuOpen, facilityDropdownOpen, displayMenuOpen]);
+  }, [accountMenuOpen, facilityDropdownOpen, displayMenuOpen, surgeonDropdownOpen]);
 
   const [activeTab, setActiveTab] = useState('dashboard');
   const [expandedNavGroups, setExpandedNavGroups] = useState(() => ({
@@ -1174,12 +1239,19 @@ function AppShell() {
   const [filterDate, setFilterDate] = useState(() => new Date());
   const [selectedWeek, setSelectedWeek] = useState(() => getWeekOfMonth(new Date()) || 1);
   const [surgeries, setSurgeries] = useState(INITIAL_SURGERIES);
+  const [dataRefreshTick, setDataRefreshTick] = useState(0);
+  const handleRefreshDatabaseData = React.useCallback(() => setDataRefreshTick((n) => n + 1), []);
   const [dbFallbackNotice, setDbFallbackNotice] = useState(null);
   const [cptCodesList, setCptCodesList] = useState([]);
   const [surgeonsList, setSurgeonsList] = useState([]);
   const [operatingRoomsList, setOperatingRoomsList] = useState([]);
   const [orBlockScheduleList, setOrBlockScheduleList] = useState([]);
   const [orBlockDefinitionsList, setOrBlockDefinitionsList] = useState([]);
+  const [hiddenSurgeons, setHiddenSurgeons] = useState([]);
+  const hiddenSurgeonsRef = React.useRef(hiddenSurgeons);
+  useEffect(() => {
+    hiddenSurgeonsRef.current = hiddenSurgeons;
+  }, [hiddenSurgeons]);
   const [roomStaffingWindowsList, setRoomStaffingWindowsList] = useState([]);
   const includeAdvancedCosts = false;
   const [theme, setTheme] = useState(() => localStorage.getItem('asc_theme') || 'light');
@@ -1285,9 +1357,102 @@ function AppShell() {
     }
   }, [timeFilter, selectedWeek, filterDate]);
 
-  const filteredSurgeries = React.useMemo(
+  const visibleSurgeonsList = React.useMemo(
+    () => (hiddenSurgeons.length === 0 ? surgeonsList : surgeonsList.filter((s) => !isSurgeonHidden(s, hiddenSurgeons, surgeonsList))),
+    [surgeonsList, hiddenSurgeons]
+  );
+
+  const visibleOrBlockScheduleList = React.useMemo(
+    () => (hiddenSurgeons.length === 0 ? orBlockScheduleList : orBlockScheduleList.filter((b) => !isSurgeonHidden(b, hiddenSurgeons, surgeonsList))),
+    [orBlockScheduleList, hiddenSurgeons, surgeonsList]
+  );
+
+  const visibleOrBlockDefinitionsList = React.useMemo(
+    () => (hiddenSurgeons.length === 0 ? orBlockDefinitionsList : orBlockDefinitionsList.filter((d) => !isSurgeonHidden(d, hiddenSurgeons, surgeonsList))),
+    [orBlockDefinitionsList, hiddenSurgeons, surgeonsList]
+  );
+
+  const visibleSurgeriesAll = React.useMemo(
+    () => (hiddenSurgeons.length === 0 ? surgeries : surgeries.filter((s) => !isSurgeonHidden(s, hiddenSurgeons, surgeonsList))),
+    [surgeries, hiddenSurgeons, surgeonsList]
+  );
+
+  const periodSurgeriesBeforeSurgeonFilter = React.useMemo(
     () => surgeries.filter((s) => isDateInFilter(s.date, filterDate, timeFilter, activeWeek)),
     [surgeries, filterDate, timeFilter, activeWeek]
+  );
+
+  const filteredSurgeries = React.useMemo(
+    () => visibleSurgeriesAll.filter((s) => isDateInFilter(s.date, filterDate, timeFilter, activeWeek)),
+    [visibleSurgeriesAll, filterDate, timeFilter, activeWeek]
+  );
+
+  const surgeonFilterOptions = React.useMemo(
+    () => buildSurgeonFilterOptions({
+      surgeries: periodSurgeriesBeforeSurgeonFilter,
+      surgeonsList,
+      hiddenSurgeons,
+      includeAdvancedCosts
+    }),
+    [periodSurgeriesBeforeSurgeonFilter, surgeonsList, hiddenSurgeons, includeAdvancedCosts]
+  );
+
+  const toggleSurgeonIncluded = React.useCallback((option) => {
+    if (!option) return;
+    const norm = (v) => String(v || '').toLowerCase().replace(/^dr\.?\s+/i, '').replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+    const optId = option.id != null && String(option.id).trim() !== '' ? String(option.id).trim() : null;
+    const optNorm = norm(option.name);
+    const current = Array.isArray(hiddenSurgeonsRef.current) ? hiddenSurgeonsRef.current : [];
+    const matchEntry = (h) => {
+      if (!h) return false;
+      const hId = h.id != null && String(h.id).trim() !== '' ? String(h.id).trim() : null;
+      if (optId && hId && optId === hId) return true;
+      return Boolean(optNorm && norm(h.name) === optNorm);
+    };
+    const isCurrentlyExcluded = current.some(matchEntry);
+    const next = isCurrentlyExcluded
+      ? current.filter((h) => !matchEntry(h))
+      : [...current, { id: option.id ?? null, name: option.name }];
+    hiddenSurgeonsRef.current = next;
+    setHiddenSurgeons(next);
+  }, []);
+
+  const includeAllSurgeons = React.useCallback(() => {
+    hiddenSurgeonsRef.current = [];
+    setHiddenSurgeons([]);
+  }, []);
+
+  const excludeAllSurgeons = React.useCallback((targetOptions = surgeonFilterOptions) => {
+    const norm = (v) => String(v || '').toLowerCase().replace(/^dr\.?\s+/i, '').replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+    const current = Array.isArray(hiddenSurgeonsRef.current) ? hiddenSurgeonsRef.current : [];
+    const next = [...current];
+    (Array.isArray(targetOptions) ? targetOptions : []).forEach((opt) => {
+      if (!opt) return;
+      const optId = opt.id != null && String(opt.id).trim() !== '' ? String(opt.id).trim() : null;
+      const optNorm = norm(opt.name);
+      const exists = next.some((h) => {
+        const hId = h?.id != null && String(h.id).trim() !== '' ? String(h.id).trim() : null;
+        if (optId && hId && optId === hId) return true;
+        return Boolean(optNorm && norm(h?.name) === optNorm);
+      });
+      if (!exists) {
+        next.push({ id: opt.id ?? null, name: opt.name });
+      }
+    });
+    hiddenSurgeonsRef.current = next;
+    setHiddenSurgeons(next);
+  }, [surgeonFilterOptions]);
+
+  const surgeonFilterProps = React.useMemo(
+    () => ({
+      options: surgeonFilterOptions,
+      excludedCount: hiddenSurgeons.length,
+      periodLabel,
+      onToggle: toggleSurgeonIncluded,
+      onIncludeAll: includeAllSurgeons,
+      onExcludeAll: excludeAllSurgeons
+    }),
+    [surgeonFilterOptions, hiddenSurgeons.length, periodLabel, toggleSurgeonIncluded, includeAllSurgeons, excludeAllSurgeons]
   );
 
   const orPerformanceMetrics = React.useMemo(() => {
@@ -1405,10 +1570,10 @@ function AppShell() {
     const utilBundle = buildLiveOrAndBlockUtilization({
       surgeries: filteredSurgeries,
       operatingRooms: operatingRoomsList,
-      orBlockSchedule: orBlockScheduleList,
-      blockDefinitions: orBlockDefinitionsList,
+      orBlockSchedule: visibleOrBlockScheduleList,
+      blockDefinitions: visibleOrBlockDefinitionsList,
       roomStaffingWindows: roomStaffingWindowsList,
-      surgeonsList,
+      surgeonsList: visibleSurgeonsList,
       windowStartDate: timeframeDateWindow.windowStartDate,
       windowEndDate: timeframeDateWindow.windowEndDate
     });
@@ -1425,10 +1590,11 @@ function AppShell() {
 
     const utlizationArray = utilBundle.activeRoomSnapshots.length > 0
       ? utilBundle.activeRoomSnapshots.map(r => {
-          const pct = Math.min(100, Math.round(r.raw_utilization_pct || 0));
+          const pct = Number(Math.min(100, Number(r.turnover_inclusive_utilization_pct ?? r.raw_utilization_pct ?? 0)).toFixed(2));
           return {
             room: r.room_name,
             val: pct,
+            rawVal: Number(Math.min(100, Number(r.raw_utilization_pct || 0)).toFixed(2)),
             color: pct > 75 ? 'var(--color-blue)' : (pct > 45 ? 'var(--color-green)' : 'var(--color-orange)')
           };
         }).sort((a, b) => a.room.localeCompare(b.room))
@@ -1510,12 +1676,13 @@ function AppShell() {
       turnoverCount,
       operatingDaysCount: datesSet.size,
       roomUtilization: utlizationArray,
+      activeRoomSnapshots: utilBundle.activeRoomSnapshots,
       rootCauses,
       rootCausesPie,
       blockAllocPie,
       turnoverEffPie
     };
-  }, [filteredSurgeries, operatingRoomsList, orBlockScheduleList, orBlockDefinitionsList, roomStaffingWindowsList, surgeonsList, timeframeDateWindow.windowStartDate, timeframeDateWindow.windowEndDate]);
+  }, [filteredSurgeries, operatingRoomsList, visibleOrBlockScheduleList, visibleOrBlockDefinitionsList, roomStaffingWindowsList, visibleSurgeonsList, timeframeDateWindow.windowStartDate, timeframeDateWindow.windowEndDate]);
 
   const executiveOverviewMetrics = React.useMemo(() => {
     let netRevenue = 0;
@@ -1579,6 +1746,10 @@ function AppShell() {
         cashCollectedCases: 0,
         insurancePending: 0,
         insurancePendingCases: 0,
+        totalDirectCost: 0,
+        costRatioPct: 0,
+        profitableCases: 0,
+        totalCases: 0,
         avgContribution: 0,
         ebitdaPct: 0,
         financialsTrend: weeksAgg,
@@ -1586,6 +1757,8 @@ function AppShell() {
         facilityComparative: []
       };
     }
+
+    let activeCasesCount = 0;
 
     const orderedSurgeries = (useDailyWeekBuckets || useCalendarWeekBuckets)
       ? filteredSurgeries
@@ -1597,13 +1770,17 @@ function AppShell() {
 
     orderedSurgeries.forEach((surg, idx) => {
       // Basic aggregations. Cancelled cases contribute no revenue/cost to financial KPIs.
-      const isCancelledCase = String(surg.status || '').toLowerCase() === 'cancelled';
+      const st = String(surg.status || '').toLowerCase();
+      const isCancelledCase = st === 'cancelled' || st === 'canceled' || Boolean(surg.cancelled_at);
+      if (!isCancelledCase) {
+        activeCasesCount += 1;
+      }
       const rev = isCancelledCase ? 0 : (surg.revenue !== undefined ? Number(surg.revenue) || 0 : legacyCaseRevenue(surg));
       const directCost = Number(surg.supplies || surg.supplies_cost || 0) + Number(surg.implants || surg.implants_cost || 0) + Number(surg.medications_cost || 0) + Number(surg.tray_cost || 0);
       const overheadCost = Number(surg.labor || surg.actual_labor_cost || 0) + Number(surg.roomCost || surg.actual_room_cost || 0);
       const cost = isCancelledCase ? 0 : directCost + (includeAdvancedCosts ? overheadCost : 0);
       const marg = rev - cost;
-      const isCancelled = surg.status?.toLowerCase() === 'cancelled';
+      const isCancelled = isCancelledCase;
       const insPend = isCancelledCase ? 0 : Math.max(0, Number(surg.insurance_pending || 0));
       const billing = isCancelledCase ? null : getCaseBillingPaymentBreakdown(surg);
       const caseCollected = billing ? billing.totalCollected : 0;
@@ -1660,8 +1837,12 @@ function AppShell() {
         weeksAgg[weekBucket].margin += marg;
       }
 
-      // Specialty Case Distribution
-      const spec = surg.specialty || 'General Surgery';
+      // Specialty Case Distribution (normalize whitespace/slash variants so Plastic/Cosmetic isn't split)
+      const rawSpec = String(surg.specialty || 'General Surgery').trim().replace(/\s*\/\s*/g, ' / ').replace(/\s+/g, ' ');
+      const specLower = rawSpec.toLowerCase();
+      const spec = (specLower === 'plastic / cosmetic' || specLower === 'plastic' || specLower === 'cosmetic' || specLower === 'cosmetic / plastic')
+        ? 'Plastic / Cosmetic'
+        : rawSpec;
       if (!specialtyAgg[spec]) {
         specialtyAgg[spec] = { count: 0, revenue: 0, margin: 0 };
       }
@@ -1670,7 +1851,7 @@ function AppShell() {
       specialtyAgg[spec].margin += marg;
 
       // Facility Scorecard
-      const fac = surg.or || surg.or_room || 'Main ASC';
+      const fac = normalizeOrRoomLabel(surg.or || surg.or_room || 'OR 1');
       if (!facilityAgg[fac]) {
         facilityAgg[fac] = { cases: 0, utilMinutes: 0, profitUtilMinutes: 0, revenue: 0, directCost: 0, netMargin: 0, cancellations: 0 };
       }
@@ -1686,7 +1867,9 @@ function AppShell() {
       if (marg > 0) facilityAgg[fac].profitUtilMinutes += actualDur;
     });
 
-    const avgContribution = Math.round(operatingMargin / filteredSurgeries.length);
+    const avgContribution = activeCasesCount > 0
+      ? Number((operatingMargin / activeCasesCount).toFixed(2))
+      : 0;
     const ebitdaPct = netRevenue > 0 ? ((operatingMargin / netRevenue) * 100).toFixed(1) : 0;
 
     // Process Specialty Data
@@ -1700,27 +1883,43 @@ function AppShell() {
       color: specialtyColors[i % specialtyColors.length]
     })).sort((a, b) => b.value - a.value);
 
-    // Process Facility Data
+    // Process Facility Data using real staffed active OR-day minutes from buildLiveOrAndBlockUtilization
+    const activeSnapMap = new Map(
+      (orPerformanceMetrics.activeRoomSnapshots || []).map((r) => [normalizeOrRoomLabel(r.room_name).toLowerCase(), r])
+    );
     const facilityCompArray = Object.entries(facilityAgg).map(([name, data]) => {
-      // Assuming 600 minutes is full capacity for a room based on the OR calculations
-      const utilPct = Math.min(100, Math.round((data.utilMinutes / (data.cases > 0 ? data.cases * 60 : 600)) * 100)); // Rough heuristic for utilization per room
-      const profitUtilPct = Math.min(100, Math.round((data.profitUtilMinutes / (data.cases > 0 ? data.cases * 60 : 600)) * 100));
+      const snap = activeSnapMap.get(normalizeOrRoomLabel(name).toLowerCase());
+      const staffedMins = snap?.staffed_minutes || 0;
+      const inRoomMins = snap?.in_room_case_minutes ?? data.utilMinutes;
+      const turnoverMins = snap?.turnover_minutes || 0;
+      const utilPct = staffedMins > 0
+        ? Number((((inRoomMins + turnoverMins) / staffedMins) * 100).toFixed(2))
+        : 0;
+      const rawUtilPct = staffedMins > 0
+        ? Number(((inRoomMins / staffedMins) * 100).toFixed(2))
+        : 0;
+      const profitUtilPct = staffedMins > 0
+        ? Number(((data.profitUtilMinutes / staffedMins) * 100).toFixed(2))
+        : 0;
       return {
         name,
         cases: data.cases,
         util: utilPct,
+        rawUtil: rawUtilPct,
         profitUtil: profitUtilPct,
-        revenue: data.revenue,
-        directCost: data.directCost,
-        netMargin: data.netMargin,
+        revenue: Number(data.revenue.toFixed(2)),
+        directCost: Number(data.directCost.toFixed(2)),
+        netMargin: Number(data.netMargin.toFixed(2)),
         cancellations: data.cancellations
       };
-    });
+    }).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
 
     const topSpecialty = specialtyDistArray.length > 0 ? specialtyDistArray[0] : null;
     const topFacility = facilityCompArray.length > 0 ? facilityCompArray[0] : null;
     const costRatioPct = netRevenue > 0 ? ((totalDirectCost / netRevenue) * 100).toFixed(1) : 0;
     const profitableCases = filteredSurgeries.filter(s => {
+      const st = String(s.status || '').toLowerCase();
+      if (st === 'cancelled' || st === 'canceled' || Boolean(s.cancelled_at)) return false;
       const rawR = Number(s.revenue !== undefined ? s.revenue : (s.expected_reimbursement || 0));
       const r = s.revenue !== undefined ? s.revenue : (s.is_probono ? 0 : Math.max(0, rawR - Number(s.write_off || 0)));
       const dc = Number(s.supplies || s.supplies_cost || 0) + Number(s.implants || s.implants_cost || 0) + Number(s.medications_cost || 0) + Number(s.tray_cost || 0);
@@ -1761,20 +1960,30 @@ function AppShell() {
       ebitdaPct,
       costRatioPct,
       profitableCases,
-      totalCases: filteredSurgeries.length,
+      totalCases: activeCasesCount,
       topSpecialty,
       topFacility,
       dynamicSupplyBreakdown: dynamicSupplyBreakdown.length > 0 ? dynamicSupplyBreakdown : [],
-      financialsTrend: useDayRoomBuckets
+      financialsTrend: (useDayRoomBuckets
         ? Array.from(dayRoomAggMap.values()).sort((a, b) => a.name.localeCompare(b.name))
-        : weeksAgg,
+        : weeksAgg
+      ).map((row) => ({
+        ...row,
+        revenue: Number((row.revenue || 0).toFixed(2)),
+        cost: Number((row.cost || 0).toFixed(2)),
+        margin: Number((row.margin || 0).toFixed(2))
+      })),
       specialtyDist: specialtyDistArray,
       facilityComparative: facilityCompArray
     };
-  }, [filteredSurgeries, includeAdvancedCosts, timeFilter, filterDate, activeWeekRange]);
+  }, [filteredSurgeries, includeAdvancedCosts, timeFilter, filterDate, activeWeekRange, orPerformanceMetrics.activeRoomSnapshots]);
 
   const [selectedCase, setSelectedCase] = useState(null);
   const [selectedSurgeon, setSelectedSurgeon] = useState(null);
+
+  useEffect(() => {
+    setMobileSidebarOpen(false);
+  }, [activeTab, selectedSurgeon]);
   const [showPerformanceOverview, setShowPerformanceOverview] = useState(false);
   const [profileTab, setProfileTab] = useState('overview');
 
@@ -1806,7 +2015,8 @@ function AppShell() {
       timeframe: timeFilter,
       periodLabel,
       includeAdvancedCosts,
-      liveInsights: liveDashboardInsights
+      liveInsights: liveDashboardInsights,
+      excludedSurgeons: hiddenSurgeons.map((h) => h.name)
     });
   }, [
     selectedExecMetric,
@@ -1816,7 +2026,8 @@ function AppShell() {
     timeFilter,
     periodLabel,
     includeAdvancedCosts,
-    liveDashboardInsights
+    liveDashboardInsights,
+    hiddenSurgeons
   ]);
 
   const handleExecCardKeyDown = (e, key, facilityRow = null) => {
@@ -1842,6 +2053,7 @@ function AppShell() {
     const handleExtensionPayload = (evt) => {
       if (evt.origin !== window.location.origin) return;
       if (evt.data?.type === 'ASC_SIS_EXTENSION_PAYLOAD' && evt.data?.payload) {
+        if (evt.data?.skipAutoNavigate === true) return;
         setOverviewAnalysisTab(null);
         setSelectedSurgeon(null);
         setActiveTab('sis_integration');
@@ -2024,11 +2236,866 @@ function AppShell() {
   // ASC Analyst Modal State
   const [showAscAnalyst, setShowAscAnalyst] = useState(false);
 
+  // Assistant SHA Live App Vision & Control Bridge
+  const appViewState = React.useMemo(() => ({
+    activeTab: resolvedActiveTab,
+    rawTab: activeTab,
+    breadcrumb: activeBreadcrumb
+      ? `${activeBreadcrumb.groupLabel} > ${activeBreadcrumb.itemLabel}`
+      : resolvedActiveTab,
+    selectedSurgeon: selectedSurgeon || null,
+    hiddenSurgeons: hiddenSurgeons.map((h) => h.name),
+    facilityId: activeFacility?.id || null,
+    facilityName: activeFacility?.name || 'Naples Surgery Center',
+    timeFilter,
+    periodLabel,
+    filterDateIso:
+      filterDate instanceof Date && !Number.isNaN(filterDate.getTime())
+        ? formatLocalIsoDate(filterDate)
+        : null,
+    selectedWeek: activeWeek || null,
+    theme,
+    cleanMode,
+    displayPrefs,
+    showAscAnalyst,
+    assistantOpen,
+    userRole
+  }), [
+    resolvedActiveTab,
+    activeTab,
+    activeBreadcrumb,
+    selectedSurgeon,
+    hiddenSurgeons,
+    activeFacility?.id,
+    activeFacility?.name,
+    timeFilter,
+    periodLabel,
+    filterDate,
+    activeWeek,
+    theme,
+    cleanMode,
+    displayPrefs,
+    showAscAnalyst,
+    assistantOpen,
+    userRole
+  ]);
+
+  const appViewStateRef = React.useRef(appViewState);
+  useEffect(() => {
+    appViewStateRef.current = appViewState;
+  }, [appViewState]);
+
+  const facilitiesRef = React.useRef(facilities);
+  useEffect(() => {
+    facilitiesRef.current = facilities;
+  }, [facilities]);
+
+  const filteredSurgeonsDetailsRef = React.useRef({});
+  const surgeonsListRef = React.useRef(surgeonsList);
+  useEffect(() => {
+    surgeonsListRef.current = surgeonsList;
+  }, [surgeonsList]);
+
+  const surgeriesRef = React.useRef(surgeries);
+  useEffect(() => {
+    surgeriesRef.current = surgeries;
+  }, [surgeries]);
+
+  const operatingRoomsRef = React.useRef(operatingRoomsList);
+  useEffect(() => {
+    operatingRoomsRef.current = operatingRoomsList;
+  }, [operatingRoomsList]);
+
+  const payersRef = React.useRef(payersList);
+  useEffect(() => {
+    payersRef.current = payersList;
+  }, [payersList]);
+
+  const patientsRef = React.useRef(patients);
+  useEffect(() => {
+    patientsRef.current = patients;
+  }, [patients]);
+
+  const orBlockScheduleRef = React.useRef(orBlockScheduleList);
+  useEffect(() => {
+    orBlockScheduleRef.current = orBlockScheduleList;
+  }, [orBlockScheduleList]);
+
+  const orBlockDefinitionsRef = React.useRef(orBlockDefinitionsList);
+  useEffect(() => {
+    orBlockDefinitionsRef.current = orBlockDefinitionsList;
+  }, [orBlockDefinitionsList]);
+
+  const activeFacilityIdRef = React.useRef(activeFacility?.id || null);
+  useEffect(() => {
+    const nextId = activeFacility?.id || null;
+    if (activeFacilityIdRef.current && nextId && activeFacilityIdRef.current !== nextId) {
+      try {
+        sessionStorage.removeItem(SIS_STAGED_STORAGE_KEY);
+      } catch {
+        // ignore storage errors
+      }
+    }
+    activeFacilityIdRef.current = nextId;
+  }, [activeFacility?.id]);
+
+  const updateDisplayPrefsRef = React.useRef(updateDisplayPrefs);
+  useEffect(() => {
+    updateDisplayPrefsRef.current = updateDisplayPrefs;
+  });
+
+  const appControlBridge = React.useMemo(() => ({
+    getAppViewState: () => appViewStateRef.current,
+    navigateToTab: (tabId) => handleNavSelect(tabId),
+    setTimeframe: ({ timeFilter: tf, year, month, day, week } = {}) => {
+      const effectiveTf = tf || timeFilter || 'Month';
+      if (tf) {
+        setTimeFilter(tf);
+      }
+      const current = filterDate instanceof Date && !Number.isNaN(filterDate.getTime())
+        ? filterDate
+        : new Date();
+      let nextDate = current;
+      if (year !== undefined || month !== undefined || day !== undefined) {
+        const y = Number.isInteger(year) ? year : current.getFullYear();
+        const m = Number.isInteger(month) ? Math.min(Math.max(1, month), 12) : (current.getMonth() + 1);
+        const maxDay = new Date(y, m, 0).getDate();
+        // Prevent JS Date overflow (e.g. new Date(2026, 10, 31) rolling Nov -> Dec 1!)
+        const d = effectiveTf === 'Month'
+          ? 1
+          : effectiveTf === 'Year'
+            ? 1
+            : Number.isInteger(day)
+              ? Math.min(Math.max(1, day), maxDay)
+              : Math.min(current.getDate(), maxDay);
+        nextDate = new Date(y, m - 1, d);
+        if (!Number.isNaN(nextDate.getTime())) {
+          setFilterDate(nextDate);
+          if (effectiveTf === 'Week') {
+            const nextWk = Number.isInteger(week)
+              ? week
+              : getEffectiveWeekOfMonth(nextDate, selectedWeek || getWeekOfMonth(nextDate) || 1);
+            setSelectedWeek(nextWk);
+          }
+        }
+      } else if (tf === 'Week') {
+        const nextWk = Number.isInteger(week)
+          ? week
+          : getEffectiveWeekOfMonth(current, selectedWeek || getWeekOfMonth(current) || 1);
+        setSelectedWeek(nextWk);
+      } else if (week !== undefined && Number.isInteger(week)) {
+        setSelectedWeek(week);
+      }
+      const nextIso = formatLocalIsoDate(nextDate);
+      const nextMonthName = nextDate.toLocaleString('en-US', { month: 'short' });
+      const nextLabel = effectiveTf === 'Year'
+        ? String(nextDate.getFullYear())
+        : effectiveTf === 'All'
+          ? 'All'
+          : effectiveTf === 'Day'
+            ? nextIso
+            : `${nextMonthName} ${nextDate.getFullYear()}`;
+      return {
+        ok: true,
+        timeFilter: effectiveTf,
+        filterDateIso: nextIso,
+        periodLabel: nextLabel
+      };
+    },
+    switchFacility: (facilityIdOrObj, facilityObjArg) => {
+      const candidate = facilityObjArg
+        || (typeof facilityIdOrObj === 'object' && facilityIdOrObj ? facilityIdOrObj : null)
+        || facilitiesRef.current.find((f) => String(f?.id ?? '') === String(facilityIdOrObj ?? ''));
+      if (!candidate) return false;
+      const verifiedFacility = facilitiesRef.current.find((f) => String(f?.id ?? '') === String(candidate?.id ?? ''));
+      if (!verifiedFacility) return false;
+      setActiveFacility(verifiedFacility);
+      db.setActiveFacility(verifiedFacility);
+      setHiddenSurgeons([]);
+      hiddenSurgeonsRef.current = [];
+      try {
+        sessionStorage.removeItem(SIS_STAGED_STORAGE_KEY);
+      } catch {
+        // ignore
+      }
+      return true;
+    },
+    openSurgeonProfile: (surgeonName) => {
+      const resolvedKey = resolveSurgeonProfileKey(
+        surgeonName,
+        filteredSurgeonsDetailsRef.current,
+        surgeonsListRef.current
+      );
+      if (!resolvedKey) {
+        return { ok: false, message: `Could not find surgeon profile for "${surgeonName}".` };
+      }
+      setSelectedSurgeon(resolvedKey);
+      setProfileTab('overview');
+      return { ok: true, resolvedName: resolvedKey };
+    },
+    closeSurgeonProfile: () => {
+      setSelectedSurgeon(null);
+      return true;
+    },
+    manageHiddenSurgeons: ({ action = 'list', surgeonNames = [], year, month } = {}) => {
+      const allSurgeons = surgeonsListRef.current || [];
+      const normalizeName = (v) => String(v || '').toLowerCase().replace(/^dr\.?\s+/i, '').replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+      const formatSurgeon = (s) => {
+        const first = String(s?.firstname || s?.first_name || '').trim();
+        const last = String(s?.lastname || s?.last_name || '').trim();
+        return `${first} ${last}`.trim() || String(s?.name || '').trim();
+      };
+      const matchSurgeonObj = (query) => {
+        const q = normalizeName(query);
+        if (!q) return null;
+        // Exact full name or token match
+        const exact = allSurgeons.find((s) => {
+          const full = normalizeName(formatSurgeon(s));
+          const rev = normalizeName(`${s.lastname || ''} ${s.firstname || ''}`);
+          return full === q || rev === q || String(s.id ?? '') === String(query).trim();
+        });
+        if (exact) return { id: exact.id, name: formatSurgeon(exact) };
+        // Unique surname match
+        const byLast = allSurgeons.filter((s) => normalizeName(s.lastname || s.last_name || '') === q);
+        if (byLast.length === 1) return { id: byLast[0].id, name: formatSurgeon(byLast[0]) };
+        // Unique token match via resolveSurgeonProfileKey
+        const profileKey = resolveSurgeonProfileKey(query, filteredSurgeonsDetailsRef.current || [], allSurgeons);
+        if (profileKey) {
+          const found = allSurgeons.find((s) => normalizeName(formatSurgeon(s)) === normalizeName(profileKey));
+          return { id: found?.id ?? null, name: found ? formatSurgeon(found) : String(profileKey).replace(/^dr\.?\s+/i, '').trim() };
+        }
+        return null;
+      };
+
+      const currentHidden = Array.isArray(hiddenSurgeonsRef.current) ? hiddenSurgeonsRef.current : [];
+      let nextHidden = [...currentHidden];
+      const unmatchedNames = [];
+
+      if (action === 'clear_all') {
+        nextHidden = [];
+      } else if (action === 'hide') {
+        surgeonNames.forEach((raw) => {
+          const resolved = matchSurgeonObj(raw);
+          if (!resolved) {
+            unmatchedNames.push(raw);
+            return;
+          }
+          const exists = nextHidden.some((h) =>
+            (h.id != null && resolved.id != null && String(h.id) === String(resolved.id)) ||
+            normalizeName(h.name) === normalizeName(resolved.name)
+          );
+          if (!exists) nextHidden.push(resolved);
+        });
+      } else if (action === 'unhide') {
+        surgeonNames.forEach((raw) => {
+          const resolved = matchSurgeonObj(raw);
+          const qNorm = normalizeName(raw);
+          const before = nextHidden.length;
+          nextHidden = nextHidden.filter((h) => {
+            if (resolved && h.id != null && resolved.id != null && String(h.id) === String(resolved.id)) return false;
+            if (resolved && normalizeName(h.name) === normalizeName(resolved.name)) return false;
+            if (normalizeName(h.name).includes(qNorm) && qNorm.length >= 3) return false;
+            return true;
+          });
+          if (nextHidden.length === before && !resolved) {
+            unmatchedNames.push(raw);
+          }
+        });
+      }
+
+      if (action === 'hide' || action === 'unhide' || action === 'clear_all') {
+        hiddenSurgeonsRef.current = nextHidden;
+        setHiddenSurgeons(nextHidden);
+      }
+
+      // Compute scenario metrics for requested month or current timeframe
+      const hasMonthOverride = Number.isInteger(year) && Number.isInteger(month) && month >= 1 && month <= 12;
+      const allSurgs = surgeriesRef.current || [];
+      let calcSurgeries;
+      let winStart = timeframeDateWindow.windowStartDate;
+      let winEnd = timeframeDateWindow.windowEndDate;
+      let calcPeriodLabel = appViewStateRef.current?.periodLabel || timeFilter;
+
+      if (hasMonthOverride) {
+        const ym = `${year}-${String(month).padStart(2, '0')}`;
+        const lastDay = new Date(year, month, 0).getDate();
+        winStart = `${ym}-01`;
+        winEnd = `${ym}-${String(lastDay).padStart(2, '0')}`;
+        calcPeriodLabel = `${String(month).padStart(2, '0')}/${year}`;
+        calcSurgeries = allSurgs.filter((s) => String(s?.date || '').slice(0, 7) === ym);
+      } else {
+        calcSurgeries = allSurgs.filter((s) => isDateInFilter(s.date, filterDate, timeFilter, activeWeek));
+      }
+
+      const metrics = computeHiddenSurgeonScenarioMetrics({
+        surgeries: calcSurgeries,
+        operatingRooms: operatingRoomsRef.current || [],
+        orBlockSchedule: orBlockScheduleRef.current || [],
+        blockDefinitions: orBlockDefinitionsRef.current || [],
+        roomStaffingWindows: roomStaffingWindowsList || [],
+        surgeonsList: allSurgeons,
+        hiddenSurgeons: nextHidden,
+        windowStartDate: winStart,
+        windowEndDate: winEnd,
+        periodLabel: calcPeriodLabel
+      });
+
+      return {
+        ok: true,
+        action,
+        hiddenSurgeons: nextHidden.map((h) => h.name),
+        unmatchedNames,
+        periodLabel: calcPeriodLabel,
+        metrics
+      };
+    },
+    setUiPreferences: ({
+      theme: nextTheme,
+      cleanMode: nextClean,
+      fontScale,
+      brightness,
+      assistantOpen: nextOpen
+    } = {}) => {
+      if (nextTheme === 'light' || nextTheme === 'dark') {
+        setTheme(nextTheme);
+      }
+      if (typeof nextClean === 'boolean') {
+        setCleanMode(nextClean);
+        try {
+          localStorage.setItem('asc_admin_clean_mode', String(nextClean));
+        } catch {
+          // ignore storage errors
+        }
+      }
+      const displayPatch = {};
+      if (typeof fontScale === 'number' && Number.isFinite(fontScale)) {
+        displayPatch.fontScale = fontScale;
+      }
+      if (typeof brightness === 'number' && Number.isFinite(brightness)) {
+        displayPatch.brightness = brightness;
+      }
+      if (Object.keys(displayPatch).length > 0) {
+        updateDisplayPrefsRef.current?.(displayPatch);
+      }
+      if (typeof nextOpen === 'boolean') {
+        toggleAssistant(nextOpen);
+      }
+      return true;
+    },
+    triggerAction: (action) => {
+      switch (action) {
+        case 'open_ai_schedule_optimizer':
+          setShowAscAnalyst(true);
+          return true;
+        case 'open_report_center':
+          handleNavSelect('report_center');
+          return true;
+        case 'reset_filters':
+          if (typeof resetWorkspaceFilters === 'function') {
+            resetWorkspaceFilters();
+          } else if (typeof updateWorkspaceFilters === 'function') {
+            updateWorkspaceFilters({});
+          }
+          setTimeFilter('Month');
+          setHiddenSurgeons([]);
+          hiddenSurgeonsRef.current = [];
+          return true;
+        case 'print_page':
+          if (typeof window !== 'undefined' && typeof window.print === 'function') {
+            window.print();
+          }
+          return true;
+        default:
+          return false;
+      }
+    },
+    openSisPortalForDate: (date) => requestSisPortalOpenDate(date),
+    checkSisDateData: (startDate, endDate) =>
+      requestSisDateExtract(startDate, endDate, {
+        facilityId: appViewStateRef.current?.facilityId || activeFacilityIdRef.current || null
+      }),
+    compareSisVsAscDate: async (startDate, endDate, { openStagingPanel = true } = {}) => {
+      const facilityId = appViewStateRef.current?.facilityId || activeFacilityIdRef.current || null;
+      const extract = await requestSisDateExtract(startDate, endDate, { facilityId });
+      if (!extract?.ok || !extract.rawPayload) {
+        if (extract?.offlineFallback && !extract.rawPayload) {
+          return {
+            ...extract,
+            ok: false,
+            status: extract.status || 'OFFLINE',
+            offlineFallback: true,
+            error: extract.error || extract.message || 'Live SIS connectors are offline.'
+          };
+        }
+        return extract;
+      }
+      const matchResult = runAutoMatchOnStagedPayload(extract.rawPayload, {
+        surgeries: surgeriesRef.current || [],
+        operatingRooms: operatingRoomsRef.current || [],
+        surgeons: surgeonsListRef.current || [],
+        payers: payersRef.current || [],
+        patients: patientsRef.current || [],
+        orBlockSchedule: orBlockScheduleRef.current || [],
+        orBlockDefinitions: orBlockDefinitionsRef.current || [],
+        dateRange: { startDate: extract.startDate, endDate: extract.endDate }
+      });
+      stageSisCasesForScheduler(extract.rawPayload, {
+        source: extract.source,
+        startDate: extract.startDate,
+        endDate: extract.endDate,
+        facilityId
+      });
+      if (openStagingPanel) {
+        handleNavSelect('scheduler');
+      }
+      const compareExtractionMode = extract.extractionMode || extract.rawPayload?.extractionMode || 'PARTIAL_GRID_ONLY';
+      return {
+        ...extract,
+        matchResult,
+        sourcesChecked: ['schedule_grid'],
+        extractionMode: compareExtractionMode,
+        message: `Compared SIS (${extract.startDate} to ${extract.endDate}) via ${extract.source} [${compareExtractionMode}]: ${matchResult.summary.totalExtracted} extracted, ${matchResult.summary.cleanMatchCount} clean match(es), ${matchResult.summary.exceptionCount} exception(s). Staged for human review — nothing committed.`
+      };
+    },
+    captureSisTracker: async (tracker, { maxPages = 5, openStagingPanel = true } = {}) => {
+      const extract = await requestSisTrackerCapture(tracker, { maxPages });
+      if (!extract?.ok || !extract.rawPayload) {
+        return extract;
+      }
+      const matchResult = runAutoMatchOnStagedPayload(extract.rawPayload, {
+        surgeries: surgeriesRef.current || [],
+        operatingRooms: operatingRoomsRef.current || [],
+        surgeons: surgeonsListRef.current || [],
+        payers: payersRef.current || [],
+        patients: patientsRef.current || [],
+        orBlockSchedule: orBlockScheduleRef.current || [],
+        orBlockDefinitions: orBlockDefinitionsRef.current || []
+      });
+      stageSisPayloadForReview(extract.rawPayload, {
+        source: extract.source
+      });
+      if (openStagingPanel) {
+        handleNavSelect('sis_integration');
+      }
+      return {
+        ...extract,
+        matchResult,
+        sourcesChecked: [tracker],
+        message: `Captured ${extract.rowCount} row(s) across ${extract.pagesCaptured} page(s) from ${tracker} via ${extract.source}. Staged for human review — nothing committed.`
+      };
+    },
+    extractSisBlockSchedule: async ({ period = 'month', startDate, endDate, openBlockCalendar = true } = {}) => {
+      const facilityId = appViewStateRef.current?.facilityId || activeFacilityIdRef.current || null;
+      const extract = await requestSisBlockScheduleExtract(startDate, endDate, { facilityId });
+      if (!extract?.ok || !extract.rawPayload) {
+        return extract;
+      }
+      const matchResult = runAutoMatchOnStagedPayload(extract.rawPayload, {
+        surgeries: surgeriesRef.current || [],
+        operatingRooms: operatingRoomsRef.current || [],
+        surgeons: surgeonsListRef.current || [],
+        payers: payersRef.current || [],
+        patients: patientsRef.current || [],
+        orBlockSchedule: orBlockScheduleRef.current || [],
+        orBlockDefinitions: orBlockDefinitionsRef.current || []
+      });
+      stageSisBlocksForCalendar(extract.rawPayload, {
+        source: extract.source,
+        period,
+        startDate: extract.startDate,
+        endDate: extract.endDate,
+        facilityId
+      });
+      if (openBlockCalendar) {
+        handleNavSelect('or_block_schedule');
+      }
+      const blkRows = matchResult?.stagedDiff?.blocks || [];
+      const matchedCount = blkRows.filter((b) => b.resolvedSurgeon || b.resolvedSurgeonName).length;
+      const newCount = blkRows.filter((b) => b.status === 'NEW').length;
+      const updateCount = blkRows.filter((b) => b.status === 'UPDATE').length;
+      const unmatchedCount = blkRows.length - matchedCount;
+      return {
+        ...extract,
+        matchResult,
+        message: `Extracted ${blkRows.length} surgeon block(s) for ${extract.startDate} to ${extract.endDate} via ${extract.source}: ${matchedCount} matched to ASC surgeons (${newCount} new, ${updateCount} updated${unmatchedCount > 0 ? `, ${unmatchedCount} unmatched` : ''}). Open Block Calendar and click "Load ${matchedCount} Matched Blocks into Block Calendar" to save.`
+      };
+    },
+    extractSisCaseLedgers: (dateOrRange) => {
+      if (dateOrRange && typeof dateOrRange === 'object' && !Array.isArray(dateOrRange)) {
+        const { date, startDate, endDate, period } = dateOrRange;
+        return requestSisLedgerBatchStart({
+          ...(date != null ? { date } : {}),
+          ...(startDate != null ? { startDate } : {}),
+          ...(endDate != null ? { endDate } : {}),
+          ...(period != null ? { period } : {})
+        });
+      }
+      return requestSisLedgerBatchStart(dateOrRange);
+    },
+    getSisExtractionStatus: async ({ action = 'status', openStagingPanel = true } = {}) => {
+      if (action === 'stop') {
+        return requestSisLedgerBatchStop();
+      }
+      const status = await requestSisLedgerBatchStatus();
+      if (action === 'stage_completed' && status?.ok && !status.running && status.rawPayload) {
+        const ledgerRange = status.rawPayload.dateRange || undefined;
+        const matchResult = runAutoMatchOnStagedPayload(status.rawPayload, {
+          surgeries: surgeriesRef.current || [],
+          operatingRooms: operatingRoomsRef.current || [],
+          surgeons: surgeonsListRef.current || [],
+          payers: payersRef.current || [],
+          patients: patientsRef.current || [],
+          orBlockSchedule: orBlockScheduleRef.current || [],
+          orBlockDefinitions: orBlockDefinitionsRef.current || [],
+          ...(ledgerRange ? { dateRange: ledgerRange } : {})
+        });
+        stageSisPayloadForReview(status.rawPayload, {
+          source: status.source,
+          startDate: ledgerRange?.startDate || null,
+          endDate: ledgerRange?.endDate || null
+        });
+        if (openStagingPanel) {
+          handleNavSelect('sis_integration');
+        }
+        return {
+          ...status,
+          matchResult,
+          startDate: ledgerRange?.startDate || null,
+          endDate: ledgerRange?.endDate || null,
+          sourcesChecked: ['case_ledger'],
+          message: `Staged completed SIS case & ledger batch (${status.completeCount} complete, ${status.pendingInvoiceCount} pending, ${status.needsReviewCount} review, ${status.failedCount} failed) for human review.`
+        };
+      }
+      return status;
+    },
+    verifySurgicalCasesAgainstSis: async (startDate, endDate, { includeTracker = null, openStagingPanel = true } = {}) => {
+      const facilityId = appViewStateRef.current?.facilityId || activeFacilityIdRef.current || null;
+      const gridExtract = await requestSisDateExtract(startDate, endDate, { facilityId });
+      if (!gridExtract?.ok || !gridExtract.rawPayload) {
+        if (gridExtract?.offlineFallback && !gridExtract.rawPayload) {
+          return {
+            ...gridExtract,
+            ok: false,
+            status: gridExtract.status || 'OFFLINE',
+            offlineFallback: true,
+            error: gridExtract.error || gridExtract.message || 'Live SIS connectors are offline.'
+          };
+        }
+        return gridExtract;
+      }
+
+      const sourcesChecked = ['schedule_grid'];
+      const mergedPayload = {
+        ...(gridExtract.rawPayload || { cases: [] }),
+        cases: [...(gridExtract.rawPayload?.cases || [])],
+        records: [...(gridExtract.rawPayload?.records || [])],
+        blocks: [...(gridExtract.rawPayload?.blocks || [])],
+        billingAndClearance: [...(gridExtract.rawPayload?.billingAndClearance || [])],
+        rawTables: [...(gridExtract.rawPayload?.rawTables || [])]
+      };
+
+      const normKey = (v) => String(v || '').trim().toLowerCase();
+      const getRecDate = (rec) => {
+        const d = rec?.date || rec?.scheduleDate || rec?.dayISO || rec?.caseDetails?.date || '';
+        return String(d).trim().slice(0, 10);
+      };
+      const getRecKeys = (rec) => {
+        const details = rec?.caseDetails || {};
+        const inv = rec?.invoice || {};
+        const date = getRecDate(rec);
+        const caseId = normKey(rec?.caseId || rec?.sourceCaseId || rec?.caseNumber || rec?.case_number);
+        const mrn = normKey(rec?.mrn || rec?.patientMrn || details.mrn || inv.mrn);
+        const room = normKey(details.orRoom || rec?.orRoom || rec?.or_room || rec?.room);
+        const start = normKey(details.startTime || rec?.startTime || rec?.start_time);
+        const keys = [];
+        if (caseId) keys.push(`id:${caseId}`);
+        if (date && mrn) keys.push(`mrn:${date}|${mrn}`);
+        if (date && room && start) keys.push(`slot:${date}|${room}|${start}`);
+        return keys;
+      };
+      const mergeNonEmptyFields = (target, incoming) => {
+        const out = { ...target };
+        Object.entries(incoming || {}).forEach(([k, v]) => {
+          if (v === null || v === undefined || v === '') return;
+          if (Array.isArray(v) && v.length === 0) return;
+          if (typeof v === 'object' && !Array.isArray(v) && out[k] && typeof out[k] === 'object' && !Array.isArray(out[k])) {
+            out[k] = mergeNonEmptyFields(out[k], v);
+          } else {
+            out[k] = v;
+          }
+        });
+        return out;
+      };
+      const mergeSecondaryRecords = (incomingList = []) => {
+        let matchedCount = 0;
+        let appendedCount = 0;
+        const recordKeyMap = new Map();
+        const caseKeyMap = new Map();
+        const indexArr = (arr, map) => {
+          arr.forEach((item, idx) => {
+            if (!item || typeof item !== 'object') return;
+            getRecKeys(item).forEach((k) => {
+              if (!map.has(k)) map.set(k, idx);
+            });
+          });
+        };
+        indexArr(mergedPayload.records, recordKeyMap);
+        indexArr(mergedPayload.cases, caseKeyMap);
+
+        for (const inc of incomingList) {
+          if (!inc || typeof inc !== 'object') continue;
+          // Preserve table-wrapper tracker items verbatim (not case-shaped)
+          if (Array.isArray(inc.rows)) {
+            mergedPayload.records.push(inc);
+            appendedCount += 1;
+            continue;
+          }
+          const keys = getRecKeys(inc);
+          let matchedRecIdx = -1;
+          for (const k of keys) {
+            if (recordKeyMap.has(k)) {
+              matchedRecIdx = recordKeyMap.get(k);
+              break;
+            }
+          }
+          if (matchedRecIdx >= 0) {
+            mergedPayload.records[matchedRecIdx] = mergeNonEmptyFields(mergedPayload.records[matchedRecIdx], inc);
+            getRecKeys(mergedPayload.records[matchedRecIdx]).forEach((k) => recordKeyMap.set(k, matchedRecIdx));
+            matchedCount += 1;
+            continue;
+          }
+          let matchedCaseIdx = -1;
+          for (const k of keys) {
+            if (caseKeyMap.has(k) && mergedPayload.cases[caseKeyMap.get(k)] !== null) {
+              matchedCaseIdx = caseKeyMap.get(k);
+              break;
+            }
+          }
+          if (matchedCaseIdx >= 0) {
+            const baseCase = mergedPayload.cases[matchedCaseIdx];
+            const isLedgerShaped = Boolean(inc.caseDetails || inc.invoice || inc.totals || inc.transactions || inc.caseId);
+            if (isLedgerShaped) {
+              // Move only this matched grid case into records merged with ledger details
+              // so remaining plain grid cases in mergedPayload.cases are never misrouted.
+              const mergedRec = mergeNonEmptyFields({
+                scheduleDate: getRecDate(baseCase) || getRecDate(inc),
+                caseId: baseCase.caseNumber || inc.caseId || inc.sourceCaseId || '',
+                mrn: baseCase.mrn || inc.mrn || '',
+                patientName: baseCase.patientName || '',
+                surgeonName: baseCase.surgeonName || '',
+                procedureName: baseCase.procedureName || '',
+                orRoom: baseCase.orRoom || '',
+                startTime: baseCase.startTime || null,
+                durationMinutes: baseCase.durationMinutes ?? null,
+                cptCodes: baseCase.cptCodes || [],
+                caseDetails: mergeNonEmptyFields({
+                  orRoom: baseCase.orRoom || '',
+                  startTime: baseCase.startTime || null,
+                  durationMinutes: baseCase.durationMinutes ?? null,
+                  physician: baseCase.surgeonName || '',
+                  procedure: baseCase.procedureName || '',
+                  patientName: baseCase.patientName || '',
+                  mrn: baseCase.mrn || '',
+                  caseStatus: baseCase.status || ''
+                }, inc.caseDetails || {})
+              }, inc);
+              mergedPayload.cases[matchedCaseIdx] = null;
+              const newIdx = mergedPayload.records.length;
+              mergedPayload.records.push(mergedRec);
+              getRecKeys(mergedRec).forEach((k) => recordKeyMap.set(k, newIdx));
+            } else {
+              mergedPayload.cases[matchedCaseIdx] = mergeNonEmptyFields(baseCase, inc);
+              getRecKeys(mergedPayload.cases[matchedCaseIdx]).forEach((k) => caseKeyMap.set(k, matchedCaseIdx));
+            }
+            matchedCount += 1;
+            continue;
+          }
+          const newIdx = mergedPayload.records.length;
+          mergedPayload.records.push(inc);
+          keys.forEach((k) => recordKeyMap.set(k, newIdx));
+          appendedCount += 1;
+        }
+        mergedPayload.cases = mergedPayload.cases.filter(Boolean);
+        return { matchedCount, appendedCount };
+      };
+
+      const reqStart = gridExtract.startDate || startDate;
+      const reqEnd = gridExtract.endDate || endDate || reqStart;
+      let secondaryMatchedCount = 0;
+      let ledgerMergeWarning = null;
+      let ledgerMerged = false;
+
+      // Merge any completed ledger batch overlapping this date window
+      try {
+        const ledgerStatus = await requestSisLedgerBatchStatus({ timeoutMs: 3000 });
+        const ledgerRange = ledgerStatus?.rawPayload?.dateRange;
+        const ledgerStart = ledgerRange?.startDate || null;
+        const ledgerEnd = ledgerRange?.endDate || ledgerStart;
+        const rangesOverlap = Boolean(
+          ledgerStart && ledgerEnd && ledgerStart <= reqEnd && ledgerEnd >= reqStart
+        );
+        if (
+          ledgerStatus?.ok &&
+          !ledgerStatus.running &&
+          Array.isArray(ledgerStatus.rawPayload?.records) &&
+          ledgerStatus.rawPayload.records.length > 0 &&
+          rangesOverlap
+        ) {
+          const { matchedCount } = mergeSecondaryRecords(ledgerStatus.rawPayload.records);
+          secondaryMatchedCount += matchedCount;
+          sourcesChecked.push('case_ledger');
+          ledgerMerged = true;
+        }
+      } catch (mergeErr) {
+        ledgerMergeWarning = mergeErr?.message || String(mergeErr);
+        console.warn('[verifySurgicalCasesAgainstSis] Optional ledger batch merge failed:', mergeErr);
+      }
+
+      // Optional tracker capture (e.g., financial_clearance, insurance_billing, coding_queue, block_schedule)
+      if (includeTracker) {
+        const trk = await requestSisTrackerCapture(includeTracker, { maxPages: 5 });
+        if (trk?.ok && trk.rawPayload) {
+          if (Array.isArray(trk.rawPayload.records)) {
+            const { matchedCount } = mergeSecondaryRecords(trk.rawPayload.records);
+            secondaryMatchedCount += matchedCount;
+          }
+          if (Array.isArray(trk.rawPayload.rawTables)) mergedPayload.rawTables.push(...trk.rawPayload.rawTables);
+          sourcesChecked.push(trk.tracker || includeTracker);
+        }
+      }
+
+      const matchResult = runAutoMatchOnStagedPayload(mergedPayload, {
+        surgeries: surgeriesRef.current || [],
+        operatingRooms: operatingRoomsRef.current || [],
+        surgeons: surgeonsListRef.current || [],
+        payers: payersRef.current || [],
+        patients: patientsRef.current || [],
+        orBlockSchedule: orBlockScheduleRef.current || [],
+        orBlockDefinitions: orBlockDefinitionsRef.current || [],
+        dateRange: { startDate: gridExtract.startDate, endDate: gridExtract.endDate }
+      });
+
+      stageSisCasesForScheduler(mergedPayload, {
+        source: gridExtract.source,
+        startDate: gridExtract.startDate,
+        endDate: gridExtract.endDate,
+        facilityId
+      });
+      if (openStagingPanel) {
+        handleNavSelect('scheduler');
+      }
+
+      const extractionMode = ledgerMerged
+        ? 'FULL_LEDGER_MERGED'
+        : (gridExtract.extractionMode || gridExtract.rawPayload?.extractionMode || 'PARTIAL_GRID_ONLY');
+
+      return {
+        ...gridExtract,
+        matchResult,
+        sourcesChecked,
+        secondaryMatchedCount,
+        extractionMode,
+        ...(ledgerMergeWarning ? { ledgerMergeWarning } : {}),
+        message: `Verified Surgical Cases vs SIS (${gridExtract.startDate} to ${gridExtract.endDate}) across ${sourcesChecked.join(', ')} [${extractionMode}]${ledgerMergeWarning ? ` (ledger merge warning: ${ledgerMergeWarning})` : ''}. Staged for human review — nothing committed.`
+      };
+    },
+    inspectSisScreenVisual: async ({ includeScreenshot = true, extractVisibleData = false, openStagingPanel = true } = {}) => {
+      const res = await requestSisVisualInspection({ includeScreenshot, extractVisibleData });
+      if (!res?.ok || !res.rawPayload) {
+        return res;
+      }
+      const matchResult = runAutoMatchOnStagedPayload(res.rawPayload, {
+        surgeries: surgeriesRef.current || [],
+        operatingRooms: operatingRoomsRef.current || [],
+        surgeons: surgeonsListRef.current || [],
+        payers: payersRef.current || [],
+        patients: patientsRef.current || [],
+        orBlockSchedule: orBlockScheduleRef.current || [],
+        orBlockDefinitions: orBlockDefinitionsRef.current || [],
+        ...(res.rawPayload.dateRange ? { dateRange: res.rawPayload.dateRange } : {})
+      });
+      stageSisPayloadForReview(res.rawPayload, {
+        source: res.source,
+        startDate: res.rawPayload.dateRange?.startDate || null,
+        endDate: res.rawPayload.dateRange?.endDate || null
+      });
+      if (openStagingPanel) {
+        handleNavSelect('sis_integration');
+      }
+      return {
+        ...res,
+        matchResult,
+        message: `Visually inspected SIS and staged ${res.rowCount || 0} row(s) (${res.extractionKind || 'visual'}) for human review — nothing committed.`
+      };
+    },
+    clickSisSafeElement: async (refId, { labelHint = '', extractAfterClick, openStagingPanel = true } = {}) => {
+      const res = await requestSisSafeClick(refId, {
+        labelHint,
+        ...(typeof extractAfterClick === 'boolean' ? { extractAfterClick } : {})
+      });
+      if (!res?.ok || !res.rawPayload) {
+        return res;
+      }
+      const matchResult = runAutoMatchOnStagedPayload(res.rawPayload, {
+        surgeries: surgeriesRef.current || [],
+        operatingRooms: operatingRoomsRef.current || [],
+        surgeons: surgeonsListRef.current || [],
+        payers: payersRef.current || [],
+        patients: patientsRef.current || [],
+        orBlockSchedule: orBlockScheduleRef.current || [],
+        orBlockDefinitions: orBlockDefinitionsRef.current || [],
+        ...(res.rawPayload.dateRange ? { dateRange: res.rawPayload.dateRange } : {})
+      });
+      stageSisPayloadForReview(res.rawPayload, {
+        source: res.source,
+        startDate: res.rawPayload.dateRange?.startDate || null,
+        endDate: res.rawPayload.dateRange?.endDate || null
+      });
+      if (openStagingPanel) {
+        handleNavSelect('sis_integration');
+      }
+      return {
+        ...res,
+        matchResult,
+        message: `Clicked [${refId}] and staged ${res.rowCount || 0} row(s) (${res.extractionKind || 'visual'}) for human review — nothing committed.`
+      };
+    },
+    logSisAuditEvent: ({ action, details } = {}) => {
+      try {
+        return db.logAuditEvent({
+          action: 'AI_ANALYSIS',
+          table_name: 'sis_staging.batches',
+          record_id: String(activeFacilityIdRef.current || 'facility'),
+          source: 'AI_AGENT',
+          change_reason: String(action || 'ASSISTANT_SIS_CHECK'),
+          metadata: {
+            sis_action: action || 'ASSISTANT_SIS_CHECK',
+            ...(details && typeof details === 'object' ? details : {})
+          }
+        }).catch(() => {});
+      } catch {
+        return Promise.resolve();
+      }
+    }
+  }), [
+    filterDate,
+    handleDatePickerMonthChange,
+    handleTimeFilterChange,
+    resetWorkspaceFilters,
+    updateWorkspaceFilters
+  ]);
+
   const moduleAnalysisContext = React.useMemo(() => ({
     activeFacility,
     surgeries,
     filteredSurgeries,
     surgeonsList,
+    operatingRoomsList,
+    orBlockScheduleList,
+    orBlockDefinitionsList,
+    roomStaffingWindowsList,
+    windowStartDate: timeframeDateWindow.windowStartDate,
+    windowEndDate: timeframeDateWindow.windowEndDate,
     dynamicSurgeonTableData: surgeonTableData,
     patients,
     cptCodesList,
@@ -2042,6 +3109,12 @@ function AppShell() {
     surgeries,
     filteredSurgeries,
     surgeonsList,
+    operatingRoomsList,
+    orBlockScheduleList,
+    orBlockDefinitionsList,
+    roomStaffingWindowsList,
+    timeframeDateWindow.windowStartDate,
+    timeframeDateWindow.windowEndDate,
     surgeonTableData,
     patients,
     cptCodesList,
@@ -2156,21 +3229,31 @@ function AppShell() {
     () => buildFilteredSurgeonsDetails(surgeonsDetails, filteredSurgeries),
     [surgeonsDetails, filteredSurgeries]
   );
+  useEffect(() => {
+    filteredSurgeonsDetailsRef.current = filteredSurgeonsDetails;
+  }, [filteredSurgeonsDetails]);
 
   const tabDataTruthBadge = React.useMemo(
     () => getTabDataTruthBadge(activeTab),
     [activeTab]
   );
 
+  const loadedScopeKeyRef = React.useRef('');
+
   // Fetch from Supabase on component mount or authentication/facility change
   useEffect(() => {
+    const scopeKey = `${authUser?.id || ''}:${activeFacility?.id || ''}`;
     async function loadDatabaseData() {
       if (!authUser) {
+        loadedScopeKeyRef.current = '';
         setLoading(false);
         return;
       }
+      const isInitialOrFacilitySwitch = loadedScopeKeyRef.current !== scopeKey;
       try {
-        setLoading(true);
+        if (isInitialOrFacilitySwitch) {
+          setLoading(true);
+        }
         await db.ensureAuthSession();
         const currentFacId = activeFacility?.id;
         console.log("Loading Supabase tables for active facility:", currentFacId, activeFacility?.name);
@@ -2193,7 +3276,7 @@ function AppShell() {
           db.getSurgeries(currentFacId),
           // Minimum-necessary: roles without PHI access hydrate from the server-masked view.
           db.getPatients(currentFacId, { useMaskedView: !canViewPHI }),
-          db.getCPTCodes(currentFacId),
+          db.getCPTCodes(currentFacId, { includeTerminated: true }),
           db.getOperatingRooms ? db.getOperatingRooms(currentFacId).catch(() => []) : Promise.resolve([]),
           db.getORBlockSchedule ? db.getORBlockSchedule(currentFacId).catch(() => []) : Promise.resolve([]),
           db.getORBlockDefinitions ? db.getORBlockDefinitions(currentFacId).catch(() => []) : Promise.resolve([]),
@@ -2201,7 +3284,7 @@ function AppShell() {
           db.getPayers ? db.getPayers(currentFacId).catch(() => []) : Promise.resolve([]),
           db.getPayerContracts ? db.getPayerContracts({ facilityId: currentFacId }).catch(() => []) : Promise.resolve([]),
           db.getStaff ? db.getStaff(currentFacId).catch(() => []) : Promise.resolve([]),
-          db.getAuditLogs ? db.getAuditLogs(currentFacId).catch(() => []) : Promise.resolve([])
+          db.getAuditLogs ? db.getAuditLogs(currentFacId, { includeCount: false, limit: 50 }).catch(() => []) : Promise.resolve([])
         ]);
 
         const isNaples = !currentFacId || currentFacId === '00000000-0000-0000-0000-000000000002';
@@ -2218,10 +3301,11 @@ function AppShell() {
 
         // Helper to format surgeon names (must match 'Dr. Lastname Firstname' expected by detail views)
         const formatDoctorName = (s) => {
-          if (!s) return 'Unknown';
+          if (!s) return '';
           const last = s.lastname ? s.lastname.trim() : '';
           const first = s.firstname ? s.firstname.trim() : '';
-          return `Dr. ${last} ${first}`.trim();
+          const full = `Dr. ${last} ${first}`.trim();
+          return full === 'Dr.' ? '' : full;
         };
 
         // Store CPT codes and master facility tables (read-only)
@@ -2306,11 +3390,25 @@ function AppShell() {
             margin,
             date: surg.date,
             duration_minutes: duration,
-            turnover_time: surg.turnover_time !== undefined && surg.turnover_time !== null ? surg.turnover_time : 20,
-            // Raw DB fields forwarded so SurgeryScheduler can display them
+            turnover_time: surg.turnover_time !== undefined ? surg.turnover_time : null,
+            // Raw DB fields forwarded so SurgeryScheduler and Report Center can inspect them
+            facility_id: surg.facility_id ?? activeFacility?.id ?? null,
+            case_number: surg.case_number ?? null,
+            operating_room_id: surg.operating_room_id ?? null,
+            operating_rooms: surg.operating_rooms ?? null,
             patient_id: surg.patient_id,
+            patient_mrn: surg.patient_mrn ?? surg.patients?.mrn ?? null,
             surgeon_id: surg.surgeon_id,
+            surgeons: surg.surgeons ?? null,
             doctor_name: surg.doctor_name,
+            prior_auth_status: surg.prior_auth_status ?? null,
+            pre_op_diagnosis: surg.pre_op_diagnosis ?? null,
+            payer_name: surg.payer_name ?? surg.payer ?? surg.patients?.insurance_provider ?? null,
+            payer: surg.payer ?? surg.payer_name ?? surg.patients?.insurance_provider ?? null,
+            procedure_name: surg.procedure_name ?? null,
+            deleted_at: surg.deleted_at ?? null,
+            is_active: surg.is_active ?? true,
+            end_time: surg.end_time ?? null,
             specialty: surg.surgeons?.specialty || 'General Surgery',
             start_time: surg.start_time,
             cpt_codes: surg.cpt_codes,
@@ -2325,6 +3423,7 @@ function AppShell() {
             actual_room_cost: roomCost,
             expected_reimbursement: surg.expected_reimbursement,
             write_off: surg.write_off,
+            discount_amount: surg.discount_amount ?? 0,
             is_probono: surg.is_probono,
             payment_model: surg.payment_model,
             cosmetic_facility_fee: surg.cosmetic_facility_fee,
@@ -2365,7 +3464,7 @@ function AppShell() {
         const surgeonColors = ['#2563eb', '#059669', '#d97706', '#0d9488', '#0284c7', '#0891b2', '#14b8a6', '#e11d48'];
 
         (loadedSurgeons || []).forEach((s, idx) => {
-          const fullName = formatDoctorName(s);
+          const fullName = formatDoctorName(s) || 'Unknown';
           surgeonsDetailsObj[fullName] = {
             name: fullName,
             specialty: s.specialty || 'General Surgery',
@@ -2689,6 +3788,7 @@ function AppShell() {
         });
         setCptTableData(prev => cptTableMapped.length > 0 ? cptTableMapped : prev);
 
+        loadedScopeKeyRef.current = scopeKey;
         setDbFallbackNotice(null);
         setLoading(false);
       } catch (err) {
@@ -2702,7 +3802,7 @@ function AppShell() {
     }
 
     loadDatabaseData();
-  }, [authUser, activeFacility]);
+  }, [authUser?.id, activeFacility?.id, dataRefreshTick]);
 
   const handleBillingPatchApplied = React.useCallback((surgeryId, updatedFields = {}) => {
     if (!surgeryId || !updatedFields || typeof updatedFields !== 'object') return;
@@ -2852,7 +3952,7 @@ function AppShell() {
         );
       });
 
-      setCptTableData(prev => prev.map(c => c.code === updates.code ? {
+      setCptTableData(prev => prev.map(c => c.code === updates.code && (!updates.effective_date || !c.effective_date || c.effective_date === updates.effective_date) ? {
         ...c,
         desc: merged.description ?? updates.description,
         time: merged.average_duration || updates.average_duration || c.time,
@@ -2948,11 +4048,18 @@ function AppShell() {
   }
 
   return (
-    <div className="app-container">
+    <div className={`app-container ${assistantOpen ? 'assistant-open' : ''} ${mobileSidebarOpen ? 'mobile-sidebar-open' : ''}`}>
+      {mobileSidebarOpen && (
+        <div
+          className="mobile-sidebar-backdrop"
+          aria-hidden="true"
+          onClick={() => setMobileSidebarOpen(false)}
+        />
+      )}
       {/* ==========================================
           SIDEBAR
           ========================================== */}
-      <aside className="sidebar">
+      <aside className={`sidebar ${mobileSidebarOpen ? 'mobile-open' : ''}`}>
         <div className="sidebar-logo">
           <div className="logo-icon">+</div>
           <div className="logo-text">
@@ -3224,6 +4331,17 @@ function AppShell() {
         <header className="main-header">
           <div className="header-top-row">
             <div className="header-title-area">
+              <div className="header-mobile-bar">
+                <button
+                  type="button"
+                  className="mobile-menu-btn"
+                  aria-label="Toggle navigation menu"
+                  aria-expanded={mobileSidebarOpen}
+                  onClick={() => setMobileSidebarOpen((prev) => !prev)}
+                >
+                  <Menu size={18} aria-hidden="true" />
+                </button>
+              </div>
               {(selectedSurgeon || activeBreadcrumb) && (
                 <nav className="app-breadcrumb" aria-label="Breadcrumb">
                   <span className="app-breadcrumb-group">
@@ -3285,6 +4403,8 @@ function AppShell() {
                   {activeTab === 'cancellations' && 'Cancellations'}
                   {activeTab === 'reports' && 'Reports & Analytics'}
                   {activeTab === 'ai_ops_analyst' && 'AI Insights'}
+                  {activeTab === 'voice_commands' && 'Assistant SHA Voice Commands'}
+                  {activeTab === 'targets_governance' && 'Targets, Quality & Governance Hub'}
                   {activeTab === 'data' && 'Data Explorer'}
                   {activeTab === 'settings' && 'System Configuration Settings'}
                   {activeTab === 'financial_dictionary' && 'Canonical Financial Data Dictionary'}
@@ -3458,6 +4578,8 @@ function AppShell() {
                   {activeTab === 'cancellations' && 'Cancellations tracking, revenue leak analysis, and predictive risk analysis'}
                   {activeTab === 'reports' && 'Standard financial and operational reports export'}
                   {activeTab === 'ai_ops_analyst' && 'Modular operational optimization engine'}
+                  {activeTab === 'voice_commands' && 'Browse 400 voice & text commands across 40 ASC domains'}
+                  {activeTab === 'targets_governance' && 'Facility benchmarks, CMS ASCQR quality counts, cash/debt covenants & QA inputs'}
                   {activeTab === 'data' && 'Ad-hoc data querying and reports builder'}
                   {activeTab === 'settings' && 'Manage operational baseline costs, roles, and integrations'}
                   {activeTab === 'financial_dictionary' && 'Standardized healthcare financial definitions, deterministic formulas, and accounting governance'}
@@ -3492,17 +4614,17 @@ function AppShell() {
                   {activeTab === 'import_exception_queue' && 'Cross-module import exception triage, SLA countdowns, role-based ownership routing, inline payload repair & replay provenance'}
                   {activeTab === 'duplicate_matching_rules' && 'Deterministic entity matching, rule weight conservation, golden master survivorship, confidence thresholds & reversible merge history'}
                   {activeTab === 'source_provenance' && 'End-to-end source system tracking, ingestion batch envelopes, SemVer mapping specs, 7-year HIPAA retention & hash-chained audit provenance'}
-                  {activeTab === 'reporting_architecture' && 'Unified H1–H9 report catalog, normalized filters, DQ trust-gate watermarking, automated cron delivery schedules & RBAC access audit'}
-                  {activeTab === 'daily_admin_brief' && 'Morning 06:00 AM OR suite pulse, FCOTS delays, pre-bill documentation holds, projected day contribution margin & signed morning huddle'}
-                  {activeTab === 'weekly_revenue_leakage_report' && 'Monday 07:00 AM leakage synthesis across unbilled cases, underpayments & carveouts ranked deterministically by expected net recovery'}
-                  {activeTab === 'report_center' && '25 priority report templates with PDF, Excel, CSV and print exports, server-authorized and audited'}
-                  {activeTab === 'monthly_cfo_report' && 'GAAP-reconciled P&L waterfall, cash roll-forward bridge, material variance commentary, G2 trust gates & dual-key Controller/CFO close sign-off'}
+                  {activeTab === 'reporting_architecture' && 'Unified report catalog, normalized filters, data readiness watermarking, delivery schedules & role access audit'}
+                  {activeTab === 'daily_admin_brief' && 'Morning 06:00 AM OR suite pulse, first-case on-time starts, pre-bill documentation holds, projected day contribution margin & signed morning huddle'}
+                  {activeTab === 'weekly_revenue_leakage_report' && 'Weekly revenue recovery synthesis across unbilled cases, underpayments & carveouts ranked deterministically by expected net recovery'}
+                  {activeTab === 'report_center' && '172 priority report templates across 188 catalogued ASC reports with PDF, Excel, CSV and print exports, server-authorized and audited'}
+                  {activeTab === 'monthly_cfo_report' && 'GAAP-reconciled P&L waterfall, cash roll-forward bridge, material variance commentary, financial readiness & Controller/CFO close sign-off'}
                   {activeTab === 'surgeon_scorecard_report' && 'Conserved 4-pillar composite scoring, specialty peer benchmarks, CPT implant discipline & role-aware peer privacy'}
                   {activeTab === 'payer_scorecard_report' && 'Conserved 4-pillar payer grading, contract yield compliance, adjudication velocity, carve-out recovery & renewal radar'}
                   {activeTab === 'cpt_economics_report' && 'Activity-based CPT unit decomposition, implant/supply/labor costs, allocated overhead & Net Operating Income per OR-hour'}
-                  {activeTab === 'or_block_report' && 'Raw vs adjusted block utilization, 72h release compliance, abandoned idle opportunity cost & MEC rightsizing governance'}
+                  {activeTab === 'or_block_report' && 'Raw vs adjusted block utilization, 72h release compliance, unused block opportunity cost & MEC rightsizing governance'}
                   {activeTab === 'denial_ar_report' && 'Conserved GAAP 6-bucket AR aging, DSO calculation, CARC clusters, timely filing alerts & appeals recovery'}
-                  {activeTab === 'board_package_report' && 'Cross-report H1–H8 executive synthesis, debt covenant monitors, DQ trust gates, CapEx resolutions & sequential Chair sign-off'}
+                  {activeTab === 'board_package_report' && 'Cross-report executive synthesis, debt covenant monitors, data readiness gates, CapEx resolutions & sequential Chair sign-off'}
                   {activeTab === 'master_qa_plan' && 'Cross-domain QA gates (I1–IC), deterministic P0/P1 release blockers, multi-environment verification & dual release sign-off'}
                   {activeTab === 'golden_dataset' && 'HIPAA Safe Harbor de-identified synthetic ASC fixtures, edge scenarios, ground-truth assertions & manifest freeze governance'}
                   {activeTab === 'financial_test_cases' && 'Deterministic Gross-to-Net waterfalls, Case NOI, MPPR/device offsets, CVP break-even, A/R conservation & CFO sign-off'}
@@ -3687,6 +4809,18 @@ function AppShell() {
                 {theme === 'dark' ? <Moon size={14} aria-hidden="true" /> : <Sun size={14} aria-hidden="true" />}
               </button>
 
+              <button
+                type="button"
+                className={`header-assistant-btn ${assistantOpen ? 'active' : ''}`}
+                aria-expanded={assistantOpen}
+                aria-label={assistantOpen ? 'Collapse Assistant SHA sidebar' : 'Open Assistant SHA sidebar'}
+                title={assistantOpen ? 'Hide Assistant SHA' : 'Open Assistant SHA'}
+                onClick={() => toggleAssistant()}
+              >
+                <Sparkles size={14} aria-hidden="true" />
+                <span>Assistant SHA</span>
+              </button>
+
               {/* Right-side Notification Center (Live Billing, 835, Patient AR & Sync Alerts) */}
               <NotificationCenter
                 surgeries={filteredSurgeries}
@@ -3802,13 +4936,14 @@ function AppShell() {
                   transition: 'all 0.2s ease',
                   boxShadow: '0 1px 2px rgba(15, 23, 42, 0.05)',
                   outline: 'none',
-                  flexShrink: 0
+                  flexShrink: 0,
+                  maxWidth: '100%'
                 }}
                 title="Switch Surgical Facility"
               >
-                <Building2 size={15} style={{ color: 'var(--color-teal, #0d9488)' }} />
-                <span>{activeFacility?.name || 'Naples Surgery Center'}</span>
-                <ChevronDown size={14} style={{ opacity: 0.7 }} />
+                <Building2 size={15} style={{ color: 'var(--color-teal, #0d9488)', flexShrink: 0 }} />
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 'min(220px, 55vw)' }}>{activeFacility?.name || 'Naples Surgery Center'}</span>
+                <ChevronDown size={14} style={{ opacity: 0.7, flexShrink: 0 }} />
               </button>
 
               {facilityDropdownOpen && (
@@ -3817,6 +4952,7 @@ function AppShell() {
                   top: 'calc(100% + 8px)',
                   left: 0,
                   width: '280px',
+                  maxWidth: 'calc(100vw - 24px)',
                   backgroundColor: 'var(--bg-card, #1e293b)',
                   border: '1px solid var(--border-color)',
                   borderRadius: '12px',
@@ -3897,6 +5033,194 @@ function AppShell() {
 
             {!['settings', 'profile', 'instruction', 'ai_permissions', 'ai_human_approval', 'ai_voice_architecture', 'ai_benchmark_evaluation', 'integration_framework', 'excel_csv_import', 'hst_integration', 'clearinghouse_integration', 'accounting_integration', 'vendor_invoice_import', 'master_qa_plan', 'golden_dataset', 'financial_test_cases', 'payer_contract_test_cases', 'rls_tenant_isolation', 'rcm_test_cases', 'import_test_cases', 'ai_test_cases', 'scheduling_optimizer_tests', 'performance_test_plan', 'uat_plan', 'security_test_plan', 'release_checklist', 'customer_onboarding', 'facility_configuration', 'data_migration_checklist', 'user_and_role_setup', 'support_incident_process', 'backup_disaster_recovery', 'change_management', 'customer_success_roi', 'or_block_schedule', 'or_model', 'room_staffing', 'block_schedule', 'ot_cost_manage', 'cpt_manage', 'medicare_rates', 'surgeons_manage', 'staff_manage', 'patients', 'facility_management', 'user_management', 'role_management', 'audit_logs'].includes(activeTab) && (
               <>
+                {/* Surgeon Include/Exclude Filter Dropdown */}
+                {surgeonFilterOptions.length > 0 && (() => {
+                  const totalSurgeons = surgeonFilterOptions.length;
+                  const includedCount = surgeonFilterOptions.filter((o) => o.included).length;
+                  const hasExcluded = includedCount < totalSurgeons;
+                  const searchQ = surgeonFilterSearch.trim().toLowerCase();
+                  const dropdownList = searchQ
+                    ? surgeonFilterOptions.filter((o) => o.name.toLowerCase().includes(searchQ))
+                    : surgeonFilterOptions;
+                  return (
+                    <div ref={surgeonDropdownRef} style={{ position: 'relative' }}>
+                      <button
+                        type="button"
+                        aria-expanded={surgeonDropdownOpen}
+                        aria-haspopup="true"
+                        aria-label="Filter surgeons included in calculations"
+                        onClick={() => setSurgeonDropdownOpen((prev) => !prev)}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '6px',
+                          padding: '6px 11px',
+                          borderRadius: '8px',
+                          border: hasExcluded ? '1px solid rgba(217, 119, 6, 0.55)' : '1px solid rgba(13, 148, 136, 0.38)',
+                          backgroundColor: hasExcluded
+                            ? (theme === 'dark' ? 'rgba(217, 119, 6, 0.18)' : 'rgba(245, 158, 11, 0.12)')
+                            : (theme === 'dark' ? 'rgba(13, 148, 136, 0.18)' : 'rgba(13, 148, 136, 0.08)'),
+                          color: hasExcluded
+                            ? (theme === 'dark' ? '#fbbf24' : '#b45309')
+                            : (theme === 'dark' ? '#2dd4bf' : '#0f766e'),
+                          fontSize: '0.8rem',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                          flexShrink: 0
+                        }}
+                      >
+                        <Users size={13} />
+                        <span>{hasExcluded ? `Surgeons: ${includedCount}/${totalSurgeons}` : 'Surgeons: All'}</span>
+                        <ChevronDown size={13} style={{ opacity: 0.75 }} />
+                      </button>
+
+                      {surgeonDropdownOpen && (
+                        <div
+                          role="dialog"
+                          aria-label="Include Surgeons in Calculations"
+                          style={{
+                            position: 'absolute',
+                            top: 'calc(100% + 8px)',
+                            right: 0,
+                            width: '320px',
+                            maxWidth: '90vw',
+                            backgroundColor: 'var(--bg-card, #ffffff)',
+                            border: '1px solid var(--border-color, #cbd5e1)',
+                            borderRadius: '12px',
+                            boxShadow: '0 14px 32px rgba(15, 23, 42, 0.18)',
+                            zIndex: 1100,
+                            padding: '10px',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '8px'
+                          }}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                            <span style={{ fontSize: '0.76rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--text-secondary, #475569)' }}>
+                              Include Surgeons in Calculations
+                            </span>
+                            <span style={{ fontSize: '0.72rem', fontWeight: 700, color: hasExcluded ? '#b45309' : '#0f766e' }}>
+                              {includedCount}/{totalSurgeons}
+                            </span>
+                          </div>
+
+                          <div style={{ position: 'relative' }}>
+                            <Search size={13} style={{ position: 'absolute', left: '9px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted, #64748b)' }} />
+                            <input
+                              type="text"
+                              value={surgeonFilterSearch}
+                              onChange={(e) => setSurgeonFilterSearch(e.target.value)}
+                              placeholder="Search surgeons..."
+                              aria-label="Search surgeons"
+                              style={{
+                                width: '100%',
+                                padding: '6px 10px 6px 28px',
+                                borderRadius: '7px',
+                                border: '1px solid var(--border-color, #cbd5e1)',
+                                backgroundColor: 'var(--bg-subtab, #f8fafc)',
+                                color: 'var(--text-primary, #0f172a)',
+                                fontSize: '0.8rem',
+                                boxSizing: 'border-box'
+                              }}
+                            />
+                          </div>
+
+                          <div style={{ display: 'flex', gap: '6px' }}>
+                            <button
+                              type="button"
+                              disabled={!hasExcluded}
+                              onClick={includeAllSurgeons}
+                              style={{
+                                flex: 1,
+                                padding: '5px 8px',
+                                borderRadius: '6px',
+                                border: '1px solid var(--border-color, #cbd5e1)',
+                                backgroundColor: 'var(--bg-subtab, #f8fafc)',
+                                color: 'var(--text-primary, #334155)',
+                                fontSize: '0.74rem',
+                                fontWeight: 600,
+                                cursor: hasExcluded ? 'pointer' : 'not-allowed',
+                                opacity: hasExcluded ? 1 : 0.5
+                              }}
+                            >
+                              Include All
+                            </button>
+                            <button
+                              type="button"
+                              disabled={includedCount === 0}
+                              onClick={() => excludeAllSurgeons(dropdownList)}
+                              style={{
+                                flex: 1,
+                                padding: '5px 8px',
+                                borderRadius: '6px',
+                                border: '1px solid var(--border-color, #cbd5e1)',
+                                backgroundColor: 'var(--bg-subtab, #f8fafc)',
+                                color: 'var(--text-primary, #334155)',
+                                fontSize: '0.74rem',
+                                fontWeight: 600,
+                                cursor: includedCount > 0 ? 'pointer' : 'not-allowed',
+                                opacity: includedCount > 0 ? 1 : 0.5
+                              }}
+                            >
+                              Exclude All
+                            </button>
+                          </div>
+
+                          <div style={{ maxHeight: '260px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '3px', paddingRight: '2px' }}>
+                            {dropdownList.length === 0 ? (
+                              <div style={{ padding: '12px', textAlign: 'center', fontSize: '0.78rem', color: 'var(--text-muted, #64748b)' }}>
+                                No matching surgeons
+                              </div>
+                            ) : dropdownList.map((opt) => (
+                              <label
+                                key={opt.key}
+                                style={{
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  gap: '8px',
+                                  padding: '6px 8px',
+                                  borderRadius: '7px',
+                                  cursor: 'pointer',
+                                  backgroundColor: opt.included
+                                    ? 'transparent'
+                                    : (theme === 'dark' ? 'rgba(217, 119, 6, 0.14)' : 'rgba(245, 158, 11, 0.09)'),
+                                  border: opt.included
+                                    ? '1px solid transparent'
+                                    : '1px solid rgba(217, 119, 6, 0.35)'
+                                }}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={Boolean(opt.included)}
+                                  onChange={() => toggleSurgeonIncluded(opt)}
+                                  style={{ accentColor: '#0d9488', cursor: 'pointer', flexShrink: 0 }}
+                                />
+                                <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, flex: 1 }}>
+                                  <span style={{
+                                    fontSize: '0.8rem',
+                                    fontWeight: 600,
+                                    color: opt.included ? 'var(--text-primary, #0f172a)' : 'var(--text-secondary, #64748b)',
+                                    textDecoration: opt.included ? 'none' : 'line-through',
+                                    whiteSpace: 'nowrap',
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis'
+                                  }}>
+                                    {opt.name}
+                                  </span>
+                                  <span style={{ fontSize: '0.7rem', color: 'var(--text-muted, #64748b)', fontVariantNumeric: 'tabular-nums' }}>
+                                    {opt.caseCount > 0
+                                      ? `${opt.caseCount} case${opt.caseCount === 1 ? '' : 's'} · ${formatSignedExactCurrency(opt.avgContribution)}/case`
+                                      : '0 cases in period'}
+                                  </span>
+                                </div>
+                              </label>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 {/* Toggle Group */}
                 <div className="timeframe-toggle-group">
@@ -4000,7 +5324,108 @@ function AppShell() {
           </div>
         </header>
 
+        {hiddenSurgeons.length > 0 && (
+          <div
+            role="status"
+            aria-label="Hidden surgeons filter"
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              gap: '8px',
+              padding: '8px 20px',
+              background: 'rgba(245, 158, 11, 0.1)',
+              borderBottom: '1px solid rgba(245, 158, 11, 0.35)',
+              fontSize: '0.8rem',
+              color: theme === 'dark' ? '#fcd34d' : '#92400e'
+            }}
+          >
+            <strong style={{ fontWeight: 700 }}>Hidden Surgeons ({hiddenSurgeons.length}):</strong>
+            {hiddenSurgeons.map((h) => (
+              <span
+                key={h.id ?? h.name}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  padding: '3px 9px',
+                  borderRadius: '9999px',
+                  background: theme === 'dark' ? 'rgba(30, 41, 59, 0.9)' : '#ffffff',
+                  border: '1px solid rgba(245, 158, 11, 0.45)',
+                  color: theme === 'dark' ? '#fef3c7' : '#78350f',
+                  fontWeight: 600
+                }}
+              >
+                <span>{h.name}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = hiddenSurgeons.filter((item) => item !== h);
+                    hiddenSurgeonsRef.current = next;
+                    setHiddenSurgeons(next);
+                  }}
+                  aria-label={`Show ${h.name}`}
+                  style={{
+                    border: 'none',
+                    background: 'transparent',
+                    color: 'inherit',
+                    cursor: 'pointer',
+                    fontWeight: 700,
+                    padding: 0,
+                    lineHeight: 1
+                  }}
+                >
+                  ×
+                </button>
+              </span>
+            ))}
+            <button
+              type="button"
+              onClick={() => {
+                hiddenSurgeonsRef.current = [];
+                setHiddenSurgeons([]);
+              }}
+              style={{
+                marginLeft: 'auto',
+                padding: '4px 10px',
+                borderRadius: '6px',
+                border: '1px solid #0d9488',
+                background: '#0f766e',
+                color: '#ffffff',
+                fontSize: '0.76rem',
+                fontWeight: 700,
+                cursor: 'pointer'
+              }}
+            >
+              Show All Surgeons
+            </button>
+          </div>
+        )}
+
         <section className="page-body">
+          <React.Suspense
+            fallback={
+              <div
+                role="status"
+                aria-live="polite"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  minHeight: '220px',
+                  padding: '24px',
+                  borderRadius: '12px',
+                  border: '1px solid var(--border-color, #cbd5e1)',
+                  background: 'var(--bg-card, #ffffff)',
+                  color: 'var(--text-secondary, #475569)',
+                  fontSize: '0.9rem',
+                  fontWeight: 600
+                }}
+              >
+                Loading workspace module…
+              </div>
+            }
+          >
           {dbFallbackNotice && (
             <div
               role="alert"
@@ -4125,8 +5550,17 @@ function AppShell() {
               {activeTab === 'business_analysis' && (
                 <BusinessAnalysis
                   surgeries={filteredSurgeries}
+                  allSurgeries={visibleSurgeriesAll}
+                  patients={patients}
+                  operatingRooms={operatingRoomsList}
+                  orBlockSchedule={visibleOrBlockScheduleList}
+                  blockDefinitions={visibleOrBlockDefinitionsList}
+                  roomStaffingWindows={roomStaffingWindowsList}
+                  surgeonsList={surgeonsList}
+                  activeFacility={activeFacility}
                   orMetrics={orPerformanceMetrics}
                   onSchedule={() => setActiveTab('scheduler')}
+                  onNavigate={setActiveTab}
                 />
               )}
 
@@ -4147,13 +5581,13 @@ function AppShell() {
               {activeTab === 'dashboard' && (
                 <>
                   <CommandCenter
-                    surgeries={surgeries}
+                    surgeries={visibleSurgeriesAll}
                     patients={patients}
                     operatingRooms={operatingRoomsList}
-                    orBlockSchedule={orBlockScheduleList}
-                    blockDefinitions={orBlockDefinitionsList}
+                    orBlockSchedule={visibleOrBlockScheduleList}
+                    blockDefinitions={visibleOrBlockDefinitionsList}
                     roomStaffingWindows={roomStaffingWindowsList}
-                    surgeonsList={surgeonsList}
+                    surgeonsList={visibleSurgeonsList}
                     activeSubTab={dashboardSubTab}
                     onSubTabChange={setDashboardSubTab}
                     onTabChange={setActiveTab}
@@ -4164,6 +5598,7 @@ function AppShell() {
                     windowStartDate={timeframeDateWindow.windowStartDate}
                     windowEndDate={timeframeDateWindow.windowEndDate}
                     includeAdvancedCosts={includeAdvancedCosts}
+                    surgeonFilter={surgeonFilterProps}
                   />
 
                   {/* Lower Section: Supply cost breakdown, AI suggestions and Cancellation Insights */}
@@ -4556,8 +5991,21 @@ function AppShell() {
                         <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={220}>
                           <BarChart data={executiveOverviewMetrics.financialsTrend} margin={{ top: 10, right: 5, left: -20, bottom: 5 }}>
                             <XAxis dataKey="name" stroke="#5e6c84" fontSize={10} tickLine={false} />
-                            <YAxis domain={[0, (dataMax) => Math.ceil((Number(dataMax) || 10000) * 1.15 / 50000) * 50000]} allowDataOverflow={true} stroke="#5e6c84" fontSize={10} tickLine={false} />
-                            <Tooltip contentStyle={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)', boxShadow: '0 2px 8px rgba(0,0,0,0.08)', fontSize: '0.6875rem', color: 'var(--text-primary)' }} />
+                            <YAxis
+                              domain={[0, (dataMax) => Math.max(10000, Math.ceil(((Number(dataMax) || 10000) * 1.15) / 10000) * 10000)]}
+                              tickFormatter={(v) => (v >= 1000 ? `$${Number((v / 1000).toFixed(1))}k` : `$${v}`)}
+                              stroke="#5e6c84"
+                              fontSize={10}
+                              tickLine={false}
+                            />
+                            <Tooltip
+                              cursor={{ fill: 'rgba(148, 163, 184, 0.14)' }}
+                              formatter={(value, name) => [
+                                `$${Number(value || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+                                name
+                              ]}
+                              contentStyle={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)', boxShadow: '0 2px 8px rgba(0,0,0,0.08)', fontSize: '0.6875rem', color: 'var(--text-primary)' }}
+                            />
                             <Legend />
                             <Bar dataKey="revenue" fill="var(--color-blue)" name="Net Revenue (Expected)" radius={[4, 4, 0, 0]} />
                             <Bar dataKey="cost" fill="var(--color-grey)" name="Operating Costs" radius={[4, 4, 0, 0]} />
@@ -5824,7 +7272,7 @@ function AppShell() {
                                     style={{ cursor: 'pointer' }}
                                     className="clickable-row"
                                   >
-                                    <td>{c.date ? new Date(c.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'N/A'}</td>
+                                    <td>{c.date ? (parseLocalCalendarDate(c.date)?.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) || c.date) : 'N/A'}</td>
                                     <td style={{ fontWeight: '600' }}>{c.label}</td>
                                     <td style={{ fontWeight: '600', color: 'var(--color-blue)' }}>{c.doctor}</td>
                                     <td style={{ color: 'var(--color-red)', fontWeight: '600' }}>
@@ -5982,6 +7430,7 @@ function AppShell() {
               {activeTab === 'case_ledger' && (
                 <CaseFinancialLedgerView
                   surgeries={filteredSurgeries}
+                  patients={patients}
                   cptCodes={cptCodesList}
                   activeFacility={activeFacility}
                 />
@@ -5993,6 +7442,7 @@ function AppShell() {
               {activeTab === 'case_cost_model' && (
                 <CaseCostModelView
                   surgeries={filteredSurgeries}
+                  patients={patients}
                   cptCodes={cptCodesList}
                   activeFacility={activeFacility}
                 />
@@ -6014,6 +7464,7 @@ function AppShell() {
               {activeTab === 'contribution_margin_engine' && (
                 <ContributionMarginEngineView
                   surgeries={filteredSurgeries}
+                  patients={patients}
                   cptCodes={cptCodesList}
                   activeFacility={activeFacility}
                 />
@@ -6025,6 +7476,7 @@ function AppShell() {
               {activeTab === 'contribution_per_or_hour' && (
                 <ContributionPerOrHourView
                   surgeries={filteredSurgeries}
+                  patients={patients}
                   cptCodes={cptCodesList}
                   activeFacility={activeFacility}
                 />
@@ -6036,6 +7488,7 @@ function AppShell() {
               {activeTab === 'financial_completeness' && (
                 <FinancialCompletenessView
                   surgeries={filteredSurgeries}
+                  patients={patients}
                   cptCodes={cptCodesList}
                   activeFacility={activeFacility}
                 />
@@ -6047,6 +7500,7 @@ function AppShell() {
               {activeTab === 'calculation_versioning' && (
                 <CalculationVersioningView
                   surgeries={filteredSurgeries}
+                  patients={patients}
                   cptCodes={cptCodesList}
                   activeFacility={activeFacility}
                 />
@@ -6404,11 +7858,12 @@ function AppShell() {
               {activeTab === 'or_utilization' && (
                 <OrUtilizationMetricsView
                   surgeries={filteredSurgeries}
+                  patients={patients}
                   operatingRooms={operatingRoomsList}
-                  orBlockSchedule={orBlockScheduleList}
-                  blockDefinitions={orBlockDefinitionsList}
+                  orBlockSchedule={visibleOrBlockScheduleList}
+                  blockDefinitions={visibleOrBlockDefinitionsList}
                   roomStaffingWindows={roomStaffingWindowsList}
-                  surgeonsList={surgeonsList}
+                  surgeonsList={visibleSurgeonsList}
                   windowStartDate={timeframeDateWindow.windowStartDate}
                   windowEndDate={timeframeDateWindow.windowEndDate}
                   activeFacility={activeFacility}
@@ -6422,10 +7877,10 @@ function AppShell() {
                 <BlockUtilizationMetricsView
                   surgeries={filteredSurgeries}
                   operatingRooms={operatingRoomsList}
-                  orBlockSchedule={orBlockScheduleList}
-                  blockDefinitions={orBlockDefinitionsList}
+                  orBlockSchedule={visibleOrBlockScheduleList}
+                  blockDefinitions={visibleOrBlockDefinitionsList}
                   roomStaffingWindows={roomStaffingWindowsList}
-                  surgeonsList={surgeonsList}
+                  surgeonsList={visibleSurgeonsList}
                   windowStartDate={timeframeDateWindow.windowStartDate}
                   windowEndDate={timeframeDateWindow.windowEndDate}
                   activeFacility={activeFacility}
@@ -6436,21 +7891,21 @@ function AppShell() {
               TAB: BOOKING ACCURACY & DURATION CALIBRATION (PHASE A6 - MODULE 10 OR SCHEDULING)
               ========================================== */}
               {activeTab === 'booking_accuracy' && (
-                <BookingAccuracyView surgeries={filteredSurgeries} activeFacility={activeFacility} />
+                <BookingAccuracyView surgeries={filteredSurgeries} patients={patients} activeFacility={activeFacility} />
               )}
 
               {/* ==========================================
               TAB: TURNOVER METRICS & BENCHMARKS (PHASE A7 - MODULE 10 OR SCHEDULING)
               ========================================== */}
               {activeTab === 'turnover_metrics' && (
-                <TurnoverMetricsView surgeries={filteredSurgeries} activeFacility={activeFacility} />
+                <TurnoverMetricsView surgeries={filteredSurgeries} patients={patients} activeFacility={activeFacility} />
               )}
 
               {/* ==========================================
               TAB: DURATION PREDICTION MODELS (PHASE A8 - MODULE 10 OR SCHEDULING)
               ========================================== */}
               {activeTab === 'duration_prediction' && (
-                <DurationPredictionView surgeries={filteredSurgeries} activeFacility={activeFacility} />
+                <DurationPredictionView surgeries={filteredSurgeries} patients={patients} activeFacility={activeFacility} />
               )}
 
               {/* ==========================================
@@ -6464,7 +7919,7 @@ function AppShell() {
               TAB: NEXT BEST CASE ENGINE (PHASE AA / A10 - MODULE 10 OR SCHEDULING)
               ========================================== */}
               {activeTab === 'next_best_case' && (
-                <NextBestCaseView surgeries={filteredSurgeries} activeFacility={activeFacility} />
+                <NextBestCaseView surgeries={filteredSurgeries} patients={patients} activeFacility={activeFacility} />
               )}
 
               {/* ==========================================
@@ -6473,8 +7928,9 @@ function AppShell() {
               {activeTab === 'cp_sat_optimizer' && (
                 <CpSatSchedulerView
                   surgeries={filteredSurgeries}
+                  patients={patients}
                   operatingRooms={operatingRoomsList}
-                  orBlockSchedule={orBlockScheduleList}
+                  orBlockSchedule={visibleOrBlockScheduleList}
                   activeFacility={activeFacility}
                 />
               )}
@@ -6484,16 +7940,17 @@ function AppShell() {
               ========================================== */}
               {activeTab === 'surgeon_intelligence' && (
                 <SurgeonIntelligenceView
-                  surgeons={surgeonsList}
+                  surgeons={visibleSurgeonsList}
                   surgeries={filteredSurgeries}
-                  historySurgeries={surgeries}
-                  orBlocks={orBlockScheduleList}
+                  historySurgeries={visibleSurgeriesAll}
+                  orBlocks={visibleOrBlockScheduleList}
                   globalTimeframe={timeFilter}
                   filterDate={filterDate}
                   selectedWeek={activeWeek}
                   periodLabel={periodLabel}
                   activeFacility={activeFacility}
                   onNavigateTab={(tab) => { setActiveTab(tab); setSelectedSurgeon(null); }}
+                  onOpenSurgeonProfile={(nameOrId) => appControlBridge.openSurgeonProfile(nameOrId)}
                 />
               )}
 
@@ -6512,6 +7969,7 @@ function AppShell() {
                   periodLabel={periodLabel}
                   activeFacility={activeFacility}
                   onNavigateTab={(tab) => { setActiveTab(tab); setSelectedSurgeon(null); }}
+                  onOpenSurgeonProfile={(nameOrId) => appControlBridge.openSurgeonProfile(nameOrId)}
                 />
               )}
 
@@ -6612,6 +8070,7 @@ function AppShell() {
               {activeTab === 'ai_analyst' && (
                 <AIAnalystView
                   surgeries={filteredSurgeries}
+                  allSurgeries={surgeries}
                   surgeonsList={surgeonsList}
                   patients={patients}
                   cptCodes={cptCodesList}
@@ -6842,7 +8301,7 @@ function AppShell() {
               ========================================== */}
               {activeTab === 'rolling_forecast' && (
                 <RollingForecastView
-                  surgeries={filteredSurgeries}
+                  surgeries={surgeries}
                   surgeons={surgeonsList}
                   operatingRooms={operatingRoomsList}
                   activeFacility={activeFacility}
@@ -6854,7 +8313,7 @@ function AppShell() {
               ========================================== */}
               {activeTab === 'cash_forecast' && (
                 <CashForecastView
-                  surgeries={filteredSurgeries}
+                  surgeries={surgeries}
                   surgeons={surgeonsList}
                   operatingRooms={operatingRoomsList}
                   activeFacility={activeFacility}
@@ -6955,6 +8414,7 @@ function AppShell() {
                 <HstIntegrationView
                   activeFacility={activeFacility}
                   surgeries={filteredSurgeries}
+                  patients={patients}
                 />
               )}
 
@@ -7148,7 +8608,7 @@ function AppShell() {
                 <ReportCenterView
                   activeFacility={activeFacility}
                   surgeries={surgeries}
-                  userRole={userRole}
+                  userRole={activeFacility?.role || authUser?.role || userRole}
                   enabled={Boolean(REPORT_ENV?.enableReportCenter)}
                 />
               )}
@@ -7564,6 +9024,7 @@ function AppShell() {
                   activeFacility={activeFacility}
                   facilities={facilities}
                   isSuperAdmin={isSuperAdmin}
+                  onRefreshSurgeries={handleRefreshDatabaseData}
                   onSchedule={async (surgData) => {
                     const newSurg = await db.addSurgery({
                       ...surgData,
@@ -7574,9 +9035,9 @@ function AppShell() {
                     }
                     return newSurg;
                   }}
-                  onUpdate={async (id, updates) => {
-                    const updated = await db.updateSurgery(id, updates);
-                    setSurgeries(prev => prev.map(s => s.id === id ? { ...s, ...updates } : s));
+                  onUpdate={async (id, updates, options = {}) => {
+                    const updated = options?.skipPersist ? null : await db.updateSurgery(id, updates);
+                    setSurgeries(prev => prev.map(s => String(s.id) === String(id) ? { ...s, ...updates } : s));
                     return updated;
                   }}
                   onDelete={async (id) => {
@@ -7735,6 +9196,7 @@ function AppShell() {
               {activeTab === 'surgeon_preference_cards' && (
                 <SurgeonPreferenceCards
                   activeFacility={activeFacility}
+                  patients={patients}
                   userPermissions={
                     (['super_admin', 'org_admin', 'facility_admin', 'cfo', 'clinical_manager', 'admin'].includes(userRole) || !authUser)
                       ? ['admin', 'implants.manage_contracts', 'implants.view_costs', 'circulating_nurse', 'materials_manager']
@@ -7750,6 +9212,7 @@ function AppShell() {
                 <CaseImplantUsage
                   activeFacility={activeFacility}
                   surgeries={filteredSurgeries}
+                  patients={patients}
                   userPermissions={
                     (['super_admin', 'org_admin', 'facility_admin', 'cfo', 'clinical_manager', 'admin'].includes(userRole) || !authUser)
                       ? ['admin', 'implants.manage_contracts', 'implants.view_costs', 'circulating_nurse', 'materials_manager']
@@ -7763,6 +9226,33 @@ function AppShell() {
               ========================================== */}
               {activeTab === 'ot_cost_manage' && (
                 <OTCostManagement activeFacility={activeFacility} facilities={facilities} isSuperAdmin={isSuperAdmin} />
+              )}
+
+              {activeTab === 'targets_governance' && (
+                <OperationalTargetsHub
+                  activeFacility={activeFacility}
+                  onAskAssistant={(question) => {
+                    setAssistantOpen(true);
+                    setTimeout(() => {
+                      window.dispatchEvent(new CustomEvent('asc_assistant_ask', {
+                        detail: { question, autoSend: true }
+                      }));
+                    }, 80);
+                  }}
+                />
+              )}
+
+              {activeTab === 'voice_commands' && (
+                <AssistantVoiceCommandsView
+                  onAskAssistant={(question, opts = {}) => {
+                    setAssistantOpen(true);
+                    setTimeout(() => {
+                      window.dispatchEvent(new CustomEvent('asc_assistant_ask', {
+                        detail: { question, domainKey: opts.domainKey || '', autoSend: opts.autoSend !== false }
+                      }));
+                    }, 80);
+                  }}
+                />
               )}
 
               {/* ==========================================
@@ -7794,8 +9284,21 @@ function AppShell() {
               )}
             </>
           )}
+          </React.Suspense>
         </section>
       </main>
+
+      <React.Suspense fallback={null}>
+        <Chatbot
+          isOpen={assistantOpen}
+          onToggle={toggleAssistant}
+          appViewState={appViewState}
+          appControlBridge={appControlBridge}
+          authUser={authUser}
+          userRole={userRole}
+          facilities={facilities}
+        />
+      </React.Suspense>
 
       {/* ==========================================
           MODAL: CASE DETAILS (CONTRIBUTION MARGIN DETAILS)
@@ -7861,16 +9364,19 @@ function AppShell() {
       {/* ==========================================
           MODAL: ASC ANALYST — SMART SCHEDULE OPTIMIZATION
           ========================================== */}
-      <AIAnalystModal
-        isOpen={showAscAnalyst}
-        onClose={() => setShowAscAnalyst(false)}
-        surgeries={surgeries}
-        cptCodes={cptCodesList}
-        settings={{}}
-      />
+      <React.Suspense fallback={null}>
+        <AIAnalystModal
+          isOpen={showAscAnalyst}
+          onClose={() => setShowAscAnalyst(false)}
+          surgeries={surgeries}
+          cptCodes={cptCodesList}
+          settings={{}}
+        />
+      </React.Suspense>
 
       <MetricCalculationModal
         metric={selectedExecMetricPayload}
+        surgeonFilter={surgeonFilterProps}
         onClose={() => setSelectedExecMetric(null)}
         onNavigate={(tab) => {
           setSelectedExecMetric(null);
@@ -7880,8 +9386,6 @@ function AppShell() {
 
       <GlobalGlossaryTooltipManager activeTab={activeTab} />
       <ExportStatusToast />
-
-      <Chatbot />
 
       {/* Phase 25: Clinical Inactivity Timeout Modal (HIPAA § 164.312(a)(2)(iii)) */}
       {showInactivityWarning && (

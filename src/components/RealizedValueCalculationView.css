@@ -159,7 +159,7 @@
 /* 5-Card Telemetry Ribbon */
 .telemetry-ribbon {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr));
   gap: 1rem;
 }
 
@@ -275,7 +275,7 @@
 
 .pillar-legend-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
   gap: 1rem;
   border-top: 1px solid #f1f5f9;
   padding-top: 1rem;

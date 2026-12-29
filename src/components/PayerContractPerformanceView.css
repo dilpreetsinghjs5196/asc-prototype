@@ -1289,3 +1289,8 @@
   border-color: rgba(2, 132, 199, 0.3);
   color: #e2e8f0;
 }
+
+@media (max-width: 640px) {
+  .item-details { grid-template-columns: 1fr; }
+  .waterfall-grid { grid-template-columns: 1fr; }
+}

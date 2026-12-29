@@ -594,3 +594,7 @@
 .text-slate-400 { color: var(--text-secondary); }
 .text-slate-500 { color: #64748b; }
 
+
+@media (max-width: 480px) {
+  .patient-balances-kpi-ribbon { grid-template-columns: 1fr; }
+}

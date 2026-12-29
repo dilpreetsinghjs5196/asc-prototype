@@ -11,7 +11,9 @@ import {
   X,
   FileText,
   ClipboardCheck,
-  ShieldCheck
+  ShieldCheck,
+  Printer,
+  Download
 } from 'lucide-react';
 import {
   CANONICAL_URGENCY_TIERS,
@@ -32,6 +34,7 @@ import {
 } from '../services/denialArReportService';
 import { buildLiveReportViewPayloads } from '../services/liveCaseLogAnalyticsService';
 import { loadFacilityOpexConfig } from '../utils/facilityOpexConfig';
+import { downloadRowsCsv, printReportView } from '../utils/reportExportUtils';
 import './DenialArReportView.css';
 
 const URGENCY_BADGE_CLASS = {
@@ -58,7 +61,7 @@ export default function DenialArReportView({
       : null
   ), [isLiveMode, surgeries, surgeonsList, operatingRooms, orBlockSchedule, payers, cptCodes, staffList, activeFacility]);
   const facilityId = useMemo(() => normalizeFacilityId(activeFacility), [activeFacility]);
-  const facilityName = typeof activeFacility === 'object' && activeFacility?.name ? activeFacility.name : 'Naples Surgery Center';
+  const facilityName = typeof activeFacility === 'object' && activeFacility?.name ? activeFacility.name : 'Active Surgery Center';
 
   const [activeSubTab, setActiveSubTab] = useState('workqueue'); // 'workqueue' | 'aging' | 'carc' | 'appeals'
   const [selectedEditionId, setSelectedEditionId] = useState('dar-ed-202611');
@@ -81,6 +84,9 @@ export default function DenialArReportView({
   const [carcClusters, setCarcClusters] = useState([]);
   const [resolutions, setResolutions] = useState([]);
   const [dispatchLogs, setDispatchLogs] = useState([]);
+  const [liveResolutions, setLiveResolutions] = useState([]);
+  const [liveDispatches, setLiveDispatches] = useState([]);
+  const [liveWorkqueueOverrides, setLiveWorkqueueOverrides] = useState({});
 
   const [draftConfig, setDraftConfig] = useState({
     dso_benchmark_days: 35,
@@ -115,16 +121,26 @@ export default function DenialArReportView({
 
         if (!isMounted) return;
         setConfig(cfg);
-        setResolutions(ress);
-        setDispatchLogs(dsps);
-        const itemsToSet = isLiveMode && liveReports ? liveReports.denialAr.workqueue : items;
+        const itemsToSet = isLiveMode && liveReports
+          ? (liveReports.denialAr.workqueue || [])
+              .map((w) => (liveWorkqueueOverrides[w.id] ? { ...w, ...liveWorkqueueOverrides[w.id] } : w))
+              .filter((item) => (
+                (selectedUrgency === 'ALL' || item.urgency_tier === selectedUrgency) &&
+                (selectedCategory === 'ALL' || item.denial_category === selectedCategory)
+              ))
+          : items;
         if (isLiveMode && liveReports) {
           setTelemetry(liveReports.denialAr.telemetry);
           setEditions(liveReports.denialAr.editions);
+          setSelectedEditionId(liveReports.denialAr.editions[0]?.id || 'dar-live-1');
           setAgingBuckets(liveReports.denialAr.agingBuckets);
-          setWorkqueue(liveReports.denialAr.workqueue);
+          setWorkqueue(itemsToSet);
           setCarcClusters(liveReports.denialAr.carcClusters);
+          setResolutions(liveResolutions);
+          setDispatchLogs(liveDispatches);
         } else {
+          setResolutions(ress);
+          setDispatchLogs(dsps);
           setTelemetry(tel);
           setEditions(eds);
           setAgingBuckets(buckets);
@@ -168,6 +184,15 @@ export default function DenialArReportView({
   const handleCompileEdition = async () => {
     setIsCompiling(true);
     try {
+      if (isLiveMode && liveReports) {
+        setRefreshKey(k => k + 1);
+        setBanner({
+          show: true,
+          type: 'success',
+          message: `Refreshed Denial & AR aging metrics (DSO ${telemetry?.calculated_dso_days ?? 0}d).`
+        });
+        return;
+      }
       const res = await compileDenialArEdition(facilityId, { period_code: '2026-12' });
       setSelectedEditionId(res.edition.id);
       setRefreshKey(k => k + 1);
@@ -186,13 +211,32 @@ export default function DenialArReportView({
   const handleDispatch = async () => {
     if (!editions[0]) return;
     try {
+      if (isLiveMode && liveReports) {
+        const log = {
+          id: `dar-live-dsp-${Date.now()}`,
+          rpt_execution_code: `DAR-DIST-${Date.now().toString().slice(-6)}`,
+          delivery_channel: 'INTERNAL_LOG',
+          export_format: 'CSV/PRINT',
+          recipient_count: 1,
+          dispatch_status: 'LOGGED',
+          sha256_sync_seal: telemetry?.latest_sync_seal || `sha256-dar-${Date.now().toString(16)}`,
+        };
+        setLiveDispatches((prev) => [log, ...prev]);
+        setDispatchLogs((prev) => [log, ...prev]);
+        setBanner({
+          show: true,
+          type: 'success',
+          message: `Denials & AR distribution logged (${log.rpt_execution_code}).`
+        });
+        return;
+      }
       const edId = selectedEditionId || editions[0].id;
       const log = await dispatchDenialArDigest(facilityId, edId);
       setRefreshKey(k => k + 1);
       setBanner({
         show: true,
         type: 'success',
-        message: `Denial & AR report packet dispatched via H0 (${log.rpt_execution_code}).`
+        message: `Denial & AR report logged (${log.rpt_execution_code}).`
       });
     } catch (err) {
       setBanner({ show: true, type: 'error', message: err.message });
@@ -215,6 +259,28 @@ export default function DenialArReportView({
     e.preventDefault();
     if (!activeItem) return;
     try {
+      if (isLiveMode && liveReports) {
+        if (!actionNote || actionNote.trim().length < 5) {
+          throw new Error('Appeal/resolution note must be at least 5 characters.');
+        }
+        const res = {
+          id: `dar-live-res-${Date.now()}`,
+          denial_code: activeItem.denial_code,
+          action_type: appealAction,
+          claimed_recovery_usd: Number(claimedRecovery || 0),
+          actor_email: 'rcm_lead@facility.local',
+          actor_role: 'RCM Appeals Specialist',
+          notes: actionNote.trim(),
+          sha256_seal: `sha256-dar-res-${Date.now().toString(16)}`,
+        };
+        setLiveResolutions((prev) => [res, ...prev]);
+        setResolutions((prev) => [res, ...prev]);
+        setLiveWorkqueueOverrides((prev) => ({ ...prev, [activeItem.id]: { appeal_status: appealAction } }));
+        setWorkqueue((prev) => prev.map((w) => (w.id === activeItem.id ? { ...w, appeal_status: appealAction } : w)));
+        setActionNote('');
+        setBanner({ show: true, type: 'success', message: `Appeal/resolution logged for ${activeItem.denial_code}.` });
+        return;
+      }
       await recordAppealResolutionAction(facilityId, activeItem.id, {
         action_type: appealAction,
         claimed_recovery_usd: Number(claimedRecovery || 0),
@@ -228,8 +294,36 @@ export default function DenialArReportView({
     }
   };
 
+  const handleExportCsv = () => {
+    if (activeSubTab === 'aging' || workqueue.length === 0) {
+      const file = `ar-aging-schedule-${editions[0]?.period_code || 'live'}.csv`;
+      downloadRowsCsv(file, [
+        { key: 'bucket_label', label: 'Aging Bucket' },
+        { key: 'claim_count', label: 'Claim Count', format: (v, r) => v ?? r.claims_count ?? 0 },
+        { key: 'ar_amount_usd', label: 'Gross AR ($)' },
+        { key: 'share_pct', label: 'Share %' },
+        { key: 'expected_collectible_usd', label: 'Expected Collectible ($)' },
+        { key: 'risk_category', label: 'Risk Tier' },
+      ], agingBuckets);
+      setBanner({ show: true, type: 'success', message: `Exported ${file}.` });
+    } else {
+      const file = `denials-recovery-queue-${editions[0]?.period_code || 'live'}.csv`;
+      downloadRowsCsv(file, [
+        { key: 'denial_code', label: 'Denial Code' },
+        { key: 'claim_number', label: 'Claim #' },
+        { key: 'payer_name', label: 'Payer' },
+        { key: 'carc_code', label: 'CARC' },
+        { key: 'denied_exposure_usd', label: 'Denied Exposure ($)' },
+        { key: 'expected_recovery_usd', label: 'Expected Recovery ($)' },
+        { key: 'days_to_timely_filing', label: 'Filing Days Left' },
+        { key: 'appeal_status', label: 'Appeal Status' },
+      ], workqueue);
+      setBanner({ show: true, type: 'success', message: `Exported ${file}.` });
+    }
+  };
+
   const fmtCurrency = (v) =>
-    new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(Number(v || 0));
+    new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(v || 0));
 
   return (
     <div className="dar-container">
@@ -238,21 +332,27 @@ export default function DenialArReportView({
         <div className="dar-header-title">
           <div className="dar-title-icon"><ShieldAlert size={20} /></div>
           <div>
-            <h2>Denials, Appeals & GAAP AR Aging Report (H8)</h2>
+            <h2>Denials, Appeals & GAAP AR Aging Report</h2>
             <p className="dar-subtitle">
               {facilityName} · Conserved 6-Bucket AR Schedule · DSO Target (&le;{config?.dso_benchmark_days ?? 35}d) & Timely Filing Escalation
             </p>
           </div>
         </div>
         <div className="dar-header-actions">
+          <button type="button" className="dar-btn-secondary" onClick={handleExportCsv}>
+            <Download size={14} /> Export CSV
+          </button>
+          <button type="button" className="dar-btn-secondary" onClick={() => printReportView(`${facilityName} - Denials & AR Aging Report`)}>
+            <Printer size={14} /> Print
+          </button>
           <button type="button" className="dar-btn-secondary" onClick={() => setIsConfigOpen(true)}>
             <Sliders size={14} /> AR & DSO Targets
           </button>
           <button type="button" className="dar-btn-secondary" onClick={handleCompileEdition} disabled={isCompiling}>
-            <TrendingUp size={14} /> {isCompiling ? 'Compiling...' : 'Compile Edition'}
+            <TrendingUp size={14} /> {isCompiling ? 'Refreshing...' : (isLiveMode ? 'Refresh Report' : 'Compile Edition')}
           </button>
           <button type="button" className="dar-btn-primary" onClick={handleDispatch}>
-            <Send size={14} /> Dispatch H0 Packet
+            <Send size={14} /> Log Distribution
           </button>
         </div>
       </div>
@@ -511,15 +611,15 @@ export default function DenialArReportView({
               </thead>
               <tbody>
                 {agingBuckets.map(b => (
-                  <tr key={b.id}>
+                  <tr key={b.id || b.bucket_code || b.bucket_label}>
                     <td className="dar-item-title">{b.bucket_label}</td>
-                    <td>{b.claim_count}</td>
+                    <td>{b.claim_count ?? b.claims_count ?? 0}</td>
                     <td className="dar-code">{fmtCurrency(b.ar_amount_usd)}</td>
-                    <td className="dar-code">{Number(b.share_pct).toFixed(1)}%</td>
+                    <td className="dar-code">{Number.isFinite(Number(b.share_pct)) ? Number(b.share_pct).toFixed(1) : '0.0'}%</td>
                     <td>{fmtCurrency(b.expected_collectible_usd)}</td>
                     <td>
                       <span className={`dar-badge ${b.bucket_code === '0_30' ? 'dar-badge-emerald' : b.bucket_code === '181_PLUS' ? 'dar-badge-rose' : 'dar-badge-amber'}`}>
-                        {b.risk_category.replace(/_/g, ' ')}
+                        {String(b.risk_category || 'STANDARD').replace(/_/g, ' ')}
                       </span>
                     </td>
                   </tr>
@@ -597,7 +697,7 @@ export default function DenialArReportView({
           </div>
 
           <div className="dar-card-panel">
-            <h3>H0 Confidential Dispatch History (RPT-H8-DENIAL-AR)</h3>
+            <h3>Confidential Distribution History</h3>
             <div className="dar-table-wrap">
               <table className="dar-table">
                 <thead>

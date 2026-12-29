@@ -217,9 +217,9 @@ export function calculateFacilityEconomicsKpis(cptEconomicsList = []) {
   return {
     totalEvaluatedProcedures: count,
     totalAnnualVolume: totalVol,
-    totalNetCollections: Math.round(totalNet),
-    totalDirectCosts: Math.round(totalDirect),
-    totalContributionMargin: Math.round(totalMargin),
+    totalNetCollections: Math.round(totalNet * 100) / 100,
+    totalDirectCosts: Math.round(totalDirect * 100) / 100,
+    totalContributionMargin: Math.round(totalMargin * 100) / 100,
     portfolioContributionMarginPct,
     avgMarginPerOrHour,
     portfolioFullyLoadedMarginPct,

@@ -44,8 +44,8 @@ export function surgeonRevenueForecast(ctx) {
   const pf = proForma(ctx);
   const P = performed(ctx);
   const annualSec = (pf.sections || []).find((s) => s.id === 'annual');
-  const yr1Rev = annualSec?.rows?.[0]?.revenue ?? null;
-  const yr5Rev = annualSec?.rows?.[4]?.revenue ?? null;
+  const yr1Rev = annualSec?.rows?.[1]?.revenue ?? annualSec?.rows?.[0]?.revenue ?? null;
+  const yr5Rev = annualSec?.rows?.[5]?.revenue ?? annualSec?.rows?.[annualSec?.rows?.length - 1]?.revenue ?? null;
   const bySurg = new Map();
   let totCents = 0;
   P.forEach((r) => {

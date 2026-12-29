@@ -341,7 +341,11 @@ const Settings = ({ onUpdate, activeFacility, currentRole, session, onFacilityUp
                 onProgress: (tbl, current, total) => {
                     const el = document.getElementById('swal2-html-progress');
                     if (el) {
-                        el.innerHTML = `Extracting table <b>${tbl}</b> (${current}/${total})...`;
+                        el.textContent = '';
+                        el.append('Extracting table ');
+                        const b = document.createElement('b');
+                        b.textContent = String(tbl);
+                        el.append(b, ` (${current}/${total})...`);
                     }
                 }
             });

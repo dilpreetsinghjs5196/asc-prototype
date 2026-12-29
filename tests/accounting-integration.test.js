@@ -45,8 +45,8 @@ describe('Phase F6: Accounting & General Ledger Gateway', () => {
     assert.ok(telemetry, 'Telemetry object should exist');
     assert.equal(telemetry.facilityId, NAPLES_FACILITY_ID);
     assert.equal(telemetry.accountingVendor, 'NETSUITE');
-    assert.equal(telemetry.connectionStatus, 'CONNECTED');
-    assert.equal(telemetry.healthStatus, 'HEALTHY');
+    assert.equal(telemetry.connectionStatus, 'DISCONNECTED');
+    assert.equal(telemetry.healthStatus, 'UNVERIFIED');
     assert.equal(telemetry.currentAccountingPeriod, '2026-02');
     assert.ok(telemetry.journalBatchesPosted30d >= 2, `Expected batches >= 2, got ${telemetry.journalBatchesPosted30d}`);
     assert.ok(telemetry.totalDebitsPosted30d > 100000, `Expected total debits > 100000, got ${telemetry.totalDebitsPosted30d}`);
@@ -73,10 +73,19 @@ describe('Phase F6: Accounting & General Ledger Gateway', () => {
     assert.equal(config.accountingVendor, 'NETSUITE');
     assert.equal(config.gatewayMode, 'REST_API');
     assert.equal(config.subsidiaryCompanyId, 'SUB-NAPLES-ASC-01');
-    assert.equal(config.connectionStatus, 'CONNECTED');
+    assert.equal(config.connectionStatus, 'DISCONNECTED');
+    assert.equal(config.healthStatus, 'UNVERIFIED');
+    assert.equal(config.isSimulated, true);
     assert.equal(config.currentAccountingPeriod, '2026-02');
     assert.equal(config.lockClosedPeriods, true);
     assert.ok(config.clientSecretMasked.startsWith('acc_sec_****_'), 'Secret should be masked');
+
+    // Other facilities must NOT silently fall back to Naples Surgery Center config
+    const otherConfig = getAccountingConnectorConfig('00000000-0000-0000-0000-000000000999');
+    assert.equal(otherConfig.facilityId, '00000000-0000-0000-0000-000000000999');
+    assert.equal(otherConfig.accountingVendor, 'UNCONFIGURED');
+    assert.equal(otherConfig.connectionStatus, 'DISCONNECTED');
+    assert.equal(otherConfig.isConfigured, false);
   });
 
   // Test 4: Chart of Accounts (COA) Normal Balances
@@ -162,13 +171,19 @@ describe('Phase F6: Accounting & General Ledger Gateway', () => {
     assert.ok(result.errors.length > 0);
   });
 
-  // Test 9: Manual Journal Batch Post Execution
-  test('9. Manual journal batch post execution creates balanced batch record with SHA-256 seal', () => {
+  // Test 9: Manual Journal Batch Post Execution (refuses fabricated amounts; accepts real caller entries)
+  test('9. Manual journal batch post refuses hardcoded fake amounts and accepts balanced caller-supplied lines', () => {
+    const refused = triggerManualJournalPost(NAPLES_FACILITY_ID, 'DAILY_CASH_POSTING');
+    assert.equal(refused.success, false);
+    assert.equal(refused.batch, null);
+
     const initialBatches = getAccountingJournalBatches(NAPLES_FACILITY_ID).length;
-    const result = triggerManualJournalPost(NAPLES_FACILITY_ID, 'DAILY_CASH_POSTING');
+    const result = triggerManualJournalPost(NAPLES_FACILITY_ID, 'DAILY_CASH_POSTING', { amount: 1580.97 });
 
     assert.equal(result.success, true);
+    assert.equal(result.batch.status, 'DRAFT_UNSYNCED');
     assert.ok(result.batch.batchControlNumber.startsWith('GL-BAT-'));
+    assert.equal(result.batch.totalDebit, 1580.97);
     assert.equal(result.batch.isBalanced, true);
     assert.equal(result.batch.varianceAmount, 0.00);
     assert.ok(result.seal.startsWith('sha256_acc_'));

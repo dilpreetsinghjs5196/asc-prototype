@@ -29,11 +29,15 @@ files.forEach(([name, src], i) => {
 });
 fs.copyFileSync(path.join(ROOT, 'supabase', 'config.toml'), path.join(OUT, 'config.toml'));
 fs.copyFileSync(path.join(ROOT, 'supabase', 'seed', 'synthetic_seed.sql'), path.join(OUT, 'seed.sql'));
-for (const fn of ['gemini-proxy']) {
-  fs.cpSync(path.join(ROOT, 'supabase', 'functions', fn), path.join(OUT, 'functions', fn), { recursive: true });
+for (const fn of ['gemini-proxy', 'ingest-sis-staging']) {
+  const fnPath = path.join(ROOT, 'supabase', 'functions', fn);
+  if (fs.existsSync(fnPath)) {
+    fs.cpSync(fnPath, path.join(OUT, 'functions', fn), { recursive: true });
+  }
 }
+const hasProdStagingMigration = ups.some((f) => f.startsWith('196_sis_staging_pipeline'));
 const ext = path.join(ROOT, 'chrome-extension', 'ASCANALYST-SIS-Unified-Extractor-v6.5-Desktop-Hotfix', 'backend');
-if (fs.existsSync(path.join(ext, 'ingest-sis-staging'))) {
+if (!hasProdStagingMigration && fs.existsSync(path.join(ext, 'ingest-sis-staging'))) {
   fs.cpSync(path.join(ext, 'ingest-sis-staging'), path.join(OUT, 'functions', 'ingest-sis-staging'), { recursive: true });
   const v = String(20260101000000 + files.length + 1);
   fs.copyFileSync(path.join(ext, 'staging.sql'), path.join(OUT, 'migrations', `${v}_sis_staging_extension.sql`));

@@ -103,7 +103,20 @@ export default function ReportingArchitectureView({ activeFacility, surgeries = 
         setSchedules(sch);
         setExecutions(exe);
         setArtifacts(art);
-        setAccessAudit(isLiveMode && Array.isArray(auditLogs) && auditLogs.length > 0 ? auditLogs : aud);
+        const normalizedAudit = isLiveMode && Array.isArray(auditLogs) && auditLogs.length > 0
+          ? auditLogs.map((row, idx) => ({
+              id: row.id || `audit-live-${idx}`,
+              created_at: row.created_at || row.timestamp || null,
+              report_code: row.report_code || row.table_name || 'SYSTEM',
+              action_type: row.action_type || row.action || 'AUDIT',
+              actor_email: row.actor_email || 'system',
+              actor_role: row.actor_role || row.source || 'authenticated',
+              access_granted: typeof row.access_granted === 'boolean' ? row.access_granted : true,
+              denial_reason: row.denial_reason || row.change_reason || 'Recorded audit event',
+              sha256_seal: row.sha256_seal || (row.id ? String(row.id) : ''),
+            }))
+          : aud;
+        setAccessAudit(normalizedAudit);
         setDraftConfig({
           enforce_dq_trust_gate: cfg.enforce_dq_trust_gate,
           min_financial_trust_score: cfg.min_financial_trust_score,
@@ -611,17 +624,17 @@ export default function ReportingArchitectureView({ activeFacility, surgeries = 
               <tbody>
                 {accessAudit.map(aud => (
                   <tr key={aud.id}>
-                    <td>{new Date(aud.created_at).toLocaleString()}</td>
-                    <td><code>{aud.report_code}</code></td>
-                    <td>{aud.action_type}</td>
-                    <td>{aud.actor_email} ({aud.actor_role})</td>
+                    <td>{aud.created_at && !Number.isNaN(new Date(aud.created_at).getTime()) ? new Date(aud.created_at).toLocaleString() : '—'}</td>
+                    <td><code>{aud.report_code || 'SYSTEM'}</code></td>
+                    <td>{aud.action_type || 'AUDIT'}</td>
+                    <td>{aud.actor_email || 'system'} ({aud.actor_role || 'authenticated'})</td>
                     <td>
                       <span className={`rpt-badge ${aud.access_granted ? 'rpt-badge-emerald' : 'rpt-badge-rose'}`}>
                         {aud.access_granted ? 'GRANTED' : 'DENIED'}
                       </span>
                     </td>
                     <td>{aud.denial_reason || 'Authorized per role policy'}</td>
-                    <td className="rpt-mono-cell" title={aud.sha256_seal}>{aud.sha256_seal.slice(0, 18)}...</td>
+                    <td className="rpt-mono-cell" title={aud.sha256_seal || ''}>{aud.sha256_seal ? `${String(aud.sha256_seal).slice(0, 18)}...` : '—'}</td>
                   </tr>
                 ))}
               </tbody>

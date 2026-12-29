@@ -97,7 +97,7 @@ export default function PatientBalancesView({
         patientId: surg?.patient_id ?? dbMatch?.patient_id ?? null,
         claimId: dbMatch?.claim_id ?? null,
         dbBalanceId: dbMatch?.id ?? null,
-        patientMrn: item.patientMrn || (surg?.patient_id ? `PT-${surg.patient_id}` : '—'),
+        patientMrn: item.patientMrn || surg?.patients?.mrn || surg?.patient_mrn || '—',
         statementDate: surg?.statement_date || dbMatch?.statement_date || item.statementDate,
         patientPrepayment: Number(surg?.patient_prepayment ?? item.patientPrepayment ?? 0),
         prepaymentDate: surg?.prepayment_date || item.prepaymentDate || null,
@@ -403,11 +403,11 @@ export default function PatientBalancesView({
     }
 
     const surg = surgeryById.get(String(discountModalItem.surgeryId));
-    const curWriteOff = Number(surg?.write_off ?? 0);
+    const curDiscount = Number(surg?.discount_amount ?? surg?.discount ?? 0);
     await persistLivePatientUpdate(discountModalItem, {
       surgeryPatch: {
         patient_balance: settledAmount,
-        write_off: round2(curWriteOff + discountAmount)
+        discount_amount: round2(curDiscount + discountAmount)
       },
       rcmBalancePatch: {
         adjustments_amount: newAdjustments,

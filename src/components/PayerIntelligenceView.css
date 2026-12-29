@@ -1090,3 +1090,7 @@
   background: rgba(2, 132, 199, 0.1);
   border-color: rgba(2, 132, 199, 0.3);
 }
+
+@media (max-width: 768px) {
+  .metrics-triad { grid-template-columns: 1fr; }
+}

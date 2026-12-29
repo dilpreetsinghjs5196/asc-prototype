@@ -828,7 +828,7 @@ export default function MissingSecondaryPaymentView({
 
       {/* TAB 3: PAYER CROSSOVER HUB */}
       {activeTab === 'crossover' && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1rem' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: '1rem' }}>
           <div className="msp-card">
             <h4 style={{ margin: '0 0 0.5rem 0', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               <RefreshCw size={16} color="#0284c7" /> Automatic Medicare COBA Crossovers

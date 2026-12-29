@@ -40,7 +40,8 @@ export default function SurgeonIntelligenceView({
   selectedWeek = null,
   periodLabel = null,
   activeFacility = null,
-  onNavigateTab = null
+  onNavigateTab = null,
+  onOpenSurgeonProfile = null
 }) {
   const hasGlobalFilter = globalTimeframe !== undefined;
   const tabsNavRef = useRef(null);
@@ -209,7 +210,7 @@ export default function SurgeonIntelligenceView({
       .map((p) => p.marginPerOrHour);
     const pinnacleRangeText =
       pinnacleMargins.length > 0
-        ? `$${Math.min(...pinnacleMargins).toLocaleString()} – $${Math.max(...pinnacleMargins).toLocaleString()} / OR-hr`
+        ? `$${Number(Math.min(...pinnacleMargins) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} – $${Number(Math.max(...pinnacleMargins) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} / OR-hr`
         : 'No Pinnacle surgeons in horizon';
 
     const activeSurgs = (liveSurgeries || []).filter(
@@ -236,7 +237,7 @@ export default function SurgeonIntelligenceView({
         ? ((cancelledSurgs.length / liveSurgeries.length) * 100).toFixed(1)
         : '0.0';
     const avgDocReadiness = avg(withCases, (p) => p.docCompletenessPct);
-    const avgSupplyCost = Math.round(Number(avg(withCases, (p) => p.avgSupplyCostPerCase)));
+    const avgSupplyCost = Math.round((Number(avg(withCases, (p) => p.avgSupplyCostPerCase))) * 100) / 100;
     const avgSupplyVar = avg(withCases, (p) => p.supplyCostVariancePct);
 
     return {
@@ -319,7 +320,7 @@ export default function SurgeonIntelligenceView({
           </div>
           <div className="si-kpi-card">
             <div className="si-kpi-label">TOP PERFORMER MARGIN</div>
-            <div className="si-kpi-value">${Number(topMarginHr).toLocaleString()}</div>
+            <div className="si-kpi-value">${Number(Number(topMarginHr) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
             <div className="si-kpi-sub">{topName} / OR-hr</div>
           </div>
           <div className="si-kpi-card">
@@ -347,7 +348,7 @@ export default function SurgeonIntelligenceView({
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '0.8438rem', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
             <div>
               <strong style={{ color: 'var(--text-primary)' }}>1. Composite Benchmark:</strong>{' '}
-              Facility average composite score is <strong>{avgComposite}/100</strong> across {totalSurgeons} active surgeons, led by <strong>{topName}</strong> at <strong>${Number(topMarginHr).toLocaleString()}/OR-hr</strong>.
+              Facility average composite score is <strong>{avgComposite}/100</strong> across {totalSurgeons} active surgeons, led by <strong>{topName}</strong> at <strong>${Number(Number(topMarginHr) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}/OR-hr</strong>.
             </div>
             <div>
               <strong style={{ color: 'var(--text-primary)' }}>2. On-Time Start Opportunity:</strong>{' '}
@@ -524,7 +525,7 @@ export default function SurgeonIntelligenceView({
             <span className="si-kpi-label">Top Performer Margin</span>
             <TrendingUp className="si-kpi-icon si-icon-blue" size={18} />
           </div>
-          <div className="si-kpi-value">${facilityKpis.topPerformerMargin.toLocaleString()} <span className="si-unit">/ OR-hr</span></div>
+          <div className="si-kpi-value">${Number(facilityKpis.topPerformerMargin || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} <span className="si-unit">/ OR-hr</span></div>
           <div className="si-kpi-meta">
             {topPerformerProfile ? `${topPerformerProfile.name} (${topPerformerProfile.specialty}) →` : 'No active cases'}
           </div>
@@ -700,10 +701,23 @@ export default function SurgeonIntelligenceView({
                 {filteredProfiles.map(p => {
                   const tierConfig = PERFORMANCE_TIERS[p.tier] || PERFORMANCE_TIERS.CORE_PERFORMER;
                   return (
-                    <tr key={p.id}>
+                    <tr
+                      key={p.id}
+                      className="si-row-clickable"
+                      tabIndex={0}
+                      role="button"
+                      aria-label={`Inspect ${p.name} performance profile`}
+                      onClick={() => setSelectedSurgeon(p)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setSelectedSurgeon(p);
+                        }
+                      }}
+                    >
                       <td>
                         <div className="si-surgeon-cell">
-                          <span className="si-surgeon-name">{p.name}</span>
+                          <span className="si-surgeon-name si-surgeon-link">{p.name}</span>
                           <span className="si-surgeon-sub">{p.specialty} • NPI {p.npi}</span>
                         </div>
                       </td>
@@ -725,7 +739,7 @@ export default function SurgeonIntelligenceView({
                       <td>
                         <div className="si-pillar-chip">
                           <span className="si-chip-val">{p.financialScore}</span>
-                          <span className="si-chip-label">${(p.contributionMargin / 1000).toFixed(0)}k CM</span>
+                          <span className="si-chip-label">${(p.contributionMargin / 1000).toFixed(2)}k CM</span>
                         </div>
                       </td>
                       <td>
@@ -754,14 +768,18 @@ export default function SurgeonIntelligenceView({
                       </td>
                       <td>
                         <div className="si-margin-cell">
-                          <span className="si-margin-primary">${p.marginPerOrHour.toLocaleString()}</span>
+                          <span className="si-margin-primary">${Number(p.marginPerOrHour || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                           <span className="si-margin-sub">{p.totalCases} cases</span>
                         </div>
                       </td>
                       <td style={{ textAlign: 'right' }}>
                         <button
+                          type="button"
                           className="si-btn-sm si-btn-outline"
-                          onClick={() => setSelectedSurgeon(p)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedSurgeon(p);
+                          }}
                         >
                           <span>Inspect</span>
                           <ChevronRight size={13} />
@@ -790,7 +808,7 @@ export default function SurgeonIntelligenceView({
             <div className="si-pillar-body">
               <div className="si-pillar-stat-row">
                 <span className="si-pstat-label">Facility Median Margin Yield:</span>
-                <span className="si-pstat-val">${radarBenchmarks.medianMarginYield.toLocaleString()} / OR-hr</span>
+                <span className="si-pstat-val">${Number(radarBenchmarks.medianMarginYield || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} / OR-hr</span>
               </div>
               <div className="si-pillar-stat-row">
                 <span className="si-pstat-label">Pinnacle Tier Range:</span>
@@ -902,7 +920,7 @@ export default function SurgeonIntelligenceView({
               </div>
               <div className="si-pillar-stat-row">
                 <span className="si-pstat-label">Avg Direct Supply / Implant Cost:</span>
-                <span className="si-pstat-val">${radarBenchmarks.avgSupplyCost.toLocaleString()} / Case</span>
+                <span className="si-pstat-val">${Number(radarBenchmarks.avgSupplyCost || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} / Case</span>
               </div>
               <div className="si-pillar-stat-row">
                 <span className="si-pstat-label">Surgeons with Cost Telemetry:</span>
@@ -998,7 +1016,7 @@ export default function SurgeonIntelligenceView({
                 </div>
                 <div className="si-mscore-item">
                   <span className="si-mscore-label">Margin / OR-Hour</span>
-                  <span className="si-mscore-val">${selectedSurgeon.marginPerOrHour.toLocaleString()}</span>
+                  <span className="si-mscore-val">${Number(selectedSurgeon.marginPerOrHour || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                 </div>
                 <div className="si-mscore-item">
                   <span className="si-mscore-label">Total Cases</span>
@@ -1010,8 +1028,8 @@ export default function SurgeonIntelligenceView({
                 <div className="si-mpillar-card">
                   <span className="si-mp-title">Pillar 1: Financial Margin</span>
                   <div className="si-mp-score">{selectedSurgeon.financialScore} / 100</div>
-                  <div className="si-mp-detail">Total Contribution: ${selectedSurgeon.contributionMargin?.toLocaleString()}</div>
-                  <div className="si-mp-detail">Total Revenue: ${selectedSurgeon.totalRevenue?.toLocaleString()}</div>
+                  <div className="si-mp-detail">Total Contribution: ${Number(selectedSurgeon.contributionMargin || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+                  <div className="si-mp-detail">Total Revenue: ${Number(selectedSurgeon.totalRevenue || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
                 </div>
 
                 <div className="si-mpillar-card">
@@ -1039,7 +1057,7 @@ export default function SurgeonIntelligenceView({
                   <span className="si-mp-title">Pillar 5: Supply Discipline</span>
                   <div className="si-mp-score">{selectedSurgeon.supplyScore} / 100</div>
                   <div className="si-mp-detail">Supply Variance: +{selectedSurgeon.supplyCostVariancePct}%</div>
-                  <div className="si-mp-detail">Avg Supply Cost: ${selectedSurgeon.avgSupplyCostPerCase?.toLocaleString()}</div>
+                  <div className="si-mp-detail">Avg Supply Cost: ${Number(selectedSurgeon.avgSupplyCostPerCase || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
                 </div>
               </div>
 
@@ -1094,10 +1112,28 @@ export default function SurgeonIntelligenceView({
             </div>
 
             <div className="si-modal-footer">
-              <button className="si-btn si-btn-outline" onClick={() => setSelectedSurgeon(null)}>
+              <button type="button" className="si-btn si-btn-outline" onClick={() => setSelectedSurgeon(null)}>
                 Close
               </button>
+              {typeof onOpenSurgeonProfile === 'function' && (
+                <button
+                  type="button"
+                  className="si-btn si-btn-outline"
+                  onClick={() => {
+                    const outcome = onOpenSurgeonProfile(selectedSurgeon.id ?? selectedSurgeon.name);
+                    if (outcome && outcome.ok === false) {
+                      showToast(outcome.message || `Full profile unavailable for ${selectedSurgeon.name}.`);
+                    } else {
+                      setSelectedSurgeon(null);
+                    }
+                  }}
+                >
+                  <span>Open Full Profile</span>
+                  <ChevronRight size={14} />
+                </button>
+              )}
               <button
+                type="button"
                 className="si-btn si-btn-blue"
                 onClick={() => {
                   showToast(`Executive briefing exported for ${selectedSurgeon.name}.`);

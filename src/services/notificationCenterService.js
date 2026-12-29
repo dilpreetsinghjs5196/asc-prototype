@@ -13,7 +13,7 @@ export const NOTIFICATION_CATEGORIES = {
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 
 const fmtMoney = (n) =>
-  new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(Number(n) || 0);
+  new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(n) || 0);
 
 const hasMigration174Values = (surgeries = []) =>
   surgeries.some((s) =>

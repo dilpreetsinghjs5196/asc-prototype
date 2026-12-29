@@ -30,6 +30,12 @@ export const ASC_TERM_GLOSSARY = {
     formula: 'Total Case Revenue ÷ (Total Case Minutes ÷ 60)',
     benchmark: 'Specialty-dependent ($2,200 – $4,800/hr typical)'
   },
+  'Average Revenue per Case': {
+    title: 'Average Revenue per Case',
+    definition: 'Mean net facility revenue generated per active (non-cancelled) surgical case, reported for both the selected calendar month and full calendar year.',
+    formula: 'Total Net Case Revenue ÷ Active Case Count (Monthly & Yearly)',
+    benchmark: 'Specialty-dependent ($2,000 – $6,500/case typical in multi-specialty ASCs)'
+  },
   'Net Margin per OR Hour': {
     title: 'Net Margin per OR Hour',
     definition: 'Net operating profit earned per OR hour after subtracting supply, implant, staffing, and allocated facility overhead.',

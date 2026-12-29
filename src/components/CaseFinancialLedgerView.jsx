@@ -21,6 +21,7 @@ import {
   ENTRY_TYPE_CONFIG
 } from '../lib/caseFinancialLedgerService.js';
 import { buildLiveCaseLedgerAndMargins } from '../services/liveCaseLogAnalyticsService.js';
+import { buildPatientLookup, resolveCaseIdentity } from '../utils/caseIdentity';
 import TermTooltip from './TermTooltip.jsx';
 import './CaseFinancialLedgerView.css';
 
@@ -86,17 +87,36 @@ const resolvePendingArForCase = (c) => {
   );
 };
 
-export default function CaseFinancialLedgerView({ surgeries, cptCodes = [], activeFacility = null }) {
+export default function CaseFinancialLedgerView({ surgeries, patients = [], cptCodes = [], activeFacility = null }) {
   const isLiveMode = Array.isArray(surgeries);
+  const patientLookup = useMemo(() => buildPatientLookup(patients), [patients]);
+  const surgeryById = useMemo(() => {
+    const map = new Map();
+    (isLiveMode ? surgeries : []).forEach((s) => {
+      if (s?.id != null) map.set(String(s.id), s);
+    });
+    return map;
+  }, [isLiveMode, surgeries]);
   const liveLedger = useMemo(() => {
     if (!isLiveMode) return null;
     return buildLiveCaseLedgerAndMargins(surgeries, {}, activeFacility, cptCodes);
   }, [isLiveMode, surgeries, activeFacility, cptCodes]);
 
   const availableCases = useMemo(() => {
-    if (isLiveMode) return liveLedger?.ledgerCases || [];
-    return [];
-  }, [isLiveMode, liveLedger]);
+    if (!isLiveMode) return [];
+    return (liveLedger?.ledgerCases || []).map((c) => {
+      const raw = surgeryById.get(String(c.id));
+      const identity = resolveCaseIdentity(raw || { patient_name: c.patient, patient_mrn: c.mrn, doctor_name: c.surgeon }, patientLookup);
+      return {
+        ...c,
+        patient: identity.patientName,
+        mrn: identity.mrn,
+        surgeon: identity.surgeonName,
+        displayTitle: identity.displayTitle,
+        identity
+      };
+    });
+  }, [isLiveMode, liveLedger, surgeryById, patientLookup]);
 
   const [selectedCaseId, setSelectedCaseId] = useState(null);
   const [activeCategoryFilter, setActiveCategoryFilter] = useState('ALL');
@@ -291,7 +311,7 @@ export default function CaseFinancialLedgerView({ surgeries, cptCodes = [], acti
             >
               {availableCases.map(c => (
                 <option key={c.id} value={String(c.id)}>
-                  Case #{c.id} — {c.patient} ({String(c.procedure || '').substring(0, 30)}...)
+                  {c.displayTitle} • {c.surgeon} ({String(c.procedure || '').substring(0, 30)}...)
                 </option>
               ))}
             </select>
@@ -321,8 +341,8 @@ export default function CaseFinancialLedgerView({ surgeries, cptCodes = [], acti
       {/* Case Overview Card */}
       <div className="case-meta-banner">
         <div className="meta-col">
-          <span className="meta-label">Patient</span>
-          <span className="meta-val">{currentCase.patient} <span className="meta-sub">({currentCase.mrn})</span></span>
+          <span className="meta-label">MRN & Patient</span>
+          <span className="meta-val">{currentCase.displayTitle}</span>
         </div>
         <div className="meta-col">
           <span className="meta-label">Procedure</span>

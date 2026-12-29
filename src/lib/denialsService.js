@@ -228,9 +228,9 @@ export function calculateDaysToDeadline(appealDeadlineDate, currentDate = new Da
   const current = new Date(currentDate);
   if (Number.isNaN(deadline.getTime()) || Number.isNaN(current.getTime())) return null;
   
-  // Normalize both dates to midnight UTC to prevent daylight saving off-by-one errors
-  const utcDeadline = Date.UTC(deadline.getFullYear(), deadline.getMonth(), deadline.getDate());
-  const utcCurrent = Date.UTC(current.getFullYear(), current.getMonth(), current.getDate());
+  // Normalize both dates to midnight UTC to prevent timezone/DST off-by-one errors
+  const utcDeadline = Date.UTC(deadline.getUTCFullYear(), deadline.getUTCMonth(), deadline.getUTCDate());
+  const utcCurrent = Date.UTC(current.getUTCFullYear(), current.getUTCMonth(), current.getUTCDate());
   
   const diffMs = utcDeadline - utcCurrent;
   return Math.ceil(diffMs / (1000 * 60 * 60 * 24));
@@ -303,7 +303,7 @@ export function calculateDenialKpis(denials = []) {
 
   const netOverturnRate = totalClosed > 0
     ? Math.round((totalOverturned / totalClosed) * 1000) / 10
-    : 72.5; // Realistic default ASC benchmark
+    : 0;
 
   return {
     totalDenialExposure: Math.round(totalDenialExposure * 100) / 100,

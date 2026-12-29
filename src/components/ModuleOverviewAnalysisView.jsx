@@ -30,7 +30,7 @@ function buildMarkdownBrief(analysis, geminiText) {
     .map((k) => `- **${k.label}:** ${k.value}${k.target ? ` (Target: ${k.target})` : ''}${k.delta ? ` — ${k.delta}` : ''}`)
     .join('\n');
   const rcLines = (analysis.rootCauses || [])
-    .map((r) => `- **${r.driver}** (${r.severity.toUpperCase()}): ${r.count} cases | ${r.sharePct}% share | $${r.dollarImpact.toLocaleString()} impact — ${r.detail}`)
+    .map((r) => `- **${r.driver}** (${r.severity.toUpperCase()}): ${r.count} cases | ${r.sharePct}% share | $${Number(r.dollarImpact || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} impact — ${r.detail}`)
     .join('\n');
   const recLines = (analysis.recommendations || [])
     .map((r, idx) => [
@@ -58,7 +58,7 @@ function buildPointDrilldown(item, kind, analysis) {
     const defaultInputs = [
       { label: 'Affected Cases', value: String(item.count ?? 0) },
       { label: 'Share of Scope', value: `${item.sharePct ?? 0}%` },
-      { label: 'Estimated Dollar Impact', value: `$${Number(item.dollarImpact || 0).toLocaleString('en-US')}` },
+      { label: 'Estimated Dollar Impact', value: `$${Number(item.dollarImpact || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` },
       { label: 'Severity', value: String(item.severity || 'medium').toUpperCase() },
       { label: 'Facility Scope', value: `${analysis.activeCaseCount} active / ${analysis.totalCaseCount} total cases (${analysis.facilityName})` }
     ];
@@ -66,9 +66,9 @@ function buildPointDrilldown(item, kind, analysis) {
       kindLabel: 'Root-Cause Driver',
       title: item.driver,
       severity: item.severity || 'medium',
-      headlineMetric: `$${Number(item.dollarImpact || 0).toLocaleString('en-US')} impact`,
+      headlineMetric: `$${Number(item.dollarImpact || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} impact`,
       whatItIs: calc.whatItIs || item.detail || `${item.driver} driver identified within ${analysis.title}.`,
-      formula: calc.formula || `Share % = (${item.count ?? 0} affected cases / active scope); Impact = $${Number(item.dollarImpact || 0).toLocaleString('en-US')}`,
+      formula: calc.formula || `Share % = (${item.count ?? 0} affected cases / active scope); Impact = $${Number(item.dollarImpact || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
       dataSource: calc.dataSource || `${analysis.title} — ${analysis.facilityName} live dataset`,
       inputs: Array.isArray(calc.inputs) && calc.inputs.length > 0 ? calc.inputs : defaultInputs
     };
@@ -413,7 +413,7 @@ export default function ModuleOverviewAnalysisView({
                   <span>•</span>
                   <span>{rc.sharePct}% share</span>
                   <span>•</span>
-                  <strong>${Number(rc.dollarImpact || 0).toLocaleString('en-US')} impact</strong>
+                  <strong>${Number(rc.dollarImpact || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} impact</strong>
                 </div>
                 <div className="moa-progress-track">
                   <div
@@ -785,7 +785,7 @@ export default function ModuleOverviewAnalysisView({
                               <td>{Number(c.actual_duration_minutes || c.duration_minutes || 0)}m</td>
                               <td>{Number(c.turnover_time ?? 20)}m</td>
                               <td>{String(c.status || 'Active').toUpperCase()}</td>
-                              <td>${Math.round(rev).toLocaleString('en-US')}</td>
+                              <td>${Number(rev || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                             </tr>
                           );
                         })

@@ -348,6 +348,9 @@
   gap: 8px;
   border-bottom: 1px solid #e2e8f0;
   padding-bottom: 2px;
+  overflow-x: auto;
+  max-width: 100%;
+  -webkit-overflow-scrolling: touch;
 }
 
 .nbc-nav-tab {
@@ -1296,3 +1299,8 @@
 }
 
 
+
+@media (max-width: 640px) {
+  .nbc-search-wrapper { min-width: 0; width: 100%; }
+  .nbc-pillars-col { grid-template-columns: 1fr; }
+}

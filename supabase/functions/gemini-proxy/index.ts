@@ -30,6 +30,18 @@ function redactPhiText(raw: string): string {
 
 const MAX_PROMPT_CHARS = 32000;
 const MAX_CONTEXT_CHARS = 64000;
+const RATE_WINDOW_MS = 60 * 1000;
+const RATE_MAX_PER_MINUTE = 25;
+const userRateBuckets = new Map<string, number[]>();
+
+function checkUserRateLimit(userId: string): boolean {
+  const now = Date.now();
+  const recent = (userRateBuckets.get(userId) || []).filter((ts) => now - ts < RATE_WINDOW_MS);
+  if (recent.length >= RATE_MAX_PER_MINUTE) return false;
+  recent.push(now);
+  userRateBuckets.set(userId, recent);
+  return true;
+}
 
 serve(async (req: Request) => {
   const corsHeaders = buildCorsHeaders(req);
@@ -112,7 +124,20 @@ serve(async (req: Request) => {
     }
 
     // 3. Verify facility authorization & RBAC permissions using elevated service client
-    const targetFacilityId = facilityId || '00000000-0000-0000-0000-000000000002';
+    // Security: Reject missing facilityId instead of silently falling back to a default tenant.
+    if (!facilityId || typeof facilityId !== "string" || !facilityId.trim()) {
+      return new Response(
+        JSON.stringify({ error: "facilityId is required for AI proxy authorization." }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+    if (!checkUserRateLimit(user.id)) {
+      return new Response(
+        JSON.stringify({ error: "Rate limit exceeded. Please wait a minute before sending another AI request." }),
+        { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+    const targetFacilityId = facilityId.trim();
     const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey);
 
     const { data: membership, error: memError } = await supabaseAdmin
@@ -136,6 +161,17 @@ serve(async (req: Request) => {
         { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
+
+    // Zero-PHI metadata audit log (never logs prompt text, context, or API keys)
+    console.info(JSON.stringify({
+      event: "gemini_proxy_request",
+      facility_id: targetFacilityId,
+      user_id: user.id,
+      role: normalizedRole,
+      mode: mode === "cpt-coding-assistant" ? "cpt-coding-assistant" : "chat",
+      prompt_chars: message.length,
+      ts: new Date().toISOString()
+    }));
 
     // 4. Securely acquire master Gemini API key from server environment
     const geminiApiKey = Deno.env.get("GEMINI_API_KEY");
@@ -211,8 +247,7 @@ Return ONLY valid JSON matching this exact structure:
 
     if (!googleResponse.ok) {
       const errStatus = googleResponse.status;
-      const errText = await googleResponse.text();
-      console.warn(`[gemini-proxy] Upstream Google API returned status ${errStatus}:`, errText);
+      console.warn(`[gemini-proxy] Upstream Google API returned status ${errStatus} (body omitted to prevent sensitive data logging)`);
 
       if (errStatus === 429) {
         return new Response(

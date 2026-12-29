@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { db } from '../lib/supabase';
 import './SurgeonPortal.css';
+import './LoginPage.css';
 import UserProfile from './UserProfile';
 import {
   CalendarDays,
@@ -326,7 +327,7 @@ export default function SurgeonPortal({ surgeon, onLogout, theme, setTheme }) {
               <span className="surgeon-kpi-label">Personal Net Margin</span>
               <div className="surgeon-kpi-icon"><Award size={16} /></div>
             </div>
-            <div className="surgeon-kpi-value">${kpis.netMargin.toLocaleString()}</div>
+            <div className="surgeon-kpi-value">${Number(kpis.netMargin || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
             <div className="surgeon-kpi-sub">Net surgical contribution</div>
           </div>
         </div>
@@ -532,10 +533,10 @@ export default function SurgeonPortal({ surgeon, onLogout, theme, setTheme }) {
                         <td>{item.cases}</td>
                         <td>{Math.round(item.totalDuration / item.cases)} mins</td>
                         <td style={{ color: 'var(--color-green)', fontWeight: '700' }}>
-                          ${item.totalMargin.toLocaleString()}
+                          ${Number(item.totalMargin || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </td>
                         <td style={{ fontWeight: '600' }}>
-                          ${Math.round(item.totalMargin / item.cases).toLocaleString()}
+                          ${Number(item.totalMargin / item.cases || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </td>
                       </tr>
                     ))}

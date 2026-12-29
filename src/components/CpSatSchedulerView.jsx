@@ -37,15 +37,25 @@ import {
   SEED_CP_SAT_CANDIDATE_CASES
 } from '../services/cpSatSchedulerService';
 import { buildLiveCpSatInputs } from '../services/liveCaseLogAnalyticsService';
+import { buildPatientLookup, resolveCaseIdentity } from '../utils/caseIdentity';
 import { resolveLiveOrEmpty } from '../utils/liveDataGuard';
 import './CpSatSchedulerView.css';
 
 export default function CpSatSchedulerView({
   surgeries,
+  patients = [],
   operatingRooms = [],
   orBlockSchedule = [],
   activeFacility: _activeFacility
 }) {
+  const patientLookup = useMemo(() => buildPatientLookup(patients), [patients]);
+  const surgeryById = useMemo(() => {
+    const map = new Map();
+    (Array.isArray(surgeries) ? surgeries : []).forEach((s) => {
+      if (s?.id != null) map.set(String(s.id), s);
+    });
+    return map;
+  }, [surgeries]);
   const [activeTab, setActiveTab] = useState('gantt'); // 'gantt', 'constraints', 'unscheduled'
   const [selectedStrategy, setSelectedStrategy] = useState('BALANCED');
   const [selectedDateOverride, setSelectedDateOverride] = useState(null);
@@ -81,8 +91,22 @@ export default function CpSatSchedulerView({
     const validOverride = selectedDateOverride && availableLiveDates.includes(selectedDateOverride)
       ? selectedDateOverride
       : null;
-    return buildLiveCpSatInputs(surgeries, operatingRooms, orBlockSchedule, validOverride);
-  }, [isLiveMode, surgeries, operatingRooms, orBlockSchedule, selectedDateOverride, availableLiveDates]);
+    const rawInputs = buildLiveCpSatInputs(surgeries, operatingRooms, orBlockSchedule, validOverride, patients);
+    return {
+      ...rawInputs,
+      candidateCases: (rawInputs?.candidateCases || []).map((c) => {
+        const raw = surgeryById.get(String(c.id));
+        const identity = resolveCaseIdentity(raw || { patient_name: c.patientName, patient_mrn: c.patientMrn, doctor_name: c.surgeonName }, patientLookup);
+        return {
+          ...c,
+          patientName: identity.patientName,
+          patientMrn: identity.mrn,
+          surgeonName: identity.surgeonName,
+          displayTitle: identity.displayTitle
+        };
+      })
+    };
+  }, [isLiveMode, surgeries, patients, operatingRooms, orBlockSchedule, selectedDateOverride, availableLiveDates, surgeryById, patientLookup]);
 
   const roomsConfig = isLiveMode ? liveInputs.roomsConfig : OPERATING_ROOMS_CONFIG;
   const candidateCases = isLiveMode ? liveInputs.candidateCases : resolveLiveOrEmpty([], SEED_CP_SAT_CANDIDATE_CASES);
@@ -348,7 +372,7 @@ export default function CpSatSchedulerView({
                             <span className="cps-case-time">{c.startTime} &ndash; {c.endTime}</span>
                             <span className="cps-case-dur">{c.durationMinutes}m</span>
                           </div>
-                          <div className="cps-case-patient">{c.patientName}</div>
+                          <div className="cps-case-patient">{c.displayTitle || `${c.patientMrn} — ${c.patientName}`}</div>
                           <div className="cps-case-proc">{c.procedureName}</div>
                           <div className="cps-case-bottom-row">
                             <span className="cps-case-surgeon">{c.surgeonName}</span>
@@ -502,8 +526,7 @@ export default function CpSatSchedulerView({
                       <tr key={c.id} className="cps-table-row">
                         <td>
                           <div className="cps-patient-col">
-                            <span className="cps-patient-name">{c.patientName}</span>
-                            <span className="cps-cpt-tag">{c.patientMrn}</span>
+                            <span className="cps-patient-name">{c.displayTitle || `${c.patientMrn} — ${c.patientName}`}</span>
                           </div>
                         </td>
                         <td>

@@ -603,7 +603,7 @@ export async function compileWeeklyLeakageReport(facilityInput, payload = {}) {
     actor_email: actorEmail,
     actor_role: 'CFO / Finance Director',
     recovered_amount_usd: 0.00,
-    notes: `Compiled ${weekCode} ($${totalGross.toLocaleString('en-US')} gross / $${totalExpected.toLocaleString('en-US')} expected net).`,
+    notes: `Compiled ${weekCode} ($${Number(totalGross || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} gross / $${Number(totalExpected || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} expected net).`,
     sha256_seal: seal,
     created_at: now
   });
