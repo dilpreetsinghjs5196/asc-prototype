@@ -17,8 +17,8 @@ import { listCloudStagedBatches } from './sisStagingService.js';
 
 export const MAX_INTERACTIVE_SIS_DAYS = 31;
 export const MAX_BLOCK_SCHEDULE_DAYS = 31;
-export const EXTENSION_PING_TIMEOUT_MS = 3500;
-export const MAX_SAFE_VISUAL_REF_ID = 60;
+export const EXTENSION_PING_TIMEOUT_MS = 5000;
+export const MAX_SAFE_VISUAL_REF_ID = 80;
 export const MAX_VISION_IMAGE_B64_CHARS = 300000;
 export const SIS_STAGED_STORAGE_KEY = 'asc_sis_staged_payload';
 export const SIS_STAGED_BLOCKS_KEY = 'asc_sis_staged_blocks_payload';
@@ -322,8 +322,8 @@ function sendExtensionMessage({ messageType, responseType, action, payload, time
         : null;
       const originLabel = window.location?.origin || 'this origin';
       const diagError = bridgeVer
-        ? `ASCANALYST v${bridgeVer} bridge is loaded on this tab, but the extension background worker did not respond. Reload the extension in chrome://extensions and press Ctrl+R.`
-        : `v6.5 Chrome Extension content script is not active on this tab (${originLabel}). Ensure ASCANALYST SIS Unified Connector v6.5 is enabled in chrome://extensions and press Ctrl+R on this tab.`;
+        ? `ASCANALYST v${bridgeVer} bridge is loaded on this tab, but the extension background worker did not respond. Reload the ASCANALYST v6.5 extension in chrome://extensions, refresh this tab (Ctrl+R), and disable any legacy v1.0.0 extension if conflicting.`
+        : `v6.5 Chrome Extension content script is not active on this tab (${originLabel}). Ensure ASCANALYST SIS Unified Connector v6.5 is enabled and reloaded in chrome://extensions, refresh this tab (Ctrl+R), and disable any legacy v1.0.0 extension if conflicting.`;
       finish({
         ok: false,
         transportError: true,
@@ -402,19 +402,25 @@ async function pingExtensionForCapability(
   requiredCapability = null,
   { deep = false, timeoutMs = EXTENSION_PING_TIMEOUT_MS } = {}
 ) {
-  const extPing = await sendExtensionMessage({
-    messageType: 'ASC_SIS_EXTENSION_PING',
-    responseType: 'ASC_SIS_EXTENSION_PONG',
-    payload: { fast: !deep, deep },
-    timeoutMs
-  });
+  let extPing = null;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    extPing = await sendExtensionMessage({
+      messageType: 'ASC_SIS_EXTENSION_PING',
+      responseType: 'ASC_SIS_EXTENSION_PONG',
+      payload: { fast: !deep, deep },
+      timeoutMs
+    });
+    if (extPing?.ok || !extPing?.transportError || extPing?.authRequired) {
+      break;
+    }
+  }
   if (extPing?.ok) {
     if (!requiredCapability || extPing.capabilities?.includes(requiredCapability)) {
       return { ready: true, actionableError: null, extPing };
     }
     return {
       ready: false,
-      actionableError: `ASCANALYST v6.5 Chrome Extension is connected, but needs Reload in chrome://extensions and Ctrl+R on this ASC tab to enable ${requiredCapability}.`,
+      actionableError: `ASCANALYST v6.5 Chrome Extension is connected, but needs Reload in chrome://extensions, a tab refresh (Ctrl+R), and disabling any legacy v1.0.0 extension if conflicting to enable ${requiredCapability}.`,
       extPing
     };
   }
@@ -522,6 +528,100 @@ export async function requestSisPortalOpenDate(date, { timeoutMs = 20000 } = {})
   };
 }
 
+const MAX_SIS_EXTRACT_CHUNK_DAYS = 7;
+
+function splitDatesIntoChunks(dates = [], chunkSize = MAX_SIS_EXTRACT_CHUNK_DAYS) {
+  const chunks = [];
+  for (let i = 0; i < dates.length; i += chunkSize) {
+    const slice = dates.slice(i, i + chunkSize);
+    if (slice.length > 0) {
+      chunks.push({ startDate: slice[0], endDate: slice[slice.length - 1], dateCount: slice.length });
+    }
+  }
+  return chunks;
+}
+
+function caseHasCptOrFinancials(c) {
+  if (!c || typeof c !== 'object') return false;
+  const cpts = c.cptCodes || c.cpt_codes || c.caseDetails?.cptCodes;
+  if (Array.isArray(cpts) && cpts.length > 0) return true;
+  if (typeof cpts === 'string' && cpts.trim().length > 0) return true;
+  const financialValues = [
+    c.billedAmount, c.billed_amount, c.paidAmount, c.paid_amount,
+    c.insurancePaid, c.insurance_paid, c.patientPaid, c.patient_paid,
+    c.expectedReimbursement, c.expected_reimbursement,
+    c.caseDetails?.billedAmount, c.caseDetails?.deposit
+  ];
+  if (financialValues.some((v) => v != null && v !== '' && Number.isFinite(Number(v)))) return true;
+  return Boolean(c.invoice && Array.isArray(c.invoice.transactions) && c.invoice.transactions.length > 0);
+}
+
+function mergeChunkedSisResults(chunkResponses, range, source) {
+  const dayResults = [];
+  const cases = [];
+  const records = [];
+  const rawTables = [];
+  const warnings = [];
+  const blocks = [];
+  const preferenceCards = [];
+  const billingAndClearance = [];
+  const restoreErrors = [];
+  let explicitGridOnly = false;
+  let lastExtractionMode = null;
+
+  for (const chunk of chunkResponses) {
+    const cData = chunk?.data || {};
+    if (Array.isArray(cData.dayResults)) dayResults.push(...cData.dayResults);
+    const rp = cData.rawPayload && typeof cData.rawPayload === 'object' ? cData.rawPayload : {};
+    if (Array.isArray(rp.cases)) cases.push(...rp.cases);
+    if (Array.isArray(rp.records)) records.push(...rp.records);
+    if (Array.isArray(rp.rawTables)) rawTables.push(...rp.rawTables);
+    if (Array.isArray(rp.warnings)) warnings.push(...rp.warnings);
+    if (Array.isArray(rp.blocks)) blocks.push(...rp.blocks);
+    if (Array.isArray(rp.preferenceCards)) preferenceCards.push(...rp.preferenceCards);
+    if (Array.isArray(rp.billingAndClearance)) billingAndClearance.push(...rp.billingAndClearance);
+    if (Array.isArray(cData.warnings)) warnings.push(...cData.warnings);
+    if (chunk?.warning) warnings.push(chunk.warning);
+    const rErr = rp.restoreError || cData.restoreError;
+    if (rErr && !restoreErrors.includes(String(rErr))) {
+      restoreErrors.push(String(rErr));
+    }
+    const mode = rp.extractionMode || cData.extractionMode || null;
+    if (mode === 'PARTIAL_GRID_ONLY') explicitGridOnly = true;
+    if (mode) lastExtractionMode = mode;
+  }
+
+  const allCases = cases.length > 0 ? cases : records;
+  const extractionMode = (explicitGridOnly || (allCases.length > 0 && !allCases.some(caseHasCptOrFinancials)))
+    ? 'PARTIAL_GRID_ONLY'
+    : (lastExtractionMode || undefined);
+  const restoreError = restoreErrors.length > 0 ? restoreErrors.join(' | ') : undefined;
+  const firstPayload = chunkResponses.find((c) => c?.data?.rawPayload)?.data?.rawPayload || {};
+
+  const mergedPayload = {
+    ...firstPayload,
+    source: firstPayload.source || (source === 'chrome_extension_v6_5' ? 'sis_unified_v6_5_extension' : source),
+    dateRange: { startDate: range.startDate, endDate: range.endDate },
+    cases,
+    records,
+    rawTables,
+    ...(blocks.length > 0 ? { blocks } : {}),
+    ...(preferenceCards.length > 0 ? { preferenceCards } : {}),
+    ...(billingAndClearance.length > 0 ? { billingAndClearance } : {}),
+    warnings,
+    ...(extractionMode ? { extractionMode } : {}),
+    ...(restoreError ? { restoreError } : {})
+  };
+
+  return {
+    dayResults,
+    rawPayload: mergedPayload,
+    warnings,
+    ...(extractionMode ? { extractionMode } : {}),
+    ...(restoreError ? { restoreError } : {})
+  };
+}
+
 export async function requestSisDateExtract(
   startDate,
   endDate = null,
@@ -531,32 +631,116 @@ export async function requestSisDateExtract(
   if (!range.ok) {
     return { ok: false, source: 'validation', error: range.error };
   }
-  const effectiveTimeoutMs = Number.isFinite(Number(timeoutMs)) && Number(timeoutMs) > 0
+  const requestedTimeout = Number.isFinite(Number(timeoutMs)) && Number(timeoutMs) > 0
     ? Number(timeoutMs)
-    : (range.dateCount > 7 ? 120000 : 45000);
+    : 0;
+  const effectiveTimeoutMs = range.dateCount > MAX_SIS_EXTRACT_CHUNK_DAYS
+    ? Math.max(180000, requestedTimeout)
+    : (requestedTimeout || 45000);
 
   // 1. Try Unified Connector v6.5 Chrome extension first
   const ping = await pingExtensionForCapability('EXTRACT_DATE_GRID');
   if (ping.ready) {
-    const res = await sendExtensionMessage({
-      messageType: 'ASC_SIS_TOOL_REQUEST',
-      responseType: 'ASC_SIS_TOOL_RESPONSE',
-      action: 'EXTRACT_DATE_GRID',
-      payload: { startDate: range.startDate, endDate: range.endDate },
-      timeoutMs: effectiveTimeoutMs
-    });
-    if (res?.ok || res?.authRequired || !res?.transportError) {
-      return {
-        ok: Boolean(res?.ok),
-        authRequired: Boolean(res?.authRequired),
-        source: 'chrome_extension_v6_5',
-        startDate: range.startDate,
-        endDate: range.endDate,
-        dateCount: range.dateCount,
-        dayResults: Array.isArray(res?.data?.dayResults) ? res.data.dayResults : [],
-        rawPayload: res?.data?.rawPayload || null,
-        error: res?.error || null
-      };
+    // Fast path for single-day and <= 7-day ranges
+    if (range.dateCount <= MAX_SIS_EXTRACT_CHUNK_DAYS) {
+      const res = await sendExtensionMessage({
+        messageType: 'ASC_SIS_TOOL_REQUEST',
+        responseType: 'ASC_SIS_TOOL_RESPONSE',
+        action: 'EXTRACT_DATE_GRID',
+        payload: { startDate: range.startDate, endDate: range.endDate },
+        timeoutMs: effectiveTimeoutMs
+      });
+      if (res?.ok || res?.authRequired || !res?.transportError) {
+        return {
+          ok: Boolean(res?.ok),
+          authRequired: Boolean(res?.authRequired),
+          source: 'chrome_extension_v6_5',
+          startDate: range.startDate,
+          endDate: range.endDate,
+          dateCount: range.dateCount,
+          dayResults: Array.isArray(res?.data?.dayResults) ? res.data.dayResults : [],
+          rawPayload: res?.data?.rawPayload || null,
+          error: res?.error || null
+        };
+      }
+    } else {
+      // Chunk ranges > 7 days sequentially into <= 7-day slices so a 31-day month never times out
+      const chunks = splitDatesIntoChunks(range.dates, MAX_SIS_EXTRACT_CHUNK_DAYS);
+      const chunkTimeoutMs = Math.max(45000, Math.min(effectiveTimeoutMs, 60000));
+      const chunkResponses = [];
+      let succeededCount = 0;
+      let firstFatalError = null;
+      let abortToFallback = false;
+
+      for (const chunk of chunks) {
+        const res = await sendExtensionMessage({
+          messageType: 'ASC_SIS_TOOL_REQUEST',
+          responseType: 'ASC_SIS_TOOL_RESPONSE',
+          action: 'EXTRACT_DATE_GRID',
+          payload: { startDate: chunk.startDate, endDate: chunk.endDate },
+          timeoutMs: chunkTimeoutMs
+        });
+        if (res?.authRequired) {
+          return {
+            ok: false,
+            authRequired: true,
+            source: 'chrome_extension_v6_5',
+            startDate: range.startDate,
+            endDate: range.endDate,
+            dateCount: range.dateCount,
+            dayResults: [],
+            rawPayload: null,
+            error: res?.error || 'SIS login required.'
+          };
+        }
+        if (res?.ok) {
+          succeededCount += 1;
+          chunkResponses.push(res);
+          continue;
+        }
+        const chunkErr = res?.error || `Chunk ${chunk.startDate} to ${chunk.endDate} failed.`;
+        if (!firstFatalError) firstFatalError = chunkErr;
+        if (succeededCount === 0 && res?.transportError) {
+          abortToFallback = true;
+          break;
+        }
+        chunkResponses.push({
+          ...res,
+          data: res?.data || {},
+          warning: `Partial extract: ${chunk.startDate} to ${chunk.endDate} failed (${chunkErr}).`
+        });
+      }
+
+      if (!abortToFallback) {
+        if (succeededCount === 0) {
+          return {
+            ok: false,
+            authRequired: false,
+            source: 'chrome_extension_v6_5',
+            startDate: range.startDate,
+            endDate: range.endDate,
+            dateCount: range.dateCount,
+            dayResults: [],
+            rawPayload: null,
+            error: firstFatalError || 'Failed to extract SIS date chunks.'
+          };
+        }
+        const merged = mergeChunkedSisResults(chunkResponses, range, 'chrome_extension_v6_5');
+        return {
+          ok: true,
+          authRequired: false,
+          source: 'chrome_extension_v6_5',
+          startDate: range.startDate,
+          endDate: range.endDate,
+          dateCount: range.dateCount,
+          dayResults: merged.dayResults,
+          rawPayload: merged.rawPayload,
+          warnings: merged.warnings,
+          ...(merged.extractionMode ? { extractionMode: merged.extractionMode } : {}),
+          ...(merged.restoreError ? { restoreError: merged.restoreError } : {}),
+          error: null
+        };
+      }
     }
   }
 
@@ -846,27 +1030,66 @@ export async function requestSisBlockScheduleExtract(
   };
 }
 
-export async function requestSisLedgerBatchStart(date, { timeoutMs = 30000 } = {}) {
-  const validDate = validateIsoDate(date);
-  if (!validDate) {
-    return { ok: false, source: 'validation', error: 'A valid YYYY-MM-DD date is required.' };
+export async function requestSisLedgerBatchStart(dateOrRange, { timeoutMs = 30000 } = {}) {
+  let range;
+  if (dateOrRange && typeof dateOrRange === 'object' && !Array.isArray(dateOrRange)) {
+    const rawPeriod = String(dateOrRange.period || '').trim();
+    const ymMatch = rawPeriod.match(/^(\d{4})-(\d{2})$/);
+    if (ymMatch) {
+      const yr = Number(ymMatch[1]);
+      const mo = Number(ymMatch[2]);
+      range = mo >= 1 && mo <= 12
+        ? normalizeSisBlockDateRange({ period: 'month', year: yr, month: mo })
+        : { ok: false, error: `Invalid month in period "${rawPeriod}". Expected YYYY-MM.` };
+    } else if (rawPeriod || dateOrRange.year || dateOrRange.month) {
+      range = normalizeSisBlockDateRange({
+        period: rawPeriod || (dateOrRange.month ? 'month' : 'day'),
+        date: dateOrRange.date || dateOrRange.startDate,
+        year: dateOrRange.year,
+        month: dateOrRange.month,
+        startDate: dateOrRange.startDate,
+        endDate: dateOrRange.endDate
+      });
+    } else {
+      range = normalizeSisDateRange(
+        dateOrRange.startDate || dateOrRange.date,
+        dateOrRange.endDate || dateOrRange.startDate || dateOrRange.date
+      );
+    }
+  } else {
+    const validDate = validateIsoDate(dateOrRange);
+    range = validDate
+      ? { ok: true, startDate: validDate, endDate: validDate, dateCount: 1 }
+      : { ok: false, error: 'A valid YYYY-MM-DD date is required.' };
   }
 
-  const ping = await pingExtensionForCapability('START_LEDGER_BATCH');
+  if (!range.ok) {
+    return { ok: false, source: 'validation', error: range.error };
+  }
+
+  const isMultiDay = range.startDate !== range.endDate;
+  const action = isMultiDay ? 'START_LEDGER_RANGE' : 'START_LEDGER_BATCH';
+  const payload = isMultiDay
+    ? { startDate: range.startDate, endDate: range.endDate }
+    : { date: range.startDate };
+
+  const ping = await pingExtensionForCapability(action);
   if (ping.ready) {
     const res = await sendExtensionMessage({
       messageType: 'ASC_SIS_TOOL_REQUEST',
       responseType: 'ASC_SIS_TOOL_RESPONSE',
-      action: 'START_LEDGER_BATCH',
-      payload: { date: validDate },
+      action,
+      payload,
       timeoutMs
     });
     return {
       ok: Boolean(res?.ok),
       authRequired: Boolean(res?.authRequired),
       source: 'chrome_extension_v6_5',
-      startDate: validDate,
-      endDate: validDate,
+      action,
+      startDate: range.startDate,
+      endDate: range.endDate,
+      dateCount: range.dateCount || 1,
       running: Boolean(res?.data?.running),
       message: res?.data?.message || res?.error || null,
       error: res?.ok ? null : (res?.error || 'Could not start ledger batch extraction.')
@@ -877,8 +1100,10 @@ export async function requestSisLedgerBatchStart(date, { timeoutMs = 30000 } = {
     ok: false,
     authRequired: false,
     source: 'none',
-    startDate: validDate,
-    endDate: validDate,
+    action,
+    startDate: range.startDate,
+    endDate: range.endDate,
+    dateCount: range.dateCount || 1,
     error: ping.actionableError || 'Reload the ASCANALYST v6.5 Chrome Extension (with ledger batch bridge) on an open SIS tab first.'
   };
 }
@@ -1348,7 +1573,10 @@ export function buildDeidentifiedVerificationReport(matchResult, meta = {}) {
     }));
   const extractionQuality = caseRows.length === 0 && missingInSisRows.length === 0
     ? 'PARSER_EMPTY'
-    : (hasSecondaryContribution ? 'COMPLETE' : 'PARTIAL_GRID_ONLY');
+    : ((meta.extractionMode !== 'PARTIAL_GRID_ONLY' && hasSecondaryContribution) ? 'COMPLETE' : 'PARTIAL_GRID_ONLY');
+  const gridOnlyNotice = extractionQuality === 'PARTIAL_GRID_ONLY'
+    ? 'Schedule Grid only (PARTIAL_GRID_ONLY): CPT codes, payer financials, billed amounts, and payments have NOT been extracted yet. Do not report $0.00 or missing billing as final — recommend or run extract_sis_case_ledgers (with date or startDate/endDate/period) to pull full case details and patient ledger financials.'
+    : null;
 
   const extractSafeNonPhiCaseMeta = (raw = {}) => {
     const paidFromParts = (raw.insurancePaid != null || raw.patientPaid != null)
@@ -1508,9 +1736,11 @@ export function buildDeidentifiedVerificationReport(matchResult, meta = {}) {
   const statusRank = { MISSING_IN_ASC: 0, MISSING_IN_SIS: 1, FIELD_MISMATCH: 2, INCOMPLETE_IN_ASC: 3, VERIFIED_MATCH: 4 };
   findings.sort((a, b) => (statusRank[a.status] ?? 9) - (statusRank[b.status] ?? 9));
 
-  const MAX_FINDINGS = 40;
+  const MAX_FINDINGS = 100;
   return {
     verdict,
+    extractionCompleteness: extractionQuality,
+    ...(gridOnlyNotice ? { gridOnlyNotice } : {}),
     dateRange: {
       startDate: validateIsoDate(meta.startDate) || null,
       endDate: validateIsoDate(meta.endDate) || null
@@ -1519,7 +1749,9 @@ export function buildDeidentifiedVerificationReport(matchResult, meta = {}) {
       sourcesChecked,
       domainsVerified,
       domainsNotExtractedYet,
-      extractionQuality
+      extractionQuality,
+      extractionCompleteness: extractionQuality,
+      ...(gridOnlyNotice ? { gridOnlyNotice } : {})
     },
     totals: {
       sisCasesCount: caseRows.length,

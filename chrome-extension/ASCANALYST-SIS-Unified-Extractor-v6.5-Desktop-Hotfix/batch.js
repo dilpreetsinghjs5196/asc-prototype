@@ -12,35 +12,72 @@ const batchRead=()=>chrome.storage.session.get('batchState').then(r=>r.batchStat
 async function batchSave(changes){const before=await batchRead();const next={...before,...changes,updatedAt:new Date().toISOString()};await chrome.storage.session.set({batchState:next});return next}
 const script=async(tabId,func,args=[])=>{await unifiedOrigin(tabId);const r=await chrome.scripting.executeScript({target:{tabId},func,args});return r[0]?.result};
 async function waitUntil(check,timeout=12000){let elapsed=0;while(elapsed<timeout){await throwIfStopped();const x=await check().catch(()=>null);if(x)return x;await pause(300);elapsed+=300;}return null}
+function extractTileMrn(lines,rawText=''){
+ const list=(Array.isArray(lines)&&lines.length?lines:String(rawText||'').split(/\r?\n/)).map(x=>String(x||'').trim()).filter(Boolean);
+ const hasGenderLine=list.some(x=>/^(?:male|female|m|f)$/i.test(x));
+ for(let li=0;li<list.length;li++){
+  const lm=list[li].match(/\bMRN\s*[:#]?\s*(\d{2,12})\b/i);
+  if(lm)return lm[1];
+  if(/^MRN\s*:?$/i.test(list[li])&&li+1<list.length&&/^\d{2,12}$/.test(list[li+1]))return list[li+1];
+ }
+ if(rawText){
+  const rm=String(rawText).match(/\bMRN\s*[:#]?\s*(\d{2,12})\b/i);
+  if(rm)return rm[1];
+ }
+ const digitCands=[];
+ for(let li=0;li<list.length;li++){
+  if(!/^\d{2,12}$/.test(list[li]))continue;
+  const prev=li>0?list[li-1]:'';
+  const next=li+1<list.length?list[li+1]:'';
+  if(/\b(?:age|room|or|suite|count|cases?|qty|bed|bay|dur(?:ation)?)\s*:?$/i.test(prev))continue;
+  if(/^(?:yrs?|y\/o|yo|years?|mins?|minutes?|hrs?|hours?|cases?)\b/i.test(next))continue;
+  digitCands.push({val:list[li],len:list[li].length});
+ }
+ const longCands=digitCands.filter(c=>c.len>=4);
+ if(longCands.length)return (longCands.find(c=>!/^(?:19|20)\d{2}$/.test(c.val))||longCands[0]).val;
+ if(digitCands.length===1){
+  const only=digitCands[0];
+  if(!(hasGenderLine&&Number(only.val)>0&&Number(only.val)<=120)&&only.len>=3)return only.val;
+ }
+ return '';
+}
 function gridCases(){
+ // Keep MRN parsing in sync with extractTileMrn() (self-contained for executeScript).
+ const extractMrn=(lines,rawText='')=>{
+  const list=(Array.isArray(lines)&&lines.length?lines:String(rawText||'').split(/\r?\n/)).map(x=>String(x||'').trim()).filter(Boolean);
+  const hasGenderLine=list.some(x=>/^(?:male|female|m|f)$/i.test(x));
+  for(let li=0;li<list.length;li++){
+   const lm=list[li].match(/\bMRN\s*[:#]?\s*(\d{2,12})\b/i);
+   if(lm)return lm[1];
+   if(/^MRN\s*:?$/i.test(list[li])&&li+1<list.length&&/^\d{2,12}$/.test(list[li+1]))return list[li+1];
+  }
+  if(rawText){
+   const rm=String(rawText).match(/\bMRN\s*[:#]?\s*(\d{2,12})\b/i);
+   if(rm)return rm[1];
+  }
+  const digitCands=[];
+  for(let li=0;li<list.length;li++){
+   if(!/^\d{2,12}$/.test(list[li]))continue;
+   const prev=li>0?list[li-1]:'';
+   const next=li+1<list.length?list[li+1]:'';
+   if(/\b(?:age|room|or|suite|count|cases?|qty|bed|bay|dur(?:ation)?)\s*:?$/i.test(prev))continue;
+   if(/^(?:yrs?|y\/o|yo|years?|mins?|minutes?|hrs?|hours?|cases?)\b/i.test(next))continue;
+   digitCands.push({val:list[li],len:list[li].length});
+  }
+  const longCands=digitCands.filter(c=>c.len>=4);
+  if(longCands.length)return (longCands.find(c=>!/^(?:19|20)\d{2}$/.test(c.val))||longCands[0]).val;
+  if(digitCands.length===1){
+   const only=digitCands[0];
+   if(!(hasGenderLine&&Number(only.val)>0&&Number(only.val)<=120)&&only.len>=3)return only.val;
+  }
+  return '';
+ };
  const entries=[...document.querySelectorAll('.fc-timegrid-event.case-event')].filter(x=>x.getClientRects().length&&!x.classList.contains('block-event')&&!x.closest('.block-event'));
  const cases=entries.map((el,index)=>{
-  const lines=(el.querySelector('#schedule-event-title')||el).innerText.split('\n').map(x=>x.trim()).filter(Boolean);
-  const hasGenderLine=lines.some(x=>/^(?:male|female|m|f)$/i.test(x));
-  let mrn='';
-  for(let li=0;li<lines.length;li++){
-   const lm=lines[li].match(/\bMRN\s*[:#]?\s*(\d{2,12})\b/i);
-   if(lm){mrn=lm[1];break;}
-   if(/^MRN\s*:?$/i.test(lines[li])&&li+1<lines.length&&/^\d{2,12}$/.test(lines[li+1])){mrn=lines[li+1];break;}
-  }
-  if(!mrn){
-   const digitCands=[];
-   for(let li=0;li<lines.length;li++){
-    if(!/^\d{2,12}$/.test(lines[li]))continue;
-    const prev=li>0?lines[li-1]:'';
-    const next=li+1<lines.length?lines[li+1]:'';
-    if(/\b(?:age|room|or|suite|count|cases?|qty|bed|bay|dur(?:ation)?)\s*:?$/i.test(prev))continue;
-    if(/^(?:yrs?|y\/o|yo|years?|mins?|minutes?|hrs?|hours?|cases?)\b/i.test(next))continue;
-    digitCands.push({val:lines[li],len:lines[li].length});
-   }
-   const longCands=digitCands.filter(c=>c.len>=4);
-   if(longCands.length){
-    mrn=(longCands.find(c=>!/^(?:19|20)\d{2}$/.test(c.val))||longCands[0]).val;
-   }else if(digitCands.length===1){
-    const only=digitCands[0];
-    if(!(hasGenderLine&&Number(only.val)>0&&Number(only.val)<=120)&&only.len>=3)mrn=only.val;
-   }
-  }
+  const rawEl=el.querySelector('#schedule-event-title')||el;
+  const rawText=rawEl.innerText||'';
+  const lines=rawText.split('\n').map(x=>x.trim()).filter(Boolean);
+  const mrn=extractMrn(lines,rawText);
   const appointmentId=el.getAttribute('data-event-id')||el.getAttribute('data-id')||el.getAttribute('data-appointment-id')||el.dataset?.appointmentId||null;
   return {index,appointmentId,mrn,title:lines.slice(0,3).join(' | '),raw:lines.join(' | ')};
  });
@@ -173,7 +210,7 @@ function extractCaseDetails(expectedMRN){
  }
  if(!root)return {ok:false,reason:'Verified Case Details card not found for MRN '+expectedMRN};
  const lines=raw.split(/\r?\n/).map(clean).filter(Boolean);
- const labels=['Patient Name','MRN','Physician','Ref. Physician','Ref Physician','Anes. Type','Anes Type','Procedure','Start Time','Duration','Deposit','OR','Room','Location','Insurance','Primary Ins.','Primary Insurance','Payer','Status'];
+ const labels=['Patient Name','MRN','Physician','Ref. Physician','Ref Physician','Anes. Type','Anes Type','Procedure','CPT','CPT Code','CPT Codes','Procedure Code','Procedure Codes','Diagnosis','Pre-Op Diagnosis','Pre-Op Dx','Preop Diagnosis','Preop Dx','ICD-10','ICD10','ICD-10 Code','ICD-10 Codes','Start Time','Actual Start','Actual Start Time','Actual End','Actual End Time','Wheels In','Wheels Out','OR Time In','OR Time Out','OR In','OR Out','Turnover','Turnover Time','Duration','Deposit','OR','Room','Location','Insurance','Primary Ins.','Primary Insurance','Payer','Status'];
  const isLabel=x=>labels.some(l=>new RegExp('^'+l.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\s*:?$','i').test(x));
  const valueAfter=(names)=>{
   for(const name of names){
@@ -203,13 +240,34 @@ function extractCaseDetails(expectedMRN){
  const orTime=durationMinutes==null?'':durationMinutes%60===0?(durationMinutes/60)+'HRS':durationMinutes<60?durationMinutes+'MINS':(Math.floor(durationMinutes/60)+'HR '+(durationMinutes%60)+'MINS');
  const mrn=valueAfter(['MRN']).match(/\d{2,12}/)?.[0]||'';
  if(mrn!==String(expectedMRN))return {ok:false,reason:'Case Details MRN mismatch',mrn};
+ const procedure=valueAfter(['Procedure']);
+ const cptRaw=valueAfter(['CPT Codes','CPT Code','CPT','Procedure Codes','Procedure Code']);
+ const cptSet=new Set();
+ for(const m of cptRaw.matchAll(/\b(\d{4}[0-9A-Za-z])\b/g))cptSet.add(m[1].toUpperCase());
+ for(const m of raw.matchAll(/\b(?:CPT(?:\s*Codes?)?|Procedure\s*Codes?)\s*[:#]?\s*([0-9A-Za-z]{5})\b/gi))cptSet.add(m[1].toUpperCase());
+ if(!cptSet.size&&procedure){
+  for(const m of procedure.matchAll(/(?:^|[\s(\[-])(\d{5})(?=$|[\s)\],;:-])/g))cptSet.add(m[1]);
+ }
+ const preOpDiagnosis=valueAfter(['Pre-Op Diagnosis','Pre-Op Dx','Preop Diagnosis','Preop Dx','ICD-10 Codes','ICD-10 Code','ICD-10','ICD10','Diagnosis']);
+ const wheelsIn=valueAfter(['Wheels In','OR Time In','OR In']);
+ const wheelsOut=valueAfter(['Wheels Out','OR Time Out','OR Out']);
+ const actualStartTime=valueAfter(['Actual Start Time','Actual Start'])||wheelsIn;
+ const actualEndTime=valueAfter(['Actual End Time','Actual End'])||wheelsOut;
+ const turnoverTime=valueAfter(['Turnover Time','Turnover']);
  return {ok:true,mrn,
   patientName:valueAfter(['Patient Name']),
   physician:valueAfter(['Physician']),
   refPhysician:valueAfter(['Ref. Physician','Ref Physician']),
   anesthesia:valueAfter(['Anes. Type','Anes Type']),
-  procedure:valueAfter(['Procedure']),
+  procedure,
+  cptCodes:[...cptSet],
+  preOpDiagnosis,
   startTime:valueAfter(['Start Time']),
+  actualStartTime,
+  actualEndTime,
+  wheelsIn,
+  wheelsOut,
+  turnoverTime,
   durationRaw,durationMinutes,orTimeBooked:orTime,
   deposit:valueAfter(['Deposit']),
   orRoom:valueAfter(['OR','Room','Location']),
@@ -298,9 +356,42 @@ function scheduleSnapshot(){
   candidates.sort((a,b)=>a.size-b.size);
   dateString=candidates[0]?.label||'';
  }
- const mrns=[...document.querySelectorAll('.fc-timegrid-event.case-event')].map(el=>{
-  const lines=(el.querySelector('#schedule-event-title')||el).innerText.split('\n').map(x=>x.trim());
-  return lines.find(x=>/^\d{2,12}$/.test(x))||'';
+ // Keep MRN parsing in sync with extractTileMrn() (self-contained for executeScript).
+ const extractMrn=(lines,rawText='')=>{
+  const list=(Array.isArray(lines)&&lines.length?lines:String(rawText||'').split(/\r?\n/)).map(x=>String(x||'').trim()).filter(Boolean);
+  const hasGenderLine=list.some(x=>/^(?:male|female|m|f)$/i.test(x));
+  for(let li=0;li<list.length;li++){
+   const lm=list[li].match(/\bMRN\s*[:#]?\s*(\d{2,12})\b/i);
+   if(lm)return lm[1];
+   if(/^MRN\s*:?$/i.test(list[li])&&li+1<list.length&&/^\d{2,12}$/.test(list[li+1]))return list[li+1];
+  }
+  if(rawText){
+   const rm=String(rawText).match(/\bMRN\s*[:#]?\s*(\d{2,12})\b/i);
+   if(rm)return rm[1];
+  }
+  const digitCands=[];
+  for(let li=0;li<list.length;li++){
+   if(!/^\d{2,12}$/.test(list[li]))continue;
+   const prev=li>0?list[li-1]:'';
+   const next=li+1<list.length?list[li+1]:'';
+   if(/\b(?:age|room|or|suite|count|cases?|qty|bed|bay|dur(?:ation)?)\s*:?$/i.test(prev))continue;
+   if(/^(?:yrs?|y\/o|yo|years?|mins?|minutes?|hrs?|hours?|cases?)\b/i.test(next))continue;
+   digitCands.push({val:list[li],len:list[li].length});
+  }
+  const longCands=digitCands.filter(c=>c.len>=4);
+  if(longCands.length)return (longCands.find(c=>!/^(?:19|20)\d{2}$/.test(c.val))||longCands[0]).val;
+  if(digitCands.length===1){
+   const only=digitCands[0];
+   if(!(hasGenderLine&&Number(only.val)>0&&Number(only.val)<=120)&&only.len>=3)return only.val;
+  }
+  return '';
+ };
+ const entries=[...document.querySelectorAll('.fc-timegrid-event.case-event')].filter(x=>x.getClientRects().length&&!x.classList.contains('block-event')&&!x.closest('.block-event'));
+ const mrns=entries.map(el=>{
+  const rawEl=el.querySelector('#schedule-event-title')||el;
+  const rawText=rawEl.innerText||'';
+  const lines=rawText.split('\n').map(x=>x.trim()).filter(Boolean);
+  return extractMrn(lines,rawText);
  });
  return {dateString,mrns};
 }
@@ -565,8 +656,28 @@ async function runBatch(tabId,baseUrl,cases){
    }
    const details=await script(tabId,extractCaseDetails,[entry.mrn]);
    if(!details?.ok)throw Error(details?.reason||'Case Details could not be extracted');
-   status={...status,caseDetails:details,surgeon:details.physician||'',procedure:details.procedure||'',anesthesia:details.anesthesia||'',startTime:details.startTime||'',durationMinutes:details.durationMinutes,orTimeBooked:details.orTimeBooked||'',deposit:details.deposit||''};
-   entry.caseDetails=details;entry.surgeon=details.physician||'';entry.procedure=details.procedure||'';entry.anesthesia=details.anesthesia||'';entry.startTime=details.startTime||'';entry.durationMinutes=details.durationMinutes;entry.orTimeBooked=details.orTimeBooked||'';entry.deposit=details.deposit||'';
+   const extraFields={
+    caseDetails:details,
+    surgeon:details.physician||'',
+    refPhysician:details.refPhysician||'',
+    primaryInsurance:details.primaryInsurance||'',
+    orRoom:details.orRoom||'',
+    procedure:details.procedure||'',
+    cptCodes:Array.isArray(details.cptCodes)?details.cptCodes:[],
+    preOpDiagnosis:details.preOpDiagnosis||'',
+    anesthesia:details.anesthesia||'',
+    startTime:details.startTime||'',
+    actualStartTime:details.actualStartTime||'',
+    actualEndTime:details.actualEndTime||'',
+    wheelsIn:details.wheelsIn||'',
+    wheelsOut:details.wheelsOut||'',
+    turnoverTime:details.turnoverTime||'',
+    durationMinutes:details.durationMinutes,
+    orTimeBooked:details.orTimeBooked||'',
+    deposit:details.deposit||''
+   };
+   status={...status,...extraFields};
+   Object.assign(entry,extraFields);
    await advance('FACESHEET');
    let opened=false;
    const clickAttempts=[];
@@ -606,12 +717,42 @@ async function runBatch(tabId,baseUrl,cases){
    if(!invoice.transactions?.length)throw Error('No verified invoice transaction rows');
    status={...status,status:'COMPLETE',invoiceStatus:'EXTRACTED',reason:entry.caseId? '':'Invoice extracted; '+entry.caseIdReason,failedStage:'',invoice,caseId:entry.caseId,caseIdStatus:entry.caseIdStatus,caseIdReason:entry.caseIdReason};
    }
-  }catch(e){status.failedStage=stage;status.reason=String(e.message||e).slice(0,500);status.invoiceStatus='EXTRACTION_ERROR';if(status.caseId)status.status='NEEDS_REVIEW'}
+  }catch(e){
+   status.failedStage=stage;
+   status.reason=String(e.message||e).slice(0,500);
+   if(!status.invoice)status.invoiceStatus='EXTRACTION_ERROR';
+   if(status.caseId||status.caseDetails||status.invoice)status.status='NEEDS_REVIEW';
+  }
   if(lastMatchedIndex>=0&&!usedIndices.includes(lastMatchedIndex))usedIndices.push(lastMatchedIndex);
   const prev=await batchRead();
   await batchSave({processed:[...(prev.processed||[]),status],done:(prev.processed||[]).length+1,current:null});
   if(await cancellationPending())break;
-  try{await returnToOriginalSchedule(tabId,expectedDate,mrns,baseUrl)}catch(e){await batchSave({running:false,error:'Batch stopped on return: '+e.message,haltedAt:(await batchRead()).done});break}
+  try{
+   await returnToOriginalSchedule(tabId,expectedDate,mrns,baseUrl);
+  }catch(e){
+   let recovered=false;
+   let lastErr=e;
+   try{
+    await pause(1200);
+    await throwIfStopped();
+    const expectedIso=typeof normalizeSISDate==='function'?normalizeSISDate(expectedDate):null;
+    if(expectedIso&&typeof alignGridDate==='function'&&typeof gridDate==='function'){
+     const curGrid=await gridDate(tabId).catch(()=>null);
+     if(curGrid?.iso&&curGrid.iso!==expectedIso){
+      await alignGridDate(tabId,expectedIso).catch(()=>null);
+      await pause(600);
+     }
+    }
+    await returnToOriginalSchedule(tabId,expectedDate,mrns,baseUrl);
+    recovered=true;
+   }catch(e2){
+    lastErr=e2;
+   }
+   if(!recovered){
+    await batchSave({running:false,error:'Batch stopped on return (after retry): '+String(lastErr?.message||lastErr),haltedAt:(await batchRead()).done});
+    break;
+   }
+  }
  }
  await batchSave({running:false,stopped:cancelRequested,current:null,finishedAt:new Date().toISOString()});
  // Uploads are deliberately triggered by the scheduled watcher or explicit user action.

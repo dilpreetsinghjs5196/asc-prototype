@@ -5,6 +5,7 @@ import {
   ChevronDown, ChevronUp, Bot, Laptop, Server, RefreshCw
 } from 'lucide-react';
 import { db } from '../lib/supabase';
+import { resolveCaseIdentity } from '../utils/caseIdentity.js';
 
 // Status badge color mapping
 const STATUS_COLORS = {
@@ -57,7 +58,7 @@ const getSourceBadge = (source) => {
   }
 };
 
-export default function CaseTimelineModal({ surgery, isOpen, onClose }) {
+export default function CaseTimelineModal({ surgery, isOpen, onClose, patients = [] }) {
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [expandedPayloads, setExpandedPayloads] = useState({});
@@ -90,6 +91,8 @@ export default function CaseTimelineModal({ surgery, isOpen, onClose }) {
   }, [surgery?.id, isOpen]);
 
   if (!isOpen || !surgery) return null;
+
+  const identity = resolveCaseIdentity(surgery, patients);
 
   const togglePayload = (id) => {
     setExpandedPayloads(prev => ({ ...prev, [id]: !prev[id] }));
@@ -150,7 +153,7 @@ export default function CaseTimelineModal({ surgery, isOpen, onClose }) {
               </span>
             </div>
             <div style={{ fontSize: '0.75rem', color: 'var(--text-muted, #94a3b8)', marginTop: '4px' }}>
-              Case #{surgery.id} • Patient #{surgery.patient_id || 'N/A'} • {surgery.doctor_name || 'Dr. Assigned'}
+              {identity.displayTitle} • {identity.displaySub}{surgery.date ? ` • ${surgery.date}` : ''}
             </div>
           </div>
           <button

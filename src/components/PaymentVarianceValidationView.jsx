@@ -27,6 +27,7 @@ import paymentVarianceValidationService, {
   calculateVariancePercentage
 } from '../lib/paymentVarianceValidationService';
 import { buildLiveRcmViewPayloads } from '../services/liveCaseLogAnalyticsService';
+import { buildPatientLookup, resolveCaseIdentity } from '../utils/caseIdentity';
 import './PaymentVarianceValidationView.css';
 
 export default function PaymentVarianceValidationView({
@@ -37,12 +38,33 @@ export default function PaymentVarianceValidationView({
   staffList = []
 }) {
   const isLiveMode = Array.isArray(surgeries);
+  const patientLookup = useMemo(() => buildPatientLookup(patients), [patients]);
+  const surgeryById = useMemo(() => {
+    const map = new Map();
+    (isLiveMode ? surgeries : []).forEach((s) => {
+      if (s?.id != null) map.set(String(s.id), s);
+    });
+    return map;
+  }, [isLiveMode, surgeries]);
   const livePayloads = useMemo(() => (
     isLiveMode ? buildLiveRcmViewPayloads(surgeries, patients, cptCodes, payerContracts, staffList) : null
   ), [isLiveMode, surgeries, patients, cptCodes, payerContracts, staffList]);
   const [activeTab, setActiveTab] = useState('worklist'); // 'worklist' | 'claim_lines' | 'outcomes' | 'lineage'
   const [localVariances, setVariances] = useState(() => (isLiveMode ? [] : paymentVarianceValidationService.getVariances()));
-  const variances = isLiveMode ? (livePayloads?.paymentVariances || []) : localVariances;
+  const variances = useMemo(() => {
+    const rawList = isLiveMode ? (livePayloads?.paymentVariances || []) : localVariances;
+    return rawList.map((pv) => {
+      const raw = surgeryById.get(String(pv.case_id ?? pv.surgery_id));
+      const identity = resolveCaseIdentity(raw || { patient_name: pv.patient_name, patient_mrn: pv.patient_mrn || pv.mrn, doctor_name: pv.surgeon_name || pv.doctor_name }, patientLookup);
+      return {
+        ...pv,
+        patient_name: identity.patientName,
+        patient_mrn: identity.mrn,
+        surgeon_name: identity.surgeonName,
+        display_title: identity.displayTitle
+      };
+    });
+  }, [isLiveMode, livePayloads, localVariances, surgeryById, patientLookup]);
 
   // Search & Filters
   const [searchTerm, setSearchTerm] = useState('');
@@ -463,8 +485,8 @@ export default function PaymentVarianceValidationView({
                           </td>
                           <td>
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
-                              <span style={{ fontWeight: 600 }}>{pv.patient_name}</span>
-                              <span style={{ fontSize: '0.725rem', color: '#64748b' }}>DOS: {pv.date_of_service}</span>
+                              <span style={{ fontWeight: 600 }}>{pv.display_title || pv.patient_name}</span>
+                              <span style={{ fontSize: '0.725rem', color: '#64748b' }}>{pv.surgeon_name} • DOS: {pv.date_of_service}</span>
                             </div>
                           </td>
                           <td style={{ fontWeight: 600, color: '#059669' }}>
@@ -569,7 +591,7 @@ export default function PaymentVarianceValidationView({
                         {pv.payer_name}
                       </span>
                       <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginLeft: '0.5rem' }}>
-                        Claim #{pv.claim_id.slice(0, 8)} • Case #{pv.case_id}
+                        {pv.display_title || pv.patient_name} • {pv.surgeon_name} • Claim #{pv.claim_id.slice(0, 8)}
                       </span>
                     </div>
                     <span style={{
@@ -714,7 +736,8 @@ export default function PaymentVarianceValidationView({
                   {variances.map(pv => (
                     <tr key={pv.id}>
                       <td style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
-                        #{pv.claim_id.slice(0, 8)} (Case #{pv.case_id})
+                        <div>{pv.display_title || pv.patient_name}</div>
+                        <div style={{ fontSize: '0.72rem', fontWeight: 400, color: '#64748b' }}>{pv.surgeon_name} • #{pv.claim_id.slice(0, 8)}</div>
                       </td>
                       <td>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
@@ -795,7 +818,7 @@ export default function PaymentVarianceValidationView({
                   </div>
                   <div>
                     <span style={{ color: 'var(--text-secondary)' }}>Encounter: </span>
-                    <strong>{selectedVariance.patient_name}</strong> — {selectedVariance.procedure_name} (CPT {selectedVariance.cpt_code})
+                    <strong>{selectedVariance.display_title || selectedVariance.patient_name}</strong> ({selectedVariance.surgeon_name}) — {selectedVariance.procedure_name} (CPT {selectedVariance.cpt_code})
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.25rem' }}>
                     <span style={{ color: '#059669' }}>Expected: ${selectedVariance.expected_allowed.toFixed(2)}</span>

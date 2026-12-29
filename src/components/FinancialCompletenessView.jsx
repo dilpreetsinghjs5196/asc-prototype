@@ -29,10 +29,11 @@ import {
   SCORING_DIMENSIONS
 } from '../lib/financialCompletenessService.js';
 import { buildLiveCaseLedgerAndMargins } from '../services/liveCaseLogAnalyticsService.js';
+import { buildPatientLookup, resolveCaseIdentity } from '../utils/caseIdentity';
 import './FinancialCompletenessView.css';
 import { secureLegacyCsvExport } from '../utils/secureExport';
 
-export default function FinancialCompletenessView({ surgeries, cptCodes = [], activeFacility = null }) {
+export default function FinancialCompletenessView({ surgeries, patients = [], cptCodes = [], activeFacility = null }) {
   const [activeTab, setActiveTab] = useState('case_matrix'); // case_matrix, payer_summary, surgeon_rankings, remediation_hub
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedSpecialty, setSelectedSpecialty] = useState('ALL');
@@ -41,12 +42,31 @@ export default function FinancialCompletenessView({ surgeries, cptCodes = [], ac
   const [inspectedCase, setInspectedCase] = useState(null);
 
   const isLiveMode = Array.isArray(surgeries);
+  const patientLookup = useMemo(() => buildPatientLookup(patients), [patients]);
+  const surgeryById = useMemo(() => {
+    const map = new Map();
+    (isLiveMode ? surgeries : []).forEach((s) => {
+      if (s?.id != null) map.set(String(s.id), s);
+    });
+    return map;
+  }, [isLiveMode, surgeries]);
   const allCases = useMemo(() => {
-    if (isLiveMode) {
-      return buildLiveCaseLedgerAndMargins(surgeries, {}, activeFacility, cptCodes).completenessReport?.caseInputs || [];
-    }
-    return financialCompletenessService.getBaselineSampleCases();
-  }, [isLiveMode, surgeries, activeFacility, cptCodes]);
+    const rows = isLiveMode
+      ? (buildLiveCaseLedgerAndMargins(surgeries, {}, activeFacility, cptCodes).completenessReport?.caseInputs || [])
+      : financialCompletenessService.getBaselineSampleCases();
+    return rows.map((c) => {
+      const raw = surgeryById.get(String(c.id));
+      const identity = resolveCaseIdentity(raw || { patient_name: c.patient, patient_mrn: c.mrn, doctor_name: c.surgeonName }, patientLookup);
+      return {
+        ...c,
+        patient: identity.patientName,
+        mrn: identity.mrn,
+        surgeonName: identity.surgeonName,
+        displayTitle: identity.displayTitle,
+        identity
+      };
+    });
+  }, [isLiveMode, surgeries, activeFacility, cptCodes, surgeryById, patientLookup]);
 
   // Filter cases
   const filteredCases = useMemo(() => {
@@ -54,6 +74,7 @@ export default function FinancialCompletenessView({ surgeries, cptCodes = [], ac
       const matchesSearch =
         !searchTerm ||
         (c.patient && c.patient.toLowerCase().includes(searchTerm.toLowerCase())) ||
+        (c.mrn && c.mrn.toLowerCase().includes(searchTerm.toLowerCase())) ||
         (c.surgeonName && c.surgeonName.toLowerCase().includes(searchTerm.toLowerCase())) ||
         (c.procedure && c.procedure.toLowerCase().includes(searchTerm.toLowerCase())) ||
         (c.cpt_codes && c.cpt_codes.includes(searchTerm)) ||
@@ -93,6 +114,8 @@ export default function FinancialCompletenessView({ surgeries, cptCodes = [], ac
           ...gap,
           caseId: c.id,
           patient: c.patient,
+          mrn: c.mrn,
+          displayTitle: c.displayTitle,
           surgeonName: c.surgeonName,
           cpt: c.cpt_codes,
           margin: evalResult.expectedContributionMargin
@@ -400,8 +423,8 @@ export default function FinancialCompletenessView({ surgeries, cptCodes = [], ac
                       <tr key={c.id} className="completeness-row">
                         <td className="font-mono text-[var(--text-secondary)]">#{c.id}</td>
                         <td>
+                          <div className="patient-mrn" style={{ fontWeight: 600 }}>{c.mrn}</div>
                           <div className="patient-name">{c.patient}</div>
-                          <div className="patient-mrn">{c.mrn}</div>
                         </td>
                         <td>
                           <div className="procedure-name" title={c.procedure}>{c.procedure}</div>
@@ -580,7 +603,7 @@ export default function FinancialCompletenessView({ surgeries, cptCodes = [], ac
                   <th style={{ width: '140px' }}>Dimension</th>
                   <th style={{ width: '90px', textAlign: 'right' }}>Impact</th>
                   <th style={{ width: '90px' }}>Case ID</th>
-                  <th style={{ width: '150px' }}>Patient</th>
+                  <th style={{ width: '180px' }}>MRN & Patient</th>
                   <th style={{ width: '160px' }}>Surgeon</th>
                   <th style={{ width: '110px', textAlign: 'right' }}>Case Margin</th>
                   <th style={{ width: '100px', textAlign: 'center' }}>Action</th>
@@ -617,6 +640,7 @@ export default function FinancialCompletenessView({ surgeries, cptCodes = [], ac
                       </td>
                       <td className="font-mono text-[var(--text-secondary)]">#{gap.caseId}</td>
                       <td>
+                        <div className="patient-mrn" style={{ fontWeight: 600 }}>{gap.mrn}</div>
                         <div className="patient-name text-sm">{gap.patient}</div>
                       </td>
                       <td>
@@ -627,7 +651,7 @@ export default function FinancialCompletenessView({ surgeries, cptCodes = [], ac
                       </td>
                       <td className="text-center">
                         <button
-                          onClick={() => Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: `Remediation task dispatched for ${gap.code} (Case #${gap.caseId})`, showConfirmButton: false, timer: 2800 })}
+                          onClick={() => Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: `Remediation task dispatched for ${gap.code} — ${gap.displayTitle || `${gap.mrn} — ${gap.patient}`} (${gap.surgeonName})`, showConfirmButton: false, timer: 2800 })}
                           className="resolve-btn"
                           title="Dispatch Remediation Task"
                         >
@@ -661,9 +685,9 @@ export default function FinancialCompletenessView({ surgeries, cptCodes = [], ac
               {/* Case Summary */}
               <div className="modal-case-summary">
                 <div className="summary-col">
-                  <div className="sum-label">Patient & Case ID</div>
-                  <div className="sum-val">{inspectedCase.caseRecord.patient}</div>
-                  <div className="sum-sub">{inspectedCase.caseRecord.mrn} • Case #{inspectedCase.caseRecord.id}</div>
+                  <div className="sum-label">MRN & Patient</div>
+                  <div className="sum-val">{inspectedCase.caseRecord.displayTitle || `${inspectedCase.caseRecord.mrn} — ${inspectedCase.caseRecord.patient}`}</div>
+                  <div className="sum-sub">Case #{inspectedCase.caseRecord.id}</div>
                 </div>
                 <div className="summary-col">
                   <div className="sum-label">Procedure & CPT</div>

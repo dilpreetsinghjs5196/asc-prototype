@@ -401,7 +401,8 @@ async function bookingGridProbe(tabId){
     status
    };
   }).filter(x=>x.title&&!nonCaseLabelRe.test(x.title));
-  const loadingEl=[...document.querySelectorAll('.fc-loading,.loading,[aria-busy="true"],.spinner')].find(el=>{
+  const loadingSel='.fc-loading,.loading,[aria-busy="true"],.spinner';
+  const isVisibleLoader=el=>{
    if(!el.getClientRects().length)return false;
    if(el.closest('nav,aside,.sidebar,.left-sidebar,.sidenav,header,footer,.toast,.snackbar,.notification'))return false;
    const cs=getComputedStyle(el);
@@ -409,7 +410,26 @@ async function bookingGridProbe(tabId){
    const rect=el.getBoundingClientRect();
    if(rect.width<4||rect.height<4)return false;
    return el.matches('[aria-busy="true"]')||cs.display!=='none';
-  });
+  };
+  const gridContainer=document.querySelector('.fc,sis-schedule-grid,[role="grid"],.schedule-grid,.fc-view-harness,.fc-scrollgrid');
+  const mainContainer=document.querySelector('main,[role="main"],.main-content,.content-wrapper,.page-content');
+  let loadingEl=null;
+  if(gridContainer){
+   const scoped=[...(gridContainer.matches(loadingSel)?[gridContainer]:[]),...gridContainer.querySelectorAll(loadingSel)];
+   loadingEl=scoped.find(isVisibleLoader)||null;
+  }
+  if(!loadingEl){
+   const fallbackRoot=mainContainer||document;
+   const candidates=[...fallbackRoot.querySelectorAll(loadingSel)].filter(el=>{
+    if(!isVisibleLoader(el))return false;
+    if(gridContainer){
+     const cs=getComputedStyle(el);
+     return el.matches('.fc-loading')||cs.position==='fixed'||cs.position==='absolute';
+    }
+    return true;
+   });
+   loadingEl=candidates[0]||null;
+  }
   const loading=Boolean(loadingEl);
   const loadingMatch=loadingEl?`${loadingEl.tagName.toLowerCase()}.${String(loadingEl.className||'').trim().split(/\s+/).slice(0,2).join('.')}`:'';
   const explicitEmpty=!![...document.querySelectorAll('.fc-empty,.no-events,.no-appointments,.empty-state,[data-testid*="empty"]')].find(el=>el.getClientRects().length && /no (cases|surgeries|appointments|events)|nothing scheduled/i.test(el.textContent||''));

@@ -1274,3 +1274,228 @@
   color: #99f6e4;
 }
 
+/* Integrated Executive Tools, Suggested Queries & Audit Ledger (from Ask ASCANALYST) */
+.sha-tools-panel {
+  max-height: 310px;
+}
+
+.sha-tools-subtabs {
+  display: flex;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.sha-tools-subtab {
+  border: 1px solid var(--border-color, #cbd5e1);
+  background: transparent;
+  color: var(--text-secondary, #475569);
+  font-size: 0.68rem;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.sha-tools-subtab.active {
+  background: #0f766e;
+  border-color: #0f766e;
+  color: #ffffff;
+}
+
+.sha-tools-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px 10px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.sha-tools-prompt-btn {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  text-align: left;
+  width: 100%;
+  border: 1px solid var(--border-color, #cbd5e1);
+  background: var(--bg-card, #ffffff);
+  color: var(--text-primary, #0f172a);
+  font-size: 0.72rem;
+  line-height: 1.3;
+  padding: 6px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.sha-tools-prompt-btn:hover {
+  border-color: #0f766e;
+  background: rgba(15, 118, 110, 0.08);
+}
+
+.sha-tools-item,
+.sha-tools-audit-row {
+  border: 1px solid var(--border-color, #e2e8f0);
+  background: var(--bg-card, #ffffff);
+  border-radius: 8px;
+  padding: 7px 9px;
+}
+
+.sha-tools-item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.sha-tools-name {
+  font-family: monospace;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-primary, #0f172a);
+  word-break: break-word;
+}
+
+.sha-tools-run-btn {
+  border: 1px solid #0f766e;
+  background: #0f766e;
+  color: #ffffff;
+  font-size: 0.66rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.sha-tools-run-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.sha-tools-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  font-size: 0.66rem;
+  color: var(--text-secondary, #64748b);
+}
+
+.sha-tools-role {
+  font-family: monospace;
+}
+
+.sha-tools-desc {
+  margin-top: 3px;
+  font-size: 0.69rem;
+  line-height: 1.3;
+  color: var(--text-secondary, #475569);
+}
+
+.sha-tools-audit-wrap {
+  display: flex;
+  flex-direction: column;
+}
+
+.sha-tools-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  padding: 8px 10px 2px;
+}
+
+.sha-tools-kpi {
+  border: 1px solid var(--border-color, #e2e8f0);
+  background: var(--bg-card, #ffffff);
+  border-radius: 8px;
+  padding: 5px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.sha-tools-kpi-val {
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: var(--text-primary, #0f172a);
+}
+
+.sha-tools-kpi-lbl {
+  font-size: 0.61rem;
+  font-weight: 600;
+  color: var(--text-secondary, #64748b);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.sha-tools-status {
+  font-size: 0.61rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+
+.sha-tools-status.ok {
+  background: rgba(21, 128, 61, 0.14);
+  color: #15803d;
+}
+
+.sha-tools-status.err {
+  background: rgba(185, 28, 28, 0.14);
+  color: #b91c1c;
+}
+
+.sha-exec-prompts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid rgba(15, 118, 110, 0.25);
+  background: rgba(204, 251, 241, 0.22);
+  border-radius: 10px;
+  margin-bottom: 4px;
+}
+
+.sha-exec-prompts-label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #0f766e;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+[data-theme="dark"] .sha-tools-prompt-btn,
+[data-theme="dark"] .sha-tools-item,
+[data-theme="dark"] .sha-tools-audit-row,
+[data-theme="dark"] .sha-tools-kpi {
+  background: #1e293b;
+  border-color: #334155;
+  color: #e2e8f0;
+}
+
+[data-theme="dark"] .sha-tools-name,
+[data-theme="dark"] .sha-tools-kpi-val {
+  color: #f8fafc;
+}
+
+[data-theme="dark"] .sha-tools-desc,
+[data-theme="dark"] .sha-tools-meta,
+[data-theme="dark"] .sha-tools-kpi-lbl,
+[data-theme="dark"] .sha-tools-subtab {
+  color: #94a3b8;
+}
+
+[data-theme="dark"] .sha-exec-prompts {
+  background: rgba(15, 118, 110, 0.14);
+  border-color: rgba(45, 212, 191, 0.3);
+}
+
+[data-theme="dark"] .sha-exec-prompts-label {
+  color: #5eead4;
+}
+

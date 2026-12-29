@@ -614,6 +614,65 @@ export default function ReportCenterView({ activeFacility, surgeries = [], userR
             Scheduled and emailed delivery is disabled until a secure scheduling and delivery backend is approved. Files are generated in your browser and are not stored or sent anywhere.
           </span>
         </div>
+
+        {/* 8 Flagship Management Reports */}
+        {(() => {
+          const flagshipDefs = [
+            { id: 'PR-02', label: 'Executive Monthly Report', audience: 'Board / Admin / CFO' },
+            { id: 'PR-17', label: 'OR Efficiency Report', audience: 'Admin / Clinical Mgr' },
+            { id: 'PR-13', label: 'Surgeon Performance Report', audience: 'Exec / Surgeons' },
+            { id: 'PR-19', label: 'Financial Management Report', audience: 'CFO / Finance' },
+            { id: 'PR-10', label: 'Revenue Recovery Report', audience: 'CFO / Billing Mgr' },
+            { id: 'PR-14', label: 'Insurance Performance Report', audience: 'CFO / Managed Care' },
+            { id: 'PR-24', label: 'Five-Year Financial Model', audience: 'Owner / Bank / CFO' },
+            { id: 'PR-22', label: 'Quarterly Board Package', audience: 'Owner / Board' }
+          ];
+          const visibleFlagships = flagshipDefs
+            .map((f) => ({ ...f, def: effectiveRegistry.find((r) => r.reportId === f.id) }))
+            .filter((f) => Boolean(f.def));
+          if (visibleFlagships.length === 0) return null;
+          return (
+            <div
+              aria-label="Flagship management reports"
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))',
+                gap: '10px',
+                marginTop: '14px'
+              }}
+            >
+              {visibleFlagships.map(({ id, label, audience, def }) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => { setActiveTab('catalog'); selectReport(id, { record: true }); }}
+                  style={{
+                    textAlign: 'left',
+                    padding: '10px 12px',
+                    borderRadius: '10px',
+                    border: selectedId === id ? '1.5px solid #0f766e' : '1px solid var(--border-color, #cbd5e1)',
+                    background: selectedId === id ? 'rgba(15, 118, 110, 0.08)' : 'var(--bg-card, #ffffff)',
+                    color: 'var(--text-primary, #0f172a)',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '4px'
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
+                    <span style={{ fontSize: '0.7rem', fontWeight: 700, color: '#0f766e' }}>{id}</span>
+                    <StatusPill
+                      text={def.effectiveStatus || def.implementationStatus}
+                      variant={STATUS_PILL_CLASS[def.effectiveStatus || def.implementationStatus]}
+                    />
+                  </div>
+                  <strong style={{ fontSize: '0.84rem', lineHeight: 1.25 }}>{label}</strong>
+                  <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary, #475569)' }}>{audience}</span>
+                </button>
+              ))}
+            </div>
+          );
+        })()}
       </header>
 
       {activeTab === 'readiness' && (

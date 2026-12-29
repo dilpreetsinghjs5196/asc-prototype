@@ -1239,6 +1239,8 @@ function AppShell() {
   const [filterDate, setFilterDate] = useState(() => new Date());
   const [selectedWeek, setSelectedWeek] = useState(() => getWeekOfMonth(new Date()) || 1);
   const [surgeries, setSurgeries] = useState(INITIAL_SURGERIES);
+  const [dataRefreshTick, setDataRefreshTick] = useState(0);
+  const handleRefreshDatabaseData = React.useCallback(() => setDataRefreshTick((n) => n + 1), []);
   const [dbFallbackNotice, setDbFallbackNotice] = useState(null);
   const [cptCodesList, setCptCodesList] = useState([]);
   const [surgeonsList, setSurgeonsList] = useState([]);
@@ -2646,11 +2648,13 @@ function AppShell() {
       if (openStagingPanel) {
         handleNavSelect('scheduler');
       }
+      const compareExtractionMode = extract.extractionMode || extract.rawPayload?.extractionMode || 'PARTIAL_GRID_ONLY';
       return {
         ...extract,
         matchResult,
         sourcesChecked: ['schedule_grid'],
-        message: `Compared SIS (${extract.startDate} to ${extract.endDate}) via ${extract.source}: ${matchResult.summary.totalExtracted} extracted, ${matchResult.summary.cleanMatchCount} clean match(es), ${matchResult.summary.exceptionCount} exception(s). Staged for human review — nothing committed.`
+        extractionMode: compareExtractionMode,
+        message: `Compared SIS (${extract.startDate} to ${extract.endDate}) via ${extract.source} [${compareExtractionMode}]: ${matchResult.summary.totalExtracted} extracted, ${matchResult.summary.cleanMatchCount} clean match(es), ${matchResult.summary.exceptionCount} exception(s). Staged for human review — nothing committed.`
       };
     },
     captureSisTracker: async (tracker, { maxPages = 5, openStagingPanel = true } = {}) => {
@@ -2716,7 +2720,18 @@ function AppShell() {
         message: `Extracted ${blkRows.length} surgeon block(s) for ${extract.startDate} to ${extract.endDate} via ${extract.source}: ${matchedCount} matched to ASC surgeons (${newCount} new, ${updateCount} updated${unmatchedCount > 0 ? `, ${unmatchedCount} unmatched` : ''}). Open Block Calendar and click "Load ${matchedCount} Matched Blocks into Block Calendar" to save.`
       };
     },
-    extractSisCaseLedgers: (date) => requestSisLedgerBatchStart(date),
+    extractSisCaseLedgers: (dateOrRange) => {
+      if (dateOrRange && typeof dateOrRange === 'object' && !Array.isArray(dateOrRange)) {
+        const { date, startDate, endDate, period } = dateOrRange;
+        return requestSisLedgerBatchStart({
+          ...(date != null ? { date } : {}),
+          ...(startDate != null ? { startDate } : {}),
+          ...(endDate != null ? { endDate } : {}),
+          ...(period != null ? { period } : {})
+        });
+      }
+      return requestSisLedgerBatchStart(dateOrRange);
+    },
     getSisExtractionStatus: async ({ action = 'status', openStagingPanel = true } = {}) => {
       if (action === 'stop') {
         return requestSisLedgerBatchStop();
@@ -2907,6 +2922,8 @@ function AppShell() {
       const reqStart = gridExtract.startDate || startDate;
       const reqEnd = gridExtract.endDate || endDate || reqStart;
       let secondaryMatchedCount = 0;
+      let ledgerMergeWarning = null;
+      let ledgerMerged = false;
 
       // Merge any completed ledger batch overlapping this date window
       try {
@@ -2927,9 +2944,11 @@ function AppShell() {
           const { matchedCount } = mergeSecondaryRecords(ledgerStatus.rawPayload.records);
           secondaryMatchedCount += matchedCount;
           sourcesChecked.push('case_ledger');
+          ledgerMerged = true;
         }
-      } catch {
-        // Optional enrichment
+      } catch (mergeErr) {
+        ledgerMergeWarning = mergeErr?.message || String(mergeErr);
+        console.warn('[verifySurgicalCasesAgainstSis] Optional ledger batch merge failed:', mergeErr);
       }
 
       // Optional tracker capture (e.g., financial_clearance, insurance_billing, coding_queue, block_schedule)
@@ -2966,12 +2985,18 @@ function AppShell() {
         handleNavSelect('scheduler');
       }
 
+      const extractionMode = ledgerMerged
+        ? 'FULL_LEDGER_MERGED'
+        : (gridExtract.extractionMode || gridExtract.rawPayload?.extractionMode || 'PARTIAL_GRID_ONLY');
+
       return {
         ...gridExtract,
         matchResult,
         sourcesChecked,
         secondaryMatchedCount,
-        message: `Verified Surgical Cases vs SIS (${gridExtract.startDate} to ${gridExtract.endDate}) across ${sourcesChecked.join(', ')}. Staged for human review — nothing committed.`
+        extractionMode,
+        ...(ledgerMergeWarning ? { ledgerMergeWarning } : {}),
+        message: `Verified Surgical Cases vs SIS (${gridExtract.startDate} to ${gridExtract.endDate}) across ${sourcesChecked.join(', ')} [${extractionMode}]${ledgerMergeWarning ? ` (ledger merge warning: ${ledgerMergeWarning})` : ''}. Staged for human review — nothing committed.`
       };
     },
     inspectSisScreenVisual: async ({ includeScreenshot = true, extractVisibleData = false, openStagingPanel = true } = {}) => {
@@ -3777,7 +3802,7 @@ function AppShell() {
     }
 
     loadDatabaseData();
-  }, [authUser?.id, activeFacility?.id]);
+  }, [authUser?.id, activeFacility?.id, dataRefreshTick]);
 
   const handleBillingPatchApplied = React.useCallback((surgeryId, updatedFields = {}) => {
     if (!surgeryId || !updatedFields || typeof updatedFields !== 'object') return;
@@ -5378,6 +5403,29 @@ function AppShell() {
         )}
 
         <section className="page-body">
+          <React.Suspense
+            fallback={
+              <div
+                role="status"
+                aria-live="polite"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  minHeight: '220px',
+                  padding: '24px',
+                  borderRadius: '12px',
+                  border: '1px solid var(--border-color, #cbd5e1)',
+                  background: 'var(--bg-card, #ffffff)',
+                  color: 'var(--text-secondary, #475569)',
+                  fontSize: '0.9rem',
+                  fontWeight: 600
+                }}
+              >
+                Loading workspace module…
+              </div>
+            }
+          >
           {dbFallbackNotice && (
             <div
               role="alert"
@@ -5502,8 +5550,17 @@ function AppShell() {
               {activeTab === 'business_analysis' && (
                 <BusinessAnalysis
                   surgeries={filteredSurgeries}
+                  allSurgeries={visibleSurgeriesAll}
+                  patients={patients}
+                  operatingRooms={operatingRoomsList}
+                  orBlockSchedule={visibleOrBlockScheduleList}
+                  blockDefinitions={visibleOrBlockDefinitionsList}
+                  roomStaffingWindows={roomStaffingWindowsList}
+                  surgeonsList={surgeonsList}
+                  activeFacility={activeFacility}
                   orMetrics={orPerformanceMetrics}
                   onSchedule={() => setActiveTab('scheduler')}
+                  onNavigate={setActiveTab}
                 />
               )}
 
@@ -7373,6 +7430,7 @@ function AppShell() {
               {activeTab === 'case_ledger' && (
                 <CaseFinancialLedgerView
                   surgeries={filteredSurgeries}
+                  patients={patients}
                   cptCodes={cptCodesList}
                   activeFacility={activeFacility}
                 />
@@ -7384,6 +7442,7 @@ function AppShell() {
               {activeTab === 'case_cost_model' && (
                 <CaseCostModelView
                   surgeries={filteredSurgeries}
+                  patients={patients}
                   cptCodes={cptCodesList}
                   activeFacility={activeFacility}
                 />
@@ -7405,6 +7464,7 @@ function AppShell() {
               {activeTab === 'contribution_margin_engine' && (
                 <ContributionMarginEngineView
                   surgeries={filteredSurgeries}
+                  patients={patients}
                   cptCodes={cptCodesList}
                   activeFacility={activeFacility}
                 />
@@ -7416,6 +7476,7 @@ function AppShell() {
               {activeTab === 'contribution_per_or_hour' && (
                 <ContributionPerOrHourView
                   surgeries={filteredSurgeries}
+                  patients={patients}
                   cptCodes={cptCodesList}
                   activeFacility={activeFacility}
                 />
@@ -7427,6 +7488,7 @@ function AppShell() {
               {activeTab === 'financial_completeness' && (
                 <FinancialCompletenessView
                   surgeries={filteredSurgeries}
+                  patients={patients}
                   cptCodes={cptCodesList}
                   activeFacility={activeFacility}
                 />
@@ -7438,6 +7500,7 @@ function AppShell() {
               {activeTab === 'calculation_versioning' && (
                 <CalculationVersioningView
                   surgeries={filteredSurgeries}
+                  patients={patients}
                   cptCodes={cptCodesList}
                   activeFacility={activeFacility}
                 />
@@ -7795,6 +7858,7 @@ function AppShell() {
               {activeTab === 'or_utilization' && (
                 <OrUtilizationMetricsView
                   surgeries={filteredSurgeries}
+                  patients={patients}
                   operatingRooms={operatingRoomsList}
                   orBlockSchedule={visibleOrBlockScheduleList}
                   blockDefinitions={visibleOrBlockDefinitionsList}
@@ -7827,21 +7891,21 @@ function AppShell() {
               TAB: BOOKING ACCURACY & DURATION CALIBRATION (PHASE A6 - MODULE 10 OR SCHEDULING)
               ========================================== */}
               {activeTab === 'booking_accuracy' && (
-                <BookingAccuracyView surgeries={filteredSurgeries} activeFacility={activeFacility} />
+                <BookingAccuracyView surgeries={filteredSurgeries} patients={patients} activeFacility={activeFacility} />
               )}
 
               {/* ==========================================
               TAB: TURNOVER METRICS & BENCHMARKS (PHASE A7 - MODULE 10 OR SCHEDULING)
               ========================================== */}
               {activeTab === 'turnover_metrics' && (
-                <TurnoverMetricsView surgeries={filteredSurgeries} activeFacility={activeFacility} />
+                <TurnoverMetricsView surgeries={filteredSurgeries} patients={patients} activeFacility={activeFacility} />
               )}
 
               {/* ==========================================
               TAB: DURATION PREDICTION MODELS (PHASE A8 - MODULE 10 OR SCHEDULING)
               ========================================== */}
               {activeTab === 'duration_prediction' && (
-                <DurationPredictionView surgeries={filteredSurgeries} activeFacility={activeFacility} />
+                <DurationPredictionView surgeries={filteredSurgeries} patients={patients} activeFacility={activeFacility} />
               )}
 
               {/* ==========================================
@@ -7855,7 +7919,7 @@ function AppShell() {
               TAB: NEXT BEST CASE ENGINE (PHASE AA / A10 - MODULE 10 OR SCHEDULING)
               ========================================== */}
               {activeTab === 'next_best_case' && (
-                <NextBestCaseView surgeries={filteredSurgeries} activeFacility={activeFacility} />
+                <NextBestCaseView surgeries={filteredSurgeries} patients={patients} activeFacility={activeFacility} />
               )}
 
               {/* ==========================================
@@ -7864,6 +7928,7 @@ function AppShell() {
               {activeTab === 'cp_sat_optimizer' && (
                 <CpSatSchedulerView
                   surgeries={filteredSurgeries}
+                  patients={patients}
                   operatingRooms={operatingRoomsList}
                   orBlockSchedule={visibleOrBlockScheduleList}
                   activeFacility={activeFacility}
@@ -8349,6 +8414,7 @@ function AppShell() {
                 <HstIntegrationView
                   activeFacility={activeFacility}
                   surgeries={filteredSurgeries}
+                  patients={patients}
                 />
               )}
 
@@ -8958,6 +9024,7 @@ function AppShell() {
                   activeFacility={activeFacility}
                   facilities={facilities}
                   isSuperAdmin={isSuperAdmin}
+                  onRefreshSurgeries={handleRefreshDatabaseData}
                   onSchedule={async (surgData) => {
                     const newSurg = await db.addSurgery({
                       ...surgData,
@@ -9129,6 +9196,7 @@ function AppShell() {
               {activeTab === 'surgeon_preference_cards' && (
                 <SurgeonPreferenceCards
                   activeFacility={activeFacility}
+                  patients={patients}
                   userPermissions={
                     (['super_admin', 'org_admin', 'facility_admin', 'cfo', 'clinical_manager', 'admin'].includes(userRole) || !authUser)
                       ? ['admin', 'implants.manage_contracts', 'implants.view_costs', 'circulating_nurse', 'materials_manager']
@@ -9144,6 +9212,7 @@ function AppShell() {
                 <CaseImplantUsage
                   activeFacility={activeFacility}
                   surgeries={filteredSurgeries}
+                  patients={patients}
                   userPermissions={
                     (['super_admin', 'org_admin', 'facility_admin', 'cfo', 'clinical_manager', 'admin'].includes(userRole) || !authUser)
                       ? ['admin', 'implants.manage_contracts', 'implants.view_costs', 'circulating_nurse', 'materials_manager']
@@ -9215,18 +9284,21 @@ function AppShell() {
               )}
             </>
           )}
+          </React.Suspense>
         </section>
       </main>
 
-      <Chatbot
-        isOpen={assistantOpen}
-        onToggle={toggleAssistant}
-        appViewState={appViewState}
-        appControlBridge={appControlBridge}
-        authUser={authUser}
-        userRole={userRole}
-        facilities={facilities}
-      />
+      <React.Suspense fallback={null}>
+        <Chatbot
+          isOpen={assistantOpen}
+          onToggle={toggleAssistant}
+          appViewState={appViewState}
+          appControlBridge={appControlBridge}
+          authUser={authUser}
+          userRole={userRole}
+          facilities={facilities}
+        />
+      </React.Suspense>
 
       {/* ==========================================
           MODAL: CASE DETAILS (CONTRIBUTION MARGIN DETAILS)
@@ -9292,13 +9364,15 @@ function AppShell() {
       {/* ==========================================
           MODAL: ASC ANALYST — SMART SCHEDULE OPTIMIZATION
           ========================================== */}
-      <AIAnalystModal
-        isOpen={showAscAnalyst}
-        onClose={() => setShowAscAnalyst(false)}
-        surgeries={surgeries}
-        cptCodes={cptCodesList}
-        settings={{}}
-      />
+      <React.Suspense fallback={null}>
+        <AIAnalystModal
+          isOpen={showAscAnalyst}
+          onClose={() => setShowAscAnalyst(false)}
+          surgeries={surgeries}
+          cptCodes={cptCodesList}
+          settings={{}}
+        />
+      </React.Suspense>
 
       <MetricCalculationModal
         metric={selectedExecMetricPayload}

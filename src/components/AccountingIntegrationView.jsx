@@ -71,7 +71,8 @@ export default function AccountingIntegrationView({
       ...baseCfg,
       facilityId,
       subsidiaryCompanyId: activeFacility?.id ? `SUB-${String(activeFacility.id).slice(0, 8).toUpperCase()}` : baseCfg.subsidiaryCompanyId,
-      connectionStatus: 'LIVE_CASE_LEDGER'
+      connectionStatus: 'DISCONNECTED',
+      healthStatus: 'UNVERIFIED',
     };
   }, [facilityId, isLiveMode, activeFacility, refreshKey]);
 
@@ -172,11 +173,11 @@ export default function AccountingIntegrationView({
       reconciliationCode: 'REC-LIVE-SUBLEDGER',
       reconciliationDate: new Date().toISOString().slice(0, 10),
       subledgerCashAmount: totalCollected,
-      glBankDepositAmount: totalCollected,
-      varianceAmount: 0,
-      status: totalCollected > 0 ? 'RECONCILED' : 'PENDING_REMIT',
-      reconciledBy: 'Live Case Ledger Engine',
-      notes: `${liveLedger?.summary?.totalCases || 0} active cases · Expected Net $${Number(liveLedger?.summary?.totalNetRevenue || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+      glBankDepositAmount: null,
+      varianceAmount: null,
+      status: 'AWAITING_BANK_FEED',
+      reconciledBy: 'Not yet reconciled (bank feed not connected)',
+      notes: `${liveLedger?.summary?.totalCases || 0} active cases · Expected Net $${Number(liveLedger?.summary?.totalNetRevenue || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} · Connect bank statement/ERP feed to verify deposit match.`
     }];
   }, [isLiveMode, liveLedger, facilityId, refreshKey]);
 
@@ -206,8 +207,8 @@ export default function AccountingIntegrationView({
       facilityId,
       accountingVendor: config.accountingVendor,
       gatewayMode: config.gatewayMode,
-      connectionStatus: 'LIVE_SYNC',
-      healthStatus: exceptions.length > 0 ? 'WARNING' : 'HEALTHY',
+      connectionStatus: 'DISCONNECTED',
+      healthStatus: exceptions.length > 0 ? 'WARNING' : 'UNVERIFIED',
       currentAccountingPeriod: batches[0]?.periodCode || new Date().toISOString().slice(0, 7),
       journalBatchesPosted30d: batches.length,
       totalDebitsPosted30d: totalDebits,

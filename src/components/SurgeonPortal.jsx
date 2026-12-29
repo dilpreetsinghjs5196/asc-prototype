@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { db } from '../lib/supabase';
 import './SurgeonPortal.css';
+import './LoginPage.css';
 import UserProfile from './UserProfile';
 import {
   CalendarDays,

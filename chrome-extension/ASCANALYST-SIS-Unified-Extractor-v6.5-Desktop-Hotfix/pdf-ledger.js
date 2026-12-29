@@ -37,7 +37,54 @@ const SISPdfLedger = (() => {
     }
     return items;
   }
-  function nearestColumn(x){return x<96?'date':x<270?'description':x<346?'dxCode':x<423?'charges':x<507?'adjustments':'balances';}
+  const DEFAULT_COL_BOUNDS={descStart:96,dxStart:270,chargeStart:346,adjStart:423,balStart:507};
+  function deriveColumnBounds(headerRow){
+    if(!headerRow||!Array.isArray(headerRow.items))return DEFAULT_COL_BOUNDS;
+    const matchers=[
+      ['date',/^(?:service\s*)?date$/i],
+      ['description',/\bdescription\b/i],
+      ['dxCode',/\b(?:dx|diag(?:nosis)?|icd(?:-?10)?)\b/i],
+      ['charges',/\bcharges?\b/i],
+      ['adjustments',/\b(?:adj(?:ustments?)?|pay(?:ments?)?|write[\s-]*offs?|credits?)\b/i],
+      ['balances',/\bbal(?:ances?)?\b/i]
+    ];
+    const found={};
+    for(const item of headerRow.items){
+      const txt=String(item.text||'').trim();
+      for(const [col,re] of matchers){
+        if(!(col in found)&&re.test(txt)){found[col]=item.x;break;}
+      }
+    }
+    if(Object.keys(found).length<2)return DEFAULT_COL_BOUNDS;
+    const bounds={...DEFAULT_COL_BOUNDS};
+    if('description' in found){
+      bounds.descStart='date' in found
+        ?Math.max(found.date+1,found.description-12)
+        :Math.max(20,found.description-12);
+    }
+    if('dxCode' in found){
+      bounds.dxStart=Math.max(('description' in found?found.description+20:bounds.descStart+20),found.dxCode-10);
+    }
+    if('charges' in found){
+      const prev=('dxCode' in found?found.dxCode:bounds.dxStart);
+      bounds.chargeStart=Math.max(prev+20,found.charges-10);
+    }
+    if('adjustments' in found){
+      const prev=('charges' in found?found.charges:bounds.chargeStart);
+      bounds.adjStart=Math.max(prev+20,found.adjustments-12);
+    }
+    if('balances' in found){
+      const prev=('adjustments' in found?found.adjustments:bounds.adjStart);
+      bounds.balStart=Math.max(prev+20,found.balances-10);
+    }
+    if(bounds.descStart<bounds.dxStart&&bounds.dxStart<bounds.chargeStart&&bounds.chargeStart<bounds.adjStart&&bounds.adjStart<bounds.balStart){
+      return bounds;
+    }
+    return DEFAULT_COL_BOUNDS;
+  }
+  function nearestColumn(x,bounds=DEFAULT_COL_BOUNDS){
+    return x<bounds.descStart?'date':x<bounds.dxStart?'description':x<bounds.chargeStart?'dxCode':x<bounds.adjStart?'charges':x<bounds.balStart?'adjustments':'balances';
+  }
   function sections(items){
     const ordered=items.slice().sort((a,b)=>b.y-a.y||a.x-b.x);
     const rows=[];
@@ -54,17 +101,19 @@ const SISPdfLedger = (() => {
     const mrn=labelled('MRN:')||combined.match(/\bMRN:\s*(\d+)/i)?.[1]||'';
     const patientName=labelled('Patient Name:')||combined.match(/Patient Name:\s*([^\n]+?)(?=MRN:|Invoice Date:|$)/i)?.[1]?.trim()||'';
     const invoiceDate=labelled('Invoice Date:')||combined.match(/Invoice Date:\s*(\d{2}\/\d{2}\/\d{4})/i)?.[1]||'';
-    const header=items.find(t=>t.text==='Description'&&t.x<275);
+    const header=items.find(t=>/^Description$/i.test(t.text.trim())&&t.x<350)||items.find(t=>t.text==='Description'&&t.x<275);
     if(!header||!mrn) throw Error('Not a supported text-based SIS ledger (missing headers or MRN)');
+    const headerRow=rows.find(r=>Math.abs(r.y-header.y)<4.2);
+    const colBounds=deriveColumnBounds(headerRow);
     const tableTop=header.y, tableBottom=Math.max(0, (items.find(t=>/^Insurance Due$/i.test(t.text))?.y||tableTop-230));
     const ledgerRows=rows.filter(r=>r.y<tableTop-5 && r.y>tableBottom+12);
     const records=[];
     for(const line of ledgerRows){
-      const first=line.items.find(t=>/^\d{2}\/\d{2}\/\d{4}$/.test(t.text)&&t.x<96);
+      const first=line.items.find(t=>/^\d{2}\/\d{2}\/\d{4}$/.test(t.text)&&t.x<colBounds.descStart);
       if(first) records.push({date:first.text, description:'',dxCode:'',charges:'',adjustments:'',balances:''});
       if(!records.length) continue;
       const rec=records.at(-1);
-      for(const t of line.items){if(t===first)continue;const col=nearestColumn(t.x);if(col==='date')continue;rec[col]=[rec[col],t.text].filter(Boolean).join(' ').trim();}
+      for(const t of line.items){if(t===first)continue;const col=nearestColumn(t.x,colBounds);if(col==='date')continue;rec[col]=[rec[col],t.text].filter(Boolean).join(' ').trim();}
     }
     const transactions=records.filter(r=>r.description&&(/^\d{2}\/\d{2}\/\d{4}$/.test(r.date)));
     const totals={};

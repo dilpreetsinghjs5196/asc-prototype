@@ -14,6 +14,7 @@ import {
   saveAscOperationsInputs,
   resetAscOperationsInputs
 } from '../services/ascOperationsInputsService.js';
+import './AssistantVoiceCommandsView.css';
 
 const cardStyle = {
   background: 'var(--bg-card)',

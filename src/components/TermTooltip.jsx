@@ -32,6 +32,7 @@ export default function TermTooltip({
   const resolvedBench = benchmark || metricDef?.benchmarkOrTarget || glossaryEntry?.benchmark;
   const resolvedDataSource = metricDef?.dataSource;
   const resolvedLimitations = metricDef?.limitations;
+  const resolvedValueType = metricDef?.valueType;
 
   const updatePosition = useCallback(() => {
     if (!triggerRef.current || typeof window === 'undefined') return;
@@ -80,6 +81,20 @@ export default function TermTooltip({
       >
         <div className="asc-term-popover-title">
           <span>{resolvedTitle}</span>
+          {resolvedValueType && (
+            <span style={{
+              fontSize: '0.65rem',
+              fontWeight: 700,
+              textTransform: 'uppercase',
+              padding: '1px 6px',
+              borderRadius: '999px',
+              marginLeft: '6px',
+              color: resolvedValueType === 'actual' ? '#0f766e' : (resolvedValueType === 'forecast' ? '#334155' : '#0369a1'),
+              background: resolvedValueType === 'actual' ? 'rgba(15, 118, 110, 0.12)' : (resolvedValueType === 'forecast' ? '#e2e8f0' : 'rgba(2, 132, 199, 0.12)')
+            }}>
+              {resolvedValueType}
+            </span>
+          )}
         </div>
         <p className="asc-term-popover-def">{resolvedDef}</p>
         {resolvedFormula && (

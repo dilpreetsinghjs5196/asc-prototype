@@ -29,9 +29,10 @@ import {
   FREEZE_STATUS_CONFIG
 } from '../lib/calculationVersioningService.js';
 import { buildLiveCaseLedgerAndMargins } from '../services/liveCaseLogAnalyticsService.js';
+import { buildPatientLookup, resolveCaseIdentity } from '../utils/caseIdentity';
 import './CalculationVersioningView.css';
 
-export default function CalculationVersioningView({ surgeries, cptCodes = [], activeFacility = null }) {
+export default function CalculationVersioningView({ surgeries, patients = [], cptCodes = [], activeFacility = null }) {
   const [activeTab, setActiveTab] = useState('period_freezes'); // period_freezes, version_inventory, simulation_runs, audit_trail
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedStatus, setSelectedStatus] = useState('ALL');
@@ -40,17 +41,36 @@ export default function CalculationVersioningView({ surgeries, cptCodes = [], ac
   const [simResults, setSimResults] = useState(null);
 
   const isLiveMode = Array.isArray(surgeries);
+  const patientLookup = useMemo(() => buildPatientLookup(patients), [patients]);
+  const surgeryById = useMemo(() => {
+    const map = new Map();
+    (isLiveMode ? surgeries : []).forEach((s) => {
+      if (s?.id != null) map.set(String(s.id), s);
+    });
+    return map;
+  }, [isLiveMode, surgeries]);
   const { versions, periods, auditHistory, sampleCases } = useMemo(() => {
     const base = calculationVersioningService.getBaselineSampleData();
-    if (!isLiveMode) return base;
+    const enrichCases = (rows) => (rows || []).map((c) => {
+      const raw = surgeryById.get(String(c.id));
+      const identity = resolveCaseIdentity(raw || { patient_name: c.patient, patient_mrn: c.mrn, doctor_name: c.surgeonName }, patientLookup);
+      return {
+        ...c,
+        patient: identity.patientName,
+        mrn: identity.mrn,
+        surgeonName: identity.surgeonName,
+        displayTitle: identity.displayTitle
+      };
+    });
+    if (!isLiveMode) return { ...base, sampleCases: enrichCases(base.sampleCases) };
     const live = buildLiveCaseLedgerAndMargins(surgeries, {}, activeFacility, cptCodes);
     return {
       versions: base.versions,
       periods: live.versionPeriods || [],
       auditHistory: base.auditHistory,
-      sampleCases: live.completenessReport?.caseInputs || []
+      sampleCases: enrichCases(live.completenessReport?.caseInputs || [])
     };
-  }, [isLiveMode, surgeries, activeFacility, cptCodes]);
+  }, [isLiveMode, surgeries, activeFacility, cptCodes, surgeryById, patientLookup]);
 
   // Filtered Periods
   const filteredPeriods = useMemo(() => {
@@ -600,15 +620,19 @@ export default function CalculationVersioningView({ surgeries, cptCodes = [], ac
                 <div className="blocked-cases-section mt-3">
                   <h5 className="section-subheading">Remediation Required Before Freeze</h5>
                   <div className="blocked-cases-list">
-                    {preFreezeModalData.gateEval.blockedCases.map(bc => (
-                      <div key={bc.caseId} className="blocked-case-row">
-                        <div className="bc-info">
-                          <span className="bc-patient font-semibold">{bc.patient}</span>
-                          <span className="bc-id font-mono text-xs text-[var(--text-secondary)]"> (Case #{bc.caseId})</span>
+                    {preFreezeModalData.gateEval.blockedCases.map(bc => {
+                      const raw = surgeryById.get(String(bc.caseId));
+                      const idInfo = resolveCaseIdentity(raw || { patient_name: bc.patient, patient_mrn: bc.mrn, doctor_name: bc.surgeonName }, patientLookup);
+                      return (
+                        <div key={bc.caseId} className="blocked-case-row">
+                          <div className="bc-info">
+                            <span className="bc-patient font-semibold">{idInfo.displayTitle}</span>
+                            <span className="bc-id font-mono text-xs text-[var(--text-secondary)]"> • {idInfo.surgeonName}</span>
+                          </div>
+                          <span className="bc-score font-mono text-rose-600 font-bold">{bc.score} / 100</span>
                         </div>
-                        <span className="bc-score font-mono text-rose-600 font-bold">{bc.score} / 100</span>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               )}
@@ -694,9 +718,9 @@ export default function CalculationVersioningView({ surgeries, cptCodes = [], ac
                   <thead>
                     <tr>
                       <th style={{ width: '80px' }}>Case ID</th>
-                      <th style={{ width: '160px' }}>Patient</th>
+                      <th style={{ width: '180px' }}>MRN & Patient</th>
                       <th style={{ width: '220px' }}>Procedure</th>
-                      <th style={{ width: '140px' }}>Surgeon</th>
+                      <th style={{ width: '160px' }}>Surgeon</th>
                       <th style={{ width: '130px', textAlign: 'right' }}>Baseline Margin</th>
                       <th style={{ width: '130px', textAlign: 'right' }}>Simulated Margin</th>
                       <th style={{ width: '110px', textAlign: 'right' }}>Variance ($)</th>
@@ -704,12 +728,18 @@ export default function CalculationVersioningView({ surgeries, cptCodes = [], ac
                     </tr>
                   </thead>
                   <tbody>
-                    {simResults.caseDetails.map(cd => (
-                      <tr key={cd.caseId} className="versioning-row">
-                        <td className="font-mono text-[var(--text-secondary)]">#{cd.caseId}</td>
-                        <td className="font-semibold text-[var(--text-primary)]">{cd.patient}</td>
-                        <td className="text-[var(--text-secondary)] text-xs">{cd.procedure}</td>
-                        <td className="text-[var(--text-secondary)] text-xs">{cd.surgeonName}</td>
+                    {simResults.caseDetails.map(cd => {
+                      const raw = surgeryById.get(String(cd.caseId));
+                      const idInfo = resolveCaseIdentity(raw || { patient_name: cd.patient, patient_mrn: cd.mrn, doctor_name: cd.surgeonName }, patientLookup);
+                      return (
+                        <tr key={cd.caseId} className="versioning-row">
+                          <td className="font-mono text-[var(--text-secondary)]">#{cd.caseId}</td>
+                          <td className="font-semibold text-[var(--text-primary)]">
+                            <div>{idInfo.mrn}</div>
+                            <div className="text-xs font-normal text-[var(--text-secondary)]">{idInfo.patientName}</div>
+                          </td>
+                          <td className="text-[var(--text-secondary)] text-xs">{cd.procedure}</td>
+                          <td className="text-[var(--text-secondary)] text-xs">{idInfo.surgeonName}</td>
                         <td className="text-right font-mono text-[var(--text-secondary)]">
                           ${cd.baselineMargin.toFixed(2)}
                         </td>
@@ -723,7 +753,8 @@ export default function CalculationVersioningView({ surgeries, cptCodes = [], ac
                           +{cd.variancePct.toFixed(2)}%
                         </td>
                       </tr>
-                    ))}
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>

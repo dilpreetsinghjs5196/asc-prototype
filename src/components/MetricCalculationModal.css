@@ -377,7 +377,7 @@
   color: #2dd4bf;
 }
 
-/* Surgeon Calculation Filter (Teal / Slate / Amber — Zero Purple) */
+/* Surgeon Calculation Filter (Teal / Slate / Amber Clinical Palette) */
 .mcm-surgeon-filter-box {
   background: var(--bg-subtab, #f8fafc);
   border: 1px solid var(--border-color, #e2e8f0);

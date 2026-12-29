@@ -30,6 +30,7 @@ import {
   normalizeFacilityId
 } from '../services/caseCompletenessService';
 import { buildLiveDataQualityAudit, resolveSurgeonName, getCaseCptCodes } from '../services/liveCaseLogAnalyticsService';
+import { buildPatientLookup, resolveCaseIdentity } from '../utils/caseIdentity';
 import './CaseCompletenessView.css';
 
 export default function CaseCompletenessView({
@@ -41,6 +42,7 @@ export default function CaseCompletenessView({
   auditLogs = []
 }) {
   const isLiveMode = Array.isArray(surgeries);
+  const patientLookup = useMemo(() => buildPatientLookup(patients), [patients]);
   const facilityId = useMemo(() => normalizeFacilityId(activeFacility), [activeFacility]);
   const facilityName = typeof activeFacility === 'object' && activeFacility?.name ? activeFacility.name : 'Naples Surgery Center';
 
@@ -82,7 +84,8 @@ export default function CaseCompletenessView({
             const scoredCases = surgeries.filter((s) => !['cancelled', 'canceled'].includes(String(s.status || '').toLowerCase()));
             const liveScores = scoredCases.map((s, idx) => {
               const cpts = getCaseCptCodes(s);
-              const surgeonName = resolveSurgeonName(s);
+              const identity = resolveCaseIdentity(s, patientLookup);
+              const surgeonName = identity.surgeonName || resolveSurgeonName(s);
               const hasPat = Boolean(s.patient_id || s.patients?.name || s.patient_name);
               const hasTime = Number(s.duration_minutes) > 0 && (Number(s.actual_duration_minutes) > 0 || Boolean(s.start_time));
               const hasCost = Number(s.supplies_cost ?? s.supplies ?? 0) > 0 || Number(s.implants_cost ?? s.implants ?? 0) > 0;
@@ -106,6 +109,9 @@ export default function CaseCompletenessView({
               return {
                 id: `live-ccs-${s.id ?? idx}`,
                 case_identifier: s.case_number || `CASE-${s.id ?? idx + 1}`,
+                patient_mrn: identity.mrn,
+                patient_name: identity.patientName,
+                display_title: identity.displayTitle,
                 service_date: s.date || 'N/A',
                 surgeon_name: surgeonName,
                 specialty_name: s.specialty || 'ASC Surgery',
@@ -159,7 +165,7 @@ export default function CaseCompletenessView({
     }
     loadData();
     return () => { isMounted = false; };
-  }, [facilityId, refreshKey, isLiveMode, surgeries, patients, surgeonsList, cptCodes, auditLogs]);
+  }, [facilityId, refreshKey, isLiveMode, surgeries, patients, patientLookup, surgeonsList, cptCodes, auditLogs]);
 
   useEffect(() => {
     let isMounted = true;
@@ -227,6 +233,8 @@ export default function CaseCompletenessView({
     const q = searchQuery.toLowerCase();
     return scores.filter(s =>
       s.case_identifier.toLowerCase().includes(q) ||
+      (s.patient_mrn || '').toLowerCase().includes(q) ||
+      (s.patient_name || '').toLowerCase().includes(q) ||
       s.surgeon_name.toLowerCase().includes(q) ||
       s.specialty_name.toLowerCase().includes(q) ||
       (s.primary_cpt || '').toLowerCase().includes(q)
@@ -424,7 +432,7 @@ export default function CaseCompletenessView({
               <table className="ccs-table">
                 <thead>
                   <tr>
-                    <th>Case ID</th>
+                    <th>MRN & Patient</th>
                     <th>DOS</th>
                     <th>Surgeon</th>
                     <th>Specialty</th>
@@ -444,7 +452,10 @@ export default function CaseCompletenessView({
                       onClick={() => setSelectedCaseId(s.case_identifier)}
                       style={{ cursor: 'pointer' }}
                     >
-                      <td className="ccs-mono-text font-bold">{s.case_identifier}</td>
+                      <td className="ccs-mono-text font-bold">
+                        <div>{s.patient_mrn || s.case_identifier}</div>
+                        <div className="ccs-muted" style={{ fontWeight: 400, fontFamily: 'inherit' }}>{s.patient_name || s.case_identifier}</div>
+                      </td>
                       <td className="ccs-muted">{s.service_date}</td>
                       <td className="font-semibold">{s.surgeon_name}</td>
                       <td><span className="ccs-tag-pill">{s.specialty_name}</span></td>
@@ -481,7 +492,7 @@ export default function CaseCompletenessView({
           {selectedCase && (
             <div className="ccs-panel">
               <div className="ccs-panel-subheader">
-                <h3>Field-Level Completeness Checklist: {selectedCase.case_identifier} ({selectedCase.surgeon_name})</h3>
+                <h3>Field-Level Completeness Checklist: {selectedCase.display_title || selectedCase.case_identifier} ({selectedCase.surgeon_name})</h3>
                 <span className="ccs-muted">{selectedGaps.filter(g => g.remediation_status === 'OPEN').length} open gaps</span>
               </div>
               {selectedGaps.length === 0 ? (

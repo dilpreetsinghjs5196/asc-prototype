@@ -54,6 +54,7 @@ import {
     computeSisStagingDiff,
     commitApprovedSisSync
 } from '../services/sisChromeExtractorService';
+import { buildPatientLookup, resolveCaseIdentity } from '../utils/caseIdentity.js';
 import './SurgeryScheduler.css';
 
 const getBillingStatusPillStyle = (status) => {
@@ -160,7 +161,8 @@ const SurgeryScheduler = ({
     isSuperAdmin: propIsSuperAdmin,
     onSchedule,
     onUpdate,
-    onDelete
+    onDelete,
+    onRefreshSurgeries
 }) => {
     // ----- State -----------------------------------------------------------
     const [isFormOpen, setIsFormOpen] = useState(false);
@@ -185,6 +187,7 @@ const SurgeryScheduler = ({
     const [prebillSurgery, setPrebillSurgery] = useState(null);
     const [codingAssistantOpen, setCodingAssistantOpen] = useState(false);
     const [billingModalSurgery, setBillingModalSurgery] = useState(null);
+    const [estimateModalData, setEstimateModalData] = useState(null);
     const [billingForm, setBillingForm] = useState({
         claim_status: 'READY_TO_BILL',
         payment_status: 'UNPAID',
@@ -372,14 +375,14 @@ const SurgeryScheduler = ({
                 setSisCaseNotice(`Partial sync: ${receipt.inserted} new & ${receipt.updated} updated (${receipt.skipped} skipped). Staged rows kept for review.`);
                 return;
             }
-            setSisCaseNotice(`Loaded ${receipt.inserted} new & updated ${receipt.updated} surgical case(s) from SIS (${receipt.skipped} skipped). Reloading...`);
             clearStagedSisCasesForScheduler();
             setStagedSisCases(null);
             setShowSisCasePreview(false);
-            if (typeof onUpdate === 'function') {
-                // Soft refresh signal via parent if needed
-                setTimeout(() => window.location.reload(), 900);
+            setSisCaseSurgeonOverrides({});
+            if (typeof onRefreshSurgeries === 'function') {
+                await onRefreshSurgeries();
             }
+            setSisCaseNotice(`Loaded ${receipt.inserted} new & updated ${receipt.updated} surgical case(s) from SIS (${receipt.skipped} skipped).`);
         } catch (err) {
             setSisCaseError(err?.message || 'Failed to load matched surgeries into Case Log.');
         } finally {
@@ -777,6 +780,17 @@ const SurgeryScheduler = ({
         // Distribute any discrepancy (e.g. from past custom edits) to the first selected CPT
         if (selectedCpts.length > 0) {
             const first = selectedCpts[0];
+            if (!calcCptExpenses[first] || typeof calcCptExpenses[first] !== 'object' || Array.isArray(calcCptExpenses[first])) {
+                calcCptExpenses[first] = {
+                    suppliesCost: 0,
+                    implantsCost: 0,
+                    medicationsCost: 0,
+                    trayCost: 0,
+                    labourCost: 0,
+                    orRoomCost: 0
+                };
+            }
+            const firstExp = calcCptExpenses[first];
             const dbSupplies = parseFloat(surgery.supplies_cost || calcSupplies || 0);
             const dbImplants = parseFloat(surgery.implants_cost || calcImplants || 0);
             const dbMeds = parseFloat(surgery.medications_cost || calcMeds || 0);
@@ -784,12 +798,12 @@ const SurgeryScheduler = ({
             const dbLabour = parseFloat(surgery.actual_labor_cost || calcLabour || 0);
             const dbOrRoom = parseFloat(surgery.actual_room_cost || calcOrRoom || 0);
 
-            if (calcSupplies !== dbSupplies) calcCptExpenses[first].suppliesCost = Math.max(0, calcCptExpenses[first].suppliesCost + (dbSupplies - calcSupplies));
-            if (calcImplants !== dbImplants) calcCptExpenses[first].implantsCost = Math.max(0, calcCptExpenses[first].implantsCost + (dbImplants - calcImplants));
-            if (calcMeds !== dbMeds) calcCptExpenses[first].medicationsCost = Math.max(0, calcCptExpenses[first].medicationsCost + (dbMeds - calcMeds));
-            if (calcTray !== dbTray) calcCptExpenses[first].trayCost = Math.max(0, calcCptExpenses[first].trayCost + (dbTray - calcTray));
-            if (calcLabour !== dbLabour) calcCptExpenses[first].labourCost = Math.max(0, calcCptExpenses[first].labourCost + (dbLabour - calcLabour));
-            if (calcOrRoom !== dbOrRoom) calcCptExpenses[first].orRoomCost = Math.max(0, calcCptExpenses[first].orRoomCost + (dbOrRoom - calcOrRoom));
+            if (calcSupplies !== dbSupplies) firstExp.suppliesCost = Math.max(0, (parseFloat(firstExp.suppliesCost) || 0) + (dbSupplies - calcSupplies));
+            if (calcImplants !== dbImplants) firstExp.implantsCost = Math.max(0, (parseFloat(firstExp.implantsCost) || 0) + (dbImplants - calcImplants));
+            if (calcMeds !== dbMeds) firstExp.medicationsCost = Math.max(0, (parseFloat(firstExp.medicationsCost) || 0) + (dbMeds - calcMeds));
+            if (calcTray !== dbTray) firstExp.trayCost = Math.max(0, (parseFloat(firstExp.trayCost) || 0) + (dbTray - calcTray));
+            if (calcLabour !== dbLabour) firstExp.labourCost = Math.max(0, (parseFloat(firstExp.labourCost) || 0) + (dbLabour - calcLabour));
+            if (calcOrRoom !== dbOrRoom) firstExp.orRoomCost = Math.max(0, (parseFloat(firstExp.orRoomCost) || 0) + (dbOrRoom - calcOrRoom));
         }
 
         // Format the doctorName exactly how the dropdown expects it
@@ -1832,10 +1846,11 @@ const SurgeryScheduler = ({
                     prepaymentReference: normalizedPatch.prepayment_reference || ''
                 }));
             }
+            const savedIdentity = resolveCaseIdentity(billingModalSurgery, patientLookup);
             setBillingModalSurgery(null);
             setBillingToast({
                 type: 'success',
-                message: `Billing & payment saved for Case #${billingModalSurgery.case_number || billingModalSurgery.id}.`
+                message: `Billing & payment saved for ${savedIdentity.displayTitle}.`
             });
             setTimeout(() => setBillingToast(null), 4500);
         } catch (err) {
@@ -2307,10 +2322,11 @@ const SurgeryScheduler = ({
         setFormData(prev => {
             const numVal = parseFloat(value) || 0;
 
+            const prevExpenses = prev.cptExpenses && typeof prev.cptExpenses === 'object' ? prev.cptExpenses : {};
             const newCptExpenses = {
-                ...prev.cptExpenses,
+                ...prevExpenses,
                 [cptCode]: {
-                    ...prev.cptExpenses[cptCode],
+                    ...(prevExpenses[cptCode] && typeof prevExpenses[cptCode] === 'object' ? prevExpenses[cptCode] : {}),
                     [field]: numVal
                 }
             };
@@ -2349,13 +2365,15 @@ const SurgeryScheduler = ({
         }
 
         // Parse persisted Full Total fallback from cpt_expenses or notes
-        let persistedFullTotal = parseFloat(surgery.cpt_expenses?._full_total || 0);
-        if (persistedFullTotal <= 0 && surgery.notes) {
+        const cptFullTotal = parseFloat(surgery.cpt_expenses?._full_total || 0);
+        let notesFullTotal = 0;
+        if (surgery.notes) {
             const ftMatches = [...surgery.notes.matchAll(/\[Full Total:\s*([\d.]+)\]/g)];
             if (ftMatches.length > 0) {
-                persistedFullTotal = parseFloat(ftMatches[ftMatches.length - 1][1]);
+                notesFullTotal = parseFloat(ftMatches[ftMatches.length - 1][1]);
             }
         }
+        const persistedFullTotal = cptFullTotal > 0 ? cptFullTotal : notesFullTotal;
 
         // Resolve CPT gross charge & reimbursement from catalog when needed
         let cptsArr = [];
@@ -2387,31 +2405,115 @@ const SurgeryScheduler = ({
         const grossRevenue = rawExpected > 0 ? rawExpected : (cosmeticFeeFallback > 0 ? cosmeticFeeFallback : grossFromCpts);
 
         let netRev = 0;
+        let estimateSource = 'None recorded';
+        let estimateFormula = '$0.00';
         if (!surgery.is_probono) {
             if (persistedFullTotal > 0) {
                 netRev = persistedFullTotal;
+                estimateSource = cptFullTotal > 0
+                    ? 'Saved cpt_expenses._full_total (Step 1)'
+                    : 'Saved [Full Total: X] in notes (Step 2)';
+                estimateFormula = `${formatCurrency(persistedFullTotal)} (persisted full total from Edit Case save)`;
             } else if (writeOff > 0 && rawExpected > 0 && rawExpected <= writeOff) {
-                // rawExpected is already net contracted reimbursement while writeOff is Gross-to-Net allowance
-                netRev = Math.max(0, (grossFromCpts > writeOff ? (grossFromCpts - writeOff) : rawExpected) - discountAmount);
+                const base = grossFromCpts > writeOff ? (grossFromCpts - writeOff) : rawExpected;
+                netRev = Math.max(0, base - discountAmount);
+                estimateSource = 'Expected Reimbursement (Gross-to-Net safeguard, Step 3)';
+                estimateFormula = grossFromCpts > writeOff
+                    ? `(${formatCurrency(grossFromCpts)} CPT gross − ${formatCurrency(writeOff)} write-off) − ${formatCurrency(discountAmount)} discount`
+                    : `${formatCurrency(rawExpected)} expected − ${formatCurrency(discountAmount)} discount`;
             } else if (grossRevenue > 0) {
                 netRev = Math.max(0, grossRevenue - writeOff - discountAmount);
+                estimateSource = rawExpected > 0
+                    ? 'Expected Reimbursement − Write-Off − Discount (Step 3)'
+                    : (cosmeticFeeFallback > 0
+                        ? 'Cosmetic Facility Fee − Write-Off − Discount (Step 4)'
+                        : 'CPT Catalog Gross Charge − Write-Off − Discount (Step 5)');
+                estimateFormula = `${formatCurrency(grossRevenue)} − ${formatCurrency(writeOff)} write-off − ${formatCurrency(discountAmount)} discount`;
             } else if (reimbFromCpts > 0) {
                 netRev = Math.max(0, reimbFromCpts - discountAmount);
+                estimateSource = 'CPT Catalog Reimbursement − Discount (Step 6)';
+                estimateFormula = `${formatCurrency(reimbFromCpts)} CPT reimb − ${formatCurrency(discountAmount)} discount`;
             } else {
-                netRev = Math.max(0, parseFloat(surgery.revenue || 0) - writeOff - discountAmount);
+                const legacyRev = parseFloat(surgery.revenue || 0);
+                netRev = Math.max(0, legacyRev - writeOff - discountAmount);
+                estimateSource = 'Legacy surgery.revenue − Write-Off − Discount (Step 7)';
+                estimateFormula = `${formatCurrency(legacyRev)} − ${formatCurrency(writeOff)} write-off − ${formatCurrency(discountAmount)} discount`;
             }
+        } else {
+            estimateSource = 'Pro-Bono Case';
+            estimateFormula = '$0.00 (Pro-Bono)';
         }
 
         let displayProfit = netRev;
         let fullTotal = netRev;
+        const expectedTotal = netRev;
+        let overpaymentAmount = 0;
+        let priceBasis = 'expected';
+
+        const rawBilledAmt = Math.max(0, parseFloat(surgery.billed_amount || 0) || 0);
+        const insPaidAmt = Math.max(0, parseFloat(surgery.insurance_paid || 0) || 0);
+        const prepayAmt = Math.max(0, parseFloat(surgery.patient_prepayment || 0) || 0);
+        const patPaidAmt = Math.max(Math.max(0, parseFloat(surgery.patient_paid || 0) || 0), prepayAmt);
+        const totalCollectedAmt = Number((insPaidAmt + patPaidAmt).toFixed(2));
+
+        if (!surgery.is_probono && totalCollectedAmt > fullTotal + 0.009) {
+            if (rawBilledAmt >= totalCollectedAmt - 0.009) {
+                // Billed & collected agree (e.g. Case #5: billed $1,800, paid $1,800, stale expected $1,258)
+                fullTotal = totalCollectedAmt;
+                displayProfit = totalCollectedAmt;
+                priceBasis = 'collected';
+            } else {
+                // True overpayment against a lower billed/expected amount
+                const targetAmt = rawBilledAmt > 0 ? rawBilledAmt : fullTotal;
+                fullTotal = targetAmt;
+                overpaymentAmount = Number((totalCollectedAmt - targetAmt).toFixed(2));
+            }
+        }
 
         if (surgery.is_probono) {
             displayProfit = 0; // Charity loss
             fullTotal = 0;
+            overpaymentAmount = 0;
+            priceBasis = 'probono';
         }
 
+        const staffFeeSaved = Math.max(0, parseFloat(surgery.cpt_expenses?._staff_fee_total || 0) || 0);
+        const estimateDetails = {
+            caseId: surgery.id,
+            caseDate: surgery.date || '',
+            doctorName: surgery.doctor_name || '',
+            cptCodes: cptsArr,
+            source: estimateSource,
+            formula: estimateFormula,
+            cptFullTotal,
+            notesFullTotal,
+            rawExpected,
+            cosmeticFeeFallback,
+            grossFromCpts,
+            reimbFromCpts,
+            writeOff,
+            discountAmount,
+            supplies,
+            implants,
+            meds,
+            trayCost,
+            labor,
+            room,
+            staffFeeSaved,
+            includeLaborSuppliesFlag: surgery.cpt_expenses?._include_labor_supplies,
+            rawBilledAmt,
+            insPaidAmt,
+            patPaidAmt,
+            prepayAmt,
+            totalCollectedAmt,
+            expectedTotal,
+            fullTotal,
+            overpaymentAmount,
+            priceBasis
+        };
+
         return {
-            revenue: netRev,
+            revenue: fullTotal,
             grossRevenue,
             supplies,
             implants,
@@ -2421,7 +2523,11 @@ const SurgeryScheduler = ({
             trayCost,
             totalCost: cost,
             netProfit: displayProfit,
-            fullTotal
+            fullTotal,
+            expectedTotal,
+            overpaymentAmount,
+            priceBasis,
+            estimateDetails
         };
     };
 
@@ -2442,6 +2548,7 @@ const SurgeryScheduler = ({
 
     // Per-case turnover with source (Manual vs Default 25m rule), same logic as OR Utilization.
     const turnoverSourceMap = useMemo(() => buildCaseTurnoverSourceMap(surgeries), [surgeries]);
+    const patientLookup = useMemo(() => buildPatientLookup(patients), [patients]);
 
     const formatMonthDisplay = (monthKey) => {
         const [year, month] = monthKey.split('-');
@@ -4266,39 +4373,47 @@ const SurgeryScheduler = ({
                                                         const isChecked = e.target.checked;
                                                         setIncludeLaborSupplies(isChecked);
                                                         setFormData(prev => {
-                                                            const newCptExpenses = { ...prev.cptExpenses };
+                                                            const prevExpenses = prev?.cptExpenses && typeof prev.cptExpenses === 'object' ? prev.cptExpenses : {};
+                                                            const newCptExpenses = { ...prevExpenses };
                                                             let totalSupplies = 0, totalImplants = 0, totalMeds = 0, totalTray = 0, totalLabour = 0, totalOrRoom = 0;
 
                                                             if (!isChecked) {
                                                                 Object.keys(newCptExpenses).forEach(code => {
+                                                                    if (code.startsWith('_')) return;
+                                                                    const entry = newCptExpenses[code];
+                                                                    const safeEntry = entry && typeof entry === 'object' && !Array.isArray(entry) ? entry : {};
                                                                     newCptExpenses[code] = {
-                                                                        ...newCptExpenses[code],
+                                                                        ...safeEntry,
                                                                         suppliesCost: 0, implantsCost: 0, medicationsCost: 0, trayCost: 0, labourCost: 0, orRoomCost: 0
                                                                     };
                                                                 });
                                                             } else {
-                                                                prev.selectedCptCodes.forEach(code => {
+                                                                (prev?.selectedCptCodes || []).forEach(code => {
                                                                     const extraCostData = otExtraCosts.find(c => String(c.cpt_codes) === String(code));
-                                                                    const currentExp = newCptExpenses[code] || {};
+                                                                    const rawCurrent = newCptExpenses[code];
+                                                                    const currentExp = rawCurrent && typeof rawCurrent === 'object' && !Array.isArray(rawCurrent) ? rawCurrent : {};
                                                                     newCptExpenses[code] = {
                                                                         ...currentExp,
-                                                                        suppliesCost: currentExp.suppliesCost || parseFloat(extraCostData?.supply_cost || 0),
-                                                                        implantsCost: currentExp.implantsCost || parseFloat(extraCostData?.implant_cost || 0),
-                                                                        medicationsCost: currentExp.medicationsCost || parseFloat(extraCostData?.medication_cost || 0),
-                                                                        trayCost: currentExp.trayCost || parseFloat(extraCostData?.tray_cost || 0),
-                                                                        labourCost: currentExp.labourCost || parseFloat(extraCostData?.labour_cost || 0),
-                                                                        orRoomCost: currentExp.orRoomCost || parseFloat(extraCostData?.or_room_cost || 0)
+                                                                        suppliesCost: parseFloat(currentExp.suppliesCost) || parseFloat(extraCostData?.supply_cost || 0),
+                                                                        implantsCost: parseFloat(currentExp.implantsCost) || parseFloat(extraCostData?.implant_cost || 0),
+                                                                        medicationsCost: parseFloat(currentExp.medicationsCost) || parseFloat(extraCostData?.medication_cost || 0),
+                                                                        trayCost: parseFloat(currentExp.trayCost) || parseFloat(extraCostData?.tray_cost || 0),
+                                                                        labourCost: parseFloat(currentExp.labourCost) || parseFloat(extraCostData?.labour_cost || 0),
+                                                                        orRoomCost: parseFloat(currentExp.orRoomCost) || parseFloat(extraCostData?.or_room_cost || 0)
                                                                     };
                                                                 });
                                                             }
 
                                                             Object.keys(newCptExpenses).forEach(code => {
-                                                                totalSupplies += newCptExpenses[code].suppliesCost;
-                                                                totalImplants += newCptExpenses[code].implantsCost;
-                                                                totalMeds += newCptExpenses[code].medicationsCost;
-                                                                totalTray += newCptExpenses[code].trayCost;
-                                                                totalLabour += newCptExpenses[code].labourCost;
-                                                                totalOrRoom += newCptExpenses[code].orRoomCost;
+                                                                if (code.startsWith('_')) return;
+                                                                const exp = newCptExpenses[code];
+                                                                if (!exp || typeof exp !== 'object' || Array.isArray(exp)) return;
+                                                                totalSupplies += parseFloat(exp.suppliesCost) || 0;
+                                                                totalImplants += parseFloat(exp.implantsCost) || 0;
+                                                                totalMeds += parseFloat(exp.medicationsCost) || 0;
+                                                                totalTray += parseFloat(exp.trayCost) || 0;
+                                                                totalLabour += parseFloat(exp.labourCost) || 0;
+                                                                totalOrRoom += parseFloat(exp.orRoomCost) || 0;
                                                             });
 
                                                             return {
@@ -4716,9 +4831,8 @@ const SurgeryScheduler = ({
                                 // Apply month-specific search
                                 const searchQuery = (monthSearchQueries[monthKey] || '').toLowerCase().trim();
                                 const filteredMonthSurgeries = searchQuery ? monthSurgeries.filter(surg => {
-                                    const patientObj = patients.find(p => String(p.id) === String(surg.patient_id));
-                                    const patientMrn = patientObj ? patientObj.mrn : (surg.patients ? surg.patients.mrn : '');
-                                    const searchable = `${patientMrn} ${surg.doctor_name || ''} ${surg.cpt_codes || ''} ${surg.status || ''} ${surg.claim_status || ''} ${surg.payment_status || ''}`.toLowerCase();
+                                    const idInfo = resolveCaseIdentity(surg, patientLookup);
+                                    const searchable = `${idInfo.rawMrn} ${idInfo.mrn} ${idInfo.rawPatientName} ${idInfo.surgeonName} ${surg.doctor_name || ''} ${surg.cpt_codes || ''} ${surg.status || ''} ${surg.claim_status || ''} ${surg.payment_status || ''}`.toLowerCase();
                                     return searchable.includes(searchQuery);
                                 }) : monthSurgeries;
 
@@ -4805,7 +4919,7 @@ const SurgeryScheduler = ({
                                                             const toInfo = turnoverSourceMap.get(String(s.id));
                                                             const turn = toInfo ? Number(toInfo.appliedMinutes || 0) : Number(s.turnover_time || 0);
                                                             const turnSource = toInfo ? toInfo.label : '';
-                                                            const { trayCost, fullTotal } = calculateSurgeryFinancials(s);
+                                                            const { trayCost, fullTotal, expectedTotal, overpaymentAmount, priceBasis, estimateDetails } = calculateSurgeryFinancials(s);
                                                             const billing = getCaseBillingPaymentBreakdown(s);
                                                             totalDur += dur;
                                                             totalTurn += turn;
@@ -4935,8 +5049,10 @@ const SurgeryScheduler = ({
 
                                         {isExpanded && (() => {
                                             const buildCaseView = (s) => {
-                                                const patientObj = patients.find(p => String(p.id) === String(s.patient_id));
-                                                const patientMrn = patientObj ? patientObj.mrn : (s.patients ? s.patients.mrn : '---');
+                                                const identity = resolveCaseIdentity(s, patientLookup);
+                                                const patientMrn = identity.rawMrn || identity.mrn || '---';
+                                                const patientName = identity.patientName || '';
+                                                const surgeonName = identity.surgeonName || s.doctor_name || 'Unassigned Surgeon';
                                                 let selectedCpts = [];
                                                 if (Array.isArray(s.cpt_codes)) {
                                                     selectedCpts = s.cpt_codes;
@@ -4952,7 +5068,7 @@ const SurgeryScheduler = ({
                                                         selectedCpts = s.cpt_codes.replace(/[[\]"']/g, '').split(',').map(str => str.trim()).filter(Boolean);
                                                     }
                                                 }
-                                                const { trayCost, fullTotal } = calculateSurgeryFinancials(s);
+                                                const { trayCost, fullTotal, expectedTotal, overpaymentAmount, priceBasis, estimateDetails } = calculateSurgeryFinancials(s);
                                                 const billing = getCaseBillingPaymentBreakdown(s);
                                                 const isSelfPay = isSelfPaySurgery(s) || Boolean(billing.isSelfPayOrCosmetic);
                                                 const primaryBillingStatus = isSelfPay
@@ -4970,7 +5086,11 @@ const SurgeryScheduler = ({
                                                         : { background: 'var(--bg-subtab, #f1f5f9)', color: 'var(--text-secondary)', border: '1px solid var(--border-color)' };
                                                 const statusLower = String(s.status || '').toLowerCase();
                                                 const canTransition = statusLower !== 'completed' && statusLower !== 'cancelled' && statusLower !== 'billed' && statusLower !== 'void';
-                                                return { patientMrn, selectedCpts, trayCost, fullTotal, billing, isSelfPay, primaryBillingStatus, isCosmetic, toInfo, appliedTo, toBadgeStyle, canTransition };
+                                                const todayIsoLocal = new Date().toLocaleDateString('en-CA');
+                                                const isFutureCase = Boolean(s.date && String(s.date).slice(0, 10) > todayIsoLocal);
+                                                const isCompletedOrClosed = ['completed', 'billed', 'paid', 'cancelled', 'void'].includes(statusLower);
+                                                const showEstimateSubLabel = !s.is_probono && isFutureCase && !isCompletedOrClosed && priceBasis === 'collected' && expectedTotal > 0 && Math.abs(expectedTotal - fullTotal) > 0.009;
+                                                return { patientMrn, rawMrn: identity.rawMrn, patientName, rawPatientName: identity.rawPatientName, surgeonName, displayTitle: identity.displayTitle, displaySub: identity.displaySub, selectedCpts, trayCost, fullTotal, expectedTotal, overpaymentAmount, priceBasis, estimateDetails, showEstimateSubLabel, billing, isSelfPay, primaryBillingStatus, isCosmetic, toInfo, appliedTo, toBadgeStyle, canTransition };
                                             };
 
                                             const renderCaseActions = (s, canTransition) => (
@@ -5033,12 +5153,15 @@ const SurgeryScheduler = ({
                                                                     <div className="case-log-card-top">
                                                                         <div className="case-log-card-id">
                                                                             <span className="case-log-mrn">{v.patientMrn}</span>
+                                                                            {v.patientName && (
+                                                                                <span style={{ fontSize: '0.88rem', fontWeight: 700, color: 'var(--text-primary)' }}>{v.patientName}</span>
+                                                                            )}
                                                                             <span className="case-log-date">{s.date} • {formatTimeForInput(s.start_time)}{s.or_room ? ` • ${s.or_room}` : ''}</span>
                                                                         </div>
                                                                         <span className={`status-badge status-${s.status}`}>{s.status}</span>
                                                                     </div>
 
-                                                                    <div className="case-log-card-surgeon">{s.doctor_name || 'Unassigned Surgeon'}</div>
+                                                                    <div className="case-log-card-surgeon">{v.surgeonName}</div>
 
                                                                     <div className="case-log-card-tags">
                                                                         {v.isCosmetic && (
@@ -5080,6 +5203,21 @@ const SurgeryScheduler = ({
                                                                             <span className="case-metric-val mono" style={{ color: '#059669' }}>
                                                                                 {s.is_probono ? 'Pro-Bono' : formatCurrency(v.fullTotal)}
                                                                             </span>
+                                                                            {v.showEstimateSubLabel && (
+                                                                                <button
+                                                                                    type="button"
+                                                                                    onClick={(e) => { e.stopPropagation(); setEstimateModalData({ mrn: v.rawMrn || v.patientMrn, patientName: v.rawPatientName || v.patientName, surgeonName: v.surgeonName, displayTitle: v.displayTitle, ...v.estimateDetails }); }}
+                                                                                    style={{ background: 'none', border: 'none', padding: 0, fontSize: '0.62rem', color: 'var(--text-muted)', fontFamily: 'monospace', textDecoration: 'underline dotted', cursor: 'pointer' }}
+                                                                                    title="Click for full estimate calculation details"
+                                                                                >
+                                                                                    Est. {formatCurrency(v.expectedTotal)}
+                                                                                </button>
+                                                                            )}
+                                                                            {!s.is_probono && v.overpaymentAmount > 0 && (
+                                                                                <span style={{ fontSize: '0.62rem', color: '#b45309', fontWeight: 700, fontFamily: 'monospace' }}>
+                                                                                    Overpaid +{formatCurrency(v.overpaymentAmount)}
+                                                                                </span>
+                                                                            )}
                                                                         </div>
                                                                     </div>
 
@@ -5141,7 +5279,7 @@ const SurgeryScheduler = ({
                                                 <table className="data-table">
                                                     <thead>
                                                         <tr>
-                                                            <th style={{ width: '100px', cursor: 'help' }} title="Patient MRN: Unique Medical Record Number identifying the patient.">Patient MRN</th>
+                                                            <th style={{ minWidth: '150px', cursor: 'help' }} title="Patient MRN & Name: Unique Medical Record Number and patient name.">Patient / MRN</th>
                                                             <th style={{ width: '110px', cursor: 'help' }} title="Date: Scheduled or completed date of the surgical procedure.">Date</th>
                                                             <th style={{ width: '85px', cursor: 'help' }} title="Time: Scheduled start time of the surgical case.">Time</th>
                                                             <th style={{ minWidth: '160px', cursor: 'help' }} title="Surgeon: Primary attending surgeon performing the procedure.">Surgeon</th>
@@ -5166,10 +5304,15 @@ const SurgeryScheduler = ({
                                                             const v = buildCaseView(s);
                                                             return (
                                                                 <tr key={s.id}>
-                                                                    <td style={{ color: '#2563eb', fontWeight: '700', fontFamily: 'monospace', fontSize: '0.85rem' }}>{v.patientMrn}</td>
+                                                                    <td>
+                                                                        <div style={{ color: '#2563eb', fontWeight: '700', fontFamily: 'monospace', fontSize: '0.83rem' }}>{v.patientMrn}</div>
+                                                                        {v.patientName && (
+                                                                            <div style={{ fontSize: '0.78rem', fontWeight: '600', color: 'var(--text-primary)', marginTop: '1px' }}>{v.patientName}</div>
+                                                                        )}
+                                                                    </td>
                                                                     <td style={{ fontWeight: '500' }}>{s.date}</td>
                                                                     <td style={{ color: 'var(--text-secondary)', fontWeight: '500' }}>{formatTimeForInput(s.start_time)}</td>
-                                                                    <td style={{ fontWeight: '600', color: 'var(--text-primary)' }}>{s.doctor_name}</td>
+                                                                    <td style={{ fontWeight: '600', color: 'var(--text-primary)' }}>{v.surgeonName}</td>
                                                                     <td>
                                                                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', alignItems: 'center' }}>
                                                                             {v.isCosmetic && (
@@ -5205,7 +5348,26 @@ const SurgeryScheduler = ({
                                                                     <td style={{ fontWeight: '700', color: '#059669', fontFamily: 'monospace', textAlign: 'right' }}>
                                                                         {s.is_probono ? (
                                                                             <span style={{ backgroundColor: '#0d9488', color: '#fff', padding: '2px 8px', borderRadius: '12px', fontSize: '0.7rem', fontWeight: 'bold' }}>Pro-Bono</span>
-                                                                        ) : formatCurrency(v.fullTotal)}
+                                                                        ) : (
+                                                                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '2px' }}>
+                                                                                <span>{formatCurrency(v.fullTotal)}</span>
+                                                                                {v.showEstimateSubLabel && (
+                                                                                    <button
+                                                                                        type="button"
+                                                                                        onClick={(e) => { e.stopPropagation(); setEstimateModalData({ mrn: v.rawMrn || v.patientMrn, patientName: v.rawPatientName || v.patientName, surgeonName: v.surgeonName, displayTitle: v.displayTitle, ...v.estimateDetails }); }}
+                                                                                        style={{ background: 'none', border: 'none', padding: 0, fontSize: '0.62rem', fontWeight: 500, color: 'var(--text-muted)', textDecoration: 'underline dotted', cursor: 'pointer', fontFamily: 'monospace' }}
+                                                                                        title="Click for full estimate calculation details"
+                                                                                    >
+                                                                                        Est. {formatCurrency(v.expectedTotal)}
+                                                                                    </button>
+                                                                                )}
+                                                                                {v.overpaymentAmount > 0 && (
+                                                                                    <span style={{ fontSize: '0.62rem', fontWeight: 700, color: '#b45309' }}>
+                                                                                        Overpaid +{formatCurrency(v.overpaymentAmount)}
+                                                                                    </span>
+                                                                                )}
+                                                                            </div>
+                                                                        )}
                                                                     </td>
                                                                     <td style={{ textAlign: 'center' }}>
                                                                         <span className={`status-badge status-${s.status}`}>
@@ -5328,6 +5490,7 @@ const SurgeryScheduler = ({
             {/* Case Timeline Drawer / Modal */}
             <CaseTimelineModal
                 surgery={timelineSurgery}
+                patients={patients}
                 isOpen={!!timelineSurgery}
                 onClose={() => setTimelineSurgery(null)}
             />
@@ -5348,6 +5511,7 @@ const SurgeryScheduler = ({
                 isOpen={!!prebillSurgery}
                 onClose={() => setPrebillSurgery(null)}
                 surgery={prebillSurgery}
+                patients={patients}
                 onSignoffComplete={() => {
                     onUpdate?.(prebillSurgery);
                 }}
@@ -5397,13 +5561,14 @@ const SurgeryScheduler = ({
                     >
                         {(() => {
                             const billingIsSelfPay = isSelfPaySurgery(billingModalSurgery);
+                            const billingIdentity = resolveCaseIdentity(billingModalSurgery, patientLookup);
                             return (
                             <>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--border-color, #e2e8f0)', paddingBottom: '12px', marginBottom: '16px' }}>
                             <div>
                                 <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                                     <CreditCard size={18} style={{ color: '#0d9488' }} />
-                                    <span>{billingIsSelfPay ? 'Self-Pay Billing & Payment' : 'Billing & Payment'} — {billingModalSurgery.case_number || `Case #${billingModalSurgery.id}`}</span>
+                                    <span>{billingIsSelfPay ? 'Self-Pay Billing & Payment' : 'Billing & Payment'} — {billingIdentity.displayTitle}</span>
                                     {billingIsSelfPay && (
                                         <span style={{ ...getBillingStatusPillStyle('SELF_PAY'), fontSize: '0.68rem', fontWeight: 700, padding: '2px 8px', borderRadius: '999px' }}>
                                             Self-Pay — No Insurance Claim
@@ -5411,7 +5576,7 @@ const SurgeryScheduler = ({
                                     )}
                                 </h3>
                                 <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary, #64748b)', marginTop: '2px' }}>
-                                    {billingModalSurgery.date || '—'} • {billingModalSurgery.doctor_name || 'Surgeon'}
+                                    {billingIdentity.surgeonName} · {billingModalSurgery.date || '—'}
                                 </div>
                             </div>
                             <button
@@ -5746,6 +5911,104 @@ const SurgeryScheduler = ({
                             </>
                             );
                         })()}
+                    </div>
+                </div>
+            )}
+
+            {estimateModalData && (
+                <div
+                    className="modal-overlay"
+                    onClick={() => setEstimateModalData(null)}
+                    style={{ zIndex: 10050 }}
+                >
+                    <div
+                        className="modal-content"
+                        onClick={(e) => e.stopPropagation()}
+                        style={{ maxWidth: '580px', width: '95%', maxHeight: '90vh', overflowY: 'auto' }}
+                    >
+                        <div className="modal-header" style={{ borderBottom: '1px solid var(--border-color, #e2e8f0)' }}>
+                            <div>
+                                <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                                    Estimate Breakdown — {estimateModalData.displayTitle || `${estimateModalData.mrn ? `MRN ${estimateModalData.mrn}` : `Case #${estimateModalData.caseId}`}${estimateModalData.patientName ? ` · ${estimateModalData.patientName}` : ''}`}
+                                </h3>
+                                <p style={{ margin: '2px 0 0 0', fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                                    {estimateModalData.caseDate} · {estimateModalData.surgeonName || estimateModalData.doctorName || '—'} · CPTs: {estimateModalData.cptCodes?.length ? estimateModalData.cptCodes.join(', ') : 'None'}
+                                </p>
+                            </div>
+                            <button type="button" className="modal-close-btn" onClick={() => setEstimateModalData(null)} aria-label="Close">×</button>
+                        </div>
+
+                        <div style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: '14px', fontSize: '0.84rem' }}>
+                            <div style={{ padding: '10px 12px', borderRadius: '8px', background: 'rgba(15, 118, 110, 0.08)', border: '1px solid rgba(15, 118, 110, 0.25)' }}>
+                                <div style={{ fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase', color: '#0f766e', letterSpacing: '0.03em' }}>
+                                    Winning Estimate Rule
+                                </div>
+                                <div style={{ fontWeight: 700, color: 'var(--text-primary)', marginTop: '2px' }}>{estimateModalData.source}</div>
+                                <div style={{ fontFamily: 'monospace', fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '4px' }}>
+                                    {estimateModalData.formula} = <strong>{formatCurrency(estimateModalData.expectedTotal)}</strong>
+                                </div>
+                            </div>
+
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '8px' }}>
+                                <div style={{ padding: '10px 12px', borderRadius: '8px', background: 'var(--bg-main)', border: '1px solid var(--border-color)' }}>
+                                    <div style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-muted)' }}>ESTIMATED PRICE (SHOWN AS EST.)</div>
+                                    <div style={{ fontSize: '1.15rem', fontWeight: 700, fontFamily: 'monospace', color: 'var(--text-primary)' }}>{formatCurrency(estimateModalData.expectedTotal)}</div>
+                                </div>
+                                <div style={{ padding: '10px 12px', borderRadius: '8px', background: 'rgba(21, 128, 61, 0.08)', border: '1px solid rgba(21, 128, 61, 0.25)' }}>
+                                    <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#15803d' }}>DISPLAYED TOTAL ({String(estimateModalData.priceBasis || '').toUpperCase()})</div>
+                                    <div style={{ fontSize: '1.15rem', fontWeight: 700, fontFamily: 'monospace', color: '#15803d' }}>{formatCurrency(estimateModalData.fullTotal)}</div>
+                                </div>
+                            </div>
+
+                            <div style={{ border: '1px solid var(--border-color)', borderRadius: '8px', overflow: 'hidden' }}>
+                                <div style={{ padding: '8px 12px', background: 'var(--bg-main)', fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
+                                    Saved Priority Source Values
+                                </div>
+                                <table className="data-table" style={{ fontSize: '0.8rem' }}>
+                                    <tbody>
+                                        <tr><td>1. cpt_expenses._full_total</td><td style={{ textAlign: 'right', fontFamily: 'monospace', fontWeight: 600 }}>{formatCurrency(estimateModalData.cptFullTotal)}</td></tr>
+                                        <tr><td>2. notes [Full Total: X]</td><td style={{ textAlign: 'right', fontFamily: 'monospace', fontWeight: 600 }}>{formatCurrency(estimateModalData.notesFullTotal)}</td></tr>
+                                        <tr><td>3. expected_reimbursement</td><td style={{ textAlign: 'right', fontFamily: 'monospace', fontWeight: 600 }}>{formatCurrency(estimateModalData.rawExpected)}</td></tr>
+                                        <tr><td>4. cosmetic_facility_fee</td><td style={{ textAlign: 'right', fontFamily: 'monospace', fontWeight: 600 }}>{formatCurrency(estimateModalData.cosmeticFeeFallback)}</td></tr>
+                                        <tr><td>5. CPT Catalog Gross Charge</td><td style={{ textAlign: 'right', fontFamily: 'monospace', fontWeight: 600 }}>{formatCurrency(estimateModalData.grossFromCpts)}</td></tr>
+                                        <tr><td>6. CPT Catalog Reimbursement</td><td style={{ textAlign: 'right', fontFamily: 'monospace', fontWeight: 600 }}>{formatCurrency(estimateModalData.reimbFromCpts)}</td></tr>
+                                        <tr><td>Write-Off / Contractual Adj.</td><td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#b45309' }}>−{formatCurrency(estimateModalData.writeOff)}</td></tr>
+                                        <tr><td>Discount Amount</td><td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#0f766e' }}>−{formatCurrency(estimateModalData.discountAmount)}</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <div style={{ border: '1px solid var(--border-color)', borderRadius: '8px', overflow: 'hidden' }}>
+                                <div style={{ padding: '8px 12px', background: 'var(--bg-main)', fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
+                                    Cost Inputs Saved on Case (Included if Toggle Was ON: {estimateModalData.includeLaborSuppliesFlag === true ? 'YES' : estimateModalData.includeLaborSuppliesFlag === false ? 'NO' : '—'})
+                                </div>
+                                <table className="data-table" style={{ fontSize: '0.8rem' }}>
+                                    <tbody>
+                                        <tr><td>Supplies / Implants / Meds / Tray</td><td style={{ textAlign: 'right', fontFamily: 'monospace' }}>{formatCurrency(estimateModalData.supplies)} / {formatCurrency(estimateModalData.implants)} / {formatCurrency(estimateModalData.meds)} / {formatCurrency(estimateModalData.trayCost)}</td></tr>
+                                        <tr><td>OR Labor / OR Room / Staff Fee</td><td style={{ textAlign: 'right', fontFamily: 'monospace' }}>{formatCurrency(estimateModalData.labor)} / {formatCurrency(estimateModalData.room)} / {formatCurrency(estimateModalData.staffFeeSaved)}</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <div style={{ border: '1px solid var(--border-color)', borderRadius: '8px', overflow: 'hidden' }}>
+                                <div style={{ padding: '8px 12px', background: 'var(--bg-main)', fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
+                                    Billing &amp; Collections Comparison
+                                </div>
+                                <table className="data-table" style={{ fontSize: '0.8rem' }}>
+                                    <tbody>
+                                        <tr><td>Billed Amount</td><td style={{ textAlign: 'right', fontFamily: 'monospace', fontWeight: 600 }}>{formatCurrency(estimateModalData.rawBilledAmt)}</td></tr>
+                                        <tr><td>Insurance Paid</td><td style={{ textAlign: 'right', fontFamily: 'monospace' }}>{formatCurrency(estimateModalData.insPaidAmt)}</td></tr>
+                                        <tr><td>Patient Paid (incl. Prepay {formatCurrency(estimateModalData.prepayAmt)})</td><td style={{ textAlign: 'right', fontFamily: 'monospace' }}>{formatCurrency(estimateModalData.patPaidAmt)}</td></tr>
+                                        <tr><td><strong>Total Collected</strong></td><td style={{ textAlign: 'right', fontFamily: 'monospace', fontWeight: 700, color: '#15803d' }}>{formatCurrency(estimateModalData.totalCollectedAmt)}</td></tr>
+                                        <tr><td>Variance (Collected − Estimate)</td><td style={{ textAlign: 'right', fontFamily: 'monospace', fontWeight: 700, color: '#0f766e' }}>{estimateModalData.totalCollectedAmt - estimateModalData.expectedTotal >= 0 ? '+' : ''}{formatCurrency(estimateModalData.totalCollectedAmt - estimateModalData.expectedTotal)}</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <div className="modal-actions" style={{ marginTop: 0 }}>
+                                <button type="button" className="btn-save" onClick={() => setEstimateModalData(null)}>Close</button>
+                            </div>
+                        </div>
                     </div>
                 </div>
             )}

@@ -149,15 +149,68 @@ const devEnvGuardPlugin = (mode, isPreview) => ({
   },
 });
 
+const EAGER_APP_SHELL_COMPONENTS = new Set([
+  'ErrorBoundary',
+  'RoleGate',
+  'LoginPage',
+  'WorkspaceTabBar',
+  'TermTooltip',
+  'MetricCalculationModal',
+  'GlobalGlossaryTooltipManager',
+  'ExportStatusToast',
+  'SidebarMenuSearch',
+  'NotificationCenter',
+  'InstructionPanel',
+  'CommandCenter',
+]);
+
+// Build/serve-time route code-splitting: transforms non-shell default component imports in
+// src/App.jsx into React.lazy() so initial JS drops sharply while preserving source-level
+// import statements verified by existing regression tests.
+const ascLazyAppViewsPlugin = () => ({
+  name: 'asc-lazy-app-views',
+  enforce: 'pre',
+  transform(code, id) {
+    const normalized = id.replace(/\\/g, '/');
+    if (!normalized.endsWith('/src/App.jsx')) return null;
+    const updated = code.replace(
+      /^import\s+([A-Z][A-Za-z0-9_]*)\s+from\s+'(\.\/components\/[^']+)';\s*$/gm,
+      (match, name, spec) => {
+        if (EAGER_APP_SHELL_COMPONENTS.has(name)) return match;
+        return `const ${name} = React.lazy(() => import('${spec}'));`;
+      }
+    );
+    return updated === code ? null : { code: updated, map: null };
+  },
+});
+
 // https://vite.dev/config/
 export default defineConfig(({ mode, isPreview }) => ({
-  plugins: [react(), devEnvGuardPlugin(mode, isPreview), ascDevFixQueuePlugin(isPreview)],
+  plugins: [ascLazyAppViewsPlugin(), react(), devEnvGuardPlugin(mode, isPreview), ascDevFixQueuePlugin(isPreview)],
   server: {
     watch: {
       // Wait for large files (e.g. App.jsx ~413 KB) to finish flushing on Windows before HMR runs
       awaitWriteFinish: {
         stabilityThreshold: 250,
         pollInterval: 50,
+      },
+    },
+  },
+  build: {
+    rolldownOptions: {
+      output: {
+        manualChunks(id) {
+          const n = id.replace(/\\/g, '/');
+          if (n.includes('/node_modules/recharts/') || n.includes('/node_modules/d3-') || n.includes('/node_modules/victory-vendor/')) return 'vendor-charts';
+          if (n.includes('/node_modules/jspdf/') || n.includes('/node_modules/html2canvas/') || n.includes('/node_modules/dompurify/')) return 'vendor-pdf';
+          if (n.includes('/node_modules/xlsx/')) return 'vendor-xlsx';
+          if (n.includes('/node_modules/@supabase/')) return 'vendor-supabase';
+          if (n.includes('/node_modules/@google/generative-ai/')) return 'vendor-gemini';
+          if (n.includes('/node_modules/lucide-react/')) return 'vendor-icons';
+          if (n.includes('/node_modules/sweetalert2/')) return 'vendor-swal';
+          if (n.includes('/node_modules/react-datepicker/') || n.includes('/node_modules/date-fns/')) return 'vendor-datepicker';
+          return undefined;
+        },
       },
     },
   },

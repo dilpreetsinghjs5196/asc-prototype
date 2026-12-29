@@ -15,6 +15,7 @@ import {
 import { db } from '../lib/supabase';
 import { preferenceCardService } from '../lib/preferenceCardService';
 import TermTooltip from './TermTooltip';
+import './SisIntegrationView.css';
 import {
   SIS_DATASETS,
   ALIGNMENT_STATUSES,

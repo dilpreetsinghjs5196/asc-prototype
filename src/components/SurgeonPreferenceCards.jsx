@@ -9,12 +9,15 @@ import {
   preferenceCardService,
   ITEM_CATEGORIES
 } from '../lib/preferenceCardService';
+import { buildPatientLookup, resolveCaseIdentity, formatSurgeonLabel } from '../utils/caseIdentity';
 import './SurgeonPreferenceCards.css';
 
 export default function SurgeonPreferenceCards({
   activeFacility = null,
+  patients = [],
   userPermissions = []
 }) {
+  const patientLookup = React.useMemo(() => buildPatientLookup(patients), [patients]);
   const facilityId = activeFacility?.id || '00000000-0000-0000-0000-000000000002';
 
   const canManage = userPermissions.includes('admin') ||
@@ -276,11 +279,11 @@ export default function SurgeonPreferenceCards({
   };
 
   // Freeze Case Pre-Op Readiness Snapshot
-  const handleFreezeSnapshot = async (surgeryId) => {
+  const handleFreezeSnapshot = async (surgeryId, label = '') => {
     try {
       const res = await preferenceCardService.freezeCasePreferenceSnapshot(surgeryId);
       if (res.success) {
-        setActionMessage({ type: 'success', text: `Case #${surgeryId} BOM Snapshot frozen. Ready for incision.` });
+        setActionMessage({ type: 'success', text: `${label || `Case #${surgeryId}`} BOM Snapshot frozen. Ready for incision.` });
         loadData();
       }
     } catch (err) {
@@ -511,7 +514,7 @@ export default function SurgeonPreferenceCards({
               <div className="bom-pills-cluster">
                 <div className="bom-pill-item">
                   <span>Attending Surgeon:</span>
-                  <strong>{selectedCard.surgeonName}</strong>
+                  <strong>{formatSurgeonLabel(selectedCard.surgeonName)}</strong>
                 </div>
                 <div className="bom-pill-item">
                   <span>Est. Duration:</span>
@@ -846,7 +849,7 @@ export default function SurgeonPreferenceCards({
                   <div className="pref-card-meta">
                     <div className="pref-meta-item">
                       <span>Attending Surgeon</span>
-                      <span>{card.surgeonName}</span>
+                      <span>{formatSurgeonLabel(card.surgeonName)}</span>
                     </div>
                     <div className="pref-meta-item">
                       <span>Est. Duration</span>
@@ -903,6 +906,7 @@ export default function SurgeonPreferenceCards({
 
           <div className="readiness-board-grid">
             {readinessCases.map(c => {
+              const idInfo = resolveCaseIdentity({ ...c, doctor_name: c.surgeonName, patient_name: c.patientName }, patientLookup);
               const statusClass = c.readinessStatus === 'CASE_READY' ? 'ready' :
                 c.readinessStatus === 'SUPPLY_BREACH' ? 'breach' : 'pulled';
 
@@ -912,10 +916,10 @@ export default function SurgeonPreferenceCards({
                     <div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                         <span className="pref-code-badge">{c.orRoom} • {c.caseTime}</span>
-                        <span style={{ fontSize: '0.75rem', color: '#94a3b8' }}>Case #{c.surgeryId}</span>
+                        <span style={{ fontSize: '0.75rem', color: '#94a3b8' }}>#{c.surgeryId}</span>
                       </div>
                       <h4 style={{ margin: '0.45rem 0 0.15rem 0', color: '#f8fafc', fontSize: '1.05rem', fontWeight: 700 }}>
-                        {c.patientName}
+                        {idInfo.displayTitle}
                       </h4>
                       <div style={{ fontSize: '0.8rem', color: '#94a3b8' }}>
                         {c.procedureName} <span className="cpt-pill">CPT {c.primaryCpt}</span>
@@ -933,7 +937,7 @@ export default function SurgeonPreferenceCards({
                   <div className="pref-card-meta">
                     <div className="pref-meta-item">
                       <span>Attending Surgeon</span>
-                      <span>{c.surgeonName}</span>
+                      <span>{idInfo.surgeonName}</span>
                     </div>
                     <div className="pref-meta-item">
                       <span>Laterality</span>
@@ -968,7 +972,7 @@ export default function SurgeonPreferenceCards({
                       <button
                         className="btn-primary-pref"
                         style={{ padding: '0.35rem 0.75rem', fontSize: '0.75rem' }}
-                        onClick={() => handleFreezeSnapshot(c.surgeryId)}
+                        onClick={() => handleFreezeSnapshot(c.surgeryId, `${idInfo.displayTitle} (${idInfo.surgeonName})`)}
                       >
                         <Lock size={13} /> Freeze & Verify Table
                       </button>
@@ -1012,12 +1016,14 @@ export default function SurgeonPreferenceCards({
                 </tr>
               </thead>
               <tbody>
-                {reconciliationEntries.map(entry => (
+                {reconciliationEntries.map(entry => {
+                  const idInfo = resolveCaseIdentity({ ...entry, doctor_name: entry.surgeonName, patient_name: entry.patientName }, patientLookup);
+                  return (
                   <tr key={entry.id}>
                     <td>
-                      <div style={{ fontWeight: 700, color: '#f8fafc' }}>Case #{entry.surgeryId}</div>
-                      <div style={{ fontSize: '0.75rem', color: '#94a3b8' }}>{entry.surgeonName}</div>
-                      <div style={{ fontSize: '0.7rem', color: '#64748b' }}>{entry.caseDate}</div>
+                      <div style={{ fontWeight: 700, color: '#f8fafc' }}>{idInfo.displayTitle}</div>
+                      <div style={{ fontSize: '0.75rem', color: '#94a3b8' }}>{idInfo.surgeonName}</div>
+                      <div style={{ fontSize: '0.7rem', color: '#64748b' }}>Case #{entry.surgeryId} • {entry.caseDate}</div>
                     </td>
                     <td>
                       <div style={{ fontWeight: 600, color: '#f8fafc' }}>{entry.itemDescription}</div>
@@ -1062,7 +1068,8 @@ export default function SurgeonPreferenceCards({
                       ${Number(entry.wasteEstimatedCost || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>

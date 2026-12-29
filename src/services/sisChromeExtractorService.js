@@ -631,6 +631,17 @@ function normalizeCaseRecord(raw = {}, idx = 0) {
     prepaymentDate: normalizeDateISO(raw.prepaymentDate ?? raw.prepayment_date),
     prepaymentMethod: normalizePrepaymentMethod(raw.prepaymentMethod ?? raw.prepayment_method),
     prepaymentReference: norm(raw.prepaymentReference ?? raw.prepayment_reference) || null,
+    primaryInsurance: norm(
+      raw.primaryInsurance ?? raw.primary_insurance ?? raw.payerName ?? raw.payer_name ?? raw.payer
+    ) || null,
+    refPhysician: norm(
+      raw.refPhysician ?? raw.ref_physician ?? raw.referringPhysician ?? raw.referring_physician
+    ) || null,
+    anesthesia: norm(raw.anesthesia ?? raw.anesthesiaType ?? raw.anesthesia_type) || null,
+    orTimeBooked: norm(raw.orTimeBooked ?? raw.or_time_booked) || null,
+    caseIdStatus: norm(raw.caseIdStatus ?? raw.case_id_status) || null,
+    caseIdReason: norm(raw.caseIdReason ?? raw.case_id_reason) || null,
+    failedStage: norm(raw.failedStage ?? raw.failed_stage) || null,
     remittanceDate: normalizeDateISO(raw.remittanceDate ?? raw.remittance_date),
     paidAt: normalizeTimestampOrDateISO(raw.paidAt ?? raw.paid_at),
     carcCodes,
@@ -1316,6 +1327,9 @@ function mapV65UnifiedRecordIntoDatasets(parsedObj, out, scopeConfig) {
             date: rec.scheduleDate || rec.dayISO || parsedObj.dateLabel || '',
             orRoom: details.orRoom || rec.orRoom || rec.room || '',
             startTime: details.startTime || rec.startTime || null,
+            endTime: details.endTime || rec.endTime || null,
+            actualStartTime: details.actualStartTime || rec.actualStartTime || null,
+            actualEndTime: details.actualEndTime || rec.actualEndTime || null,
             durationMinutes: details.durationMinutes ?? rec.durationMinutes ?? details.durationRaw ?? null,
             patientName: inv?.patientName || details.patientName || rec.patientName || titleParts.patient,
             mrn: rec.mrn || details.mrn || inv?.mrn || mrnSegment || '',
@@ -1335,7 +1349,14 @@ function mapV65UnifiedRecordIntoDatasets(parsedObj, out, scopeConfig) {
             patientBalance: patDue,
             remittanceDate,
             statementDate: normalizeDateISO(inv?.invoiceDate || rec.invoiceDate),
-            payerName: payerHint
+            payerName: payerHint,
+            primaryInsurance: details.primaryInsurance || rec.primaryInsurance || payerHint || null,
+            refPhysician: details.refPhysician || rec.refPhysician || null,
+            anesthesia: details.anesthesia || rec.anesthesia || null,
+            orTimeBooked: details.orTimeBooked || rec.orTimeBooked || null,
+            caseIdStatus: rec.caseIdStatus || details.caseIdStatus || null,
+            caseIdReason: rec.caseIdReason || details.caseIdReason || null,
+            failedStage: rec.failedStage || details.failedStage || null
           },
           recIdx
         )
@@ -2927,6 +2948,10 @@ export function buildAlignmentAuditCsv(diff = {}) {
 
 function buildCaseInsertPayload(item, facilityId) {
   const c = item.raw || {};
+  const derivedDuration = c.durationMinutes ?? calcMinutesDiff(c.startTime, c.endTime);
+  // Note: public.surgeries does not have end_time, scheduled_end_time, anesthesia_type,
+  // referring_physician, or_time_booked, case_id_status, case_id_reason, or failed_stage columns.
+  // Keep those on the normalized JS object and derive duration_minutes instead of sending unknown DB columns.
   const payload = {
     facility_id: facilityId,
     date: c.date || todayIsoInZone(SIS_FACILITY_TIMEZONE),
@@ -2937,7 +2962,7 @@ function buildCaseInsertPayload(item, facilityId) {
     procedure_name: c.procedureName || 'SIS Imported Procedure',
     cpt_codes: Array.isArray(c.cptCodes) ? c.cptCodes : [],
     specialty: c.specialty || 'General Surgery',
-    duration_minutes: c.durationMinutes ?? 60,
+    duration_minutes: derivedDuration ?? 60,
     status: c.status || 'Scheduled'
   };
 
@@ -3028,7 +3053,12 @@ function buildCaseSparseUpdatePayload(item) {
   if (c.startTime) patch.start_time = c.startTime;
   if (c.actualStartTime) patch.actual_start_time = c.actualStartTime;
   if (c.actualEndTime) patch.actual_end_time = c.actualEndTime;
-  if (c.durationMinutes != null && Number(c.durationMinutes) > 0) patch.duration_minutes = c.durationMinutes;
+  // Derive duration_minutes from startTime/endTime when explicit duration is absent;
+  // do not write non-existent end_time/anesthesia_type/referring_physician columns to public.surgeries.
+  const sparseDuration = (c.durationMinutes != null && Number(c.durationMinutes) > 0)
+    ? c.durationMinutes
+    : calcMinutesDiff(c.startTime, c.endTime);
+  if (sparseDuration != null && Number(sparseDuration) > 0) patch.duration_minutes = sparseDuration;
   if (c.actualDurationMinutes != null && Number(c.actualDurationMinutes) > 0) patch.actual_duration_minutes = c.actualDurationMinutes;
   if (c.turnoverMinutes != null && Number(c.turnoverMinutes) > 0) patch.turnover_time = c.turnoverMinutes;
   // Guard currency fields against unbilled $0 SIS Schedule Grid rows wiping real ASC values

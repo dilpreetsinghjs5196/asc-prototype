@@ -5,8 +5,9 @@ import {
 } from 'lucide-react';
 import { db } from '../lib/supabase';
 import { rbacService } from '../lib/rbacService';
+import { resolveCaseIdentity } from '../utils/caseIdentity.js';
 
-export default function PrebillCompletenessModal({ isOpen, onClose, surgery, onSignoffComplete }) {
+export default function PrebillCompletenessModal({ isOpen, onClose, surgery, onSignoffComplete, patients = [] }) {
   const [loading, setLoading] = useState(true);
   const [evaluating, setEvaluating] = useState(false);
   const [runData, setRunData] = useState(null);
@@ -121,6 +122,8 @@ export default function PrebillCompletenessModal({ isOpen, onClose, surgery, onS
 
   if (!isOpen || !surgery) return null;
 
+  const identity = resolveCaseIdentity(surgery, patients);
+
   const canOverride = rbacService.hasPermission(userPerms, 'billing.override_blocker');
   const canSignoff = rbacService.hasPermission(userPerms, 'billing.signoff_prebill') && 
                      (runData?.blockers_count === 0 || runData?.blocker_count === 0 || runData?.is_cleared || runData?.clearance_status === 'CLEARED');
@@ -214,7 +217,7 @@ export default function PrebillCompletenessModal({ isOpen, onClose, surgery, onS
                 </span>
               </div>
               <div style={{ fontSize: '0.8rem', color: 'var(--text-muted, #94a3b8)', marginTop: '4px' }}>
-                Case #{surgery.id} • Patient: {surgery.patient_name || `Patient #${surgery.patient_id || 'N/A'}`} • DOS: {surgery.date || 'Scheduled'}
+                {identity.displayTitle} • {identity.displaySub} • DOS: {surgery.date || 'Scheduled'}
               </div>
             </div>
           </div>

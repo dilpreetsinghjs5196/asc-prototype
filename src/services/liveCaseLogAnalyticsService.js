@@ -5,6 +5,7 @@
  */
 
 import { todayIso as todayIsoInZone, computeCaseFinancials, computeCashFlow, daysSalesOutstanding, computeFcots } from '../utils/financialMetricEngine.js';
+import { buildPatientLookup, resolveCaseIdentity } from '../utils/caseIdentity.js';
 import {
   calculateRealizationRate,
   calculateDaysToPay,
@@ -2238,8 +2239,14 @@ export function buildLiveCpSatInputs(
   surgeries = [],
   operatingRooms = [],
   orBlockSchedule = [],
-  targetDate = null
+  targetDate = null,
+  patientsOrOptions = []
 ) {
+  const patients = Array.isArray(patientsOrOptions)
+    ? patientsOrOptions
+    : (Array.isArray(patientsOrOptions?.patients) ? patientsOrOptions.patients : []);
+  const patientLookup = buildPatientLookup(patients);
+
   const activeSurgeries = (Array.isArray(surgeries) ? surgeries : []).filter((s) => s && !isCancelledCase(s));
   const resolvedDate = targetDate ||
     activeSurgeries.map((s) => s.date).filter(Boolean).sort().pop() ||
@@ -2261,8 +2268,11 @@ export function buildLiveCpSatInputs(
 
     const cpts = getCaseCptCodes(s);
     const primaryCptCode = cpts[0] || 'GENERAL';
-    const patientName = s.patients?.name || s.patient_name || (s.patient_id ? `Patient #${s.patient_id}` : 'Recorded Patient');
-    const patientMrn = s.patients?.mrn || s.patient_mrn || (s.patient_id ? `MRN-${s.patient_id}` : 'N/A');
+    const identity = resolveCaseIdentity(s, patientLookup);
+    const patientName = identity.hasRealPatientName
+      ? identity.rawPatientName
+      : (s.patient_id ? `Patient #${s.patient_id}` : 'Recorded Patient');
+    const patientMrn = identity.rawMrn;
     const surgeonName = resolveSurgeonName(s);
     const surgeonId = s.surgeon_id ?? surgeonName;
     const projectedContributionMargin = round2(getCaseNetRevenue(s) - getCaseVariableCost(s));
@@ -2339,29 +2349,32 @@ const formatMonthLabel = (monthKey) => {
   return (y && idx >= 0 && idx < 12) ? `${MONTH_NAMES[idx]} ${y}` : monthKey;
 };
 
-const buildCaseCompletenessInput = (s, cost, cpts, payerMeta, surgeonName, margin) => ({
-  id: s.id,
-  surgeryId: s.id,
-  patient: s.patients?.name || s.patient_name || (s.patient_id ? `Patient #${s.patient_id}` : 'Recorded Patient'),
-  mrn: s.patients?.mrn || s.patient_mrn || (s.patient_id ? `MRN-${s.patient_id}` : 'N/A'),
-  procedure: s.procedure_name || s.label || s.notes || (cpts[0] ? `CPT ${cpts[0]}` : 'Surgical Procedure'),
-  cptCodes: cpts.join(', ') || 'GENERAL',
-  cpt_codes: cpts.join(', ') || 'GENERAL',
-  surgeonName,
-  specialty: formatSpecialtyLabel(s.specialty || s.surgeons?.specialty),
-  payerName: payerMeta.payerName,
-  expectedContributionMargin: margin,
-  requiresImplants: cost.implants > 0,
-  hasVerifiedImplantInvoice: Boolean(s.implant_invoice_verified || s.has_verified_implant_invoice),
-  hasPrimaryPayerContract: payerMeta.hasExplicitPayer || isProbonoCase(s),
-  hasSecondaryOrCopayVerified: Boolean(s.patients?.secondary_payer_id || s.secondary_payer_id || s.copay_verified || isProbonoCase(s)),
-  hasReconciledSupplies: (cost.supplies + cost.medications + cost.tray) > 0,
-  hasVerifiedRoomTimestamps: Boolean((s.actual_start_time && s.actual_end_time) || toNum(s.actual_duration_minutes) > 0),
-  hasCompleteStaffRoster: cost.labor > 0 && surgeonName !== 'Unknown Surgeon',
-  hasSterilizerCycleId: Boolean(s.sterilizer_cycle_id || cost.tray > 0),
-  hasVerifiedModifiers: cpts.length > 0,
-  hasPostedRemittance: isPaidCase(s)
-});
+const buildCaseCompletenessInput = (s, cost, cpts, payerMeta, surgeonName, margin, identity = null) => {
+  const resolved = identity || resolveCaseIdentity(s);
+  return {
+    id: s.id,
+    surgeryId: s.id,
+    patient: resolved.rawPatientName || s.patients?.name || s.patient_name || (s.patient_id ? `Patient #${s.patient_id}` : 'Recorded Patient'),
+    mrn: resolved.rawMrn || '',
+    procedure: s.procedure_name || s.label || s.notes || (cpts[0] ? `CPT ${cpts[0]}` : 'Surgical Procedure'),
+    cptCodes: cpts.join(', ') || 'GENERAL',
+    cpt_codes: cpts.join(', ') || 'GENERAL',
+    surgeonName,
+    specialty: formatSpecialtyLabel(s.specialty || s.surgeons?.specialty),
+    payerName: payerMeta.payerName,
+    expectedContributionMargin: margin,
+    requiresImplants: cost.implants > 0,
+    hasVerifiedImplantInvoice: Boolean(s.implant_invoice_verified || s.has_verified_implant_invoice),
+    hasPrimaryPayerContract: payerMeta.hasExplicitPayer || isProbonoCase(s),
+    hasSecondaryOrCopayVerified: Boolean(s.patients?.secondary_payer_id || s.secondary_payer_id || s.copay_verified || isProbonoCase(s)),
+    hasReconciledSupplies: (cost.supplies + cost.medications + cost.tray) > 0,
+    hasVerifiedRoomTimestamps: Boolean((s.actual_start_time && s.actual_end_time) || toNum(s.actual_duration_minutes) > 0),
+    hasCompleteStaffRoster: cost.labor > 0 && surgeonName !== 'Unknown Surgeon',
+    hasSterilizerCycleId: Boolean(s.sterilizer_cycle_id || cost.tray > 0),
+    hasVerifiedModifiers: cpts.length > 0,
+    hasPostedRemittance: isPaidCase(s)
+  };
+};
 
 const buildCaseLedgerRows = (s, profile, facilityId) => {
   const rows = [];
@@ -2423,12 +2436,14 @@ export function buildLiveCaseLedgerAndMargins(
   surgeries = [],
   facilitySettings = {},
   activeFacility = null,
-  cptCodes = []
+  cptCodes = [],
+  patients = []
 ) {
   const active = (Array.isArray(surgeries) ? surgeries : []).filter((s) => s && !isCancelledCase(s));
   const facilityId = activeFacility?.id || facilitySettings?.facilityId || 'facility-live';
   const facilityName = activeFacility?.name || 'Active Surgery Center';
   const cptMap = buildCptCatalogMap(cptCodes);
+  const patientByIdMap = buildPatientLookup(patients);
   const hurdle = toNum(facilitySettings?.targetHourlyHurdle) > 0
     ? toNum(facilitySettings.targetHourlyHurdle)
     : DEFAULT_TARGET_HOURLY_HURDLE;
@@ -2523,11 +2538,12 @@ export function buildLiveCaseLedgerAndMargins(
     const marginPct = netRevenue > 0 ? round2((expectedContributionMargin / netRevenue) * 100) : 0;
     const procedure = cptMeta?.description || s.procedure_name || s.label || s.notes || (primaryCpt ? `CPT ${primaryCpt}` : 'Surgical Procedure');
     const dateStr = s.date ? String(s.date).slice(0, 10) : '';
-    const patient = s.patients?.name || s.patient_name || (s.patient_id ? `Patient #${s.patient_id}` : 'Recorded Patient');
-    const mrn = s.patients?.mrn || s.patient_mrn || (s.patient_id ? `MRN-${s.patient_id}` : 'N/A');
+    const identity = resolveCaseIdentity(s, patientByIdMap);
+    const patient = identity.rawPatientName || s.patients?.name || s.patient_name || (s.patient_id ? `Patient #${s.patient_id}` : 'Recorded Patient');
+    const mrn = identity.rawMrn || '';
     const specialty = formatSpecialtyLabel(s.specialty || s.surgeons?.specialty);
 
-    const completenessInput = buildCaseCompletenessInput(s, cost, cpts, payerMeta, surgeonName, expectedContributionMargin);
+    const completenessInput = buildCaseCompletenessInput(s, cost, cpts, payerMeta, surgeonName, expectedContributionMargin, identity);
     const completenessEval = financialCompletenessService.evaluateCaseCompleteness(completenessInput);
     const completenessStatus = completenessEval.isAuditReady
       ? FINANCIAL_COMPLETENESS_STATUSES.COMPLETE
@@ -3886,6 +3902,7 @@ export function buildLiveRcmAndLeakage(
     const primaryCpt = cpts[0] || 'GENERAL';
     const cptMeta = primaryCpt !== 'GENERAL' ? getCptMetaForDos(cptMap, primaryCpt, s.date) : null;
     const patRec = patMap.get(String(s.patient_id)) || s.patients || null;
+    const patientMrn = patRec?.mrn || s.patients?.mrn || s.patient_mrn || '';
     const patientName = patRec?.name || s.patient_name || (s.patient_id ? `Patient #${s.patient_id}` : 'Recorded Patient');
     const payerMeta = resolveCasePayerMeta(s);
     const surgeonName = resolveSurgeonName(s);
@@ -3912,6 +3929,7 @@ export function buildLiveRcmAndLeakage(
       surgery_id: s.id,
       claim_number: s.case_number ? `CLM-${s.case_number}` : `CLM-${s.id ?? idx + 1}`,
       patient_name: patientName,
+      patient_mrn: patientMrn,
       payer_name: payerMeta.payerName,
       surgeon_name: surgeonName,
       primary_cpt: primaryCpt,
@@ -3966,9 +3984,11 @@ export function buildLiveRcmAndLeakage(
       unbilledCases.push(unb);
       opportunities.push({
         id: `opp-unb-${s.id ?? idx + 1}`,
+        surgery_id: s.id,
         opportunity_number: `OPP-UNB-${s.id ?? idx + 1}`,
         category: 'UNBILLED_PROCEDURE',
         patient_name: patientName,
+        patient_mrn: patientMrn,
         payer_name: payerMeta.payerName,
         procedure_name: procName,
         surgeon_name: surgeonName,
@@ -3996,9 +4016,11 @@ export function buildLiveRcmAndLeakage(
       });
       opportunities.push({
         id: `opp-mc-${s.id ?? idx + 1}`,
+        surgery_id: s.id,
         opportunity_number: `OPP-CHG-${s.id ?? idx + 1}`,
         category: 'UNBILLED_IMPLANT',
         patient_name: patientName,
+        patient_mrn: patientMrn,
         payer_name: payerMeta.payerName,
         procedure_name: procName,
         surgeon_name: surgeonName,
@@ -4027,9 +4049,11 @@ export function buildLiveRcmAndLeakage(
       });
       opportunities.push({
         id: `opp-und-${s.id ?? idx + 1}`,
+        surgery_id: s.id,
         opportunity_number: `OPP-UND-${s.id ?? idx + 1}`,
         category: 'CONTRACT_UNDERPAYMENT',
         patient_name: patientName,
+        patient_mrn: patientMrn,
         payer_name: payerMeta.payerName,
         procedure_name: procName,
         surgeon_name: surgeonName,
@@ -4047,6 +4071,7 @@ export function buildLiveRcmAndLeakage(
         id: `crv-${s.id ?? idx + 1}`,
         surgery_id: s.id,
         patientName,
+        patientMrn,
         surgeonName,
         payerName: payerMeta.payerName,
         cptCode: primaryCpt,
@@ -4066,7 +4091,7 @@ export function buildLiveRcmAndLeakage(
         id: `ar-${s.id ?? idx + 1}`,
         claimNumber: s.case_number ? `CLM-${s.case_number}` : `CLM-${s.id ?? idx + 1}`,
         patientName,
-        patientMrn: patRec?.mrn || `MRN-${s.id ?? idx + 1}`,
+        patientMrn,
         procedureDescription: procName,
         surgeonName,
         payerName: payerMeta.payerName,
@@ -4096,6 +4121,7 @@ export function buildLiveRcmAndLeakage(
       patientBalances.push({
         id: `pb-${s.id ?? idx + 1}`,
         patientName,
+        patientMrn,
         surgeryId: s.id,
         dos: s.date || 'N/A',
         statementDate: billing.statementDate || s.date || 'N/A',
@@ -4156,6 +4182,15 @@ export function buildLiveRcmViewPayloads(
     if (Number.isNaN(d.getTime())) return DEFAULT_REFERENCE_DATE;
     d.setUTCDate(d.getUTCDate() + days);
     return d.toISOString().slice(0, 10);
+  };
+  const surgeryByIdMap = new Map(
+    (Array.isArray(surgeries) ? surgeries : []).map((s, idx) => [String(s.id ?? idx), s])
+  );
+  const patientByIdMap = buildPatientLookup(patients);
+  const resolveRealMrn = (surgeryId, fallbackMrn = '') => {
+    const rawSurg = surgeryId != null ? surgeryByIdMap.get(String(surgeryId)) : null;
+    const patRec = rawSurg?.patient_id != null ? patientByIdMap.get(String(rawSurg.patient_id)) : null;
+    return patRec?.mrn || rawSurg?.patients?.mrn || rawSurg?.patient_mrn || fallbackMrn || '';
   };
 
   const leakageOpportunities = base.opportunities.map((o, idx) => ({
@@ -4269,7 +4304,7 @@ export function buildLiveRcmViewPayloads(
       surgeryId: cl.surgery_id,
       patientControlNumber: cl.claim_number,
       patientName: cl.patient_name,
-      patientMrn: `MRN-${cl.surgery_id ?? idx + 1}`,
+      patientMrn: resolveRealMrn(cl.surgery_id, cl.patient_mrn),
       dateOfService: cl.dos || DEFAULT_REFERENCE_DATE,
       procedureName: cl.procedure_name,
       surgeonName: cl.surgeon_name,
@@ -4348,7 +4383,9 @@ export function buildLiveRcmViewPayloads(
     id: pb.id,
     balanceControlNumber: `PB-LIVE-${idx + 1}`,
     claimNumber: `CLM-${pb.surgeryId ?? idx + 1}`,
+    surgeryId: pb.surgeryId,
     patientName: pb.patientName,
+    patientMrn: resolveRealMrn(pb.surgeryId, pb.patientMrn),
     guarantorName: pb.patientName,
     responsibilityType: pb.responsibilityType || 'SELF_PAY',
     status: pb.status === 'SETTLED' ? 'PAID_IN_FULL' : (pb.status === 'PARTIALLY_PAID' ? 'PARTIALLY_PAID' : 'OPEN'),
@@ -4378,7 +4415,7 @@ export function buildLiveRcmViewPayloads(
       discrepancy_status: 'DETECTED',
       carveout_priority_score: Math.min(99, Math.round(50 + shortfall / 50)),
       patient_name: ic.patientName,
-      patient_mrn: `MRN-${ic.surgery_id ?? idx + 1}`,
+      patient_mrn: resolveRealMrn(ic.surgery_id, ic.patientMrn),
       claim_number: `CLM-${ic.surgery_id ?? idx + 1}`,
       primary_cpt: ic.cptCode,
       procedure_name: `CPT ${ic.cptCode}`,
@@ -4422,7 +4459,7 @@ export function buildLiveRcmViewPayloads(
       source_record_id: o.opportunity_number,
       claim_number: o.opportunity_number,
       patient_name: o.patient_name,
-      patient_mrn: `MRN-${idx + 1}`,
+      patient_mrn: resolveRealMrn(o.surgery_id, o.patient_mrn),
       cpt_code: o.primary_cpt || 'SURG',
       procedure_name: o.procedure_name,
       payer_name: 'Facility Cohort',
@@ -4533,7 +4570,7 @@ export function buildLiveRcmViewPayloads(
     return {
       id: `par-live-${idx + 1}`,
       patient_name: pb.patientName,
-      patient_mrn: `MRN-${idx + 1}`,
+      patient_mrn: resolveRealMrn(pb.surgeryId, pb.patientMrn),
       claim_number: pb.claimNumber,
       responsibility_type: pb.responsibilityType,
       total_charges: round2(pb.originalBalanceAmount || balDue),
@@ -4593,13 +4630,6 @@ export function buildLiveRcmViewPayloads(
     ],
     payer_responses: []
   }));
-
-  const surgeryByIdMap = new Map(
-    (Array.isArray(surgeries) ? surgeries : []).map((s, idx) => [String(s.id ?? idx), s])
-  );
-  const patientByIdMap = new Map(
-    (Array.isArray(patients) ? patients : []).map((p) => [String(p.id), p])
-  );
 
   // Live EDI 837 Staged Claims, Batches & Exceptions derived from live surgical cases
   const ediStagedClaims = claimsModel.map((cm, idx) => {
@@ -4711,7 +4741,7 @@ export function buildLiveRcmViewPayloads(
         surgeryId: cl.surgery_id,
         claimNumber: cl.claim_number,
         patientName: cl.patient_name,
-        patientMrn: cm?.patientMrn || `MRN-${idx + 1}`,
+        patientMrn: cm?.patientMrn || resolveRealMrn(cl.surgery_id, cl.patient_mrn),
         payerName: cl.payer_name,
         procedureName: cl.procedure_name,
         groupCode,
@@ -4730,7 +4760,7 @@ export function buildLiveRcmViewPayloads(
           denialControlNumber: `DEN-${cl.surgery_id ?? idx + 1}`,
           claimNumber: cl.claim_number,
           patientName: cl.patient_name,
-          patientMrn: cm?.patientMrn || `MRN-${idx + 1}`,
+          patientMrn: cm?.patientMrn || resolveRealMrn(cl.surgery_id, cl.patient_mrn),
           payerName: cl.payer_name,
           carcCode,
           rarcCode: '',
@@ -4762,7 +4792,7 @@ export function buildLiveRcmViewPayloads(
           denialId: `live-den-${cl.surgery_id ?? idx + 1}`,
           claimNumber: cl.claim_number,
           patientName: cl.patient_name,
-          patientMrn: cm?.patientMrn || `MRN-${idx + 1}`,
+          patientMrn: cm?.patientMrn || resolveRealMrn(cl.surgery_id, cl.patient_mrn),
           payerName: cl.payer_name,
           procedureName: cl.procedure_name,
           appealLevel: 'LEVEL_1_RECONSIDERATION',
@@ -4827,7 +4857,7 @@ export function buildLiveRcmViewPayloads(
         surgeryId: cl.surgery_id,
         claim_number: cl.claim_number,
         patient_name: cl.patient_name,
-        patient_mrn: cm?.patientMrn || `MRN-${idx + 1}`,
+        patient_mrn: cm?.patientMrn || resolveRealMrn(cl.surgery_id, cl.patient_mrn),
         cpt_code: cl.primary_cpt || 'CPT',
         procedure_name: cl.procedure_name,
         primary_payer_name: cl.payer_name,
@@ -5556,6 +5586,8 @@ export function buildLiveOrAndBlockUtilization({
           imputed_turnover_minutes: round1(dayImputedTurnover),
           used_total_minutes: round1(dayInRoom + dayTurnover),
           unused_or_minutes: dayUnused,
+          surgical_unused_or_minutes: Math.max(0, round1(dayStaffed - dayInRoom)),
+          recorded_only_unused_or_minutes: Math.max(0, round1(dayStaffed - dayInRoom - dayRecordedTurnover)),
           overtime_minutes: dayOvertime,
           raw_utilization_pct: calculateRawUtilizationPct(dayInRoom, dayStaffed),
           turnover_inclusive_utilization_pct: calculateTurnoverInclusivePct(dayInRoom, dayTurnover, dayStaffed),

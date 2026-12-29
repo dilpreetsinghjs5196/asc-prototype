@@ -384,6 +384,226 @@
   font-size: 0.9rem;
 }
 
+.vc-mode-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 5px;
+  border-radius: 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  align-self: flex-start;
+}
+
+.vc-mode-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 14px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.vc-mode-tab:hover {
+  color: var(--text-primary);
+  background: var(--bg-main);
+}
+
+.vc-mode-tab.active {
+  background: #0f766e;
+  color: #ffffff;
+  border-color: #0f766e;
+}
+
+.vc-mode-count {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: rgba(15, 23, 42, 0.08);
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+[data-theme="dark"] .vc-mode-count {
+  background: rgba(248, 250, 252, 0.12);
+}
+
+.vc-mode-tab.active .vc-mode-count {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+
+.vc-autosend-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+  user-select: none;
+}
+
+.vc-module-select,
+.vc-intent-select {
+  max-width: 260px;
+}
+
+.vc-loading,
+.vc-error {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.vc-error {
+  color: var(--danger-color, #b91c1c);
+  border-color: rgba(185, 28, 28, 0.35);
+}
+
+.vc-spin {
+  animation: vc-rotate 1s linear infinite;
+}
+
+@keyframes vc-rotate {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.vc-lib-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 16px;
+}
+
+.vc-lib-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.vc-lib-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--bg-main);
+  border: 1px solid var(--border-color);
+  transition: border-color 0.15s ease;
+}
+
+.vc-lib-row:hover {
+  border-color: rgba(13, 148, 136, 0.45);
+}
+
+.vc-lib-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.vc-lib-id {
+  font-size: 0.72rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: rgba(15, 118, 110, 0.12);
+  color: #0f766e;
+  border: 1px solid rgba(15, 118, 110, 0.25);
+}
+
+[data-theme="dark"] .vc-lib-id {
+  color: #5eead4;
+}
+
+.vc-lib-mod {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.vc-lib-intent {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.vc-lib-body {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.vc-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-color);
+}
+
+.vc-page-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 11px;
+  border-radius: 7px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-main);
+  color: var(--text-primary);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.vc-page-btn:hover:not(:disabled) {
+  border-color: #0f766e;
+  color: #0f766e;
+}
+
+.vc-page-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.vc-page-info {
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  padding: 0 8px;
+  font-variant-numeric: tabular-nums;
+}
+
 @media (max-width: 640px) {
   .vc-search-wrap { min-width: 0; width: 100%; }
+  .vc-module-select,
+  .vc-intent-select { max-width: 100%; width: 100%; }
+  .vc-mode-tabs { width: 100%; }
+  .vc-mode-tab { flex: 1 1 auto; justify-content: center; }
 }

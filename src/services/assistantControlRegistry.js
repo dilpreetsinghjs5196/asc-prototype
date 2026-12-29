@@ -578,16 +578,35 @@ export const ASSISTANT_CONTROL_TOOL_DECLARATIONS = [
   },
   {
     name: 'extract_sis_case_ledgers',
-    description: 'Start the automated read-only SIS case details + Patient Ledger PDF click-through extraction (Facesheet -> Print -> Patient Ledger -> Preview) for a specific YYYY-MM-DD date in the bound v6.5 Chrome extension tab. Never commits to canonical DB tables.',
+    description: 'Start the automated read-only SIS case details + Patient Ledger PDF click-through extraction (Facesheet -> Print -> Patient Ledger -> Preview) for a single YYYY-MM-DD date or a multi-day range/month (up to 31 days) in the bound v6.5 Chrome extension tab. Never commits to canonical DB tables.',
     parameters: {
       type: 'OBJECT',
       properties: {
         date: {
           type: 'STRING',
-          description: 'Target surgery date in YYYY-MM-DD format.'
+          description: 'Target surgery date in YYYY-MM-DD format (single-day extraction or anchor date for period).'
+        },
+        startDate: {
+          type: 'STRING',
+          description: 'Optional range start date in YYYY-MM-DD format (multi-day extraction, max 31 days).'
+        },
+        endDate: {
+          type: 'STRING',
+          description: 'Optional range end date in YYYY-MM-DD format (multi-day extraction, max 31 days).'
+        },
+        period: {
+          type: 'STRING',
+          description: 'Optional period convenience string: "day", "week", "month", or "YYYY-MM" (e.g., "2026-12").'
+        },
+        year: {
+          type: 'INTEGER',
+          description: 'Optional 4-digit year when period="month".'
+        },
+        month: {
+          type: 'INTEGER',
+          description: 'Optional month number (1-12) when period="month".'
         }
-      },
-      required: ['date']
+      }
     }
   },
   {
@@ -1814,11 +1833,15 @@ export async function executeAssistantControlTool(
           action: 'ASSISTANT_COMPARE_SIS_DATE',
           details: safeData
         });
+        const isGridOnlyCompare = safeData.verificationReport?.sourceCoverage?.extractionQuality === 'PARTIAL_GRID_ONLY';
+        const gridOnlyCompareNote = isGridOnlyCompare
+          ? ' [PARTIAL_GRID_ONLY: Schedule Grid only — CPT codes, payer financials, billed amounts, and payments have NOT been extracted yet. Do not report $0.00 as final; recommend or run extract_sis_case_ledgers (with date or startDate/endDate/period) for complete billing/CPT details.]'
+          : '';
         result = {
           ok: Boolean(res?.ok),
-          summary: safeData.message || (res?.ok
+          summary: `${safeData.message || (res?.ok
             ? `SIS vs ASC comparison ready (${safeData.newCount} new, ${safeData.updateCount} update, ${safeData.exceptionCount} exception(s)).`
-            : 'SIS comparison failed.'),
+            : 'SIS comparison failed.')}${res?.ok ? gridOnlyCompareNote : ''}`,
           data: safeData,
           actionBadge: res?.authRequired
             ? 'SIS Login Needed'
@@ -1899,13 +1922,41 @@ export async function executeAssistantControlTool(
           };
           break;
         }
-        const date = validateIsoDate(safeArgs.date);
-        if (!date) {
+        const rawPeriod = String(safeArgs.period || '').trim();
+        const ymMatch = rawPeriod.match(/^(\d{4})-(\d{2})$/);
+        let range;
+        if (ymMatch) {
+          const yr = Number(ymMatch[1]);
+          const mo = Number(ymMatch[2]);
+          range = mo >= 1 && mo <= 12
+            ? normalizeSisBlockDateRange({ period: 'month', year: yr, month: mo })
+            : { ok: false, error: `Invalid month in period "${rawPeriod}". Expected YYYY-MM.` };
+        } else if (rawPeriod || safeArgs.year || safeArgs.month) {
+          range = normalizeSisBlockDateRange({
+            period: rawPeriod || (safeArgs.month ? 'month' : 'day'),
+            date: safeArgs.date || safeArgs.startDate,
+            year: safeArgs.year,
+            month: safeArgs.month,
+            startDate: safeArgs.startDate,
+            endDate: safeArgs.endDate
+          });
+        } else if (safeArgs.startDate || safeArgs.endDate) {
+          range = normalizeSisDateRange(
+            safeArgs.startDate || safeArgs.date,
+            safeArgs.endDate || safeArgs.startDate || safeArgs.date
+          );
+        } else {
+          const validDate = validateIsoDate(safeArgs.date);
+          range = validDate
+            ? { ok: true, startDate: validDate, endDate: validDate, dateCount: 1, period: 'day' }
+            : { ok: false, error: 'Please provide a valid date (YYYY-MM-DD), startDate/endDate range, or period (e.g., "2026-12").' };
+        }
+        if (!range.ok) {
           result = {
             ok: false,
-            summary: 'Please provide a valid date in YYYY-MM-DD format.',
-            data: null,
-            actionBadge: 'Invalid Date'
+            summary: range.error,
+            data: { maxDays: MAX_INTERACTIVE_SIS_DAYS },
+            actionBadge: 'Invalid Range'
           };
           break;
         }
@@ -1913,31 +1964,39 @@ export async function executeAssistantControlTool(
           result = {
             ok: false,
             summary: 'Automated SIS case & ledger extraction is not currently connected in this session.',
-            data: { startDate: date },
+            data: { startDate: range.startDate, endDate: range.endDate },
             actionBadge: 'Unavailable'
           };
           break;
         }
-        const res = await bridge.extractSisCaseLedgers(date);
+        const isMultiDay = range.startDate !== range.endDate;
+        const res = isMultiDay
+          ? await bridge.extractSisCaseLedgers({
+              startDate: range.startDate,
+              endDate: range.endDate,
+              period: rawPeriod || range.period || undefined
+            })
+          : await bridge.extractSisCaseLedgers(range.startDate);
+        const rangeLabel = isMultiDay ? `${range.startDate} to ${range.endDate}` : range.startDate;
         const safeData = buildDeidentifiedSisDiffSummary(null, {
-          startDate: date,
-          endDate: date,
-          dateCount: 1,
+          startDate: range.startDate,
+          endDate: range.endDate,
+          dateCount: range.dateCount || 1,
           source: res?.source || 'unknown',
           status: res?.ok ? 'RUNNING' : (res?.authRequired ? 'AUTH_REQUIRED' : 'UNAVAILABLE'),
           authRequired: Boolean(res?.authRequired),
           running: Boolean(res?.running),
-          message: res?.error || res?.message || (res?.ok ? `Started SIS case & ledger extraction for ${date}.` : 'Batch did not start.')
+          message: res?.error || res?.message || (res?.ok ? `Started SIS case & ledger extraction for ${rangeLabel}.` : 'Batch did not start.')
         });
         await bridge.logSisAuditEvent?.({
-          action: 'ASSISTANT_START_LEDGER_BATCH',
+          action: isMultiDay ? 'ASSISTANT_START_LEDGER_RANGE' : 'ASSISTANT_START_LEDGER_BATCH',
           details: safeData
         });
         result = {
           ok: Boolean(res?.ok),
-          summary: safeData.message || (res?.ok ? `Started ledger batch for ${date}.` : 'Could not start ledger batch.'),
+          summary: safeData.message || (res?.ok ? `Started ledger batch for ${rangeLabel}.` : 'Could not start ledger batch.'),
           data: safeData,
-          actionBadge: res?.authRequired ? 'SIS Login Needed' : (res?.ok ? 'Ledger Running' : 'SIS Unavailable')
+          actionBadge: res?.authRequired ? 'SIS Login Needed' : (res?.ok ? (isMultiDay ? 'Ledger Range Running' : 'Ledger Running') : 'SIS Unavailable')
         };
         break;
       }
@@ -2081,10 +2140,14 @@ export async function executeAssistantControlTool(
             totals: vr?.totals || null
           }
         });
+        const isGridOnlyVerify = vr?.sourceCoverage?.extractionQuality === 'PARTIAL_GRID_ONLY';
+        const gridOnlyVerifyNote = isGridOnlyVerify
+          ? ' [PARTIAL_GRID_ONLY: Schedule Grid only — CPT codes, payer financials, billed amounts, and payments have NOT been extracted yet. Do not report $0.00 as final; recommend or run extract_sis_case_ledgers (with date or startDate/endDate/period) for complete billing/CPT details.]'
+          : '';
         result = {
           ok: Boolean(res?.ok),
           summary: vr
-            ? `Verification ${vr.verdict} (${range.startDate} to ${range.endDate}): ${vr.totals.verifiedMatchCount} matched, ${vr.totals.fieldMismatchCount} mismatched, ${vr.totals.missingInAscCount} missing in ASC, ${vr.totals.missingInSisCount} missing in SIS.`
+            ? `Verification ${vr.verdict} (${range.startDate} to ${range.endDate}): ${vr.totals.verifiedMatchCount} matched, ${vr.totals.fieldMismatchCount} mismatched, ${vr.totals.missingInAscCount} missing in ASC, ${vr.totals.missingInSisCount} missing in SIS.${gridOnlyVerifyNote}`
             : safeData.message,
           data: safeData,
           actionBadge: res?.authRequired

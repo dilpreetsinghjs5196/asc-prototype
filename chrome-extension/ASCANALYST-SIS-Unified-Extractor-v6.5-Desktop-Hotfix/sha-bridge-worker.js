@@ -694,8 +694,13 @@ async function shaHandleExtractDateGrid(payload) {
     }
   }
 
+  const hasCptOrFinancial = rawCases.some((c) =>
+    (Array.isArray(c.cptCodes) && c.cptCodes.length > 0) ||
+    Boolean(c.charges || c.invoice || c.totalBalance || c.deposit)
+  );
   const rawPayload = {
     source: 'sis_unified_v6_5_extension',
+    extractionMode: hasCptOrFinancial ? 'FULL' : 'PARTIAL_GRID_ONLY',
     extractedAt: new Date().toISOString(),
     facility: resolved.binding.facility,
     facilityId: resolved.binding.facilityId || null,
@@ -1440,12 +1445,23 @@ async function shaHandleCaptureTracker(payload) {
   }
 
   // Wait up to 10s for the tracker view and table to finish loading
+  const extractionWarnings = [];
   await pauseFor(900);
-  let current = await shaExtractTrackerTables(tabId);
+  let current;
+  try {
+    current = await shaExtractTrackerTables(tabId);
+  } catch (err) {
+    extractionWarnings.push({ stage: 'initial_table_extract', error: String(err?.message || err).slice(0, 240) });
+    current = { headers: [], rows: [], loading: true, signature: '' };
+  }
   const deadline = Date.now() + 10000;
   while (Date.now() < deadline && (current.loading || (!current.headers.length && !current.rows.length))) {
     await pauseFor(500);
-    current = await shaExtractTrackerTables(tabId);
+    try {
+      current = await shaExtractTrackerTables(tabId);
+    } catch (err) {
+      extractionWarnings.push({ stage: 'poll_table_extract', error: String(err?.message || err).slice(0, 240) });
+    }
   }
 
   const combinedHeaders = current.headers || [];
@@ -1459,24 +1475,34 @@ async function shaHandleCaptureTracker(payload) {
       return {
         ok: false,
         authRequired: true,
-        data: { tracker, pagesCaptured, reason: midGate.reason },
+        data: { tracker, pagesCaptured, reason: midGate.reason, extractionWarnings },
         error: midGate.message
       };
     }
 
     if (page > 1) {
       const prevSig = current.signature;
-      const nextBtn = await shaClickSafeNextPage(tabId);
+      let nextBtn;
+      try {
+        nextBtn = await shaClickSafeNextPage(tabId);
+      } catch (err) {
+        extractionWarnings.push({ stage: 'next_page_click', page, error: String(err?.message || err).slice(0, 240) });
+        break;
+      }
       if (!nextBtn?.clicked) break;
       const waitUntil = Date.now() + 8000;
       let changed = false;
       while (Date.now() < waitUntil) {
         await pauseFor(450);
-        const probe = await shaExtractTrackerTables(tabId);
-        if (!probe.loading && probe.signature && probe.signature !== prevSig) {
-          current = probe;
-          changed = true;
-          break;
+        try {
+          const probe = await shaExtractTrackerTables(tabId);
+          if (!probe.loading && probe.signature && probe.signature !== prevSig) {
+            current = probe;
+            changed = true;
+            break;
+          }
+        } catch (err) {
+          extractionWarnings.push({ stage: 'page_table_extract', page, error: String(err?.message || err).slice(0, 240) });
         }
       }
       if (!changed) break;
@@ -1513,8 +1539,9 @@ async function shaHandleCaptureTracker(payload) {
         row_count: parsed.length,
         rows: parsed
       });
-    } catch {
+    } catch (err) {
       // Header shape differed; rawTables still carries full rows for staging preview.
+      extractionWarnings.push({ stage: 'adapter_parse', error: String(err?.message || err).slice(0, 240) });
     }
   }
 
@@ -1527,7 +1554,8 @@ async function shaHandleCaptureTracker(payload) {
     origin: resolved.binding.origin,
     pagesCaptured,
     records,
-    rawTables: combinedHeaders.length ? [{ headers: combinedHeaders, rows: combinedRows }] : []
+    rawTables: combinedHeaders.length ? [{ headers: combinedHeaders, rows: combinedRows }] : [],
+    ...(extractionWarnings.length ? { extractionWarnings } : {})
   };
 
   return {
@@ -1536,6 +1564,7 @@ async function shaHandleCaptureTracker(payload) {
       tracker,
       pagesCaptured,
       rowCount: combinedRows.length,
+      ...(extractionWarnings.length ? { extractionWarnings } : {}),
       rawPayload
     }
   };
@@ -1626,6 +1655,108 @@ async function shaHandleStartLedgerBatch(payload) {
   };
 }
 
+async function shaHandleStartLedgerRange(payload) {
+  const startDate = shaValidateIso(payload?.startDate || payload?.date);
+  const endDate = shaValidateIso(payload?.endDate || startDate);
+  if (!startDate || !endDate) return { ok: false, error: 'Valid YYYY-MM-DD startDate and endDate are required.' };
+  if (endDate < startDate) return { ok: false, error: 'endDate must be on or after startDate.' };
+
+  const busyReason = await shaCheckLegacyBusy();
+  if (busyReason) return { ok: false, error: busyReason };
+
+  const resolved = await resolveBoundSisTab(false);
+  if (!resolved.ok) {
+    return {
+      ok: false,
+      authRequired: Boolean(resolved.authRequired),
+      data: { startDate, endDate, reason: resolved.reason || null },
+      error: resolved.error
+    };
+  }
+
+  const tabId = resolved.tab.id;
+  const gate = await detectSisAuthGate(tabId, resolved.binding.origin);
+  if (gate.gated) {
+    return {
+      ok: false,
+      authRequired: true,
+      data: { startDate, endDate, reason: gate.reason },
+      error: gate.message
+    };
+  }
+
+  await unifiedVerify(tabId);
+  let cur = await gridDate(tabId);
+  if (!cur?.iso) {
+    const nav = await shaClickSidebarMenu(tabId, SHA_TRACKER_LABELS.schedule_grid);
+    if (!nav?.ok) {
+      return { ok: false, error: 'Schedule Grid is not visible and could not be opened from the sidebar.' };
+    }
+    const deadline = Date.now() + 8000;
+    while (Date.now() < deadline && !cur?.iso) {
+      await pauseFor(450);
+      cur = await gridDate(tabId).catch(() => null);
+    }
+    if (!cur?.iso) {
+      return { ok: false, error: 'Opened Schedule Grid but date picker did not load in time.' };
+    }
+  }
+
+  await chrome.storage.session.set({ unifiedTargetTab: tabId });
+
+  try {
+    if (typeof startRange === 'function') {
+      const started = await startRange({ start: startDate, end: endDate, resume: Boolean(payload?.resume) });
+      return {
+        ok: Boolean(started?.ok),
+        data: {
+          mode: 'range',
+          startDate,
+          endDate,
+          running: Boolean(started?.ok),
+          message: started?.message || (started?.ok ? `Started case & ledger range extraction (${startDate} to ${endDate}).` : 'Range batch did not start.')
+        },
+        ...(started?.ok ? {} : { error: started?.message || 'Range batch did not start.' })
+      };
+    }
+    if (startDate === endDate && typeof startBatch === 'function') {
+      const started = await startBatch(tabId);
+      return {
+        ok: Boolean(started?.ok),
+        data: {
+          mode: 'daily',
+          startDate,
+          endDate,
+          running: Boolean(started?.ok),
+          message: started?.message || (started?.ok ? `Started case & ledger extraction for ${startDate}.` : 'Batch did not start.')
+        },
+        ...(started?.ok ? {} : { error: started?.message || 'Batch did not start.' })
+      };
+    }
+    if (typeof startMonth === 'function' && startDate.slice(0, 7) === endDate.slice(0, 7)) {
+      const started = await startMonth({ month: startDate.slice(0, 7), resume: Boolean(payload?.resume) });
+      return {
+        ok: Boolean(started?.ok),
+        data: {
+          mode: 'month',
+          startDate,
+          endDate,
+          running: Boolean(started?.ok),
+          message: started?.message || (started?.ok ? `Started monthly ledger extraction (${startDate.slice(0, 7)}).` : 'Monthly batch did not start.')
+        },
+        ...(started?.ok ? {} : { error: started?.message || 'Monthly batch did not start.' })
+      };
+    }
+    return { ok: false, error: 'Ledger range engine (startRange) is unavailable in extension worker.' };
+  } catch (err) {
+    return {
+      ok: false,
+      data: { startDate, endDate },
+      error: String(err?.message || err)
+    };
+  }
+}
+
 async function shaHandleGetLedgerBatchStatus() {
   const batchState = typeof batchRead === 'function'
     ? await batchRead()
@@ -1669,17 +1800,26 @@ async function shaHandleGetLedgerBatchStatus() {
       title: r.title || '',
       status: r.status || 'UNKNOWN',
       surgeon: r.surgeon || details?.physician || '',
+      refPhysician: r.refPhysician || details?.refPhysician || '',
+      primaryInsurance: r.primaryInsurance || details?.primaryInsurance || '',
       procedure: r.procedure || details?.procedure || '',
+      cptCodes: Array.isArray(r.cptCodes) ? r.cptCodes : (Array.isArray(details?.cptCodes) ? details.cptCodes : []),
+      preOpDiagnosis: r.preOpDiagnosis || details?.preOpDiagnosis || '',
       anesthesia: r.anesthesia || details?.anesthesia || '',
       orRoom: r.orRoom || details?.orRoom || '',
       startTime: r.startTime || details?.startTime || '',
+      actualStartTime: r.actualStartTime || details?.actualStartTime || '',
+      actualEndTime: r.actualEndTime || details?.actualEndTime || '',
+      wheelsIn: r.wheelsIn || details?.wheelsIn || '',
+      wheelsOut: r.wheelsOut || details?.wheelsOut || '',
+      turnoverTime: r.turnoverTime || details?.turnoverTime || '',
       durationMinutes: r.durationMinutes ?? details?.durationMinutes ?? null,
       orTimeBooked: r.orTimeBooked || details?.orTimeBooked || '',
       deposit: r.deposit || details?.deposit || '',
       failedStage: r.failedStage || null,
       reason: r.reason || null,
       caseDetails: details,
-      invoice: r.status === 'COMPLETE' ? (r.invoice || null) : null
+      invoice: r.invoice || null
     };
   });
 
@@ -2306,7 +2446,7 @@ async function shaExtractOpenCaseDetails(tabId) {
       }
       if (!root) return { ok: false };
       const lines = raw.split(/\r?\n/).map(clean).filter(Boolean);
-      const labels = ['Patient Name', 'MRN', 'Physician', 'Ref. Physician', 'Ref Physician', 'Anes. Type', 'Anes Type', 'Procedure', 'Start Time', 'Duration', 'Deposit', 'OR', 'Room', 'Location', 'Insurance', 'Primary Ins.', 'Primary Insurance', 'Payer', 'Status'];
+      const labels = ['Patient Name', 'MRN', 'Physician', 'Ref. Physician', 'Ref Physician', 'Anes. Type', 'Anes Type', 'Procedure', 'CPT', 'CPT Code', 'CPT Codes', 'Procedure Code', 'Procedure Codes', 'Diagnosis', 'Pre-Op Diagnosis', 'Pre-Op Dx', 'Preop Diagnosis', 'Preop Dx', 'ICD-10', 'ICD10', 'ICD-10 Code', 'ICD-10 Codes', 'Start Time', 'Actual Start', 'Actual Start Time', 'Actual End', 'Actual End Time', 'Wheels In', 'Wheels Out', 'OR Time In', 'OR Time Out', 'OR In', 'OR Out', 'Turnover', 'Turnover Time', 'Duration', 'Deposit', 'OR', 'Room', 'Location', 'Insurance', 'Primary Ins.', 'Primary Insurance', 'Payer', 'Status'];
       const isLabel = (x) => labels.some((l) => new RegExp('^' + l.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*:?$', 'i').test(x));
       const valueAfter = (names) => {
         for (const name of names) {
@@ -2343,6 +2483,20 @@ async function shaExtractOpenCaseDetails(tabId) {
             ? `${durationMinutes}MINS`
             : `${Math.floor(durationMinutes / 60)}HR ${durationMinutes % 60}MINS`;
       const mrn = valueAfter(['MRN']).match(/\d{2,12}/)?.[0] || '';
+      const procedure = valueAfter(['Procedure']);
+      const cptRaw = valueAfter(['CPT Codes', 'CPT Code', 'CPT', 'Procedure Codes', 'Procedure Code']);
+      const cptSet = new Set();
+      for (const m of cptRaw.matchAll(/\b(\d{4}[0-9A-Za-z])\b/g)) cptSet.add(m[1].toUpperCase());
+      for (const m of raw.matchAll(/\b(?:CPT(?:\s*Codes?)?|Procedure\s*Codes?)\s*[:#]?\s*([0-9A-Za-z]{5})\b/gi)) cptSet.add(m[1].toUpperCase());
+      if (!cptSet.size && procedure) {
+        for (const m of procedure.matchAll(/(?:^|[\s(\[-])(\d{5})(?=$|[\s)\],;:-])/g)) cptSet.add(m[1]);
+      }
+      const preOpDiagnosis = valueAfter(['Pre-Op Diagnosis', 'Pre-Op Dx', 'Preop Diagnosis', 'Preop Dx', 'ICD-10 Codes', 'ICD-10 Code', 'ICD-10', 'ICD10', 'Diagnosis']);
+      const wheelsIn = valueAfter(['Wheels In', 'OR Time In', 'OR In']);
+      const wheelsOut = valueAfter(['Wheels Out', 'OR Time Out', 'OR Out']);
+      const actualStartTime = valueAfter(['Actual Start Time', 'Actual Start']) || wheelsIn;
+      const actualEndTime = valueAfter(['Actual End Time', 'Actual End']) || wheelsOut;
+      const turnoverTime = valueAfter(['Turnover Time', 'Turnover']);
       return {
         ok: true,
         facesheetAvailable: true,
@@ -2352,8 +2506,15 @@ async function shaExtractOpenCaseDetails(tabId) {
           physician: valueAfter(['Physician']),
           refPhysician: valueAfter(['Ref. Physician', 'Ref Physician']),
           anesthesia: valueAfter(['Anes. Type', 'Anes Type']),
-          procedure: valueAfter(['Procedure']),
+          procedure,
+          cptCodes: [...cptSet],
+          preOpDiagnosis,
           startTime: valueAfter(['Start Time']),
+          actualStartTime,
+          actualEndTime,
+          wheelsIn,
+          wheelsOut,
+          turnoverTime,
           durationRaw,
           durationMinutes,
           orTimeBooked,
@@ -2369,6 +2530,7 @@ async function shaExtractOpenCaseDetails(tabId) {
 }
 
 async function shaBuildVisualExtraction(tabId, binding, dateIso) {
+  const extractionWarnings = [];
   // 1. Open Case Details popup (highest detail when user or SHA clicked a surgery card)
   try {
     const cd = await shaExtractOpenCaseDetails(tabId);
@@ -2381,10 +2543,16 @@ async function shaBuildVisualExtraction(tabId, binding, dateIso) {
         facilityId: binding?.facilityId || null,
         origin: binding?.origin || null,
         ...(dateIso ? { dateRange: { startDate: dateIso, endDate: dateIso } } : {}),
+        ...(extractionWarnings.length ? { extractionWarnings } : {}),
         cases: [{
           date: dateIso || '',
           orRoom: d.orRoom || '',
           startTime: d.startTime || null,
+          actualStartTime: d.actualStartTime || null,
+          actualEndTime: d.actualEndTime || null,
+          wheelsIn: d.wheelsIn || null,
+          wheelsOut: d.wheelsOut || null,
+          turnoverTime: d.turnoverTime || null,
           durationMinutes: d.durationMinutes ?? null,
           orTimeBooked: d.orTimeBooked || '',
           mrn: d.mrn || '',
@@ -2392,6 +2560,8 @@ async function shaBuildVisualExtraction(tabId, binding, dateIso) {
           surgeonName: d.physician || '',
           refPhysician: d.refPhysician || '',
           procedureName: d.procedure || '',
+          cptCodes: Array.isArray(d.cptCodes) ? d.cptCodes : [],
+          preOpDiagnosis: d.preOpDiagnosis || '',
           anesthesia: d.anesthesia || '',
           primaryInsurance: d.primaryInsurance || '',
           deposit: d.deposit || '',
@@ -2403,10 +2573,18 @@ async function shaBuildVisualExtraction(tabId, binding, dateIso) {
         date: dateIso || null,
         orRoom: d.orRoom || '',
         startTime: d.startTime || null,
+        actualStartTime: d.actualStartTime || null,
+        actualEndTime: d.actualEndTime || null,
+        wheelsIn: d.wheelsIn || null,
+        wheelsOut: d.wheelsOut || null,
+        turnoverTime: d.turnoverTime || null,
         durationMinutes: d.durationMinutes ?? null,
         orTimeBooked: d.orTimeBooked || '',
         surgeon: d.physician || '',
+        refPhysician: d.refPhysician || '',
         procedure: d.procedure || '',
+        cptCodes: Array.isArray(d.cptCodes) ? d.cptCodes : [],
+        hasDiagnosis: Boolean(d.preOpDiagnosis),
         anesthesia: d.anesthesia || '',
         primaryInsurance: d.primaryInsurance || '',
         deposit: d.deposit || '',
@@ -2415,10 +2593,10 @@ async function shaBuildVisualExtraction(tabId, binding, dateIso) {
         hasMrn: Boolean(d.mrn),
         facesheetAvailable: Boolean(cd.facesheetAvailable)
       };
-      return { kind: 'case_details', rowCount: 1, rawPayload, extractedCaseSummary };
+      return { kind: 'case_details', rowCount: 1, rawPayload, extractedCaseSummary, ...(extractionWarnings.length ? { extractionWarnings } : {}) };
     }
-  } catch {
-    // Fall through to grid / tracker extraction
+  } catch (err) {
+    extractionWarnings.push({ stage: 'case_details', error: String(err?.message || err).slice(0, 240) });
   }
 
   // 1b. Block Schedule FullCalendar grid (Zero-PHI: surgeon names, rooms, start/end times only)
@@ -2430,6 +2608,7 @@ async function shaBuildVisualExtraction(tabId, binding, dateIso) {
       return {
         kind: 'block_schedule',
         rowCount: blocks.length,
+        ...(extractionWarnings.length ? { extractionWarnings } : {}),
         rawPayload: {
           source: 'sis_unified_v6_5_block_schedule',
           detectedTracker: 'BLOCK_SCHEDULE',
@@ -2438,13 +2617,14 @@ async function shaBuildVisualExtraction(tabId, binding, dateIso) {
           facilityId: binding?.facilityId || null,
           origin: binding?.origin || null,
           ...(targetDate ? { dateRange: { startDate: targetDate, endDate: targetDate } } : {}),
+          ...(extractionWarnings.length ? { extractionWarnings } : {}),
           blocks
         },
         extractedCaseSummary: null
       };
     }
-  } catch {
-    // Fall through to Schedule Grid / tracker extraction
+  } catch (err) {
+    extractionWarnings.push({ stage: 'block_schedule', error: String(err?.message || err).slice(0, 240) });
   }
 
   // 2. Visible Schedule Grid
@@ -2455,11 +2635,13 @@ async function shaBuildVisualExtraction(tabId, binding, dateIso) {
       if (parsedRows.length > 0) {
         const rawPayload = {
           source: 'sis_unified_v6_5_visual_schedule_grid',
+          extractionMode: 'PARTIAL_GRID_ONLY',
           extractedAt: new Date().toISOString(),
           facility: binding?.facility || null,
           facilityId: binding?.facilityId || null,
           origin: binding?.origin || null,
           dateRange: { startDate: dateIso, endDate: dateIso },
+          ...(extractionWarnings.length ? { extractionWarnings } : {}),
           cases: parsedRows.map((c) => ({
             date: c.date,
             orRoom: c.orRoom || '',
@@ -2483,10 +2665,10 @@ async function shaBuildVisualExtraction(tabId, binding, dateIso) {
             ])
           }]
         };
-        return { kind: 'schedule_grid', rowCount: parsedRows.length, rawPayload, extractedCaseSummary: null };
+        return { kind: 'schedule_grid', rowCount: parsedRows.length, rawPayload, extractedCaseSummary: null, ...(extractionWarnings.length ? { extractionWarnings } : {}) };
       }
-    } catch {
-      // Fall through to tracker table extraction
+    } catch (err) {
+      extractionWarnings.push({ stage: 'schedule_grid', error: String(err?.message || err).slice(0, 240) });
     }
   }
 
@@ -2501,22 +2683,24 @@ async function shaBuildVisualExtraction(tabId, binding, dateIso) {
       return {
         kind: allTables.length > 1 ? 'multi_table' : 'tracker_table',
         rowCount: totalRows,
+        ...(extractionWarnings.length ? { extractionWarnings } : {}),
         rawPayload: {
           source: 'sis_unified_v6_5_visual_extract',
           extractedAt: new Date().toISOString(),
           facility: binding?.facility || null,
           facilityId: binding?.facilityId || null,
           origin: binding?.origin || null,
+          ...(extractionWarnings.length ? { extractionWarnings } : {}),
           rawTables: allTables.map((t) => ({ title: t.title || '', headers: t.headers, rows: t.rows }))
         },
         extractedCaseSummary: null
       };
     }
-  } catch {
-    // ignore
+  } catch (err) {
+    extractionWarnings.push({ stage: 'tracker_table', error: String(err?.message || err).slice(0, 240) });
   }
 
-  return null;
+  return extractionWarnings.length ? { kind: null, rowCount: 0, rawPayload: null, extractedCaseSummary: null, extractionWarnings } : null;
 }
 
 async function shaHandleInspectSisVisual(payload) {
@@ -2634,6 +2818,7 @@ async function shaHandleInspectSisVisual(payload) {
       extractionKind: extraction?.kind || null,
       safeElements: (scan.safeElements || []).map(({ refId, role, label, region, kind }) => ({ refId, role, label, region, kind: kind || 'control' })),
       redactedImage,
+      ...(extraction?.extractionWarnings?.length ? { extractionWarnings: extraction.extractionWarnings } : {}),
       ...(extraction?.rawPayload ? { rawPayload: extraction.rawPayload, rowCount: extraction.rowCount } : {})
     }
   };
@@ -2912,6 +3097,7 @@ async function shaHandleClickSisElement(payload) {
             safeElements: (afterScan.safeElements || []).map(({ refId: r, role, label, region, kind }) => ({ refId: r, role, label, region, kind: kind || 'control' }))
           }
           : null,
+        ...(extraction?.extractionWarnings?.length ? { extractionWarnings: extraction.extractionWarnings } : {}),
         ...(extraction?.rawPayload ? { rawPayload: extraction.rawPayload, rowCount: extraction.rowCount } : {})
       }
     };
@@ -2945,6 +3131,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return await shaHandleExtractBlockSchedule(message.payload);
       case 'START_LEDGER_BATCH':
         return await shaHandleStartLedgerBatch(message.payload);
+      case 'START_LEDGER_RANGE':
+        return await shaHandleStartLedgerRange(message.payload);
       case 'GET_LEDGER_BATCH_STATUS':
         return await shaHandleGetLedgerBatchStatus();
       case 'STOP_LEDGER_BATCH':

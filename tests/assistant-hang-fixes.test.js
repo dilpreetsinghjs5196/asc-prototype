@@ -25,7 +25,7 @@ describe('Assistant SHA Hang / Deadlock Regression Guards', () => {
     const src = fs.readFileSync('src/lib/gemini.js', 'utf8');
     assert.match(src, /withTimeout\(db\.getSettings\(\), 4000, 'Settings lookup'\)/);
     assert.match(src, /SETTINGS_CACHE_TTL_MS/);
-    assert.match(src, /const turnDeadline = Date\.now\(\) \+ 38000;/);
+    assert.match(src, /(const|let) turnDeadline = Date\.now\(\) \+ 38000;/);
     assert.match(src, /toolTimeoutMs/);
     assert.match(src, /if \(!apiKey \|\| signal\?\.aborted\) return null;/);
     assert.match(src, /controller\.abort\(\), 4000\)/);

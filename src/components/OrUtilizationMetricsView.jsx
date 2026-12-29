@@ -26,11 +26,13 @@ import {
   filterSurgeonBlockUtilization
 } from '../services/orUtilizationMetricsService';
 import { buildLiveOrAndBlockUtilization } from '../services/liveCaseLogAnalyticsService';
+import { formatSurgeonLabel } from '../utils/caseIdentity';
 import { db } from '../lib/supabase';
 import './OrUtilizationMetricsView.css';
 
 export default function OrUtilizationMetricsView({
   surgeries: propSurgeries,
+  patients: _patients = [],
   operatingRooms: propOperatingRooms = null,
   orBlockSchedule: propOrBlockSchedule = null,
   blockDefinitions: propBlockDefinitions = null,
@@ -966,10 +968,10 @@ export default function OrUtilizationMetricsView({
                 { key: 'room_name', header: 'Suite', render: (r) => <span className="badge-room" style={{ whiteSpace: 'nowrap' }}>{r.room_name}</span> },
                 {
                   key: 'case_index',
-                  header: 'Case #',
+                  header: 'Seq',
                   render: (r) => (
                     <span className="cell-subtext" style={{ whiteSpace: 'nowrap' }}>
-                      Case {r.case_index} of {r.cases_in_room_day}
+                      {r.case_index} of {r.cases_in_room_day}
                     </span>
                   )
                 },
@@ -979,7 +981,7 @@ export default function OrUtilizationMetricsView({
                   cellStyle: { whiteSpace: 'nowrap' },
                   render: (r) => <span>{r.start_time}–{r.end_time}</span>
                 },
-                { key: 'surgeon_name', header: 'Surgeon', render: (r) => <strong>{r.surgeon_name}</strong> },
+                { key: 'surgeon_name', header: 'Surgeon', render: (r) => <strong>{formatSurgeonLabel(r.surgeon_name)}</strong> },
                 { key: 'procedure_label', header: 'Procedure / CPT', render: (r) => <span className="cell-subtext">{r.procedure_label}</span> },
                 { key: 'duration_minutes', header: 'Duration', render: (r) => <span>{r.duration_minutes}m</span> },
                 {

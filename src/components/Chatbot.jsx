@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Sparkles, Send, Mic, MicOff, Lock, Volume2, VolumeX, MessageSquare, Radio, Play, Square, PanelRightClose, Globe, AudioLines, Copy, Check, X, Wrench, AlertTriangle, BookOpen, Trash2, RotateCcw, Mail, ExternalLink } from 'lucide-react';
+import { Sparkles, Send, Mic, MicOff, Lock, Volume2, VolumeX, MessageSquare, Radio, Play, Square, PanelRightClose, Globe, AudioLines, Copy, Check, X, Wrench, AlertTriangle, BookOpen, Trash2, RotateCcw, Mail, ExternalLink, ShieldCheck } from 'lucide-react';
 import { db } from '../lib/supabase';
 import { sendMessageToGemini, synthesizeHumanSpeech, getSettingsAndKey } from '../lib/gemini';
 import { createGeminiLiveSession } from '../lib/geminiLiveAudio';
@@ -52,6 +52,14 @@ import {
   buildMailtoUrl,
   sendAssistantEmail
 } from '../services/assistantEmailService.js';
+import {
+  TOOL_REGISTRY,
+  DEFAULT_SUGGESTED_PROMPTS,
+  processAnalystQuery,
+  executeToolCall,
+  EXECUTION_STATUSES
+} from '../services/aiAnalystService.js';
+import { rbacService } from '../lib/rbacService.js';
 
 // Minimal valid 44-byte silent WAV data URI used solely to unlock HTMLAudioElement inside a user gesture
 const SILENT_WAV_DATA_URI = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
@@ -187,6 +195,11 @@ const Chatbot = ({
   const [speakingMessageId, setSpeakingMessageId] = useState(null);
   const [showMemoryPanel, setShowMemoryPanel] = useState(false);
   const [savedMemories, setSavedMemories] = useState([]);
+  // Integrated Tool-Gated Intelligence Gateway (merged from Ask ASCANALYST)
+  const [showToolsPanel, setShowToolsPanel] = useState(false);
+  const [toolsPanelTab, setToolsPanelTab] = useState('prompts'); // 'prompts' | 'catalog' | 'audit'
+  const [analystAuditLogs, setAnalystAuditLogs] = useState([]);
+  const [runningToolName, setRunningToolName] = useState(null);
 
   const refreshMemories = useCallback((overrideFacId) => {
     const facId = overrideFacId || appViewState?.facilityId || db.getActiveFacility?.()?.id || 'default';
@@ -2527,6 +2540,157 @@ Privacy Safeguard (HIPAA § 164.514): Individual patient Protected Health Inform
     }
   };
 
+  const buildAnalystSessionContext = useCallback((cache = null) => {
+    const activeRole = rbacService.normalizeRole(userRole || authUserRef.current?.role) || 'facility_admin';
+    const facId = appViewStateRef.current?.facilityId || cache?.activeFacility?.id || db.getActiveFacility?.()?.id || 'facility_default';
+    const uid = authUserRef.current?.id || authUserRef.current?.email || 'facility_user';
+    const hasLiveSurgeries = Array.isArray(cache?.surgies);
+    return {
+      facilityId: facId,
+      userId: uid,
+      role: activeRole,
+      liveContext: hasLiveSurgeries
+        ? {
+            surgeries: cache.surgies,
+            allSurgeries: cache.surgies,
+            surgeons: cache.surgs || [],
+            patients: cache.pats || [],
+            cptCodes: cache.cpts || [],
+            payers: cache.payersList || [],
+            operatingRooms: cache.roomsList || [],
+            orBlockSchedule: cache.orBlocks || [],
+            orBlockDefinitions: cache.orBlockDefinitions || [],
+            roomStaffingWindows: cache.roomStaffingWindows || [],
+            staffList: cache.staffList || [],
+            claims: cache.claimsList || [],
+            edi835Batches: cache.edi835Batches || [],
+            rcmPaymentBatches: cache.rcmPaymentBatches || [],
+            rcmPatientBalances: cache.rcmPatientBalances || [],
+            activeFacility: cache.activeFacility || null
+          }
+        : null
+    };
+  }, [userRole]);
+
+  const appendAuditEntries = useCallback((entries = [], role = 'facility_admin') => {
+    if (!Array.isArray(entries) || entries.length === 0) return;
+    const nowIso = new Date().toISOString();
+    const formatted = entries.map((entry, idx) => ({
+      id: `sha-audit-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+      toolName: entry.toolName || 'unknown_tool',
+      status: entry.status || EXECUTION_STATUSES.SUCCESS,
+      durationMs: Number(entry.durationMs ?? 0),
+      role: entry.role || role,
+      executionHash: entry.executionHash || '',
+      timestamp: entry.timestamp || nowIso
+    }));
+    setAnalystAuditLogs((prev) => [...formatted, ...prev].slice(0, 100));
+  }, []);
+
+  const cleanMarkdownForChat = (md = '') =>
+    String(md || '')
+      .replace(/^###\s+/gm, '')
+      .replace(/\*\*(.*?)\*\*/g, '$1')
+      .replace(/`([^`]+)`/g, '$1')
+      .trim();
+
+  const handleRunExecutiveQuery = useCallback(async (promptText) => {
+    if (!promptText || isLoading) return;
+    if (isSoundOnRef.current) unlockSpeechSynthesis();
+    setShowToolsPanel(false);
+    setActiveTab('text');
+
+    const userMsg = {
+      id: Date.now(),
+      type: 'user',
+      text: promptText,
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    };
+    setMessages((prev) => [...prev, userMsg]);
+    setIsLoading(true);
+
+    try {
+      const latestData = dbCacheRef.current || (refreshDatabaseContextRef.current ? await refreshDatabaseContextRef.current(false) : null);
+      const sessionCtx = buildAnalystSessionContext(latestData);
+      const res = processAnalystQuery(promptText, [], sessionCtx);
+      const logs = Array.isArray(res.auditLogs) ? res.auditLogs : [];
+      appendAuditEntries(logs, sessionCtx.role);
+
+      const safeReply = cleanMarkdownForChat(res.markdownText || res.messageText || 'Analysis complete.');
+      const citationsText = Array.isArray(res.citations) && res.citations.length > 0
+        ? `\n\nSources: ${res.citations.map((c) => `${c.source} (${c.metric}: ${c.value})`).join(' · ')}`
+        : '';
+      const actions = logs.map((l, idx) => ({
+        id: `tool-${Date.now()}-${idx}`,
+        toolName: l.toolName,
+        label: l.toolName,
+        ok: l.status === EXECUTION_STATUSES.SUCCESS
+      }));
+
+      const botMsg = {
+        id: Date.now() + 1,
+        type: 'bot',
+        text: `${safeReply}${citationsText}`,
+        actions,
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      };
+      setMessages((prev) => [...prev, botMsg]);
+      if (isSoundOnRef.current) {
+        speakMessage(safeReply, selectedLangRef.current, { messageId: botMsg.id });
+      }
+    } catch (err) {
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: Date.now() + 1,
+          type: 'bot',
+          text: `Unable to execute analytical query: ${err.message}`,
+          time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        }
+      ]);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [isLoading, buildAnalystSessionContext, appendAuditEntries, speakMessage, unlockSpeechSynthesis]);
+
+  const handleRunToolContract = useCallback(async (toolName) => {
+    if (!toolName || runningToolName) return;
+    setRunningToolName(toolName);
+    setActiveTab('text');
+    try {
+      const latestData = dbCacheRef.current || (refreshDatabaseContextRef.current ? await refreshDatabaseContextRef.current(false) : null);
+      const sessionCtx = buildAnalystSessionContext(latestData);
+      const result = executeToolCall(toolName, {}, sessionCtx);
+      appendAuditEntries([
+        {
+          toolName: result.toolName,
+          status: result.status,
+          durationMs: result.durationMs,
+          executionHash: result.executionHash
+        }
+      ], sessionCtx.role);
+
+      const preview = result.status === EXECUTION_STATUSES.SUCCESS
+        ? (() => {
+            const raw = JSON.stringify(result.data, null, 2);
+            return raw.length > 900 ? `${raw.slice(0, 900)}\n…(truncated)` : raw;
+          })()
+        : `Blocked/Failed: ${result.error || 'Unknown error'}`;
+
+      const botMsg = {
+        id: Date.now() + 1,
+        type: 'bot',
+        text: `Tool Executed: ${result.toolName} (${result.status} · ${result.durationMs}ms)\nHash: ${(result.executionHash || '').slice(0, 12)}…\n\n${preview}`,
+        actions: [{ id: `tc-${Date.now()}`, toolName: result.toolName, label: result.toolName, ok: result.status === EXECUTION_STATUSES.SUCCESS }],
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      };
+      setMessages((prev) => [...prev, botMsg]);
+      setShowToolsPanel(false);
+    } finally {
+      setRunningToolName(null);
+    }
+  }, [runningToolName, buildAnalystSessionContext, appendAuditEntries]);
+
   const handleSend = async (e) => {
     e.preventDefault();
     if (!input.trim() || isLoading) return;
@@ -2630,8 +2794,25 @@ Privacy Safeguard (HIPAA § 164.514): Individual patient Protected Health Inform
             <div className="chatbot-header-actions">
               <button
                 type="button"
+                className={`chatbot-close-btn chatbot-memory-btn ${showToolsPanel ? 'active' : ''}`}
+                onClick={() => {
+                  setShowMemoryPanel(false);
+                  setShowToolsPanel((prev) => !prev);
+                }}
+                aria-label="Toggle Executive Tools, Queries & Audit Ledger"
+                aria-expanded={showToolsPanel}
+                title={`Executive Queries, ${Object.keys(TOOL_REGISTRY).length} Gated Tools & Audit Ledger (${analystAuditLogs.length} calls)`}
+              >
+                <ShieldCheck size={16} />
+                {analystAuditLogs.length > 0 && (
+                  <span className="chatbot-memory-count">{analystAuditLogs.length}</span>
+                )}
+              </button>
+              <button
+                type="button"
                 className={`chatbot-close-btn chatbot-memory-btn ${showMemoryPanel ? 'active' : ''}`}
                 onClick={() => {
+                  setShowToolsPanel(false);
                   refreshMemories();
                   setShowMemoryPanel((prev) => !prev);
                 }}
@@ -2750,6 +2931,128 @@ Privacy Safeguard (HIPAA § 164.514): Individual patient Protected Health Inform
               ))}
             </select>
           </div>
+
+          {showToolsPanel && (() => {
+            const toolList = Object.values(TOOL_REGISTRY);
+            const totalCalls = analystAuditLogs.length;
+            const successCalls = analystAuditLogs.filter((l) => l.status === EXECUTION_STATUSES.SUCCESS).length;
+            const avgMs = totalCalls > 0
+              ? (analystAuditLogs.reduce((sum, l) => sum + Number(l.durationMs || 0), 0) / totalCalls).toFixed(1)
+              : null;
+            const successRate = totalCalls > 0 ? ((successCalls / totalCalls) * 100).toFixed(0) : null;
+            return (
+              <div className="chatbot-memory-panel sha-tools-panel" data-testid="assistant-tools-panel">
+                <div className="chatbot-memory-panel-header">
+                  <span>Executive Tools &amp; Audit (Zero-PHI)</span>
+                  <div className="sha-tools-subtabs">
+                    <button
+                      type="button"
+                      className={`sha-tools-subtab ${toolsPanelTab === 'prompts' ? 'active' : ''}`}
+                      onClick={() => setToolsPanelTab('prompts')}
+                    >
+                      Queries ({DEFAULT_SUGGESTED_PROMPTS.length})
+                    </button>
+                    <button
+                      type="button"
+                      className={`sha-tools-subtab ${toolsPanelTab === 'catalog' ? 'active' : ''}`}
+                      onClick={() => setToolsPanelTab('catalog')}
+                    >
+                      Tools ({toolList.length})
+                    </button>
+                    <button
+                      type="button"
+                      className={`sha-tools-subtab ${toolsPanelTab === 'audit' ? 'active' : ''}`}
+                      onClick={() => setToolsPanelTab('audit')}
+                    >
+                      Audit ({totalCalls})
+                    </button>
+                  </div>
+                </div>
+
+                {toolsPanelTab === 'prompts' && (
+                  <div className="sha-tools-list">
+                    {DEFAULT_SUGGESTED_PROMPTS.map((q, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        className="sha-tools-prompt-btn"
+                        disabled={isLoading}
+                        onClick={() => handleRunExecutiveQuery(q)}
+                      >
+                        <Sparkles size={12} aria-hidden="true" />
+                        <span>{q}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {toolsPanelTab === 'catalog' && (
+                  <div className="sha-tools-list">
+                    {toolList.map((t) => (
+                      <div key={t.name} className="sha-tools-item">
+                        <div className="sha-tools-item-top">
+                          <span className="sha-tools-name">{t.name}</span>
+                          <button
+                            type="button"
+                            className="sha-tools-run-btn"
+                            disabled={runningToolName === t.name}
+                            onClick={() => handleRunToolContract(t.name)}
+                          >
+                            {runningToolName === t.name ? 'Running…' : 'Run'}
+                          </button>
+                        </div>
+                        <div className="sha-tools-meta">
+                          <span className="chatbot-memory-pill">{t.category}</span>
+                          <span className="sha-tools-role">Role: {t.requiredRole || 'viewer'}</span>
+                        </div>
+                        <div className="sha-tools-desc">{t.description}</div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {toolsPanelTab === 'audit' && (
+                  <div className="sha-tools-audit-wrap">
+                    <div className="sha-tools-kpi-grid">
+                      <div className="sha-tools-kpi">
+                        <span className="sha-tools-kpi-val">{totalCalls}</span>
+                        <span className="sha-tools-kpi-lbl">Tool Calls</span>
+                      </div>
+                      <div className="sha-tools-kpi">
+                        <span className="sha-tools-kpi-val">{avgMs !== null ? `${avgMs}ms` : 'N/A'}</span>
+                        <span className="sha-tools-kpi-lbl">Avg Latency</span>
+                      </div>
+                      <div className="sha-tools-kpi">
+                        <span className="sha-tools-kpi-val">{successRate !== null ? `${successRate}%` : 'N/A'}</span>
+                        <span className="sha-tools-kpi-lbl">Success</span>
+                      </div>
+                    </div>
+                    <div className="sha-tools-list">
+                      {analystAuditLogs.length === 0 ? (
+                        <div className="chatbot-memory-empty">No tool calls recorded in this session yet. Run a query or tool contract to verify SHA-256 provenance.</div>
+                      ) : (
+                        analystAuditLogs.map((log) => (
+                          <div key={log.id} className="sha-tools-audit-row">
+                            <div className="sha-tools-item-top">
+                              <span className="sha-tools-name">{log.toolName}</span>
+                              <span className={`sha-tools-status ${log.status === EXECUTION_STATUSES.SUCCESS ? 'ok' : 'err'}`}>
+                                {log.status}
+                              </span>
+                            </div>
+                            <div className="sha-tools-meta">
+                              <span>{log.durationMs}ms</span>
+                              <span>Role: {log.role}</span>
+                              <span title={log.executionHash}>SHA: {(log.executionHash || '').slice(0, 10)}…</span>
+                            </div>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
 
           {showMemoryPanel && (
             <div className="chatbot-memory-panel" data-testid="assistant-memory-panel">
@@ -2917,6 +3220,27 @@ Privacy Safeguard (HIPAA § 164.514): Individual patient Protected Health Inform
             <>
               {/* Messages Area */}
               <div className="chatbot-messages">
+                {messages.length <= 1 && (
+                  <div className="sha-exec-prompts" aria-label="Suggested executive queries">
+                    <div className="sha-exec-prompts-label">
+                      <ShieldCheck size={12} aria-hidden="true" />
+                      <span>Quick Executive Queries (Tool-Gated)</span>
+                    </div>
+                    <div className="sha-proactive-chips">
+                      {DEFAULT_SUGGESTED_PROMPTS.map((q, idx) => (
+                        <button
+                          key={idx}
+                          type="button"
+                          className="sha-proactive-chip severity-medium"
+                          disabled={isLoading}
+                          onClick={() => handleRunExecutiveQuery(q)}
+                        >
+                          {q}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
                 {messages.map((msg) => {
                   const isThisSpeaking = speakingMessageId === msg.id;
                   return (

@@ -3,6 +3,7 @@ import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, BarChart, 
 import { DollarSign, Clock, TrendingUp, Search, Sparkles, ArrowRight, Calculator, ChevronLeft, ChevronRight, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import TermTooltip from './TermTooltip';
 import MetricCalculationModal from './MetricCalculationModal';
+import DataConfidenceBadge from './ui/DataConfidenceBadge';
 import {
   buildCommandCenterMetricPayload,
   computeAvgRevenuePerCaseMetrics,
@@ -251,6 +252,7 @@ export default function CommandCenter({
       activeRoomDaysCount: cap.activeRoomDaysCount || 0,
       avgDailyRoomMins: cap.avgDailyStaffedMinsPerActiveRoomDay || avgDailyRoomMins,
       totalUnusedOrMins: cap.totalUnusedOrMinutes || 0,
+      hasEstimatedTurnover: Number(cap.default25mTurnoverCasesCount || 0) > 0 || Number(cap.totalImputedTurnoverMinutes || 0) > 0,
       profitableMins,
       profitableCaseCount,
       totalTurnoverMins,
@@ -371,7 +373,15 @@ export default function CommandCenter({
     }
     const windowSize = 6;
     const minEnd = Math.min(windowSize, total);
-    const endIdx = Math.max(minEnd, total - orTrendOffset * windowSize);
+    let anchorEnd = total;
+    if (timeframe !== 'All' && filterDate) {
+      const anchorMonth = formatLocalIsoDate(filterDate).slice(0, 7);
+      if (/^\d{4}-\d{2}$/.test(anchorMonth)) {
+        const idx = allOrUtilMonths.reduce((acc, m, i) => (m.isoMonth <= anchorMonth ? i + 1 : acc), 0);
+        if (idx > 0) anchorEnd = Math.max(minEnd, idx);
+      }
+    }
+    const endIdx = Math.min(total, Math.max(minEnd, anchorEnd - orTrendOffset * windowSize));
     const startIdx = Math.max(0, endIdx - windowSize);
     const items = allOrUtilMonths.slice(startIdx, endIdx);
     const rangeLabel = items.length > 1
@@ -380,10 +390,10 @@ export default function CommandCenter({
     return {
       items,
       canPrev: startIdx > 0,
-      canNext: orTrendOffset > 0 && endIdx < total,
+      canNext: endIdx < total,
       rangeLabel
     };
-  }, [allOrUtilMonths, orTrendOffset]);
+  }, [allOrUtilMonths, orTrendOffset, timeframe, filterDate]);
 
   const orUtilTrend = orTrendWindow.items;
 
@@ -657,6 +667,9 @@ export default function CommandCenter({
           </div>
           <span className="kpi-value">{kpis.orUtil}%</span>
           <span className="kpi-click-hint"><Calculator size={11} /> Includes TO · In-room: {kpis.orUtilRaw}% · Unused OR: {Number((kpis.totalUnusedOrMins / 60).toFixed(2))}h ({Number(kpis.totalUnusedOrMins.toFixed(2))}m) · Click to see calculation</span>
+          <div style={{ marginTop: '4px' }}>
+            <DataConfidenceBadge status={filteredSurgeries.length === 0 ? 'no_activity' : (kpis.hasEstimatedTurnover ? 'estimated' : 'recorded_actual')} compact />
+          </div>
           <div className="sparkline-container">
             <svg viewBox="0 0 100 30" width="100%" height="100%" preserveAspectRatio="none">
               <path d="M0,25 Q15,10 30,22 T60,8 T90,12 T100,5" fill="none" stroke="var(--color-blue)" strokeWidth="2" />
@@ -677,6 +690,9 @@ export default function CommandCenter({
             <div className="kpi-icon-container green"><TrendingUp size={12} /></div>
           </div>
           <span className="kpi-value">{kpis.profitableUtil}%</span>
+          <div style={{ marginTop: '4px' }}>
+            <DataConfidenceBadge status={filteredSurgeries.length === 0 ? 'no_activity' : 'estimated'} compact />
+          </div>
           <span className="kpi-click-hint"><Calculator size={11} /> Click to see calculation</span>
           <div className="sparkline-container">
             <svg viewBox="0 0 100 30" width="100%" height="100%" preserveAspectRatio="none">
@@ -698,6 +714,9 @@ export default function CommandCenter({
             <div className="kpi-icon-container blue"><DollarSign size={12} /></div>
           </div>
           <span className="kpi-value">${Number(kpis.revPerHour || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+          <div style={{ marginTop: '4px' }}>
+            <DataConfidenceBadge status={filteredSurgeries.length === 0 ? 'no_activity' : 'recorded_actual'} compact />
+          </div>
           <span className="kpi-click-hint"><Calculator size={11} /> Click to see calculation</span>
           <div className="sparkline-container">
             <svg viewBox="0 0 100 30" width="100%" height="100%" preserveAspectRatio="none">
@@ -824,7 +843,7 @@ export default function CommandCenter({
                   className="or-trend-nav-btn"
                   aria-label="Next 6 months"
                   disabled={!orTrendWindow.canNext}
-                  onClick={() => setOrTrendOffset((prev) => Math.max(0, prev - 1))}
+                  onClick={() => setOrTrendOffset((prev) => prev - 1)}
                   title="Next 6 months"
                 >
                   <span>Next 6M</span>

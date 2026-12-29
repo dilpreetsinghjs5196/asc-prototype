@@ -161,16 +161,21 @@ describe('Phase A4 — OR Utilization Metrics & Benchmarking Engine Test Suite',
       assert.strictEqual(or1Day.in_room_case_minutes, 120);
       assert.strictEqual(or1Day.prime_time_staffed_minutes, 480);
       assert.strictEqual(or1Day.prime_time_case_minutes, 120);
-      assert.strictEqual(or1Day.unused_or_minutes, 420);
+      // Surgical-only unused (excluding imputed 25m default turnover) = 540 - 120 = 420m
+      assert.strictEqual(or1Day.surgical_unused_or_minutes, 420);
+      assert.strictEqual(or1Day.recorded_turnover_minutes, 0);
+      assert.strictEqual(or1Day.imputed_turnover_minutes, 25);
+      // Occupied unused (including approved 25m default turnover rule) = 540 - (120 + 25) = 395m
+      assert.strictEqual(or1Day.unused_or_minutes, 395);
       assert.strictEqual(or1Day.raw_utilization_pct, 22.22);
       assert.strictEqual(Number(or1Day.raw_utilization_pct.toFixed(1)), 22.2);
 
-      // Facility summary reflects only active OR-days (540 staffed, 120 in-room, 420 unused)
+      // Facility summary reflects only active OR-days (540 staffed, 120 in-room, 25m imputed TO, 395 unused)
       assert.strictEqual(result.facilityCapacitySummary.activeRoomDaysCount, 1);
       assert.strictEqual(result.facilityCapacitySummary.activeRoomsCount, 1);
       assert.strictEqual(result.facilityCapacitySummary.totalStaffedMinutes, 540);
       assert.strictEqual(result.facilityCapacitySummary.totalInRoomMinutes, 120);
-      assert.strictEqual(result.facilityCapacitySummary.totalUnusedOrMinutes, 420);
+      assert.strictEqual(result.facilityCapacitySummary.totalUnusedOrMinutes, 395);
     });
 
     test('buildLiveOrAndBlockUtilization: sorts day cases chronologically and flags missing/zero turnover with clock gap', () => {

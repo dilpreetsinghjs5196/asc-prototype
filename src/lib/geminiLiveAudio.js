@@ -20,7 +20,7 @@ import {
 } from '../utils/assistantSpeech.js';
 
 const MAX_LIVE_TOOL_CALLS_PER_BATCH = 4;
-const LIVE_MAX_TOOL_RESPONSE_CHARS = 14000;
+const LIVE_MAX_TOOL_RESPONSE_CHARS = 24000;
 const LIVE_SETUP_TIMEOUT_MS = 7500;
 const LIVE_KEEPALIVE_INTERVAL_MS = 4000;
 const LIVE_MIC_PERMISSION_TIMEOUT_MS = 12000;
@@ -156,13 +156,13 @@ export function createGeminiLiveSession({
     }, LIVE_KEEPALIVE_INTERVAL_MS);
   };
 
-  const compactLiveToolValue = (val, depth = 0) => {
+  const compactLiveToolValue = (val, depth = 0, key = '') => {
     if (val == null || typeof val === 'number' || typeof val === 'boolean') return val;
     if (typeof val === 'string') return val.length > 600 ? `${val.slice(0, 600)}…` : val;
-    if (depth >= 4) return '[truncated]';
+    if (depth >= 5) return '[truncated]';
     if (Array.isArray(val)) {
-      const cap = depth <= 1 ? 15 : 8;
-      const sliced = val.slice(0, cap).map((item) => compactLiveToolValue(item, depth + 1));
+      const cap = (depth <= 1 || key === 'caseFindings' || key === 'days') ? 45 : 12;
+      const sliced = val.slice(0, cap).map((item) => compactLiveToolValue(item, depth + 1, ''));
       if (val.length > cap) {
         sliced.push(`… (${val.length - cap} more omitted for live voice)`);
       }
@@ -172,7 +172,7 @@ export function createGeminiLiveSession({
       const out = {};
       const entries = Object.entries(val);
       for (const [k, v] of entries.slice(0, 32)) {
-        out[k] = compactLiveToolValue(v, depth + 1);
+        out[k] = compactLiveToolValue(v, depth + 1, k);
       }
       return out;
     }

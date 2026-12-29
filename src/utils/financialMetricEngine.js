@@ -171,7 +171,10 @@ export function computeCaseFinancials(surgery, { transactions = null, asOfDate }
   // Dedicated patient / self-pay / prompt-pay / courtesy discount (separate from contractual write_off)
   const discount = Math.max(0, num(surgery?.discount_amount ?? surgery?.discountAmount ?? surgery?.discount));
 
-  // Recognized (net patient) revenue = expected allowed net of discounts and implicit price concessions
+  // Recognized (net patient) revenue = expected allowed net of discounts and implicit price concessions.
+  // When actual net collections exceed the expected estimate AND match/fall within billed_amount
+  // (e.g., settled case billed $1,800 & paid $1,800 with a stale $1,258 estimate), recognize actual collected.
+  const rawBilledAmt = has(surgery?.billed_amount) ? Math.max(0, num(surgery.billed_amount)) : 0;
   let recognized;
   if (!lifecycle.include) recognized = metric(null, BASIS.UNAVAILABLE, `Not recognized: ${lifecycle.reason}`);
   else if (probono) recognized = metric(0, BASIS.ACTUAL, 'Pro bono');
@@ -179,7 +182,14 @@ export function computeCaseFinancials(surgery, { transactions = null, asOfDate }
     recognized = cashBasis === BASIS.ACTUAL
       ? metric(netCollections, BASIS.ACTUAL, 'Cash basis: no expected reimbursement')
       : metric(null, BASIS.UNAVAILABLE, 'No expected reimbursement or payments');
-  } else recognized = metric(Math.max(0, expectedReimb.value - discount - badDebt - charity), BASIS.EXPECTED);
+  } else {
+    const expectedNet = Math.max(0, expectedReimb.value - discount - badDebt - charity);
+    if (netCollections > expectedNet + 0.009 && rawBilledAmt >= netCollections - 0.009) {
+      recognized = metric(netCollections, BASIS.ACTUAL, 'Actual collected matches billed amount (exceeds estimate)');
+    } else {
+      recognized = metric(expectedNet, BASIS.EXPECTED);
+    }
+  }
 
   // Outstanding balances
   let insuranceOutstanding = metric(null, BASIS.UNAVAILABLE);

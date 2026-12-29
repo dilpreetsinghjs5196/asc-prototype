@@ -1,5 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import {
   VOICE_COMMAND_SECTIONS,
   VOICE_COMMAND_CATEGORIES,
@@ -177,7 +178,7 @@ describe('Assistant SHA 400 Voice Commands Catalog & Tool #26', () => {
     const inputs = { ...analyticsInputs, activeFacility: { id: facId, name: 'Test SC' } };
 
     const tRes = answerDomainQuestion({ ...inputs, question: 'Are we meeting our monthly revenue target?' });
-    assert.match(tRes.summary, /Revenue target: \$500,000\/mo/);
+    assert.match(tRes.summary, /Revenue target: \$500,000\.00\/mo/);
 
     const cqRes = answerDomainQuestion({ ...inputs, question: 'Are we ready for our required CMS ASC quality reporting submissions?' });
     assert.match(cqRes.summary, /Ready for Submission/);
@@ -185,7 +186,7 @@ describe('Assistant SHA 400 Voice Commands Catalog & Tool #26', () => {
 
     const dRes = answerDomainQuestion({ ...inputs, question: 'What is our current debt service coverage ratio?' });
     assert.match(dRes.summary, /DSCR/);
-    assert.match(dRes.summary, /\$1,000,000 outstanding/);
+    assert.match(dRes.summary, /\$1,000,000(?:\.00)? outstanding/);
 
     const gRes = answerDomainQuestion({ ...inputs, question: 'Are our latest backups and restore-test results satisfactory?' });
     assert.match(gRes.summary, /Passed \(2026-12-15\)/);
@@ -242,13 +243,13 @@ describe('Assistant SHA 400 Voice Commands Catalog & Tool #26', () => {
     assert.match(durRes.summary, /MAE 6\.7m/);
 
     const mixRes = answerDomainQuestion({ ...inputs, question: 'What percentage of our cases are insurance versus self-pay?' });
-    assert.match(mixRes.summary, /\$350 discounts/);
-    assert.match(mixRes.summary, /2 insurance .* \$6,000 rev/);
-    assert.match(mixRes.summary, /1 self-pay\/cosmetic .* \$6,000 rev/);
+    assert.match(mixRes.summary, /\$350\.00 discounts/);
+    assert.match(mixRes.summary, /2 insurance .* \$6,000\.00 rev/);
+    assert.match(mixRes.summary, /1 self-pay\/cosmetic .* \$6,000\.00 rev/);
 
     const beRes = answerDomainQuestion({ ...inputs, question: 'How many surgical cases are required to break even?' });
     assert.match(beRes.summary, /Break-Even Engine:/);
-    assert.match(beRes.summary, /Fixed Overhead \$20,000\/mo/);
+    assert.match(beRes.summary, /Fixed Overhead \$20,000\.00\/mo/);
   });
 
   it('routes 10k-style paraphrases accurately without debt/what-if/budget collisions', () => {
@@ -321,10 +322,10 @@ describe('Assistant SHA 400 Voice Commands Catalog & Tool #26', () => {
 
     const eraRes = answerDomainQuestion({ ...inputs, question: 'Which 835 remittance records contain exceptions?' });
     assert.match(eraRes.summary, /Live EDI 835 ERA Batches: 2 batches \(1 pending\/exception\)/);
-    assert.match(eraRes.summary, /\$12,500 posted \| \$350 unapplied/);
+    assert.match(eraRes.summary, /\$12,500\.00 posted \| \$350\.00 unapplied/);
 
     const arRes = answerDomainQuestion({ ...inputs, question: 'What is our outstanding patient receivable balance?' });
-    assert.match(arRes.summary, /Live Patient Balance Ledger: 1 accounts \| \$350 open/);
+    assert.match(arRes.summary, /Live Patient Balance Ledger: 1 accounts \| \$350\.00 open/);
 
     const staffRes = answerDomainQuestion({ ...inputs, question: 'How many staff members are scheduled today?' });
     assert.match(staffRes.summary, /Live Staff Shifts: 1 active shifts \(8h scheduled\)/);
@@ -409,5 +410,24 @@ describe('Assistant SHA 400 Voice Commands Catalog & Tool #26', () => {
     assert.equal(out.phiIncluded, false);
     assert.ok(out.removedColumns.includes('Patient Name'));
     assert.ok(!String(exported).includes('SECRET PATIENT'));
+  });
+
+  it('serves a complete lazy-loadable 10,000-question library JSON matching all 40 modules and 400 intents', () => {
+    const raw = fs.readFileSync('public/data/assistant-voice-commands-10k.json', 'utf8');
+    const lib = JSON.parse(raw);
+    assert.equal(lib.total, 10000);
+    assert.equal(lib.moduleCount, 40);
+    assert.equal(lib.intentCount, 400);
+    assert.equal(lib.modules.length, 40);
+    assert.equal(lib.items.length, 10000);
+    const validDomains = new Set(VOICE_COMMAND_CATEGORIES.map((c) => c.domainKey));
+    for (const m of lib.modules) {
+      assert.equal(m.intents.length, 10, `Module ${m.code} should have 10 intents`);
+      assert.ok(validDomains.has(m.domainKey), `Invalid domainKey ${m.domainKey}`);
+    }
+    const ids = new Set(lib.items.map((r) => r[0]));
+    assert.equal(ids.size, 10000);
+    assert.equal(lib.items[0][0], 'ASC-Q00001');
+    assert.equal(lib.items[9999][0], 'ASC-Q10000');
   });
 });

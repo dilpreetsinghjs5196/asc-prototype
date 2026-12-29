@@ -106,16 +106,16 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    const facilityId = payload.facilityId ? String(payload.facilityId) : null;
+    const facilityId = payload.facilityId ? String(payload.facilityId).trim() : null;
     if (facilityId) {
-      const { data: membership } = await userClient
+      const { data: membership, error: memErr } = await userClient
         .from('facility_memberships')
-        .select('id, status')
+        .select('id, role, is_active')
         .eq('facility_id', facilityId)
         .eq('user_id', userId)
-        .eq('status', 'active')
+        .eq('is_active', true)
         .maybeSingle();
-      if (!membership) {
+      if (memErr || !membership) {
         return new Response(JSON.stringify({ ok: false, error: 'Forbidden for requested facility.' }), {
           status: 403,
           headers: { ...cors, 'Content-Type': 'application/json' }

@@ -28,13 +28,15 @@ import {
   filterNbcRecommendations
 } from '../services/nextBestCaseService';
 import { db } from '../lib/supabase';
+import { buildPatientLookup, resolveCaseIdentity } from '../utils/caseIdentity';
 import './NextBestCaseView.css';
 
-export default function NextBestCaseView({ surgeries: propSurgeries, activeFacility }) {
+export default function NextBestCaseView({ surgeries: propSurgeries, patients = [], activeFacility }) {
   const [activeTab, setActiveTab] = useState('ranked'); // 'ranked', 'radar', 'backlog'
   const [slots, setSlots] = useState([]);
   const [selectedSlotId, setSelectedSlotId] = useState('');
   const [backlogCases, setBacklogCases] = useState([]);
+  const patientLookup = React.useMemo(() => buildPatientLookup(patients), [patients]);
 
   const loadData = useCallback(async () => {
     try {
@@ -80,12 +82,14 @@ export default function NextBestCaseView({ surgeries: propSurgeries, activeFacil
         const cost = Number(s.supplies_cost || 0) + Number(s.implants_cost || 0) + Number(s.medications_cost || 0) + Number(s.tray_cost || 500);
         const margin = s.margin != null ? Number(s.margin) : Math.max(0, rev - cost);
         const cpt = Array.isArray(s.cpt_codes) && s.cpt_codes.length > 0 ? String(s.cpt_codes[0]) : (s.cpt_code || 'GENERAL');
+        const identity = resolveCaseIdentity(s, patientLookup);
         return {
           id: s.id || `nbc-case-${idx}`,
-          caseId: s.case_number || `WAIT-${idx + 1}`,
-          patientName: s.patient_name || `Patient #${s.patient_id || idx + 1}`,
-          patientMrn: s.patient_mrn || (s.patient_id ? `MRN-${s.patient_id}` : `WAIT-${idx + 1}`),
-          surgeonName: s.doctor_name || s.surgeon_name || 'Attending Surgeon',
+          caseId: s.case_number || (s.id ? `CASE-${s.id}` : `WAIT-${idx + 1}`),
+          patientName: identity.patientName,
+          patientMrn: identity.mrn,
+          displayTitle: identity.displayTitle,
+          surgeonName: identity.surgeonName,
           cptCode: cpt,
           primaryCptCode: cpt,
           procedureName: s.label || s.procedure_name || 'Surgical Procedure',
@@ -111,7 +115,7 @@ export default function NextBestCaseView({ surgeries: propSurgeries, activeFacil
     } catch (err) {
       console.error('Failed to load next best case data:', err);
     }
-  }, [activeFacility?.id, propSurgeries]);
+  }, [activeFacility?.id, propSurgeries, patientLookup]);
 
   useEffect(() => {
     loadData();
