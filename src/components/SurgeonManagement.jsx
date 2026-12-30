@@ -49,6 +49,9 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
   const [pageSize, setPageSize] = useState(15);
   const [sortField, setSortField] = useState('name');
   const [sortDirection, setSortDirection] = useState('asc');
+  const [trendMode, setTrendMode] = useState('month'); // 'month' | 'year'
+  const [periodFilter, setPeriodFilter] = useState('month'); // 'day' | 'week' | 'month' | 'year' | 'all'
+  const [selectedDate, setSelectedDate] = useState(() => new Date().toISOString().slice(0, 10)); // YYYY-MM-DD
 
   // Modal State
   const [showOverview, setShowOverview] = useState(false);
@@ -435,8 +438,28 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
     let totalImplantAll = 0;
     const byDoc = new Map();
     const byMonth = new Map();
+    const byYear = new Map();
 
-    for (const c of surgeriesList) {
+    // Filter surgeries by selected period + selected date/month/year picker
+    const anchorDate = selectedDate || new Date().toISOString().slice(0, 10);
+    const anchorYear = anchorDate.slice(0, 4);
+    const anchorMonth = anchorDate.slice(0, 7);
+    const scopedSurgeries = periodFilter === 'all'
+      ? surgeriesList
+      : surgeriesList.filter((c) => {
+          if (!c.date) return false;
+          const dStr = String(c.date).slice(0, 10);
+          if (periodFilter === 'day') return dStr === anchorDate;
+          if (periodFilter === 'year') return dStr.slice(0, 4) === anchorYear;
+          if (periodFilter === 'month') return dStr.slice(0, 7) === anchorMonth;
+          if (periodFilter === 'week') {
+            const diffDays = (new Date(anchorDate) - new Date(dStr)) / (1000 * 60 * 60 * 24);
+            return diffDays >= 0 && diffDays < 7;
+          }
+          return true;
+        });
+
+    for (const c of scopedSurgeries) {
       const isCancelled = String(c.status || '').toLowerCase().includes('cancel');
       const docName = String(c.doctor_name || c.surgeon_name || '')
         .replace(/^Dr\.\s*/i, '')
@@ -451,6 +474,7 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
       const rev = Math.max(0, Number(c.net_revenue || c.expected_reimbursement || c.estimated_revenue || c.revenue || 0));
       const implant = Math.max(0, Number(c.implant_cost || c.total_implant_cost || 0));
       const monthKey = c.date ? String(c.date).slice(0, 7) : '';
+      const yearKey = c.date ? String(c.date).slice(0, 4) : '';
 
       if (isCancelled) {
         cancelledCases += 1;
@@ -472,6 +496,13 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
           m.mins += mins;
           m.rev += rev;
         }
+        if (yearKey) {
+          if (!byYear.has(yearKey)) byYear.set(yearKey, { year: yearKey, cases: 0, mins: 0, rev: 0 });
+          const y = byYear.get(yearKey);
+          y.cases += 1;
+          y.mins += mins;
+          y.rev += rev;
+        }
       }
     }
 
@@ -482,6 +513,10 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
     const avgContribPerOrHr = totalMinsAll > 0 && totalRevAll > 0
       ? Math.round(totalRevAll / (totalMinsAll / 60))
       : 0;
+    const revCases = [...byDoc.values()].filter((d) => d.rev > 0 && d.mins > 0);
+    const revTotalAll = revCases.reduce((s, d) => s + d.rev, 0);
+    const minsWithRevAll = revCases.reduce((s, d) => s + d.mins, 0);
+    const weightedAvgRevPerOrHr = minsWithRevAll > 0 ? Math.round(revTotalAll / (minsWithRevAll / 60)) : avgContribPerOrHr;
     const avgImplantPerCase = totalCases > 0 ? Math.round(totalImplantAll / totalCases) : 0;
 
     const topSurgeons = [...byDoc.values()]
@@ -512,17 +547,20 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
       ? Math.round(topSurgeons.reduce((sum, d) => sum + d.utilPct, 0) / topSurgeons.length)
       : 0;
 
-    // Trend points over last 6 active months
+    // Trend points by Month (last 6 active months) and by Year
     const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    const trendPoints = [...byMonth.values()]
+    const monthTrendPoints = [...byMonth.values()]
       .sort((a, b) => a.month.localeCompare(b.month))
       .slice(-6)
       .map((m) => {
-        const [, mm] = m.month.split('-');
-        const label = monthNames[Math.max(0, Number(mm) - 1)] || m.month;
-        const val = m.rev > 0 && m.mins > 0 ? Math.round(m.rev / (m.mins / 60)) : m.cases;
-        return { label, val, cases: m.cases, hasRev: m.rev > 0 };
+        const [yy, mm] = m.month.split('-');
+        const label = `${monthNames[Math.max(0, Number(mm) - 1)] || m.month} '${String(yy).slice(-2)}`;
+        return { label, val: m.cases, cases: m.cases };
       });
+    const yearTrendPoints = [...byYear.values()]
+      .sort((a, b) => a.year.localeCompare(b.year))
+      .map((y) => ({ label: y.year, val: y.cases, cases: y.cases }));
+    const trendPoints = trendMode === 'year' ? yearTrendPoints : monthTrendPoints;
 
     // Dynamic Opportunity Levers
     const avgRevPerCase = totalCases > 0 && totalRevAll > 0 ? totalRevAll / totalCases : 1850;
@@ -550,9 +588,11 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
     const hasRevenue = totalRevAll > 0;
     const comparisonSurgeons = topSurgeons.slice(0, 5);
     const comparisonMax = Math.max(1, ...comparisonSurgeons.map((d) => (hasRevenue ? d.contribPerOrHr : d.cases)));
-    const comparisonAvg = comparisonSurgeons.length > 0
-      ? Math.round(comparisonSurgeons.reduce((s, d) => s + (hasRevenue ? d.contribPerOrHr : d.cases), 0) / comparisonSurgeons.length)
-      : 0;
+    const comparisonAvg = hasRevenue
+      ? weightedAvgRevPerOrHr
+      : (comparisonSurgeons.length > 0
+        ? Math.round(comparisonSurgeons.reduce((s, d) => s + d.cases, 0) / comparisonSurgeons.length)
+        : 0);
 
     return {
       totalCount,
@@ -565,7 +605,7 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
       cancellationRateNum,
       cancellationRate,
       avgCasesPerSurgeon,
-      avgContribPerOrHr,
+      avgContribPerOrHr: weightedAvgRevPerOrHr,
       avgImplantPerCase,
       avgUtilization,
       topSurgeons,
@@ -579,9 +619,18 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
       blockRecs,
       comparisonSurgeons,
       comparisonMax,
-      comparisonAvg
+      comparisonAvg,
+      periodLabel: periodFilter === 'all'
+        ? 'All Time'
+        : periodFilter === 'day'
+          ? anchorDate
+          : periodFilter === 'year'
+            ? anchorYear
+            : periodFilter === 'month'
+              ? `${anchorMonth.slice(5, 7)}/${anchorMonth.slice(0, 4)}`
+              : `7d ending ${anchorDate}`
     };
-  }, [surgeonsList, surgeriesList]);
+  }, [surgeonsList, surgeriesList, trendMode, periodFilter, selectedDate]);
 
   if (showOverview) {
     const totalCount = surgeonsList.length;
@@ -743,26 +792,115 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
             </div>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={() => setShowOverview(true)}
-          style={{
-            background: 'rgba(255,255,255,0.14)',
-            border: '1px solid rgba(255,255,255,0.28)',
-            color: '#fff',
-            borderRadius: '10px',
-            padding: '8px 14px',
-            fontSize: '0.8rem',
-            fontWeight: 600,
-            cursor: 'pointer',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '8px'
-          }}
-        >
-          <Sparkles size={14} />
-          <span>Ask ASCANALYST…</span>
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          <div style={{ display: 'inline-flex', background: 'rgba(255,255,255,0.14)', border: '1px solid rgba(255,255,255,0.22)', borderRadius: '10px', padding: '2px' }}>
+            {[
+              { id: 'day', label: 'Day' },
+              { id: 'week', label: 'Week' },
+              { id: 'month', label: 'Month' },
+              { id: 'year', label: 'Year' },
+              { id: 'all', label: 'All' }
+            ].map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => setPeriodFilter(p.id)}
+                style={{
+                  border: 'none',
+                  borderRadius: '7px',
+                  padding: '5px 10px',
+                  fontSize: '0.75rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  background: periodFilter === p.id ? '#ffffff' : 'transparent',
+                  color: periodFilter === p.id ? '#1e3a8a' : 'rgba(255,255,255,0.88)'
+                }}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+          {periodFilter === 'month' && (
+            <input
+              type="month"
+              value={selectedDate.slice(0, 7)}
+              onChange={(e) => {
+                if (e.target.value) setSelectedDate(`${e.target.value}-01`);
+              }}
+              style={{
+                background: '#ffffff',
+                color: '#0f172a',
+                border: '1px solid rgba(255,255,255,0.3)',
+                borderRadius: '8px',
+                padding: '5px 8px',
+                fontSize: '0.75rem',
+                fontWeight: 700,
+                cursor: 'pointer'
+              }}
+            />
+          )}
+          {(periodFilter === 'day' || periodFilter === 'week') && (
+            <input
+              type="date"
+              value={selectedDate}
+              onChange={(e) => {
+                if (e.target.value) setSelectedDate(e.target.value);
+              }}
+              style={{
+                background: '#ffffff',
+                color: '#0f172a',
+                border: '1px solid rgba(255,255,255,0.3)',
+                borderRadius: '8px',
+                padding: '5px 8px',
+                fontSize: '0.75rem',
+                fontWeight: 700,
+                cursor: 'pointer'
+              }}
+            />
+          )}
+          {periodFilter === 'year' && (
+            <input
+              type="number"
+              min="2020"
+              max="2030"
+              value={selectedDate.slice(0, 4)}
+              onChange={(e) => {
+                const yr = String(e.target.value || '').slice(0, 4);
+                if (yr.length === 4) setSelectedDate(`${yr}-${selectedDate.slice(5, 10)}`);
+              }}
+              style={{
+                width: '74px',
+                background: '#ffffff',
+                color: '#0f172a',
+                border: '1px solid rgba(255,255,255,0.3)',
+                borderRadius: '8px',
+                padding: '5px 8px',
+                fontSize: '0.75rem',
+                fontWeight: 700
+              }}
+            />
+          )}
+          <button
+            type="button"
+            onClick={() => setShowOverview(true)}
+            style={{
+              background: 'rgba(255,255,255,0.14)',
+              border: '1px solid rgba(255,255,255,0.28)',
+              color: '#fff',
+              borderRadius: '10px',
+              padding: '8px 14px',
+              fontSize: '0.8rem',
+              fontWeight: 600,
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '8px'
+            }}
+          >
+            <Sparkles size={14} />
+            <span>Ask ASCANALYST…</span>
+          </button>
+        </div>
       </div>
 
       {/* 2. 6-Card KPI Strip */}
@@ -780,9 +918,9 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
             accent: '#2563eb'
           },
           {
-            label: 'Contribution Margin / OR Hr',
+            label: 'Avg Revenue / OR Hr',
             value: dashboardSummary.hasRevenue ? fmtUsd(dashboardSummary.avgContribPerOrHr) : 'N/A',
-            sub: dashboardSummary.hasRevenue ? 'Live revenue / OR hr' : 'No revenue on cases',
+            sub: dashboardSummary.hasRevenue ? 'Weighted rev / OR hr' : 'No revenue on cases',
             icon: TrendingUp,
             accent: '#1d4ed8'
           },
@@ -792,13 +930,6 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
             sub: `${dashboardSummary.cancelledCases} cancelled case(s)`,
             icon: XCircle,
             accent: dashboardSummary.cancellationRateNum > 10 ? '#dc2626' : '#059669'
-          },
-          {
-            label: 'Average Implant Cost',
-            value: dashboardSummary.avgImplantPerCase > 0 ? fmtUsd(dashboardSummary.avgImplantPerCase) : 'N/A',
-            sub: dashboardSummary.avgImplantPerCase > 0 ? 'Avg per active case' : 'No implant cost data',
-            icon: Award,
-            accent: '#4f46e5'
           },
           {
             label: 'Average Utilization',
@@ -884,7 +1015,7 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
                 Surgeon Scorecard
               </span>
               <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                (Ranked by {dashboardSummary.hasRevenue ? 'Contribution per OR Hour' : 'Case Volume'})
+                (Ranked by {dashboardSummary.hasRevenue ? 'Revenue per OR Hour' : 'Case Volume'} · {dashboardSummary.periodLabel})
               </span>
             </div>
             <span style={{
@@ -911,10 +1042,9 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
                     <th style={{ padding: '7px 6px', fontWeight: 700 }}>#</th>
                     <th style={{ padding: '7px 6px', fontWeight: 700 }}>Surgeon</th>
                     <th style={{ padding: '7px 6px', fontWeight: 700, textAlign: 'right' }}>Cases</th>
-                    <th style={{ padding: '7px 6px', fontWeight: 700, textAlign: 'right' }}>Contrib / Case</th>
-                    <th style={{ padding: '7px 6px', fontWeight: 700, textAlign: 'right' }}>Contrib / OR Hr</th>
+                    <th style={{ padding: '7px 6px', fontWeight: 700, textAlign: 'right' }}>Rev / Case</th>
+                    <th style={{ padding: '7px 6px', fontWeight: 700, textAlign: 'right' }}>Rev / OR Hr</th>
                     <th style={{ padding: '7px 6px', fontWeight: 700, textAlign: 'center' }}>Utilization</th>
-                    <th style={{ padding: '7px 6px', fontWeight: 700, textAlign: 'right' }}>Implant / Case</th>
                     <th style={{ padding: '7px 6px', fontWeight: 700, textAlign: 'right' }}>Cancel Rate</th>
                   </tr>
                 </thead>
@@ -962,9 +1092,6 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
                         }}>
                           {doc.utilPct}%
                         </span>
-                      </td>
-                      <td style={{ padding: '8px 6px', textAlign: 'right', color: 'var(--text-primary)' }}>
-                        {doc.implantPerCase > 0 ? fmtUsd(doc.implantPerCase) : '—'}
                       </td>
                       <td style={{ padding: '8px 6px', textAlign: 'right', fontWeight: 600, color: doc.cancelPctNum > 10 ? '#dc2626' : 'var(--text-secondary)' }}>
                         {doc.cancelPct}%
@@ -1048,21 +1175,40 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
             flexDirection: 'column',
             gap: '8px'
           }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
               <span style={{ fontWeight: 800, fontSize: '0.88rem', color: 'var(--text-primary)' }}>
-                Surgeon Performance Trend
+                Cases Trend
               </span>
-              <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-                {dashboardSummary.hasRevenue ? 'Contrib / OR Hr' : 'Monthly Cases'}
-              </span>
+              <div style={{ display: 'inline-flex', background: 'rgba(148,163,184,0.16)', borderRadius: '8px', padding: '2px' }}>
+                {['month', 'year'].map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => setTrendMode(mode)}
+                    style={{
+                      border: 'none',
+                      borderRadius: '6px',
+                      padding: '2px 8px',
+                      fontSize: '0.68rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      background: trendMode === mode ? '#2563eb' : 'transparent',
+                      color: trendMode === mode ? '#fff' : 'var(--text-secondary)',
+                      textTransform: 'capitalize'
+                    }}
+                  >
+                    {mode}
+                  </button>
+                ))}
+              </div>
             </div>
             {dashboardSummary.trendPoints.length === 0 ? (
               <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', padding: '18px 0', textAlign: 'center' }}>
-                No monthly trend data yet.
+                No {trendMode === 'year' ? 'yearly' : 'monthly'} case data yet.
               </div>
             ) : (
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                <svg viewBox="0 0 240 82" style={{ width: '100%', height: '82px', overflow: 'visible' }}>
+                <svg viewBox="0 0 240 92" style={{ width: '100%', height: '92px', overflow: 'visible' }}>
                   {[20, 45, 70].map((y) => (
                     <line key={y} x1="0" y1={y} x2="240" y2={y} stroke="rgba(148,163,184,0.25)" strokeDasharray="3 3" />
                   ))}
@@ -1072,33 +1218,32 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
                     strokeWidth="2.5"
                     points={dashboardSummary.trendPoints.map((pt, i) => {
                       const x = dashboardSummary.trendPoints.length > 1
-                        ? (i / (dashboardSummary.trendPoints.length - 1)) * 220 + 10
+                        ? (i / (dashboardSummary.trendPoints.length - 1)) * 204 + 18
                         : 120;
-                      const y = 66 - ((pt.val - trendMin) / trendSpan) * 48;
+                      const y = 68 - ((pt.val - trendMin) / trendSpan) * 44;
                       return `${x},${y}`;
                     }).join(' ')}
                   />
                   {dashboardSummary.trendPoints.map((pt, i) => {
                     const x = dashboardSummary.trendPoints.length > 1
-                      ? (i / (dashboardSummary.trendPoints.length - 1)) * 220 + 10
+                      ? (i / (dashboardSummary.trendPoints.length - 1)) * 204 + 18
                       : 120;
-                    const y = 66 - ((pt.val - trendMin) / trendSpan) * 48;
+                    const y = 68 - ((pt.val - trendMin) / trendSpan) * 44;
                     return (
                       <g key={pt.label}>
                         <circle cx={x} cy={y} r="3.5" fill="#2563eb" />
-                        <text x={x} y="80" textAnchor="middle" fontSize="8.5" fill="var(--text-muted)">{pt.label}</text>
+                        <text x={x} y={Math.max(10, y - 7)} textAnchor="middle" fontSize="8" fontWeight="700" fill="var(--text-primary)">{pt.cases}</text>
+                        <text x={x} y="86" textAnchor="middle" fontSize="8" fill="var(--text-muted)">{pt.label}</text>
                       </g>
                     );
                   })}
                 </svg>
                 <div style={{ textAlign: 'right', flexShrink: 0 }}>
                   <div style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-primary)' }}>
-                    {dashboardSummary.hasRevenue
-                      ? fmtUsd(dashboardSummary.avgContribPerOrHr)
-                      : dashboardSummary.totalCases.toLocaleString()}
+                    {dashboardSummary.totalCases.toLocaleString()}
                   </div>
                   <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
-                    {dashboardSummary.hasRevenue ? 'Avg / OR Hr' : 'Total Cases'}
+                    Total Cases
                   </div>
                 </div>
               </div>
@@ -1128,7 +1273,7 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
               Surgeon Comparison
             </span>
             <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-              {dashboardSummary.hasRevenue ? 'Contrib / OR Hr' : 'Case Volume'}
+              {dashboardSummary.hasRevenue ? 'Rev / OR Hr' : 'Case Volume'}
             </span>
           </div>
           {dashboardSummary.comparisonSurgeons.length === 0 ? (
@@ -1139,9 +1284,9 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
                 const metricVal = dashboardSummary.hasRevenue ? d.contribPerOrHr : d.cases;
                 const widthPct = Math.max(8, Math.round((metricVal / dashboardSummary.comparisonMax) * 100));
                 return (
-                  <div key={d.name} style={{ display: 'grid', gridTemplateColumns: '100px 48px 1fr', alignItems: 'center', gap: '8px', fontSize: '0.76rem' }}>
-                    <span style={{ fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                      Dr. {d.name.split(' ').slice(-1)[0]}
+                  <div key={d.name} style={{ display: 'grid', gridTemplateColumns: '125px 56px 1fr', alignItems: 'center', gap: '8px', fontSize: '0.76rem' }}>
+                    <span title={`Dr. ${d.name}`} style={{ fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      Dr. {d.name}
                     </span>
                     <span style={{ fontWeight: 700, color: 'var(--text-primary)', textAlign: 'right' }}>
                       {dashboardSummary.hasRevenue ? fmtUsd(metricVal) : metricVal}
