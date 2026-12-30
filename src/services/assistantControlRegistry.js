@@ -64,6 +64,7 @@ const PHRASE_ALIASES = {
   'business analysis': 'business_analysis',
   'priority actions': 'next_best_financial_action',
   'next best action': 'next_best_financial_action',
+  'ask assistant sha': 'ai_analyst',
   'ask ascanalyst': 'ai_analyst',
   'ai analyst': 'ai_analyst',
   'ai ops analyst': 'ai_ops_analyst',
@@ -973,7 +974,7 @@ export const ASSISTANT_CONTROL_TOOL_DECLARATIONS = [
   },
   {
     name: 'draft_assistant_email',
-    description: 'Prepare a Zero-PHI email draft summarizing the current Assistant SHA conversation or discussed metrics for human review BEFORE sending. NEVER claims the email was already sent — always opens a preview card with Send Email, Open Mail App (mailto:), and Copy Brief buttons.',
+    description: 'Prepare a Zero-PHI email draft summarizing the current Assistant SHA conversation or discussed metrics for human review BEFORE sending. NEVER claims the email was already sent — always opens a preview card with Send Email and Open Mail App (mailto:) buttons.',
     parameters: {
       type: 'OBJECT',
       properties: {
@@ -2880,7 +2881,7 @@ export async function executeAssistantControlTool(
         });
         result = {
           ok: true,
-          summary: `Prepared a Zero-PHI email draft ("${emailDraft.subject}") — NOT sent yet. Please review the recipient, subject, and body in the email card below, then click Send Email, Open Mail App, or Copy Brief.`,
+          summary: `Prepared a Zero-PHI email draft ("${emailDraft.subject}") — NOT sent yet. Please review the recipient, subject, and body in the email card below, then click Send Email or Open Mail App.`,
           data: { id: emailDraft.id, status: emailDraft.status, to: emailDraft.to, subject: emailDraft.subject },
           emailDraft,
           actionBadge: 'Email Draft Ready'

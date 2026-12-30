@@ -102,7 +102,7 @@ export function buildRecommendation({
  * Extracts normalized operational metrics from live App.jsx context.
  */
 export function extractFacilitySnapshot(appContext = {}) {
-  const rawSurgeries = Array.isArray(appContext.filteredSurgeries) && appContext.filteredSurgeries.length > 0
+  const rawSurgeries = Array.isArray(appContext.filteredSurgeries)
     ? appContext.filteredSurgeries
     : (Array.isArray(appContext.surgeries) ? appContext.surgeries : []);
 
@@ -193,14 +193,14 @@ export function extractFacilitySnapshot(appContext = {}) {
             const parsed = JSON.parse(str);
             rawCpt = Array.isArray(parsed) ? (parsed[0] || '') : str;
           } catch {
-            rawCpt = str.replace(/[\[\]"']/g, '').split(',')[0] || '';
+            rawCpt = str.replace(/[[\]"']/g, '').split(',')[0] || '';
           }
         } else {
           rawCpt = str.split(',')[0] || '';
         }
       }
     }
-    const code = String(rawCpt || 'Unmapped').replace(/[\[\]"']/g, '').trim() || 'Unmapped';
+    const code = String(rawCpt || 'Unmapped').replace(/[[\]"']/g, '').trim() || 'Unmapped';
 
     totalRevenue += rev;
     totalSupplies += sup;

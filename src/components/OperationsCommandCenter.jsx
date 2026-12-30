@@ -293,52 +293,192 @@ export default function OperationsCommandCenter({
       });
   }, [allSurgeries, sourceSurgeries, operatingRooms, orBlockSchedule, blockDefinitions, roomStaffingWindows, surgeonsList]);
 
-  // Surgeon x Day-of-Week Heatmap
+  // Surgeon x Day-of-Week Heatmap — grounded in authoritative dailySurgeonBreakdown
+  // (BLOCK_HOLDER: used ÷ net allocated block; OPEN_POOL: used ÷ 540m standard 9h OR day per distinct active date)
   const heatmapRows = useMemo(() => {
-    const map = new Map();
-    for (const s of activeCases) {
-      const wd = getWeekdayLabel(s.date);
-      if (!wd) continue;
-      const doc = String(s.doctor_name || s.surgeon_name || 'Unassigned').replace(/^Dr\.\s*/i, '').trim();
+    const STANDARD_DAY_MINS = 540; // 07:00–16:00 standard 9h active OR day
+    const emptyDay = () => ({ usedMins: 0, blockCapMins: 0, openPoolDates: new Set(), allDates: new Set(), cases: 0, hasBlock: false, hasOpenPool: false });
+    const ensureRow = (map, rawName) => {
+      const doc = String(rawName || 'Unassigned').replace(/^(?:Dr\.?\s+)+/i, '').trim() || 'Unassigned';
       if (!map.has(doc)) {
-        map.set(doc, { name: doc, days: { Mon: { mins: 0, cases: 0 }, Tue: { mins: 0, cases: 0 }, Wed: { mins: 0, cases: 0 }, Thu: { mins: 0, cases: 0 }, Fri: { mins: 0, cases: 0 } }, totalMins: 0, totalCases: 0 });
+        map.set(doc, {
+          name: doc,
+          days: { Mon: emptyDay(), Tue: emptyDay(), Wed: emptyDay(), Thu: emptyDay(), Fri: emptyDay() },
+          totalUsedMins: 0,
+          totalCases: 0,
+          hasBlock: false
+        });
       }
-      const row = map.get(doc);
-      const mins = Math.max(0, Number(s.actual_duration_minutes || s.duration_minutes || 0));
-      row.days[wd].mins += mins;
-      row.days[wd].cases += 1;
-      row.totalMins += mins;
-      row.totalCases += 1;
+      return map.get(doc);
+    };
+
+    const map = new Map();
+    const dailyRows = Array.isArray(capacityReport?.dailySurgeonBreakdown)
+      ? capacityReport.dailySurgeonBreakdown
+      : [];
+
+    if (dailyRows.length > 0) {
+      for (const r of dailyRows) {
+        const wd = getWeekdayLabel(r.date);
+        if (!wd) continue;
+        const row = ensureRow(map, r.surgeon_name);
+        const d = row.days[wd];
+        const dateKey = String(r.date || '').slice(0, 10);
+        const used = Math.max(0, Number(r.utilized_minutes || 0));
+        const cases = Math.max(0, Number(r.case_count || 0));
+        d.usedMins += used;
+        d.cases += cases;
+        if (dateKey) d.allDates.add(dateKey);
+        row.totalUsedMins += used;
+        row.totalCases += cases;
+
+        if (r.allocation_mode === 'BLOCK_HOLDER') {
+          const netAlloc = Math.max(0, Number(r.allocated_minutes || 0) - Number(r.released_on_time_minutes || 0));
+          d.blockCapMins += netAlloc;
+          d.hasBlock = true;
+          row.hasBlock = true;
+        } else {
+          if (dateKey) d.openPoolDates.add(dateKey);
+          d.hasOpenPool = true;
+        }
+      }
+    } else {
+      for (const s of activeCases) {
+        const wd = getWeekdayLabel(s.date);
+        if (!wd) continue;
+        const row = ensureRow(map, s.doctor_name || s.surgeon_name);
+        const d = row.days[wd];
+        const dateKey = String(s.date || '').slice(0, 10);
+        const mins = Math.max(0, Number(s.actual_duration_minutes || s.duration_minutes || 0));
+        d.usedMins += mins;
+        d.cases += 1;
+        if (dateKey) {
+          d.allDates.add(dateKey);
+          d.openPoolDates.add(dateKey);
+        }
+        d.hasOpenPool = true;
+        row.totalUsedMins += mins;
+        row.totalCases += 1;
+      }
     }
 
-    // Estimate denominator per active weekday from 540m standard OR day (7 AM - 4 PM) when block schedule unavailable
     return [...map.values()]
-      .sort((a, b) => b.totalMins - a.totalMins)
+      .filter((row) => row.totalCases > 0 || row.hasBlock)
+      .sort((a, b) => b.totalUsedMins - a.totalUsedMins)
       .slice(0, 6)
       .map((row) => {
         const dayVals = {};
-        let usedPctSum = 0;
-        let usedPctDays = 0;
+        let totalCapMins = 0;
+        let totalUsedForPct = 0;
         for (const wd of WEEKDAYS) {
           const d = row.days[wd];
-          if (d.cases === 0) {
-            dayVals[wd] = { pct: null, cases: 0 };
+          const capMins = d.blockCapMins + d.openPoolDates.size * STANDARD_DAY_MINS;
+          if (capMins <= 0 || (d.cases === 0 && !d.hasBlock)) {
+            dayVals[wd] = { pct: null, exactPct: null, cases: d.cases, tooltip: `${wd}: No activity` };
           } else {
-            const capMins = Math.max(d.mins, 540);
-            const pct = Math.min(100, Math.round((d.mins / capMins) * 100));
-            dayVals[wd] = { pct, cases: d.cases };
-            usedPctSum += pct;
-            usedPctDays += 1;
+            const rawPct = (d.usedMins / capMins) * 100;
+            const cappedPct = Math.min(100, rawPct);
+            const modeLabel = d.hasBlock && d.hasOpenPool
+              ? 'Block + Open Pool'
+              : (d.hasBlock ? 'Block Allocation' : 'Open Pool (9h/day)');
+            const daysCount = d.allDates.size;
+            dayVals[wd] = {
+              pct: Math.round(cappedPct),
+              exactPct: Number(rawPct.toFixed(2)),
+              cases: d.cases,
+              usedMins: Math.round(d.usedMins),
+              capMins: Math.round(capMins),
+              blockCapMins: Math.round(d.blockCapMins),
+              openPoolCapMins: d.openPoolDates.size * STANDARD_DAY_MINS,
+              daysCount,
+              modeLabel,
+              tooltip: `Dr. ${row.name} · ${wd}: ${Math.round(d.usedMins)}m used ÷ ${Math.round(capMins)}m cap across ${daysCount} active day(s) [${modeLabel}] = ${rawPct.toFixed(2)}% (click to inspect)`
+            };
+            totalCapMins += capMins;
+            totalUsedForPct += d.usedMins;
           }
         }
+        const totalExactPct = totalCapMins > 0 ? (totalUsedForPct / totalCapMins) * 100 : null;
         return {
           name: row.name,
           dayVals,
-          totalPct: usedPctDays > 0 ? Math.round(usedPctSum / usedPctDays) : null,
+          totalPct: totalExactPct !== null ? Math.round(Math.min(100, totalExactPct)) : null,
+          totalExactPct: totalExactPct !== null ? Number(totalExactPct.toFixed(2)) : null,
+          totalUsedMins: Math.round(totalUsedForPct),
+          totalCapMins: Math.round(totalCapMins),
+          hasBlock: row.hasBlock,
+          totalTooltip: totalExactPct !== null
+            ? `Dr. ${row.name} · Weighted Total: ${Math.round(totalUsedForPct)}m used ÷ ${Math.round(totalCapMins)}m cap = ${totalExactPct.toFixed(2)}% (click to inspect)`
+            : `Dr. ${row.name} · No capacity denominator`,
           totalCases: row.totalCases
         };
       });
-  }, [activeCases]);
+  }, [capacityReport, activeCases]);
+
+  const openHeatmapModal = (row, wd = null) => {
+    if (wd) {
+      const cell = row.dayVals[wd];
+      if (!cell || cell.pct === null) return;
+      const pctVal = cell.exactPct.toFixed(2);
+      setActiveKpiModal({
+        label: `Dr. ${row.name} — ${wd} Utilization`,
+        badge: cell.modeLabel.includes('Block') ? 'recorded_actual' : 'estimated',
+        value: `${pctVal}%`,
+        sub: `${cell.cases} case(s) across ${cell.daysCount} active day(s)`,
+        benchmark: cell.modeLabel.includes('Block')
+          ? 'Target: ≥ 75.00% of net allocated block time'
+          : 'Open-pool surgeon: measured against 9h (540m) standard OR day per active date',
+        meaning: cell.modeLabel.includes('Block')
+          ? `Share of Dr. ${row.name}'s net allocated ${wd} block hours actually utilized in the selected period.`
+          : `Dr. ${row.name} has no assigned ${wd} block, so utilization is measured against a standard 9-hour (07:00–16:00) OR day for each active ${wd} operated.`,
+        formula: `${cell.usedMins}m used ÷ ${cell.capMins}m capacity (${cell.modeLabel}) = ${pctVal}%`,
+        rows: [
+          ['Weekday', wd],
+          ['Allocation Mode', cell.modeLabel],
+          ['Active Dates Counted', `${cell.daysCount}`],
+          ['Cases Performed', `${cell.cases}`],
+          ['Operating Time Used', `${cell.usedMins} min (${(cell.usedMins / 60).toFixed(2)} hrs)`],
+          ['Net Block Capacity', `${cell.blockCapMins} min (${(cell.blockCapMins / 60).toFixed(2)} hrs)`],
+          ['Open-Pool Basis (540m/day)', `${cell.openPoolCapMins} min (${(cell.openPoolCapMins / 60).toFixed(2)} hrs)`],
+          ['Total Denominator', `${cell.capMins} min (${(cell.capMins / 60).toFixed(2)} hrs)`]
+        ],
+        action: cell.exactPct < 70
+          ? `Consider releasing unused ${wd} block time early or adding standby cases to lift Dr. ${row.name}'s ${wd} fill above 75%.`
+          : cell.exactPct >= 90
+            ? `Strong ${wd} demand — protect this slot and check whether Dr. ${row.name} needs additional block capacity.`
+            : `Healthy ${wd} utilization — monitor turnover and pre-op readiness to push closer to 80%+.`,
+        targetTab: 'block_utilization',
+        targetLabel: 'Open Block Utilization'
+      });
+      return;
+    }
+
+    if (row.totalExactPct === null) return;
+    const weekdayRows = WEEKDAYS
+      .filter((d) => row.dayVals[d]?.pct !== null)
+      .map((d) => {
+        const c = row.dayVals[d];
+        return [d, `${c.usedMins}m / ${c.capMins}m (${c.cases} cases) · ${c.exactPct.toFixed(2)}%`];
+      });
+    setActiveKpiModal({
+      label: `Dr. ${row.name} — Total Schedule Utilization`,
+      badge: row.hasBlock ? 'recorded_actual' : 'estimated',
+      value: `${row.totalExactPct.toFixed(2)}%`,
+      sub: `${row.totalCases} total case(s) · weighted across active weekdays`,
+      benchmark: 'Weighted Total = Total Used Mins ÷ Total Capacity Mins (never unweighted weekday average)',
+      meaning: `Combined weekday utilization for Dr. ${row.name} across all active dates in the selected period.`,
+      formula: `${row.totalUsedMins}m total used ÷ ${row.totalCapMins}m total capacity = ${row.totalExactPct.toFixed(2)}%`,
+      rows: [
+        ...weekdayRows,
+        ['Weighted Total', `${row.totalUsedMins}m / ${row.totalCapMins}m (${row.totalExactPct.toFixed(2)}%)`]
+      ],
+      action: row.totalExactPct < 70
+        ? `Review Dr. ${row.name}'s allocated days in Block Utilization to release or consolidate low-fill slots.`
+        : `Utilization is solid — focus on maintaining on-time starts and minimizing changeover delays.`,
+      targetTab: 'block_utilization',
+      targetLabel: 'Open Block Utilization'
+    });
+  };
 
   // Cancellation Causes Donut
   const cancelBreakdown = useMemo(() => {
@@ -620,7 +760,7 @@ export default function OperationsCommandCenter({
           className="occ-ask-btn"
           onClick={() => onNavigate?.('ai_analyst')}
         >
-          <Sparkles size={15} /> Ask ASCANALYST
+          <Sparkles size={15} /> Ask Assistant SHA
         </button>
       </div>
 
@@ -712,17 +852,44 @@ export default function OperationsCommandCenter({
                   <tbody>
                     {heatmapRows.map((row) => (
                       <tr key={row.name}>
-                        <td className="occ-hm-name" title={row.name}>Dr. {row.name}</td>
+                        <td
+                          className={`occ-hm-name ${row.totalExactPct !== null ? 'occ-hm-clickable' : ''}`}
+                          title={row.totalTooltip}
+                          role={row.totalExactPct !== null ? 'button' : undefined}
+                          tabIndex={row.totalExactPct !== null ? 0 : undefined}
+                          onClick={() => openHeatmapModal(row, null)}
+                          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openHeatmapModal(row, null); } }}
+                        >
+                          Dr. {row.name}
+                        </td>
                         {WEEKDAYS.map((wd) => {
                           const cell = row.dayVals[wd];
+                          const isActive = cell.pct !== null;
                           const text = heatmapMode === 'pct'
                             ? (cell.pct === null ? '—' : `${cell.pct}%`)
                             : (cell.cases === 0 ? '—' : cell.cases);
                           return (
-                            <td key={wd} className={hmClass(cell.pct)}>{text}</td>
+                            <td
+                              key={wd}
+                              className={`${hmClass(cell.pct)} ${isActive ? 'occ-hm-clickable' : ''}`}
+                              title={cell.tooltip}
+                              role={isActive ? 'button' : undefined}
+                              tabIndex={isActive ? 0 : undefined}
+                              onClick={isActive ? () => openHeatmapModal(row, wd) : undefined}
+                              onKeyDown={isActive ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openHeatmapModal(row, wd); } } : undefined}
+                            >
+                              {text}
+                            </td>
                           );
                         })}
-                        <td className="occ-hm-total">
+                        <td
+                          className={`occ-hm-total ${row.totalExactPct !== null ? 'occ-hm-clickable' : ''}`}
+                          title={row.totalTooltip}
+                          role={row.totalExactPct !== null ? 'button' : undefined}
+                          tabIndex={row.totalExactPct !== null ? 0 : undefined}
+                          onClick={row.totalExactPct !== null ? () => openHeatmapModal(row, null) : undefined}
+                          onKeyDown={row.totalExactPct !== null ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openHeatmapModal(row, null); } } : undefined}
+                        >
                           {heatmapMode === 'pct' ? (row.totalPct !== null ? `${row.totalPct}%` : '—') : row.totalCases}
                         </td>
                       </tr>

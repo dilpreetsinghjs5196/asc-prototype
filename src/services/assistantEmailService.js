@@ -6,7 +6,7 @@
  * - Strict recipient email validation (max 5 addresses, rejects CR/LF header injection).
  * - NEVER auto-sends on voice noise: `draft_assistant_email` creates a HITL confirmation draft.
  * - NEVER fakes "Email sent!" — returns `{ ok: true, mode: 'edge_function' }` ONLY on HTTP 2xx,
- *   otherwise returns honest `not_configured` with pre-filled `mailto:` + Copy Brief fallback.
+ *   otherwise returns honest `not_configured` with pre-filled `mailto:` (Open Mail App) fallback.
  */
 import { supabase } from '../lib/supabase.js';
 import { deidentifyTextForAI } from '../utils/phiMasking.js';
@@ -68,7 +68,7 @@ export function buildMailtoUrl({ to = [], subject = '', body = '' } = {}) {
   const fullBody = String(body || '');
   const truncated = fullBody.length > MAX_MAILTO_BODY_CHARS;
   const mailBody = truncated
-    ? `${fullBody.slice(0, MAX_MAILTO_BODY_CHARS)}\n\n[Truncated for mail app URL limit — use Copy Brief in Assistant SHA for the full summary.]`
+    ? `${fullBody.slice(0, MAX_MAILTO_BODY_CHARS)}\n\n[Truncated for mail app URL limit — use Send Email in Assistant SHA for the full summary.]`
     : fullBody;
   return {
     url: `mailto:${encodeURIComponent(recipients).replace(/%2C/gi, ',')}?subject=${encodeURIComponent(safeSubject)}&body=${encodeURIComponent(mailBody)}`,
@@ -185,7 +185,7 @@ export async function sendAssistantEmail(draft, { facilityId = null } = {}) {
         ok: false,
         mode: 'not_configured',
         fallback: 'mailto',
-        reason: 'Server email service is not configured yet. Click "Open Mail App" or "Copy Brief" to send immediately.'
+        reason: 'Server email service is not configured yet. Click "Open Mail App" to send immediately.'
       };
     }
     const invokePromise = invokeFn('send-assistant-email', {
@@ -208,7 +208,7 @@ export async function sendAssistantEmail(draft, { facilityId = null } = {}) {
           ok: false,
           mode: 'not_configured',
           fallback: 'mailto',
-          reason: 'Backend email Edge Function (`send-assistant-email`) or RESEND_API_KEY is not deployed yet. Use "Open Mail App" or "Copy Brief".'
+          reason: 'Backend email Edge Function (`send-assistant-email`) or RESEND_API_KEY is not deployed yet. Use "Open Mail App".'
         };
       }
       return { ok: false, mode: 'error', reason: msg || 'Email delivery failed.' };
@@ -222,7 +222,7 @@ export async function sendAssistantEmail(draft, { facilityId = null } = {}) {
         ok: false,
         mode: 'not_configured',
         fallback: 'mailto',
-        reason: 'RESEND_API_KEY is not set in Supabase Secrets yet. Use "Open Mail App" or "Copy Brief".'
+        reason: 'RESEND_API_KEY is not set in Supabase Secrets yet. Use "Open Mail App".'
       };
     }
     return {

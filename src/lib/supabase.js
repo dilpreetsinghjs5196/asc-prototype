@@ -3307,33 +3307,39 @@ export const db = {
   },
 
   async upsertOTExtraCosts(records) {
-    // We can upsert by cpt_codes if we set it as unique, or just insert
-    // Since Supabase `upsert` requires a primary key or unique constraint,
-    // and we might not have a unique constraint on cpt_codes in their schema,
-    // we will use standard insert, or upsert if they added the unique constraint.
-    // For now we will do a basic insert for new records, or delete existing and insert.
-    
-    // As a robust approach:
+    // We can upsert by (facility_id, cpt_codes) scoped strictly to the tenant facility.
+    // Lookup and update are always filtered by facility_id to prevent cross-tenant writes.
+    const activeFacilityId = this.getActiveFacility()?.id || null;
+
     for (const record of records) {
-       // Check if exists
-       const { data: existing } = await supabase
+       const targetFac = record?.facility_id || activeFacilityId;
+       if (!targetFac) {
+         throw new Error('facility_id is required to upsert OT extra costs.');
+       }
+
+       // Check if exists strictly within the target facility
+       const { data: existing, error: lookupError } = await supabase
          .from('ot_extra_cost')
          .select('id')
+         .eq('facility_id', targetFac)
          .eq('cpt_codes', record.cpt_codes)
          .limit(1);
-         
+
+       if (lookupError) throw lookupError;
+
        if (existing && existing.length > 0) {
-         // Update
+         // Update strictly within the target facility
          const { error: updateError } = await supabase
            .from('ot_extra_cost')
-           .update(record)
-           .eq('id', existing[0].id);
+           .update({ ...record, facility_id: targetFac })
+           .eq('id', existing[0].id)
+           .eq('facility_id', targetFac);
          if (updateError) throw updateError;
        } else {
-         // Insert
+         // Insert scoped to the target facility
          const payload = {
            ...record,
-           facility_id: record.facility_id || this.getActiveFacility()?.id || '00000000-0000-0000-0000-000000000002'
+           facility_id: targetFac
          };
          const { error: insertError } = await supabase
            .from('ot_extra_cost')

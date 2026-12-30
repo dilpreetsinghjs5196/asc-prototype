@@ -30,9 +30,37 @@ function redactPhiText(raw: string): string {
 
 const MAX_PROMPT_CHARS = 32000;
 const MAX_CONTEXT_CHARS = 64000;
+const MAX_TRAY_COST_PROCEDURES = 15;
+const MAX_TRAY_DESC_CHARS = 240;
+const MAX_TRAY_SPECIALTY_CHARS = 80;
+const CPT_CODE_REGEX = /^[A-Z0-9]{4,5}$/;
+const TRAY_COST_DISCLAIMER =
+  "AI-estimated surgical instrument tray processing/reprocessing benchmark only — NOT actual vendor invoice, contract pricing, or implant cost. Verify with sterile processing or materials management before approving.";
+const ALLOWED_CONFIDENCE_LEVELS = new Set(["HIGH", "MEDIUM", "LOW"]);
 const RATE_WINDOW_MS = 60 * 1000;
 const RATE_MAX_PER_MINUTE = 25;
 const userRateBuckets = new Map<string, number[]>();
+
+function roundMoney(value: unknown): number {
+  const num = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(num) || num < 0) return 0;
+  return Math.round(num * 100) / 100;
+}
+
+function sanitizeShortText(value: unknown, maxLen: number): string {
+  if (typeof value !== "string") return "";
+  return redactPhiText(value).replace(/[\r\n\t]+/g, " ").replace(/\s+/g, " ").trim().slice(0, maxLen);
+}
+
+function parseJsonResponseText(replyText: string): any {
+  let cleanJson = String(replyText || "").trim();
+  if (cleanJson.includes("```json")) {
+    cleanJson = cleanJson.split("```json")[1].split("```")[0].trim();
+  } else if (cleanJson.includes("```")) {
+    cleanJson = cleanJson.split("```")[1].split("```")[0].trim();
+  }
+  return JSON.parse(cleanJson);
+}
 
 function checkUserRateLimit(userId: string): boolean {
   const now = Date.now();
@@ -100,27 +128,67 @@ serve(async (req: Request) => {
       );
     }
 
-    const { message, history = [], contextData = null, facilityId, mode = 'chat' } = body;
+    const { message, history = [], contextData = null, facilityId, mode = 'chat', procedures = null } = body;
+    const isTrayCostMode = mode === "cpt-tray-cost-estimate";
 
-    if (!message || typeof message !== "string" || message.trim().length === 0) {
-      return new Response(
-        JSON.stringify({ error: "Message parameter is required and cannot be empty" }),
-        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
+    let sanitizedProcedures: Array<{ cptCode: string; description: string; specialty: string }> = [];
 
-    if (message.length > MAX_PROMPT_CHARS) {
-      return new Response(
-        JSON.stringify({ error: `Message exceeds maximum allowed length of ${MAX_PROMPT_CHARS} characters` }),
-        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
+    if (isTrayCostMode) {
+      if (!Array.isArray(procedures) || procedures.length === 0) {
+        return new Response(
+          JSON.stringify({ error: "procedures array is required and cannot be empty for cpt-tray-cost-estimate mode." }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
 
-    if (contextData && typeof contextData === "string" && contextData.length > MAX_CONTEXT_CHARS) {
-      return new Response(
-        JSON.stringify({ error: `Context data exceeds maximum length of ${MAX_CONTEXT_CHARS} characters` }),
-        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      if (procedures.length > MAX_TRAY_COST_PROCEDURES) {
+        return new Response(
+          JSON.stringify({ error: `Maximum ${MAX_TRAY_COST_PROCEDURES} procedures allowed per tray cost estimate request.` }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      const seenCodes = new Set<string>();
+      for (const item of procedures) {
+        if (!item || typeof item !== "object") continue;
+        const cptCode = String((item as Record<string, unknown>).cptCode ?? "").trim().toUpperCase();
+        if (!CPT_CODE_REGEX.test(cptCode) || seenCodes.has(cptCode)) continue;
+        seenCodes.add(cptCode);
+        // Zero-PHI allowlist: strictly keep only { cptCode, description, specialty }
+        sanitizedProcedures.push({
+          cptCode,
+          description: sanitizeShortText((item as Record<string, unknown>).description, MAX_TRAY_DESC_CHARS),
+          specialty: sanitizeShortText((item as Record<string, unknown>).specialty, MAX_TRAY_SPECIALTY_CHARS),
+        });
+      }
+
+      if (sanitizedProcedures.length === 0) {
+        return new Response(
+          JSON.stringify({ error: "No valid CPT codes found (expected 4-5 alphanumeric characters)." }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+    } else {
+      if (!message || typeof message !== "string" || message.trim().length === 0) {
+        return new Response(
+          JSON.stringify({ error: "Message parameter is required and cannot be empty" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      if (message.length > MAX_PROMPT_CHARS) {
+        return new Response(
+          JSON.stringify({ error: `Message exceeds maximum allowed length of ${MAX_PROMPT_CHARS} characters` }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      if (contextData && typeof contextData === "string" && contextData.length > MAX_CONTEXT_CHARS) {
+        return new Response(
+          JSON.stringify({ error: `Context data exceeds maximum length of ${MAX_CONTEXT_CHARS} characters` }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
     }
 
     // 3. Verify facility authorization & RBAC permissions using elevated service client
@@ -163,15 +231,26 @@ serve(async (req: Request) => {
     }
 
     // Zero-PHI metadata audit log (never logs prompt text, context, or API keys)
-    console.info(JSON.stringify({
-      event: "gemini_proxy_request",
-      facility_id: targetFacilityId,
-      user_id: user.id,
-      role: normalizedRole,
-      mode: mode === "cpt-coding-assistant" ? "cpt-coding-assistant" : "chat",
-      prompt_chars: message.length,
-      ts: new Date().toISOString()
-    }));
+    if (isTrayCostMode) {
+      console.info(JSON.stringify({
+        event: "gemini_tray_cost_estimate",
+        facility_id: targetFacilityId,
+        user_id: user.id,
+        role: normalizedRole,
+        cpt_count: sanitizedProcedures.length,
+        ts: new Date().toISOString()
+      }));
+    } else {
+      console.info(JSON.stringify({
+        event: "gemini_proxy_request",
+        facility_id: targetFacilityId,
+        user_id: user.id,
+        role: normalizedRole,
+        mode: mode === "cpt-coding-assistant" ? "cpt-coding-assistant" : "chat",
+        prompt_chars: message.length,
+        ts: new Date().toISOString()
+      }));
+    }
 
     // 4. Securely acquire master Gemini API key from server environment
     const geminiApiKey = Deno.env.get("GEMINI_API_KEY");
@@ -207,28 +286,74 @@ Return ONLY valid JSON matching this exact structure:
   ]
 }`;
     }
-    let fullPrompt = redactPhiText(message);
-    if (contextData) {
-      const safeContext = redactPhiText(typeof contextData === "string" ? contextData : JSON.stringify(contextData));
-      fullPrompt = `[ASC Operational Database Context]:\n${safeContext}\n\n[User Inquery]:\n${fullPrompt}`;
+    if (isTrayCostMode) {
+      systemInstruction = `You are a US Ambulatory Surgery Center (ASC) sterile processing and perioperative supply chain cost benchmark analyst.
+Estimate the typical reusable surgical instrument tray reprocessing/sterilization and standard tray cost (in USD) for each provided CPT code.
+Do NOT include implantable hardware, major capital equipment depreciation, anesthesia/medication costs, or surgeon/facility fees.
+Return ONLY valid JSON matching this exact structure:
+{
+  "estimates": [
+    {
+      "cptCode": "29881",
+      "trayCost": 185.00,
+      "lowEstimate": 130.00,
+      "highEstimate": 250.00,
+      "confidence": "MEDIUM",
+      "rationale": "Brief explanation of typical instrument tray(s) and reprocessing complexity.",
+      "items": [
+        { "name": "Arthroscopy basic instrument tray", "estimatedCost": 110.00 }
+      ]
+    }
+  ]
+}
+Every numeric cost must be a non-negative finite number in USD. confidence must be HIGH, MEDIUM, or LOW.`;
     }
 
-    // Format chat turns if history provided
-    const formattedContents = [];
-    if (Array.isArray(history) && history.length > 0) {
-      for (const msg of history.slice(-10)) { // limit to last 10 turns
-        if (msg && msg.text) {
-          formattedContents.push({
-            role: msg.role === 'user' ? 'user' : 'model',
-            parts: [{ text: redactPhiText(String(msg.text)).slice(0, MAX_PROMPT_CHARS) }]
-          });
+    let formattedContents = [];
+    let generationConfig: Record<string, unknown> = {
+      temperature: 0.2,
+      maxOutputTokens: 2048
+    };
+
+    if (isTrayCostMode) {
+      const trayPrompt = [
+        "Estimate ASC surgical instrument tray costs (USD) for ONLY the following CPT procedures.",
+        "Respond with strict JSON matching the required schema.",
+        JSON.stringify({ procedures: sanitizedProcedures })
+      ].join("\n\n");
+
+      formattedContents = [{
+        role: "user",
+        parts: [{ text: trayPrompt }]
+      }];
+      generationConfig = {
+        temperature: 0.1,
+        maxOutputTokens: 2048,
+        responseMimeType: "application/json"
+      };
+    } else {
+      let fullPrompt = redactPhiText(message);
+      if (contextData) {
+        const safeContext = redactPhiText(typeof contextData === "string" ? contextData : JSON.stringify(contextData));
+        fullPrompt = `[ASC Operational Database Context]:\n${safeContext}\n\n[User Inquery]:\n${fullPrompt}`;
+      }
+
+      // Format chat turns if history provided
+      if (Array.isArray(history) && history.length > 0) {
+        for (const msg of history.slice(-10)) { // limit to last 10 turns
+          if (msg && msg.text) {
+            formattedContents.push({
+              role: msg.role === 'user' ? 'user' : 'model',
+              parts: [{ text: redactPhiText(String(msg.text)).slice(0, MAX_PROMPT_CHARS) }]
+            });
+          }
         }
       }
+      formattedContents.push({
+        role: 'user',
+        parts: [{ text: fullPrompt }]
+      });
     }
-    formattedContents.push({
-      role: 'user',
-      parts: [{ text: fullPrompt }]
-    });
 
     const googleEndpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${geminiApiKey}`;
 
@@ -238,10 +363,7 @@ Return ONLY valid JSON matching this exact structure:
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: systemInstruction }] },
         contents: formattedContents,
-        generationConfig: {
-          temperature: 0.2,
-          maxOutputTokens: 2048
-        }
+        generationConfig
       })
     });
 
@@ -265,16 +387,95 @@ Return ONLY valid JSON matching this exact structure:
     const data = await googleResponse.json();
     const replyText = data.candidates?.[0]?.content?.parts?.[0]?.text || "No response generated by AI model.";
 
+    if (isTrayCostMode) {
+      let parsed: any = null;
+      try {
+        parsed = parseJsonResponseText(replyText);
+      } catch (parseErr) {
+        console.warn("[gemini-proxy] JSON parse error for cpt-tray-cost-estimate:", parseErr);
+        return new Response(
+          JSON.stringify({
+            success: false,
+            error: "AI returned an invalid JSON format for tray cost estimates.",
+            disclaimer: TRAY_COST_DISCLAIMER
+          }),
+          { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      const rawEstimates = Array.isArray(parsed?.estimates) ? parsed.estimates : [];
+      const allowedCodeSet = new Set(sanitizedProcedures.map((p) => p.cptCode));
+      const seenEstimateCodes = new Set<string>();
+      const estimatedAt = new Date().toISOString();
+      const estimates = [];
+
+      for (const raw of rawEstimates) {
+        if (!raw || typeof raw !== "object") continue;
+        const cptCode = String(raw.cptCode ?? raw.cpt_code ?? "").trim().toUpperCase();
+        if (!CPT_CODE_REGEX.test(cptCode) || !allowedCodeSet.has(cptCode) || seenEstimateCodes.has(cptCode)) {
+          continue;
+        }
+        seenEstimateCodes.add(cptCode);
+
+        const trayCost = roundMoney(raw.trayCost ?? raw.tray_cost);
+        const lowCandidate = roundMoney(raw.lowEstimate ?? raw.low_estimate ?? trayCost);
+        const highCandidate = roundMoney(raw.highEstimate ?? raw.high_estimate ?? trayCost);
+        const lowEstimate = Math.min(lowCandidate, trayCost);
+        const highEstimate = Math.max(highCandidate, trayCost);
+        const rawConfidence = String(raw.confidence ?? "LOW").trim().toUpperCase();
+        const confidence = ALLOWED_CONFIDENCE_LEVELS.has(rawConfidence) ? rawConfidence : "LOW";
+        const rationale = sanitizeShortText(raw.rationale, 500);
+        const items = Array.isArray(raw.items)
+          ? raw.items
+              .filter((it: any) => it && typeof it === "object")
+              .slice(0, 12)
+              .map((it: any) => ({
+                name: sanitizeShortText(it.name, 140) || "Surgical tray component",
+                estimatedCost: roundMoney(it.estimatedCost ?? it.estimated_cost ?? it.cost),
+              }))
+          : [];
+
+        estimates.push({
+          cptCode,
+          trayCost,
+          lowEstimate,
+          highEstimate,
+          confidence,
+          rationale,
+          items,
+          source: "AI_ESTIMATED",
+          disclaimer: TRAY_COST_DISCLAIMER,
+          estimatedAt,
+        });
+      }
+
+      if (estimates.length === 0) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            error: "AI response did not contain valid tray cost estimates for the requested CPT codes.",
+            disclaimer: TRAY_COST_DISCLAIMER
+          }),
+          { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      return new Response(
+        JSON.stringify({
+          success: true,
+          source: "AI_ESTIMATED",
+          disclaimer: TRAY_COST_DISCLAIMER,
+          estimatedAt,
+          estimates
+        }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
     if (mode === "cpt-coding-assistant") {
       let parsed = null;
       try {
-        let cleanJson = replyText;
-        if (cleanJson.includes("```json")) {
-          cleanJson = cleanJson.split("```json")[1].split("```")[0].trim();
-        } else if (cleanJson.includes("```")) {
-          cleanJson = cleanJson.split("```")[1].split("```")[0].trim();
-        }
-        parsed = JSON.parse(cleanJson);
+        parsed = parseJsonResponseText(replyText);
       } catch (parseErr) {
         console.warn("[gemini-proxy] JSON parse error for cpt-coding-assistant:", parseErr);
       }

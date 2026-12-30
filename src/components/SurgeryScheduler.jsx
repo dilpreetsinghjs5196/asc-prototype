@@ -6,7 +6,7 @@ import {
     Search, Edit, Trash2, Clock,
     DollarSign, AlertCircle, Check, ChevronDown, ChevronUp, Wand2, MessageSquare,
     ArrowUp, ArrowDown, Tag, Star, Users, ShieldCheck, CreditCard, X, LayoutGrid, List,
-    RefreshCw, Download, CheckCircle2, Loader2
+    RefreshCw, Download, CheckCircle2, Loader2, Sparkles
 } from 'lucide-react';
 import ModuleOverviewAnalysisView from './ModuleOverviewAnalysisView';
 import { validateProcedureLineClient, computeEndTime } from '../utils/hospitalUtils';
@@ -27,8 +27,14 @@ import { extractSurgeryCptCodes, isCancelledSurgery, parseTimeToMinutes } from '
 import CaseTimelineModal from './CaseTimelineModal';
 import CodingAssistantModal from './CodingAssistantModal';
 import PrebillCompletenessModal from './PrebillCompletenessModal';
+import TrayCostEstimateModal from './TrayCostEstimateModal';
 import SearchableSelect from './SearchableSelect';
 import TermTooltip from './TermTooltip';
+import {
+    deduplicateMissingTrayCpts,
+    getTrayCostProvenance,
+    buildApprovedTrayCostPatch
+} from '../services/trayCostEstimateService';
 import { getCaseBillingPaymentBreakdown, buildCaseTurnoverSourceMap } from '../services/liveCaseLogAnalyticsService';
 import { secureCsvExport, describeExportDenial } from '../utils/secureExport';
 import {
@@ -188,6 +194,8 @@ const SurgeryScheduler = ({
     const [codingAssistantOpen, setCodingAssistantOpen] = useState(false);
     const [billingModalSurgery, setBillingModalSurgery] = useState(null);
     const [estimateModalData, setEstimateModalData] = useState(null);
+    const [trayEstimateModal, setTrayEstimateModal] = useState(null);
+    const [pendingTrayProvenance, setPendingTrayProvenance] = useState(null);
     const [billingForm, setBillingForm] = useState({
         claim_status: 'READY_TO_BILL',
         payment_status: 'UNPAID',
@@ -637,6 +645,7 @@ const SurgeryScheduler = ({
     // ----- Reset Form -----
     const handleCancelEdit = () => {
         setEditingSurgery(null);
+        setPendingTrayProvenance(null);
         setActualTimingManuallyEdited(false);
         setIsFormOpen(false);
         setFormData({
@@ -705,6 +714,7 @@ const SurgeryScheduler = ({
     // ----- Edit Surgery -----
     const handleEdit = (surgery) => {
         setEditingSurgery(surgery);
+        setPendingTrayProvenance(null);
 
         // Fetch tray_cost with notes fallback
         let trayCostVal = parseFloat(surgery.tray_cost || 0);
@@ -1376,7 +1386,7 @@ const SurgeryScheduler = ({
         noteText = noteText.replace(/\s*\[Full Total:\s*[\d.]+\]/g, '').trim();
         noteText += (noteText ? ' ' : '') + `[Full Total: ${patientBillTotal}]`;
 
-        const enhancedCptExpenses = {
+        let enhancedCptExpenses = {
             ...formData.cptExpenses,
             _full_total: patientBillTotal,
             _net_profit: netProfit,
@@ -1390,6 +1400,30 @@ const SurgeryScheduler = ({
             _calculate_staff_fee: formData.calculateStaffFee,
             _staff_fee_total: calculatedStaffFee
         };
+
+        if (pendingTrayProvenance && parseFloat(formData.trayCost || 0) > 0) {
+            const actorLabel = session?.email || session?.username || session?.id || 'user';
+            if (pendingTrayProvenance.source === 'AI_ESTIMATED' && pendingTrayProvenance.estimate) {
+                const patched = buildApprovedTrayCostPatch(
+                    { tray_cost: 0, cpt_expenses: enhancedCptExpenses },
+                    pendingTrayProvenance.estimate,
+                    { actor: actorLabel, allowOverride: true }
+                );
+                if (!patched.skipped && patched.patch?.cpt_expenses) {
+                    enhancedCptExpenses = patched.patch.cpt_expenses;
+                }
+            } else if (pendingTrayProvenance.source === 'CATALOG') {
+                enhancedCptExpenses = {
+                    ...enhancedCptExpenses,
+                    _cost_provenance: {
+                        source: 'CATALOG',
+                        trayCost: parseFloat(formData.trayCost || 0),
+                        approvedBy: String(actorLabel),
+                        approvedAt: new Date().toISOString()
+                    }
+                };
+            }
+        }
 
         const previousPrepayment = editingSurgery ? (Number(editingSurgery.patient_prepayment || 0) || 0) : 0;
         const nextPrepayment = Math.max(0, parseFloat(formData.patientPrepayment || 0) || 0);
@@ -2548,6 +2582,291 @@ const SurgeryScheduler = ({
 
     // Per-case turnover with source (Manual vs Default 25m rule), same logic as OR Utilization.
     const turnoverSourceMap = useMemo(() => buildCaseTurnoverSourceMap(surgeries), [surgeries]);
+
+    const lookupCatalogTrayCost = useCallback((cptList = []) => {
+        if (!Array.isArray(cptList) || cptList.length === 0 || !Array.isArray(otExtraCosts) || otExtraCosts.length === 0) {
+            return null;
+        }
+        const seen = new Set();
+        let total = 0;
+        const matches = [];
+        for (const raw of cptList) {
+            const code = String(raw || '').trim().toUpperCase();
+            if (!code || seen.has(code)) continue;
+            seen.add(code);
+            const row = otExtraCosts.find(c => String(c?.cpt_codes || c?.cpt_code || '').trim().toUpperCase() === code && Number(c?.tray_cost) > 0);
+            if (row) {
+                const cost = Number(row.tray_cost);
+                total += cost;
+                matches.push({ cptCode: code, trayCost: cost });
+            }
+        }
+        return matches.length > 0 ? { total: Math.round(total * 100) / 100, matches } : null;
+    }, [otExtraCosts]);
+
+    const trayEstimateActor = session?.email || session?.username || session?.id || 'user';
+
+    const missingTraySummary = useMemo(() => {
+        const activeCases = (surgeries || []).filter(s => !isCancelledSurgery(s));
+        return deduplicateMissingTrayCpts(activeCases, cptCodes, otExtraCosts);
+    }, [surgeries, cptCodes, otExtraCosts]);
+
+    const openBulkTrayEstimateModal = () => {
+        const activeCases = (surgeries || []).filter(s => !isCancelledSurgery(s));
+        const dedup = deduplicateMissingTrayCpts(activeCases, cptCodes, otExtraCosts);
+
+        const cptMetaMap = new Map();
+        (cptCodes || []).forEach(c => {
+            const code = String(c?.code || c?.cpt_code || '').trim().toUpperCase();
+            if (code && !cptMetaMap.has(code)) cptMetaMap.set(code, c);
+        });
+
+        const groupedCatalogMap = new Map();
+        (dedup.catalogMatches || []).forEach(m => {
+            const code = String(m.cptCode || '').trim().toUpperCase();
+            if (!code) return;
+            if (!groupedCatalogMap.has(code)) {
+                const meta = cptMetaMap.get(code) || {};
+                groupedCatalogMap.set(code, {
+                    cptCode: code,
+                    description: meta.description || meta.name || '',
+                    specialty: meta.specialty || meta.category || '',
+                    trayCost: Number(m.trayCost || 0),
+                    caseCount: 0,
+                    catalogRow: m.catalogRow
+                });
+            }
+            groupedCatalogMap.get(code).caseCount += 1;
+        });
+
+        const uniqueCatalogMatches = Array.from(groupedCatalogMap.values());
+        const targetSurgeries = [
+            ...activeCases.filter(s => (dedup.catalogMatches || []).some(m => String(m.surgeryId) === String(s.id))),
+            ...(dedup.casesMissingTray || [])
+        ];
+
+        setTrayEstimateModal({
+            mode: 'bulk',
+            title: 'Estimate Missing Tray Costs (Zero-PHI)',
+            subtitle: `${dedup.actualKeptCount} case(s) with recorded tray costs will be preserved. ${uniqueCatalogMatches.length} catalog CPT match(es) and ${dedup.missingCpts.length} missing CPT(s) ready for review.`,
+            summary: { actualKeptCount: dedup.actualKeptCount },
+            catalogMatches: uniqueCatalogMatches,
+            missingCpts: dedup.missingCpts,
+            targetSurgeries
+        });
+    };
+
+    const openSingleTrayEstimateModal = () => {
+        const rawCodes = Array.isArray(formData.selectedCptCodes) ? formData.selectedCptCodes : [];
+        const uniqueCodes = [...new Set(rawCodes.map(c => String(c || '').trim().toUpperCase()).filter(Boolean))];
+        if (uniqueCodes.length === 0) {
+            Swal.fire({
+                title: 'Select CPT Code(s) First',
+                text: 'Add at least one CPT code to this surgery before estimating tray cost.',
+                icon: 'info',
+                background: 'var(--bg-card)',
+                color: 'var(--text-primary)'
+            });
+            return;
+        }
+
+        const cptMetaMap = new Map();
+        (cptCodes || []).forEach(c => {
+            const code = String(c?.code || c?.cpt_code || '').trim().toUpperCase();
+            if (code && !cptMetaMap.has(code)) cptMetaMap.set(code, c);
+        });
+
+        const catalogMatches = [];
+        const missingCpts = [];
+        uniqueCodes.forEach(code => {
+            const meta = cptMetaMap.get(code) || {};
+            const extra = (otExtraCosts || []).find(
+                c => String(c?.cpt_codes || c?.cpt_code || '').trim().toUpperCase() === code && Number(c?.tray_cost) > 0
+            );
+            if (extra) {
+                catalogMatches.push({
+                    cptCode: code,
+                    description: meta.description || meta.name || '',
+                    specialty: meta.specialty || meta.category || '',
+                    trayCost: Number(extra.tray_cost),
+                    caseCount: 1
+                });
+            } else {
+                missingCpts.push({
+                    cptCode: code,
+                    description: meta.description || meta.name || '',
+                    specialty: meta.specialty || meta.category || '',
+                    count: 1
+                });
+            }
+        });
+
+        setTrayEstimateModal({
+            mode: 'single',
+            title: `Tray Cost Estimate — CPT ${uniqueCodes.join(', ')}`,
+            subtitle: 'Review catalog match or fetch a Zero-PHI Gemini benchmark for this case.',
+            summary: { existingManualCost: Number(formData.trayCost || 0) > 0 ? Number(formData.trayCost) : 0 },
+            catalogMatches,
+            missingCpts,
+            targetSurgeries: []
+        });
+    };
+
+    const combineTrayRows = (rows = []) => {
+        if (!rows.length) return null;
+        const rank = { LOW: 1, MEDIUM: 2, HIGH: 3 };
+        let trayCost = 0;
+        let lowEstimate = 0;
+        let highEstimate = 0;
+        let minRank = 3;
+        let hasAi = false;
+        const rationales = [];
+        const items = [];
+        let primaryCode = '';
+        let disclaimer = '';
+        let estimatedAt = '';
+
+        rows.forEach(row => {
+            const code = String(row.cptCode || '').trim().toUpperCase();
+            if (!primaryCode && code) primaryCode = code;
+            const cost = Number(row.trayCost || 0);
+            trayCost += cost;
+            if (row.source === 'AI_ESTIMATED' && row.estimate) {
+                hasAi = true;
+                lowEstimate += Number(row.estimate.lowEstimate ?? cost);
+                highEstimate += Number(row.estimate.highEstimate ?? cost);
+                const r = rank[String(row.estimate.confidence || 'LOW').toUpperCase()] || 1;
+                if (r < minRank) minRank = r;
+                if (row.estimate.rationale) rationales.push(`${code}: ${row.estimate.rationale}`);
+                if (Array.isArray(row.estimate.items)) items.push(...row.estimate.items);
+                if (!disclaimer && row.estimate.disclaimer) disclaimer = row.estimate.disclaimer;
+                if (!estimatedAt && row.estimate.estimatedAt) estimatedAt = row.estimate.estimatedAt;
+            } else {
+                lowEstimate += cost;
+                highEstimate += cost;
+                rationales.push(`${code}: Matched OT Extra Cost catalog ($${cost.toFixed(2)})`);
+            }
+        });
+
+        const confidence = minRank === 3 ? 'HIGH' : minRank === 2 ? 'MEDIUM' : 'LOW';
+        const round2 = (n) => Math.round(n * 100) / 100;
+        return {
+            source: hasAi ? 'AI_ESTIMATED' : 'CATALOG',
+            cptCode: primaryCode,
+            trayCost: round2(trayCost),
+            lowEstimate: round2(lowEstimate),
+            highEstimate: round2(highEstimate),
+            confidence,
+            rationale: rationales.join(' | ').slice(0, 500),
+            items: items.slice(0, 12),
+            disclaimer,
+            estimatedAt: estimatedAt || new Date().toISOString()
+        };
+    };
+
+    const handleApplyTrayEstimates = async ({ selectedRows = [] }) => {
+        if (!trayEstimateModal || selectedRows.length === 0) return;
+
+        if (trayEstimateModal.mode === 'single') {
+            const combined = combineTrayRows(selectedRows);
+            if (!combined) return;
+            setFormData(prev => {
+                const nextExpenses = { ...(prev.cptExpenses || {}) };
+                selectedRows.forEach(row => {
+                    const code = String(row.cptCode || '').trim();
+                    if (!code) return;
+                    const existing = (nextExpenses[code] && typeof nextExpenses[code] === 'object') ? nextExpenses[code] : {};
+                    nextExpenses[code] = { ...existing, trayCost: Number(row.trayCost || 0) };
+                });
+                return {
+                    ...prev,
+                    trayCost: combined.trayCost,
+                    cptExpenses: nextExpenses
+                };
+            });
+            setPendingTrayProvenance({
+                source: combined.source,
+                estimate: combined.source === 'AI_ESTIMATED' ? combined : null
+            });
+            Swal.fire({
+                toast: true,
+                position: 'top-end',
+                icon: 'success',
+                title: `Applied ${formatCurrency(combined.trayCost)} (${combined.source === 'AI_ESTIMATED' ? 'AI Est.' : 'Catalog'}) — save case to persist`,
+                showConfirmButton: false,
+                timer: 3000,
+                background: 'var(--bg-card)',
+                color: 'var(--text-primary)'
+            });
+            return;
+        }
+
+        // Bulk mode: apply only to cases with tray_cost === 0 (never silently overwrite!)
+        const selectedByCode = new Map(selectedRows.map(r => [String(r.cptCode || '').trim().toUpperCase(), r]));
+        const targets = trayEstimateModal.targetSurgeries || [];
+        let updatedCount = 0;
+        let skippedCount = 0;
+
+        for (const surgery of targets) {
+            const caseCodes = [...new Set(extractSurgeryCptCodes(surgery).map(c => String(c || '').trim().toUpperCase()).filter(Boolean))];
+            const matchedRows = caseCodes.map(c => selectedByCode.get(c)).filter(Boolean);
+            if (matchedRows.length === 0) {
+                skippedCount += 1;
+                continue;
+            }
+            const combined = combineTrayRows(matchedRows);
+            if (!combined || combined.trayCost <= 0) {
+                skippedCount += 1;
+                continue;
+            }
+
+            if (combined.source === 'AI_ESTIMATED') {
+                const patched = buildApprovedTrayCostPatch(surgery, combined, {
+                    actor: trayEstimateActor,
+                    allowOverride: false
+                });
+                if (patched.skipped || !patched.patch) {
+                    skippedCount += 1;
+                    continue;
+                }
+                await db.updateSurgery(surgery.id, patched.patch);
+                updatedCount += 1;
+            } else {
+                const existingTray = parseFloat(surgery.tray_cost || 0);
+                if (existingTray > 0) {
+                    skippedCount += 1;
+                    continue;
+                }
+                const existingExpenses = (surgery.cpt_expenses && typeof surgery.cpt_expenses === 'object' && !Array.isArray(surgery.cpt_expenses))
+                    ? { ...surgery.cpt_expenses }
+                    : {};
+                await db.updateSurgery(surgery.id, {
+                    tray_cost: combined.trayCost,
+                    cpt_expenses: {
+                        ...existingExpenses,
+                        _cost_provenance: {
+                            source: 'CATALOG',
+                            trayCost: combined.trayCost,
+                            approvedBy: String(trayEstimateActor),
+                            approvedAt: new Date().toISOString()
+                        }
+                    }
+                });
+                updatedCount += 1;
+            }
+        }
+
+        if (typeof onRefreshSurgeries === 'function') {
+            await onRefreshSurgeries();
+        }
+        Swal.fire({
+            title: 'Tray Costs Updated',
+            text: `Applied tray costs to ${updatedCount} case(s)${skippedCount > 0 ? ` (${skippedCount} skipped)` : ''}.`,
+            icon: 'success',
+            background: 'var(--bg-card)',
+            color: 'var(--text-primary)'
+        });
+    };
     const patientLookup = useMemo(() => buildPatientLookup(patients), [patients]);
 
     const formatMonthDisplay = (monthKey) => {
@@ -3138,7 +3457,31 @@ const SurgeryScheduler = ({
 
                                 <div className="form-row" style={{ gridTemplateColumns: 'repeat(3, 1fr)', gap: '14px', marginTop: '12px' }}>
                                     <div className="form-group">
-                                        <label htmlFor="trayCost">Sterile Instrument Tray Cost ($)</label>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px', gap: '8px' }}>
+                                            <label htmlFor="trayCost" style={{ margin: 0 }}>Sterile Instrument Tray Cost ($)</label>
+                                            <button
+                                                type="button"
+                                                onClick={openSingleTrayEstimateModal}
+                                                title="Estimate tray cost using Catalog or Zero-PHI Gemini benchmark"
+                                                style={{
+                                                    display: 'inline-flex',
+                                                    alignItems: 'center',
+                                                    gap: '4px',
+                                                    padding: '2px 8px',
+                                                    fontSize: '0.72rem',
+                                                    fontWeight: '700',
+                                                    borderRadius: '6px',
+                                                    background: 'rgba(217, 119, 6, 0.12)',
+                                                    border: '1px solid rgba(217, 119, 6, 0.42)',
+                                                    color: '#b45309',
+                                                    cursor: 'pointer',
+                                                    whiteSpace: 'nowrap'
+                                                }}
+                                            >
+                                                <Sparkles size={11} aria-hidden="true" />
+                                                AI Est.
+                                            </button>
+                                        </div>
                                         <div style={{ position: 'relative' }}>
                                             <DollarSign size={13} style={{ position: 'absolute', left: '10px', top: '13px', color: 'var(--text-muted)' }} />
                                             <input
@@ -3150,7 +3493,10 @@ const SurgeryScheduler = ({
                                                 style={{ paddingLeft: '28px' }}
                                                 placeholder="e.g. 150.00"
                                                 value={formData.trayCost || ''}
-                                                onChange={(e) => setFormData({ ...formData, trayCost: parseFloat(e.target.value) || 0 })}
+                                                onChange={(e) => {
+                                                    setPendingTrayProvenance(null);
+                                                    setFormData({ ...formData, trayCost: parseFloat(e.target.value) || 0 });
+                                                }}
                                             />
                                         </div>
                                     </div>
@@ -4796,7 +5142,37 @@ const SurgeryScheduler = ({
                                 <h3>Monthly Case Logs</h3>
                                 <p className="card-subtitle">Review MTD case list sorted by calendar month with itemized financials.</p>
                             </div>
-                            <div className="case-log-view-toggle" role="group" aria-label="Case log display mode">
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                                <button
+                                    type="button"
+                                    onClick={openBulkTrayEstimateModal}
+                                    disabled={missingTraySummary.casesMissingTray.length === 0 && missingTraySummary.catalogMatches.length === 0}
+                                    title="Review catalog tray costs and estimate missing CPT tray costs with Gemini (Zero-PHI)"
+                                    style={{
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: '6px',
+                                        padding: '6px 11px',
+                                        borderRadius: '8px',
+                                        border: '1px solid rgba(217, 119, 6, 0.45)',
+                                        background: 'rgba(217, 119, 6, 0.1)',
+                                        color: '#b45309',
+                                        fontSize: '0.78rem',
+                                        fontWeight: 700,
+                                        cursor: (missingTraySummary.casesMissingTray.length === 0 && missingTraySummary.catalogMatches.length === 0) ? 'not-allowed' : 'pointer',
+                                        opacity: (missingTraySummary.casesMissingTray.length === 0 && missingTraySummary.catalogMatches.length === 0) ? 0.55 : 1,
+                                        whiteSpace: 'nowrap'
+                                    }}
+                                >
+                                    <Sparkles size={13} aria-hidden="true" />
+                                    <span>
+                                        Estimate Missing Tray Costs
+                                        {(missingTraySummary.casesMissingTray.length + missingTraySummary.catalogMatches.length) > 0
+                                            ? ` (${missingTraySummary.casesMissingTray.length + missingTraySummary.catalogMatches.length})`
+                                            : ''}
+                                    </span>
+                                </button>
+                                <div className="case-log-view-toggle" role="group" aria-label="Case log display mode">
                                 <button
                                     type="button"
                                     className={`case-log-toggle-btn${caseLogViewMode === 'list' ? ' active' : ''}`}
@@ -4815,6 +5191,7 @@ const SurgeryScheduler = ({
                                     <LayoutGrid size={14} />
                                     <span>Cards</span>
                                 </button>
+                                </div>
                             </div>
                         </div>
 
@@ -5090,7 +5467,9 @@ const SurgeryScheduler = ({
                                                 const isFutureCase = Boolean(s.date && String(s.date).slice(0, 10) > todayIsoLocal);
                                                 const isCompletedOrClosed = ['completed', 'billed', 'paid', 'cancelled', 'void'].includes(statusLower);
                                                 const showEstimateSubLabel = !s.is_probono && isFutureCase && !isCompletedOrClosed && priceBasis === 'collected' && expectedTotal > 0 && Math.abs(expectedTotal - fullTotal) > 0.009;
-                                                return { patientMrn, rawMrn: identity.rawMrn, patientName, rawPatientName: identity.rawPatientName, surgeonName, displayTitle: identity.displayTitle, displaySub: identity.displaySub, selectedCpts, trayCost, fullTotal, expectedTotal, overpaymentAmount, priceBasis, estimateDetails, showEstimateSubLabel, billing, isSelfPay, primaryBillingStatus, isCosmetic, toInfo, appliedTo, toBadgeStyle, canTransition };
+                                                const trayProvenance = getTrayCostProvenance(s);
+                                                const catalogTrayHint = trayCost === 0 ? lookupCatalogTrayCost(selectedCpts) : null;
+                                                return { patientMrn, rawMrn: identity.rawMrn, patientName, rawPatientName: identity.rawPatientName, surgeonName, displayTitle: identity.displayTitle, displaySub: identity.displaySub, selectedCpts, trayCost, trayProvenance, catalogTrayHint, fullTotal, expectedTotal, overpaymentAmount, priceBasis, estimateDetails, showEstimateSubLabel, billing, isSelfPay, primaryBillingStatus, isCosmetic, toInfo, appliedTo, toBadgeStyle, canTransition };
                                             };
 
                                             const renderCaseActions = (s, canTransition) => (
@@ -5197,6 +5576,37 @@ const SurgeryScheduler = ({
                                                                         <div>
                                                                             <span className="case-metric-label">Tray Cost</span>
                                                                             <span className="case-metric-val mono">{formatCurrency(v.trayCost)}</span>
+                                                                            {v.trayProvenance?.source === 'AI_ESTIMATED' && (
+                                                                                <span
+                                                                                    title={`AI benchmark estimate${v.trayProvenance.lowEstimate != null && v.trayProvenance.highEstimate != null ? ` (${formatCurrency(v.trayProvenance.lowEstimate)}–${formatCurrency(v.trayProvenance.highEstimate)})` : ''}${v.trayProvenance.confidence ? ` · ${v.trayProvenance.confidence} confidence` : ''}${v.trayProvenance.rationale ? ` — ${v.trayProvenance.rationale}` : ''}`}
+                                                                                    style={{
+                                                                                        display: 'inline-flex',
+                                                                                        alignItems: 'center',
+                                                                                        gap: '3px',
+                                                                                        marginTop: '2px',
+                                                                                        padding: '1px 6px',
+                                                                                        borderRadius: '999px',
+                                                                                        fontSize: '0.6rem',
+                                                                                        fontWeight: 700,
+                                                                                        background: 'rgba(217, 119, 6, 0.12)',
+                                                                                        color: '#b45309',
+                                                                                        border: '1px solid rgba(217, 119, 6, 0.35)',
+                                                                                        width: 'fit-content',
+                                                                                        cursor: 'help'
+                                                                                    }}
+                                                                                >
+                                                                                    <Sparkles size={9} aria-hidden="true" />
+                                                                                    AI Est.
+                                                                                </span>
+                                                                            )}
+                                                                            {v.trayCost === 0 && v.catalogTrayHint?.total > 0 && (
+                                                                                <span
+                                                                                    title={`OT Extra Cost catalog value available for ${v.catalogTrayHint.matches.map(m => `${m.cptCode}: ${formatCurrency(m.trayCost)}`).join(', ')} (not auto-applied)`}
+                                                                                    style={{ fontSize: '0.62rem', color: '#0f766e', fontFamily: 'monospace', marginTop: '2px' }}
+                                                                                >
+                                                                                    Catalog: {formatCurrency(v.catalogTrayHint.total)}
+                                                                                </span>
+                                                                            )}
                                                                         </div>
                                                                         <div>
                                                                             <span className="case-metric-label">Total Price</span>
@@ -5344,7 +5754,42 @@ const SurgeryScheduler = ({
                                                                             )}
                                                                         </div>
                                                                     </td>
-                                                                    <td style={{ fontFamily: 'monospace', textAlign: 'right', fontWeight: '500', color: 'var(--text-secondary)' }}>{formatCurrency(v.trayCost)}</td>
+                                                                    <td style={{ fontFamily: 'monospace', textAlign: 'right', fontWeight: '500', color: 'var(--text-secondary)' }}>
+                                                                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '2px' }}>
+                                                                            <span>{formatCurrency(v.trayCost)}</span>
+                                                                            {v.trayProvenance?.source === 'AI_ESTIMATED' && (
+                                                                                <span
+                                                                                    title={`AI benchmark estimate${v.trayProvenance.lowEstimate != null && v.trayProvenance.highEstimate != null ? ` (${formatCurrency(v.trayProvenance.lowEstimate)}–${formatCurrency(v.trayProvenance.highEstimate)})` : ''}${v.trayProvenance.confidence ? ` · ${v.trayProvenance.confidence} confidence` : ''}${v.trayProvenance.rationale ? ` — ${v.trayProvenance.rationale}` : ''}`}
+                                                                                    style={{
+                                                                                        display: 'inline-flex',
+                                                                                        alignItems: 'center',
+                                                                                        gap: '3px',
+                                                                                        padding: '1px 6px',
+                                                                                        borderRadius: '999px',
+                                                                                        fontSize: '0.6rem',
+                                                                                        fontWeight: 700,
+                                                                                        fontFamily: 'var(--font-sans, Inter, sans-serif)',
+                                                                                        background: 'rgba(217, 119, 6, 0.12)',
+                                                                                        color: '#b45309',
+                                                                                        border: '1px solid rgba(217, 119, 6, 0.35)',
+                                                                                        whiteSpace: 'nowrap',
+                                                                                        cursor: 'help'
+                                                                                    }}
+                                                                                >
+                                                                                    <Sparkles size={9} aria-hidden="true" />
+                                                                                    AI Est.
+                                                                                </span>
+                                                                            )}
+                                                                            {v.trayCost === 0 && v.catalogTrayHint?.total > 0 && (
+                                                                                <span
+                                                                                    title={`OT Extra Cost catalog value available for ${v.catalogTrayHint.matches.map(m => `${m.cptCode}: ${formatCurrency(m.trayCost)}`).join(', ')} (not auto-applied)`}
+                                                                                    style={{ fontSize: '0.62rem', color: '#0f766e', whiteSpace: 'nowrap' }}
+                                                                                >
+                                                                                    Catalog: {formatCurrency(v.catalogTrayHint.total)}
+                                                                                </span>
+                                                                            )}
+                                                                        </div>
+                                                                    </td>
                                                                     <td style={{ fontWeight: '700', color: '#059669', fontFamily: 'monospace', textAlign: 'right' }}>
                                                                         {s.is_probono ? (
                                                                             <span style={{ backgroundColor: '#0d9488', color: '#fff', padding: '2px 8px', borderRadius: '12px', fontSize: '0.7rem', fontWeight: 'bold' }}>Pro-Bono</span>
@@ -6012,6 +6457,19 @@ const SurgeryScheduler = ({
                     </div>
                 </div>
             )}
+            <TrayCostEstimateModal
+                isOpen={Boolean(trayEstimateModal)}
+                onClose={() => setTrayEstimateModal(null)}
+                title={trayEstimateModal?.title}
+                subtitle={trayEstimateModal?.subtitle}
+                summary={trayEstimateModal?.summary}
+                catalogMatches={trayEstimateModal?.catalogMatches || []}
+                missingCpts={trayEstimateModal?.missingCpts || []}
+                mode={trayEstimateModal?.mode || 'bulk'}
+                facilityId={activeFacility?.id || db.getActiveFacility()?.id || null}
+                actor={trayEstimateActor}
+                onApply={handleApplyTrayEstimates}
+            />
         </div>
     );
 };

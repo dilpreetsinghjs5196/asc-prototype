@@ -1,9 +1,10 @@
 import { describeDataError } from '../utils/describeDataError';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import * as XLSX from 'xlsx';
 import { db } from '../lib/supabase';
-import { Upload, Database, CheckCircle, Loader, FileSpreadsheet, Edit2, Trash2, X, Plus, Search, Building2 } from 'lucide-react';
+import { Upload, Database, CheckCircle, Loader, FileSpreadsheet, Edit2, Trash2, X, Plus, Search, Building2, Sparkles } from 'lucide-react';
 import Swal from 'sweetalert2';
+import TrayCostEstimateModal from './TrayCostEstimateModal';
 
 export default function OTCostManagement({ activeFacility, facilities = [], isSuperAdmin: propIsSuperAdmin }) {
   const [data, setData] = useState([]);
@@ -18,6 +19,10 @@ export default function OTCostManagement({ activeFacility, facilities = [], isSu
   // Edit State
   const [editingRowId, setEditingRowId] = useState(null);
   const [editFormData, setEditFormData] = useState({});
+
+  // AI Tray Cost Estimate Modal State
+  const [isTrayEstimateOpen, setIsTrayEstimateOpen] = useState(false);
+  const [cptCatalog, setCptCatalog] = useState([]);
 
   // Super Admin & Facilities
   const session = db.getSession();
@@ -76,10 +81,83 @@ export default function OTCostManagement({ activeFacility, facilities = [], isSu
 
   useEffect(() => {
     fetchData();
+    const targetFac = activeFacility?.id || db.getActiveFacility()?.id;
+    if (db.getCPTCodes) {
+      db.getCPTCodes(targetFac).then(res => {
+        if (Array.isArray(res)) setCptCatalog(res);
+      }).catch(() => {});
+    }
     if (activeFacility?.id) {
       setNewRecordData(prev => ({ ...prev, facility_id: prev.facility_id || activeFacility.id }));
     }
   }, [activeFacility?.id]);
+
+  const missingTrayCpts = useMemo(() => {
+    const cptMap = new Map();
+    (cptCatalog || []).forEach(c => {
+      const code = String(c?.code || c?.cpt_code || '').trim();
+      if (code && !cptMap.has(code)) cptMap.set(code, c);
+    });
+    const seen = new Set();
+    const list = [];
+    (dbData || []).forEach(row => {
+      const code = String(row?.cpt_codes || '').trim();
+      const trayVal = Number(row?.tray_cost || 0);
+      if (!code || trayVal > 0 || seen.has(code)) return;
+      seen.add(code);
+      const match = cptMap.get(code);
+      list.push({
+        cptCode: code,
+        description: match?.description || match?.short_description || '',
+        specialty: match?.specialty || match?.category || ''
+      });
+    });
+    return list;
+  }, [dbData, cptCatalog]);
+
+  const handleApplyCatalogTrayEstimates = async ({ aiRows = [] }) => {
+    if (!aiRows.length) return;
+    const estimateMap = new Map(aiRows.map(r => [String(r.cptCode).trim(), Number(r.trayCost)]));
+    const targetRows = (dbData || []).filter(row => {
+      const code = String(row?.cpt_codes || '').trim();
+      const currentTray = Number(row?.tray_cost || 0);
+      return estimateMap.has(code) && !(currentTray > 0);
+    });
+
+    if (targetRows.length === 0) {
+      Swal.fire('No Changes', 'All matching CPT rows already have a non-zero tray cost.', 'info');
+      return;
+    }
+
+    let updatedCount = 0;
+    const upsertFallback = [];
+    for (const row of targetRows) {
+      const code = String(row.cpt_codes).trim();
+      const newTrayCost = Number(estimateMap.get(code));
+      if (!Number.isFinite(newTrayCost) || newTrayCost < 0) continue;
+      if (row.id && db.updateOTExtraCost) {
+        await db.updateOTExtraCost(row.id, { tray_cost: newTrayCost });
+        updatedCount += 1;
+      } else {
+        upsertFallback.push({
+          ...row,
+          tray_cost: newTrayCost,
+          facility_id: row.facility_id || activeFacility?.id || db.getActiveFacility()?.id
+        });
+      }
+    }
+    if (upsertFallback.length > 0 && db.upsertOTExtraCosts) {
+      await db.upsertOTExtraCosts(upsertFallback);
+      updatedCount += upsertFallback.length;
+    }
+
+    await fetchData();
+    Swal.fire(
+      'AI Estimates Applied',
+      `Updated tray cost for ${updatedCount} catalog ${updatedCount === 1 ? 'row' : 'rows'}.`,
+      'success'
+    );
+  };
 
   const [sortField, setSortField] = useState('cpt_codes');
   const [sortDirection, setSortDirection] = useState('asc');
@@ -380,7 +458,26 @@ export default function OTCostManagement({ activeFacility, facilities = [], isSu
         <div className="dashboard-card">
           <div className="card-header">
             <h3 className="card-title"><Database size={18} /> Database Records (Total: {dbData.length} rows)</h3>
-            <div style={{ display: 'flex', gap: '10px' }}>
+            <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="btn-header"
+                onClick={() => setIsTrayEstimateOpen(true)}
+                disabled={missingTrayCpts.length === 0}
+                title={missingTrayCpts.length > 0 ? `Estimate tray cost for ${missingTrayCpts.length} CPT code(s) with tray_cost = 0` : 'All catalog rows already have a tray cost'}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  borderColor: 'rgba(217, 119, 6, 0.45)',
+                  backgroundColor: missingTrayCpts.length > 0 ? 'rgba(217, 119, 6, 0.1)' : undefined,
+                  color: missingTrayCpts.length > 0 ? '#b45309' : undefined,
+                  fontWeight: 600
+                }}
+              >
+                <Sparkles size={14} aria-hidden="true" />
+                Estimate Missing with AI{missingTrayCpts.length > 0 ? ` (${missingTrayCpts.length})` : ''}
+              </button>
               <button className="btn-header btn-primary" onClick={() => setIsAddingRecord(true)}>
                 <Plus size={14} /> Add Record
               </button>
@@ -724,6 +821,19 @@ export default function OTCostManagement({ activeFacility, facilities = [], isSu
           </div>
         </div>
       )}
+
+      <TrayCostEstimateModal
+        isOpen={isTrayEstimateOpen}
+        onClose={() => setIsTrayEstimateOpen(false)}
+        title="Estimate Missing Catalog Tray Costs"
+        subtitle="Zero-PHI Gemini benchmark estimates for OT Extra Cost rows where tray_cost is $0.00."
+        mode="catalog"
+        missingCpts={missingTrayCpts}
+        catalogMatches={[]}
+        facilityId={activeFacility?.id || db.getActiveFacility()?.id || null}
+        actor={session?.email || session?.username || session?.id || 'admin'}
+        onApply={handleApplyCatalogTrayEstimates}
+      />
     </div>
   );
 }

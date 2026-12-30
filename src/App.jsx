@@ -185,6 +185,7 @@ import ChangeManagementView from './components/ChangeManagementView';
 import CustomerSuccessRoiView from './components/CustomerSuccessRoiView';
 import ErrorBoundary from './components/ErrorBoundary';
 import ModuleOverviewAnalysisView from './components/ModuleOverviewAnalysisView';
+import ModuleActionSummaryView from './components/ModuleActionSummaryView';
 import TermTooltip from './components/TermTooltip';
 import MetricCalculationModal from './components/MetricCalculationModal';
 import GlobalGlossaryTooltipManager from './components/GlobalGlossaryTooltipManager';
@@ -1193,6 +1194,7 @@ function AppShell() {
   }, [accountMenuOpen, facilityDropdownOpen, displayMenuOpen, surgeonDropdownOpen]);
 
   const [activeTab, setActiveTab] = useState('dashboard');
+  const [selectedSummaryModule, setSelectedSummaryModule] = useState('executive_overview');
   const [expandedNavGroups, setExpandedNavGroups] = useState(() => ({
     executive_command_center: true
   }));
@@ -1202,6 +1204,17 @@ function AppShell() {
     () => getBreadcrumbForTab(resolvedActiveTab),
     [resolvedActiveTab]
   );
+
+  const openModuleSummary = (moduleId) => {
+    const targetModule = moduleId && moduleId !== 'platform_administration'
+      ? moduleId
+      : 'executive_overview';
+    setSelectedSummaryModule(targetModule);
+    setSelectedSurgeon(null);
+    setOverviewAnalysisTab(null);
+    setActiveTab('module_summary');
+    setExpandedNavGroups((prev) => ({ ...prev, [targetModule]: true }));
+  };
 
   useEffect(() => {
     const resolved = resolveTabId(activeTab);
@@ -3100,6 +3113,12 @@ function AppShell() {
     patients,
     cptCodesList,
     cptTableData,
+    payers: payersList,
+    payerContracts: payerContractsList,
+    staffList,
+    auditLogs: auditLogsList,
+    hiddenSurgeons,
+    periodLabel,
     waitlist: (filteredSurgeries || []).filter(s => String(s.status || '').toLowerCase() === 'scheduled'),
     supplyBreakdown: executiveOverviewMetrics?.dynamicSupplyBreakdown || supplyBreakdown,
     orPerformanceMetrics,
@@ -3119,6 +3138,12 @@ function AppShell() {
     patients,
     cptCodesList,
     cptTableData,
+    payersList,
+    payerContractsList,
+    staffList,
+    auditLogsList,
+    hiddenSurgeons,
+    periodLabel,
     supplyBreakdown,
     orPerformanceMetrics,
     executiveOverviewMetrics
@@ -4184,11 +4209,17 @@ function AppShell() {
               if (visibleItems.length === 0) return null;
               const GroupIcon = NAV_GROUP_ICONS[group.icon] || LayoutDashboard;
               const isExpanded = Boolean(expandedNavGroups[group.id]);
-              const hasActiveItem = visibleItems.some(
-                (item) =>
-                  resolvedActiveTab === item.tabId ||
-                  (Array.isArray(item.subTabs) && item.subTabs.includes(resolvedActiveTab))
-              );
+              const isSummaryActive =
+                !selectedSurgeon &&
+                activeTab === 'module_summary' &&
+                group.id === 'executive_overview';
+              const hasActiveItem =
+                isSummaryActive ||
+                visibleItems.some(
+                  (item) =>
+                    resolvedActiveTab === item.tabId ||
+                    (Array.isArray(item.subTabs) && item.subTabs.includes(resolvedActiveTab))
+                );
 
               return (
                 <div key={group.id} className="sidebar-nav-group">
@@ -4213,6 +4244,32 @@ function AppShell() {
                     id={`nav-group-${group.id}`}
                     className={`sidebar-group-items ${isExpanded ? 'expanded' : 'collapsed'}`}
                   >
+                    {group.id === 'executive_overview' && (
+                      <button
+                        type="button"
+                        className={`menu-item ${isSummaryActive ? 'active' : ''}`}
+                        aria-current={isSummaryActive ? 'page' : undefined}
+                        onClick={() => openModuleSummary(selectedSummaryModule || 'executive_overview')}
+                        style={isSummaryActive ? {
+                          fontSize: '0.82rem',
+                          fontWeight: 700,
+                          padding: '7px 12px',
+                          marginBottom: '2px',
+                          border: '1px solid rgba(45, 212, 191, 0.55)'
+                        } : {
+                          fontSize: '0.82rem',
+                          fontWeight: 600,
+                          padding: '7px 12px',
+                          marginBottom: '2px',
+                          backgroundColor: 'rgba(13, 148, 136, 0.14)',
+                          border: '1px solid rgba(45, 212, 191, 0.28)',
+                          color: '#5eead4'
+                        }}
+                      >
+                        <Sparkles size={13} aria-hidden="true" />
+                        <span className="menu-item-label">Summary &amp; Actions</span>
+                      </button>
+                    )}
                     {visibleItems.map((item) => {
                       const isItemActive =
                         !selectedSurgeon &&
@@ -4342,14 +4399,22 @@ function AppShell() {
                   <Menu size={18} aria-hidden="true" />
                 </button>
               </div>
-              {(selectedSurgeon || activeBreadcrumb) && (
+              {(selectedSurgeon || activeBreadcrumb || activeTab === 'module_summary') && (
                 <nav className="app-breadcrumb" aria-label="Breadcrumb">
                   <span className="app-breadcrumb-group">
-                    {selectedSurgeon ? 'Surgeons & Workforce' : activeBreadcrumb.groupLabel}
+                    {selectedSurgeon
+                      ? 'Surgeons & Workforce'
+                      : activeTab === 'module_summary'
+                        ? (NAVIGATION_GROUPS.find((g) => g.id === selectedSummaryModule)?.label || 'Executive Overview')
+                        : activeBreadcrumb.groupLabel}
                   </span>
                   <ChevronRight size={12} className="app-breadcrumb-sep" aria-hidden="true" />
                   <span className="app-breadcrumb-page">
-                    {selectedSurgeon ? `Surgeon Profile: ${selectedSurgeon}` : activeBreadcrumb.itemLabel}
+                    {selectedSurgeon
+                      ? `Surgeon Profile: ${selectedSurgeon}`
+                      : activeTab === 'module_summary'
+                        ? 'Summary & Actions'
+                        : activeBreadcrumb.itemLabel}
                   </span>
                 </nav>
               )}
@@ -4358,6 +4423,7 @@ function AppShell() {
               {selectedSurgeon ? `Surgeon Profile: ${selectedSurgeon}` : (
                 <>
                   {activeTab === 'dashboard' && 'ASC Command Center'}
+                  {activeTab === 'module_summary' && `${NAVIGATION_GROUPS.find((g) => g.id === selectedSummaryModule)?.label || 'Module'} — Summary & Actions`}
                   {activeTab === 'overview' && 'Executive Overview'}
                   {activeTab === 'business_analysis' && 'Full Business Analysis'}
                   {activeTab === 'or' && 'OR Performance'}
@@ -4537,6 +4603,7 @@ function AppShell() {
               {selectedSurgeon ? '360° clinical operational, preference cards, payer mix, and margin analysis dashboard' : (
                 <>
                   {activeTab === 'dashboard' && 'Real-time operational and financial intelligence for ambulatory surgery centers'}
+                  {activeTab === 'module_summary' && 'Plain-English summary, best actions to take right now, and optimization impact across this module'}
                   {activeTab === 'overview' && 'Strategic summaries of health system indicators'}
                   {activeTab === 'business_analysis' && 'System strengths, bottlenecks, and actionable improvements per OR'}
                   {activeTab === 'or' && 'Deep-dive into room allocation, turnover times, and block wastage'}
@@ -5544,6 +5611,35 @@ function AppShell() {
             />
           ) : (
             <>
+              {/* ==========================================
+              TAB: MODULE ACTION SUMMARY
+              ========================================== */}
+              {activeTab === 'module_summary' && (
+                <ModuleActionSummaryView
+                  moduleId={selectedSummaryModule}
+                  onSelectModule={(nextModuleId) => openModuleSummary(nextModuleId)}
+                  onNavigate={(nextTab) => handleNavSelect(nextTab)}
+                  onOpenDeepAnalysis={(targetModuleId) => {
+                    if (targetModuleId) setSelectedSummaryModule(targetModuleId);
+                    setOverviewAnalysisTab('module_summary');
+                  }}
+                  surgeries={filteredSurgeries}
+                  allSurgeries={visibleSurgeriesAll}
+                  surgeonsList={surgeonsList}
+                  patients={patients}
+                  cptCodes={cptCodesList}
+                  payers={payersList}
+                  operatingRooms={operatingRoomsList}
+                  orBlockSchedule={visibleOrBlockScheduleList}
+                  blockDefinitions={visibleOrBlockDefinitionsList}
+                  roomStaffingWindows={roomStaffingWindowsList}
+                  staffList={staffList}
+                  activeFacility={activeFacility}
+                  hiddenSurgeons={hiddenSurgeons}
+                  periodLabel={periodLabel}
+                />
+              )}
+
               {/* ==========================================
               TAB: BUSINESS ANALYSIS
               ========================================== */}

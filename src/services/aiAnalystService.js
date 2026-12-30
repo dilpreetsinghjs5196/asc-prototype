@@ -1449,7 +1449,7 @@ export async function processAnalystQueryWithLLM(
     };
 
     const prompt = deidentifyTextForAI([
-      'You are Ask ASCANALYST, an expert Ambulatory Surgery Center (ASC) Financial & Operations AI Analyst.',
+      'You are Ask Assistant SHA, an expert Ambulatory Surgery Center (ASC) Financial & Operations AI Analyst.',
       'Answer the user question directly, thoroughly, and in plain English.',
       'STRICT GROUNDING RULES:',
       '- Use ONLY the verified facility metrics and deterministic tool output provided below.',

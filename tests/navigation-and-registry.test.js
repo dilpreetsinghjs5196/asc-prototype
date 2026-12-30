@@ -97,7 +97,7 @@ describe('Navigation Configuration (8 Business Areas + Platform Admin)', () => {
       groupLabel: 'Executive Overview',
       tabId: 'ai_ops_analyst',
       primaryTabId: 'ai_analyst',
-      itemLabel: 'Ask ASCANALYST'
+      itemLabel: 'Ask Assistant SHA'
     });
 
     assert.deepEqual(getBreadcrumbForTab('dq_financial_completeness'), {

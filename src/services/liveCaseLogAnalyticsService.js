@@ -1000,44 +1000,104 @@ export function normalizeOrRoomLabel(roomOrString) {
   return cleaned;
 }
 
+const WEEKDAY_NAME_TO_NUM = {
+  sun: 0, sunday: 0,
+  mon: 1, monday: 1,
+  tue: 2, tues: 2, tuesday: 2,
+  wed: 3, wednesday: 3,
+  thu: 4, thur: 4, thurs: 4, thursday: 4,
+  fri: 5, friday: 5,
+  sat: 6, saturday: 6
+};
+
+const parseDayOfWeek = (val) => {
+  if (typeof val === 'number' && Number.isInteger(val) && val >= 0 && val <= 6) return val;
+  if (typeof val === 'string') {
+    const trimmed = val.trim().toLowerCase();
+    if (/^[0-6]$/.test(trimmed)) return Number(trimmed);
+    if (trimmed in WEEKDAY_NAME_TO_NUM) return WEEKDAY_NAME_TO_NUM[trimmed];
+  }
+  return null;
+};
+
+const mergeMinuteIntervals = (intervals = []) => {
+  const valid = intervals
+    .filter((x) => Array.isArray(x) && Number.isFinite(x[0]) && Number.isFinite(x[1]) && x[1] > x[0])
+    .sort((a, b) => a[0] - b[0]);
+  if (valid.length === 0) return [];
+  const merged = [[valid[0][0], valid[0][1]]];
+  for (let i = 1; i < valid.length; i++) {
+    const [s, e] = valid[i];
+    const last = merged[merged.length - 1];
+    if (s <= last[1]) {
+      last[1] = Math.max(last[1], e);
+    } else {
+      merged.push([s, e]);
+    }
+  }
+  return merged;
+};
+
+const MAX_SINGLE_ROOM_DAILY_MINUTES = 720; // 12-hour hard cap prevents multi-day summed block schedules
+
 /**
  * Resolves staffed daily capacity minutes for an operating room from room metadata or block/staffing windows.
+ * Merges overlapping intervals and caps single-room daily capacity to prevent multi-week block rows
+ * from inflating a single day's shift past 24h (which also causes % 24 clock wraparound).
  */
 export function resolveRoomCapacityMinutes(room, windowsOrBlocks = [], targetDate = null) {
-  if (room && toNum(room.staffedMinutes) > 0) return toNum(room.staffedMinutes);
+  if (room && toNum(room.staffedMinutes) > 0) {
+    return Math.min(MAX_SINGLE_ROOM_DAILY_MINUTES, toNum(room.staffedMinutes));
+  }
   if (room && Number.isFinite(room.shiftStartMinutes) && Number.isFinite(room.shiftEndMinutes) && room.shiftEndMinutes > room.shiftStartMinutes) {
-    return room.shiftEndMinutes - room.shiftStartMinutes;
+    return Math.min(MAX_SINGLE_ROOM_DAILY_MINUTES, room.shiftEndMinutes - room.shiftStartMinutes);
   }
 
   const roomStart = parseTimeToMinutes(room?.shift_start || room?.start_time);
   const roomEnd = parseTimeToMinutes(room?.shift_end || room?.end_time);
   if (roomStart !== null && roomEnd !== null && roomEnd > roomStart) {
-    return roomEnd - roomStart;
+    return Math.min(MAX_SINGLE_ROOM_DAILY_MINUTES, roomEnd - roomStart);
   }
 
   const rows = Array.isArray(windowsOrBlocks) ? windowsOrBlocks : [];
   if (rows.length > 0 && room) {
     const roomLabel = normalizeOrRoomLabel(room);
-    const targetDow = targetDate ? new Date(`${targetDate}T00:00:00`).getDay() : null;
+    const targetIso = targetDate ? String(targetDate).slice(0, 10) : null;
+    const targetDow = targetIso ? new Date(`${targetIso}T12:00:00`).getDay() : null;
     const matching = rows.filter((row) => {
       if (!row) return false;
       const matchesRoom =
         (room.id != null && row.operating_room_id != null && String(room.id) === String(row.operating_room_id)) ||
         normalizeOrRoomLabel(row.room_name || row.or || row.room) === roomLabel;
       if (!matchesRoom) return false;
-      if (targetDate && row.date) return String(row.date).slice(0, 10) === targetDate;
-      if (targetDow !== null && typeof row.day_of_week === 'number') return row.day_of_week === targetDow;
+      const rowDate = row.date || row.block_date;
+      if (targetIso && rowDate) return String(rowDate).slice(0, 10) === targetIso;
+      const rowDow = parseDayOfWeek(row.day_of_week ?? row.weekday ?? row.day);
+      if (targetDow !== null && rowDow !== null) return rowDow === targetDow;
+      // When targeting a specific date, never blindly sweep undated / weekday-less rows into that day.
+      if (targetIso) return false;
       return true;
     });
 
     if (matching.length > 0) {
-      const total = matching.reduce((sum, row) => {
-        if (toNum(row.gross_staffed_minutes) > 0) return sum + toNum(row.gross_staffed_minutes);
+      const intervals = [];
+      let maxExplicitStaffed = 0;
+      for (const row of matching) {
         const s = parseTimeToMinutes(row.start_time);
         const e = parseTimeToMinutes(row.end_time);
-        return sum + (s !== null && e !== null && e > s ? e - s : 0);
-      }, 0);
-      if (total > 0) return total;
+        if (s !== null && e !== null && e > s) {
+          intervals.push([s, e]);
+        } else if (toNum(row.gross_staffed_minutes) > 0) {
+          maxExplicitStaffed = Math.max(maxExplicitStaffed, toNum(row.gross_staffed_minutes));
+        }
+      }
+      if (intervals.length > 0) {
+        const mergedTotal = mergeMinuteIntervals(intervals).reduce((sum, [s, e]) => sum + (e - s), 0);
+        if (mergedTotal > 0) return Math.min(MAX_SINGLE_ROOM_DAILY_MINUTES, mergedTotal);
+      }
+      if (maxExplicitStaffed > 0) {
+        return Math.min(MAX_SINGLE_ROOM_DAILY_MINUTES, maxExplicitStaffed);
+      }
     }
   }
 
@@ -2313,13 +2373,18 @@ export function buildLiveCpSatInputs(
     const specialties = explicitSpecs ||
       (derivedSpecs && derivedSpecs.size > 0 ? Array.from(derivedSpecs) : fallbackSpecialties);
 
+    // Live ASC standard operating day is 07:00–16:00 (420–960, 540 min / 9h) unless room explicitly configures otherwise.
+    const DEFAULT_LIVE_SHIFT_START_MINS = 420; // 07:00
     const shiftStartMinutes = Number.isFinite(r.shiftStartMinutes)
       ? r.shiftStartMinutes
-      : (parseTimeToMinutes(r.shift_start || r.start_time) ?? 450);
-    const staffedMinutes = resolveRoomCapacityMinutes(r, blocksArr, resolvedDate);
-    const shiftEndMinutes = Number.isFinite(r.shiftEndMinutes)
+      : (parseTimeToMinutes(r.shift_start || r.start_time) ?? DEFAULT_LIVE_SHIFT_START_MINS);
+    const staffedMinutes = Math.min(
+      MAX_SINGLE_ROOM_DAILY_MINUTES,
+      Math.max(60, resolveRoomCapacityMinutes(r, blocksArr, resolvedDate))
+    );
+    const shiftEndMinutes = Number.isFinite(r.shiftEndMinutes) && r.shiftEndMinutes > shiftStartMinutes && r.shiftEndMinutes <= 1440
       ? r.shiftEndMinutes
-      : shiftStartMinutes + staffedMinutes;
+      : Math.min(1440, shiftStartMinutes + staffedMinutes);
 
     return {
       id: r.id ? String(r.id) : `or-${idx + 1}`,

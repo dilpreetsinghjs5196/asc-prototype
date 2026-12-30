@@ -453,7 +453,9 @@ export default function CpSatSchedulerView({
                   <span className="cps-badge-pill cps-badge-blue">Compliant</span>
                 </div>
                 <p className="cps-inv-body">
-                  Enforces 07:30 start boundary and restricts overtime to configured strategy limits.
+                  Enforces {roomsConfig[0] && Number.isFinite(roomsConfig[0].shiftStartMinutes) && Number.isFinite(roomsConfig[0].shiftEndMinutes)
+                    ? `${minutesToTimeString(roomsConfig[0].shiftStartMinutes)}–${minutesToTimeString(roomsConfig[0].shiftEndMinutes)}`
+                    : `${DEFAULT_SHIFT_START}–${DEFAULT_SHIFT_END}`} staffed shift boundaries and restricts overtime to configured strategy limits.
                 </p>
                 <div className="cps-inv-status-row">
                   <CheckCircle2 size={15} className="cps-icon-blue" />
