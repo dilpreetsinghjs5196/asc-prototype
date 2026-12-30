@@ -761,7 +761,7 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
     <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
       {/* 1. Hero Banner */}
       <div style={{
-        background: 'linear-gradient(90deg, #1d4ed8 0%, #1e3a8a 55%, #0f172a 100%)',
+        background: 'linear-gradient(90deg, #059669 0%, #0f766e 55%, #064e3b 100%)',
         borderRadius: '14px',
         padding: '16px 20px',
         display: 'flex',
@@ -1019,7 +1019,7 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
               </span>
             </div>
             <span style={{
-              background: '#2563eb',
+              background: '#059669',
               color: '#fff',
               fontSize: '0.72rem',
               fontWeight: 700,
@@ -1108,7 +1108,7 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           {/* Total Surgeon-Linked Financial Opportunity */}
           <div style={{
-            background: 'linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%)',
+            background: 'linear-gradient(135deg, #064e3b 0%, #0f766e 100%)',
             borderRadius: '14px',
             padding: '16px',
             color: '#fff',
@@ -1404,7 +1404,7 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
 
         {/* 4c. Top Opportunity Highlight Card */}
         <div style={{
-          background: 'linear-gradient(155deg, #312e81 0%, #4338ca 55%, #1e1b4b 100%)',
+          background: 'linear-gradient(155deg, #065f46 0%, #047857 55%, #064e3b 100%)',
           borderRadius: '14px',
           padding: '16px',
           color: '#fff',

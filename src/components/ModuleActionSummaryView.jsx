@@ -715,7 +715,7 @@ export default function ModuleActionSummaryView({
                 Number(action.impactUsd) > 0
                   ? `${formatUsdCompact(action.impactUsd)} est.`
                   : Number(action.minutesSaved) > 0
-                    ? `${Math.round(action.minutesSaved)} min saved`
+                    ? `${Math.round(action.minutesSaved)} min (${(Number(action.minutesSaved) / 60).toFixed(1)} hrs) saved`
                     : ''
               );
 

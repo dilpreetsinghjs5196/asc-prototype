@@ -377,6 +377,221 @@ export default function ArAgingView({
         </div>
       </div>
 
+      {/* Revenue Recovery & RCM Executive Dashboard (All Live AR Data) */}
+      {(() => {
+        const fmtMoney = (n) => `$${Math.round(Number(n) || 0).toLocaleString('en-US')}`;
+        const totalAr = Math.max(0, Number(kpis.totalArBalance || 0));
+        const insPending = Math.max(0, Number(splitBreakdown.totalInsurancePending || 0));
+        const ptResp = Math.max(0, Number(splitBreakdown.totalPatientBalance || 0));
+        const totalArSafe = Math.max(1, totalAr);
+        const bucketDefs = [
+          { key: '0-30', label: '0–30d', color: '#3b82f6' },
+          { key: '31-60', label: '31–60d', color: '#60a5fa' },
+          { key: '61-90', label: '61–90d', color: '#a78bfa' },
+          { key: '91-120', label: '91–120d', color: '#fb923c' },
+          { key: '121+', label: '>120d', color: '#f87171' }
+        ];
+        const bucketSums = { '0-30': 0, '31-60': 0, '61-90': 0, '91-120': 0, '121+': 0 };
+        const payerMap = new Map();
+        for (const c of claimsList) {
+          const days = agingBasis === 'BILL_DATE' ? Number(c.agingDaysBill || 0) : Number(c.agingDaysDos || 0);
+          const bal = Math.max(0, Number(c.outstandingArBalance || 0));
+          if (days <= 30) bucketSums['0-30'] += bal;
+          else if (days <= 60) bucketSums['31-60'] += bal;
+          else if (days <= 90) bucketSums['61-90'] += bal;
+          else if (days <= 120) bucketSums['91-120'] += bal;
+          else bucketSums['121+'] += bal;
+          const pName = String(c.primaryPayerName || 'Unknown Payer').trim();
+          payerMap.set(pName, (payerMap.get(pName) || 0) + bal);
+        }
+        const bucketMax = Math.max(1, ...Object.values(bucketSums));
+        const over90Amt = bucketSums['91-120'] + bucketSums['121+'];
+        const topPayers = [...payerMap.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
+        const topQueue = filteredQueueClaims.slice(0, 5);
+
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '16px' }}>
+            {/* 6-Card Executive KPI Strip */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(165px, 1fr))', gap: '10px' }}>
+              {[
+                { label: 'Total Outstanding AR', val: fmtMoney(totalAr), sub: `${kpis.totalClaimsCount} open claims`, color: '#0284c7' },
+                { label: 'Insurance Pending', val: fmtMoney(insPending), sub: `${Math.round((insPending / totalArSafe) * 100)}% of AR`, color: '#2563eb' },
+                { label: 'Patient Responsibility', val: fmtMoney(ptResp), sub: `${Math.round((ptResp / totalArSafe) * 100)}% of AR`, color: '#7c3aed' },
+                { label: 'AR > 90 Days', val: fmtMoney(over90Amt), sub: `${kpis.pctArOver90Days}% of total AR`, color: kpis.benchmarkPassed ? '#059669' : '#dc2626' },
+                { label: 'Active Open Claims', val: String(kpis.totalClaimsCount), sub: `${splitBreakdown.remittanceSyncedCount || 0} 835 synced`, color: '#059669' },
+                { label: 'Days in AR (DSO)', val: `${kpis.daysSalesOutstanding}d`, sub: 'Target: 30–42 days', color: '#1d4ed8' }
+              ].map((card) => (
+                <div key={card.label} style={{
+                  background: 'var(--bg-card)',
+                  border: '1px solid var(--border-card)',
+                  borderRadius: '12px',
+                  padding: '12px 14px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '3px'
+                }}>
+                  <span style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-secondary)' }}>{card.label}</span>
+                  <span style={{ fontSize: '1.3rem', fontWeight: 800, color: card.color }}>{card.val}</span>
+                  <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>{card.sub}</span>
+                </div>
+              ))}
+            </div>
+
+            {/* Middle Row: Funnel + Collector Priority Work Queue + Recoverable AR Card */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(220px, 1fr) minmax(0, 1.8fr) minmax(260px, 1fr)', gap: '12px' }}>
+              {/* Claims Funnel */}
+              <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-card)', borderRadius: '14px', padding: '14px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                <div style={{ fontWeight: 800, fontSize: '0.88rem', color: 'var(--text-primary)' }}>Claims AR Funnel</div>
+                {[
+                  { label: 'Total Open AR', val: fmtMoney(totalAr), pct: 100, bg: 'linear-gradient(90deg, #059669, #0f766e)' },
+                  { label: 'Insurance Pending', val: fmtMoney(insPending), pct: Math.round((insPending / totalArSafe) * 100), bg: 'linear-gradient(90deg, #0d9488, #047857)' },
+                  { label: 'Patient Balance', val: fmtMoney(ptResp), pct: Math.round((ptResp / totalArSafe) * 100), bg: 'linear-gradient(90deg, #7c3aed, #a855f7)' }
+                ].map((step) => (
+                  <div key={step.label} style={{ background: step.bg, borderRadius: '10px', padding: '10px 12px', color: '#fff', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <div>
+                      <div style={{ fontSize: '0.68rem', opacity: 0.88 }}>{step.label}</div>
+                      <div style={{ fontSize: '1.05rem', fontWeight: 800 }}>{step.val}</div>
+                    </div>
+                    <span style={{ background: 'rgba(255,255,255,0.2)', padding: '2px 7px', borderRadius: '999px', fontSize: '0.7rem', fontWeight: 700 }}>
+                      {step.pct}%
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              {/* Priority Work Queue */}
+              <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-card)', borderRadius: '14px', padding: '14px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span style={{ fontWeight: 800, fontSize: '0.88rem', color: 'var(--text-primary)' }}>Collector Priority Work Queue</span>
+                  <button type="button" onClick={() => setActiveTab('queues')} style={{ background: '#059669', color: '#fff', border: 'none', borderRadius: '999px', padding: '3px 10px', fontSize: '0.7rem', fontWeight: 700, cursor: 'pointer' }}>
+                    All ({filteredQueueClaims.length})
+                  </button>
+                </div>
+                {topQueue.length === 0 ? (
+                  <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', padding: '20px 0', textAlign: 'center' }}>No open claims in queue.</div>
+                ) : (
+                  <div style={{ overflowX: 'auto' }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.76rem' }}>
+                      <thead>
+                        <tr style={{ color: 'var(--text-muted)', borderBottom: '1px solid var(--border-card)', textAlign: 'left' }}>
+                          <th style={{ padding: '5px 4px' }}>Claim #</th>
+                          <th style={{ padding: '5px 4px' }}>Payer</th>
+                          <th style={{ padding: '5px 4px', textAlign: 'right' }}>Balance</th>
+                          <th style={{ padding: '5px 4px', textAlign: 'center' }}>Age</th>
+                          <th style={{ padding: '5px 4px', textAlign: 'right' }}>Action</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {topQueue.map((c) => {
+                          const age = agingBasis === 'BILL_DATE' ? Number(c.agingDaysBill || 0) : Number(c.agingDaysDos || 0);
+                          return (
+                            <tr key={c.id || c.claimNumber} style={{ borderBottom: '1px solid var(--border-card)' }}>
+                              <td style={{ padding: '7px 4px', fontWeight: 700, color: '#2563eb' }}>{c.claimNumber}</td>
+                              <td style={{ padding: '7px 4px', color: 'var(--text-primary)' }}>{c.primaryPayerName}</td>
+                              <td style={{ padding: '7px 4px', textAlign: 'right', fontWeight: 700, color: '#059669' }}>{fmtMoney(c.outstandingArBalance)}</td>
+                              <td style={{ padding: '7px 4px', textAlign: 'center' }}>
+                                <span style={{ padding: '2px 6px', borderRadius: '6px', fontSize: '0.68rem', fontWeight: 700, background: age > 90 ? 'rgba(220,38,38,0.14)' : 'rgba(59,130,246,0.12)', color: age > 90 ? '#dc2626' : '#1d4ed8' }}>
+                                  {age}d
+                                </span>
+                              </td>
+                              <td style={{ padding: '7px 4px', textAlign: 'right' }}>
+                                <button type="button" onClick={() => setTouchModalClaim(c)} style={{ background: 'none', border: '1px solid #059669', color: '#059669', borderRadius: '6px', padding: '2px 7px', fontSize: '0.68rem', fontWeight: 700, cursor: 'pointer' }}>
+                                  Take Action →
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+
+              {/* Dark Navy Recoverable AR Card */}
+              <div style={{ background: 'linear-gradient(135deg, #064e3b 0%, #0f766e 100%)', borderRadius: '14px', padding: '14px', color: '#fff', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                <div>
+                  <div style={{ fontSize: '0.72rem', opacity: 0.8 }}>Total Recoverable AR</div>
+                  <div style={{ fontSize: '1.65rem', fontWeight: 800, lineHeight: 1.1 }}>{fmtMoney(totalAr)}</div>
+                  <div style={{ fontSize: '0.68rem', opacity: 0.72 }}>Across {kpis.totalClaimsCount} open claim(s)</div>
+                </div>
+                <div style={{ display: 'flex', height: '8px', borderRadius: '999px', overflow: 'hidden', background: 'rgba(255,255,255,0.14)' }}>
+                  {bucketDefs.map((b) => (
+                    <div key={b.key} style={{ width: `${Math.round((bucketSums[b.key] / totalArSafe) * 100)}%`, background: b.color }} />
+                  ))}
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.72rem' }}>
+                  {bucketDefs.slice(0, 4).map((b) => (
+                    <div key={b.key} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span style={{ display: 'flex', alignItems: 'center', gap: '6px', opacity: 0.9 }}>
+                        <span style={{ width: '8px', height: '8px', borderRadius: '2px', background: b.color }} />
+                        {b.label} ({Math.round((bucketSums[b.key] / totalArSafe) * 100)}%)
+                      </span>
+                      <span style={{ fontWeight: 700 }}>{fmtMoney(bucketSums[b.key])}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Bottom Row: Aging Buckets Bar Chart + Top 5 Payers Risk */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.5fr) minmax(260px, 1fr)', gap: '12px' }}>
+              {/* Aging Buckets Bar Chart */}
+              <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-card)', borderRadius: '14px', padding: '14px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span style={{ fontWeight: 800, fontSize: '0.88rem', color: 'var(--text-primary)' }}>Aging Buckets (Accounts Receivable)</span>
+                  <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>DSO: <strong>{kpis.daysSalesOutstanding} days</strong></span>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '10px', alignItems: 'end', height: '128px', paddingTop: '14px' }}>
+                  {bucketDefs.map((b) => {
+                    const amt = bucketSums[b.key];
+                    const hPct = amt > 0 ? Math.max(10, Math.round((amt / bucketMax) * 100)) : 4;
+                    const share = Math.round((amt / totalArSafe) * 100);
+                    return (
+                      <div key={b.key} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px', height: '100%', justifyContent: 'flex-end' }}>
+                        <span style={{ fontSize: '0.68rem', fontWeight: 700, color: 'var(--text-primary)' }}>{fmtMoney(amt)}</span>
+                        <div style={{ width: '100%', maxWidth: '56px', height: `${hPct}%`, background: b.color, borderRadius: '6px 6px 0 0' }} />
+                        <span style={{ fontSize: '0.68rem', fontWeight: 600, color: 'var(--text-secondary)' }}>{b.label}</span>
+                        <span style={{ fontSize: '0.62rem', color: 'var(--text-muted)' }}>({share}%)</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Top 5 Payers by AR Balance */}
+              <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-card)', borderRadius: '14px', padding: '14px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <div style={{ fontWeight: 800, fontSize: '0.88rem', color: 'var(--text-primary)' }}>Top 5 Payers in AR</div>
+                {topPayers.length === 0 ? (
+                  <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', padding: '16px 0' }}>No payer AR data available.</div>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    {topPayers.map(([payer, amt], idx) => {
+                      const pct = Math.round((amt / totalArSafe) * 100);
+                      const risk = pct >= 35 ? { label: 'High', bg: 'rgba(220,38,38,0.14)', color: '#dc2626' }
+                        : pct >= 15 ? { label: 'Medium', bg: 'rgba(217,119,6,0.14)', color: '#d97706' }
+                          : { label: 'Low', bg: 'rgba(5,150,105,0.14)', color: '#059669' };
+                      return (
+                        <div key={payer} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', padding: '6px 8px', borderRadius: '8px', background: 'rgba(148,163,184,0.08)', fontSize: '0.76rem' }}>
+                          <span style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
+                            <span style={{ width: '18px', height: '18px', borderRadius: '50%', background: '#0f766e', color: '#fff', fontSize: '0.66rem', fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{idx + 1}</span>
+                            <span style={{ fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{payer}</span>
+                          </span>
+                          <span style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+                            <strong>{fmtMoney(amt)}</strong>
+                            <span style={{ padding: '1px 6px', borderRadius: '6px', fontSize: '0.64rem', fontWeight: 700, background: risk.bg, color: risk.color }}>{risk.label}</span>
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
       {/* 2. Executive KPI Ribbon */}
       <div className="ar-kpi-ribbon">
         {/* Card 1: Total Outstanding AR */}

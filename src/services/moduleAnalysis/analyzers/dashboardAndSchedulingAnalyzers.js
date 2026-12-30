@@ -193,51 +193,56 @@ export function analyzeDashboardAndScheduling(tabId, meta, snap) {
   let kpis;
   let executiveThesis;
 
+  const fmtMinHrs = (m) => {
+    const mins = Math.round(Number(m) || 0);
+    return `${mins} min (${(mins / 60).toFixed(1)} hrs)`;
+  };
+
   if (tabId === 'or_utilization' || tabId === 'or' || tabId === 'or_model' || tabId === 'room_staffing' || tabId === 'or_block_report') {
     kpis = [
       buildKpi({ label: 'OR Utilization (9h/day Rule)', value: `${approxUtilPct}%`, target: '>= 75.0%', status: approxUtilPct >= 72 ? 'emerald' : 'amber' }),
-      buildKpi({ label: 'Occupied OR Time', value: `${Math.round(occupiedMins)} min`, target: `${snap.totalOrHours} hrs`, status: 'blue' }),
-      buildKpi({ label: 'Unused Active OR Time', value: `${Math.round(unusedMins)} min`, target: 'Minimize idle time', status: unusedMins <= 180 ? 'emerald' : 'amber' }),
-      buildKpi({ label: 'Eligible Active OR Time', value: `${Math.round(eligibleMins)} min`, target: '540m × active OR-days', status: 'teal' }),
+      buildKpi({ label: 'Occupied OR Time', value: fmtMinHrs(occupiedMins), target: `${snap.totalOrHours} hrs`, status: 'blue' }),
+      buildKpi({ label: 'Unused Active OR Time', value: fmtMinHrs(unusedMins), target: 'Minimize idle time', status: unusedMins <= 180 ? 'emerald' : 'amber' }),
+      buildKpi({ label: 'Eligible Active OR Time', value: fmtMinHrs(eligibleMins), target: '540m × active OR-days', status: 'teal' }),
       buildKpi({ label: 'Yield / OR Hour', value: formatMoney(snap.marginPerOrHour), target: '>= $1,250/hr', status: snap.marginPerOrHour >= 1250 ? 'emerald' : 'amber' })
     ];
-    executiveThesis = `${meta.title} for ${snap.facilityName} (540-minute active-OR-day rule): ${Math.round(occupiedMins)} occupied minutes out of ${Math.round(eligibleMins)} eligible minutes (${approxUtilPct}% OR utilization), leaving ${Math.round(unusedMins)} unused minutes across ${snap.activeCount} active cases (${formatMoney(snap.marginPerOrHour)}/OR-hr).`;
+    executiveThesis = `${meta.title} for ${snap.facilityName} (540-minute active-OR-day rule): ${fmtMinHrs(occupiedMins)} occupied out of ${fmtMinHrs(eligibleMins)} eligible (${approxUtilPct}% OR utilization), leaving ${fmtMinHrs(unusedMins)} unused across ${snap.activeCount} active cases (${formatMoney(snap.marginPerOrHour)}/OR-hr).`;
   } else if (tabId === 'block_utilization' || tabId === 'block_schedule' || tabId === 'block_schedule_master' || tabId === 'block_releases' || tabId === 'or_block_schedule') {
     kpis = [
       buildKpi({ label: 'Scheduled OR Blocks', value: String(snap.orBlocks.length), target: 'Configured blocks', status: 'blue' }),
       buildKpi({ label: 'Block Room Utilization', value: `${approxUtilPct}%`, target: '>= 75.0%', status: approxUtilPct >= 72 ? 'emerald' : 'amber' }),
-      buildKpi({ label: 'Unused Block Capacity', value: `${Math.round(unusedMins)} min`, target: 'Auto-release <60%', status: unusedMins <= 180 ? 'emerald' : 'amber' }),
+      buildKpi({ label: 'Unused Block Capacity', value: fmtMinHrs(unusedMins), target: 'Auto-release <60%', status: unusedMins <= 180 ? 'emerald' : 'amber' }),
       buildKpi({ label: 'Cancelled Block Cases', value: String(snap.cancelled.length), target: '0', status: snap.cancelled.length === 0 ? 'emerald' : 'red' }),
       buildKpi({ label: 'Backfill Waitlist Value', value: formatMoney(snap.waitlistMargin), target: '>= $10,000', status: snap.waitlistMargin >= 10000 ? 'emerald' : 'amber' })
     ];
-    executiveThesis = `${meta.title} for ${snap.facilityName}: ${snap.orBlocks.length} block definition(s) tracked alongside ${approxUtilPct}% active OR occupancy and ${Math.round(unusedMins)} unused minutes. ${snap.waitlist.length} waitlist candidate(s) (${formatMoney(snap.waitlistMargin)}) are available for surrendered block backfill.`;
+    executiveThesis = `${meta.title} for ${snap.facilityName}: ${snap.orBlocks.length} block definition(s) tracked alongside ${approxUtilPct}% active OR occupancy and ${fmtMinHrs(unusedMins)} unused. ${snap.waitlist.length} waitlist candidate(s) (${formatMoney(snap.waitlistMargin)}) are available for surrendered block backfill.`;
   } else if (tabId === 'turnover_metrics' || tabId === 'booking_accuracy' || tabId === 'duration_prediction') {
     kpis = [
-      buildKpi({ label: 'Avg Room Turnover', value: `${snap.avgTurnover} min`, target: '<= 20 min', delta: turnoverGap > 0 ? `+${turnoverGap}m lag` : 'On target', status: snap.avgTurnover <= 22 ? 'emerald' : 'amber' }),
+      buildKpi({ label: 'Avg Room Turnover', value: `${snap.avgTurnover} min (${(Number(snap.avgTurnover || 0) / 60).toFixed(2)} hrs)`, target: '<= 20 min (0.3 hrs)', delta: turnoverGap > 0 ? `+${turnoverGap}m lag` : 'On target', status: snap.avgTurnover <= 22 ? 'emerald' : 'amber' }),
       buildKpi({ label: 'Slow Turnovers (>25m)', value: String(snap.slowTurnoverCount), target: '0', delta: formatMoney(slowTurnoverCost), status: snap.slowTurnoverCount === 0 ? 'emerald' : 'red' }),
-      buildKpi({ label: 'Avg Case Duration', value: `${snap.avgDuration} min`, target: 'P75 calibrated', status: 'blue' }),
+      buildKpi({ label: 'Avg Case Duration', value: `${snap.avgDuration} min (${(Number(snap.avgDuration || 0) / 60).toFixed(2)} hrs)`, target: 'P75 calibrated', status: 'blue' }),
       buildKpi({ label: 'Active Cases Sampled', value: String(snap.activeCount), target: '>= 20/CPT', status: 'teal' }),
       buildKpi({ label: 'Idle Run-Rate Impact', value: formatMoney(slowTurnoverCost), target: '$0', status: slowTurnoverCost === 0 ? 'emerald' : 'amber' })
     ];
-    executiveThesis = `${meta.title} for ${snap.facilityName}: Average case duration is ${snap.avgDuration} min with ${snap.avgTurnover} min average room turnover across ${snap.activeCount} active cases. ${snap.slowTurnoverCount} changeover(s) exceeded 25 minutes (~${formatMoney(slowTurnoverCost)} idle run-rate impact).`;
+    executiveThesis = `${meta.title} for ${snap.facilityName}: Average case duration is ${snap.avgDuration} min (${(Number(snap.avgDuration || 0) / 60).toFixed(2)} hrs) with ${snap.avgTurnover} min (${(Number(snap.avgTurnover || 0) / 60).toFixed(2)} hrs) average room turnover across ${snap.activeCount} active cases. ${snap.slowTurnoverCount} changeover(s) exceeded 25 minutes (~${formatMoney(slowTurnoverCost)} idle run-rate impact).`;
   } else if (tabId === 'recoverable_capacity' || tabId === 'next_best_case' || tabId === 'cp_sat_optimizer' || tabId === 'caselog_scheduling') {
     kpis = [
-      buildKpi({ label: 'Unused Active OR Time', value: `${Math.round(unusedMins)} min`, target: `${leakageHours} hrs`, status: unusedMins <= 180 ? 'emerald' : 'amber' }),
+      buildKpi({ label: 'Unused Active OR Time', value: fmtMinHrs(unusedMins), target: `${leakageHours} hrs`, status: unusedMins <= 180 ? 'emerald' : 'amber' }),
       buildKpi({ label: 'Recoverable Backfill Value', value: formatMoney(leakageDollars), target: '$1,250/OR-hr', status: 'teal' }),
       buildKpi({ label: 'Waitlist Candidates', value: `${snap.waitlist.length} cases`, target: 'Ready pool', status: snap.waitlist.length >= 3 ? 'emerald' : 'amber' }),
       buildKpi({ label: 'Waitlist Margin Pool', value: formatMoney(snap.waitlistMargin), target: 'High-margin priority', status: 'blue' }),
       buildKpi({ label: 'Current Margin / OR Hr', value: formatMoney(snap.marginPerOrHour), target: '>= $1,250/hr', status: snap.marginPerOrHour >= 1250 ? 'emerald' : 'amber' })
     ];
-    executiveThesis = `${meta.title} for ${snap.facilityName}: ${Math.round(unusedMins)} unused active OR minutes (${leakageHours} hrs, ~${formatMoney(leakageDollars)} backfill potential) paired with ${snap.waitlist.length} standby waitlist candidate(s) worth ${formatMoney(snap.waitlistMargin)}.`;
+    executiveThesis = `${meta.title} for ${snap.facilityName}: ${fmtMinHrs(unusedMins)} unused active OR time (~${formatMoney(leakageDollars)} backfill potential) paired with ${snap.waitlist.length} standby waitlist candidate(s) worth ${formatMoney(snap.waitlistMargin)}.`;
   } else {
     kpis = [
       buildKpi({ label: 'Active Surgical Volume', value: String(snap.activeCount), target: `${snap.totalCases} total`, status: 'blue', hint: 'Non-cancelled cases in filter' }),
-      buildKpi({ label: 'Avg Room Turnover', value: `${snap.avgTurnover} min`, target: '<= 20 min', delta: turnoverGap > 0 ? `+${turnoverGap}m lag` : 'On target', status: snap.avgTurnover <= 22 ? 'emerald' : 'amber' }),
+      buildKpi({ label: 'Avg Room Turnover', value: `${snap.avgTurnover} min (${(Number(snap.avgTurnover || 0) / 60).toFixed(2)} hrs)`, target: '<= 20 min (0.3 hrs)', delta: turnoverGap > 0 ? `+${turnoverGap}m lag` : 'On target', status: snap.avgTurnover <= 22 ? 'emerald' : 'amber' }),
       buildKpi({ label: 'Total Contrib. Margin', value: formatMoney(snap.totalMargin), target: `${snap.marginPct}% yield`, status: snap.marginPct >= 38 ? 'emerald' : 'amber' }),
       buildKpi({ label: 'Margin / OR Hour', value: formatMoney(snap.marginPerOrHour), target: '>= $1,250/hr', status: snap.marginPerOrHour >= 1250 ? 'emerald' : 'amber' }),
-      buildKpi({ label: 'Unused OR Capacity', value: `${Math.round(unusedMins)} min`, target: '< 240 min', delta: formatMoney(leakageDollars), status: unusedMins <= 240 ? 'emerald' : 'red' })
+      buildKpi({ label: 'Unused OR Capacity', value: fmtMinHrs(unusedMins), target: '< 240 min (4.0 hrs)', delta: formatMoney(leakageDollars), status: unusedMins <= 240 ? 'emerald' : 'red' })
     ];
-    executiveThesis = `Across ${snap.activeCount} active surgical cases (${snap.totalOrHours} OR hours) at ${snap.facilityName}, net contribution margin stands at ${formatMoney(snap.totalMargin)} (${snap.marginPct}% yield, ${formatMoney(snap.marginPerOrHour)}/OR-hr). Active OR utilization is ${approxUtilPct}% with ${Math.round(unusedMins)} unused minutes and ${snap.slowTurnoverCount} slow changeover(s).`;
+    executiveThesis = `Across ${snap.activeCount} active surgical cases (${snap.totalOrHours} OR hours) at ${snap.facilityName}, net contribution margin stands at ${formatMoney(snap.totalMargin)} (${snap.marginPct}% yield, ${formatMoney(snap.marginPerOrHour)}/OR-hr). Active OR utilization is ${approxUtilPct}% with ${fmtMinHrs(unusedMins)} unused and ${snap.slowTurnoverCount} slow changeover(s).`;
   }
 
   const rootCauses = [

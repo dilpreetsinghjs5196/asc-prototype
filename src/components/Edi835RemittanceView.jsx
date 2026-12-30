@@ -714,6 +714,189 @@ export default function Edi835RemittanceView({
       )}
 
       {/* 4 Executive KPI Cards */}
+      {/* 835 Remittance & Collections Executive Dashboard (All Live Data) */}
+      {(() => {
+        const fmtUsd = (n) => `$${Math.round(Number(n) || 0).toLocaleString('en-US')}`;
+        const pendingTotal = awaitingRemittanceCases.reduce((s, c) => s + Number(c.insurancePendingBalance || 0), 0);
+        const totalDeposited = Math.max(0, Number(kpis.totalRemittanceAmount || 0));
+        const unapplied = Math.max(0, Number(kpis.unappliedAtRiskAmount || 0));
+        const totalPipeline = Math.max(1, pendingTotal + totalDeposited);
+        const awaitingCount = awaitingRemittanceCases.length;
+        const adjCount = Number(kpis.totalClaimsAdjudicated || 0);
+        const totalCasesPipeline = Math.max(1, awaitingCount + adjCount);
+        const matchPct = Number(kpis.autoPostMatchRatePct || 0);
+        const payerTotals = new Map();
+        for (const c of awaitingRemittanceCases) {
+          const p = String(c.primaryPayerName || 'Unknown Payer').trim();
+          payerTotals.set(p, (payerTotals.get(p) || 0) + Number(c.insurancePendingBalance || 0));
+        }
+        const topPayersPending = [...payerTotals.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
+        const maxPayerPending = Math.max(1, ...topPayersPending.map(([, v]) => v));
+
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '16px' }}>
+            {/* 1. Hero Banner */}
+            <div style={{
+              background: 'linear-gradient(90deg, #059669 0%, #0f766e 58%, #064e3b 100%)',
+              borderRadius: '14px',
+              padding: '15px 18px',
+              color: '#fff',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: '10px'
+            }}>
+              <div>
+                <div style={{ fontSize: '1.15rem', fontWeight: 800 }}>835 Remittance &amp; Electronic Posting</div>
+                <div style={{ fontSize: '0.75rem', opacity: 0.84 }}>
+                  Drive electronic posting accuracy, monitor awaiting remittances, and clear unapplied cash exceptions.
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsImportModalOpen(true)}
+                style={{
+                  background: 'rgba(255,255,255,0.16)',
+                  border: '1px solid rgba(255,255,255,0.32)',
+                  color: '#fff',
+                  borderRadius: '9px',
+                  padding: '7px 14px',
+                  fontSize: '0.76rem',
+                  fontWeight: 700,
+                  cursor: 'pointer'
+                }}
+              >
+                ↑ Import / Post 835
+              </button>
+            </div>
+
+            {/* 2. 6-Card KPI Strip */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(155px, 1fr))', gap: '10px' }}>
+              {[
+                { label: 'Awaiting Remittance', val: fmtUsd(pendingTotal), sub: `${awaitingCount} open case(s)`, color: '#2563eb' },
+                { label: 'Total Deposited', val: fmtUsd(totalDeposited), sub: `${kpis.totalBatches} check/EFT batches`, color: '#059669' },
+                { label: 'Auto-Post Match Rate', val: `${matchPct}%`, sub: 'Patient Control # match', color: matchPct >= 90 ? '#059669' : '#d97706' },
+                { label: 'Adjudicated Claims', val: String(adjCount), sub: 'CLP payments processed', color: '#0284c7' },
+                { label: 'Open Exceptions', val: String(kpis.openExceptionsCount || 0), sub: 'Needs review', color: (kpis.openExceptionsCount || 0) > 0 ? '#dc2626' : '#059669' },
+                { label: 'Unapplied Cash', val: fmtUsd(unapplied), sub: 'At-risk balance', color: '#7c3aed' }
+              ].map((k) => (
+                <div key={k.label} style={{ background: 'var(--bg-card)', border: '1px solid var(--border-card)', borderRadius: '12px', padding: '11px 13px', display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                  <span style={{ fontSize: '0.68rem', fontWeight: 600, color: 'var(--text-secondary)' }}>{k.label}</span>
+                  <span style={{ fontSize: '1.22rem', fontWeight: 800, color: k.color }}>{k.val}</span>
+                  <span style={{ fontSize: '0.66rem', color: 'var(--text-muted)' }}>{k.sub}</span>
+                </div>
+              ))}
+            </div>
+
+            {/* 3. Middle 3-Column Row */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.55fr) minmax(240px, 1fr) minmax(260px, 1fr)', gap: '12px' }}>
+              {/* Cases Awaiting Remittance Queue */}
+              <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-card)', borderRadius: '14px', padding: '14px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span style={{ fontWeight: 800, fontSize: '0.86rem', color: 'var(--text-primary)' }}>Remittance Work Queue</span>
+                  <button type="button" onClick={() => setActiveTab('awaiting')} style={{ background: '#059669', color: '#fff', border: 'none', borderRadius: '999px', padding: '3px 10px', fontSize: '0.68rem', fontWeight: 700, cursor: 'pointer' }}>
+                    All ({awaitingCount})
+                  </button>
+                </div>
+                {awaitingRemittanceCases.length === 0 ? (
+                  <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', padding: '20px 0', textAlign: 'center' }}>No cases awaiting 835 remittance.</div>
+                ) : (
+                  <div style={{ overflowX: 'auto' }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.74rem' }}>
+                      <thead>
+                        <tr style={{ color: 'var(--text-muted)', borderBottom: '1px solid var(--border-card)', textAlign: 'left' }}>
+                          <th style={{ padding: '5px 4px' }}>Patient / Claim</th>
+                          <th style={{ padding: '5px 4px' }}>Payer</th>
+                          <th style={{ padding: '5px 4px', textAlign: 'right' }}>Pending</th>
+                          <th style={{ padding: '5px 4px', textAlign: 'right' }}>Action</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {awaitingRemittanceCases.slice(0, 5).map((c) => (
+                          <tr key={c.id || c.claimNumber} style={{ borderBottom: '1px solid var(--border-card)' }}>
+                            <td style={{ padding: '6px 4px', fontWeight: 700, color: 'var(--text-primary)' }}>
+                              {c.patientName || c.claimNumber}
+                              <div style={{ fontSize: '0.64rem', color: 'var(--text-muted)', fontWeight: 500 }}>{c.serviceDate || c.dos || '—'}</div>
+                            </td>
+                            <td style={{ padding: '6px 4px', color: 'var(--text-secondary)' }}>{c.primaryPayerName || '—'}</td>
+                            <td style={{ padding: '6px 4px', textAlign: 'right', fontWeight: 700, color: '#059669' }}>{fmtUsd(c.insurancePendingBalance)}</td>
+                            <td style={{ padding: '6px 4px', textAlign: 'right' }}>
+                              <button type="button" onClick={() => setActiveTab('awaiting')} style={{ background: 'none', border: '1px solid #059669', color: '#059669', borderRadius: '6px', padding: '2px 7px', fontSize: '0.66rem', fontWeight: 700, cursor: 'pointer' }}>
+                                View →
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+
+              {/* Electronic Posting Funnel */}
+              <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-card)', borderRadius: '14px', padding: '14px', display: 'flex', flexDirection: 'column', gap: '9px' }}>
+                <div style={{ fontWeight: 800, fontSize: '0.86rem', color: 'var(--text-primary)' }}>Electronic Posting Funnel</div>
+                {[
+                  { label: 'Total Claims Pipeline', val: `${awaitingCount + adjCount} claims`, pct: 100, bg: 'linear-gradient(90deg, #0ea5e9, #2563eb)' },
+                  { label: 'Awaiting 835 ERA', val: `${awaitingCount} claims`, pct: Math.round((awaitingCount / totalCasesPipeline) * 100), bg: 'linear-gradient(90deg, #3b82f6, #4f46e5)' },
+                  { label: 'Adjudicated (CLP)', val: `${adjCount} claims`, pct: Math.round((adjCount / totalCasesPipeline) * 100), bg: 'linear-gradient(90deg, #7c3aed, #a855f7)' }
+                ].map((s) => (
+                  <div key={s.label} style={{ background: s.bg, borderRadius: '10px', padding: '9px 11px', color: '#fff', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <div>
+                      <div style={{ fontSize: '0.66rem', opacity: 0.88 }}>{s.label}</div>
+                      <div style={{ fontSize: '0.96rem', fontWeight: 800 }}>{s.val}</div>
+                    </div>
+                    <span style={{ background: 'rgba(255,255,255,0.2)', padding: '2px 7px', borderRadius: '999px', fontSize: '0.68rem', fontWeight: 700 }}>{s.pct}%</span>
+                  </div>
+                ))}
+              </div>
+
+              {/* Dark Navy Opportunity Card */}
+              <div style={{ background: 'linear-gradient(135deg, #064e3b 0%, #0f766e 100%)', borderRadius: '14px', padding: '14px', color: '#fff', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '10px' }}>
+                <div>
+                  <div style={{ fontSize: '0.72rem', opacity: 0.8 }}>Pending Posting Opportunity</div>
+                  <div style={{ fontSize: '1.6rem', fontWeight: 800, lineHeight: 1.1 }}>{fmtUsd(pendingTotal + unapplied)}</div>
+                  <div style={{ fontSize: '0.66rem', opacity: 0.72 }}>Awaiting 835 + unapplied cash</div>
+                </div>
+                <div style={{ display: 'flex', height: '8px', borderRadius: '999px', overflow: 'hidden', background: 'rgba(255,255,255,0.14)' }}>
+                  <div style={{ width: `${Math.round((pendingTotal / totalPipeline) * 100)}%`, background: '#38bdf8' }} />
+                  <div style={{ width: `${Math.round((totalDeposited / totalPipeline) * 100)}%`, background: '#34d399' }} />
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.7rem', opacity: 0.92 }}>
+                  <div>✓ Post incoming 835 ERA batches</div>
+                  <div>✓ Clear {kpis.openExceptionsCount || 0} open remittance exception(s)</div>
+                  <div>✓ Verify Patient Control # matches</div>
+                </div>
+                <button type="button" onClick={() => setIsImportModalOpen(true)} style={{ background: '#059669', color: '#fff', border: 'none', borderRadius: '8px', padding: '7px 12px', fontSize: '0.74rem', fontWeight: 700, cursor: 'pointer' }}>
+                  Take Recommended Actions →
+                </button>
+              </div>
+            </div>
+
+            {/* 4. Top Pending Payers Breakdown */}
+            {topPayersPending.length > 0 && (
+              <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-card)', borderRadius: '14px', padding: '14px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <div style={{ fontWeight: 800, fontSize: '0.86rem', color: 'var(--text-primary)' }}>Top Pending Remittance Segments (by Payer)</div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '10px' }}>
+                  {topPayersPending.map(([payer, amt]) => (
+                    <div key={payer} style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.74rem' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', gap: '6px' }}>
+                        <span style={{ fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{payer}</span>
+                        <span style={{ fontWeight: 700, color: '#2563eb' }}>{fmtUsd(amt)}</span>
+                      </div>
+                      <div style={{ height: '7px', borderRadius: '999px', background: 'rgba(148,163,184,0.18)', overflow: 'hidden' }}>
+                        <div style={{ width: `${Math.max(6, Math.round((amt / maxPayerPending) * 100))}%`, height: '100%', background: 'linear-gradient(90deg, #6366f1, #a855f7)', borderRadius: '999px' }} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      })()}
+
       <div className="edi835-kpi-banner-grid">
         <div className="edi835-kpi-card edi835-highlight-card">
           <div className="edi835-kpi-header">
