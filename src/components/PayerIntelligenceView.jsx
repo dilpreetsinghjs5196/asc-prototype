@@ -119,6 +119,253 @@ export default function PayerIntelligenceView({
         </div>
       )}
 
+      {/* Payers & Contracts Executive Dashboard (All Live Data) */}
+      {(() => {
+        const fmtShortUsd = (n) => {
+          const v = Number(n) || 0;
+          if (Math.abs(v) >= 1_000_000) return `$${(v / 1_000_000).toFixed(2)}M`;
+          if (Math.abs(v) >= 1_000) return `$${(v / 1_000).toFixed(1)}K`;
+          return `$${Math.round(v).toLocaleString('en-US')}`;
+        };
+        const totalBilled = Math.max(0, Number(facilityKpis.totalBilled || 0));
+        const totalCollected = Math.max(0, Number(facilityKpis.totalCollections || 0));
+        const varianceAmt = totalCollected - totalBilled;
+        const variancePct = totalBilled > 0 ? ((varianceAmt / totalBilled) * 100).toFixed(1) : '0.0';
+        const uncollectedAmt = Math.max(0, totalBilled - totalCollected);
+        const totalUnderpay = Math.max(0, Number(facilityKpis.totalUnderpayment || 0));
+        const totalAged90 = Math.max(0, Number(facilityKpis.totalAgedArOver90 || 0));
+        const totalAr = Math.max(0, Number(facilityKpis.totalAr || 0));
+        const donutColors = ['#3b82f6', '#06b6d4', '#a855f7', '#6366f1', '#10b981', '#f59e0b'];
+
+        const sortedByBilled = [...filteredPayers]
+          .sort((a, b) => Number(b.totalBilledAmount || b.totalBilledCharges || b.billedCharges || 0) - Number(a.totalBilledAmount || a.totalBilledCharges || a.billedCharges || 0));
+        const topMix = sortedByBilled.slice(0, 6);
+        const mixTotal = Math.max(1, topMix.reduce((s, p) => s + Number(p.totalBilledAmount || p.totalBilledCharges || p.billedCharges || 0), 0));
+        let runningPct = 0;
+        const gradientStops = topMix.map((p, idx) => {
+          const val = Number(p.totalBilledAmount || p.totalBilledCharges || p.billedCharges || 0);
+          const pct = (val / mixTotal) * 100;
+          const start = runningPct;
+          runningPct += pct;
+          return `${donutColors[idx % donutColors.length]} ${start.toFixed(1)}% ${runningPct.toFixed(1)}%`;
+        }).join(', ');
+
+        const topVariance = [...filteredPayers]
+          .map((p) => {
+            const b = Number(p.totalBilledAmount || p.totalBilledCharges || p.billedCharges || 0);
+            const c = Number(p.totalNetCollections || p.netCollections || 0);
+            return { name: p.payerName, gap: Math.max(0, b - c), pct: b > 0 ? Math.round(((b - c) / b) * 100) : 0 };
+          })
+          .sort((a, b) => b.gap - a.gap)
+          .slice(0, 5);
+        const maxGap = Math.max(1, ...topVariance.map((v) => v.gap));
+        const oppTotal = Math.max(1, uncollectedAmt + totalUnderpay + totalAged90);
+
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '16px' }}>
+            {/* 1. Hero Banner */}
+            <div style={{
+              background: 'linear-gradient(90deg, #059669 0%, #0f766e 58%, #064e3b 100%)',
+              borderRadius: '14px',
+              padding: '15px 18px',
+              color: '#fff',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: '10px'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                <div style={{ width: '36px', height: '36px', borderRadius: '10px', background: 'rgba(255,255,255,0.16)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <Sparkles size={18} color="#93c5fd" />
+                </div>
+                <div>
+                  <div style={{ fontSize: '1.18rem', fontWeight: 800, lineHeight: 1.15 }}>Payers &amp; Contracts</div>
+                  <div style={{ fontSize: '0.76rem', color: 'rgba(255,255,255,0.82)' }}>
+                    Contract intelligence and payer performance. Analyze rates, realization, denials, and opportunities.
+                  </div>
+                </div>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.74rem' }}>
+                <span style={{ background: 'rgba(255,255,255,0.16)', border: '1px solid rgba(255,255,255,0.28)', borderRadius: '999px', padding: '4px 10px', fontWeight: 700 }}>
+                  {filteredPayers.length} Active Payers
+                </span>
+              </div>
+            </div>
+
+            {/* 2. 6-Card KPI Strip */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '10px' }}>
+              {[
+                { label: 'Active Payers', val: String(filteredPayers.length), sub: `${payers.length} total in portfolio`, color: '#1d4ed8' },
+                { label: 'Billed Revenue', val: formatCurrency(totalBilled), sub: `Collected: ${fmtShortUsd(totalCollected)}`, color: '#0284c7' },
+                { label: 'Billed vs. Collected', val: `${varianceAmt >= 0 ? '+' : '-'}${fmtShortUsd(Math.abs(varianceAmt))}`, sub: `${variancePct}% variance`, color: varianceAmt >= 0 ? '#059669' : '#dc2626' },
+                { label: 'Denial Rate', val: `${facilityKpis.avgDenialRate}%`, sub: `Target ≤ ${PAYER_BENCHMARKS.MAX_DENIAL_RATE_PCT}%`, color: facilityKpis.avgDenialRate <= PAYER_BENCHMARKS.MAX_DENIAL_RATE_PCT ? '#059669' : '#d97706' },
+                { label: 'Underpayment Var.', val: formatCurrency(totalUnderpay), sub: 'Contractual leakage', color: '#dc2626' },
+                { label: 'Aged AR > 90 Days', val: formatCurrency(totalAged90), sub: `${facilityKpis.agedArOver90Pct}% of ${fmtShortUsd(totalAr)}`, color: '#7c3aed' }
+              ].map((k) => (
+                <div key={k.label} style={{ background: 'var(--bg-card)', border: '1px solid var(--border-card)', borderRadius: '12px', padding: '11px 13px', display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                  <span style={{ fontSize: '0.68rem', fontWeight: 600, color: 'var(--text-secondary)' }}>{k.label}</span>
+                  <span style={{ fontSize: '1.22rem', fontWeight: 800, color: k.color }}>{k.val}</span>
+                  <span style={{ fontSize: '0.66rem', color: 'var(--text-muted)' }}>{k.sub}</span>
+                </div>
+              ))}
+            </div>
+
+            {/* 3. Middle 3-Column Row: Payer Mix Donut + Contract Performance + Top Variance Issues */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(250px, 1.05fr) minmax(0, 1.65fr) minmax(230px, 0.95fr)', gap: '12px' }}>
+              {/* Payer Mix Donut */}
+              <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-card)', borderRadius: '14px', padding: '14px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                <div style={{ fontWeight: 800, fontSize: '0.86rem', color: 'var(--text-primary)' }}>Payer Mix (Billed Revenue)</div>
+                {topMix.length === 0 ? (
+                  <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', padding: '20px 0' }}>No payer data available.</div>
+                ) : (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+                    <div style={{
+                      width: '104px',
+                      height: '104px',
+                      borderRadius: '50%',
+                      background: `conic-gradient(${gradientStops})`,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0
+                    }}>
+                      <div style={{
+                        width: '66px',
+                        height: '66px',
+                        borderRadius: '50%',
+                        background: 'var(--bg-card)',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        textAlign: 'center'
+                      }}>
+                        <span style={{ fontSize: '0.78rem', fontWeight: 800, color: 'var(--text-primary)' }}>{fmtShortUsd(totalBilled)}</span>
+                        <span style={{ fontSize: '0.56rem', color: 'var(--text-muted)' }}>Billed</span>
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', flex: 1, minWidth: '120px', fontSize: '0.7rem' }}>
+                      {topMix.map((p, idx) => {
+                        const val = Number(p.totalBilledAmount || p.totalBilledCharges || p.billedCharges || 0);
+                        const pct = Math.round((val / mixTotal) * 100);
+                        return (
+                          <div key={p.payerName} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
+                            <span style={{ display: 'flex', alignItems: 'center', gap: '5px', minWidth: 0 }}>
+                              <span style={{ width: '8px', height: '8px', borderRadius: '2px', background: donutColors[idx % donutColors.length], flexShrink: 0 }} />
+                              <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: 'var(--text-primary)' }}>{p.payerName}</span>
+                            </span>
+                            <span style={{ fontWeight: 700, color: 'var(--text-secondary)', flexShrink: 0 }}>{pct}%</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Contract Performance by Payer */}
+              <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-card)', borderRadius: '14px', padding: '14px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span style={{ fontWeight: 800, fontSize: '0.86rem', color: 'var(--text-primary)' }}>Contract Performance by Payer</span>
+                  <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>Top {Math.min(6, sortedByBilled.length)}</span>
+                </div>
+                <div style={{ overflowX: 'auto' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.74rem' }}>
+                    <thead>
+                      <tr style={{ color: 'var(--text-muted)', borderBottom: '1px solid var(--border-card)', textAlign: 'left' }}>
+                        <th style={{ padding: '5px 4px' }}>Payer</th>
+                        <th style={{ padding: '5px 4px', textAlign: 'right' }}>Billed</th>
+                        <th style={{ padding: '5px 4px', textAlign: 'right' }}>Collected</th>
+                        <th style={{ padding: '5px 4px', textAlign: 'right' }}>Realized</th>
+                        <th style={{ padding: '5px 4px', textAlign: 'right' }}>Denial</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {sortedByBilled.slice(0, 6).map((p) => {
+                        const b = Number(p.totalBilledAmount || p.totalBilledCharges || p.billedCharges || 0);
+                        const c = Number(p.totalNetCollections || p.netCollections || 0);
+                        const real = p.realizationRatePct ?? (b > 0 ? Math.round((c / b) * 100) : 0);
+                        const den = p.firstPassDenialRatePct ?? 0;
+                        return (
+                          <tr key={p.payerName} style={{ borderBottom: '1px solid var(--border-card)' }}>
+                            <td style={{ padding: '6px 4px', fontWeight: 700, color: 'var(--text-primary)', whiteSpace: 'nowrap' }}>{p.payerName}</td>
+                            <td style={{ padding: '6px 4px', textAlign: 'right', color: 'var(--text-primary)' }}>{fmtShortUsd(b)}</td>
+                            <td style={{ padding: '6px 4px', textAlign: 'right', fontWeight: 700, color: '#059669' }}>{fmtShortUsd(c)}</td>
+                            <td style={{ padding: '6px 4px', textAlign: 'right', fontWeight: 700, color: Number(real) >= 50 ? '#059669' : '#d97706' }}>{Number(real).toFixed(1)}%</td>
+                            <td style={{ padding: '6px 4px', textAlign: 'right', color: Number(den) > 8 ? '#dc2626' : 'var(--text-secondary)' }}>{Number(den).toFixed(1)}%</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* Top Payer Variance Issues */}
+              <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-card)', borderRadius: '14px', padding: '14px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <div style={{ fontWeight: 800, fontSize: '0.86rem', color: 'var(--text-primary)' }}>Top Variance Gaps</div>
+                {topVariance.length === 0 ? (
+                  <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', padding: '16px 0' }}>No variance data.</div>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    {topVariance.map((v, i) => (
+                      <div key={v.name} style={{ display: 'flex', flexDirection: 'column', gap: '3px', fontSize: '0.72rem' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: '6px' }}>
+                          <span style={{ fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            {i + 1}. {v.name}
+                          </span>
+                          <span style={{ fontWeight: 700, color: '#dc2626', flexShrink: 0 }}>{fmtShortUsd(v.gap)}</span>
+                        </div>
+                        <div style={{ height: '6px', borderRadius: '999px', background: 'rgba(148,163,184,0.18)', overflow: 'hidden' }}>
+                          <div style={{ width: `${Math.max(5, Math.round((v.gap / maxGap) * 100))}%`, height: '100%', background: 'linear-gradient(90deg, #6366f1, #ec4899)', borderRadius: '999px' }} />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* 4. Dark Navy Bottom Payer Opportunity Summary */}
+            <div style={{
+              background: 'linear-gradient(90deg, #064e3b 0%, #0f766e 60%, #047857 100%)',
+              borderRadius: '14px',
+              padding: '15px 18px',
+              color: '#fff',
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+              gap: '14px',
+              alignItems: 'center'
+            }}>
+              <div>
+                <div style={{ fontSize: '0.74rem', opacity: 0.8 }}>Total Uncollected &amp; At-Risk Exposure</div>
+                <div style={{ fontSize: '1.65rem', fontWeight: 800, lineHeight: 1.1 }}>{formatCurrency(uncollectedAmt)}</div>
+                <div style={{ fontSize: '0.68rem', opacity: 0.72 }}>Billed minus collected across {filteredPayers.length} payers</div>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', fontSize: '0.72rem' }}>
+                <div style={{ display: 'flex', height: '8px', borderRadius: '999px', overflow: 'hidden', background: 'rgba(255,255,255,0.14)' }}>
+                  <div style={{ width: `${Math.round((uncollectedAmt / oppTotal) * 100)}%`, background: '#38bdf8' }} />
+                  <div style={{ width: `${Math.round((totalUnderpay / oppTotal) * 100)}%`, background: '#a78bfa' }} />
+                  <div style={{ width: `${Math.round((totalAged90 / oppTotal) * 100)}%`, background: '#34d399' }} />
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>• Uncollected Gap</span><strong>{fmtShortUsd(uncollectedAmt)}</strong></div>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>• Underpayment Recovery</span><strong>{fmtShortUsd(totalUnderpay)}</strong></div>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>• Aged AR &gt; 90 Days</span><strong>{fmtShortUsd(totalAged90)}</strong></div>
+              </div>
+              <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+                <button type="button" onClick={() => setActiveTab('scorecard')} style={{ background: '#059669', color: '#fff', border: 'none', borderRadius: '8px', padding: '8px 14px', fontSize: '0.76rem', fontWeight: 700, cursor: 'pointer' }}>
+                  Review Scorecard →
+                </button>
+                <button type="button" onClick={() => setActiveTab('denials_underpayments')} style={{ background: 'rgba(255,255,255,0.16)', color: '#fff', border: '1px solid rgba(255,255,255,0.3)', borderRadius: '8px', padding: '8px 14px', fontSize: '0.76rem', fontWeight: 700, cursor: 'pointer' }}>
+                  Denials &amp; Underpay
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
       {/* Top 5-Card Executive Metric Ribbon */}
       <div className="payer-intel-ribbon">
         {/* Card 1: Total Portfolio Billed & Collections */}

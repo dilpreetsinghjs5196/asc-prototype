@@ -12,7 +12,13 @@ import {
   Building2,
   Award,
   Sparkles,
-  ArrowLeft
+  ArrowLeft,
+  Users,
+  Activity,
+  XCircle,
+  Clock,
+  ShieldCheck,
+  TrendingUp
 } from 'lucide-react';
 import Swal from 'sweetalert2';
 
@@ -34,6 +40,7 @@ const SURGICAL_SPECIALTIES = [
 
 export default function SurgeonManagement({ activeFacility, facilities: _facilities = [], isSuperAdmin: propIsSuperAdmin }) {
   const [surgeonsList, setSurgeonsList] = useState([]);
+  const [surgeriesList, setSurgeriesList] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [specialtyFilter, setSpecialtyFilter] = useState('ALL');
@@ -42,6 +49,9 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
   const [pageSize, setPageSize] = useState(15);
   const [sortField, setSortField] = useState('name');
   const [sortDirection, setSortDirection] = useState('asc');
+  const [trendMode, setTrendMode] = useState('month'); // 'month' | 'year'
+  const [periodFilter, setPeriodFilter] = useState('month'); // 'day' | 'week' | 'month' | 'year' | 'all'
+  const [selectedDate, setSelectedDate] = useState(() => new Date().toISOString().slice(0, 10)); // YYYY-MM-DD
 
   // Modal State
   const [showOverview, setShowOverview] = useState(false);
@@ -77,8 +87,14 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
     setLoading(true);
     try {
       const targetFac = activeFacility?.id || db.getActiveFacility()?.id;
-      const data = await db.getSurgeonsWithAffiliations(targetFac);
+      const [data, surgeriesData] = await Promise.all([
+        db.getSurgeonsWithAffiliations(targetFac),
+        typeof db.getSurgeries === 'function'
+          ? db.getSurgeries(targetFac).catch(() => [])
+          : Promise.resolve([])
+      ]);
       setSurgeonsList(data || []);
+      setSurgeriesList(Array.isArray(surgeriesData) ? surgeriesData : []);
     } catch (err) {
       console.error('Failed to load surgeons:', describeDataError(err));
       Swal.fire({
@@ -400,6 +416,222 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
     return filteredSurgeons.slice(start, start + pageSize);
   }, [filteredSurgeons, page, pageSize]);
 
+  // Dynamic Executive Summary for Surgeon Directory (placed before early return to respect Rules of Hooks)
+  const dashboardSummary = useMemo(() => {
+    const totalCount = surgeonsList.length;
+    const activeCount = surgeonsList.filter((s) => s.is_active !== false).length;
+    const compliantCount = surgeonsList.filter((s) => s.npi && s.license_number).length;
+    const compliancePct = totalCount > 0 ? Math.round((compliantCount / totalCount) * 100) : 0;
+
+    // Specialty distribution
+    const specMap = new Map();
+    for (const s of surgeonsList) {
+      const spec = (s.specialty || 'Unspecified').trim();
+      specMap.set(spec, (specMap.get(spec) || 0) + 1);
+    }
+
+    // Surgery aggregation by surgeon name & month
+    let totalCases = 0;
+    let cancelledCases = 0;
+    let totalMinsAll = 0;
+    let totalRevAll = 0;
+    let totalImplantAll = 0;
+    const byDoc = new Map();
+    const byMonth = new Map();
+    const byYear = new Map();
+
+    // Filter surgeries by selected period + selected date/month/year picker
+    const anchorDate = selectedDate || new Date().toISOString().slice(0, 10);
+    const anchorYear = anchorDate.slice(0, 4);
+    const anchorMonth = anchorDate.slice(0, 7);
+    const scopedSurgeries = periodFilter === 'all'
+      ? surgeriesList
+      : surgeriesList.filter((c) => {
+          if (!c.date) return false;
+          const dStr = String(c.date).slice(0, 10);
+          if (periodFilter === 'day') return dStr === anchorDate;
+          if (periodFilter === 'year') return dStr.slice(0, 4) === anchorYear;
+          if (periodFilter === 'month') return dStr.slice(0, 7) === anchorMonth;
+          if (periodFilter === 'week') {
+            const diffDays = (new Date(anchorDate) - new Date(dStr)) / (1000 * 60 * 60 * 24);
+            return diffDays >= 0 && diffDays < 7;
+          }
+          return true;
+        });
+
+    for (const c of scopedSurgeries) {
+      const isCancelled = String(c.status || '').toLowerCase().includes('cancel');
+      const docName = String(c.doctor_name || c.surgeon_name || '')
+        .replace(/^Dr\.\s*/i, '')
+        .replace(/\s*\([^)]*\)\s*$/, '')
+        .trim();
+      if (!docName) continue;
+      if (!byDoc.has(docName)) {
+        byDoc.set(docName, { name: docName, cases: 0, cancelled: 0, mins: 0, rev: 0, implant: 0, days: new Set() });
+      }
+      const entry = byDoc.get(docName);
+      const mins = Math.max(0, Number(c.actual_duration_minutes || c.duration_minutes || 0));
+      const rev = Math.max(0, Number(c.net_revenue || c.expected_reimbursement || c.estimated_revenue || c.revenue || 0));
+      const implant = Math.max(0, Number(c.implant_cost || c.total_implant_cost || 0));
+      const monthKey = c.date ? String(c.date).slice(0, 7) : '';
+      const yearKey = c.date ? String(c.date).slice(0, 4) : '';
+
+      if (isCancelled) {
+        cancelledCases += 1;
+        entry.cancelled += 1;
+      } else {
+        totalCases += 1;
+        totalMinsAll += mins;
+        totalRevAll += rev;
+        totalImplantAll += implant;
+        entry.cases += 1;
+        entry.mins += mins;
+        entry.rev += rev;
+        entry.implant += implant;
+        if (c.date) entry.days.add(String(c.date).slice(0, 10));
+        if (monthKey) {
+          if (!byMonth.has(monthKey)) byMonth.set(monthKey, { month: monthKey, cases: 0, mins: 0, rev: 0 });
+          const m = byMonth.get(monthKey);
+          m.cases += 1;
+          m.mins += mins;
+          m.rev += rev;
+        }
+        if (yearKey) {
+          if (!byYear.has(yearKey)) byYear.set(yearKey, { year: yearKey, cases: 0, mins: 0, rev: 0 });
+          const y = byYear.get(yearKey);
+          y.cases += 1;
+          y.mins += mins;
+          y.rev += rev;
+        }
+      }
+    }
+
+    const totalAll = totalCases + cancelledCases;
+    const cancellationRateNum = totalAll > 0 ? (cancelledCases / totalAll) * 100 : 0;
+    const cancellationRate = cancellationRateNum.toFixed(1);
+    const avgCasesPerSurgeon = activeCount > 0 ? Math.round(totalCases / activeCount) : 0;
+    const avgContribPerOrHr = totalMinsAll > 0 && totalRevAll > 0
+      ? Math.round(totalRevAll / (totalMinsAll / 60))
+      : 0;
+    const revCases = [...byDoc.values()].filter((d) => d.rev > 0 && d.mins > 0);
+    const revTotalAll = revCases.reduce((s, d) => s + d.rev, 0);
+    const minsWithRevAll = revCases.reduce((s, d) => s + d.mins, 0);
+    const weightedAvgRevPerOrHr = minsWithRevAll > 0 ? Math.round(revTotalAll / (minsWithRevAll / 60)) : avgContribPerOrHr;
+    const avgImplantPerCase = totalCases > 0 ? Math.round(totalImplantAll / totalCases) : 0;
+
+    const topSurgeons = [...byDoc.values()]
+      .filter((d) => d.cases > 0)
+      .map((d) => {
+        const dayCap = Math.max(1, d.days.size) * 540; // 9h standard OR day
+        const utilPct = Math.min(100, Math.round((d.mins / dayCap) * 100));
+        const totalDoc = d.cases + d.cancelled;
+        const cancelPctNum = totalDoc > 0 ? (d.cancelled / totalDoc) * 100 : 0;
+        const hrs = d.mins / 60;
+        const contribPerCase = d.cases > 0 ? Math.round(d.rev / d.cases) : 0;
+        const contribPerOrHr = hrs > 0 ? Math.round(d.rev / hrs) : 0;
+        const implantPerCase = d.cases > 0 ? Math.round(d.implant / d.cases) : 0;
+        return {
+          ...d,
+          utilPct,
+          cancelPctNum,
+          cancelPct: cancelPctNum.toFixed(1),
+          contribPerCase,
+          contribPerOrHr,
+          implantPerCase
+        };
+      })
+      .sort((a, b) => (b.contribPerOrHr - a.contribPerOrHr) || (b.cases - a.cases))
+      .slice(0, 8);
+
+    const avgUtilization = topSurgeons.length > 0
+      ? Math.round(topSurgeons.reduce((sum, d) => sum + d.utilPct, 0) / topSurgeons.length)
+      : 0;
+
+    // Trend points by Month (last 6 active months) and by Year
+    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const monthTrendPoints = [...byMonth.values()]
+      .sort((a, b) => a.month.localeCompare(b.month))
+      .slice(-6)
+      .map((m) => {
+        const [yy, mm] = m.month.split('-');
+        const label = `${monthNames[Math.max(0, Number(mm) - 1)] || m.month} '${String(yy).slice(-2)}`;
+        return { label, val: m.cases, cases: m.cases };
+      });
+    const yearTrendPoints = [...byYear.values()]
+      .sort((a, b) => a.year.localeCompare(b.year))
+      .map((y) => ({ label: y.year, val: y.cases, cases: y.cases }));
+    const trendPoints = trendMode === 'year' ? yearTrendPoints : monthTrendPoints;
+
+    // Dynamic Opportunity Levers
+    const avgRevPerCase = totalCases > 0 && totalRevAll > 0 ? totalRevAll / totalCases : 1850;
+    const cancelOpp = Math.round(Math.max(0, cancellationRateNum - 8) / 100 * totalAll * avgRevPerCase);
+    const utilGapHrs = Math.max(0, (85 - avgUtilization) / 100 * (topSurgeons.length * 8 * 9));
+    const utilOpp = Math.round(utilGapHrs * (avgContribPerOrHr > 0 ? avgContribPerOrHr : 1200));
+    const implantOpp = Math.round(totalCases * avgImplantPerCase * 0.04);
+    const blockOpp = Math.round(topSurgeons.filter((d) => d.utilPct < 75).length * 4 * 9 * (avgContribPerOrHr > 0 ? avgContribPerOrHr : 900));
+    const totalOpp = cancelOpp + utilOpp + implantOpp + blockOpp;
+
+    // Dynamic Block Allocation Recommendations
+    const blockRecs = [...topSurgeons]
+      .sort((a, b) => a.utilPct - b.utilPct)
+      .slice(0, 3)
+      .map((d, idx) => ({
+        name: d.name,
+        action: d.utilPct < 60
+          ? `Consolidate underutilized block (${d.utilPct}% util)`
+          : d.utilPct < 80
+            ? `Shift +4 hrs to higher-yield cases (${d.utilPct}% util)`
+            : `Add +1 half-day block / week (${d.utilPct}% util)`,
+        impact: Math.round((idx === 0 ? 1 : idx === 1 ? 0.72 : 0.54) * Math.max(12000, Math.round(totalOpp * 0.14)))
+      }));
+
+    const hasRevenue = totalRevAll > 0;
+    const comparisonSurgeons = topSurgeons.slice(0, 5);
+    const comparisonMax = Math.max(1, ...comparisonSurgeons.map((d) => (hasRevenue ? d.contribPerOrHr : d.cases)));
+    const comparisonAvg = hasRevenue
+      ? weightedAvgRevPerOrHr
+      : (comparisonSurgeons.length > 0
+        ? Math.round(comparisonSurgeons.reduce((s, d) => s + d.cases, 0) / comparisonSurgeons.length)
+        : 0);
+
+    return {
+      totalCount,
+      activeCount,
+      specialtyCount: specMap.size,
+      compliancePct,
+      compliantCount,
+      totalCases,
+      cancelledCases,
+      cancellationRateNum,
+      cancellationRate,
+      avgCasesPerSurgeon,
+      avgContribPerOrHr: weightedAvgRevPerOrHr,
+      avgImplantPerCase,
+      avgUtilization,
+      topSurgeons,
+      trendPoints,
+      hasRevenue,
+      cancelOpp,
+      utilOpp,
+      implantOpp,
+      blockOpp,
+      totalOpp,
+      blockRecs,
+      comparisonSurgeons,
+      comparisonMax,
+      comparisonAvg,
+      periodLabel: periodFilter === 'all'
+        ? 'All Time'
+        : periodFilter === 'day'
+          ? anchorDate
+          : periodFilter === 'year'
+            ? anchorYear
+            : periodFilter === 'month'
+              ? `${anchorMonth.slice(5, 7)}/${anchorMonth.slice(0, 4)}`
+              : `7d ending ${anchorDate}`
+    };
+  }, [surgeonsList, surgeriesList, trendMode, periodFilter, selectedDate]);
+
   if (showOverview) {
     const totalCount = surgeonsList.length;
     const activeCount = surgeonsList.filter(s => s.is_active !== false).length;
@@ -519,8 +751,720 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
     );
   }
 
+  const fmtUsd = (n) => `$${Math.round(Number(n) || 0).toLocaleString()}`;
+  const oppTotalSafe = Math.max(1, dashboardSummary.totalOpp);
+  const trendMax = Math.max(1, ...dashboardSummary.trendPoints.map((p) => p.val));
+  const trendMin = dashboardSummary.trendPoints.length > 0 ? Math.min(...dashboardSummary.trendPoints.map((p) => p.val)) : 0;
+  const trendSpan = Math.max(1, trendMax - trendMin);
+
   return (
-    <div className="dashboard-card" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+      {/* 1. Hero Banner */}
+      <div style={{
+        background: 'linear-gradient(90deg, #059669 0%, #0f766e 55%, #064e3b 100%)',
+        borderRadius: '14px',
+        padding: '16px 20px',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        flexWrap: 'wrap',
+        gap: '12px',
+        color: '#ffffff',
+        boxShadow: '0 6px 18px rgba(15, 23, 42, 0.18)'
+      }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '14px', minWidth: 0 }}>
+          <div style={{
+            width: '38px',
+            height: '38px',
+            borderRadius: '10px',
+            background: 'rgba(255,255,255,0.16)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            flexShrink: 0
+          }}>
+            <Sparkles size={20} color="#93c5fd" />
+          </div>
+          <div>
+            <div style={{ fontSize: '1.25rem', fontWeight: 800, lineHeight: 1.15 }}>Surgeons</div>
+            <div style={{ fontSize: '0.8rem', color: 'rgba(255,255,255,0.82)', marginTop: '2px' }}>
+              Surgeon Performance Intelligence. Measure, compare, and optimize surgeon contribution, OR efficiency, supply use, and financial opportunities.
+            </div>
+          </div>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          <div style={{ display: 'inline-flex', background: 'rgba(255,255,255,0.14)', border: '1px solid rgba(255,255,255,0.22)', borderRadius: '10px', padding: '2px' }}>
+            {[
+              { id: 'day', label: 'Day' },
+              { id: 'week', label: 'Week' },
+              { id: 'month', label: 'Month' },
+              { id: 'year', label: 'Year' },
+              { id: 'all', label: 'All' }
+            ].map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => setPeriodFilter(p.id)}
+                style={{
+                  border: 'none',
+                  borderRadius: '7px',
+                  padding: '5px 10px',
+                  fontSize: '0.75rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  background: periodFilter === p.id ? '#ffffff' : 'transparent',
+                  color: periodFilter === p.id ? '#1e3a8a' : 'rgba(255,255,255,0.88)'
+                }}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+          {periodFilter === 'month' && (
+            <input
+              type="month"
+              value={selectedDate.slice(0, 7)}
+              onChange={(e) => {
+                if (e.target.value) setSelectedDate(`${e.target.value}-01`);
+              }}
+              style={{
+                background: '#ffffff',
+                color: '#0f172a',
+                border: '1px solid rgba(255,255,255,0.3)',
+                borderRadius: '8px',
+                padding: '5px 8px',
+                fontSize: '0.75rem',
+                fontWeight: 700,
+                cursor: 'pointer'
+              }}
+            />
+          )}
+          {(periodFilter === 'day' || periodFilter === 'week') && (
+            <input
+              type="date"
+              value={selectedDate}
+              onChange={(e) => {
+                if (e.target.value) setSelectedDate(e.target.value);
+              }}
+              style={{
+                background: '#ffffff',
+                color: '#0f172a',
+                border: '1px solid rgba(255,255,255,0.3)',
+                borderRadius: '8px',
+                padding: '5px 8px',
+                fontSize: '0.75rem',
+                fontWeight: 700,
+                cursor: 'pointer'
+              }}
+            />
+          )}
+          {periodFilter === 'year' && (
+            <input
+              type="number"
+              min="2020"
+              max="2030"
+              value={selectedDate.slice(0, 4)}
+              onChange={(e) => {
+                const yr = String(e.target.value || '').slice(0, 4);
+                if (yr.length === 4) setSelectedDate(`${yr}-${selectedDate.slice(5, 10)}`);
+              }}
+              style={{
+                width: '74px',
+                background: '#ffffff',
+                color: '#0f172a',
+                border: '1px solid rgba(255,255,255,0.3)',
+                borderRadius: '8px',
+                padding: '5px 8px',
+                fontSize: '0.75rem',
+                fontWeight: 700
+              }}
+            />
+          )}
+          <button
+            type="button"
+            onClick={() => setShowOverview(true)}
+            style={{
+              background: 'rgba(255,255,255,0.14)',
+              border: '1px solid rgba(255,255,255,0.28)',
+              color: '#fff',
+              borderRadius: '10px',
+              padding: '8px 14px',
+              fontSize: '0.8rem',
+              fontWeight: 600,
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '8px'
+            }}
+          >
+            <Sparkles size={14} />
+            <span>Ask ASCANALYST…</span>
+          </button>
+        </div>
+      </div>
+
+      {/* 2. 6-Card KPI Strip */}
+      <div style={{
+        display: 'grid',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(165px, 1fr))',
+        gap: '10px'
+      }}>
+        {[
+          {
+            label: 'Active Surgeons',
+            value: dashboardSummary.activeCount,
+            sub: `${dashboardSummary.totalCount} total in directory`,
+            icon: Users,
+            accent: '#2563eb'
+          },
+          {
+            label: 'Avg Revenue / OR Hr',
+            value: dashboardSummary.hasRevenue ? fmtUsd(dashboardSummary.avgContribPerOrHr) : 'N/A',
+            sub: dashboardSummary.hasRevenue ? 'Weighted rev / OR hr' : 'No revenue on cases',
+            icon: TrendingUp,
+            accent: '#1d4ed8'
+          },
+          {
+            label: 'Average Cancellation Rate',
+            value: `${dashboardSummary.cancellationRate}%`,
+            sub: `${dashboardSummary.cancelledCases} cancelled case(s)`,
+            icon: XCircle,
+            accent: dashboardSummary.cancellationRateNum > 10 ? '#dc2626' : '#059669'
+          },
+          {
+            label: 'Average Utilization',
+            value: `${dashboardSummary.avgUtilization}%`,
+            sub: 'Based on 9h/day (540m)',
+            icon: Clock,
+            accent: dashboardSummary.avgUtilization >= 75 ? '#059669' : '#d97706'
+          },
+          {
+            label: 'Cases per Surgeon',
+            value: dashboardSummary.avgCasesPerSurgeon,
+            sub: `${dashboardSummary.totalCases.toLocaleString()} total active cases`,
+            icon: Activity,
+            accent: '#7c3aed'
+          }
+        ].map((kpi) => {
+          const IconComp = kpi.icon;
+          return (
+            <div
+              key={kpi.label}
+              style={{
+                background: 'var(--bg-card)',
+                border: '1px solid var(--border-card)',
+                borderRadius: '12px',
+                padding: '12px 14px',
+                display: 'flex',
+                alignItems: 'flex-start',
+                gap: '10px',
+                boxShadow: '0 2px 6px rgba(15,23,42,0.04)'
+              }}
+            >
+              <div style={{
+                width: '32px',
+                height: '32px',
+                borderRadius: '8px',
+                background: `${kpi.accent}18`,
+                color: kpi.accent,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+                marginTop: '2px'
+              }}>
+                <IconComp size={16} />
+              </div>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-secondary)', lineHeight: 1.2 }}>
+                  {kpi.label}
+                </div>
+                <div style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1.2, marginTop: '3px' }}>
+                  {kpi.value}
+                </div>
+                <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', marginTop: '2px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {kpi.sub}
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* 3. Middle Row: Surgeon Scorecard (left) + Opportunity & Trend (right) */}
+      <div style={{
+        display: 'grid',
+        gridTemplateColumns: 'minmax(0, 1.95fr) minmax(300px, 1fr)',
+        gap: '12px',
+        alignItems: 'stretch'
+      }}>
+        {/* 3a. Surgeon Scorecard Table */}
+        <div style={{
+          background: 'var(--bg-card)',
+          border: '1px solid var(--border-card)',
+          borderRadius: '14px',
+          padding: '16px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '10px'
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <Users size={17} style={{ color: '#2563eb' }} />
+              <span style={{ fontWeight: 800, fontSize: '0.98rem', color: 'var(--text-primary)' }}>
+                Surgeon Scorecard
+              </span>
+              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                (Ranked by {dashboardSummary.hasRevenue ? 'Revenue per OR Hour' : 'Case Volume'} · {dashboardSummary.periodLabel})
+              </span>
+            </div>
+            <span style={{
+              background: '#059669',
+              color: '#fff',
+              fontSize: '0.72rem',
+              fontWeight: 700,
+              padding: '4px 10px',
+              borderRadius: '999px'
+            }}>
+              All Surgeons ({dashboardSummary.activeCount})
+            </span>
+          </div>
+
+          {dashboardSummary.topSurgeons.length === 0 ? (
+            <div style={{ fontSize: '0.84rem', color: 'var(--text-muted)', padding: '24px 0', textAlign: 'center' }}>
+              No surgical case activity found for this facility.
+            </div>
+          ) : (
+            <div style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.79rem' }}>
+                <thead>
+                  <tr style={{ color: 'var(--text-muted)', textAlign: 'left', borderBottom: '1px solid var(--border-card)' }}>
+                    <th style={{ padding: '7px 6px', fontWeight: 700 }}>#</th>
+                    <th style={{ padding: '7px 6px', fontWeight: 700 }}>Surgeon</th>
+                    <th style={{ padding: '7px 6px', fontWeight: 700, textAlign: 'right' }}>Cases</th>
+                    <th style={{ padding: '7px 6px', fontWeight: 700, textAlign: 'right' }}>Rev / Case</th>
+                    <th style={{ padding: '7px 6px', fontWeight: 700, textAlign: 'right' }}>Rev / OR Hr</th>
+                    <th style={{ padding: '7px 6px', fontWeight: 700, textAlign: 'center' }}>Utilization</th>
+                    <th style={{ padding: '7px 6px', fontWeight: 700, textAlign: 'right' }}>Cancel Rate</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {dashboardSummary.topSurgeons.map((doc, idx) => (
+                    <tr key={doc.name} style={{ borderBottom: '1px solid var(--border-card)' }}>
+                      <td style={{ padding: '8px 6px' }}>
+                        <span style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          width: '21px',
+                          height: '21px',
+                          borderRadius: '50%',
+                          fontSize: '0.7rem',
+                          fontWeight: 700,
+                          background: idx < 3 ? '#16a34a' : '#60a5fa',
+                          color: '#fff'
+                        }}>
+                          {idx + 1}
+                        </span>
+                      </td>
+                      <td style={{ padding: '8px 6px', fontWeight: 700, color: 'var(--text-primary)', whiteSpace: 'nowrap' }}>
+                        Dr. {doc.name}
+                      </td>
+                      <td style={{ padding: '8px 6px', textAlign: 'right', fontWeight: 600, color: 'var(--text-primary)' }}>
+                        {doc.cases}
+                      </td>
+                      <td style={{ padding: '8px 6px', textAlign: 'right', fontWeight: 700, color: '#059669' }}>
+                        {doc.contribPerCase > 0 ? fmtUsd(doc.contribPerCase) : '—'}
+                      </td>
+                      <td style={{ padding: '8px 6px', textAlign: 'right', fontWeight: 700, color: '#059669' }}>
+                        {doc.contribPerOrHr > 0 ? fmtUsd(doc.contribPerOrHr) : '—'}
+                      </td>
+                      <td style={{ padding: '8px 6px', textAlign: 'center' }}>
+                        <span style={{
+                          display: 'inline-block',
+                          minWidth: '42px',
+                          padding: '2px 8px',
+                          borderRadius: '999px',
+                          fontSize: '0.72rem',
+                          fontWeight: 700,
+                          background: doc.utilPct >= 80 ? 'rgba(37, 99, 235, 0.14)' : 'rgba(148, 163, 184, 0.2)',
+                          color: doc.utilPct >= 80 ? '#1d4ed8' : 'var(--text-secondary)'
+                        }}>
+                          {doc.utilPct}%
+                        </span>
+                      </td>
+                      <td style={{ padding: '8px 6px', textAlign: 'right', fontWeight: 600, color: doc.cancelPctNum > 10 ? '#dc2626' : 'var(--text-secondary)' }}>
+                        {doc.cancelPct}%
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+
+        {/* 3b. Right Stacked Column: Financial Opportunity + Performance Trend */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          {/* Total Surgeon-Linked Financial Opportunity */}
+          <div style={{
+            background: 'linear-gradient(135deg, #064e3b 0%, #0f766e 100%)',
+            borderRadius: '14px',
+            padding: '16px',
+            color: '#fff',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '10px',
+            flex: 1
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
+              <div>
+                <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'rgba(255,255,255,0.85)' }}>
+                  Total Surgeon-Linked Financial Opportunity
+                </div>
+                <div style={{ fontSize: '1.75rem', fontWeight: 800, marginTop: '2px', lineHeight: 1.1 }}>
+                  {fmtUsd(dashboardSummary.totalOpp)}
+                </div>
+                <div style={{ fontSize: '0.7rem', color: 'rgba(255,255,255,0.72)' }}>Annualized estimated EBITDA opportunity</div>
+              </div>
+              <div style={{
+                background: 'rgba(16, 185, 129, 0.22)',
+                border: '1px solid rgba(52, 211, 153, 0.4)',
+                borderRadius: '8px',
+                padding: '6px 9px',
+                textAlign: 'center'
+              }}>
+                <div style={{ fontSize: '0.88rem', fontWeight: 800, color: '#6ee7b7' }}>Est.</div>
+                <div style={{ fontSize: '0.62rem', color: 'rgba(255,255,255,0.8)' }}>Live Levers</div>
+              </div>
+            </div>
+
+            {/* Segmented Bar */}
+            <div style={{ display: 'flex', height: '8px', borderRadius: '999px', overflow: 'hidden', background: 'rgba(255,255,255,0.12)' }}>
+              <div style={{ width: `${Math.round((dashboardSummary.cancelOpp / oppTotalSafe) * 100)}%`, background: '#34d399' }} />
+              <div style={{ width: `${Math.round((dashboardSummary.utilOpp / oppTotalSafe) * 100)}%`, background: '#38bdf8' }} />
+              <div style={{ width: `${Math.round((dashboardSummary.implantOpp / oppTotalSafe) * 100)}%`, background: '#a78bfa' }} />
+              <div style={{ width: `${Math.round((dashboardSummary.blockOpp / oppTotalSafe) * 100)}%`, background: '#93c5fd' }} />
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', fontSize: '0.74rem' }}>
+              {[
+                { label: 'Reduce Cancellations (↓ to ~8.0%)', val: dashboardSummary.cancelOpp, color: '#34d399' },
+                { label: 'Improve Utilization (↑ to ~85%)', val: dashboardSummary.utilOpp, color: '#38bdf8' },
+                { label: 'Align Implant Use (↓ variance)', val: dashboardSummary.implantOpp, color: '#a78bfa' },
+                { label: 'Optimize Block Allocation', val: dashboardSummary.blockOpp, color: '#93c5fd' }
+              ].map((item) => (
+                <div key={item.label} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
+                  <span style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'rgba(255,255,255,0.88)' }}>
+                    <span style={{ width: '8px', height: '8px', borderRadius: '2px', background: item.color, flexShrink: 0 }} />
+                    {item.label}
+                  </span>
+                  <span style={{ fontWeight: 700 }}>{fmtUsd(item.val)}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Surgeon Performance Trend */}
+          <div style={{
+            background: 'var(--bg-card)',
+            border: '1px solid var(--border-card)',
+            borderRadius: '14px',
+            padding: '14px 16px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '8px'
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+              <span style={{ fontWeight: 800, fontSize: '0.88rem', color: 'var(--text-primary)' }}>
+                Cases Trend
+              </span>
+              <div style={{ display: 'inline-flex', background: 'rgba(148,163,184,0.16)', borderRadius: '8px', padding: '2px' }}>
+                {['month', 'year'].map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => setTrendMode(mode)}
+                    style={{
+                      border: 'none',
+                      borderRadius: '6px',
+                      padding: '2px 8px',
+                      fontSize: '0.68rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      background: trendMode === mode ? '#2563eb' : 'transparent',
+                      color: trendMode === mode ? '#fff' : 'var(--text-secondary)',
+                      textTransform: 'capitalize'
+                    }}
+                  >
+                    {mode}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {dashboardSummary.trendPoints.length === 0 ? (
+              <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', padding: '18px 0', textAlign: 'center' }}>
+                No {trendMode === 'year' ? 'yearly' : 'monthly'} case data yet.
+              </div>
+            ) : (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                <svg viewBox="0 0 240 92" style={{ width: '100%', height: '92px', overflow: 'visible' }}>
+                  {[20, 45, 70].map((y) => (
+                    <line key={y} x1="0" y1={y} x2="240" y2={y} stroke="rgba(148,163,184,0.25)" strokeDasharray="3 3" />
+                  ))}
+                  <polyline
+                    fill="none"
+                    stroke="#2563eb"
+                    strokeWidth="2.5"
+                    points={dashboardSummary.trendPoints.map((pt, i) => {
+                      const x = dashboardSummary.trendPoints.length > 1
+                        ? (i / (dashboardSummary.trendPoints.length - 1)) * 204 + 18
+                        : 120;
+                      const y = 68 - ((pt.val - trendMin) / trendSpan) * 44;
+                      return `${x},${y}`;
+                    }).join(' ')}
+                  />
+                  {dashboardSummary.trendPoints.map((pt, i) => {
+                    const x = dashboardSummary.trendPoints.length > 1
+                      ? (i / (dashboardSummary.trendPoints.length - 1)) * 204 + 18
+                      : 120;
+                    const y = 68 - ((pt.val - trendMin) / trendSpan) * 44;
+                    return (
+                      <g key={pt.label}>
+                        <circle cx={x} cy={y} r="3.5" fill="#2563eb" />
+                        <text x={x} y={Math.max(10, y - 7)} textAnchor="middle" fontSize="8" fontWeight="700" fill="var(--text-primary)">{pt.cases}</text>
+                        <text x={x} y="86" textAnchor="middle" fontSize="8" fill="var(--text-muted)">{pt.label}</text>
+                      </g>
+                    );
+                  })}
+                </svg>
+                <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                  <div style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                    {dashboardSummary.totalCases.toLocaleString()}
+                  </div>
+                  <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
+                    Total Cases
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* 4. Bottom 3-Column Row: Comparison + Block Recommendations + Top Opportunity */}
+      <div style={{
+        display: 'grid',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+        gap: '12px'
+      }}>
+        {/* 4a. Surgeon Comparison */}
+        <div style={{
+          background: 'var(--bg-card)',
+          border: '1px solid var(--border-card)',
+          borderRadius: '14px',
+          padding: '16px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '10px'
+        }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span style={{ fontWeight: 800, fontSize: '0.9rem', color: 'var(--text-primary)' }}>
+              Surgeon Comparison
+            </span>
+            <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
+              {dashboardSummary.hasRevenue ? 'Rev / OR Hr' : 'Case Volume'}
+            </span>
+          </div>
+          {dashboardSummary.comparisonSurgeons.length === 0 ? (
+            <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', padding: '16px 0' }}>No surgeon data yet.</div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', position: 'relative' }}>
+              {dashboardSummary.comparisonSurgeons.map((d) => {
+                const metricVal = dashboardSummary.hasRevenue ? d.contribPerOrHr : d.cases;
+                const widthPct = Math.max(8, Math.round((metricVal / dashboardSummary.comparisonMax) * 100));
+                return (
+                  <div key={d.name} style={{ display: 'grid', gridTemplateColumns: '125px 56px 1fr', alignItems: 'center', gap: '8px', fontSize: '0.76rem' }}>
+                    <span title={`Dr. ${d.name}`} style={{ fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      Dr. {d.name}
+                    </span>
+                    <span style={{ fontWeight: 700, color: 'var(--text-primary)', textAlign: 'right' }}>
+                      {dashboardSummary.hasRevenue ? fmtUsd(metricVal) : metricVal}
+                    </span>
+                    <div style={{ height: '14px', background: 'rgba(148,163,184,0.16)', borderRadius: '6px', overflow: 'hidden' }}>
+                      <div style={{
+                        width: `${widthPct}%`,
+                        height: '100%',
+                        borderRadius: '6px',
+                        background: 'linear-gradient(90deg, #4f46e5, #818cf8)'
+                      }} />
+                    </div>
+                  </div>
+                );
+              })}
+              <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '4px' }}>
+                <span style={{
+                  fontSize: '0.68rem',
+                  fontWeight: 700,
+                  color: '#1d4ed8',
+                  background: 'rgba(37,99,235,0.1)',
+                  border: '1px solid rgba(37,99,235,0.25)',
+                  padding: '2px 8px',
+                  borderRadius: '999px'
+                }}>
+                  ASC Avg: {dashboardSummary.hasRevenue ? fmtUsd(dashboardSummary.comparisonAvg) : `${dashboardSummary.comparisonAvg} cases`}
+                </span>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* 4b. Block Allocation Recommendations */}
+        <div style={{
+          background: 'var(--bg-card)',
+          border: '1px solid var(--border-card)',
+          borderRadius: '14px',
+          padding: '16px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '10px'
+        }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span style={{ fontWeight: 800, fontSize: '0.9rem', color: 'var(--text-primary)' }}>
+              Block Allocation Recommendations
+            </span>
+            <button
+              type="button"
+              onClick={() => setShowOverview(true)}
+              style={{
+                background: 'none',
+                border: '1px solid var(--border-card)',
+                borderRadius: '8px',
+                padding: '3px 8px',
+                fontSize: '0.7rem',
+                fontWeight: 600,
+                color: '#2563eb',
+                cursor: 'pointer'
+              }}
+            >
+              View Details →
+            </button>
+          </div>
+          {dashboardSummary.blockRecs.length === 0 ? (
+            <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', padding: '16px 0' }}>No recommendations yet.</div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {dashboardSummary.blockRecs.map((rec, idx) => (
+                <div key={rec.name} style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '10px',
+                  padding: '8px 10px',
+                  borderRadius: '10px',
+                  background: 'rgba(148,163,184,0.08)'
+                }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                    <span style={{
+                      width: '22px',
+                      height: '22px',
+                      borderRadius: '50%',
+                      background: idx === 0 ? '#16a34a' : idx === 1 ? '#2563eb' : '#7c3aed',
+                      color: '#fff',
+                      fontSize: '0.7rem',
+                      fontWeight: 700,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0
+                    }}>
+                      {idx + 1}
+                    </span>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-primary)' }}>Dr. {rec.name}</div>
+                      <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{rec.action}</div>
+                    </div>
+                  </div>
+                  <div style={{
+                    background: 'rgba(16, 185, 129, 0.14)',
+                    color: '#059669',
+                    padding: '4px 8px',
+                    borderRadius: '8px',
+                    textAlign: 'right',
+                    flexShrink: 0
+                  }}>
+                    <div style={{ fontSize: '0.76rem', fontWeight: 800 }}>+ {fmtUsd(rec.impact)}</div>
+                    <div style={{ fontSize: '0.6rem' }}>Annual Est.</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* 4c. Top Opportunity Highlight Card */}
+        <div style={{
+          background: 'linear-gradient(155deg, #065f46 0%, #047857 55%, #064e3b 100%)',
+          borderRadius: '14px',
+          padding: '16px',
+          color: '#fff',
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'space-between',
+          gap: '12px'
+        }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 800, fontSize: '0.95rem' }}>
+                <Sparkles size={16} color="#c4b5fd" />
+                <span>Top Opportunity</span>
+              </div>
+              <div style={{ fontSize: '0.74rem', color: 'rgba(255,255,255,0.82)', marginTop: '4px', lineHeight: 1.4 }}>
+                Standardize implant use and reduce cancellation rates for underperforming blocks.
+              </div>
+            </div>
+            <div style={{
+              background: 'rgba(16, 185, 129, 0.22)',
+              border: '1px solid rgba(52, 211, 153, 0.4)',
+              borderRadius: '8px',
+              padding: '6px 9px',
+              textAlign: 'center',
+              flexShrink: 0
+            }}>
+              <div style={{ fontSize: '0.62rem', color: 'rgba(255,255,255,0.8)' }}>EBITDA Impact</div>
+              <div style={{ fontSize: '0.86rem', fontWeight: 800, color: '#6ee7b7' }}>+ {fmtUsd(dashboardSummary.cancelOpp || dashboardSummary.utilOpp)}</div>
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '0.74rem', color: 'rgba(255,255,255,0.92)' }}>
+            <div>✓ Reduce cancellation rate from {dashboardSummary.cancellationRate}% → 8.0% ({fmtUsd(dashboardSummary.cancelOpp)})</div>
+            <div>✓ Improve OR utilization from {dashboardSummary.avgUtilization}% → 85% ({fmtUsd(dashboardSummary.utilOpp)})</div>
+            <div>✓ Optimize implant variance &amp; supply alignment ({fmtUsd(dashboardSummary.implantOpp)})</div>
+          </div>
+
+          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+            <button
+              type="button"
+              onClick={() => setShowOverview(true)}
+              style={{
+                background: '#fff',
+                color: '#312e81',
+                border: 'none',
+                borderRadius: '999px',
+                padding: '6px 14px',
+                fontSize: '0.76rem',
+                fontWeight: 700,
+                cursor: 'pointer'
+              }}
+            >
+              Take Action →
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* 5. Existing ASC Surgeon Directory & Credentialing Table */}
+      <div className="dashboard-card" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
       {/* Header & Controls */}
       <div className="card-header" style={{ marginBottom: '4px', flexWrap: 'wrap', gap: '12px' }}>
         <h3 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -1103,6 +2047,7 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 }
