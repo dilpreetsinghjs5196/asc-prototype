@@ -5,7 +5,7 @@ import jsPDF from 'jspdf';
 import {
     Search, Edit, Trash2, Clock,
     DollarSign, AlertCircle, Check, ChevronDown, ChevronUp, Wand2, MessageSquare,
-    ArrowUp, ArrowDown, Tag, Star, Users, ShieldCheck, CreditCard, X, LayoutGrid, List,
+    ArrowUp, ArrowDown, Tag, Star, Users, ShieldCheck, CreditCard, X, LayoutGrid, List, Calendar,
     RefreshCw, Download, CheckCircle2, Loader2, Sparkles
 } from 'lucide-react';
 import ModuleOverviewAnalysisView from './ModuleOverviewAnalysisView';
@@ -409,13 +409,15 @@ const SurgeryScheduler = ({
 
     const [caseLogViewMode, setCaseLogViewMode] = useState(() => {
         try {
-            return localStorage.getItem('asc_case_log_view_mode') === 'cards' ? 'cards' : 'list';
+            const saved = localStorage.getItem('asc_case_log_view_mode');
+            return saved === 'cards' || saved === 'matrix' ? saved : 'list';
         } catch {
             return 'list';
         }
     });
+    const [previewMatrixCase, setPreviewMatrixCase] = useState(null);
     const updateCaseLogViewMode = useCallback((mode) => {
-        const next = mode === 'cards' ? 'cards' : 'list';
+        const next = mode === 'cards' || mode === 'matrix' ? mode : 'list';
         setCaseLogViewMode(next);
         try {
             localStorage.setItem('asc_case_log_view_mode', next);
@@ -5191,6 +5193,15 @@ const SurgeryScheduler = ({
                                     <LayoutGrid size={14} />
                                     <span>Cards</span>
                                 </button>
+                                <button
+                                    type="button"
+                                    className={`case-log-toggle-btn${caseLogViewMode === 'matrix' ? ' active' : ''}`}
+                                    aria-pressed={caseLogViewMode === 'matrix'}
+                                    onClick={() => updateCaseLogViewMode('matrix')}
+                                >
+                                    <Calendar size={14} />
+                                    <span>Matrix</span>
+                                </button>
                                 </div>
                             </div>
                         </div>
@@ -5523,7 +5534,220 @@ const SurgeryScheduler = ({
 
                                             return (
                                             <div className="table-container">
-                                                {caseLogViewMode === 'cards' ? (
+                                                {caseLogViewMode === 'matrix' ? (
+                                                    (() => {
+                                                        const mxCols = [
+                                                            { wd: 1, label: 'MONDAY' },
+                                                            { wd: 2, label: 'TUESDAY' },
+                                                            { wd: 3, label: 'WEDNESDAY' },
+                                                            { wd: 4, label: 'THURSDAY' },
+                                                            { wd: 5, label: 'FRIDAY' }
+                                                        ];
+                                                        const mxRooms = [...new Set(
+                                                            currentSurgeries.map((s) => String(s.or_room || s.room || s.or_number || s.operating_room || 'OR 1').trim())
+                                                        )].sort();
+                                                        const parseHour = (t) => {
+                                                            const m = String(t || '').match(/(\d{1,2}):(\d{2})/);
+                                                            return m ? Number(m[1]) : 8;
+                                                        };
+                                                        const statusColors = (status) => {
+                                                            const st = String(status || '').toLowerCase();
+                                                            if (st.includes('cancel') || st.includes('no show')) return { bg: '#fee2e2', text: '#991b1b', border: '#fca5a5' };
+                                                            if (st.includes('complete')) return { bg: '#dcfce7', text: '#166534', border: '#86efac' };
+                                                            if (st.includes('progress') || st.includes('pre') || st.includes('pending')) return { bg: '#fef3c7', text: '#92400e', border: '#fcd34d' };
+                                                            if (st.includes('bill') || st.includes('paid')) return { bg: '#f3e8ff', text: '#6b21a8', border: '#d8b4fe' };
+                                                            return { bg: '#e0f2fe', text: '#075985', border: '#7dd3fc' };
+                                                        };
+                                                        const getSlotCases = (room, wk, wd, half) => (
+                                                            currentSurgeries.filter((s) => {
+                                                                const rm = String(s.or_room || s.room || s.or_number || s.operating_room || 'OR 1').trim();
+                                                                if (rm !== room || !s.date) return false;
+                                                                const d = new Date(`${String(s.date).slice(0, 10)}T00:00:00`);
+                                                                if (Number.isNaN(d.getTime()) || d.getDay() !== wd) return false;
+                                                                if (Math.ceil(d.getDate() / 7) !== wk) return false;
+                                                                const hr = parseHour(s.start_time || s.time || s.scheduled_time);
+                                                                return half === 'AM' ? hr < 12 : hr >= 12;
+                                                            })
+                                                        );
+                                                        return (
+                                                            <div style={{ overflowX: 'auto', width: '100%' }}>
+                                                                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '8px', padding: '8px 10px', background: '#f8fafc', border: '1px solid #cbd5e1', borderBottom: 'none', fontSize: '0.74rem' }}>
+                                                                    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px' }}>
+                                                                        {[
+                                                                            { label: 'Scheduled', bg: '#e0f2fe', border: '#7dd3fc', text: '#075985' },
+                                                                            { label: 'In Progress / Pre-op', bg: '#fef3c7', border: '#fcd34d', text: '#92400e' },
+                                                                            { label: 'Completed', bg: '#dcfce7', border: '#86efac', text: '#166534' },
+                                                                            { label: 'Billed / Paid', bg: '#f3e8ff', border: '#d8b4fe', text: '#6b21a8' },
+                                                                            { label: 'Cancelled', bg: '#fee2e2', border: '#fca5a5', text: '#991b1b' }
+                                                                        ].map((lg) => (
+                                                                            <span key={lg.label} style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontWeight: 600, color: lg.text }}>
+                                                                                <span style={{ width: '10px', height: '10px', borderRadius: '3px', background: lg.bg, border: `1px solid ${lg.border}` }} />
+                                                                                {lg.label}
+                                                                            </span>
+                                                                        ))}
+                                                                    </div>
+                                                                    <span style={{ color: '#64748b' }}>Click any MRN to open case · Use top <strong>Month</strong> picker to switch month</span>
+                                                                </div>
+                                                                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.84rem', minWidth: '1040px' }}>
+                                                                    <thead>
+                                                                        <tr style={{ background: '#f8fafc', borderBottom: '2px solid #cbd5e1' }}>
+                                                                            <th style={{ padding: '7px 8px', textAlign: 'left', border: '1px solid #cbd5e1', width: '82px' }}>OR</th>
+                                                                            {mxCols.map((col) => (
+                                                                                <React.Fragment key={col.wd}>
+                                                                                    <th style={{ padding: '7px 6px', textAlign: 'center', border: '1px solid #cbd5e1' }}>{col.label} AM</th>
+                                                                                    <th style={{ padding: '7px 6px', textAlign: 'center', border: '1px solid #cbd5e1' }}>{col.label} PM</th>
+                                                                                </React.Fragment>
+                                                                            ))}
+                                                                        </tr>
+                                                                    </thead>
+                                                                    <tbody>
+                                                                        {mxRooms.map((roomName) => (
+                                                                            <React.Fragment key={roomName}>
+                                                                                <tr style={{ background: '#e2e8f0' }}>
+                                                                                    <td colSpan={11} style={{ padding: '5px 8px', fontWeight: 800, color: '#0f172a', border: '1px solid #cbd5e1' }}>
+                                                                                        {/^\d+$/.test(roomName) ? `OR ${roomName}` : roomName}
+                                                                                    </td>
+                                                                                </tr>
+                                                                                {[1, 2, 3, 4, 5].map((wk) => (
+                                                                                    <tr key={`${roomName}-w${wk}`}>
+                                                                                        <td style={{ padding: '6px 8px', fontWeight: 700, color: '#475569', background: '#f8fafc', border: '1px solid #cbd5e1', whiteSpace: 'nowrap' }}>
+                                                                                            WEEK {wk}
+                                                                                        </td>
+                                                                                        {mxCols.map((col) => (
+                                                                                            ['AM', 'PM'].map((half) => {
+                                                                                                const slotCases = getSlotCases(roomName, wk, col.wd, half);
+                                                                                                return (
+                                                                                                    <td
+                                                                                                        key={`${col.wd}-${half}`}
+                                                                                                        style={{ padding: '5px 6px', border: '1px solid #cbd5e1', verticalAlign: 'top', background: slotCases.length === 0 ? '#ffffff' : '#f8fafc' }}
+                                                                                                    >
+                                                                                                        {slotCases.length === 0 ? (
+                                                                                                            <span style={{ color: '#cbd5e1', fontSize: '0.75rem' }}>—</span>
+                                                                                                        ) : (
+                                                                                                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+                                                                                                                {slotCases.map((s) => {
+                                                                                                                    const v = buildCaseView(s);
+                                                                                                                    const cs = statusColors(s.status);
+                                                                                                                    return (
+                                                                                                                        <span
+                                                                                                                            key={s.id}
+                                                                                                                            role="button"
+                                                                                                                            tabIndex={0}
+                                                                                                                            onClick={() => setPreviewMatrixCase({ surgery: s, view: v })}
+                                                                                                                            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setPreviewMatrixCase({ surgery: s, view: v }); }}
+                                                                                                                            title={`Click to open case · MRN: ${v.patientMrn} | ${v.patientName || ''} | ${s.doctor_name || ''} | ${s.date} ${s.start_time || s.time || ''} | ${s.status || ''}`}
+                                                                                                                            style={{
+                                                                                                                                background: cs.bg,
+                                                                                                                                color: cs.text,
+                                                                                                                                border: `1px solid ${cs.border}`,
+                                                                                                                                padding: '3px 7px',
+                                                                                                                                borderRadius: '6px',
+                                                                                                                                fontSize: '0.76rem',
+                                                                                                                                lineHeight: 1.2,
+                                                                                                                                display: 'inline-flex',
+                                                                                                                                flexDirection: 'column',
+                                                                                                                                alignItems: 'flex-start',
+                                                                                                                                cursor: 'pointer'
+                                                                                                                            }}
+                                                                                                                        >
+                                                                                                                            <strong style={{ fontWeight: 800 }}>{v.patientMrn || '—'}</strong>
+                                                                                                                            {s.doctor_name && (
+                                                                                                                                <span style={{ fontSize: '0.66rem', fontWeight: 600, opacity: 0.88, whiteSpace: 'nowrap' }}>
+                                                                                                                                    {String(s.doctor_name).replace(/^Dr\.\s*/i, '').trim()}
+                                                                                                                                </span>
+                                                                                                                            )}
+                                                                                                                        </span>
+                                                                                                                    );
+                                                                                                                })}
+                                                                                                            </div>
+                                                                                                        )}
+                                                                                                    </td>
+                                                                                                );
+                                                                                            })
+                                                                                        ))}
+                                                                                    </tr>
+                                                                                ))}
+                                                                            </React.Fragment>
+                                                                        ))}
+                                                                    </tbody>
+                                                                </table>
+                                                                {previewMatrixCase && (() => {
+                                                                    const ps = previewMatrixCase.surgery;
+                                                                    const pv = previewMatrixCase.view;
+                                                                    const pcs = statusColors(ps.status);
+                                                                    const rmLabel = String(ps.or_room || ps.room || ps.or_number || ps.operating_room || 'OR 1').trim();
+                                                                    return (
+                                                                        <div
+                                                                            onClick={() => setPreviewMatrixCase(null)}
+                                                                            style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.55)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}
+                                                                        >
+                                                                            <div
+                                                                                onClick={(e) => e.stopPropagation()}
+                                                                                style={{ background: 'var(--bg-card, #ffffff)', color: 'var(--text-primary, #0f172a)', borderRadius: '14px', width: '100%', maxWidth: '420px', boxShadow: '0 20px 40px rgba(15,23,42,0.28)', border: '1px solid var(--border-card, #e2e8f0)', overflow: 'hidden' }}
+                                                                            >
+                                                                                <div style={{ padding: '14px 18px', background: 'linear-gradient(90deg, #059669 0%, #0f766e 100%)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                                                                                    <div>
+                                                                                        <div style={{ fontSize: '0.72rem', opacity: 0.85 }}>Surgery Case Preview</div>
+                                                                                        <div style={{ fontSize: '1.1rem', fontWeight: 800 }}>MRN {pv.patientMrn || '—'}</div>
+                                                                                    </div>
+                                                                                    <span style={{ background: pcs.bg, color: pcs.text, border: `1px solid ${pcs.border}`, padding: '3px 10px', borderRadius: '999px', fontSize: '0.72rem', fontWeight: 800 }}>
+                                                                                        {ps.status || 'Scheduled'}
+                                                                                    </span>
+                                                                                </div>
+                                                                                <div style={{ padding: '16px 18px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', fontSize: '0.82rem' }}>
+                                                                                    <div>
+                                                                                        <div style={{ fontSize: '0.68rem', color: 'var(--text-muted, #64748b)' }}>Patient</div>
+                                                                                        <div style={{ fontWeight: 700 }}>{pv.patientName || '—'}</div>
+                                                                                    </div>
+                                                                                    <div>
+                                                                                        <div style={{ fontSize: '0.68rem', color: 'var(--text-muted, #64748b)' }}>Surgeon</div>
+                                                                                        <div style={{ fontWeight: 700 }}>{ps.doctor_name ? `Dr. ${String(ps.doctor_name).replace(/^Dr\.\s*/i, '')}` : '—'}</div>
+                                                                                    </div>
+                                                                                    <div>
+                                                                                        <div style={{ fontSize: '0.68rem', color: 'var(--text-muted, #64748b)' }}>Date &amp; Time</div>
+                                                                                        <div style={{ fontWeight: 600 }}>{ps.date || '—'} {ps.start_time || ps.time || ''}</div>
+                                                                                    </div>
+                                                                                    <div>
+                                                                                        <div style={{ fontSize: '0.68rem', color: 'var(--text-muted, #64748b)' }}>OR Room</div>
+                                                                                        <div style={{ fontWeight: 600 }}>{/^\d+$/.test(rmLabel) ? `OR ${rmLabel}` : rmLabel}</div>
+                                                                                    </div>
+                                                                                    <div>
+                                                                                        <div style={{ fontSize: '0.68rem', color: 'var(--text-muted, #64748b)' }}>Duration</div>
+                                                                                        <div style={{ fontWeight: 600 }}>{ps.actual_duration_minutes || ps.duration_minutes || 0} min</div>
+                                                                                    </div>
+                                                                                    <div>
+                                                                                        <div style={{ fontSize: '0.68rem', color: 'var(--text-muted, #64748b)' }}>CPT Codes</div>
+                                                                                        <div style={{ fontWeight: 600 }}>{pv.cptCodesText || ps.cpt_code || 'None'}</div>
+                                                                                    </div>
+                                                                                </div>
+                                                                                <div style={{ padding: '12px 18px', borderTop: '1px solid var(--border-card, #e2e8f0)', display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+                                                                                    <button
+                                                                                        type="button"
+                                                                                        onClick={() => setPreviewMatrixCase(null)}
+                                                                                        style={{ padding: '7px 14px', borderRadius: '8px', border: '1px solid var(--border-card, #cbd5e1)', background: 'transparent', color: 'var(--text-primary, #0f172a)', fontSize: '0.8rem', fontWeight: 700, cursor: 'pointer' }}
+                                                                                    >
+                                                                                        Cancel
+                                                                                    </button>
+                                                                                    <button
+                                                                                        type="button"
+                                                                                        onClick={() => {
+                                                                                            const target = ps;
+                                                                                            setPreviewMatrixCase(null);
+                                                                                            handleEdit(target);
+                                                                                        }}
+                                                                                        style={{ padding: '7px 16px', borderRadius: '8px', border: 'none', background: '#059669', color: '#fff', fontSize: '0.8rem', fontWeight: 700, cursor: 'pointer' }}
+                                                                                    >
+                                                                                        Edit Case
+                                                                                    </button>
+                                                                                </div>
+                                                                            </div>
+                                                                        </div>
+                                                                    );
+                                                                })()}
+                                                            </div>
+                                                        );
+                                                    })()
+                                                ) : caseLogViewMode === 'cards' ? (
                                                     <div className="case-cards-grid">
                                                         {currentSurgeries.map(s => {
                                                             const v = buildCaseView(s);

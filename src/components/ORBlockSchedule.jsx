@@ -56,6 +56,7 @@ const ORBlockSchedule = ({ activeFacility, facilities = EMPTY_FACILITIES, isSupe
   const [facilitiesList, setFacilitiesList] = useState(facilities || []);
   const [newFacilityId, setNewFacilityId] = useState('');
   const [showOverview, setShowOverview] = useState(false);
+  const [layoutView, setLayoutView] = useState('daywise'); // 'daywise' | 'weekwise'
 
   // SIS Block Schedule Sync State (Day / Week / Full Month + 1-Click Load)
   const [sisPeriod, setSisPeriod] = useState('month'); // 'day' | 'week' | 'month'
@@ -645,6 +646,21 @@ const ORBlockSchedule = ({ activeFacility, facilities = EMPTY_FACILITIES, isSupe
       <div className="sis-block-sync-bar">
         <div className="sis-block-sync-left">
           <span className="sis-block-sync-label">SIS Block Schedule Sync</span>
+          <div className="sis-block-period-pills" role="group" aria-label="Calendar layout mode">
+            {[
+              { id: 'daywise', label: 'Daywise' },
+              { id: 'weekwise', label: 'Weekwise Matrix' }
+            ].map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                className={`sis-period-pill${layoutView === m.id ? ' active' : ''}`}
+                onClick={() => setLayoutView(m.id)}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
           <div className="sis-block-period-pills" role="group" aria-label="SIS extraction window">
             {[
               { id: 'day', label: 'Day' },
@@ -845,6 +861,123 @@ const ORBlockSchedule = ({ activeFacility, facilities = EMPTY_FACILITIES, isSupe
             <Loader2 className="animate-spin" size={32} style={{ marginBottom: '1rem' }} />
             <span>Loading schedule from database...</span>
           </div>
+        ) : layoutView === 'weekwise' ? (
+          (() => {
+            const palette = [
+              { bg: '#e9d5ff', text: '#581c87' }, // purple
+              { bg: '#bae6fd', text: '#0c4a6e' }, // sky
+              { bg: '#bbf7d0', text: '#14532d' }, // green
+              { bg: '#fed7aa', text: '#7c2d12' }, // peach
+              { bg: '#fecaca', text: '#7f1d1d' }, // rose
+              { bg: '#fde68a', text: '#78350f' }, // amber
+              { bg: '#c7d2fe', text: '#312e81' }, // indigo
+              { bg: '#99f6e4', text: '#134e4a' }  // teal
+            ];
+            const colorFor = (name) => {
+              let h = 0;
+              const s = String(name || '');
+              for (let i = 0; i < s.length; i += 1) h = (h * 31 + s.charCodeAt(i)) | 0;
+              return palette[Math.abs(h) % palette.length];
+            };
+            const weekCols = [
+              { wd: 1, label: 'MONDAY' },
+              { wd: 2, label: 'TUESDAY' },
+              { wd: 3, label: 'WEDNESDAY' },
+              { wd: 4, label: 'THURSDAY' },
+              { wd: 5, label: 'FRIDAY' }
+            ];
+            const parseMinutes = (hhmm) => {
+              const m = String(hhmm || '').match(/(\d{1,2}):(\d{2})/);
+              return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+            };
+            const getCellBlocks = (roomName, weekNum, wd, half) => (
+              allActiveBlocks.filter((b) => {
+                if (b.or !== roomName || !b.dateStr) return false;
+                const d = new Date(`${b.dateStr}T00:00:00`);
+                if (Number.isNaN(d.getTime()) || d.getDay() !== wd) return false;
+                if (d.getFullYear() !== currentMonthDate.getFullYear() || d.getMonth() !== currentMonthDate.getMonth()) return false;
+                const wk = Math.ceil(d.getDate() / 7);
+                if (wk !== weekNum) return false;
+                const parts = String(b.type || '').split('-');
+                const startM = parseMinutes(parts[0]);
+                const endM = parseMinutes(parts[1]);
+                if (startM === null || endM === null) return true;
+                return half === 'AM' ? startM < 12 * 60 : endM > 12 * 60;
+              })
+            );
+
+            const populatedRooms = activeRooms.filter((roomName) => (
+              [1, 2, 3, 4, 5].some((weekNum) => (
+                weekCols.some((col) => (
+                  ['AM', 'PM'].some((half) => getCellBlocks(roomName, weekNum, col.wd, half).length > 0)
+                ))
+              ))
+            ));
+
+            return (
+              <div style={{ overflowX: 'auto', width: '100%' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.84rem', minWidth: '1040px' }}>
+                  <thead>
+                    <tr style={{ background: '#f8fafc', borderBottom: '2px solid #cbd5e1' }}>
+                      <th style={{ padding: '7px 8px', textAlign: 'left', border: '1px solid #cbd5e1', width: '82px' }}>OR</th>
+                      {weekCols.map((col) => (
+                        <React.Fragment key={col.wd}>
+                          <th style={{ padding: '7px 6px', textAlign: 'center', border: '1px solid #cbd5e1' }}>{col.label} AM</th>
+                          <th style={{ padding: '7px 6px', textAlign: 'center', border: '1px solid #cbd5e1' }}>{col.label} PM</th>
+                        </React.Fragment>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {populatedRooms.map((roomName) => (
+                      <React.Fragment key={roomName}>
+                        <tr style={{ background: '#e2e8f0' }}>
+                          <td colSpan={11} style={{ padding: '4px 8px', fontWeight: 800, color: '#0f172a', border: '1px solid #cbd5e1' }}>
+                            {roomName}
+                          </td>
+                        </tr>
+                        {[1, 2, 3, 4, 5].map((weekNum) => (
+                          <tr key={`${roomName}-w${weekNum}`}>
+                            <td style={{ padding: '4px 8px', fontWeight: 700, color: '#475569', background: '#f8fafc', border: '1px solid #cbd5e1', whiteSpace: 'nowrap' }}>
+                              WEEK {weekNum}
+                            </td>
+                            {weekCols.map((col) => (
+                              ['AM', 'PM'].map((half) => {
+                                const matches = getCellBlocks(roomName, weekNum, col.wd, half);
+                                const primary = matches[0];
+                                const rawName = primary ? (primary.isOpenTime ? 'OPEN' : String(primary.surgeon || '').replace(/^Dr\.\s*/i, '').trim()) : '';
+                                const shortLabel = rawName ? rawName.split(/\s+/).slice(-1)[0].toUpperCase() : 'CLOSED';
+                                const colStyle = primary && !primary.isOpenTime ? colorFor(rawName) : { bg: '#ffffff', text: '#94a3b8' };
+                                return (
+                                  <td
+                                    key={`${col.wd}-${half}`}
+                                    title={primary ? `${primary.surgeon} (${primary.type}) — ${primary.dateStr}` : 'Open / Closed — Click to add'}
+                                    onClick={() => openModal(primary?.dateStr || sisAnchorDate, roomName)}
+                                    style={{
+                                      padding: '7px 8px',
+                                      border: '1px solid #cbd5e1',
+                                      background: colStyle.bg,
+                                      color: colStyle.text,
+                                      fontWeight: primary ? 800 : 500,
+                                      cursor: 'pointer',
+                                      textAlign: 'left',
+                                      whiteSpace: 'nowrap'
+                                    }}
+                                  >
+                                    {shortLabel}
+                                  </td>
+                                );
+                              })
+                            ))}
+                          </tr>
+                        ))}
+                      </React.Fragment>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            );
+          })()
         ) : (
           <>
             <div
