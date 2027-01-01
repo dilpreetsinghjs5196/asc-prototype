@@ -8,12 +8,10 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const rootDir = path.resolve(__dirname, '..');
 
-import edi837IngestionService, {
+import {
   BATCH_STATUSES,
-  BATCH_STATUS_CONFIG,
   SNIP_VALIDATION_STATUSES,
   MATCH_STATUSES,
-  EXCEPTION_TYPES,
   parseEdi837Content,
   validateSnipRules,
   matchClaimsAgainstSurgeries,

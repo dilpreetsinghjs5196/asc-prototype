@@ -17,7 +17,6 @@ import {
 import {
   TOOL_REGISTRY,
   DEFAULT_SUGGESTED_PROMPTS,
-  processAnalystQuery,
   processAnalystQueryWithLLM,
   executeToolCall,
   calculateAiAnalystKpis,
@@ -65,7 +64,7 @@ export default function AIAnalystView({
 }) {
   const activeSession = authUser || db.getSession();
   const activeUserId = activeSession?.id || activeSession?.email || 'facility_user';
-  const activeUserRole = rbacService.normalizeRole(activeSession?.role) || 'facility_admin';
+  const activeUserRole = rbacService.normalizeRole(activeSession?.role) || 'viewer';
   const activeFacilityId = activeFacility?.id || 'facility_default';
 
   const isLiveMode = Array.isArray(surgeries);

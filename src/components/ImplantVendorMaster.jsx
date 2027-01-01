@@ -503,7 +503,7 @@ export default function ImplantVendorMaster({
                             href={vendor.website}
                             target="_blank"
                             rel="noopener noreferrer"
-                            style={{ fontSize: '0.75rem', color: '#38bdf8', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '3px' }}
+                            style={{ fontSize: '0.8125rem', color: '#38bdf8', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '3px' }}
                           >
                             {vendor.website.replace('https://', '').replace('www.', '')}
                             <ExternalLink size={10} />
@@ -513,7 +513,7 @@ export default function ImplantVendorMaster({
                       <td>
                         <div style={{ color: '#cbd5e1' }}>{vendor.legal_name}</div>
                         {vendor.tax_id_ein && (
-                          <div style={{ fontSize: '0.75rem', color: '#64748b' }}>EIN: {vendor.tax_id_ein}</div>
+                          <div style={{ fontSize: '0.8125rem', color: '#64748b' }}>EIN: {vendor.tax_id_ein}</div>
                         )}
                       </td>
                       <td>
@@ -528,7 +528,7 @@ export default function ImplantVendorMaster({
                               <span key={spec} className="specialty-pill">{spec}</span>
                             ))
                           ) : (
-                            <span style={{ color: '#64748b', fontSize: '0.75rem' }}>All</span>
+                            <span style={{ color: '#64748b', fontSize: '0.8125rem' }}>All</span>
                           )}
                         </div>
                       </td>
@@ -862,7 +862,7 @@ export default function ImplantVendorMaster({
                           <div style={{ fontWeight: '600', color: '#f8fafc' }}>
                             {partner?.display_name || 'Partner Supplier'}
                           </div>
-                          <div style={{ fontSize: '0.75rem', color: '#38bdf8' }}>
+                          <div style={{ fontSize: '0.8125rem', color: '#38bdf8' }}>
                             {rel.relationship_type.replace(/_/g, ' ')} • Territory: {rel.territory_scope}
                           </div>
                         </div>

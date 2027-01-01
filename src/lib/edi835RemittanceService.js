@@ -401,7 +401,7 @@ export function matchPaymentsAgainstClaims(claimPayments = [], activeClaims = []
  * @param {Array} exceptions - Array of exception queue records
  * @returns {Object} Executive KPI scorecard
  */
-export function calculateRemittanceKpis(batches = [], claimPayments = [], exceptions = []) {
+export function calculateRemittanceKpis(batches = [], _claimPayments = [], exceptions = []) {
   if (!batches || batches.length === 0) {
     return {
       totalBatches: 0,

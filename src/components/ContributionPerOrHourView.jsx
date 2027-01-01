@@ -1,21 +1,17 @@
 import React, { useState, useMemo } from 'react';
 import {
   Clock,
-  TrendingUp,
   DollarSign,
   Layers,
   Award,
   AlertTriangle,
   Search,
-  Filter,
   Download,
   CheckCircle2,
-  HelpCircle,
   X,
   Building,
   User,
   Activity,
-  ArrowUpRight,
   Maximize2
 } from 'lucide-react';
 import {

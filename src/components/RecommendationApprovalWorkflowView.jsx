@@ -7,12 +7,11 @@
  * ==============================================================================
  */
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   ShieldCheck,
   CheckCircle2,
   XCircle,
-  AlertTriangle,
   Clock,
   DollarSign,
   UserCheck,
@@ -20,14 +19,9 @@ import {
   Search,
   Filter,
   RefreshCw,
-  Send,
   Zap,
-  ArrowRight,
   History,
-  Lock,
-  ChevronDown,
-  ExternalLink,
-  Scale
+  Lock
 } from 'lucide-react';
 
 import {
@@ -419,8 +413,6 @@ export default function RecommendationApprovalWorkflowView({
           </div>
         ) : (
           queue.map((item) => {
-            const isDual = item.approvalTier === APPROVAL_TIERS.TIER_2_DUAL_KEY;
-            const isQuorum = item.approvalTier === APPROVAL_TIERS.TIER_3_EXECUTIVE_QUORUM;
             const isPending = item.status === APPROVAL_STATUSES.PENDING;
             const isApproved = item.status === APPROVAL_STATUSES.APPROVED;
             const isExecuted = item.status === APPROVAL_STATUSES.EXECUTED;

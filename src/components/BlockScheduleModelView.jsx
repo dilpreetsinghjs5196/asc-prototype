@@ -16,8 +16,7 @@ import {
   Grid,
   List,
   UserCheck,
-  Sliders,
-  Sparkles
+  Sliders
 } from 'lucide-react';
 import ModuleOverviewAnalysisView from './ModuleOverviewAnalysisView';
 import {

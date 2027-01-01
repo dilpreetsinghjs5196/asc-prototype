@@ -154,7 +154,7 @@ export default function PrebillCompletenessModal({ isOpen, onClose, surgery, onS
     >
       <div
         style={{
-          width: '920px', maxWidth: '95vw',
+          width: '920px',
           maxWidth: '96vw',
           maxHeight: '92vh',
           backgroundColor: 'var(--bg-card, #1e293b)',
@@ -196,7 +196,7 @@ export default function PrebillCompletenessModal({ isOpen, onClose, surgery, onS
                   Pre-Bill Charge Completeness Review
                 </h2>
                 <span style={{
-                  fontSize: '0.75rem',
+                  fontSize: '0.8125rem',
                   padding: '3px 10px',
                   borderRadius: '20px',
                   fontWeight: '700',
@@ -295,7 +295,7 @@ export default function PrebillCompletenessModal({ isOpen, onClose, surgery, onS
             padding: '14px 16px',
             borderRadius: '10px'
           }}>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted, #64748b)', fontWeight: '600', textTransform: 'uppercase' }}>
+            <div style={{ fontSize: '0.8125rem', color: 'var(--text-muted, #64748b)', fontWeight: '600', textTransform: 'uppercase' }}>
               Total Rules
             </div>
             <div style={{ fontSize: '1.5rem', fontWeight: '800', marginTop: '4px', color: 'var(--text-primary, #0f172a)' }}>
@@ -309,7 +309,7 @@ export default function PrebillCompletenessModal({ isOpen, onClose, surgery, onS
             padding: '14px 16px',
             borderRadius: '10px'
           }}>
-            <div style={{ fontSize: '0.75rem', color: '#f87171', fontWeight: '600', textTransform: 'uppercase' }}>
+            <div style={{ fontSize: '0.8125rem', color: '#f87171', fontWeight: '600', textTransform: 'uppercase' }}>
               Active Blockers
             </div>
             <div style={{ fontSize: '1.5rem', fontWeight: '800', marginTop: '4px', color: '#f87171' }}>
@@ -323,7 +323,7 @@ export default function PrebillCompletenessModal({ isOpen, onClose, surgery, onS
             padding: '14px 16px',
             borderRadius: '10px'
           }}>
-            <div style={{ fontSize: '0.75rem', color: '#fbbf24', fontWeight: '600', textTransform: 'uppercase' }}>
+            <div style={{ fontSize: '0.8125rem', color: '#fbbf24', fontWeight: '600', textTransform: 'uppercase' }}>
               Warnings
             </div>
             <div style={{ fontSize: '1.5rem', fontWeight: '800', marginTop: '4px', color: '#fbbf24' }}>
@@ -337,7 +337,7 @@ export default function PrebillCompletenessModal({ isOpen, onClose, surgery, onS
             padding: '14px 16px',
             borderRadius: '10px'
           }}>
-            <div style={{ fontSize: '0.75rem', color: '#60a5fa', fontWeight: '600', textTransform: 'uppercase' }}>
+            <div style={{ fontSize: '0.8125rem', color: '#60a5fa', fontWeight: '600', textTransform: 'uppercase' }}>
               Itemized Devices
             </div>
             <div style={{ fontSize: '1.5rem', fontWeight: '800', marginTop: '4px', color: '#60a5fa' }}>
@@ -457,7 +457,7 @@ export default function PrebillCompletenessModal({ isOpen, onClose, surgery, onS
                             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                               <span style={{
                                 fontFamily: 'monospace',
-                                fontSize: '0.75rem',
+                                fontSize: '0.8125rem',
                                 fontWeight: '700',
                                 padding: '2px 6px',
                                 borderRadius: '4px',
@@ -467,7 +467,7 @@ export default function PrebillCompletenessModal({ isOpen, onClose, surgery, onS
                                 {f.rule_code || f.rule_id}
                               </span>
                               <span style={{
-                                fontSize: '0.65rem',
+                                fontSize: '0.75rem',
                                 fontWeight: '800',
                                 padding: '2px 6px',
                                 borderRadius: '4px',
@@ -479,7 +479,7 @@ export default function PrebillCompletenessModal({ isOpen, onClose, surgery, onS
                               </span>
                               {f.is_overridden && (
                                 <span style={{
-                                  fontSize: '0.65rem',
+                                  fontSize: '0.75rem',
                                   fontWeight: '800',
                                   padding: '2px 6px',
                                   borderRadius: '4px',
@@ -494,14 +494,14 @@ export default function PrebillCompletenessModal({ isOpen, onClose, surgery, onS
                               {f.description || f.finding_message}
                             </div>
                             {f.affected_entity && (
-                              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted, #64748b)', marginTop: '3px' }}>
+                              <div style={{ fontSize: '0.8125rem', color: 'var(--text-muted, #64748b)', marginTop: '3px' }}>
                                 Affected: <span style={{ color: 'var(--color-blue, #2563eb)' }}>{f.affected_entity}</span>
                               </div>
                             )}
                             {f.is_overridden && f.override_reason && (
                               <div style={{
                                 marginTop: '8px',
-                                fontSize: '0.75rem',
+                                fontSize: '0.8125rem',
                                 fontStyle: 'italic',
                                 padding: '6px 10px',
                                 borderRadius: '6px',
@@ -527,7 +527,7 @@ export default function PrebillCompletenessModal({ isOpen, onClose, surgery, onS
                               backgroundColor: 'rgba(2, 132, 199, 0.15)',
                               border: '1px solid rgba(2, 132, 199, 0.35)',
                               color: '#0284c7',
-                              fontSize: '0.75rem',
+                              fontSize: '0.8125rem',
                               fontWeight: '700',
                               cursor: 'pointer',
                               flexShrink: 0
@@ -601,7 +601,7 @@ export default function PrebillCompletenessModal({ isOpen, onClose, surgery, onS
           alignItems: 'center',
           justifyContent: 'space-between'
         }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.75rem', color: 'var(--text-muted, #64748b)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.8125rem', color: 'var(--text-muted, #64748b)' }}>
             <DollarSign size={14} />
             Statutory AMA CPT® & CMS ASC Addenda Compliant Pre-Bill Engine
           </div>
@@ -668,7 +668,7 @@ export default function PrebillCompletenessModal({ isOpen, onClose, surgery, onS
         >
           <div
             style={{
-              width: '520px', maxWidth: '95vw',
+              width: '520px',
               maxWidth: '92vw',
               backgroundColor: 'var(--bg-card, #ffffff)',
               border: '1px solid rgba(2, 132, 199, 0.4)',

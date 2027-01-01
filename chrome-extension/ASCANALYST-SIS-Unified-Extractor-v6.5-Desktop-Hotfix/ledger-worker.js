@@ -41,7 +41,7 @@ chrome.runtime.onMessage.addListener((request,sender,reply)=>{
        const probe=await chrome.scripting.executeScript({target:{tabId:tab.id},func:()=>!!document.body&&/Face Sheet/i.test(document.body.innerText||'')});
        if(probe[0]?.result){reached=true;break;}
      }
-    }catch{}
+     }catch{/* ignore transient navigation errors while polling */}
    }
    if(!reached){reply({ok:false,step:'facesheet',message:'Facesheet label was clicked, but SIS did not navigate this tab within 25 seconds. Check whether a separate Facesheet tab appeared; otherwise the SIS click handler needs inspection.'});return;}
   }
@@ -66,10 +66,9 @@ chrome.runtime.onMessage.addListener((request,sender,reply)=>{
    }catch(e){result.diagnostic={...result.diagnostic,pdfReader:String(e.message||e)};}
    if(!result.ok){
    const until=Date.now()+12000;
-   let attempts=0, frameErrors=[], invoicePresentSince=0;
+   let frameErrors=[], invoicePresentSince=0;
    while(Date.now()<until){
     await ascCheckStop();
-    attempts++;
     try{
      const frames=await chrome.scripting.executeScript({target:{tabId:tab.id,allFrames:true},func:parseSISInvoice});
      const candidates=frames.map(f=>f.result).filter(Boolean);
@@ -129,10 +128,8 @@ async function automation(){
  const sleep=ms=>new Promise(r=>setTimeout(r,ms));
  const norm=s=>String(s||'').replace(/\u00a0/g,' ').replace(/\s+/g,' ').trim();
  const visible=e=>{try{return !!e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden'}catch{return false}};
- const own=e=>norm(e.innerText||e.textContent||e.getAttribute?.('aria-label')||e.title);
  const short=e=>norm(e.innerText||e.textContent).slice(0,120);
  const activeModal=()=>[...document.querySelectorAll('.modal.show,.modal.in,[role="dialog"],.ui-dialog')].filter(visible).at(-1);
- const roots=()=>[activeModal()||document];
  const controls=(root)=>[...root.querySelectorAll('button,a,input,label,[role="button"],[role="radio"],li,span,div')].filter(visible);
  const choose=(root,re)=>controls(root).filter(e=>re.test(short(e))&&short(e).length<70).sort((a,b)=>short(a).length-short(b).length);
  const clickable=e=>e?.closest('label,button,a,[role="button"],[role="radio"],li')||e;
@@ -210,7 +207,7 @@ async function automation(){
  const doc=activeModal()||document;
  const iframe=doc.querySelector('iframe');
  let ledgerRoot=doc;
- if(iframe){try{const nested=iframe.contentDocument;if(nested?.body&&/INVOICE/i.test(nested.body.innerText||''))ledgerRoot=nested}catch{}}
+ if(iframe){try{const nested=iframe.contentDocument;if(nested?.body&&/INVOICE/i.test(nested.body.innerText||''))ledgerRoot=nested}catch{/* cross-origin frame */}}
  const bodyText=ledgerRoot.body?.innerText||ledgerRoot.innerText||'';
  const field=(label)=>norm(bodyText.match(new RegExp(label+'\\s*:\\s*([^\\n]+)','i'))?.[1]);
  const data={patientName:field('Patient Name'),mrn:field('MRN'),invoiceDate:field('Invoice Date'),statementsReceived:field('Statements Received'),transactions:[],extractedAt:new Date().toISOString(),source:location.origin+location.pathname,notes:[],totals:{}};

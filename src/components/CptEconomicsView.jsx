@@ -3,7 +3,6 @@ import {
   FileText,
   DollarSign,
   TrendingUp,
-  AlertTriangle,
   AlertCircle,
   Search,
   Filter,
@@ -12,9 +11,6 @@ import {
   X,
   CheckCircle2,
   Sliders,
-  Layers,
-  ArrowRight,
-  ShieldCheck,
   ShieldAlert,
   Award,
   Sparkles,
@@ -22,12 +18,7 @@ import {
   Clock,
   FileCheck,
   Scale,
-  Calendar,
-  Percent,
-  Zap,
-  Activity,
-  PieChart,
-  Briefcase
+  PieChart
 } from 'lucide-react';
 import {
   ECONOMIC_QUADRANTS,
@@ -356,7 +347,7 @@ export default function CptEconomicsView({
                         <td>
                           <strong>{formatCurrency(cpt.contributionMarginPerCase)}</strong>
                           {cpt.totalDirectCostPerCase <= 0 && (
-                            <div className="sub-metric" style={{ fontSize: '0.68rem' }}>Gross (no cost logged)</div>
+                            <div className="sub-metric" style={{ fontSize: '0.75rem' }}>Gross (no cost logged)</div>
                           )}
                         </td>
                         <td>

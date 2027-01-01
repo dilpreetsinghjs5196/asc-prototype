@@ -12,7 +12,6 @@ import {
   DISQUALIFICATION_REASONS,
   RECOMMENDATION_STATUSES,
   calculateReadinessScore,
-  calculateProbabilityScore,
   calculateFinancialScore,
   calculateTimeFitScore,
   calculateCompositeFitScore,

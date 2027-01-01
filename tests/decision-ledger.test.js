@@ -16,23 +16,17 @@ import { fileURLToPath } from 'node:url';
 
 import {
   GENESIS_BLOCK_HASH,
-  computeLedgerBlockHash,
   REALIZATION_STATUSES,
   LEDGER_EVENT_TYPES,
   calculateVariance,
   calculateRealizationRate,
   determineRealizationStatus,
-  SEED_DECISION_LEDGER_ENTRIES,
-  SEED_LEDGER_EVENTS,
   resetDecisionLedgerStore,
   getDecisionLedgerEntries,
   getLedgerEntryById,
-  getLedgerEntryByActionId,
   verifyLedgerChainIntegrity,
   recordLedgerOutcome,
-  getLedgerEvents,
-  getDecisionLedgerTelemetry,
-  matchesFacilityId
+  getDecisionLedgerTelemetry
 } from '../src/services/decisionLedgerService.js';
 
 import * as libDecisionLedgerService from '../src/lib/decisionLedgerService.js';

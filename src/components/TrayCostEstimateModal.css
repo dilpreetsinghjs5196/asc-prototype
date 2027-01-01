@@ -242,7 +242,7 @@
   background-color: var(--tce-amber-soft);
   border: 1px solid var(--tce-amber-border);
   color: var(--tce-amber-text);
-  font-size: 0.79rem;
+  font-size: 0.8125rem;
   line-height: 1.4;
 }
 
@@ -264,7 +264,7 @@
 }
 
 .tce-summary-label {
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -359,7 +359,7 @@
   padding: 10px 12px;
   background-color: var(--tce-surface);
   color: var(--tce-text-secondary);
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -417,7 +417,7 @@
 }
 
 .tce-cpt-desc {
-  font-size: 0.76rem;
+  font-size: 0.8125rem;
   color: var(--tce-text-secondary);
   margin-top: 2px;
   max-width: 280px;
@@ -428,7 +428,7 @@
   flex-wrap: wrap;
   gap: 6px;
   margin-top: 3px;
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   color: var(--tce-text-muted);
 }
 
@@ -441,7 +441,7 @@
   border: 1px solid var(--tce-slate-border);
   color: var(--tce-text-secondary);
   font-weight: 600;
-  font-size: 0.69rem;
+  font-size: 0.75rem;
 }
 
 .tce-cost-primary {
@@ -452,7 +452,7 @@
 
 .tce-cost-range {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 0.77rem;
+  font-size: 0.8125rem;
   color: var(--tce-text-secondary);
   white-space: nowrap;
 }
@@ -468,7 +468,7 @@
   gap: 4px;
   padding: 2px 8px;
   border-radius: 999px;
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.02em;
   white-space: nowrap;
@@ -554,7 +554,7 @@
 
 .tce-detail-section-title {
   margin: 0 0 6px;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -571,7 +571,7 @@
 .tce-items-list {
   margin: 0;
   padding-left: 16px;
-  font-size: 0.79rem;
+  font-size: 0.8125rem;
   color: var(--tce-text-secondary);
   display: flex;
   flex-direction: column;
@@ -589,7 +589,7 @@
   flex-wrap: wrap;
   gap: 10px;
   margin-top: 8px;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--tce-text-muted);
 }
 
@@ -615,7 +615,7 @@
 }
 
 .tce-footer-note {
-  font-size: 0.76rem;
+  font-size: 0.8125rem;
   color: var(--tce-text-muted);
 }
 

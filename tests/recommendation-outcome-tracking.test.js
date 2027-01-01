@@ -18,22 +18,16 @@ import {
   computeTouchpointHash,
   ATTRIBUTION_MODELS,
   TOUCHPOINT_STAGES,
-  CATEGORY_COUNTERFACTUAL_FACTORS,
   calculateCounterfactualBaseline,
   calculateIncrementalUplift,
   calculateUpliftPercentage,
   calculateModelCalibrationRatio,
   validateAttributionWeights,
-  SEED_RECOMMENDATION_OUTCOMES,
-  SEED_ATTRIBUTION_TOUCHPOINTS,
   resetOutcomeStore,
   getRecommendationOutcomes,
-  getOutcomeById,
-  getOutcomeForAction,
   getAttributionTouchpoints,
   recordOutcomeAttribution,
-  getOutcomeTelemetry,
-  matchesFacilityId
+  getOutcomeTelemetry
 } from '../src/services/recommendationOutcomeService.js';
 
 import * as libOutcomeService from '../src/lib/recommendationOutcomeService.js';

@@ -712,7 +712,7 @@ export const CLEAN_MODE_NAV = [
     label: 'Billing & Revenue Recovery',
     icon: 'dollar',
     roles: ['super_admin', 'org_admin', 'facility_admin', 'cfo', 'biller', 'coder'],
-    subTabs: ['denials_model', 'appeals_workflow', 'ar_aging', 'patient_balances', 'revenue_leakage', 'underpayments', 'payer_intelligence', 'management_pnl', 'rolling_forecast', 'scenario_modeling', 'edi_835', 'edi_837', 'unbilled_cases']
+    subTabs: ['denials_model', 'appeals_workflow', 'ar_aging', 'patient_balances', 'revenue_leakage', 'underpayments', 'payer_intelligence', 'management_pnl', 'rolling_forecast', 'scenario_modeling', 'edi_835_remittance', 'edi_837_ingestion', 'unbilled_cases']
   },
   {
     id: 'clean_ai_settings',

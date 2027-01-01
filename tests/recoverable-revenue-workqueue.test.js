@@ -15,9 +15,7 @@ import {
   WORKQUEUE_CODES,
   RECOVERY_LIFECYCLE_STATUSES,
   SLA_STATUSES,
-  TIER_SLA_HOURS,
   MAX_SPECIALIST_CAPACITY,
-  DISMISSAL_REASONS,
   calculateSlaDeadline,
   evaluateSlaStatus,
   sortWorkqueueItems
@@ -342,8 +340,6 @@ describe('Phase 99 — Recoverable Revenue Workqueue Test Suite', () => {
 
       const jsx = fs.readFileSync(jsxPath, 'utf8');
       const css = fs.readFileSync(cssPath, 'utf8');
-
-      const prohibitedRegex = /(purple|violet|indigo|magenta|fuchsia|#[89a-fA-F][0-9a-fA-F][89a-fA-F][0-9a-fA-F][89a-fA-F][0-9a-fA-F])/i;
 
       // Check text tokens specifically
       const badWords = ['purple', 'violet', 'indigo', 'magenta', 'fuchsia'];

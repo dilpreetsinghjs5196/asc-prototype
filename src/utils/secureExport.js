@@ -50,7 +50,7 @@ export function minimizeColumns(headers, rows, phiHeaders) {
 }
 
 function defaultDownload(fileName, content) {
-  const blob = new Blob([`﻿${content}`], { type: 'text/csv;charset=utf-8;' });
+  const blob = new Blob([`\uFEFF${content}`], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   try {
     const link = document.createElement('a');
@@ -128,7 +128,7 @@ export async function secureCsvExport({
   const includePhi = containsPhi && decision.phi_allowed === true && phiExportsEnabled === true;
   const shaped = includePhi ? { headers, rows, removed: [] } : minimizeColumns(headers, rows, phiSet);
 
-  let auditResult = null;
+  let auditResult;
   try {
     auditResult = await audit({
       exportType,

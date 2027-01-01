@@ -58,6 +58,16 @@ export const ROLE_PERMISSION_MATRIX = {
     AI_PERMISSIONS.APPROVE_ACTION,
     AI_PERMISSIONS.ADMIN
   ],
+  org_admin: [
+    AI_PERMISSIONS.CHAT,
+    AI_PERMISSIONS.VIEW_CLINICAL,
+    AI_PERMISSIONS.VIEW_FINANCIAL,
+    AI_PERMISSIONS.VIEW_PHI,
+    AI_PERMISSIONS.TOOL_EXECUTE,
+    AI_PERMISSIONS.PROPOSE_ACTION,
+    AI_PERMISSIONS.APPROVE_ACTION,
+    AI_PERMISSIONS.ADMIN
+  ],
   facility_admin: [
     AI_PERMISSIONS.CHAT,
     AI_PERMISSIONS.VIEW_CLINICAL,
@@ -67,6 +77,20 @@ export const ROLE_PERMISSION_MATRIX = {
     AI_PERMISSIONS.PROPOSE_ACTION,
     AI_PERMISSIONS.APPROVE_ACTION,
     AI_PERMISSIONS.ADMIN
+  ],
+  cfo: [
+    AI_PERMISSIONS.CHAT,
+    AI_PERMISSIONS.VIEW_CLINICAL,
+    AI_PERMISSIONS.VIEW_FINANCIAL,
+    AI_PERMISSIONS.TOOL_EXECUTE,
+    AI_PERMISSIONS.PROPOSE_ACTION,
+    AI_PERMISSIONS.APPROVE_ACTION
+  ],
+  scheduler: [
+    AI_PERMISSIONS.CHAT,
+    AI_PERMISSIONS.VIEW_CLINICAL,
+    AI_PERMISSIONS.TOOL_EXECUTE,
+    AI_PERMISSIONS.PROPOSE_ACTION
   ],
   clinical_director: [
     AI_PERMISSIONS.CHAT,
@@ -129,7 +153,7 @@ export const ACTION_BOUNDARIES_REGISTRY = {
     domain: 'CLINICAL',
     riskTier: RISK_TIERS.PROPOSED_MUTATION,
     requiresApproval: true,
-    allowedRequesterRoles: ['clinical_manager', 'clinical_director', 'facility_admin', 'analyst'],
+    allowedRequesterRoles: ['clinical_manager', 'clinical_director', 'facility_admin', 'cfo', 'scheduler', 'analyst'],
     allowedApproverRoles: ['clinical_director', 'facility_admin'],
     autoExpireHours: 24
   },
@@ -140,8 +164,8 @@ export const ACTION_BOUNDARIES_REGISTRY = {
     domain: 'FINANCIAL',
     riskTier: RISK_TIERS.PROPOSED_MUTATION,
     requiresApproval: true,
-    allowedRequesterRoles: ['billing_manager', 'facility_admin', 'analyst'],
-    allowedApproverRoles: ['billing_manager', 'facility_admin'],
+    allowedRequesterRoles: ['billing_manager', 'cfo', 'facility_admin', 'analyst'],
+    allowedApproverRoles: ['billing_manager', 'cfo', 'facility_admin'],
     autoExpireHours: 48
   },
   mutate_construct_substitution_policy: {
@@ -151,7 +175,7 @@ export const ACTION_BOUNDARIES_REGISTRY = {
     domain: 'SUPPLY_CHAIN',
     riskTier: RISK_TIERS.PROPOSED_MUTATION,
     requiresApproval: true,
-    allowedRequesterRoles: ['clinical_manager', 'clinical_director', 'facility_admin'],
+    allowedRequesterRoles: ['clinical_manager', 'clinical_director', 'cfo', 'facility_admin'],
     allowedApproverRoles: ['clinical_director', 'facility_admin'],
     autoExpireHours: 72
   },
@@ -162,8 +186,8 @@ export const ACTION_BOUNDARIES_REGISTRY = {
     domain: 'RCM',
     riskTier: RISK_TIERS.PROPOSED_MUTATION,
     requiresApproval: true,
-    allowedRequesterRoles: ['biller', 'billing_manager', 'facility_admin'],
-    allowedApproverRoles: ['billing_manager', 'facility_admin'],
+    allowedRequesterRoles: ['biller', 'billing_manager', 'cfo', 'facility_admin'],
+    allowedApproverRoles: ['billing_manager', 'cfo', 'facility_admin'],
     autoExpireHours: 12
   },
   export_executive_board_dossier: {
@@ -173,8 +197,8 @@ export const ACTION_BOUNDARIES_REGISTRY = {
     domain: 'GOVERNANCE',
     riskTier: RISK_TIERS.EXPORT_SYNTHESIS,
     requiresApproval: false,
-    allowedRequesterRoles: ['clinical_director', 'billing_manager', 'facility_admin', 'analyst'],
-    allowedApproverRoles: ['facility_admin'],
+    allowedRequesterRoles: ['clinical_director', 'billing_manager', 'cfo', 'facility_admin', 'analyst'],
+    allowedApproverRoles: ['cfo', 'facility_admin'],
     autoExpireHours: 24
   },
   system_database_truncate_partition: {
@@ -495,7 +519,6 @@ export function calculatePermissionsTelemetry(proposals = SEED_PROPOSED_ACTIONS)
   const totalDecided = proposals.filter(p => [PROPOSAL_STATUSES.APPROVED, PROPOSAL_STATUSES.REJECTED].includes(p.status)).length;
   const approvalRatePct = totalDecided > 0 ? Number(((approvedCount / totalDecided) * 100).toFixed(1)) : 94.2;
 
-  const totalBoundaries = Object.keys(ACTION_BOUNDARIES_REGISTRY).length;
   const highRiskBoundaries = Object.values(ACTION_BOUNDARIES_REGISTRY).filter(b => b.requiresApproval).length;
 
   return {

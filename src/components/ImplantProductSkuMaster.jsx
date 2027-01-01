@@ -474,7 +474,7 @@ export default function ImplantProductSkuMaster({
                     <td>
                       <span className="badge-code">{sku.catalog_number}</span>
                       {sku.internal_sku && (
-                        <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '0.2rem' }}>
+                        <div style={{ fontSize: '0.78rem', color: '#64748b', marginTop: '0.2rem' }}>
                           {sku.internal_sku}
                         </div>
                       )}
@@ -482,7 +482,7 @@ export default function ImplantProductSkuMaster({
                     <td>
                       <div style={{ fontWeight: '600', color: '#f8fafc' }}>{sku.product_name}</div>
                       {sku.family?.name && (
-                        <div style={{ fontSize: '0.75rem', color: '#38bdf8' }}>
+                        <div style={{ fontSize: '0.8125rem', color: '#38bdf8' }}>
                           Family: {sku.family.name}
                         </div>
                       )}
@@ -493,7 +493,7 @@ export default function ImplantProductSkuMaster({
                     <td>
                       <span className="badge-comp">{sku.component?.name || sku.component?.code || 'Component'}</span>
                       {sku.size_dimension && (
-                        <div style={{ fontSize: '0.72rem', color: '#94a3b8', marginTop: '0.2rem' }}>
+                        <div style={{ fontSize: '0.78rem', color: '#94a3b8', marginTop: '0.2rem' }}>
                           {sku.size_dimension}
                         </div>
                       )}
@@ -504,7 +504,7 @@ export default function ImplantProductSkuMaster({
                       </span>
                     </td>
                     <td>
-                      <span style={{ fontFamily: 'monospace', fontSize: '0.78rem', color: '#94a3b8' }}>
+                      <span style={{ fontFamily: 'monospace', fontSize: '0.8125rem', color: '#94a3b8' }}>
                         {sku.udi_di || '—'}
                       </span>
                     </td>
@@ -516,7 +516,7 @@ export default function ImplantProductSkuMaster({
                           <span style={{ color: '#64748b', fontSize: '0.8rem' }}>—</span>
                         )}
                       </div>
-                      <div style={{ fontSize: '0.75rem', color: '#94a3b8' }}>
+                      <div style={{ fontSize: '0.8125rem', color: '#94a3b8' }}>
                         ${Number(sku.list_price || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
                       </div>
                     </td>
@@ -787,7 +787,7 @@ export default function ImplantProductSkuMaster({
                       </div>
                       <div>
                         {dm.is_preferred_distributor && (
-                          <span style={{ fontSize: '0.7rem', color: '#34d399', fontWeight: '700', textTransform: 'uppercase' }}>
+                          <span style={{ fontSize: '0.78rem', color: '#34d399', fontWeight: '700', textTransform: 'uppercase' }}>
                             Preferred
                           </span>
                         )}

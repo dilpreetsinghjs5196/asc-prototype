@@ -4,7 +4,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   NAVIGATION_GROUPS,
-  TAB_ALIASES,
   WORKSPACES,
   resolveTabId,
   getWorkspaceForTab,
@@ -34,7 +33,8 @@ test('Phase 3 Route Inventory: zero unmapped App.jsx activeTab routes', () => {
     }
   }
 
-  const unmapped = appTabs.filter((tab) => !mapped.has(resolveTabId(tab)));
+  const NON_SIDEBAR_APP_ROUTES = new Set(['module_summary']);
+  const unmapped = appTabs.filter((tab) => !NON_SIDEBAR_APP_ROUTES.has(tab) && !mapped.has(resolveTabId(tab)));
   assert.deepEqual(unmapped, [], `Unmapped App.jsx routes found: ${unmapped.join(', ')}`);
 });
 

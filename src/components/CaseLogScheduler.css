@@ -158,18 +158,18 @@
 
 /* Table Header */
 .caselog-scheduler-container .data-table thead {
-  background-color: var(--bg-table-head, var(--bg-subtab)) !important;
+  background-color: var(--bg-table-head, var(--bg-subtab));
 }
 
 .caselog-scheduler-container .data-table th {
   padding: 12px 14px;
-  background-color: var(--bg-table-head, var(--bg-subtab)) !important;
-  color: var(--text-primary) !important;
+  background-color: var(--bg-table-head, var(--bg-subtab));
+  color: var(--text-primary);
   font-weight: 700;
-  border-bottom: 1px solid var(--border-color) !important;
+  border-bottom: 1px solid var(--border-color);
   border-top: none;
   text-transform: uppercase;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   letter-spacing: 0.05em;
   white-space: nowrap;
   position: sticky;
@@ -181,8 +181,8 @@
 .caselog-scheduler-container .data-table td {
   padding: 12px 14px;
   border-bottom: 1px solid var(--border-light);
-  color: var(--text-primary) !important;
-  background-color: var(--bg-card) !important;
+  color: var(--text-primary);
+  background-color: var(--bg-card);
   vertical-align: middle;
   font-size: 0.8125rem;
 }
@@ -194,12 +194,12 @@
 }
 
 .caselog-scheduler-container .data-table tbody tr.caselog-schedule-row:hover td {
-  background-color: var(--bg-card-hover, var(--bg-hover)) !important;
+  background-color: var(--bg-card-hover, var(--bg-hover));
 }
 
 .caselog-scheduler-container .data-table tbody tr.caselog-schedule-row.expanded td {
-  background-color: var(--bg-subtab) !important;
-  border-bottom-color: transparent !important;
+  background-color: var(--bg-subtab);
+  border-bottom-color: transparent;
 }
 
 /* Expanded Assigned Cases Subtable */
@@ -218,16 +218,16 @@
 }
 
 .caselog-assigned-cases-wrapper .data-table th {
-  background-color: var(--bg-table-head, var(--bg-subtab)) !important;
-  color: var(--text-secondary) !important;
-  font-size: 0.7rem;
+  background-color: var(--bg-table-head, var(--bg-subtab));
+  color: var(--text-secondary);
+  font-size: 0.78rem;
   padding: 8px 12px;
 }
 
 .caselog-assigned-cases-wrapper .data-table td {
-  background-color: var(--bg-card) !important;
+  background-color: var(--bg-card);
   padding: 8px 12px;
-  font-size: 0.775rem;
+  font-size: 0.8125rem;
 }
 
 .caselog-scheduler-container .data-table tbody tr.caselog-schedule-row:focus-visible {
@@ -242,70 +242,70 @@
   gap: 4px;
   padding: 3px 8px;
   border-radius: 4px;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
 }
 
 .caselog-scheduler-container .badge-info {
-  background-color: rgba(2, 132, 199, 0.12) !important;
-  color: #0284c7 !important;
-  border: 1px solid rgba(2, 132, 199, 0.25) !important;
+  background-color: rgba(2, 132, 199, 0.12);
+  color: #0284c7;
+  border: 1px solid rgba(2, 132, 199, 0.25);
 }
 
 [data-theme="dark"] .caselog-scheduler-container .badge-info {
-  background-color: rgba(56, 189, 248, 0.15) !important;
-  color: #38bdf8 !important;
-  border-color: rgba(56, 189, 248, 0.3) !important;
+  background-color: rgba(56, 189, 248, 0.15);
+  color: #38bdf8;
+  border-color: rgba(56, 189, 248, 0.3);
 }
 
 .caselog-scheduler-container .badge-success {
-  background-color: rgba(16, 185, 129, 0.12) !important;
-  color: #059669 !important;
-  border: 1px solid rgba(16, 185, 129, 0.25) !important;
+  background-color: rgba(16, 185, 129, 0.12);
+  color: #059669;
+  border: 1px solid rgba(16, 185, 129, 0.25);
 }
 
 [data-theme="dark"] .caselog-scheduler-container .badge-success {
-  background-color: rgba(16, 185, 129, 0.2) !important;
-  color: #34d399 !important;
-  border-color: rgba(16, 185, 129, 0.35) !important;
+  background-color: rgba(16, 185, 129, 0.2);
+  color: #34d399;
+  border-color: rgba(16, 185, 129, 0.35);
 }
 
 .caselog-scheduler-container .badge-warning {
-  background-color: rgba(245, 158, 11, 0.12) !important;
-  color: #d97706 !important;
-  border: 1px solid rgba(245, 158, 11, 0.25) !important;
+  background-color: rgba(245, 158, 11, 0.12);
+  color: #d97706;
+  border: 1px solid rgba(245, 158, 11, 0.25);
 }
 
 [data-theme="dark"] .caselog-scheduler-container .badge-warning {
-  background-color: rgba(245, 158, 11, 0.2) !important;
-  color: #fbbf24 !important;
-  border-color: rgba(245, 158, 11, 0.35) !important;
+  background-color: rgba(245, 158, 11, 0.2);
+  color: #fbbf24;
+  border-color: rgba(245, 158, 11, 0.35);
 }
 
 .caselog-scheduler-container .badge-danger {
-  background-color: rgba(239, 68, 68, 0.12) !important;
-  color: #dc2626 !important;
-  border: 1px solid rgba(239, 68, 68, 0.25) !important;
+  background-color: rgba(239, 68, 68, 0.12);
+  color: #dc2626;
+  border: 1px solid rgba(239, 68, 68, 0.25);
 }
 
 [data-theme="dark"] .caselog-scheduler-container .badge-danger {
-  background-color: rgba(239, 68, 68, 0.2) !important;
-  color: #f87171 !important;
-  border-color: rgba(239, 68, 68, 0.35) !important;
+  background-color: rgba(239, 68, 68, 0.2);
+  color: #f87171;
+  border-color: rgba(239, 68, 68, 0.35);
 }
 
 .caselog-scheduler-container .badge-subtle {
-  background-color: var(--bg-input, #e2e8f0) !important;
-  color: var(--text-secondary, #475569) !important;
-  border: 1px solid var(--border-light, #cbd5e1) !important;
+  background-color: var(--bg-input, #e2e8f0);
+  color: var(--text-secondary, #475569);
+  border: 1px solid var(--border-light, #cbd5e1);
 }
 
 [data-theme="dark"] .caselog-scheduler-container .badge-subtle {
-  background-color: #334155 !important;
-  color: #cbd5e1 !important;
-  border-color: #475569 !important;
+  background-color: #334155;
+  color: #cbd5e1;
+  border-color: #475569;
 }
 
 /* Utilization Track & Fill */

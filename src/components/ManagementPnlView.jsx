@@ -14,48 +14,31 @@ import React, { useState, useEffect, useMemo } from 'react';
 import {
   DollarSign,
   TrendingUp,
-  Clock,
   ShieldCheck,
   Award,
   Layers,
   Search,
   Filter,
-  CheckCircle2,
-  XCircle,
-  Eye,
-  RefreshCw,
   Download,
   Lock,
   Unlock,
-  AlertTriangle,
-  FileSpreadsheet,
   X,
   PieChart,
   Calendar,
   ChevronDown,
   ChevronRight,
-  ArrowUpRight,
-  ArrowDownRight,
   Scale
 } from 'lucide-react';
 
 import {
   PNL_SECTIONS,
-  RECONCILIATION_BOUNDARIES,
   PERIOD_STATUSES,
-  calculateNpr,
-  calculateDirectClinicalMargin,
-  calculateEbitda,
-  calculateNetOperatingIncome,
-  calculateMarginPercentage,
   getManagementPnlPeriods,
   getPeriodByIdOrCode,
   getPnlStatementLines,
   getPeriodReconciliations,
-  calculatePnlSummary,
   freezeAccountingPeriod,
-  getManagementPnlTelemetry,
-  matchesFacilityId
+  getManagementPnlTelemetry
 } from '../services/managementPnlService.js';
 import { buildLiveManagementPnlAndCash } from '../services/liveCaseLogAnalyticsService.js';
 import { loadFacilityOpexConfig, FacilityBaselineInputsBar } from '../utils/facilityOpexConfig.js';

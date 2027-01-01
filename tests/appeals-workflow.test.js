@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { resolveSpecPath } from './helpers/specPaths.js';
-import appealsService, {
+import {
   APPEAL_LEVELS,
   APPEAL_STATUSES,
   EVIDENCE_EXHIBIT_TYPES,

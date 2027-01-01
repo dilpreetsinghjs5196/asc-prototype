@@ -13,8 +13,7 @@ import { fileURLToPath } from 'url';
 import {
   contributionMarginEngineService,
   PROFITABILITY_TIERS,
-  TIER_CONFIG,
-  roundToTwo
+  TIER_CONFIG
 } from '../src/lib/contributionMarginEngineService.js';
 
 const __filename = fileURLToPath(import.meta.url);

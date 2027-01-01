@@ -13,7 +13,7 @@
 
 .error-text {
     color: #ef4444;
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
     font-weight: 500;
     margin-top: 0.25rem;
     display: block;
@@ -160,7 +160,7 @@
     font-weight: 700;
     color: var(--text-primary);
     text-transform: uppercase;
-    font-size: 0.78rem;
+    font-size: 0.8125rem;
     letter-spacing: 0.06em;
     border-bottom: 1px solid var(--border-color);
     position: sticky;
@@ -556,7 +556,7 @@
 .status-badge {
     padding: 0.25rem 0.75rem;
     border-radius: 9999px;
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.05em;
@@ -782,7 +782,7 @@
 }
 
 .audit-filter-label {
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.05em;
@@ -864,7 +864,7 @@
     gap: 0.35rem;
     padding: 0.2rem 0.55rem;
     border-radius: 6px;
-    font-size: 0.72rem;
+    font-size: 0.78rem;
     font-weight: 700;
     letter-spacing: 0.04em;
     text-transform: uppercase;
@@ -918,7 +918,7 @@
     gap: 0.3rem;
     padding: 0.15rem 0.45rem;
     border-radius: 4px;
-    font-size: 0.7rem;
+    font-size: 0.78rem;
     font-weight: 600;
 }
 
@@ -939,7 +939,7 @@
 
 .audit-entity-tag {
     font-family: monospace;
-    font-size: 0.78rem;
+    font-size: 0.8125rem;
     background: rgba(255, 255, 255, 0.05);
     padding: 2px 6px;
     border-radius: 4px;
@@ -953,7 +953,7 @@
     border-radius: 50%;
     background: var(--color-blue, #3b82f6);
     color: #fff;
-    font-size: 0.65rem;
+    font-size: 0.75rem;
     font-weight: 700;
     display: flex;
     align-items: center;
@@ -963,7 +963,7 @@
 
 .audit-view-btn {
     padding: 4px 8px;
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
     display: inline-flex;
     align-items: center;
     gap: 4px;
@@ -1106,7 +1106,7 @@
 .audit-diff-table th {
     background: var(--bg-table-head, var(--bg-subtab));
     padding: 8px 12px;
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
     text-transform: uppercase;
     color: var(--text-primary);
     border-bottom: 1px solid var(--border-color);
@@ -1139,7 +1139,7 @@
 .diff-new-cell pre {
     margin: 0;
     font-family: monospace;
-    font-size: 0.78rem;
+    font-size: 0.8125rem;
     white-space: pre-wrap;
     word-break: break-all;
 }

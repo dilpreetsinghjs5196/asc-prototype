@@ -53,7 +53,7 @@ export function FacilityBaselineInputsBar({ config, onUpdate, facilityId, title 
             display: 'inline-flex',
             alignItems: 'center',
             gap: '5px',
-            fontSize: '0.75rem',
+            fontSize: '0.8125rem',
             padding: '4px 10px',
             borderRadius: '6px',
             border: '1px solid var(--border-color, #cbd5e1)',
@@ -68,7 +68,7 @@ export function FacilityBaselineInputsBar({ config, onUpdate, facilityId, title 
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '10px' }}>
         {fields.map((f) => (
-          <label key={f.key} style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.72rem', color: 'var(--text-secondary, #64748b)', fontWeight: '600' }}>
+          <label key={f.key} style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.78rem', color: 'var(--text-secondary, #64748b)', fontWeight: '600' }}>
             <span>{f.label}</span>
             <input
               type={f.type === 'date' ? 'date' : 'number'}

@@ -10,7 +10,7 @@
  * ==============================================================================
  */
 
-import { getNextBestFinancialActions, getActionById } from './nextBestActionService.js';
+import { getActionById } from './nextBestActionService.js';
 
 let nodeCrypto = null;
 if (typeof process !== 'undefined' && process.versions && process.versions.node) {

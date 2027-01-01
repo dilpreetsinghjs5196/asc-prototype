@@ -15,7 +15,7 @@
   padding: 24px;
   background-color: var(--bg-dashboard, #f8fafc);
   color: var(--text-primary, #0f172a);
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  font-family: var(--font-sans);
   min-height: 100vh;
 }
 
@@ -32,8 +32,8 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  background-color: #ffffff;
-  color: #0f172a;
+  background-color: var(--bg-card, #ffffff);
+  color: var(--text-primary, #0f172a);
   padding: 12px 18px;
   border-radius: 8px;
   box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.15), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
@@ -85,7 +85,7 @@
   color: #0369a1;
   padding: 4px 10px;
   border-radius: 9999px;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
 }
 
@@ -95,7 +95,7 @@
 }
 
 .rpm-ver-badge {
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   font-weight: 600;
   background-color: #ecfdf5;
   color: #059669;
@@ -169,7 +169,7 @@
 }
 
 .card-label {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -267,7 +267,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary, #64748b);
   border-top: 1px solid #f1f5f9;
   padding-top: 8px;
@@ -343,7 +343,7 @@
   border-bottom-color: #334155;
 }
 
-.tab-btn {
+.rpm-container .tab-btn {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -351,27 +351,27 @@
   border: none;
   border-bottom: 2px solid transparent;
   padding: 10px 16px;
-  font-size: 0.875rem;
+  font-size: 0.92rem;
   font-weight: 600;
   color: var(--text-secondary, #64748b);
   cursor: pointer;
   transition: all 0.15s ease;
 }
 
-.tab-btn:hover {
-  color: #0f172a;
+.rpm-container .tab-btn:hover {
+  color: var(--text-primary, #0f172a);
 }
 
-[data-theme="dark"] .tab-btn:hover {
+[data-theme="dark"] .rpm-container .tab-btn:hover {
   color: #f8fafc;
 }
 
-.tab-btn.active {
+.rpm-container .tab-btn.active {
   color: #0284c7;
   border-bottom-color: #0284c7;
 }
 
-[data-theme="dark"] .tab-btn.active {
+[data-theme="dark"] .rpm-container .tab-btn.active {
   color: #38bdf8;
   border-bottom-color: #38bdf8;
 }
@@ -422,7 +422,7 @@
 
 .profile-code {
   font-family: monospace;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 700;
   color: #0284c7;
 }
@@ -446,7 +446,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   background-color: rgba(5, 150, 105, 0.15);
   color: #059669;
@@ -460,9 +460,9 @@
 }
 
 .btn-activate {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
-  background-color: #ffffff;
+  background-color: var(--bg-card, #ffffff);
   border: 1px solid #cbd5e1;
   padding: 4px 10px;
   border-radius: 6px;
@@ -471,7 +471,7 @@
 }
 
 .btn-activate:hover {
-  background-color: #f1f5f9;
+  background-color: var(--bg-card-hover, #f1f5f9);
 }
 
 [data-theme="dark"] .btn-activate {
@@ -496,7 +496,7 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  background-color: #f8fafc;
+  background-color: var(--bg-card-subtle, #f8fafc);
   border: 1px solid #e2e8f0;
   border-radius: 8px;
   padding: 12px;
@@ -516,13 +516,13 @@
 .weight-header {
   display: flex;
   justify-content: space-between;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
 }
 
 .bar-track {
   width: 100%;
   height: 6px;
-  background-color: #e2e8f0;
+  background-color: var(--bg-subtab, #e2e8f0);
   border-radius: 3px;
   overflow: hidden;
 }
@@ -560,7 +560,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary, #64748b);
   border-top: 1px solid #f1f5f9;
   padding-top: 10px;
@@ -662,7 +662,7 @@
 .slider-head {
   display: flex;
   justify-content: space-between;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
 }
 
@@ -705,11 +705,11 @@
 .logs-table th {
   text-align: left;
   padding: 10px 12px;
-  background-color: #f8fafc;
+  background-color: var(--bg-card-subtle, #f8fafc);
   color: var(--text-secondary, #64748b);
   border-bottom: 1px solid #e2e8f0;
   font-weight: 600;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   text-transform: uppercase;
 }
 
@@ -732,7 +732,7 @@
 }
 
 .rank-badge {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 700;
   background: #0f172a;
   color: #ffffff;
@@ -746,7 +746,7 @@
 
 .action-code {
   font-family: monospace;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 700;
   color: #0284c7;
 }
@@ -765,7 +765,7 @@
 }
 
 .category-sub {
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   color: var(--text-secondary, #64748b);
 }
 
@@ -774,7 +774,7 @@
 }
 
 .delta-tag {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 700;
   padding: 2px 6px;
   border-radius: 4px;
@@ -795,7 +795,7 @@
 }
 
 .tier-tag {
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   font-weight: 700;
   padding: 2px 6px;
   border-radius: 4px;
@@ -818,8 +818,8 @@
 }
 
 .tier-tag.p3_routine {
-  background-color: #e2e8f0;
-  color: #475569;
+  background-color: var(--bg-subtab, #e2e8f0);
+  color: var(--text-secondary, #475569);
 }
 
 /* Logs Panel */
@@ -883,7 +883,7 @@
 
 .hash-code {
   font-family: monospace;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: #64748b;
 }
 
@@ -892,9 +892,9 @@
 }
 
 .btn-inspect-trace {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
-  background-color: #f1f5f9;
+  background-color: var(--bg-subtab, #f1f5f9);
   border: 1px solid #cbd5e1;
   padding: 4px 8px;
   border-radius: 4px;
@@ -902,7 +902,7 @@
 }
 
 .btn-inspect-trace:hover {
-  background-color: #e2e8f0;
+  background-color: var(--bg-card-hover, #e2e8f0);
 }
 
 [data-theme="dark"] .btn-inspect-trace {
@@ -924,7 +924,7 @@
 }
 
 .rpm-modal-card {
-  background-color: #ffffff;
+  background-color: var(--bg-card, #ffffff);
   border-radius: 10px;
   width: 100%;
   max-width: 600px;
@@ -940,7 +940,7 @@
   border: 1px solid #334155;
 }
 
-.modal-header {
+.rpm-container .modal-header {
   padding: 16px 20px;
   border-bottom: 1px solid #e2e8f0;
   display: flex;
@@ -948,17 +948,17 @@
   align-items: center;
 }
 
-[data-theme="dark"] .modal-header {
+[data-theme="dark"] .rpm-container .modal-header {
   border-bottom-color: #334155;
 }
 
-.modal-header h3 {
+.rpm-container .modal-header h3 {
   margin: 0;
   font-size: 1.0625rem;
   font-weight: 700;
 }
 
-.close-btn {
+.rpm-container .close-btn {
   background: none;
   border: none;
   font-size: 1.25rem;
@@ -966,7 +966,7 @@
   color: #64748b;
 }
 
-.modal-body {
+.rpm-container .modal-body {
   padding: 20px;
   display: flex;
   flex-direction: column;
@@ -979,19 +979,19 @@
   gap: 6px;
 }
 
-.section-title {
-  font-size: 0.75rem;
+.rpm-container .section-title {
+  font-size: 0.8125rem;
   font-weight: 600;
   text-transform: uppercase;
   color: var(--text-secondary, #64748b);
 }
 
-[data-theme="dark"] .section-title {
+[data-theme="dark"] .rpm-container .section-title {
   color: #94a3b8;
 }
 
 .formula-box {
-  background-color: #f8fafc;
+  background-color: var(--bg-card-subtle, #f8fafc);
   border: 1px solid #e2e8f0;
   border-radius: 6px;
   padding: 10px 12px;
@@ -1008,7 +1008,7 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
-  background-color: #f8fafc;
+  background-color: var(--bg-card-subtle, #f8fafc);
   border: 1px solid #e2e8f0;
   border-radius: 6px;
   padding: 12px;
@@ -1029,7 +1029,7 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  background-color: #f8fafc;
+  background-color: var(--bg-card-subtle, #f8fafc);
   border: 1px solid #e2e8f0;
   border-radius: 6px;
   padding: 10px 12px;
@@ -1049,7 +1049,7 @@
 
 .full-hash {
   font-family: monospace;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: #0284c7;
 }
 
@@ -1057,21 +1057,21 @@
   color: #38bdf8;
 }
 
-.modal-footer {
+.rpm-container .modal-footer {
   padding: 14px 20px;
   border-top: 1px solid #e2e8f0;
   display: flex;
   justify-content: flex-end;
-  background-color: #f8fafc;
+  background-color: var(--bg-card-subtle, #f8fafc);
 }
 
-[data-theme="dark"] .modal-footer {
+[data-theme="dark"] .rpm-container .modal-footer {
   background-color: #0f172a;
   border-top-color: #334155;
 }
 
 .btn-close-modal {
-  background: #ffffff;
+  background: var(--bg-card, #ffffff);
   border: 1px solid #cbd5e1;
   padding: 8px 16px;
   border-radius: 6px;

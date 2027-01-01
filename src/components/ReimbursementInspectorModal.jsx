@@ -284,7 +284,7 @@ export default function ReimbursementInspectorModal({
                             <td>{line.line_number}</td>
                             <td>
                               <span className="reimb-cpt-pill">{line.cpt_code}</span>
-                              <div style={{ fontSize: '0.72rem', color: '#94a3b8', marginTop: '2px' }}>
+                              <div style={{ fontSize: '0.78rem', color: '#94a3b8', marginTop: '2px' }}>
                                 {line.procedure_description || line.description}
                               </div>
                             </td>
@@ -349,14 +349,14 @@ export default function ReimbursementInspectorModal({
               {/* SHA-256 Ledger Fingerprint Card */}
               <div className="reimb-hash-card">
                 <div>
-                  <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-primary, #f8fafc)', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <div style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-primary, #f8fafc)', display: 'flex', alignItems: 'center', gap: '6px' }}>
                     <Hash size={14} color="#38bdf8" /> Cryptographic Ledger Snapshot SHA-256
                   </div>
                   <div className="reimb-hash-text">
                     {calculation?.calculation_hash || 'Uncommitted Dry Run Calculation'}
                   </div>
                   {integrityStatus && (
-                    <div style={{ fontSize: '0.75rem', marginTop: '4px', color: integrityStatus.is_valid ? '#34d399' : '#f87171' }}>
+                    <div style={{ fontSize: '0.8125rem', marginTop: '4px', color: integrityStatus.is_valid ? '#34d399' : '#f87171' }}>
                       {integrityStatus.verification_message}
                     </div>
                   )}

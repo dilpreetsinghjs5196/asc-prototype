@@ -67,7 +67,7 @@
   display: inline-flex;
   align-items: center;
   padding: 0.2rem 0.6rem;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   border-radius: 9999px;
   background: rgba(14, 165, 233, 0.12);
@@ -79,7 +79,7 @@
   display: inline-flex;
   align-items: center;
   padding: 0.2rem 0.6rem;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   border-radius: 9999px;
   background: rgba(13, 148, 136, 0.12);
@@ -92,7 +92,7 @@
   align-items: center;
   gap: 0.35rem;
   padding: 0.2rem 0.6rem;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   border-radius: 9999px;
 }
@@ -315,7 +315,7 @@
   display: flex;
   align-items: center;
   gap: 0.4rem;
-  font-size: 0.775rem;
+  font-size: 0.8125rem;
   margin-top: 0.2rem;
 }
 
@@ -370,7 +370,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: #0d9488;
   background: rgba(13, 148, 136, 0.08);
   border: 1px solid rgba(13, 148, 136, 0.2);
@@ -407,7 +407,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 700;
   flex-shrink: 0;
 }
@@ -434,7 +434,7 @@
 }
 
 .acc-stage-desc {
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   color: var(--text-secondary, #64748b);
   white-space: nowrap;
 }
@@ -459,7 +459,7 @@
   align-items: center;
   gap: 0.5rem;
   padding: 0.65rem 1rem;
-  font-size: 0.825rem;
+  font-size: 0.92rem;
   font-weight: 600;
   color: var(--text-secondary, #64748b);
   background: none;
@@ -484,7 +484,7 @@
   align-items: center;
   justify-content: center;
   padding: 0.1rem 0.45rem;
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   font-weight: 700;
   border-radius: 9999px;
   background: var(--bg-hover, #e2e8f0);
@@ -571,7 +571,7 @@
 }
 
 .acc-card-caption {
-  font-size: 0.775rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary, #64748b);
 }
 
@@ -588,7 +588,7 @@
 
 .acc-data-table th {
   padding: 0.65rem 0.85rem;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.03em;
@@ -617,18 +617,18 @@
 }
 
 .acc-sub-id {
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   color: var(--text-secondary, #64748b);
   font-family: monospace;
 }
 
 .acc-mono-text {
   font-family: monospace;
-  font-size: 0.775rem;
+  font-size: 0.8125rem;
 }
 
 .acc-notes-text {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary, #64748b);
   max-width: 250px;
   display: block;
@@ -641,7 +641,7 @@
   display: inline-flex;
   align-items: center;
   padding: 0.15rem 0.45rem;
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   font-weight: 600;
   border-radius: 0.35rem;
 }
@@ -652,7 +652,7 @@
 }
 .chip-type {
   background: rgba(100, 116, 139, 0.1);
-  color: #334155;
+  color: var(--text-secondary, #334155);
 }
 .chip-category {
   background: rgba(13, 148, 136, 0.1);
@@ -661,7 +661,7 @@
 .chip-dept {
   background: rgba(2, 132, 199, 0.08);
   color: #0284c7;
-  font-size: 0.675rem;
+  font-size: 0.75rem;
 }
 .chip-debit {
   background: rgba(2, 132, 199, 0.1);
@@ -675,7 +675,7 @@
 .acc-status-badge {
   display: inline-flex;
   padding: 0.2rem 0.5rem;
-  font-size: 0.725rem;
+  font-size: 0.78rem;
   font-weight: 600;
   border-radius: 9999px;
 }
@@ -689,7 +689,7 @@
 }
 .status-draft {
   background: rgba(100, 116, 139, 0.12);
-  color: #475569;
+  color: var(--text-secondary, #475569);
 }
 .status-export_failed {
   background: rgba(239, 68, 68, 0.12);
@@ -701,7 +701,7 @@
   align-items: center;
   gap: 0.3rem;
   padding: 0.2rem 0.55rem;
-  font-size: 0.725rem;
+  font-size: 0.78rem;
   font-weight: 600;
   border-radius: 9999px;
   background: rgba(16, 185, 129, 0.12);
@@ -713,7 +713,7 @@
   align-items: center;
   gap: 0.3rem;
   padding: 0.2rem 0.55rem;
-  font-size: 0.725rem;
+  font-size: 0.78rem;
   font-weight: 600;
   border-radius: 9999px;
   background: rgba(239, 68, 68, 0.12);
@@ -724,7 +724,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  font-size: 0.725rem;
+  font-size: 0.78rem;
   font-weight: 600;
   color: #059669;
 }
@@ -733,7 +733,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  font-size: 0.725rem;
+  font-size: 0.78rem;
   font-weight: 600;
   color: #d97706;
 }
@@ -741,7 +741,7 @@
 .acc-severity-badge {
   display: inline-flex;
   padding: 0.15rem 0.45rem;
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   font-weight: 700;
   border-radius: 0.3rem;
 }
@@ -760,7 +760,7 @@
 
 .acc-seal-code {
   font-family: monospace;
-  font-size: 0.725rem;
+  font-size: 0.78rem;
   color: #0d9488;
   cursor: help;
 }
@@ -777,7 +777,7 @@
 
 .acc-btn-action {
   padding: 0.3rem 0.65rem;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   background: #0284c7;
   color: #ffffff;
@@ -902,7 +902,7 @@
 }
 
 .acc-config-label {
-  font-size: 0.775rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   color: var(--text-secondary, #64748b);
 }

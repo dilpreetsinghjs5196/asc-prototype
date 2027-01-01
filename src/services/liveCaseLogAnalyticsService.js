@@ -1554,7 +1554,6 @@ export function buildLivePayerContractPerformance(
     g.cases.forEach((s) => {
       const cpts = getCaseCptCodes(s);
       const net = getCaseNetRevenue(s);
-      const gross = getCaseGrossCharge(s);
       const weights = getCptWeightsForCase(cpts.length > 0 ? cpts : ['GENERAL'], cptMap, s.date);
 
       let caseExpected = null;
@@ -4501,7 +4500,7 @@ export function buildLiveRcmViewPayloads(
     };
   });
 
-  const priorityOpportunities = leakageOpportunities.map((o, idx) => {
+  const priorityOpportunities = leakageOpportunities.map((o, _idx) => {
     const val = round2(o.potential_recovery_amount || 0);
     const yieldAmt = round2(val * 0.78);
     const valueScore = Math.min(100, round1((val / 5000) * 100));

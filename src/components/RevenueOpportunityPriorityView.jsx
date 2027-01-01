@@ -4,17 +4,13 @@ import {
   DollarSign,
   AlertTriangle,
   Clock,
-  ShieldCheck,
   Search,
   Filter,
   CheckCircle2,
   XCircle,
-  Layers,
   Send,
   Sliders,
   RefreshCw,
-  ExternalLink,
-  ChevronRight,
   Activity,
   Zap,
   Info
@@ -22,8 +18,7 @@ import {
 import opportunityPriorityService, {
   SOURCE_MODULES,
   PRIORITY_ACTION_TIERS,
-  ITEM_STATUSES,
-  DEFAULT_ROPS_WEIGHTS
+  ITEM_STATUSES
 } from '../services/opportunityPriorityScoreService';
 import { buildLiveRcmViewPayloads } from '../services/liveCaseLogAnalyticsService';
 import './RevenueOpportunityPriorityView.css';

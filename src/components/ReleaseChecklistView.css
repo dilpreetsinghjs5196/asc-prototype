@@ -85,7 +85,7 @@
 }
 
 .rel-kpi-label {
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--text-secondary, #64748b);
@@ -169,7 +169,7 @@
 }
 
 .rel-domain-meta {
-  font-size: 0.76rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary, #64748b);
   line-height: 1.4;
 }
@@ -263,14 +263,14 @@
 }
 
 .rel-item-sub {
-  font-size: 0.76rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary, #64748b);
   margin-top: 2px;
 }
 
 .rel-mono {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
 }
 
 .rel-badge {
@@ -279,7 +279,7 @@
   gap: 4px;
   padding: 2px 8px;
   border-radius: 999px;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 700;
 }
 
@@ -362,11 +362,11 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
 }
 
 .rel-meta-line {
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary, #64748b);
 }
 
@@ -398,7 +398,7 @@
 
 .rel-signoff-meta,
 .rel-signoff-note {
-  font-size: 0.76rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary, #64748b);
   margin-top: 2px;
 }

@@ -65,7 +65,7 @@
   box-sizing: border-box;
 }
 
-.header-left {
+.budget-variance-view .header-left {
   flex: 1;
   min-width: 0;
   display: flex;
@@ -100,7 +100,7 @@
   color: #334155;
   padding: 0.25rem 0.65rem;
   border-radius: 6px;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   border: 1px solid #cbd5e1;
 }
@@ -110,7 +110,7 @@
   color: #047857;
   padding: 0.25rem 0.65rem;
   border-radius: 6px;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   border: 1px solid #a7f3d0;
 }
@@ -121,7 +121,7 @@
   gap: 0.35rem;
   padding: 0.25rem 0.65rem;
   border-radius: 6px;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 700;
 }
 
@@ -145,14 +145,14 @@
   max-width: 880px;
 }
 
-.header-actions {
+.budget-variance-view .header-actions {
   display: flex;
   gap: 0.75rem;
   align-items: center;
   flex-shrink: 0;
 }
 
-.btn-primary {
+.budget-variance-view .btn-primary {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
@@ -168,11 +168,11 @@
   transition: background-color 0.15s ease;
 }
 
-.btn-primary:hover {
+.budget-variance-view .btn-primary:hover {
   background-color: #065f46;
 }
 
-.btn-secondary {
+.budget-variance-view .btn-secondary {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
@@ -188,7 +188,7 @@
   transition: all 0.15s ease;
 }
 
-.btn-secondary:hover {
+.budget-variance-view .btn-secondary:hover {
   background: var(--hover-bg);
   color: var(--hover-text);
   --text-secondary: var(--hover-text-soft);
@@ -204,7 +204,7 @@
   box-sizing: border-box;
 }
 
-.metric-card {
+.budget-variance-view .metric-card {
   background-color: var(--bg-card);
   padding: 0.9rem 1rem;
   border-radius: var(--radius-card, 14px);
@@ -225,7 +225,7 @@
 }
 
 .card-label {
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   font-weight: 700;
   color: var(--text-muted, #64748b);
   letter-spacing: 0.03em;
@@ -250,7 +250,7 @@
 }
 
 .card-subtext {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--text-muted, #64748b);
   white-space: nowrap;
   overflow: hidden;
@@ -269,7 +269,7 @@
   display: inline-block;
   padding: 0.18rem 0.45rem;
   border-radius: 4px;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 700;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   white-space: nowrap;
@@ -293,7 +293,7 @@
 }
 
 .subtext-muted {
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   color: var(--text-muted, #64748b);
   font-weight: 500;
   white-space: nowrap;
@@ -306,7 +306,7 @@
   padding: 0.15rem 0.45rem;
   border-radius: 4px;
   font-weight: 700;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   white-space: nowrap;
 }
 
@@ -359,7 +359,7 @@
 .metric-tag {
   padding: 0.25rem 0.65rem;
   border-radius: 6px;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 700;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
@@ -418,7 +418,7 @@
 }
 
 .step-label {
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 700;
   color: #64748b;
   text-transform: uppercase;
@@ -434,7 +434,7 @@
 }
 
 .step-note {
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   color: #64748b;
   white-space: nowrap;
   overflow: hidden;
@@ -457,7 +457,7 @@
   box-sizing: border-box;
 }
 
-.toolbar-left {
+.budget-variance-view .toolbar-left {
   display: flex;
   align-items: center;
   gap: 1.25rem;
@@ -471,7 +471,7 @@
 }
 
 .picker-label {
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 700;
   color: var(--text-muted, #64748b);
   letter-spacing: 0.04em;
@@ -503,7 +503,7 @@
   cursor: pointer;
 }
 
-.toolbar-right {
+.budget-variance-view .toolbar-right {
   display: flex;
   align-items: center;
   gap: 0.75rem;
@@ -599,7 +599,7 @@
   background-color: var(--bg-table-head, var(--bg-subtab));
   color: var(--text-primary);
   font-weight: 700;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   padding: 0.75rem 1rem;
@@ -665,7 +665,7 @@
 
 .section-count-badge {
   margin-left: auto;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   padding: 0.15rem 0.5rem;
   border-radius: 4px;
   background-color: var(--border-color, #e2e8f0);
@@ -701,7 +701,7 @@
   background-color: #f1f5f9;
   color: #475569;
   border: 1px solid #cbd5e1;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -710,7 +710,7 @@
   display: inline-block;
   padding: 0.2rem 0.55rem;
   border-radius: 4px;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 700;
   white-space: nowrap;
 }
@@ -801,7 +801,7 @@
   background-color: #e0f2fe;
   color: #0369a1;
   border: 1px solid #bae6fd;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 700;
 }
 
@@ -812,7 +812,7 @@
   background-color: #f1f5f9;
   color: #475569;
   border: 1px solid #cbd5e1;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 600;
 }
 
@@ -861,8 +861,8 @@
   font-variant-numeric: tabular-nums;
 }
 
-.stat-label {
-  font-size: 0.7rem;
+.budget-variance-view .stat-label {
+  font-size: 0.78rem;
   font-weight: 700;
   color: #64748b;
 }
@@ -902,7 +902,7 @@
 }
 
 .decomp-label {
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   color: #64748b;
 }
 
@@ -912,7 +912,7 @@
 }
 
 .decomp-sub {
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   color: #64748b;
 }
 
@@ -981,7 +981,7 @@
 }
 
 .text-xs {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
 }
 
 /* ==============================================================================
@@ -1042,14 +1042,14 @@
   border-color: #b45309;
 }
 
-[data-theme="dark"] .btn-secondary,
+[data-theme="dark"] .budget-variance-view .btn-secondary,
 .dark .btn-secondary {
   background-color: #0f172a;
   color: #e2e8f0;
   border-color: #334155;
 }
 
-[data-theme="dark"] .btn-secondary:hover,
+[data-theme="dark"] .budget-variance-view .btn-secondary:hover,
 .dark .btn-secondary:hover {
   background: var(--hover-bg);
   color: var(--hover-text);
@@ -1058,7 +1058,7 @@
 }
 
 /* Ribbon Metric Cards Dark Mode */
-[data-theme="dark"] .metric-card,
+[data-theme="dark"] .budget-variance-view .metric-card,
 .dark .metric-card {
   background-color: #1e293b;
   border-color: #334155;

@@ -2,17 +2,13 @@ import React, { useState, useMemo } from 'react';
 import { 
   Search, 
   BookOpen, 
-  Filter, 
   ChevronRight, 
   X, 
   ShieldCheck, 
   AlertTriangle, 
   Layers, 
-  Sliders, 
   CheckCircle2, 
-  Scale, 
-  DollarSign, 
-  FileText 
+  Scale 
 } from 'lucide-react';
 import { 
   financialDataDictionaryService, 

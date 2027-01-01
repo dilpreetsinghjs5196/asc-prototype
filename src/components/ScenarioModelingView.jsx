@@ -3,23 +3,14 @@ import {
   TrendingUp,
   Sliders,
   CheckCircle,
-  AlertCircle,
   Lock,
-  ChevronDown,
-  ChevronRight,
   ShieldCheck,
   X,
   Clock,
-  ArrowUpRight,
-  ArrowDownRight,
   DollarSign,
-  Activity,
-  Layers,
-  FileSpreadsheet,
   Target,
   RefreshCw,
-  GitCompare,
-  BarChart2
+  GitCompare
 } from 'lucide-react';
 import {
   getFacilityScenarios,

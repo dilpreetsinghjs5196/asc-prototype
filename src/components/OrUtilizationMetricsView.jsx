@@ -13,7 +13,6 @@ import {
   UserCheck,
   Sliders,
   Layers,
-  Sparkles,
   AlertTriangle
 } from 'lucide-react';
 import ModuleOverviewAnalysisView from './ModuleOverviewAnalysisView';
@@ -1132,7 +1131,7 @@ export default function OrUtilizationMetricsView({
                 <h2 id="or-room-modal-title" style={{ margin: 0, fontSize: '1.1rem' }}>
                   {selectedRoom.room_name} ({selectedRoom.room_number}) — Utilization Breakdown
                 </h2>
-                <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '3px' }}>
+                <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', marginTop: '3px' }}>
                   {selectedRoom.active_operating_days > 0
                     ? `${selectedRoom.active_operating_days} Active Operating Day${selectedRoom.active_operating_days === 1 ? '' : 's'}`
                     : 'Closed / 0 Active Days in Period'}
@@ -1167,7 +1166,7 @@ export default function OrUtilizationMetricsView({
                 <div className="or-room-stat-card">
                   <span>Turnover Time</span>
                   <strong>{(selectedRoom.turnover_minutes / 60).toFixed(2)} hrs ({selectedRoom.turnover_minutes.toLocaleString()}m)</strong>
-                  <span style={{ fontSize: '0.75rem', marginTop: '2px' }}>
+                  <span style={{ fontSize: '0.8125rem', marginTop: '2px' }}>
                     <span style={{ color: '#0f766e', fontWeight: 700 }}>Manual {Number(selectedRoom.recorded_turnover_minutes || 0)}m</span>
                     {' · '}
                     <span style={{ color: '#b45309', fontWeight: 700 }}>
@@ -1198,11 +1197,11 @@ export default function OrUtilizationMetricsView({
                 if (roomDays.length === 0) return null;
                 return (
                   <div>
-                    <div style={{ fontSize: '0.78rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)', marginBottom: '6px' }}>
+                    <div style={{ fontSize: '0.8125rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)', marginBottom: '6px' }}>
                       Daily Activity ({roomDays.length} day{roomDays.length === 1 ? '' : 's'})
                     </div>
                     <div style={{ maxHeight: '300px', overflowY: 'auto', border: '1px solid var(--border-light)', borderRadius: '8px' }}>
-                      <table className="or-util-table" style={{ fontSize: '0.78rem' }}>
+                      <table className="or-util-table" style={{ fontSize: '0.8125rem' }}>
                         <thead>
                           <tr>
                             <th>Date</th>
@@ -1224,7 +1223,7 @@ export default function OrUtilizationMetricsView({
                               <td>
                                 <div>{d.turnover_minutes ?? 0}m</div>
                                 {d.turnover_minutes > 0 && (d.recorded_turnover_minutes != null || d.imputed_turnover_minutes != null) && (
-                                  <div style={{ fontSize: '0.68rem', whiteSpace: 'nowrap' }}>
+                                  <div style={{ fontSize: '0.75rem', whiteSpace: 'nowrap' }}>
                                     <span style={{ color: '#0f766e', fontWeight: 700 }}>M {Number(d.recorded_turnover_minutes || 0)}m</span>
                                     {' · '}
                                     <span style={{ color: '#b45309', fontWeight: 700 }}>D {Number(d.imputed_turnover_minutes || 0)}m</span>

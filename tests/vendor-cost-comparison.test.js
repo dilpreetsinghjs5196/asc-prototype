@@ -6,7 +6,6 @@ import { fileURLToPath } from 'node:url';
 
 import {
   VENDOR_VALUE_GRADES,
-  COMPARISON_BENCHMARKS,
   calculateUnitCostVariance,
   calculatePriceVariancePct,
   calculatePotentialSavings,

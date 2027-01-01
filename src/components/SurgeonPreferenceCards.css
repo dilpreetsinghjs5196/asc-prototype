@@ -169,7 +169,7 @@
 .pref-metric-card.rose::before { background-color: #f43f5e; }
 
 .pref-metric-title {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -188,7 +188,7 @@
 }
 
 .pref-metric-sub {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--text-muted);
   display: flex;
   align-items: center;
@@ -214,7 +214,7 @@
   gap: 0.5rem;
   padding: 0.6rem 1.15rem;
   border-radius: 0.5rem;
-  font-size: 0.85rem;
+  font-size: 0.92rem;
   font-weight: 600;
   color: var(--text-secondary);
   background: transparent;
@@ -241,7 +241,7 @@
 }
 
 .pref-tab-badge {
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   padding: 0.1rem 0.45rem;
   border-radius: 9999px;
   background-color: var(--bg-subtab);
@@ -375,7 +375,7 @@
 
 .pref-code-badge {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 700;
   padding: 0.25rem 0.6rem;
   border-radius: 0.375rem;
@@ -387,7 +387,7 @@
 }
 
 .pref-badge-house {
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   font-weight: 700;
   padding: 0.2rem 0.55rem;
   border-radius: 0.375rem;
@@ -438,13 +438,13 @@
   padding: 0.85rem;
   border-radius: 0.5rem;
   border: 1px solid var(--border-light);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
 }
 
 .pref-meta-item span:first-child {
   color: var(--text-muted);
   display: block;
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   margin-bottom: 0.15rem;
@@ -484,7 +484,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   padding-top: 0.85rem;
   border-top: 1px solid var(--border-light);
   color: var(--text-secondary);
@@ -634,7 +634,7 @@
   background-color: var(--bg-table-head, var(--bg-subtab));
   color: var(--text-secondary);
   padding: 0.75rem 1rem;
-  font-size: 0.725rem;
+  font-size: 0.78rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -674,7 +674,7 @@
 }
 
 .cat-badge {
-  font-size: 0.675rem;
+  font-size: 0.75rem;
   font-weight: 700;
   padding: 0.15rem 0.45rem;
   border-radius: 0.25rem;
@@ -696,7 +696,7 @@
 [data-theme="dark"] .cat-badge.MEDICATION_BIOLOGIC { color: #fb7185; }
 
 .laterality-tag {
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   font-weight: 700;
   color: #0369a1;
   background-color: rgba(2, 132, 199, 0.12);
@@ -708,7 +708,7 @@
 [data-theme="dark"] .laterality-tag { color: #38bdf8; }
 
 .item-clinical-notes {
-  font-size: 0.775rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary);
   font-style: italic;
   display: block;
@@ -731,7 +731,7 @@
   border: 1px solid var(--status-success-border, rgba(16, 185, 129, 0.4));
   padding: 0.3rem 0.65rem;
   border-radius: 0.375rem;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 700;
   letter-spacing: 0.05em;
   white-space: nowrap;
@@ -746,7 +746,7 @@
   border: 1px solid var(--status-warning-border, rgba(245, 158, 11, 0.4));
   padding: 0.3rem 0.65rem;
   border-radius: 0.375rem;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 700;
   letter-spacing: 0.05em;
   white-space: nowrap;
@@ -756,7 +756,7 @@
 [data-theme="dark"] .badge-hold { color: #fef3c7; }
 
 .staging-subtext {
-  font-size: 0.675rem;
+  font-size: 0.75rem;
   color: var(--text-muted);
 }
 
@@ -769,12 +769,12 @@
   border-radius: 0.375rem;
   background-color: rgba(2, 132, 199, 0.08);
   border: 1px solid rgba(2, 132, 199, 0.28);
-  font-size: 0.775rem;
+  font-size: 0.8125rem;
   max-width: 280px;
 }
 
 .sub-tier-label {
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   font-weight: 800;
   color: var(--color-sky, #0284c7);
   letter-spacing: 0.05em;
@@ -789,7 +789,7 @@
 
 .sub-part-num {
   font-family: ui-monospace, SFMono-Regular, monospace;
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   color: var(--text-secondary);
 }
 
@@ -839,7 +839,7 @@
   border: 1px solid #10b981;
   padding: 0.25rem 0.6rem;
   border-radius: 0.375rem;
-  font-size: 0.725rem;
+  font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.05em;
 }
@@ -850,7 +850,7 @@
   border: 1px solid #f43f5e;
   padding: 0.25rem 0.6rem;
   border-radius: 0.375rem;
-  font-size: 0.725rem;
+  font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.05em;
   animation: pulseBreach 2s infinite;
@@ -868,7 +868,7 @@
   border: 1px solid #0284c7;
   padding: 0.25rem 0.6rem;
   border-radius: 0.375rem;
-  font-size: 0.725rem;
+  font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.05em;
 }
@@ -879,7 +879,7 @@
   border: 1px solid var(--border-color);
   padding: 0.25rem 0.6rem;
   border-radius: 0.375rem;
-  font-size: 0.725rem;
+  font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.05em;
 }
@@ -903,7 +903,7 @@
   background-color: var(--bg-table-head, var(--bg-subtab));
   color: var(--text-secondary);
   padding: 0.75rem 1rem;
-  font-size: 0.725rem;
+  font-size: 0.78rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -929,7 +929,7 @@
   display: inline-block;
   padding: 0.25rem 0.6rem;
   border-radius: 0.375rem;
-  font-size: 0.725rem;
+  font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.04em;
   white-space: nowrap;
@@ -1032,23 +1032,23 @@
   box-shadow: var(--focus-ring);
 }
 
-.form-group {
+.pref-card-container .form-group {
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
 }
 
-.form-group label {
-  font-size: 0.75rem;
+.pref-card-container .form-group label {
+  font-size: 0.8125rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--text-secondary);
 }
 
-.form-group input,
-.form-group select,
-.form-group textarea {
+.pref-card-container .form-group input,
+.pref-card-container .form-group select,
+.pref-card-container .form-group textarea {
   background-color: var(--bg-main);
   border: 1px solid var(--border-color);
   border-radius: 0.5rem;
@@ -1059,17 +1059,17 @@
   transition: border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
 }
 
-.form-group input:focus,
-.form-group select:focus,
-.form-group textarea:focus,
-.form-group input:focus-visible,
-.form-group select:focus-visible,
-.form-group textarea:focus-visible {
+.pref-card-container .form-group input:focus,
+.pref-card-container .form-group select:focus,
+.pref-card-container .form-group textarea:focus,
+.pref-card-container .form-group input:focus-visible,
+.pref-card-container .form-group select:focus-visible,
+.pref-card-container .form-group textarea:focus-visible {
   border-color: var(--color-sky, #0284c7);
   box-shadow: var(--focus-ring);
 }
 
-.form-row {
+.pref-card-container .form-row {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 1rem;

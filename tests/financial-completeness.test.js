@@ -20,18 +20,14 @@ import service, {
   NAPLES_FACILITY_ID,
   CANONICAL_FIN_PILLARS,
   normalizeFacilityId,
-  computeFinancialCompletenessSeal,
-  maskFinancialCompletenessSecret,
   validateFinPillarWeights,
   calculateFinancialTrustScore,
   evaluateCaseMarginCompleteness,
   getFinCompletenessConfig,
   getFinCompletenessTelemetry,
   getFinCompletenessPillars,
-  getFinPeriodTrustAssessments,
   getFinCaseMarginReadiness,
   getFinCompletenessExceptions,
-  getFinAuditRuns,
   resolveFinCompletenessException,
   triggerFinancialTrustAudit
 } from '../src/services/dqFinancialCompletenessService.js';

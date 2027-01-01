@@ -8,9 +8,8 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const rootDir = path.resolve(__dirname, '..');
 
-import paymentAdjustmentService, {
+import {
   TRANSACTION_TYPES,
-  BATCH_TYPES,
   BATCH_STATUSES,
   BATCH_STATUS_CONFIG,
   REFUND_STATUSES,

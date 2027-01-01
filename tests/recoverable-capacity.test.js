@@ -16,8 +16,7 @@ import {
   calculateActionabilityRatio,
   calculateFacilityCapacityKpis,
   filterCapacitySlots,
-  SEED_CAPACITY_SLOTS,
-  SEED_ACTIONABILITY_THRESHOLDS
+  SEED_CAPACITY_SLOTS
 } from '../src/services/recoverableCapacityService.js';
 
 const __filename = fileURLToPath(import.meta.url);

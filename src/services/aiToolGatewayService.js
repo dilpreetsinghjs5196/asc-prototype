@@ -998,11 +998,14 @@ export function checkToolAuthorization(toolId = '', sessionContext = {}) {
     viewer: 1,
     analyst: 2,
     coder: 3,
+    scheduler: 4,
     biller: 4,
     surgeon: 5,
     clinical_manager: 6,
     billing_manager: 7,
     clinical_director: 8,
+    cfo: 9,
+    org_admin: 10,
     facility_admin: 10
   };
 
@@ -1011,16 +1014,16 @@ export function checkToolAuthorization(toolId = '', sessionContext = {}) {
   const requiredWeight = roleWeights[requiredRole] || 2;
 
   // Domain specialty permissions
-  if (tool.domain === TOOL_DOMAINS.RCM && ['biller', 'coder', 'billing_manager'].includes(role)) {
+  if (tool.domain === TOOL_DOMAINS.RCM && ['biller', 'coder', 'billing_manager', 'cfo'].includes(role)) {
     return { authorized: true, reason: null };
   }
-  if (tool.domain === TOOL_DOMAINS.CLINICAL && ['surgeon', 'clinical_manager', 'clinical_director'].includes(role)) {
+  if (tool.domain === TOOL_DOMAINS.CLINICAL && ['surgeon', 'clinical_manager', 'clinical_director', 'scheduler'].includes(role)) {
     return { authorized: true, reason: null };
   }
-  if (tool.domain === TOOL_DOMAINS.FINANCIAL && ['billing_manager', 'clinical_director'].includes(role)) {
+  if (tool.domain === TOOL_DOMAINS.FINANCIAL && ['billing_manager', 'clinical_director', 'cfo'].includes(role)) {
     return { authorized: true, reason: null };
   }
-  if (tool.domain === TOOL_DOMAINS.SUPPLY_CHAIN && ['clinical_manager', 'clinical_director'].includes(role)) {
+  if (tool.domain === TOOL_DOMAINS.SUPPLY_CHAIN && ['clinical_manager', 'clinical_director', 'cfo'].includes(role)) {
     return { authorized: true, reason: null };
   }
   if (tool.domain === TOOL_DOMAINS.GOVERNANCE) {

@@ -92,7 +92,7 @@
 .roi-badge {
   padding: 0.2rem 0.6rem;
   border-radius: 6px;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   display: inline-flex;
   align-items: center;
@@ -100,8 +100,8 @@
 }
 
 .roi-badge-facility {
-  background-color: #f1f5f9;
-  color: #475569;
+  background-color: var(--bg-subtab, #f1f5f9);
+  color: var(--text-secondary, #475569);
   border: 1px solid #cbd5e1;
 }
 
@@ -128,7 +128,7 @@
 }
 
 .roi-badge-period {
-  background-color: #f8fafc;
+  background-color: var(--bg-card-subtle, #f8fafc);
   color: #64748b;
   border: 1px solid #e2e8f0;
 }
@@ -221,7 +221,7 @@
 }
 
 .roi-kpi-label {
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.04em;
   color: var(--text-muted, #64748b);
@@ -246,7 +246,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--text-muted, #64748b);
   border-top: 1px solid var(--border-subtle, #f1f5f9);
   padding-top: 0.35rem;
@@ -263,7 +263,7 @@
 }
 
 .roi-delta-neutral {
-  color: #475569;
+  color: var(--text-secondary, #475569);
   font-weight: 600;
 }
 
@@ -305,7 +305,7 @@
 }
 
 .roi-summary-meta {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--text-muted, #64748b);
   display: flex;
   align-items: center;
@@ -365,7 +365,7 @@
   height: 12px;
   border-radius: 6px;
   overflow: hidden;
-  background-color: #f1f5f9;
+  background-color: var(--bg-subtab, #f1f5f9);
 }
 
 .roi-progress-segment.revenue { background-color: #059669; }
@@ -402,14 +402,14 @@
 }
 
 .roi-pillar-tag {
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.04em;
   color: var(--text-muted, #64748b);
 }
 
 .roi-pillar-share {
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 600;
   color: #0284c7;
 }
@@ -428,7 +428,7 @@
 }
 
 .roi-pillar-desc {
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   color: var(--text-muted, #64748b);
   line-height: 1.4;
   margin: 0;
@@ -515,7 +515,7 @@
 .roi-filter-pill {
   padding: 0.3rem 0.6rem;
   border-radius: 6px;
-  font-size: 0.75rem;
+  font-size: 0.92rem;
   font-weight: 600;
   border: 1px solid var(--border-color, #e2e8f0);
   background-color: var(--bg-main, #f8fafc);
@@ -552,7 +552,7 @@
   z-index: 2;
   text-align: left;
   padding: 0.65rem 0.85rem;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.04em;
   color: var(--text-primary);
@@ -574,15 +574,15 @@
 
 .roi-cell-ref code {
   font-family: monospace;
-  font-size: 0.78rem;
-  background-color: #f1f5f9;
+  font-size: 0.8125rem;
+  background-color: var(--bg-subtab, #f1f5f9);
   padding: 0.15rem 0.4rem;
   border-radius: 4px;
-  color: #0f172a;
+  color: var(--text-primary, #0f172a);
 }
 
 .roi-pillar-badge {
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 600;
   padding: 0.15rem 0.45rem;
   border-radius: 4px;
@@ -604,8 +604,8 @@
 }
 
 .roi-pillar-badge.avoided_cost {
-  background-color: #f1f5f9;
-  color: #475569;
+  background-color: var(--bg-subtab, #f1f5f9);
+  color: var(--text-secondary, #475569);
 }
 
 .roi-cell-desc {
@@ -615,7 +615,7 @@
 }
 
 .roi-cell-source {
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   color: var(--text-muted, #64748b);
   display: flex;
   align-items: center;
@@ -717,13 +717,13 @@
   padding: 0.85rem 1rem;
   border-radius: 8px;
   font-family: monospace;
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   word-break: break-all;
   border: 1px solid #1e293b;
 }
 
 .roi-drawer-hint {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--text-muted, #64748b);
   line-height: 1.4;
   margin: 0;

@@ -18,22 +18,17 @@ import { fileURLToPath } from 'node:url';
 import {
   VALUE_PILLARS,
   BASELINE_CM_PER_OR_HOUR,
-  BASELINE_HOURLY_LABOR_RATE,
   calculateCapacityValue,
   calculateGrossValue,
   calculateNetRealizedValue,
   calculateRoiMultiplier,
-  computeCalculationProvenanceHash,
   matchesFacilityId,
   resetRealizedValueStore,
   getRealizedValueCalculations,
   getCalculationById,
-  getCalculationByActionId,
   getCalculationLineItems,
   recordRealizedValueCalculation,
-  getRealizedValueTelemetry,
-  SEED_REALIZED_VALUE_CALCULATIONS,
-  SEED_REALIZED_VALUE_LINE_ITEMS
+  getRealizedValueTelemetry
 } from '../src/services/realizedValueService.js';
 
 import * as libRealizedValueService from '../src/lib/realizedValueService.js';

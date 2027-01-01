@@ -5,11 +5,11 @@
    ============================================================================== */
 
 .edi835-container {
-  padding: 16px 24px 40px 24px;
+  padding: 8px 4px 32px;
   background-color: var(--bg-main);
   color: var(--text-primary);
   min-height: calc(100vh - 70px);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-family: var(--font-sans);
   box-sizing: border-box;
 }
 
@@ -45,7 +45,7 @@
 
 .edi835-title {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: 1.35rem;
   font-weight: 700;
   color: var(--text-primary);
   letter-spacing: -0.01em;
@@ -53,7 +53,7 @@
 
 .edi835-subtitle {
   margin: 4px 0 0 0;
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   color: var(--text-secondary);
 }
 
@@ -69,11 +69,12 @@
   gap: 8px;
   padding: 8px 16px;
   border-radius: 8px;
-  font-size: 0.8125rem;
+  font-size: 0.85rem;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.15s ease;
   border: 1px solid transparent;
+  white-space: nowrap;
 }
 
 .edi835-primary-btn {
@@ -95,6 +96,28 @@
 
 .edi835-export-btn:hover {
   background: rgba(16, 185, 129, 0.22);
+}
+
+/* Responsive Executive 3-Column Grid */
+.edi835-exec-grid-3 {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(240px, 1fr) minmax(260px, 1fr);
+  gap: 12px;
+}
+
+@media (max-width: 1360px) {
+  .edi835-exec-grid-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .edi835-exec-grid-3 > .edi835-exec-queue-card {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 760px) {
+  .edi835-exec-grid-3 {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* Executive KPI Grid Banner */
@@ -152,7 +175,7 @@
 }
 
 .edi835-kpi-label {
-  font-size: 0.6875rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -174,7 +197,7 @@
 
 .edi835-kpi-footnote {
   margin-top: 6px;
-  font-size: 0.7188rem;
+  font-size: 0.78rem;
   color: #64748b;
 }
 
@@ -192,22 +215,24 @@
 .edi835-tab-navigation {
   display: flex;
   align-items: center;
-  gap: 4px;
+  flex-wrap: wrap;
+  gap: 2px 4px;
 }
 
 .edi835-tab-btn {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   background: transparent;
   border: none;
   border-bottom: 2px solid transparent;
   color: var(--text-secondary);
-  font-size: 0.8438rem;
+  font-size: 0.92rem;
   font-weight: 500;
-  padding: 10px 16px;
+  padding: 9px 12px;
   cursor: pointer;
   transition: all 0.15s ease;
+  white-space: nowrap;
 }
 
 .edi835-tab-btn:hover {
@@ -266,7 +291,7 @@
   color: var(--text-primary);
   padding: 8px 34px 8px 36px;
   border-radius: 7px;
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   outline: none;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
   box-sizing: border-box;
@@ -279,7 +304,7 @@
 
 .edi835-search-input::placeholder {
   color: #64748b;
-  font-size: 0.7813rem;
+  font-size: 0.85rem;
 }
 
 .edi835-clear-btn {
@@ -307,7 +332,7 @@
 }
 
 .edi835-filter-label {
-  font-size: 0.6875rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   color: var(--text-secondary);
   text-transform: uppercase;
@@ -320,7 +345,7 @@
   color: var(--text-primary);
   padding: 7px 12px;
   border-radius: 7px;
-  font-size: 0.7813rem;
+  font-size: 0.85rem;
   outline: none;
   cursor: pointer;
   transition: border-color 0.15s ease;
@@ -336,7 +361,7 @@
   color: #fb7185;
   padding: 6px 12px;
   border-radius: 6px;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.15s ease;
@@ -354,7 +379,7 @@
 }
 
 .edi835-results-badge {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary);
   background: var(--bg-main);
   border: 1px solid var(--border-card);
@@ -374,77 +399,106 @@
 
 .edi835-table {
   width: 100%;
-  min-width: 1100px;
+  min-width: 920px;
   border-collapse: collapse;
-  font-size: 0.8125rem;
+  font-size: 0.85rem;
   text-align: left;
+}
+
+.edi835-modal .edi835-table {
+  min-width: 0;
 }
 
 .edi835-table th {
   background: var(--bg-card-hover);
   color: var(--text-secondary);
   font-weight: 600;
-  font-size: 0.6875rem;
+  font-size: 0.8125rem;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  padding: 12px 14px;
+  padding: 10px 9px;
   border-bottom: 1px solid var(--border-card);
-  white-space: nowrap;
+  white-space: normal;
+  line-height: 1.25;
+  position: sticky;
+  top: 0;
+  z-index: 2;
 }
 
 .edi835-table td {
-  padding: 12px 14px;
+  padding: 10px 9px;
   border-bottom: 1px solid var(--border-card);
   color: var(--text-secondary);
   vertical-align: middle;
+  font-size: 0.85rem;
+}
+
+.edi835-table th:last-child,
+.edi835-table td:last-child {
+  position: sticky;
+  right: 0;
+  background: var(--bg-card, #ffffff);
+  box-shadow: -4px 0 8px rgba(15, 23, 42, 0.05);
+  z-index: 1;
+}
+
+.edi835-table th:last-child {
+  background: var(--bg-card-hover, var(--bg-subtab));
+  z-index: 4;
 }
 
 .edi835-table tr:hover td {
   background: rgba(255, 255, 255, 0.02);
 }
 
+.edi835-table tbody tr:hover td:last-child {
+  background: var(--bg-card-hover, var(--bg-hover, #f8fafc));
+}
+
 .edi835-inspect-btn {
-  display: inline-flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  gap: 6px !important;
-  padding: 5px 12px !important;
-  border-radius: 6px !important;
-  font-size: 0.75rem !important;
-  font-weight: 600 !important;
-  border: 1px solid rgba(56, 189, 248, 0.35) !important;
-  background: rgba(56, 189, 248, 0.12) !important;
-  color: #0284c7 !important;
-  cursor: pointer !important;
-  transition: all 0.15s ease !important;
-  width: auto !important;
-  min-width: 84px !important;
-  height: 28px !important;
-  box-sizing: border-box !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 6px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  background: rgba(56, 189, 248, 0.12);
+  color: #0284c7;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  width: auto;
+  min-width: 84px;
+  height: 32px;
+  box-sizing: border-box;
+  white-space: nowrap;
 }
 
 .edi835-inspect-btn:hover {
-  background: rgba(56, 189, 248, 0.22) !important;
-  border-color: #0284c7 !important;
+  background: rgba(56, 189, 248, 0.22);
+  border-color: #0284c7;
 }
 
 .edi835-resolve-btn {
-  display: inline-flex !important;
-  align-items: center !important;
-  gap: 5px !important;
-  padding: 5px 12px !important;
-  border-radius: 6px !important;
-  font-size: 0.75rem !important;
-  font-weight: 600 !important;
-  border: 1px solid rgba(16, 185, 129, 0.35) !important;
-  background: rgba(16, 185, 129, 0.14) !important;
-  color: #059669 !important;
-  cursor: pointer !important;
-  height: 28px !important;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 12px;
+  border-radius: 6px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  background: rgba(16, 185, 129, 0.14);
+  color: #059669;
+  cursor: pointer;
+  height: 32px;
+  white-space: nowrap;
 }
 
 .edi835-resolve-btn:hover {
-  background: rgba(16, 185, 129, 0.25) !important;
+  background: rgba(16, 185, 129, 0.25);
 }
 
 /* Badges */
@@ -454,7 +508,7 @@
   gap: 4px;
   padding: 3px 8px;
   border-radius: 12px;
-  font-size: 0.7188rem;
+  font-size: 0.75rem;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -550,7 +604,7 @@
   border-radius: 8px;
   padding: 12px;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: #0284c7;
   white-space: pre-wrap;
   word-break: break-all;

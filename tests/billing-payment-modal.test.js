@@ -118,7 +118,7 @@ describe('Billing & Payment Modal Fixes + Monthly Case Logs Cards View', () => {
     assert.match(src, /discount_amount:\s*surg\.discount_amount\s*\?\?\s*0/);
     assert.match(src, /options\?\.skipPersist/);
     assert.match(src, /loadedScopeKeyRef/);
-    assert.match(src, /\[authUser\?\.id,\s*activeFacility\?\.id\]/);
+    assert.match(src, /\[authUser\?\.id,\s*activeFacility\?\.id(?:,\s*dataRefreshTick)?\]/);
   });
 
   it('SurgeryScheduler.css defines responsive Zero-Purple card grid and view toggle styles', () => {

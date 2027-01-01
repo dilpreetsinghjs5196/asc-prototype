@@ -1,4 +1,3 @@
-/* global chrome */
 // Bidirectional content-script bridge for ASCANALYST SIS Unified Connector v6.5.
 // Runs only on pinned ASC Analyst origins; never injected into unrelated websites.
 // Wrapped in an IIFE so re-injection after extension reload never re-declares top-level constants.

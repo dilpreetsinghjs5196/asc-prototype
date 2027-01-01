@@ -792,7 +792,7 @@ export default function PatientBalancesView({
                       <td style={{ width: '110px' }} className="text-right font-mono text-emerald font-semibold">
                         <div>${item.paidAmount.toFixed(2)}</div>
                         {(item.patientPrepayment || 0) > 0 && (
-                          <div style={{ fontSize: '0.625rem', color: '#0f766e', fontWeight: 700 }}>
+                          <div style={{ fontSize: '0.75rem', color: '#0f766e', fontWeight: 700 }}>
                             Prepay: ${Number(item.patientPrepayment).toFixed(2)}
                           </div>
                         )}

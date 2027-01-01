@@ -102,7 +102,7 @@ export function calculateProbabilityScore(backlogCase, targetSlot) {
 
   // Lead-time feasibility based on targetSlot.leadTimeHours
   const leadHours = Number(targetSlot.leadTimeHours) || 48;
-  let leadPts = 15;
+  let leadPts;
   if (leadHours >= 72) {
     leadPts = 35;
   } else if (leadHours >= 48) {
@@ -177,7 +177,7 @@ export function calculateTimeFitScore(
   }
 
   const utilRatio = dur / slot;
-  let durPts = 25;
+  let durPts;
   if (utilRatio >= 0.75 && utilRatio <= 0.95) {
     durPts = 70; // Goldilocks zone: 75% to 95% slot utilization
   } else if (utilRatio >= 0.50 && utilRatio < 0.75) {

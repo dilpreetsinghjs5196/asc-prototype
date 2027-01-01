@@ -39,8 +39,7 @@ import {
   getBudgetVarianceLineItems,
   getBvaExecutiveTelemetry,
   approveAndFreezeBudget,
-  saveVarianceExplanation,
-  isExpenseOrCostCategory
+  saveVarianceExplanation
 } from '../services/budgetVarianceService.js';
 import { buildLiveManagementPnlAndCash } from '../services/liveCaseLogAnalyticsService.js';
 import { loadFacilityOpexConfig, FacilityBaselineInputsBar } from '../utils/facilityOpexConfig.js';

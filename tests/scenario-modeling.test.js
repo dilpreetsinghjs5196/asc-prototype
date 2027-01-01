@@ -17,19 +17,14 @@ import { fileURLToPath } from 'node:url';
 
 import {
   SCENARIO_STATUSES,
-  SCENARIO_TYPES,
   OR_CAPACITY_CONSTANTS,
   BASELINE_NAPLES_OPERATING_DATA,
   matchesFacilityId,
-  computeScenarioHash,
   calculateScenarioProjections,
   resetLiveScenarioState,
-  getFacilityScenarios,
   getScenarioByIdOrCode,
   getScenarioTelemetry,
-  getScenarioComparativeMatrix,
-  approveAndFreezeScenario,
-  INITIAL_FACILITY_SCENARIOS
+  approveAndFreezeScenario
 } from '../src/services/scenarioModelingService.js';
 
 import * as libScenarioModelingService from '../src/lib/scenarioModelingService.js';

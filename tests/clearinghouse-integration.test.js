@@ -18,8 +18,6 @@ import path from 'node:path';
 import service, {
   NAPLES_FACILITY_ID,
   normalizeFacilityId,
-  computeClearinghouseProvenanceSeal,
-  maskClearinghouseSecret,
   validateWediSnip,
   validate835Balancing,
   parse277CaStatus,
@@ -27,13 +25,7 @@ import service, {
   getClearinghouseConnectorConfig,
   getClearinghouseTelemetry,
   getClearinghouseTransmissionBatches,
-  getClearinghouseClaimRecords,
-  getClearinghouseRemitAdjudications,
-  getClearinghouseExceptions,
-  testClearinghouseConnection,
-  triggerClearinghouseBatchDispatch,
-  ingest835RemittanceBatch,
-  resolveClearinghouseException
+  triggerClearinghouseBatchDispatch
 } from '../src/services/clearinghouseIntegrationService.js';
 
 import * as facade from '../src/lib/clearinghouseIntegrationService.js';

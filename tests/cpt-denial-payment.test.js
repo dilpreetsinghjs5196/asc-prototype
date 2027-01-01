@@ -6,7 +6,6 @@ import { fileURLToPath } from 'node:url';
 
 import {
   PAYMENT_PERFORMANCE_TIERS,
-  DENIAL_BENCHMARKS,
   COMMON_CARC_CODES,
   calculateDenialRate,
   calculateCleanClaimRate,

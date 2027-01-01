@@ -335,14 +335,14 @@ export const payerRateService = {
   adjudicateEncounter({
     caseId,
     facilityId,
-    dateOfService,
-    contractVersionId,
+    dateOfService: _dateOfService,
+    contractVersionId: _contractVersionId,
     procedures = [],
     implants = [],
     stopLossThreshold = 75000.00,
     stopLossPct = 0.6500,
     mpprRule = 'CMS_STANDARD_50',
-    dryRun = false
+    dryRun: _dryRun = false
   }) {
     let totalBilledCharges = 0;
     procedures.forEach(p => {
@@ -401,8 +401,8 @@ export const payerRateService = {
     implants.forEach((imp, idx) => {
       const cost = parseFloat(imp.invoice_cost || imp.acquisition_cost || 0);
       const threshold = 250.00;
-      let lineAllowable = 0;
-      let trace = '';
+      let lineAllowable;
+      let trace;
 
       if (packagedCodes.has(imp.code || imp.cpt_code)) {
         lineAllowable = 0.00;
@@ -431,9 +431,9 @@ export const payerRateService = {
 
     // STEP 6, 7 & 8: Procedure Line Adjudication & J8 Device Offset Handling
     const ratedProcs = procedures.map((proc, idx) => {
-      let baseAllowable = 0;
+      let baseAllowable;
       let j8OffsetDeducted = 0;
-      let trace = '';
+      let trace;
 
       if (packagedCodes.has(proc.cpt_code)) {
         return {

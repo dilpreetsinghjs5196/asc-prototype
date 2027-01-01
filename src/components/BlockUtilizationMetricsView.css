@@ -63,7 +63,7 @@
   display: inline-flex;
   align-items: center;
   padding: 0.2rem 0.5rem;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 700;
   border-radius: 4px;
   letter-spacing: 0.05em;
@@ -94,7 +94,7 @@
   line-height: 1.5;
 }
 
-.header-actions {
+.or-blockutil-container .header-actions {
   display: flex;
   align-items: center;
   gap: 0.75rem;
@@ -110,7 +110,7 @@
   gap: 1rem;
 }
 
-.metric-card {
+.or-blockutil-container .metric-card {
   background-color: var(--bg-card);
   border: 1px solid var(--border-card, var(--border-color));
   border-radius: var(--radius-card, 10px);
@@ -122,7 +122,7 @@
   transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
 }
 
-.metric-card:hover {
+.or-blockutil-container .metric-card:hover {
   transform: translateY(-2px);
   box-shadow: var(--shadow-md);
 }
@@ -148,7 +148,7 @@
   letter-spacing: 0.03em;
 }
 
-.metric-value {
+.or-blockutil-container .metric-value {
   font-size: 1.625rem;
   font-weight: 700;
   color: var(--text-primary);
@@ -157,7 +157,7 @@
 }
 
 .metric-footer {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--text-muted);
   line-height: 1.4;
 }
@@ -171,7 +171,7 @@
   padding-bottom: 6px;
 }
 
-.tab-btn {
+.or-blockutil-container .tab-btn {
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
@@ -179,7 +179,7 @@
   background: transparent;
   border: none;
   border-bottom: 2px solid transparent;
-  font-size: 0.8rem;
+  font-size: 0.92rem;
   font-weight: 600;
   color: var(--text-secondary);
   cursor: pointer;
@@ -188,17 +188,17 @@
   border-radius: 6px 6px 0 0;
 }
 
-.tab-btn:hover {
+.or-blockutil-container .tab-btn:hover {
   color: var(--color-teal);
   background-color: var(--bg-hover);
 }
 
-.tab-btn:focus-visible {
+.or-blockutil-container .tab-btn:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
 }
 
-.tab-btn.active {
+.or-blockutil-container .tab-btn.active {
   color: var(--color-teal);
   border-bottom-color: var(--color-teal);
   background-color: rgba(13, 148, 136, 0.1);
@@ -308,7 +308,7 @@
 }
 
 .table-hint {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--text-muted);
   margin-left: 0.5rem;
 }
@@ -332,7 +332,7 @@
   background-color: var(--bg-table-head, var(--bg-subtab));
   color: var(--text-secondary);
   font-weight: 600;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   text-transform: uppercase;
   letter-spacing: 0.03em;
   padding: 0.75rem 1rem;
@@ -371,13 +371,13 @@
 }
 
 .block-subname {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   color: var(--text-muted);
 }
 
 .badge-room {
   font-weight: 700;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: #0369a1;
   background-color: rgba(2, 132, 199, 0.12);
   border: 1px solid rgba(2, 132, 199, 0.25);
@@ -398,12 +398,12 @@
 }
 
 .cell-subtext {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   color: var(--text-muted);
 }
 
 .compliance-pill {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 700;
   padding: 3px 8px;
   border-radius: 4px;
@@ -435,7 +435,7 @@
 
 .rank-badge {
   font-weight: 800;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   padding: 3px 8px;
   border-radius: 4px;
   font-variant-numeric: tabular-nums;
@@ -446,7 +446,7 @@
 .rank-std { background-color: var(--bg-subtab); color: var(--text-secondary); }
 
 .status-pill {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 700;
   padding: 3px 8px;
   border-radius: 4px;
@@ -454,13 +454,13 @@
 }
 
 .rationale-text {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary);
   line-height: 1.4;
 }
 
 .approver-text {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   color: var(--text-muted);
 }
 
@@ -510,7 +510,7 @@
   color: #ffffff;
   border: 1px solid var(--color-teal, #0f766e);
   border-radius: 5px;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 600;
   cursor: pointer;
   transition: background-color 0.15s ease, box-shadow 0.15s ease;
@@ -525,7 +525,7 @@
   box-shadow: var(--focus-ring);
 }
 
-.btn-primary {
+.or-blockutil-container .btn-primary {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
@@ -540,17 +540,17 @@
   transition: all 0.15s ease-in-out;
 }
 
-.btn-primary:hover {
+.or-blockutil-container .btn-primary:hover {
   background-color: #0369a1;
   border-color: #0369a1;
 }
 
-.btn-primary:focus-visible {
+.or-blockutil-container .btn-primary:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
 }
 
-.btn-secondary {
+.or-blockutil-container .btn-secondary {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
@@ -565,14 +565,14 @@
   transition: all 0.15s ease-in-out;
 }
 
-.btn-secondary:hover {
+.or-blockutil-container .btn-secondary:hover {
   background: var(--hover-bg);
   color: var(--hover-text);
   --text-secondary: var(--hover-text-soft);
   --text-muted: var(--hover-text-soft);
 }
 
-.btn-secondary:focus-visible {
+.or-blockutil-container .btn-secondary:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
 }
@@ -631,7 +631,7 @@
   align-items: center;
   gap: 0.3rem;
   margin-top: 0.45rem;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 600;
   color: var(--color-blue, #0284c7);
 }
@@ -645,7 +645,7 @@
 }
 
 .hoarding-formula-label {
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -661,7 +661,7 @@
 }
 
 .hoarding-formula-sub {
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary);
   line-height: 1.45;
 }
@@ -689,7 +689,7 @@
 }
 
 .hoarding-kpi-label {
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   font-weight: 700;
   text-transform: uppercase;
   color: var(--text-muted);
@@ -702,7 +702,7 @@
 }
 
 .hoarding-kpi-sub {
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   color: var(--text-secondary);
 }
 
@@ -735,7 +735,7 @@
   margin-top: 0.15rem;
   padding: 0.1rem 0.45rem;
   border-radius: 999px;
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 600;
 }
 
@@ -890,7 +890,7 @@
 .text-slate { color: var(--text-secondary, #475569); }
 .text-crimson { color: var(--color-red, #dc2626); }
 .font-bold { font-weight: 700; }
-.font-small { font-size: 0.6875rem; }
+.font-small { font-size: 0.75rem; }
 
 /* ==============================================================================
    DARK MODE ENHANCEMENTS — MAESTRO CLINICAL OBSIDIAN/SLATE PALETTE
@@ -901,7 +901,7 @@
   color: var(--text-primary);
 }
 
-[data-theme="dark"] .metric-card,
+[data-theme="dark"] .or-blockutil-container .metric-card,
 [data-theme="dark"] .blockutil-filter-bar,
 [data-theme="dark"] .table-card,
 [data-theme="dark"] .table-header-info {
@@ -961,7 +961,7 @@
 
 @media print {
   .or-blockutil-tabs,
-  .header-actions,
+  .or-blockutil-container .header-actions,
   .blockutil-filter-bar,
   .table-header-info select,
   .table-header-info button {

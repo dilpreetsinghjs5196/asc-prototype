@@ -452,7 +452,7 @@ export default function ImplantTaxonomyExplorer({
                 </div>
                 <div className="inspector-field">
                   <span className="inspector-label">Standard</span>
-                  <span className="inspector-value" style={{ fontSize: '0.72rem' }}>
+                  <span className="inspector-value" style={{ fontSize: '0.78rem' }}>
                     {DURATION_METADATA[selectedComponent.default_duration]?.regulatoryRef || 'FDA 21 CFR § 812.3'}
                   </span>
                 </div>

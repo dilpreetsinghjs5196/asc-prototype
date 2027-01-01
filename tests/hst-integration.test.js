@@ -16,17 +16,12 @@ import path from 'node:path';
 import service, {
   NAPLES_FACILITY_ID,
   normalizeFacilityId,
-  computeHstProvenanceSeal,
   validateHstMilestoneChronology,
   calculateHstTurnoverMinutes,
   auditHstCaseCharges,
   getHstConnectorConfig,
   getHstTelemetry,
-  getHstSyncBatches,
-  getHstCaseMappings,
-  getHstMilestones,
   getHstChargeItems,
-  testHstConnection,
   triggerManualHstSync
 } from '../src/services/hstIntegrationService.js';
 

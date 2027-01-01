@@ -9,7 +9,7 @@
   background-color: var(--bg-main);
   color: var(--text-primary);
   min-height: calc(100vh - 70px);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-family: var(--font-sans);
   box-sizing: border-box;
 }
 
@@ -150,7 +150,7 @@
 }
 
 .rcm-payments-kpi-label {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   color: var(--text-secondary);
   text-transform: uppercase;
@@ -165,7 +165,7 @@
 }
 
 .rcm-payments-kpi-sub {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   color: #64748b;
   margin-top: 6px;
 }
@@ -195,7 +195,7 @@
   border: none;
   border-bottom: 2px solid transparent;
   color: var(--text-secondary);
-  font-size: 0.8125rem;
+  font-size: 0.92rem;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.15s ease;
@@ -282,7 +282,7 @@
 }
 
 .rcm-payments-filter-label {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary);
   font-weight: 500;
 }
@@ -293,7 +293,7 @@
   border: 1px solid var(--border-color);
   border-radius: 8px;
   color: var(--text-primary);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   outline: none;
   cursor: pointer;
 }
@@ -325,7 +325,7 @@
   background: var(--bg-card-hover);
   color: var(--text-secondary);
   font-weight: 600;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   padding: 12px 14px;
@@ -351,7 +351,7 @@
   gap: 4px;
   padding: 3px 8px;
   border-radius: 6px;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.02em;
 }
@@ -454,7 +454,7 @@
 }
 
 .rcm-form-label {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   color: var(--text-secondary);
 }
@@ -490,7 +490,7 @@
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   line-height: 1.4;
 }
 
@@ -522,7 +522,7 @@
   border: 1px solid var(--border-color);
   border-radius: 6px;
   color: #0284c7;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 500;
   cursor: pointer;
   transition: all 0.15s ease;

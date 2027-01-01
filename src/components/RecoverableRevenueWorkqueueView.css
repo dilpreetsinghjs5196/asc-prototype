@@ -83,7 +83,7 @@
 }
 
 .clinical-badge {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.05em;
   padding: 0.2rem 0.5rem;
@@ -125,14 +125,14 @@
   margin: 0;
 }
 
-.header-actions {
+.rrw-container .header-actions {
   display: flex;
   gap: 0.75rem;
   align-items: center;
 }
 
 /* Button Variants */
-.btn-primary {
+.rrw-container .btn-primary {
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -147,16 +147,16 @@
   transition: background-color 0.15s ease;
 }
 
-.btn-primary:hover {
+.rrw-container .btn-primary:hover {
   background-color: #0369a1;
 }
 
-.btn-primary:focus-visible {
+.rrw-container .btn-primary:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
 }
 
-.btn-secondary {
+.rrw-container .btn-secondary {
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -171,19 +171,19 @@
   transition: all 0.15s ease;
 }
 
-.btn-secondary:hover {
+.rrw-container .btn-secondary:hover {
   background: var(--hover-bg);
   color: var(--hover-text);
   --text-secondary: var(--hover-text-soft);
   --text-muted: var(--hover-text-soft);
 }
 
-.btn-secondary:focus-visible {
+.rrw-container .btn-secondary:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
 }
 
-.btn-danger {
+.rrw-container .btn-danger {
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -197,11 +197,11 @@
   cursor: pointer;
 }
 
-.btn-danger:hover {
+.rrw-container .btn-danger:hover {
   background-color: #b91c1c;
 }
 
-.btn-danger:focus-visible {
+.rrw-container .btn-danger:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
 }
@@ -213,7 +213,7 @@
   gap: 1rem;
 }
 
-.kpi-card {
+.rrw-container .kpi-card {
   background-color: var(--bg-card);
   border: 1px solid var(--border-card, var(--border-color));
   border-radius: var(--radius-card, 0.75rem);
@@ -235,15 +235,15 @@
   align-items: center;
 }
 
-.kpi-label {
-  font-size: 0.75rem;
+.rrw-container .kpi-label {
+  font-size: 0.8125rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--text-muted);
 }
 
-.kpi-value {
+.rrw-container .kpi-value {
   font-size: 1.5rem;
   font-weight: 700;
   color: var(--text-primary);
@@ -251,7 +251,7 @@
 }
 
 .kpi-subtext {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--text-muted);
 }
 
@@ -277,7 +277,7 @@
   border: none;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 0.875rem;
+  font-size: 0.92rem;
   font-weight: 600;
   cursor: pointer;
   border-bottom: 2px solid transparent;
@@ -417,7 +417,7 @@
   color: var(--text-secondary);
   font-weight: 600;
   text-transform: uppercase;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   letter-spacing: 0.05em;
   padding: 0.75rem 1rem;
   border-bottom: 1px solid var(--border-color);
@@ -451,7 +451,7 @@
 }
 
 .tier-badge {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 700;
   padding: 0.2rem 0.45rem;
   border-radius: 0.25rem;
@@ -494,7 +494,7 @@
 }
 
 .source-domain-tag {
-  font-size: 0.625rem;
+  font-size: 0.75rem;
   color: var(--text-muted);
   text-transform: uppercase;
 }
@@ -518,7 +518,7 @@
 }
 
 .payer-subtext {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--text-muted);
 }
 
@@ -539,7 +539,7 @@
 }
 
 .item-note-snippet {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   color: var(--text-muted);
   white-space: nowrap;
   overflow: hidden;
@@ -560,7 +560,7 @@
 }
 
 .expected-val {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
 }
 
@@ -577,7 +577,7 @@
 }
 
 .touch-badge {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
@@ -588,7 +588,7 @@
   background-color: var(--status-danger-bg, rgba(220, 38, 38, 0.12));
   color: #dc2626;
   border-radius: 0.25rem;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 600;
 }
 
@@ -597,7 +597,7 @@
   display: inline-block;
   padding: 0.25rem 0.6rem;
   border-radius: 9999px;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 600;
   text-transform: capitalize;
   font-variant-numeric: tabular-nums;
@@ -619,7 +619,7 @@
   gap: 0.35rem;
   padding: 0.25rem 0.55rem;
   border-radius: 0.25rem;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 700;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
@@ -670,7 +670,7 @@
   border: none;
   padding: 0.25rem 0.55rem;
   border-radius: 0.25rem;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   cursor: pointer;
 }
@@ -722,7 +722,7 @@
   text-align: center;
 }
 
-.empty-state {
+.rrw-container .empty-state {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -863,13 +863,13 @@
   color: #0f766e;
 }
 
-.form-group {
+.rrw-container .form-group {
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
 }
 
-.form-group label {
+.rrw-container .form-group label {
   font-size: 0.8125rem;
   font-weight: 600;
   color: var(--text-secondary);
@@ -928,12 +928,12 @@
 }
 
 .spec-role-sub {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--text-muted);
 }
 
 .capacity-badge {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 700;
   padding: 0.2rem 0.5rem;
   border-radius: 0.25rem;
@@ -945,13 +945,13 @@
   color: #047857;
 }
 
-.badge-warning {
+.rrw-container .badge-warning {
   background-color: var(--status-danger-bg, rgba(239, 68, 68, 0.12));
   color: #b91c1c;
 }
 
 [data-theme="dark"] .badge-normal { color: #34d399; }
-[data-theme="dark"] .badge-warning { color: #f87171; }
+[data-theme="dark"] .rrw-container .badge-warning { color: #f87171; }
 
 .capacity-bar-track {
   height: 6px;
@@ -972,7 +972,7 @@
 .spec-metrics-row {
   display: flex;
   justify-content: space-between;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
@@ -1031,18 +1031,18 @@
 
 .timeline-action {
   font-weight: 700;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--color-sky, #0284c7);
 }
 
 .timeline-date {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
 
 .timeline-actor {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary);
   margin-bottom: 0.25rem;
 }
@@ -1057,7 +1057,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   color: var(--text-muted);
   background-color: var(--bg-card);
   border: 1px solid var(--border-color);

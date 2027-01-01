@@ -1,12 +1,10 @@
-import { test, describe, it } from 'node:test';
+import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
-  AI_TOOLS_REGISTRY,
-  AI_RBAC_PERMISSIONS,
   sanitizePromptInput,
   hasToolPermission,
   generateExecutionHash,
@@ -247,7 +245,8 @@ describe('Phase C0 — Secure AI Analyst Architecture & Tool Gateway Suite', () 
     it('Ask ASCANALYST supports expanded ASC domains and grounded LLM synthesis with offline fallback', async () => {
       const session = { facilityId: 'fac-1', userId: 'usr-1', role: 'facility_admin' };
       const surgeonRes = aiAnalystLib.processAnalystQuery('Who are our top surgeons by revenue?', [], session);
-      assert.ok(surgeonRes.toolsInvoked.includes('getSurgeonIntelligenceSummary'));
+      assert.ok(surgeonRes.toolsInvoked.includes('getSurgeonIntelligenceProfile'));
+      assert.equal(surgeonRes.auditLogs[0]?.status, 'SUCCESS');
 
       const cancelRes = aiAnalystLib.processAnalystQuery('How many cancelled cases do we have?', [], session);
       assert.ok(cancelRes.markdownText.includes('Surgical Case'));
@@ -274,6 +273,64 @@ describe('Phase C0 — Secure AI Analyst Architecture & Tool Gateway Suite', () 
         async () => { throw new Error('Offline'); }
       );
       assert.ok(fallbackRes.toolsInvoked.includes('getPayerIntelligenceSummary'));
+    });
+
+    it('enforces cfo RBAC across AI services, blocks offline overwrite, intercepts hallucinations, and fails closed in AIAnalystView', async () => {
+      const { hasAiPermission, AI_PERMISSIONS } = await import('../src/services/aiPermissionsService.js');
+      const { checkToolAuthorization } = await import('../src/services/aiToolGatewayService.js');
+
+      assert.equal(hasAiPermission('cfo', AI_PERMISSIONS.CHAT), true);
+      assert.equal(hasAiPermission('cfo', AI_PERMISSIONS.VIEW_FINANCIAL), true);
+      assert.equal(hasAiPermission('cfo', AI_PERMISSIONS.TOOL_EXECUTE), true);
+      assert.equal(hasAiPermission('cfo', AI_PERMISSIONS.APPROVE_ACTION), true);
+      assert.equal(hasAiPermission('cfo', AI_PERMISSIONS.VIEW_PHI), false, 'CFO AI tool calls stay Safe Harbor non-PHI');
+
+      assert.equal(aiAnalystLib.hasToolPermission('cfo', 'ai:execute_tool'), true);
+      assert.equal(aiAnalystLib.hasToolPermission('cfo', 'getFacilityExecutiveKpis'), true);
+      assert.equal(aiAnalystLib.hasToolPermission('cfo', 'getPayerContractPerformance'), true);
+      assert.equal(aiAnalystLib.hasToolPermission('finance', 'getCptEconomicsProfile'), true);
+      assert.equal(aiAnalystLib.hasToolPermission('cfo', 'ai:view_phi'), false);
+
+      const gwFin = checkToolAuthorization('facility_executive_kpis_synthesis', { role: 'cfo', facilityId: 'fac-1' });
+      assert.equal(gwFin.authorized, true);
+      const gwRcm = checkToolAuthorization('payer_contract_performance_leakage', { role: 'cfo', facilityId: 'fac-1' });
+      assert.equal(gwRcm.authorized, true);
+
+      const cfoSession = { facilityId: 'fac-1', userId: 'usr-cfo', role: 'cfo' };
+      // Offline proxy string must NOT overwrite deterministic CFO answer
+      const offlineStringRes = await aiAnalystLib.processAnalystQueryWithLLM(
+        'What is our payer performance?',
+        [],
+        cfoSession,
+        async () => 'AI Assistant is currently offline. Please configure GEMINI_API_KEY in Supabase Vault.'
+      );
+      assert.notEqual(offlineStringRes.llmEnhanced, true);
+      assert.equal(offlineStringRes.markdownText.includes('currently offline'), false);
+
+      // Prohibited clinical directive must be intercepted and fall back to deterministic answer
+      const directiveRes = await aiAnalystLib.processAnalystQueryWithLLM(
+        'What is our payer performance?',
+        [],
+        cfoSession,
+        async () => 'You should prescribe ibuprofen 800mg for every patient after surgery.'
+      );
+      assert.notEqual(directiveRes.llmEnhanced, true);
+      assert.equal(directiveRes.markdownText.toLowerCase().includes('prescribe ibuprofen'), false);
+
+      // Ungrounded hallucinated dollar figure must be intercepted
+      const ungroundedRes = await aiAnalystLib.processAnalystQueryWithLLM(
+        'What is our payer performance?',
+        [],
+        cfoSession,
+        async () => 'Verified total net revenue reached $9,876,543.21 this quarter.'
+      );
+      assert.notEqual(ungroundedRes.llmEnhanced, true);
+      assert.equal(ungroundedRes.markdownText.includes('$9,876,543.21'), false);
+
+      // AIAnalystView must fail closed to 'viewer', never 'facility_admin'
+      const viewSrc = fs.readFileSync(path.join(ROOT_DIR, 'src', 'components', 'AIAnalystView.jsx'), 'utf8');
+      assert.equal(viewSrc.includes("|| 'facility_admin'"), false);
+      assert.ok(viewSrc.includes("|| 'viewer'"));
     });
   });
 });

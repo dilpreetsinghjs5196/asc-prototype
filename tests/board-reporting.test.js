@@ -20,18 +20,13 @@ import {
   PACKAGE_STATUSES,
   SECTION_CODES,
   OR_CAPACITY_CONSTANTS,
-  INITIAL_FACILITY_BOARD_PACKAGES,
-  INITIAL_BOARD_PACKAGE_SECTIONS,
   matchesFacilityId,
-  computeBoardPackageHash,
   calculateBoardPackageKPIs,
   resetLiveBoardReportingState,
-  getFacilityBoardPackages,
   getBoardPackageByIdOrCode,
   getBoardPackageSections,
   getBoardPackageTelemetry,
-  publishAndFreezeBoardPackage,
-  generateBoardPackageDossier
+  publishAndFreezeBoardPackage
 } from '../src/services/boardReportingService.js';
 
 import * as libBoardReportingService from '../src/lib/boardReportingService.js';

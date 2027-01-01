@@ -13,28 +13,20 @@ import React, { useState, useEffect, useMemo } from 'react';
 import {
   TrendingUp,
   Layers,
-  ShieldCheck,
-  CheckCircle2,
-  AlertTriangle,
   FileText,
   DollarSign,
-  Search,
   RefreshCw,
   Download,
   Sparkles,
-  Lock,
-  Clock,
   Send,
   X,
   FileSpreadsheet,
-  Check,
   Building2,
   BarChart2
 } from 'lucide-react';
 import payerPatternService, {
   PATTERN_ROOT_CAUSES,
-  PATTERN_STATUSES,
-  BATCH_STATUSES
+  PATTERN_STATUSES
 } from '../lib/payerPatternService';
 import { buildLiveRcmViewPayloads } from '../services/liveCaseLogAnalyticsService';
 import './PayerUnderpaymentPatternsView.css';
@@ -466,13 +458,13 @@ export default function PayerUnderpaymentPatternsView({
                           <div style={{ fontWeight: 700, color: '#0284c7', fontFamily: 'monospace' }}>
                             {item.pattern_code}
                           </div>
-                          <div style={{ fontSize: '0.7rem', color: '#64748b' }}>
+                          <div style={{ fontSize: '0.78rem', color: '#64748b' }}>
                             {item.first_detected_date} to {item.last_detected_date}
                           </div>
                         </td>
                         <td>
                           <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{item.payer_name}</div>
-                          <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{item.plan_name}</div>
+                          <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>{item.plan_name}</div>
                         </td>
                         <td>
                           <span
@@ -490,7 +482,7 @@ export default function PayerUnderpaymentPatternsView({
                           <span style={{ fontWeight: 700, fontFamily: 'monospace', color: 'var(--text-secondary)' }}>
                             {item.cpt_hcpcs_code || 'Multiple'}
                           </span>
-                          <div style={{ fontSize: '0.75rem', color: '#64748b', maxWidth: '180px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                          <div style={{ fontSize: '0.8125rem', color: '#64748b', maxWidth: '180px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                             {item.procedure_name}
                           </div>
                         </td>
@@ -498,7 +490,7 @@ export default function PayerUnderpaymentPatternsView({
                           <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
                             {item.validated_claim_count} / {item.claim_count}
                           </div>
-                          <div style={{ fontSize: '0.7rem', color: '#10b981' }}>validated cases</div>
+                          <div style={{ fontSize: '0.78rem', color: '#10b981' }}>validated cases</div>
                         </td>
                         <td style={{ fontWeight: 700, color: '#10b981' }}>
                           ${item.validated_recoverable_amount.toFixed(2)}
@@ -508,7 +500,7 @@ export default function PayerUnderpaymentPatternsView({
                         </td>
                         <td>
                           <span style={{
-                            fontSize: '0.75rem',
+                            fontSize: '0.8125rem',
                             fontWeight: 700,
                             color: item.confidence_level === 'HIGH' ? '#10b981' : item.confidence_level === 'MEDIUM' ? '#f59e0b' : '#64748b'
                           }}>
@@ -531,7 +523,7 @@ export default function PayerUnderpaymentPatternsView({
                           <div style={{ display: 'flex', gap: '6px' }} onClick={(e) => e.stopPropagation()}>
                             <button
                               className="patterns-btn patterns-btn-secondary"
-                              style={{ padding: '4px 8px', fontSize: '0.75rem' }}
+                              style={{ padding: '4px 8px', fontSize: '0.8125rem' }}
                               onClick={() => { setSelectedPatternId(item.id); setActiveTab('claims'); }}
                               title="Inspect affected claims"
                             >
@@ -540,7 +532,7 @@ export default function PayerUnderpaymentPatternsView({
                             {!item.batch_opportunity && item.status !== 'EXPIRED' && (
                               <button
                                 className="patterns-btn patterns-btn-primary"
-                                style={{ padding: '4px 8px', fontSize: '0.75rem' }}
+                                style={{ padding: '4px 8px', fontSize: '0.8125rem' }}
                                 onClick={() => { setSelectedPatternId(item.id); setBatchModalOpen(true); }}
                                 title="Create Batch Recovery Opportunity"
                               >
@@ -593,19 +585,19 @@ export default function PayerUnderpaymentPatternsView({
           {selectedImpact && (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' }}>
               <div style={{ padding: '12px 14px', background: 'var(--bg-subtab)', borderRadius: '8px', border: '1px solid var(--border-card)' }}>
-                <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Avg Variance Per Encounter</div>
+                <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>Avg Variance Per Encounter</div>
                 <div style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-primary)' }}>${Number(selectedImpact.averageShortPayPerCase ?? selectedImpact.avgPerClaim ?? 0).toFixed(2)}</div>
               </div>
               <div style={{ padding: '12px 14px', background: 'var(--bg-subtab)', borderRadius: '8px', border: '1px solid var(--border-card)' }}>
-                <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Estimated Monthly Frequency</div>
+                <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>Estimated Monthly Frequency</div>
                 <div style={{ fontSize: '1.2rem', fontWeight: 700, color: '#0284c7' }}>{selectedImpact.monthlyFrequency ?? selectedImpact.claimCount ?? 0} cases / mo</div>
               </div>
               <div style={{ padding: '12px 14px', background: 'var(--bg-subtab)', borderRadius: '8px', border: '1px solid var(--border-card)' }}>
-                <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Projected Annual Leakage</div>
+                <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>Projected Annual Leakage</div>
                 <div style={{ fontSize: '1.2rem', fontWeight: 700, color: '#ef4444' }}>${Number(selectedImpact.projectedAnnualExposure ?? selectedImpact.annualizedProjection ?? 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</div>
               </div>
               <div style={{ padding: '12px 14px', background: 'var(--bg-subtab)', borderRadius: '8px', border: '1px solid var(--border-card)' }}>
-                <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Earliest Filing Deadline</div>
+                <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>Earliest Filing Deadline</div>
                 <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#f59e0b' }}>{selectedPattern.earliest_filing_deadline || 'N/A'}</div>
               </div>
             </div>
@@ -709,7 +701,7 @@ export default function PayerUnderpaymentPatternsView({
                       <td>
                         <button
                           className="patterns-btn patterns-btn-secondary"
-                          style={{ padding: '4px 8px', fontSize: '0.75rem' }}
+                          style={{ padding: '4px 8px', fontSize: '0.8125rem' }}
                           onClick={() => handleOpenDemandLetter(b.pattern_id)}
                         >
                           Demand Letter
@@ -743,7 +735,7 @@ export default function PayerUnderpaymentPatternsView({
                       <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{name}</span>
                       <span style={{ fontWeight: 700, color: '#10b981' }}>${totalExposure.toFixed(2)}</span>
                     </div>
-                    <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                    <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
                       {payerPatterns.length} systemic pattern(s) across {claimSum} surgical cases
                     </div>
                   </div>
@@ -768,7 +760,7 @@ export default function PayerUnderpaymentPatternsView({
                       <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{PATTERN_ROOT_CAUSES[rc].label}</span>
                       <span style={{ fontWeight: 700, color: '#f59e0b' }}>${totalVal.toFixed(2)}</span>
                     </div>
-                    <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                    <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
                       {matching.length} pattern cohort(s) | {PATTERN_ROOT_CAUSES[rc].description}
                     </div>
                   </div>
@@ -861,7 +853,7 @@ export default function PayerUnderpaymentPatternsView({
               </button>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', padding: '8px 12px', background: 'var(--bg-subtab)', borderRadius: '6px' }}>
+              <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', padding: '8px 12px', background: 'var(--bg-subtab)', borderRadius: '6px' }}>
                 <strong style={{ color: '#0284c7' }}>Executive Notice:</strong> This demand package bundles all constituent claims into an authoritative consolidated appeal letter for payer contracting departments.
               </div>
               <textarea

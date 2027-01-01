@@ -20,18 +20,12 @@ import {
   REVIEW_ACTION_TYPES,
   determineApprovalTier,
   computeDecisionHash,
-  SEED_APPROVAL_REQUESTS,
-  SEED_APPROVAL_ACTIONS,
   resetApprovalStore,
   getApprovalQueue,
   getApprovalById,
-  getApprovalForAction,
-  submitForApproval,
   reviewApproval,
   executeApprovedAction,
-  getApprovalAuditActions,
-  getApprovalTelemetry,
-  matchesFacilityId
+  getApprovalTelemetry
 } from '../src/services/recommendationApprovalService.js';
 
 import * as libApprovalService from '../src/lib/recommendationApprovalService.js';
@@ -262,7 +256,6 @@ describe('Phase D3: Recommendation Human Approval Workflow Engine', () => {
   });
 
   test('11. Dual re-export facade parity between service and lib', () => {
-    const serviceKeys = Object.keys(import('../src/services/recommendationApprovalService.js'));
     for (const key of ['determineApprovalTier', 'computeDecisionHash', 'getApprovalQueue', 'submitForApproval', 'reviewApproval', 'executeApprovedAction', 'getApprovalTelemetry']) {
       assert.ok(typeof libApprovalService[key] === 'function', `lib must re-export function: ${key}`);
     }

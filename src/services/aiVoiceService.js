@@ -437,8 +437,8 @@ export function routeVoiceIntent(sessionId, spokenText, userContext = {}) {
   }
 
   // 4. Intent & Deterministic C3 Tool Matching
-  let toolId = 'case_financial_ledger_query';
-  let spokenResponse = '';
+  let toolId;
+  let spokenResponse;
   const params = {};
 
   if (lower.includes('preference card') || lower.includes('shaver') || lower.includes('blade')) {

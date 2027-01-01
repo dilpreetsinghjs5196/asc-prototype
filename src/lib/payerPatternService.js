@@ -769,7 +769,7 @@ export class PayerPatternStore {
 
     const newPatterns = [];
 
-    clusters.forEach((claimsInCluster, key) => {
+    clusters.forEach((claimsInCluster, _key) => {
       const sample = claimsInCluster[0];
       const check = qualifiesAsPattern(claimsInCluster);
       const earliestDeadline = calculateEarliestDeadline(claimsInCluster);

@@ -14,8 +14,7 @@ import {
   financialCompletenessService,
   COMPLETENESS_TRUST_TIERS,
   TRUST_TIER_CONFIG,
-  SCORING_DIMENSIONS,
-  roundToTwo
+  SCORING_DIMENSIONS
 } from '../src/lib/financialCompletenessService.js';
 
 const __filename = fileURLToPath(import.meta.url);

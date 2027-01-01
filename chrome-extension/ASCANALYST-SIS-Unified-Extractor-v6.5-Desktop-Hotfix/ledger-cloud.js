@@ -176,7 +176,7 @@ async function startScheduledDaily(){
  let chosen=null;
  for(const tab of tabs){
   if(!tab.id)continue;
-  try{const dt=await gridDate(tab.id);if(dt.iso){await unifiedVerify(tab.id);chosen=tab;break}}catch{}
+  try{const dt=await gridDate(tab.id);if(dt.iso){await unifiedVerify(tab.id);chosen=tab;break}}catch{/* skip unverified tab */}
  }
  if(!chosen){await recordDailyResult(target.iso,'NEEDS_ATTENTION','No logged-in SIS Schedule Grid found. Open SIS and retry; scheduled extraction was not completed.');return;}
  let date;
@@ -474,7 +474,7 @@ async function scanUpcomingBookings(){
  await chrome.storage.session.set({ascanalystStop:false});
  if(upcomingScanRunning)throw Error('A booking scan is already running');
  upcomingScanRunning=true;
- let chosen=null,original=null,restoreError=null,summary=null;
+ let chosen=null,original=null;
  try{
   const config=await getConfig();
   // The local booking inventory may be exported without Supabase credentials.
@@ -491,7 +491,7 @@ async function scanUpcomingBookings(){
   const pending=(await chrome.storage.local.get('ascanalystScheduledPending')).ascanalystScheduledPending;
   if(batch.running||month.running||pending)throw Error('Another extraction is running; booking scan deferred');
   const tabs=await chrome.tabs.query({url:['https://*.siscomplete.cloud/*']});
-  for(const t of tabs){if(!t.id)continue;try{if((await gridDate(t.id)).iso){await unifiedVerify(t.id);chosen=t;break;}}catch{}}
+  for(const t of tabs){if(!t.id)continue;try{if((await gridDate(t.id)).iso){await unifiedVerify(t.id);chosen=t;break;}}catch{/* skip unverified tab */}}
   if(!chosen)throw Error('Open an authorized SIS Schedule Grid in this Chrome profile');
   original=(await gridDate(chosen.id)).iso;
   const first=floridaParts().iso;
@@ -557,7 +557,7 @@ async function scanUpcomingBookings(){
    try{
     current=await waitForGridDay(chosen.id,today);
     if(current.iso<=today){failures.push({date:today,reason:'SIS_DID_NOT_ADVANCE_FORWARD'});break;}
-   }catch(e){failures.push({date:today,reason:'SIS_DATE_NOT_READY'});break;}
+   }catch{failures.push({date:today,reason:'SIS_DATE_NOT_READY'});break;}
    await chrome.storage.session.set({[BOOKING_CHECKPOINT]:{facilityId:config.facilityId,rangeStart:first,rangeEnd:last,days:[...visited],entries,failures,nextDate:current.iso,updatedAt:new Date().toISOString()}});
   }
   const allDates=eachCivilDay(first,last);
@@ -574,7 +574,7 @@ async function scanUpcomingBookings(){
   const added=[...currentStable].filter(([id,x])=>commonDays.has(x.schedule_date)&&!oldStable.has(id)).length;
   const removed=[...oldStable].filter(([id,x])=>commonDays.has(x.schedule_date)&&!currentStable.has(id)).length;
   const ambiguous=entries.filter(x=>!stable(x)).length;
-  summary={snapshotKey:key,capturedAt:new Date().toISOString(),rangeStart:first,rangeEnd:last,visitedDays:visited.size,unverifiedDates:unverified,appointments:entries.length,added,removed,ambiguous,failures:failures.length,firstFailure:failures[0]||null,status:coverageComplete?'COMPLETE':'PARTIAL',cloudStatus:cloudReady?'NOT_SENT':'LOCAL_ONLY'};
+  const summary={snapshotKey:key,capturedAt:new Date().toISOString(),rangeStart:first,rangeEnd:last,visitedDays:visited.size,unverifiedDates:unverified,appointments:entries.length,added,removed,ambiguous,failures:failures.length,firstFailure:failures[0]||null,status:coverageComplete?'COMPLETE':'PARTIAL',cloudStatus:cloudReady?'NOT_SENT':'LOCAL_ONLY'};
   await chrome.storage.session.set({[key]:{days:[...visited],entries,capturedAt:summary.capturedAt},ascanalystBookingsSummary:summary});
   if((await chrome.storage.session.get('ascanalystStop')).ascanalystStop===true)throw Error('Stopped by user — no cloud upload attempted');
   if(cloudReady){
@@ -600,8 +600,14 @@ async function scanUpcomingBookings(){
   if(chosen?.id&&original&&(await chrome.storage.session.get('ascanalystStop')).ascanalystStop!==true){
    try{
     const current=await gridDate(chosen.id);
-    if(current.iso!==original){const restored=await alignGridDate(chosen.id,original);if(restored.iso!==original)throw Error('Restored date differs');}
-   }catch(e){restoreError=String(e.message||e);await chrome.storage.local.set({ascanalystGridRestoreWarning:`SIS grid date restore failed; manually select ${original}. ${restoreError}`});await saveStatus(`WARNING: SIS Schedule Grid could not be restored to ${original}.`);}
+    if(current.iso!==original){
+     const restored=await alignGridDate(chosen.id,original);
+     if(restored.iso!==original){
+      await chrome.storage.local.set({ascanalystGridRestoreWarning:`SIS grid date restore failed; manually select ${original}. Restored date differs`});
+      await saveStatus(`WARNING: SIS Schedule Grid could not be restored to ${original}.`);
+     }
+    }
+   }catch(e){const restoreError=String(e.message||e);await chrome.storage.local.set({ascanalystGridRestoreWarning:`SIS grid date restore failed; manually select ${original}. ${restoreError}`});await saveStatus(`WARNING: SIS Schedule Grid could not be restored to ${original}.`);}
   }
   upcomingScanRunning=false;
  }

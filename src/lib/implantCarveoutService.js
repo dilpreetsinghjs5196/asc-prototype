@@ -203,7 +203,7 @@ export function calculateExpectedCarveout(reimbursementModel, invoiceCost, optio
   const qty = Math.max(1, Number(options.quantityImplanted) || 1);
   const cap = options.maxReimbursementCap ? Number(options.maxReimbursementCap) : null;
 
-  let expected = 0.00;
+  let expected;
 
   switch (reimbursementModel) {
     case 'INVOICE_COST_PLUS_PERCENT':

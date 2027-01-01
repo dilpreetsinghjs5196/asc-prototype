@@ -93,8 +93,6 @@ function StatusPill({ text, variant = 'rc-status-pill--neutral' }) {
   );
 }
 
-const distinct = (items, fn) => [...new Set(items.map(fn).filter(Boolean))].sort();
-
 function FilterField({ name, value, onChange, options }) {
   return (
     <label className="rc-field">
@@ -660,14 +658,14 @@ export default function ReportCenterView({ activeFacility, surgeries = [], userR
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
-                    <span style={{ fontSize: '0.7rem', fontWeight: 700, color: '#0f766e' }}>{id}</span>
+                    <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#0f766e' }}>{id}</span>
                     <StatusPill
                       text={def.effectiveStatus || def.implementationStatus}
                       variant={STATUS_PILL_CLASS[def.effectiveStatus || def.implementationStatus]}
                     />
                   </div>
                   <strong style={{ fontSize: '0.84rem', lineHeight: 1.25 }}>{label}</strong>
-                  <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary, #475569)' }}>{audience}</span>
+                  <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary, #475569)' }}>{audience}</span>
                 </button>
               ))}
             </div>
@@ -1034,7 +1032,7 @@ export default function ReportCenterView({ activeFacility, surgeries = [], userR
                           const pIn = eff.type === 'CUSTOM' ? { type: 'CUSTOM', start: eff.start, end: eff.end } : { type: eff.type, anchorDate: eff.anchorDate };
                           const rp = resolvePeriod(pIn, tz);
                           return (
-                            <div className="rc-field" style={{ justifyContent: 'flex-end', fontSize: '0.75rem', color: 'var(--text-secondary, #64748b)' }}>
+                            <div className="rc-field" style={{ justifyContent: 'flex-end', fontSize: '0.8125rem', color: 'var(--text-secondary, #64748b)' }}>
                               <span className="rc-field-label">Date range</span>
                               <span>{rp.start} → {rp.end}</span>
                             </div>

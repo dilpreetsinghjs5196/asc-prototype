@@ -586,7 +586,7 @@ class BlockScheduleStore {
     return this.blocks.find(b => b.id === id) || null;
   }
 
-  addBlock(blockData, staffingWindows = []) {
+  addBlock(blockData, _staffingWindows = []) {
     const allocatedMinutes = calculateShiftMinutes(blockData.start_time, blockData.end_time);
     if (allocatedMinutes <= 0) {
       throw new Error('Invalid block time window: End time must be after start time.');
@@ -627,7 +627,7 @@ class BlockScheduleStore {
     return candidate;
   }
 
-  updateBlock(id, updates, staffingWindows = []) {
+  updateBlock(id, updates, _staffingWindows = []) {
     const index = this.blocks.findIndex(b => b.id === id);
     if (index === -1) {
       throw new Error(`Block definition with id ${id} not found.`);

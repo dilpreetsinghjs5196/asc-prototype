@@ -1,25 +1,14 @@
 import React, { useState, useMemo } from 'react';
 import {
   Target,
-  Layers,
   Sliders,
   CheckCircle,
-  AlertCircle,
   Lock,
-  ChevronDown,
-  ChevronRight,
   ShieldCheck,
   X,
-  Clock,
-  ArrowUpRight,
-  ArrowDownRight,
   DollarSign,
   TrendingUp,
   Activity,
-  FileSpreadsheet,
-  PieChart,
-  HelpCircle,
-  BarChart3,
   RefreshCw
 } from 'lucide-react';
 import {
@@ -48,7 +37,7 @@ export default function BreakEvenView({
   const isLiveMode = Array.isArray(surgeries);
   const [opexConfig, setOpexConfig] = useState(() => loadFacilityOpexConfig(facilityId));
 
-  const [modelCode, setModelCode] = useState('BE2026_M10_BASE');
+  const [modelCode] = useState('BE2026_M10_BASE');
   const [showDrawer, setShowDrawer] = useState(false);
   const [freezeNotice, setFreezeNotice] = useState(null);
 

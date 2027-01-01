@@ -99,7 +99,7 @@
   flex-direction: column;
 }
 
-.stat-value {
+.facility-mgmt-container .stat-value {
   font-size: 1.5rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -107,7 +107,7 @@
   line-height: 1.2;
 }
 
-.stat-label {
+.facility-mgmt-container .stat-label {
   font-size: 0.8rem;
   color: var(--text-secondary, #64748b);
   text-transform: uppercase;
@@ -236,7 +236,7 @@
 
 .facility-id-tag {
   font-family: ui-monospace, monospace;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   background: rgba(100, 116, 139, 0.1);
   color: var(--text-secondary, #64748b);
   padding: 2px 6px;
@@ -258,7 +258,7 @@
   gap: 5px;
   padding: 4px 10px;
   border-radius: 20px;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.4px;
@@ -328,7 +328,7 @@
 }
 
 .admin-title-label {
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   text-transform: uppercase;
   color: var(--text-muted, #94a3b8);
   font-weight: 700;
@@ -356,7 +356,7 @@
   color: var(--text-secondary, #475569);
   padding: 3px 8px;
   border-radius: 6px;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 500;
   border: 1px solid var(--border-color, #e2e8f0);
 }
@@ -393,7 +393,7 @@
 }
 
 /* Buttons */
-.btn-primary {
+.facility-mgmt-container .btn-primary {
   background: #2563eb;
   color: white;
   border: none;
@@ -408,11 +408,11 @@
   transition: background 0.15s, transform 0.1s;
 }
 
-.btn-primary:hover {
+.facility-mgmt-container .btn-primary:hover {
   background: #1d4ed8;
 }
 
-.btn-secondary {
+.facility-mgmt-container .btn-secondary {
   background: var(--bg-card, #ffffff);
   color: var(--text-primary, #334155);
   border: 1px solid var(--border-color, #cbd5e1);
@@ -427,16 +427,16 @@
   transition: all 0.15s;
 }
 
-.btn-secondary:hover {
+.facility-mgmt-container .btn-secondary:hover {
   background: var(--hover-bg);
   color: var(--hover-text);
   --text-secondary: var(--hover-text-soft);
   --text-muted: var(--hover-text-soft);
 }
 
-.btn-sm {
+.facility-mgmt-container .btn-sm {
   padding: 6px 10px;
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   border-radius: 6px;
 }
 
@@ -544,24 +544,24 @@
   gap: 16px;
 }
 
-.form-group {
+.facility-mgmt-container .form-group {
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
 
-.form-group label {
+.facility-mgmt-container .form-group label {
   font-size: 0.82rem;
   font-weight: 600;
   color: var(--text-secondary, #334155);
 }
 
-.form-group label .required {
+.facility-mgmt-container .form-group label .required {
   color: #ef4444;
   margin-left: 2px;
 }
 
-.form-control {
+.facility-mgmt-container .form-control {
   padding: 9px 12px;
   border: 1px solid var(--border-color, #cbd5e1);
   border-radius: 8px;
@@ -572,7 +572,7 @@
   transition: border-color 0.15s, box-shadow 0.15s;
 }
 
-.form-control:focus {
+.facility-mgmt-container .form-control:focus {
   border-color: #3b82f6;
   box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
 }
@@ -629,10 +629,10 @@
 
 .facility-search-input:focus-visible,
 .facility-select:focus-visible,
-.btn-primary:focus-visible,
-.btn-secondary:focus-visible,
+.facility-mgmt-container .btn-primary:focus-visible,
+.facility-mgmt-container .btn-secondary:focus-visible,
 .modal-close-btn:focus-visible,
-.form-control:focus-visible {
+.facility-mgmt-container .form-control:focus-visible {
   outline: 2px solid var(--color-blue, #3b82f6);
   outline-offset: 2px;
 }

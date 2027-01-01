@@ -23,8 +23,7 @@ import {
   calculateFacilityAccuracyKpis,
   filterBookingAccuracyLogs,
   SEED_BOOKING_ACCURACY_LOGS,
-  SEED_SURGEON_BOOKING_PROFILES,
-  SEED_CPT_CALIBRATION_BENCHMARKS
+  SEED_SURGEON_BOOKING_PROFILES
 } from '../src/services/bookingAccuracyService.js';
 
 describe('Phase A6 — Booking Accuracy & Duration Calibration Engine Test Suite', () => {

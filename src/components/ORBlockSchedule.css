@@ -117,7 +117,7 @@
 .th-cell {
   padding: 1rem;
   font-weight: 700;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--text-secondary);
@@ -167,7 +167,7 @@
 }
 
 .date-month {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   text-transform: uppercase;
   font-weight: 600;
 }
@@ -181,7 +181,7 @@
 }
 
 .date-week {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -222,7 +222,7 @@
 }
 
 .or-block-container .blocks-cell .block-card .block-time {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
 }
@@ -248,7 +248,7 @@
   margin-left: 6px;
   padding: 1px 6px;
   border-radius: 999px;
-  font-size: 0.625rem;
+  font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.03em;
@@ -362,7 +362,7 @@
   color: var(--text-primary);
 }
 
-.close-btn {
+.or-block-container .close-btn {
   background: var(--bg-main);
   border: 1px solid var(--border-color);
   border-radius: 50%;
@@ -376,12 +376,12 @@
   transition: all 0.2s;
 }
 
-.close-btn:hover {
+.or-block-container .close-btn:hover {
   background-color: var(--bg-card-hover);
   color: var(--text-primary);
 }
 
-.close-btn:focus-visible {
+.or-block-container .close-btn:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
 }
@@ -427,7 +427,7 @@
   gap: 0.5rem;
 }
 
-.icon-btn {
+.or-block-container .icon-btn {
   background: none;
   border: none;
   color: var(--text-secondary);
@@ -437,11 +437,11 @@
   transition: color 0.2s;
 }
 
-.icon-btn:hover {
+.or-block-container .icon-btn:hover {
   color: var(--color-red);
 }
 
-.icon-btn:focus-visible {
+.or-block-container .icon-btn:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
 }
@@ -483,19 +483,19 @@
   gap: 1.25rem;
 }
 
-.form-group {
+.or-block-container .form-group {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
 }
 
-.form-group label {
+.or-block-container .form-group label {
   font-weight: 600;
   font-size: 0.875rem;
   color: var(--text-secondary);
 }
 
-.form-control {
+.or-block-container .form-control {
   padding: 0.75rem;
   background-color: var(--bg-main);
   border: 1px solid var(--border-color);
@@ -505,25 +505,25 @@
   width: 100%;
 }
 
-.form-control:focus,
-.form-control:focus-visible {
+.or-block-container .form-control:focus,
+.or-block-container .form-control:focus-visible {
   outline: none;
   border-color: var(--color-blue);
   box-shadow: var(--focus-ring);
 }
 
 /* Fix option styling for dropdown in dark mode */
-.form-control option {
+.or-block-container .form-control option {
   background-color: var(--bg-card);
   color: var(--text-primary);
 }
 
 /* Time inputs icon color invert in dark mode only */
-[data-theme="dark"] input[type="time"]::-webkit-calendar-picker-indicator {
+[data-theme="dark"] .or-block-container input[type="time"]::-webkit-calendar-picker-indicator {
   filter: invert(0.8);
 }
 
-.form-row {
+.or-block-container .form-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 1rem;
@@ -558,7 +558,7 @@
   box-shadow: var(--focus-ring);
 }
 
-.btn-primary {
+.or-block-container .btn-primary {
   padding: 0.625rem 1.5rem;
   background-color: var(--color-blue);
   border: none;
@@ -570,11 +570,11 @@
   transition: background-color 0.2s;
 }
 
-.btn-primary:hover {
+.or-block-container .btn-primary:hover {
   background-color: #1d4ed8;
 }
 
-.btn-primary:focus-visible {
+.or-block-container .btn-primary:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
 }
@@ -601,7 +601,7 @@
 }
 
 .sis-block-sync-label {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -622,7 +622,7 @@
 
 .sis-period-pill {
   padding: 0.35rem 0.7rem;
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   border: none;
   background: transparent;
@@ -644,7 +644,7 @@
   padding: 0.3rem 0.55rem;
   border: 1px solid var(--border-color);
   border-radius: 6px;
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   background: var(--bg-main);
   color: var(--text-primary);
 }
@@ -744,7 +744,7 @@
   align-items: center;
   padding: 0.2rem 0.55rem;
   border-radius: 9999px;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.02em;
 }
@@ -807,7 +807,7 @@
   border: 1px solid var(--border-color);
   background: var(--bg-card);
   color: var(--text-secondary);
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   cursor: pointer;
 }
@@ -869,7 +869,7 @@
   position: sticky;
   top: 0;
   background: var(--bg-table-head, var(--bg-subtab));
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.03em;
@@ -893,7 +893,7 @@
   border: 1px solid var(--border-color);
   background: var(--bg-main);
   color: var(--text-primary);
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
 }
 
 .sis-surgeon-select.unmatched {
@@ -910,7 +910,7 @@
   border: 1px solid rgba(245, 158, 11, 0.5);
   background: rgba(245, 158, 11, 0.12);
   color: #b45309;
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   cursor: pointer;
 }
@@ -926,7 +926,7 @@
 
 .sis-conflict-subnote {
   margin-top: 0.25rem;
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   color: #b45309;
   line-height: 1.3;
 }
@@ -936,6 +936,6 @@
 }
 
 @media (max-width: 640px) {
-  .block-type-toggle, .form-row { grid-template-columns: 1fr; }
+  .block-type-toggle, .or-block-container .form-row { grid-template-columns: 1fr; }
   .or-block-header-top, .month-navigator { flex-wrap: wrap; gap: 8px; }
 }

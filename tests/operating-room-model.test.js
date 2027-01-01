@@ -341,8 +341,8 @@ describe('Phase A0 — Operating Room Model Test Suite', () => {
     it('should verify modal styling is strictly isolated and namespaced', () => {
       const css = fs.readFileSync(cssPath, 'utf8');
       assert.ok(css.includes('.or-model-modal-header'));
-      assert.ok(css.includes('background-color: #ffffff !important;'));
-      assert.ok(css.includes('color: #0f172a !important;'));
+      assert.ok(css.includes('background-color: var(--bg-card);'));
+      assert.ok(css.includes('color: var(--text-primary);'));
       assert.ok(css.includes('.or-form-control'));
     });
   });

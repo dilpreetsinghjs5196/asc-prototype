@@ -448,13 +448,13 @@ const Settings = ({ onUpdate, activeFacility, currentRole, session, onFacilityUp
 
                     <div style={{ background: 'var(--bg-card)', padding: '1.5rem', borderRadius: '16px', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)', border: '1px solid var(--border-color)', position: 'relative', overflow: 'hidden' }}>
                         <div style={{ position: 'absolute', top: 0, left: 0, width: '4px', height: '100%', background: '#0d9488' }}></div>
-                        <div style={{ fontSize: '0.75rem', color: '#0d9488', fontWeight: '700', marginBottom: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Box 25 - Federal Tax ID</div>
+                        <div style={{ fontSize: '0.8125rem', color: '#0d9488', fontWeight: '700', marginBottom: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Box 25 - Federal Tax ID</div>
                         <div style={{ fontSize: '1.5rem', fontWeight: '700', color: 'var(--text-primary)', fontFamily: 'monospace' }}>{settings.tax_id || 'Not Set'}</div>
                     </div>
 
                     <div style={{ background: 'var(--bg-card)', padding: '1.5rem', borderRadius: '16px', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)', border: '1px solid var(--border-color)', position: 'relative', overflow: 'hidden' }}>
                         <div style={{ position: 'absolute', top: 0, left: 0, width: '4px', height: '100%', background: '#0ea5e9' }}></div>
-                        <div style={{ fontSize: '0.75rem', color: '#0ea5e9', fontWeight: '700', marginBottom: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Box 32 - Service Facility</div>
+                        <div style={{ fontSize: '0.8125rem', color: '#0ea5e9', fontWeight: '700', marginBottom: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Box 32 - Service Facility</div>
                         <div style={{ fontSize: '1.125rem', fontWeight: '700', color: 'var(--text-primary)', marginBottom: '0.25rem' }}>{settings.facility_name || 'Not Set'}</div>
                         <div style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', lineHeight: '1.5' }}>
                             {settings.facility_address && <div>{settings.facility_address}</div>}
@@ -466,7 +466,7 @@ const Settings = ({ onUpdate, activeFacility, currentRole, session, onFacilityUp
 
                     <div style={{ background: 'var(--bg-card)', padding: '1.5rem', borderRadius: '16px', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)', border: '1px solid var(--border-color)', position: 'relative', overflow: 'hidden' }}>
                         <div style={{ position: 'absolute', top: 0, left: 0, width: '4px', height: '100%', background: '#10b981' }}></div>
-                        <div style={{ fontSize: '0.75rem', color: '#10b981', fontWeight: '700', marginBottom: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Box 33 - Billing Provider</div>
+                        <div style={{ fontSize: '0.8125rem', color: '#10b981', fontWeight: '700', marginBottom: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Box 33 - Billing Provider</div>
                         <div style={{ fontSize: '1.125rem', fontWeight: '700', color: 'var(--text-primary)', marginBottom: '0.25rem' }}>{settings.facility_name || 'Not Set'}</div>
                         <div style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                             <span>📞</span> {settings.facility_phone || 'No phone'}
@@ -652,7 +652,7 @@ const Settings = ({ onUpdate, activeFacility, currentRole, session, onFacilityUp
                                         <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>Master secrets isolated in Supabase Vault environment; zero client exposure</div>
                                     </div>
                                 </div>
-                                <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#10b981', background: 'rgba(16, 185, 129, 0.1)', border: '1px solid rgba(16, 185, 129, 0.2)', padding: '4px 10px', borderRadius: '9999px' }}>
+                                <span style={{ fontSize: '0.8125rem', fontWeight: 600, color: '#10b981', background: 'rgba(16, 185, 129, 0.1)', border: '1px solid rgba(16, 185, 129, 0.2)', padding: '4px 10px', borderRadius: '9999px' }}>
                                     Active & Protected
                                 </span>
                             </div>
@@ -874,7 +874,7 @@ const Settings = ({ onUpdate, activeFacility, currentRole, session, onFacilityUp
                                         A+
                                     </button>
                                 </div>
-                                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.5rem' }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8125rem', color: 'var(--text-muted)', marginTop: '0.5rem' }}>
                                     <span>{FONT_SCALE_MIN}% (Compact)</span>
                                     <span>100% (Default)</span>
                                     <span>{FONT_SCALE_MAX}% (Large)</span>
@@ -922,7 +922,7 @@ const Settings = ({ onUpdate, activeFacility, currentRole, session, onFacilityUp
                                         +
                                     </button>
                                 </div>
-                                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.5rem' }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8125rem', color: 'var(--text-muted)', marginTop: '0.5rem' }}>
                                     <span>{BRIGHTNESS_MIN}% (Dim)</span>
                                     <span>100% (Standard)</span>
                                     <span>{BRIGHTNESS_MAX}% (Vivid)</span>
@@ -1217,7 +1217,7 @@ const Settings = ({ onUpdate, activeFacility, currentRole, session, onFacilityUp
                                     </p>
                                 </div>
                             </div>
-                            <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#0284c7', background: 'rgba(2, 132, 199, 0.1)', padding: '0.35rem 0.75rem', borderRadius: '9999px', border: '1px solid rgba(2, 132, 199, 0.25)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                            <span style={{ fontSize: '0.8125rem', fontWeight: 700, color: '#0284c7', background: 'rgba(2, 132, 199, 0.1)', padding: '0.35rem 0.75rem', borderRadius: '9999px', border: '1px solid rgba(2, 132, 199, 0.25)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                                 Server-Managed Infrastructure
                             </span>
                         </div>
@@ -1227,20 +1227,20 @@ const Settings = ({ onUpdate, activeFacility, currentRole, session, onFacilityUp
                         </div>
 
                         <div style={{ background: 'var(--bg-main)', padding: '1rem 1.25rem', borderRadius: '10px', border: '1px solid var(--border-color)', marginBottom: '1.25rem' }}>
-                            <div style={{ fontSize: '0.75rem', textTransform: 'uppercase', color: 'var(--text-secondary)', fontWeight: 700, letterSpacing: '0.05em', marginBottom: '0.625rem' }}>
+                            <div style={{ fontSize: '0.8125rem', textTransform: 'uppercase', color: 'var(--text-secondary)', fontWeight: 700, letterSpacing: '0.05em', marginBottom: '0.625rem' }}>
                                 Operational Infrastructure Controls
                             </div>
                             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '0.75rem', fontSize: '0.85rem' }}>
                                 <div style={{ background: 'var(--bg-card)', padding: '0.75rem 1rem', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
-                                    <div style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', marginBottom: '0.25rem' }}>Database Protection Tier</div>
+                                    <div style={{ color: 'var(--text-secondary)', fontSize: '0.8125rem', marginBottom: '0.25rem' }}>Database Protection Tier</div>
                                     <div style={{ color: 'var(--text-primary)', fontWeight: 600 }}>External Supabase PostgreSQL</div>
                                 </div>
                                 <div style={{ background: 'var(--bg-card)', padding: '0.75rem 1rem', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
-                                    <div style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', marginBottom: '0.25rem' }}>Automated Backups / PITR</div>
+                                    <div style={{ color: 'var(--text-secondary)', fontSize: '0.8125rem', marginBottom: '0.25rem' }}>Automated Backups / PITR</div>
                                     <div style={{ color: 'var(--text-primary)', fontWeight: 600 }}>Unverified (Console Check Required)</div>
                                 </div>
                                 <div style={{ background: 'var(--bg-card)', padding: '0.75rem 1rem', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
-                                    <div style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', marginBottom: '0.25rem' }}>Backup Verification</div>
+                                    <div style={{ color: 'var(--text-secondary)', fontSize: '0.8125rem', marginBottom: '0.25rem' }}>Backup Verification</div>
                                     <div style={{ color: 'var(--text-primary)', fontWeight: 600 }}>Supabase Console Audit Only</div>
                                 </div>
                             </div>

@@ -49,12 +49,12 @@ const getEventIcon = (eventType) => {
 const getSourceBadge = (source) => {
   switch (source) {
     case 'AI_AGENT':
-      return <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', fontSize: '0.65rem', color: '#14b8a6' }}><Bot size={10} /> AI</span>;
+      return <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', fontSize: '0.75rem', color: '#14b8a6' }}><Bot size={10} /> AI</span>;
     case 'SYSTEM':
     case 'BACKGROUND_JOB':
-      return <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', fontSize: '0.65rem', color: '#9ca3af' }}><Server size={10} /> SYSTEM</span>;
+      return <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', fontSize: '0.75rem', color: '#9ca3af' }}><Server size={10} /> SYSTEM</span>;
     default:
-      return <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', fontSize: '0.65rem', color: '#60a5fa' }}><Laptop size={10} /> UI</span>;
+      return <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', fontSize: '0.75rem', color: '#60a5fa' }}><Laptop size={10} /> UI</span>;
   }
 };
 
@@ -141,7 +141,7 @@ export default function CaseTimelineModal({ surgery, isOpen, onClose, patients =
                 Case Lifecycle History
               </h3>
               <span style={{
-                fontSize: '0.72rem',
+                fontSize: '0.78rem',
                 padding: '2px 8px',
                 borderRadius: '4px',
                 fontWeight: '700',
@@ -152,7 +152,7 @@ export default function CaseTimelineModal({ surgery, isOpen, onClose, patients =
                 {surgery.status}
               </span>
             </div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted, #94a3b8)', marginTop: '4px' }}>
+            <div style={{ fontSize: '0.8125rem', color: 'var(--text-muted, #94a3b8)', marginTop: '4px' }}>
               {identity.displayTitle} • {identity.displaySub}{surgery.date ? ` • ${surgery.date}` : ''}
             </div>
           </div>
@@ -195,7 +195,7 @@ export default function CaseTimelineModal({ surgery, isOpen, onClose, patients =
             }}>
               <Clock size={32} style={{ color: 'var(--text-muted, #94a3b8)', marginBottom: '10px', opacity: 0.5 }} />
               <p style={{ margin: 0, fontSize: '0.9rem', fontWeight: '600' }}>No explicit case events recorded yet</p>
-              <p style={{ margin: '4px 0 0 0', fontSize: '0.75rem', color: 'var(--text-muted, #94a3b8)' }}>
+              <p style={{ margin: '4px 0 0 0', fontSize: '0.8125rem', color: 'var(--text-muted, #94a3b8)' }}>
                 Lifecycle transitions, reschedules, and audits for this case will appear chronologically here.
               </p>
             </div>
@@ -258,7 +258,7 @@ export default function CaseTimelineModal({ surgery, isOpen, onClose, patients =
                           <span style={{ fontSize: '0.8rem', fontWeight: '700', letterSpacing: '0.4px', textTransform: 'uppercase', color: 'var(--text-primary, #f8fafc)' }}>
                             {evt.event_type.replace(/_/g, ' ')}
                           </span>
-                          <span style={{ fontSize: '0.68rem', color: 'var(--text-muted, #94a3b8)' }}>
+                          <span style={{ fontSize: '0.75rem', color: 'var(--text-muted, #94a3b8)' }}>
                             {new Date(evt.event_timestamp).toLocaleString('en-US', {
                               month: 'short',
                               day: 'numeric',
@@ -273,7 +273,7 @@ export default function CaseTimelineModal({ surgery, isOpen, onClose, patients =
                           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', margin: '6px 0' }}>
                             {fromStyle && (
                               <span style={{
-                                fontSize: '0.68rem',
+                                fontSize: '0.75rem',
                                 padding: '1px 6px',
                                 borderRadius: '3px',
                                 background: fromStyle.bg,
@@ -288,7 +288,7 @@ export default function CaseTimelineModal({ surgery, isOpen, onClose, patients =
                             )}
                             {toStyle && (
                               <span style={{
-                                fontSize: '0.68rem',
+                                fontSize: '0.75rem',
                                 padding: '1px 6px',
                                 borderRadius: '3px',
                                 background: toStyle.bg,
@@ -304,13 +304,13 @@ export default function CaseTimelineModal({ surgery, isOpen, onClose, patients =
 
                         {/* Reason Text */}
                         {evt.reason_text && (
-                          <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary, #cbd5e1)', marginTop: '4px', fontStyle: 'italic' }}>
+                          <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary, #cbd5e1)', marginTop: '4px', fontStyle: 'italic' }}>
                             "{evt.reason_text}"
                           </div>
                         )}
 
                         {/* Actor & Source Footer */}
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '8px', paddingTop: '6px', borderTop: '1px solid rgba(255,255,255,0.05)', fontSize: '0.68rem', color: 'var(--text-muted, #94a3b8)' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '8px', paddingTop: '6px', borderTop: '1px solid rgba(255,255,255,0.05)', fontSize: '0.75rem', color: 'var(--text-muted, #94a3b8)' }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                             <span>Actor: <strong style={{ color: 'var(--text-secondary, #cbd5e1)' }}>{evt.actor_email || evt.actor_role || 'System'}</strong></span>
                             {evt.actor_role && (
@@ -331,7 +331,7 @@ export default function CaseTimelineModal({ surgery, isOpen, onClose, patients =
                                   color: 'var(--color-blue, #3b82f6)',
                                   cursor: 'pointer',
                                   padding: 0,
-                                  fontSize: '0.68rem',
+                                  fontSize: '0.75rem',
                                   display: 'flex',
                                   alignItems: 'center',
                                   gap: '2px'
@@ -351,7 +351,7 @@ export default function CaseTimelineModal({ surgery, isOpen, onClose, patients =
                             padding: '8px',
                             background: 'rgba(0, 0, 0, 0.3)',
                             borderRadius: '4px',
-                            fontSize: '0.7rem',
+                            fontSize: '0.78rem',
                             fontFamily: 'monospace',
                             overflowX: 'auto',
                             border: '1px solid var(--border-color, #334155)'

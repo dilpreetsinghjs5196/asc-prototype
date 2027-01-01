@@ -2,25 +2,17 @@ import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   CalendarDays,
   Clock,
-  Building2,
   Plus,
   AlertTriangle,
   CheckCircle2,
   ShieldCheck,
   Search,
-  Filter,
-  Layers,
   ArrowRightLeft,
   DollarSign,
   TrendingDown,
   RefreshCw,
   Info,
-  Calendar,
-  UserCheck,
-  Sliders,
-  ExternalLink,
-  ChevronRight,
-  Sparkles
+  Calendar
 } from 'lucide-react';
 import ModuleOverviewAnalysisView from './ModuleOverviewAnalysisView';
 import {
@@ -33,18 +25,25 @@ import {
   determineTimelinessStatus,
   calculateDownstaffingSavings,
   calculateReleaseKpis,
-  filterReleaseEvents,
-  blockReleaseStore
+  filterReleaseEvents
 } from '../services/blockReleaseEventsService';
 import { db } from '../lib/supabase';
 import './BlockReleaseEventsView.css';
 
+const createDefaultReleaseFormData = () => ({
+  block_definition_id: '',
+  surgery_date: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
+  release_trigger: 'VOLUNTARY_SURGEON',
+  release_reason_code: 'PHYSICIAN_VACATION',
+  notes: ''
+});
+
 export default function BlockReleaseEventsView({ surgeries: propSurgeries, activeFacility }) {
   const [releases, setReleases] = useState([]);
-  const [reallocations, setReallocations] = useState([]);
+  const [, setReallocations] = useState([]);
   const [operatingRooms, setOperatingRooms] = useState([]);
   const [orBlocks, setOrBlocks] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [, setIsLoading] = useState(true);
   const [toastMessage, setToastMessage] = useState(null);
   const [showOverview, setShowOverview] = useState(false);
 
@@ -170,13 +169,7 @@ export default function BlockReleaseEventsView({ surgeries: propSurgeries, activ
   const [selectedRelease, setSelectedRelease] = useState(null);
 
   // Form: Create Release
-  const [releaseFormData, setReleaseFormData] = useState({
-    block_definition_id: '',
-    surgery_date: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
-    release_trigger: 'VOLUNTARY_SURGEON',
-    release_reason_code: 'PHYSICIAN_VACATION',
-    notes: ''
-  });
+  const [releaseFormData, setReleaseFormData] = useState(createDefaultReleaseFormData);
 
   // Form: Reallocate
   const [reallocFormData, setReallocFormData] = useState({
@@ -230,13 +223,7 @@ export default function BlockReleaseEventsView({ surgeries: propSurgeries, activ
 
   // Handlers
   const handleOpenReleaseModal = () => {
-    setReleaseFormData({
-      block_definition_id: '',
-      surgery_date: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
-      release_trigger: 'VOLUNTARY_SURGEON',
-      release_reason_code: 'PHYSICIAN_VACATION',
-      notes: ''
-    });
+    setReleaseFormData(createDefaultReleaseFormData());
     setShowReleaseModal(true);
   };
 

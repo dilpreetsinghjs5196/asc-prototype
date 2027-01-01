@@ -20,8 +20,6 @@ import service, {
   NAPLES_FACILITY_ID,
   CANONICAL_PILLARS,
   normalizeFacilityId,
-  computeCaseCompletenessSeal,
-  maskCaseCompletenessSecret,
   validateCompletenessRubricWeights,
   evaluateCaseCompleteness,
   getCaseCompletenessConfig,
@@ -29,8 +27,6 @@ import service, {
   getCaseCompletenessRubrics,
   getCaseCompletenessScores,
   getCaseCompletenessFieldGaps,
-  getCaseSpecialtyBenchmarks,
-  getCaseAuditRuns,
   resolveCaseFieldGap,
   triggerCaseCompletenessAudit
 } from '../src/services/caseCompletenessService.js';

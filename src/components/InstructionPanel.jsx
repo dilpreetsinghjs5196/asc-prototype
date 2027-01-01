@@ -180,7 +180,7 @@ export default function InstructionPanel({ activeFacility, facilities = [], isSu
               gap: '6px'
             }}>
               <label style={{
-                fontSize: '0.78rem',
+                fontSize: '0.8125rem',
                 fontWeight: '700',
                 color: 'var(--color-blue, #3b82f6)',
                 display: 'flex',

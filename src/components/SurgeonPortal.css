@@ -52,7 +52,7 @@
 }
 
 .surgeon-nav-badge {
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: #10b981;
@@ -101,7 +101,7 @@
 }
 
 .surgeon-user-spec {
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   color: var(--text-secondary);
 }
 
@@ -162,7 +162,7 @@
 }
 
 .surgeon-banner-tag {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   padding: 4px 10px;
   border-radius: 6px;
   background: rgba(255, 255, 255, 0.08);
@@ -226,7 +226,7 @@
 }
 
 .surgeon-kpi-label {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -253,7 +253,7 @@
 }
 
 .surgeon-kpi-sub {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--text-muted);
 }
 
@@ -324,7 +324,7 @@
 .case-badge {
   padding: 3px 10px;
   border-radius: 12px;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 600;
 }
 

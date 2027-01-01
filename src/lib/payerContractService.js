@@ -176,7 +176,7 @@ export const payerContractService = {
   /**
    * Fetches payer contracts filtered by organization, facility, payer, or status.
    */
-  async getPayerContracts({ organizationId = null, facilityId = null, payerId = null, status = 'ACTIVE', search = '' } = {}) {
+  async getPayerContracts({ organizationId: _organizationId = null, facilityId: _facilityId = null, payerId = null, status = 'ACTIVE', search = '' } = {}) {
     try {
       if (supabase && typeof supabase.from === 'function') {
         let query = supabase.from('payer_contracts').select('*, payer_master(trade_name, legal_name, payer_category), payer_contract_versions(*)');
@@ -333,7 +333,7 @@ export const payerContractService = {
   /**
    * Authoritative Deterministic Contract Resolution (7-Step Hierarchy)
    */
-  resolvePayerContract({ facilityId = null, payerId, planId = null, dateOfService = null, cptCode = null }) {
+  resolvePayerContract({ facilityId: _facilityId = null, payerId, planId: _planId = null, dateOfService = null, cptCode = null }) {
     if (!payerId) {
       return { resolutionStatus: 'UNRESOLVED', contract: null, version: null, rate: null };
     }

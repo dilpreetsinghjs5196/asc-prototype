@@ -626,9 +626,9 @@ const ORBlockSchedule = ({ activeFacility, facilities = EMPTY_FACILITIES, isSupe
               <span
                 className="stat-badge"
                 style={{
-                  background: '#fffbeb',
+                  background: 'var(--status-warning-bg, rgba(217, 119, 6, 0.1))',
                   borderColor: '#fcd34d',
-                  color: '#92400e'
+                  color: 'var(--warning-color, #b45309)'
                 }}
                 title={monthHolidays.map((h) => `${h.label} (${h.matchedDate})`).join(', ')}
               >
@@ -1027,10 +1027,10 @@ const ORBlockSchedule = ({ activeFacility, facilities = EMPTY_FACILITIES, isSupe
                               marginTop: '4px',
                               padding: '1px 6px',
                               borderRadius: '9999px',
-                              background: '#fffbeb',
-                              border: '1px solid #fcd34d',
-                              color: '#92400e',
-                              fontSize: '0.625rem',
+                              background: 'var(--status-warning-bg, rgba(217, 119, 6, 0.1))',
+                              border: '1px solid var(--status-warning-border, rgba(217, 119, 6, 0.3))',
+                              color: 'var(--warning-color, #b45309)',
+                              fontSize: '0.75rem',
                               fontWeight: 700,
                               lineHeight: 1.3,
                               textAlign: 'center',
@@ -1094,10 +1094,10 @@ const ORBlockSchedule = ({ activeFacility, facilities = EMPTY_FACILITIES, isSupe
                       width: 'fit-content',
                       padding: '2px 8px',
                       borderRadius: '9999px',
-                      background: '#fffbeb',
-                      border: '1px solid #fcd34d',
-                      color: '#92400e',
-                      fontSize: '0.72rem',
+                      background: 'var(--status-warning-bg, rgba(217, 119, 6, 0.1))',
+                      border: '1px solid var(--status-warning-border, rgba(217, 119, 6, 0.3))',
+                      color: 'var(--warning-color, #b45309)',
+                      fontSize: '0.78rem',
                       fontWeight: 600
                     }}
                   >
@@ -1163,7 +1163,7 @@ const ORBlockSchedule = ({ activeFacility, facilities = EMPTY_FACILITIES, isSupe
                     marginBottom: '12px' 
                   }}>
                     <label style={{ 
-                      fontSize: '0.78rem', 
+                      fontSize: '0.8125rem', 
                       fontWeight: '700', 
                       color: 'var(--color-blue, #3b82f6)', 
                       display: 'flex', 

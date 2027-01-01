@@ -342,14 +342,6 @@ const _MOCK_CASE_DIST = [
   { name: 'Unprofitable (<$0)', value: 249, percentage: 20, color: 'var(--color-red)' }
 ];
 
-const MOCK_SUPPLY_BREAKDOWN = [
-  { name: 'Implants', value: 129185, percentage: 39, color: 'var(--color-blue)' },
-  { name: 'Medical Supplies', value: 92145, percentage: 28, color: 'var(--color-green)' },
-  { name: 'Pharmaceuticals', value: 49420, percentage: 15, color: '#0284c7' },
-  { name: 'Sutures & Disposables', value: 32970, percentage: 10, color: 'var(--color-teal, #0d9488)' },
-  { name: 'Other', value: 26985, percentage: 8, color: 'var(--color-red)' }
-];
-
 const _MOCK_PROFITABILITY_SUMMARY = [
   { location: 'Main ASC', cases: 856, rev: 1102450, cost: 1000936, margin: 101514, marginPct: 9.2, util: 64.2, profUtil: 52.1, revHour: 1145, marginHour: 214, trend: 'up' },
   { location: 'South ASC', cases: 392, rev: 482750, cost: 446210, margin: 36540, marginPct: 7.6, util: 58.7, profUtil: 48.3, revHour: 1028, marginHour: 178, trend: 'up' },
@@ -411,57 +403,6 @@ const _PREFERENCE_CARDS = [
       { name: 'Dr. Bonett Andrew', actualCost: 1180, variance: -1.7, supplyItems: 5 },
       { name: 'Dr. Walsh Mark', actualCost: 1620, variance: 35.0, supplyItems: 10 }
     ]
-  }
-];
-
-const MOCK_PATIENTS = [
-  {
-    id: 1,
-    name: "GARON, SUZANNE",
-    dob: "1960-11-15",
-    mrn: "2034",
-    phone: "2397784568",
-    email: "suzimail@me.com",
-    address: "7793 Hawthorne Drive #2904",
-    insurance_provider: "UnitedHealthcare",
-    insurance_policy_number: "UHC-2034091",
-    gender: "Female"
-  },
-  {
-    id: 2,
-    name: "SMITH, JOHNATHAN",
-    dob: "1975-04-22",
-    mrn: "1052",
-    phone: "3125550198",
-    email: "jsmith75@outlook.com",
-    address: "415 Pine Street",
-    insurance_provider: "Blue Cross Blue Shield",
-    insurance_policy_number: "BCBS-8839201",
-    gender: "Male"
-  },
-  {
-    id: 3,
-    name: "RODRIGUEZ, MARIA",
-    dob: "1988-09-02",
-    mrn: "4491",
-    phone: "7185558392",
-    email: "m.rodriguez@gmail.com",
-    address: "882 Broadway Apt 4B",
-    insurance_provider: "Aetna",
-    insurance_policy_number: "AET-3301928",
-    gender: "Female"
-  },
-  {
-    id: 4,
-    name: "DAVIS, ROBERT",
-    dob: "1952-12-30",
-    mrn: "3029",
-    phone: "4155552093",
-    email: "robbied@sbcglobal.net",
-    address: "1225 Oak Lane",
-    insurance_provider: "Cigna",
-    insurance_policy_number: "CIG-9041283",
-    gender: "Male"
   }
 ];
 
@@ -961,24 +902,6 @@ const _MOCK_FACILITY_COMPARATIVE = [
   { name: 'West ASC', cases: 286, util: 61.3, profitUtil: 50.2, revenue: 312890, directCost: 287680, netMargin: 25210, cancellations: 2 }
 ];
 
-const MOCK_OR_ROOT_CAUSES_PIE = [
-  { name: 'Late Starts', value: 32, percentage: 32, color: 'var(--color-blue)' },
-  { name: 'Turnovers', value: 26, percentage: 26, color: 'var(--color-red)' },
-  { name: 'Spacing Gaps', value: 22, percentage: 22, color: 'var(--color-green)' },
-  { name: 'Unfilled Blocks', value: 20, percentage: 20, color: 'var(--color-orange)' }
-];
-
-const MOCK_OR_BLOCK_ALLOC_PIE = [
-  { name: 'Utilized Blocks', value: 68, percentage: 68, color: 'var(--color-green)' },
-  { name: 'Released Blocks', value: 18, percentage: 18, color: 'var(--color-blue)' },
-  { name: 'Wasted Blocks', value: 14, percentage: 14, color: 'var(--color-red)' }
-];
-
-const MOCK_OR_TURNOVER_EFF_PIE = [
-  { name: 'Optimal (<20m)', value: 55, percentage: 55, color: 'var(--color-green)' },
-  { name: 'Standard (20-30m)', value: 30, percentage: 30, color: 'var(--color-blue)' },
-  { name: 'Excessive (>30m)', value: 15, percentage: 15, color: 'var(--color-red)' }
-];
 const CustomDateInput = React.forwardRef(({ value, onClick, weekBadge }, ref) => (
   <button
     type="button"
@@ -1196,7 +1119,7 @@ function AppShell() {
   const [activeTab, setActiveTab] = useState('dashboard');
   const [selectedSummaryModule, setSelectedSummaryModule] = useState('executive_overview');
   const [expandedNavGroups, setExpandedNavGroups] = useState(() => ({
-    executive_command_center: true
+    executive_overview: true
   }));
 
   const resolvedActiveTab = resolveTabId(activeTab);
@@ -1437,23 +1360,24 @@ function AppShell() {
 
   const excludeAllSurgeons = React.useCallback((targetOptions = surgeonFilterOptions) => {
     const norm = (v) => String(v || '').toLowerCase().replace(/^dr\.?\s+/i, '').replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
-    const current = Array.isArray(hiddenSurgeonsRef.current) ? hiddenSurgeonsRef.current : [];
-    const next = [...current];
-    (Array.isArray(targetOptions) ? targetOptions : []).forEach((opt) => {
-      if (!opt) return;
-      const optId = opt.id != null && String(opt.id).trim() !== '' ? String(opt.id).trim() : null;
-      const optNorm = norm(opt.name);
-      const exists = next.some((h) => {
-        const hId = h?.id != null && String(h.id).trim() !== '' ? String(h.id).trim() : null;
-        if (optId && hId && optId === hId) return true;
-        return Boolean(optNorm && norm(h?.name) === optNorm);
+    setHiddenSurgeons((prev) => {
+      const current = Array.isArray(prev) ? prev : [];
+      const next = [...current];
+      (Array.isArray(targetOptions) ? targetOptions : []).forEach((opt) => {
+        if (!opt) return;
+        const optId = opt.id != null && String(opt.id).trim() !== '' ? String(opt.id).trim() : null;
+        const optNorm = norm(opt.name);
+        const exists = next.some((h) => {
+          const hId = h?.id != null && String(h.id).trim() !== '' ? String(h.id).trim() : null;
+          if (optId && hId && optId === hId) return true;
+          return Boolean(optNorm && norm(h?.name) === optNorm);
+        });
+        if (!exists) {
+          next.push({ id: opt.id ?? null, name: opt.name });
+        }
       });
-      if (!exists) {
-        next.push({ id: opt.id ?? null, name: opt.name });
-      }
+      return next;
     });
-    hiddenSurgeonsRef.current = next;
-    setHiddenSurgeons(next);
   }, [surgeonFilterOptions]);
 
   const surgeonFilterProps = React.useMemo(
@@ -3359,7 +3283,6 @@ function AppShell() {
         // 1. Process surgeries list
         const mappedSurgeries = loadedSurgeries.map(surg => {
           const doctorName = formatDoctorName(surg.surgeons) || surg.doctor_name || 'Unknown Surgeon';
-          const writeOff = Number(surg.write_off || 0);
           // Canonical engine: no double deduction of contractual write-offs; cancelled/pro bono = 0.
           const revenue = legacyCaseRevenue(surg);
           const supplies = Number(surg.supplies_cost || 0);
@@ -3834,7 +3757,6 @@ function AppShell() {
     setSurgeries(prev => prev.map(s => {
       if (String(s.id) !== String(surgeryId)) return s;
       const merged = { ...s, ...updatedFields };
-      const writeOff = Number(merged.write_off || 0);
       const revenue = legacyCaseRevenue(merged);
       const supplies = Number(merged.supplies_cost || 0);
       const implants = Number(merged.implants_cost || 0);
@@ -4576,12 +4498,21 @@ function AppShell() {
                   {activeTab === 'scheduler' && 'Surgery Log & OR Schedule'}
                   {activeTab === 'caselog_scheduling' && 'Case Log Scheduling Optimization'}
                   {activeTab === 'instruction' && 'Chatbot Instructions'}
-                  {activeTab === 'ai_agent' && 'AI Agent Workbench'}
                   {activeTab === 'profile' && 'User Profile & Security Credentials'}
                   {activeTab === 'facility_management' && 'Enterprise Facility Management'}
                   {activeTab === 'user_management' && 'User Accounts & Facility Memberships'}
                   {activeTab === 'role_management' && 'Roles & Permissions Architecture'}
                   {activeTab === 'audit_logs' && 'Compliance Audit Trail & Provenance'}
+                  {activeTab === 'or_block_schedule' && 'Operating Room Block Schedule'}
+                  {activeTab === 'ot_cost_manage' && 'OR Overhead & Cost Model Management'}
+                  {activeTab === 'staff_manage' && 'Clinical & Operational Staff Management'}
+                  {activeTab === 'implant_vendors' && 'Implant Vendors & Device Manufacturers'}
+                  {activeTab === 'implant_skus' && 'Implant SKUs & UDI Device Catalog'}
+                  {activeTab === 'vendor_component_mappings' && 'Vendor Component Mappings & Tiers'}
+                  {activeTab === 'facility_vendor_contracts' && 'Facility Vendor Contracts & Terms'}
+                  {activeTab === 'facility_implant_pricing' && 'Facility Implant Pricing & Reconciliation'}
+                  {activeTab === 'surgeon_preference_cards' && 'Surgeon Preference Cards & Staging'}
+                  {activeTab === 'case_implant_usage' && 'Case Implant Usage & Consumption Ledger'}
                 </>
               )}
                 </h1>
@@ -4752,7 +4683,6 @@ function AppShell() {
                   {activeTab === 'scheduler' && 'Schedule, track, and analyze surgical cases with full cost and OR time data'}
                   {activeTab === 'caselog_scheduling' && 'AI-powered optimization of historical case logs to generate ideal OR schedules'}
                   {activeTab === 'instruction' && 'Manage dynamic questions and categories for the AI Chatbot'}
-                  {activeTab === 'ai_agent' && 'Interact with the AI Agent for intelligent workflow automation'}
                   {activeTab === 'profile' && 'Manage your account details and update your login password'}
                   {activeTab === 'facility_management' && 'Centralized surgery center provisioning, operating centers, and designated administrator governance'}
                   {activeTab === 'user_management' && 'User provisioning, active facility memberships, and department assignments'}
@@ -4765,6 +4695,13 @@ function AppShell() {
                   {activeTab === 'facility_implant_pricing' && 'Contract fee schedules, supplier invoice 3-way reconciliation, and verified acquisition costs'}
                   {activeTab === 'surgeon_preference_cards' && 'Surgeon procedural preference cards, OPEN vs HOLD staging governance, and pre-op readiness'}
                   {activeTab === 'case_implant_usage' && 'Authoritative actual implant consumption, 4-tier quantity balancing, UDI tracing, and waste attribution'}
+                  {activeTab === 'or_block_schedule' && 'Manage operating room block allocations, surgeon schedules, and daily suite availability'}
+                  {activeTab === 'ot_cost_manage' && 'Configure operating room overhead rates, fixed/variable cost models, and minute-level burden assumptions'}
+                  {activeTab === 'staff_manage' && 'Manage clinical and operational staff rosters, roles, shift coverage, and labor cost profiles'}
+                  {activeTab === 'cpt_manage' && 'Search, filter, and maintain CPT procedure codes, descriptions, specialties, and fee metadata'}
+                  {activeTab === 'medicare_rates' && 'Explore Medicare ASC base rates, wage-indexed addenda, payment indicators, and MPPR device offsets'}
+                  {activeTab === 'claim_scrubber' && 'Audit pre-bill claim scrubbing rules, modifier edits, NCCI bundling checks, and coding exceptions'}
+                  {activeTab === 'upload_code_files' && 'Upload and ingest updated CPT, HCPCS, ICD-10, and payer reference code files'}
                 </>
               )}
               </span>
@@ -9062,36 +8999,6 @@ function AppShell() {
               {activeTab === 'instruction' && (
                 <InstructionPanel activeFacility={activeFacility} facilities={facilities} isSuperAdmin={isSuperAdmin} />
               )}
-
-              {/* ==========================================
-              TAB: AI AGENT
-              ========================================== */}
-              {activeTab === 'ai_agent' && (
-                <AIOperationsAnalyst
-                  surgeries={filteredSurgeries}
-                  cptCodes={cptCodesList}
-                  patients={patients}
-                  surgeons={surgeonsList}
-                  staffList={staffList}
-                  operatingRooms={operatingRoomsList}
-                  orBlockSchedule={orBlockScheduleList}
-                  orBlockDefinitions={orBlockDefinitionsList}
-                  roomStaffingWindows={roomStaffingWindowsList}
-                  payers={payersList}
-                  payerContracts={payerContractsList}
-                  activeFacility={activeFacility}
-                  authUser={authUser}
-                  realtimeStatus={realtimeStatus}
-                  settings={{}}
-                  onSchedule={async (surgData) => {
-                    const newSurg = await db.addSurgery(surgData);
-                    if (newSurg) {
-                      setSurgeries(prev => [{ ...surgData, id: newSurg.id, status: newSurg.status || 'scheduled' }, ...prev]);
-                    }
-                  }}
-                />
-              )}
-
 
               {/* ==========================================
               TAB: HELP & SUPPORT

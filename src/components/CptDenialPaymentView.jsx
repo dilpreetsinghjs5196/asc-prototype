@@ -2,32 +2,20 @@ import React, { useState, useMemo } from 'react';
 import {
   FileText,
   DollarSign,
-  TrendingUp,
   AlertTriangle,
   AlertCircle,
   Search,
-  Filter,
   RefreshCw,
   ChevronRight,
   X,
   CheckCircle2,
-  Sliders,
-  Layers,
-  ArrowRight,
   ShieldCheck,
   ShieldAlert,
-  Award,
-  Sparkles,
   BarChart2,
   Clock,
   FileCheck,
-  Scale,
-  Calendar,
-  Percent,
   Zap,
-  Activity,
-  PieChart,
-  Briefcase
+  Activity
 } from 'lucide-react';
 import {
   PAYMENT_PERFORMANCE_TIERS,

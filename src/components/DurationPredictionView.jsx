@@ -1,33 +1,24 @@
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   Clock,
-  TrendingUp,
   CheckCircle2,
   AlertTriangle,
   AlertCircle,
   Search,
-  Filter,
   RefreshCw,
-  Info,
-  Calendar,
   Sliders,
   Award,
   BarChart3,
   Calculator,
   ShieldCheck,
-  Layers,
-  ChevronRight,
   X,
   FileCheck,
-  Activity,
-  Zap
+  Activity
 } from 'lucide-react';
 import {
   CONFIDENCE_LEVELS,
   MODEL_TIERS,
   PERCENTILE_PROFILES,
-  COMPLEXITY_MODIFIERS,
-  calculatePercentile,
   calculateDistributionStatistics,
   determineConfidenceLevel,
   predictCaseDuration,

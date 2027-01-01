@@ -5,10 +5,8 @@ import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { createDb, applyAllMigrations, asUser, MIGRATIONS_DIR } from './pgHarness.mjs';
 
-const here = path.dirname(fileURLToPath(import.meta.url));
 const UP_196 = path.join(MIGRATIONS_DIR, '196_sis_staging_pipeline.sql');
 const DOWN_196 = path.join(MIGRATIONS_DIR, '196_sis_staging_pipeline_down.sql');
 

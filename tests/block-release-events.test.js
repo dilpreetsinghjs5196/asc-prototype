@@ -21,8 +21,7 @@ import {
   calculateDownstaffingSavings,
   calculateReleaseKpis,
   filterReleaseEvents,
-  SEED_BLOCK_RELEASES,
-  SEED_BLOCK_REALLOCATIONS
+  SEED_BLOCK_RELEASES
 } from '../src/services/blockReleaseEventsService.js';
 
 describe('Phase A3 — Block Release Events & Open-Pool Reallocation Engine Test Suite', () => {

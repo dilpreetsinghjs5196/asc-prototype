@@ -705,7 +705,7 @@ export default function CaseImplantUsage({ activeFacility, patients = [], userPe
         {/* Real-time Decoded Chip Banner */}
         {lastParsedBarcode && (
           <div className="ciu-decoded-banner">
-            <span style={{ color: '#38bdf8', fontWeight: '700', fontSize: '0.75rem' }}>DECODED TELEMETRY:</span>
+            <span style={{ color: '#38bdf8', fontWeight: '700', fontSize: '0.8125rem' }}>DECODED TELEMETRY:</span>
             <span className="ciu-decoded-chip">DI: <strong>{lastParsedBarcode.udi_di || 'N/A'}</strong></span>
             <span className="ciu-decoded-chip">Lot: <strong>{lastParsedBarcode.lot_number || 'N/A'}</strong></span>
             <span className="ciu-decoded-chip">SN: <strong>{lastParsedBarcode.serial_number || 'N/A'}</strong></span>
@@ -788,20 +788,20 @@ export default function CaseImplantUsage({ activeFacility, patients = [], userPe
                       {/* 1. Device Name */}
                       <td>
                         <div style={{ fontWeight: '700', color: '#f8fafc' }}>{d.device_name}</div>
-                        <div style={{ fontSize: '0.75rem', color: '#94a3b8', marginTop: '2px' }}>
+                        <div style={{ fontSize: '0.8125rem', color: '#94a3b8', marginTop: '2px' }}>
                           {d.manufacturer || 'Manufacturer not recorded'} • HCPCS: <code style={{ color: '#60a5fa' }}>{d.hcpcs_c_code || d.hcpcs_code || '—'}</code>
                         </div>
                       </td>
 
                       {/* 2. Traceability */}
                       <td>
-                        <div style={{ fontFamily: 'monospace', fontSize: '0.75rem', color: '#cbd5e1' }}>
+                        <div style={{ fontFamily: 'monospace', fontSize: '0.8125rem', color: '#cbd5e1' }}>
                           LOT: <strong style={{ color: '#f8fafc' }}>{d.lot_number || '—'}</strong>
                         </div>
-                        <div style={{ fontFamily: 'monospace', fontSize: '0.75rem', color: '#cbd5e1' }}>
+                        <div style={{ fontFamily: 'monospace', fontSize: '0.8125rem', color: '#cbd5e1' }}>
                           SN: <strong style={{ color: '#60a5fa' }}>{d.serial_number || '—'}</strong>
                         </div>
-                        <div style={{ fontSize: '0.7rem', color: '#64748b', marginTop: '2px' }}>
+                        <div style={{ fontSize: '0.78rem', color: '#64748b', marginTop: '2px' }}>
                           EXP: {d.expiration_date || 'N/A'} • UDI-DI: {d.udi_di || 'N/A'}
                         </div>
                       </td>
@@ -812,7 +812,7 @@ export default function CaseImplantUsage({ activeFacility, patients = [], userPe
                           {SOURCING_CHANNEL_METADATA[d.sourcing_channel]?.label || d.sourcing_channel || 'Owned'}
                         </span>
                         {d.is_substitution && (
-                          <div style={{ fontSize: '0.7rem', color: '#fbbf24', marginTop: '4px', fontWeight: '700' }}>
+                          <div style={{ fontSize: '0.78rem', color: '#fbbf24', marginTop: '4px', fontWeight: '700' }}>
                             Substituted
                           </div>
                         )}
@@ -1010,7 +1010,7 @@ export default function CaseImplantUsage({ activeFacility, patients = [], userPe
                 </div>
                   </>
                 )}
-                <div style={{ fontSize: '0.75rem' }}>UDI-DI: {scanDraft.udi_di || 'not in barcode'}</div>
+                <div style={{ fontSize: '0.8125rem' }}>UDI-DI: {scanDraft.udi_di || 'not in barcode'}</div>
               </div>
               {scanError && (
                 <div role="alert" style={{ padding: '10px 24px', color: 'var(--danger-color, #dc2626)', fontWeight: '600', fontSize: '0.85rem' }}>
@@ -1094,7 +1094,7 @@ export default function CaseImplantUsage({ activeFacility, patients = [], userPe
                     </option>
                   ))}
                 </select>
-                <span style={{ fontSize: '0.75rem', color: '#64748b' }}>
+                <span style={{ fontSize: '0.8125rem', color: '#64748b' }}>
                   {wasteLiability === 'VENDOR_REPLACEMENT_CREDIT'
                     ? 'Routes replacement credit claim to Materials Management.'
                     : 'Absorbed as Operating Room facility scrap expense.'}
@@ -1347,7 +1347,7 @@ export default function CaseImplantUsage({ activeFacility, patients = [], userPe
                       <div style={{ fontSize: '0.8rem', color: '#cbd5e1', marginTop: '6px' }}>
                         <code>{a.old_value || 'null'}</code> ➔ <strong style={{ color: '#f8fafc' }}>{a.new_value}</strong>
                       </div>
-                      <div style={{ fontSize: '0.75rem', color: '#94a3b8', marginTop: '4px' }}>
+                      <div style={{ fontSize: '0.8125rem', color: '#94a3b8', marginTop: '4px' }}>
                         Reason: {a.reason_code} • {a.justification_text}
                       </div>
                     </div>
@@ -1466,7 +1466,7 @@ export default function CaseImplantUsage({ activeFacility, patients = [], userPe
                           <td>{r.surgery_date}</td>
                           <td style={{ fontWeight: '600' }}>
                             <div>{rId.patientName}</div>
-                            <div style={{ fontSize: '0.72rem', fontWeight: 400, color: '#64748b' }}>{rId.mrn}</div>
+                            <div style={{ fontSize: '0.78rem', fontWeight: 400, color: '#64748b' }}>{rId.mrn}</div>
                           </td>
                           <td>{formatSurgeonLabel(r.surgeon_name)}</td>
                           <td>{r.device_name}</td>

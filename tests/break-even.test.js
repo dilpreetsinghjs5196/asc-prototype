@@ -17,9 +17,7 @@ import { fileURLToPath } from 'node:url';
 
 import {
   MODEL_STATUSES,
-  PERIOD_TYPES,
   matchesFacilityId,
-  computeBreakEvenHash,
   calculateUnitContributionMargin,
   calculateContributionMarginRatio,
   calculateBreakEvenVolume,
@@ -28,14 +26,10 @@ import {
   calculateDegreeOfOperatingLeverage,
   calculateTargetProfitVolume,
   resetLiveBreakEvenState,
-  getFacilityBreakEvenModels,
   getBreakEvenModelByIdOrCode,
-  getBreakEvenAnalysis,
   getBreakEvenTelemetry,
-  simulateBreakEvenSensitivity,
   approveAndFreezeBreakEvenModel,
-  INITIAL_SPECIALTY_BENCHMARKS,
-  INITIAL_FACILITY_BREAK_EVEN_MODELS
+  INITIAL_SPECIALTY_BENCHMARKS
 } from '../src/services/breakEvenService.js';
 
 import * as libBreakEvenService from '../src/lib/breakEvenService.js';

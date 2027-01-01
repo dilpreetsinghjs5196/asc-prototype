@@ -136,7 +136,7 @@ export default function CodingAssistantModal({
     >
       <div
         style={{
-          width: '850px', maxWidth: '95vw',
+          width: '850px',
           maxWidth: '95vw',
           maxHeight: '90vh',
           backgroundColor: 'var(--bg-app, #0b1329)',
@@ -179,11 +179,11 @@ export default function CodingAssistantModal({
             <div>
               <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: '700', color: 'var(--text-primary, #fff)', display: 'flex', alignItems: 'center', gap: '8px' }}>
                 AI CPT Coding Assistant
-                <span style={{ fontSize: '0.68rem', padding: '2px 8px', borderRadius: '12px', background: 'rgba(59, 130, 246, 0.15)', color: '#60a5fa', fontWeight: '600' }}>
+                <span style={{ fontSize: '0.75rem', padding: '2px 8px', borderRadius: '12px', background: 'rgba(59, 130, 246, 0.15)', color: '#60a5fa', fontWeight: '600' }}>
                   Audited & Verified
                 </span>
               </h3>
-              <p style={{ margin: '2px 0 0 0', fontSize: '0.78rem', color: 'var(--text-secondary, #94a3b8)' }}>
+              <p style={{ margin: '2px 0 0 0', fontSize: '0.8125rem', color: 'var(--text-secondary, #94a3b8)' }}>
                 Analyzes clinical operative notes to propose candidates with exact document citations. Requires human approval.
               </p>
             </div>
@@ -197,7 +197,7 @@ export default function CodingAssistantModal({
               style={{
                 height: '32px',
                 padding: '0 12px',
-                fontSize: '0.78rem',
+                fontSize: '0.8125rem',
                 display: 'flex',
                 alignItems: 'center',
                 gap: '6px',
@@ -232,7 +232,7 @@ export default function CodingAssistantModal({
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            fontSize: '0.74rem',
+            fontSize: '0.78rem',
             color: 'var(--text-secondary, #94a3b8)'
           }}
         >
@@ -291,7 +291,7 @@ export default function CodingAssistantModal({
                 <span style={{ fontSize: '0.8rem', fontWeight: '700', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
                   Identified Candidates ({candidates.length})
                 </span>
-                <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
                   All candidates require human coder review
                 </span>
               </div>
@@ -340,19 +340,19 @@ export default function CodingAssistantModal({
                         </span>
 
                         {cand.is_primary_recommendation && (
-                          <span style={{ fontSize: '0.7rem', padding: '2px 8px', borderRadius: '4px', background: 'rgba(13, 148, 136, 0.15)', color: '#14b8a6', fontWeight: '700' }}>
+                          <span style={{ fontSize: '0.78rem', padding: '2px 8px', borderRadius: '4px', background: 'rgba(13, 148, 136, 0.15)', color: '#14b8a6', fontWeight: '700' }}>
                             PRIMARY
                           </span>
                         )}
 
                         {cand.suggested_laterality && cand.suggested_laterality !== 'NOT_APPLICABLE' && (
-                          <span style={{ fontSize: '0.7rem', padding: '2px 8px', borderRadius: '4px', background: 'rgba(59, 130, 246, 0.1)', color: '#60a5fa', fontWeight: '600' }}>
+                          <span style={{ fontSize: '0.78rem', padding: '2px 8px', borderRadius: '4px', background: 'rgba(59, 130, 246, 0.1)', color: '#60a5fa', fontWeight: '600' }}>
                             {cand.suggested_laterality}
                           </span>
                         )}
 
                         {cand.suggested_modifiers && cand.suggested_modifiers.length > 0 && (
-                          <span style={{ fontSize: '0.7rem', padding: '2px 8px', borderRadius: '4px', background: 'var(--bg-subtab)', color: 'var(--text-secondary)', fontWeight: '600' }}>
+                          <span style={{ fontSize: '0.78rem', padding: '2px 8px', borderRadius: '4px', background: 'var(--bg-subtab)', color: 'var(--text-secondary)', fontWeight: '600' }}>
                             Mod: {cand.suggested_modifiers.join(', ')}
                           </span>
                         )}
@@ -360,20 +360,20 @@ export default function CodingAssistantModal({
 
                       <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                          <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Confidence:</span>
+                          <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>Confidence:</span>
                           <span style={{ fontSize: '0.8rem', fontWeight: '700', color: confColor }}>
                             {confScore}%
                           </span>
                         </div>
 
                         {isApproved && (
-                          <span style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.75rem', fontWeight: '700', color: 'var(--color-green, #10b981)' }}>
+                          <span style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.8125rem', fontWeight: '700', color: 'var(--color-green, #10b981)' }}>
                             <CheckCircle2 size={14} /> Approved
                           </span>
                         )}
 
                         {isRejected && (
-                          <span style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.75rem', fontWeight: '700', color: '#ef4444' }}>
+                          <span style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.8125rem', fontWeight: '700', color: '#ef4444' }}>
                             <XCircle size={14} /> Rejected
                           </span>
                         )}
@@ -393,7 +393,7 @@ export default function CodingAssistantModal({
                           borderRadius: '6px',
                           background: 'rgba(255, 255, 255, 0.02)',
                           borderLeft: '3px solid var(--color-blue, #3b82f6)',
-                          fontSize: '0.78rem',
+                          fontSize: '0.8125rem',
                           color: 'var(--text-secondary)',
                           fontStyle: 'italic'
                         }}
@@ -404,7 +404,7 @@ export default function CodingAssistantModal({
 
                     {/* Rationale */}
                     {cand.clinical_rationale && (
-                      <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                      <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
                         <strong style={{ color: 'var(--text-muted)' }}>Rationale: </strong>
                         {cand.clinical_rationale}
                       </div>
@@ -418,7 +418,7 @@ export default function CodingAssistantModal({
                           borderRadius: '6px',
                           background: 'rgba(245, 158, 11, 0.08)',
                           border: '1px solid rgba(245, 158, 11, 0.25)',
-                          fontSize: '0.74rem',
+                          fontSize: '0.78rem',
                           color: '#fbbf24',
                           display: 'flex',
                           alignItems: 'center',
@@ -442,7 +442,7 @@ export default function CodingAssistantModal({
                             background: 'transparent',
                             border: '1px solid rgba(239, 68, 68, 0.3)',
                             color: '#ef4444',
-                            fontSize: '0.76rem',
+                            fontSize: '0.8125rem',
                             fontWeight: '600',
                             cursor: 'pointer'
                           }}
@@ -458,7 +458,7 @@ export default function CodingAssistantModal({
                             background: 'var(--color-blue, #3b82f6)',
                             border: 'none',
                             color: '#fff',
-                            fontSize: '0.76rem',
+                            fontSize: '0.8125rem',
                             fontWeight: '700',
                             cursor: 'pointer',
                             display: 'flex',
@@ -486,7 +486,7 @@ export default function CodingAssistantModal({
             alignItems: 'center',
             justifyContent: 'space-between',
             background: 'var(--bg-card, #0f172a)',
-            fontSize: '0.75rem',
+            fontSize: '0.8125rem',
             color: 'var(--text-muted)'
           }}
         >

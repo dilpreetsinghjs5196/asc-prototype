@@ -16,9 +16,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
-  BENCHMARK_DOMAINS,
-  SCORING_PILLARS,
-  SEED_BENCHMARK_SUITES,
   SEED_BENCHMARK_QUESTIONS,
   computeEvaluationHash,
   getBenchmarkSuites,

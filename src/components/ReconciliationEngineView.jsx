@@ -8,18 +8,12 @@ import {
   Download,
   FileText,
   X,
-  ArrowRight,
   Clock,
-  ShieldAlert,
   Scale
 } from 'lucide-react';
-import reconciliationService, {
+import {
   RECONCILIATION_STATUSES,
-  DISCREPANCY_TYPES,
   DISPOSITION_ACTIONS,
-  calculateReconciliationVariance,
-  calculateBankDepositVariance,
-  calculateExpectedUnderpayment,
   calculateReconciliationKpis,
   getBaselineReconciliationRecords,
   deriveLiveReconciliationStatus
@@ -540,7 +534,7 @@ export default function ReconciliationEngineView({
                           {!isBalanced && (
                             <button
                               className="recon-btn recon-btn-secondary"
-                              style={{ padding: '4px 8px', fontSize: '0.6875rem' }}
+                              style={{ padding: '4px 8px', fontSize: '0.75rem' }}
                               onClick={() => setResolveModalRecord(item)}
                             >
                               Resolve $\Delta$
@@ -617,7 +611,7 @@ export default function ReconciliationEngineView({
                       <td>
                         <button
                           className="recon-btn recon-btn-emerald"
-                          style={{ padding: '6px 12px', fontSize: '0.75rem' }}
+                          style={{ padding: '6px 12px', fontSize: '0.8125rem' }}
                           onClick={() => setResolveModalRecord(item)}
                         >
                           Resolve Discrepancy

@@ -5,12 +5,9 @@ import {
   TrendingUp,
   Search,
   Filter,
-  FileText,
   RefreshCw,
   Download,
   X,
-  CheckCircle2,
-  ArrowRight,
   Clock,
   ShieldAlert,
   Layers,
@@ -21,8 +18,6 @@ import revenueLeakageService, {
   LEAKAGE_CATEGORIES,
   OPPORTUNITY_STATUSES,
   calculateExpectedRecovery,
-  calculateRecoveryYield,
-  calculateOpportunityPriority,
   getLeakageSummaryMetrics,
   getSurgeonScorecards
 } from '../lib/revenueLeakageService';
@@ -42,7 +37,8 @@ export default function RevenueLeakageView({
     isLiveMode ? buildLiveRcmViewPayloads(surgeries, patients, cptCodes, payerContracts, staffList) : null
   ), [isLiveMode, surgeries, patients, cptCodes, payerContracts, staffList]);
   const [activeTab, setActiveTab] = useState('pipeline'); // 'pipeline' | 'rules' | 'scorecard' | 'lifecycle'
-  const [localOpportunities, setOpportunities] = useState(() => (isLiveMode ? [] : revenueLeakageService.getOpportunities()));
+  const [localOpportunities, setLocalOpportunities] = useState(() => (isLiveMode ? [] : revenueLeakageService.getOpportunities()));
+  const [urgentDeadlineCutoff] = useState(() => new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10));
   const opportunities = isLiveMode ? (livePayloads?.leakageOpportunities || []) : localOpportunities;
   const [rules, setRules] = useState(() => revenueLeakageService.getRules());
 
@@ -380,11 +376,11 @@ export default function RevenueLeakageView({
                         </td>
                         <td>
                           <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{opp.patient_name}</div>
-                          <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{opp.procedure_name}</div>
+                          <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>{opp.procedure_name}</div>
                         </td>
                         <td>
                           <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{opp.surgeon_name}</div>
-                          <div style={{ fontSize: '0.75rem', color: '#64748b' }}>{opp.specialty}</div>
+                          <div style={{ fontSize: '0.8125rem', color: '#64748b' }}>{opp.specialty}</div>
                         </td>
                         <td style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
                           ${opp.potential_recovery_amount.toLocaleString('en-US', { minimumFractionDigits: 2 })}
@@ -400,7 +396,7 @@ export default function RevenueLeakageView({
                             {statusMeta.label}
                           </span>
                         </td>
-                        <td style={{ fontSize: '0.75rem', color: opp.status === 'UNDER_REVIEW' && opp.filing_deadline && opp.filing_deadline < new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10) ? '#f43f5e' : 'var(--text-secondary)' }}>
+                        <td style={{ fontSize: '0.8125rem', color: opp.status === 'UNDER_REVIEW' && opp.filing_deadline && opp.filing_deadline < urgentDeadlineCutoff ? '#f43f5e' : 'var(--text-secondary)' }}>
                           {opp.filing_deadline || 'N/A'}
                         </td>
                         <td>
@@ -469,7 +465,6 @@ export default function RevenueLeakageView({
 
           <div className="rules-grid">
             {rules.map(rule => {
-              const catMeta = LEAKAGE_CATEGORIES[rule.category] || {};
               const sevClass = rule.severity === 'CRITICAL' ? 'priority-high' : rule.severity === 'HIGH' ? 'priority-med' : 'priority-low';
 
               return (
@@ -681,19 +676,19 @@ export default function RevenueLeakageView({
               <div className="modal-body">
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', backgroundColor: 'var(--bg-main)', padding: '0.75rem', borderRadius: '0.4rem', border: '1px solid var(--border-card)' }}>
                   <div>
-                    <span style={{ fontSize: '0.7rem', color: '#64748b' }}>PATIENT</span>
+                    <span style={{ fontSize: '0.78rem', color: '#64748b' }}>PATIENT</span>
                     <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)' }}>{selectedOpp.patient_name}</div>
                   </div>
                   <div>
-                    <span style={{ fontSize: '0.7rem', color: '#64748b' }}>PROCEDURE</span>
+                    <span style={{ fontSize: '0.78rem', color: '#64748b' }}>PROCEDURE</span>
                     <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)' }}>{selectedOpp.procedure_name}</div>
                   </div>
                   <div>
-                    <span style={{ fontSize: '0.7rem', color: '#64748b' }}>SURGEON</span>
+                    <span style={{ fontSize: '0.78rem', color: '#64748b' }}>SURGEON</span>
                     <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>{selectedOpp.surgeon_name}</div>
                   </div>
                   <div>
-                    <span style={{ fontSize: '0.7rem', color: '#64748b' }}>PAYER</span>
+                    <span style={{ fontSize: '0.78rem', color: '#64748b' }}>PAYER</span>
                     <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>{selectedOpp.payer_name}</div>
                   </div>
                 </div>

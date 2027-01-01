@@ -111,7 +111,6 @@ export function parseEdi837Content(rawText) {
 
   // Extract Interchange Envelope (ISA)
   const isa = segments.find(s => s[0] === 'ISA');
-  const gs = segments.find(s => s[0] === 'GS');
   const st = segments.find(s => s[0] === 'ST');
 
   const isaControlNumber = isa ? isa[13] : 'UNKNOWN_ISA';

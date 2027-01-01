@@ -1,7 +1,7 @@
 // External Integration Import Foundations (EDI 835 Remittance & QAPI Clinical Quality)
 // Provides validated parsing, facility isolation, duplicate prevention, and source tracking
 // without requiring live external credentials or fabricating clinical/reimbursement data.
-import { createHash } from 'node:crypto';
+import { sha256Hex } from '../../utils/isomorphicSha256.js';
 
 export const EXTERNAL_INTEGRATION_STATUS = 'PENDING_AUTHORIZED_SOURCE';
 
@@ -15,7 +15,21 @@ export const QAPI_EVENT_TYPES = new Set([
 ]);
 
 function rowHash(facilityId, parts) {
-  return createHash('sha256').update(`${facilityId}|${parts.join('|')}`).digest('hex');
+  return sha256Hex(`${facilityId}|${parts.join('|')}`);
+}
+
+function isValidIsoCalendarDate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [y, m, d] = value.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+}
+
+function parseStrictFiniteAmount(value) {
+  if (value === null || value === undefined || typeof value === 'boolean') return null;
+  if (typeof value === 'string' && value.trim() === '') return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
 }
 
 /**
@@ -23,11 +37,16 @@ function rowHash(facilityId, parts) {
  */
 export function parseEdi835RemittanceBatch({ facilityId, rows = [], existingKeys = new Set(), sourceBatchId = null } = {}) {
   if (!facilityId) throw new Error('facilityId is required for EDI 835 import.');
+  const safeRows = Array.isArray(rows) ? rows : [];
   const accepted = [];
   const rejected = [];
   const seen = new Set(existingKeys);
 
-  rows.forEach((raw, idx) => {
+  safeRows.forEach((raw, idx) => {
+    if (!raw || typeof raw !== 'object') {
+      rejected.push({ rowIndex: idx, reason: 'INVALID_ROW_OBJECT', raw });
+      return;
+    }
     if (raw.facility_id && raw.facility_id !== facilityId) {
       rejected.push({ row: idx + 1, reason: 'CROSS_FACILITY_ROW_REJECTED' });
       return;
@@ -35,13 +54,13 @@ export function parseEdi835RemittanceBatch({ facilityId, rows = [], existingKeys
     const claimRef = String(raw.claim_id || raw.surgery_id || '').trim();
     const payer = String(raw.payer_name || '').trim();
     const remDate = String(raw.remittance_date || '').slice(0, 10);
-    const allowed = Number(raw.allowed_amount);
-    const paid = Number(raw.paid_amount);
+    const allowed = parseStrictFiniteAmount(raw.allowed_amount);
+    const paid = parseStrictFiniteAmount(raw.paid_amount);
     const carc = Array.isArray(raw.carc_codes)
       ? raw.carc_codes.map((c) => String(c).trim()).filter(Boolean)
       : String(raw.carc_codes || '').split(',').map((c) => c.trim()).filter(Boolean);
 
-    if (!claimRef || !payer || !/^\d{4}-\d{2}-\d{2}$/.test(remDate) || !Number.isFinite(allowed) || !Number.isFinite(paid)) {
+    if (!claimRef || !payer || !isValidIsoCalendarDate(remDate) || allowed === null || paid === null) {
       rejected.push({ row: idx + 1, reason: 'INVALID_OR_MISSING_REQUIRED_FIELDS' });
       return;
     }
@@ -82,11 +101,16 @@ export function parseEdi835RemittanceBatch({ facilityId, rows = [], existingKeys
  */
 export function parseQapiClinicalBatch({ facilityId, rows = [], existingKeys = new Set(), sourceBatchId = null } = {}) {
   if (!facilityId) throw new Error('facilityId is required for QAPI import.');
+  const safeRows = Array.isArray(rows) ? rows : [];
   const accepted = [];
   const rejected = [];
   const seen = new Set(existingKeys);
 
-  rows.forEach((raw, idx) => {
+  safeRows.forEach((raw, idx) => {
+    if (!raw || typeof raw !== 'object') {
+      rejected.push({ rowIndex: idx, reason: 'INVALID_ROW_OBJECT', raw });
+      return;
+    }
     if (raw.facility_id && raw.facility_id !== facilityId) {
       rejected.push({ row: idx + 1, reason: 'CROSS_FACILITY_ROW_REJECTED' });
       return;
@@ -94,7 +118,7 @@ export function parseQapiClinicalBatch({ facilityId, rows = [], existingKeys = n
     const eventType = String(raw.event_type || '').trim().toUpperCase();
     const eventDate = String(raw.event_date || '').slice(0, 10);
     const caseRef = String(raw.surgery_id || raw.case_ref || '').trim();
-    if (!QAPI_EVENT_TYPES.has(eventType) || !/^\d{4}-\d{2}-\d{2}$/.test(eventDate)) {
+    if (!QAPI_EVENT_TYPES.has(eventType) || !isValidIsoCalendarDate(eventDate)) {
       rejected.push({ row: idx + 1, reason: 'INVALID_EVENT_TYPE_OR_DATE' });
       return;
     }

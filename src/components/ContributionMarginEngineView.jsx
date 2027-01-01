@@ -4,22 +4,14 @@ import {
   DollarSign,
   ShieldCheck,
   Calendar,
-  Layers,
   CheckCircle2,
-  AlertCircle,
-  Clock,
-  Box,
   Scale,
   RefreshCw,
   PieChart,
-  Target,
-  ArrowRight,
-  Info
+  Target
 } from 'lucide-react';
 import {
-  contributionMarginEngineService,
-  PROFITABILITY_TIERS,
-  TIER_CONFIG
+  contributionMarginEngineService
 } from '../lib/contributionMarginEngineService.js';
 import { buildLiveCaseLedgerAndMargins } from '../services/liveCaseLogAnalyticsService.js';
 import { buildPatientLookup, resolveCaseIdentity } from '../utils/caseIdentity';
@@ -41,7 +33,6 @@ export default function ContributionMarginEngineView({ surgeries, patients = [],
   }, [isLiveMode, surgeries, activeFacility, cptCodes]);
 
   const [selectedCaseId, setSelectedCaseId] = useState(null);
-  const [activeTabFilter, setActiveTabFilter] = useState('ALL');
   const [refreshTrigger, setRefreshTrigger] = useState(0);
   const [successMessage, setSuccessMessage] = useState('');
 

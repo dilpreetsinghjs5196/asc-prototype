@@ -197,14 +197,14 @@ export default function LoginPage({ onLogin, theme, setTheme }) {
 
         {/* Quick Demo Credential Selector */}
         <div style={{ marginTop: '16px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-          <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary, #94a3b8)', textAlign: 'center', fontWeight: '600', letterSpacing: '0.5px', textTransform: 'uppercase' }}>
+          <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary, #94a3b8)', textAlign: 'center', fontWeight: '600', letterSpacing: '0.5px', textTransform: 'uppercase' }}>
             Quick Demo Credentials
           </div>
           <div style={{ display: 'flex', gap: '8px', justifyContent: 'center', flexWrap: 'wrap' }}>
             <button
               type="button"
               className="btn-secondary btn-sm"
-              style={{ fontSize: '0.75rem', padding: '5px 10px', borderRadius: '6px', cursor: 'pointer', border: '1px solid rgba(59, 130, 246, 0.3)', background: 'rgba(59, 130, 246, 0.08)', color: '#60a5fa' }}
+              style={{ fontSize: '0.8125rem', padding: '5px 10px', borderRadius: '6px', cursor: 'pointer', border: '1px solid rgba(59, 130, 246, 0.3)', background: 'rgba(59, 130, 246, 0.08)', color: '#60a5fa' }}
               onClick={() => {
                 setRole('admin');
                 setEmail('superadmin@asc.com');
@@ -217,7 +217,7 @@ export default function LoginPage({ onLogin, theme, setTheme }) {
             <button
               type="button"
               className="btn-secondary btn-sm"
-              style={{ fontSize: '0.75rem', padding: '5px 10px', borderRadius: '6px', cursor: 'pointer', border: '1px solid rgba(16, 185, 129, 0.3)', background: 'rgba(16, 185, 129, 0.08)', color: '#34d399' }}
+              style={{ fontSize: '0.8125rem', padding: '5px 10px', borderRadius: '6px', cursor: 'pointer', border: '1px solid rgba(16, 185, 129, 0.3)', background: 'rgba(16, 185, 129, 0.08)', color: '#34d399' }}
               onClick={() => {
                 setRole('admin');
                 setEmail('admin@asc.com');
@@ -230,7 +230,7 @@ export default function LoginPage({ onLogin, theme, setTheme }) {
             <button
               type="button"
               className="btn-secondary btn-sm"
-              style={{ fontSize: '0.75rem', padding: '5px 10px', borderRadius: '6px', cursor: 'pointer', border: '1px solid rgba(13, 148, 136, 0.35)', background: 'rgba(13, 148, 136, 0.1)', color: '#14b8a6' }}
+              style={{ fontSize: '0.8125rem', padding: '5px 10px', borderRadius: '6px', cursor: 'pointer', border: '1px solid rgba(13, 148, 136, 0.35)', background: 'rgba(13, 148, 136, 0.1)', color: '#14b8a6' }}
               onClick={() => {
                 setRole('surgeon');
                 setEmail('surgeon@hospital.com');

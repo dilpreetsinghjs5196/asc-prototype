@@ -226,7 +226,7 @@ const CPTUpload = () => {
         <div className="card-body">
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', alignItems: 'flex-end', marginBottom: '16px', padding: '12px', borderRadius: '8px', background: 'rgba(13, 148, 136, 0.06)', border: '1px solid rgba(13, 148, 136, 0.25)' }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-              <label style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Year</label>
+              <label style={{ fontSize: '0.8125rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Year</label>
               <input
                 type="number"
                 min="2020"
@@ -237,7 +237,7 @@ const CPTUpload = () => {
               />
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-              <label style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Quarter Preset</label>
+              <label style={{ fontSize: '0.8125rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Quarter Preset</label>
               <div style={{ display: 'flex', gap: '4px' }}>
                 {QUARTER_OPTIONS.map((opt) => (
                   <button
@@ -247,7 +247,7 @@ const CPTUpload = () => {
                     style={{
                       padding: '6px 10px',
                       borderRadius: '6px',
-                      fontSize: '0.75rem',
+                      fontSize: '0.8125rem',
                       fontWeight: 700,
                       cursor: 'pointer',
                       border: `1px solid ${targetQuarter === opt.quarter ? '#0d9488' : 'var(--border-color)'}`,
@@ -261,7 +261,7 @@ const CPTUpload = () => {
               </div>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-              <label style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Effective Date</label>
+              <label style={{ fontSize: '0.8125rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Effective Date</label>
               <input
                 type="date"
                 value={effectiveDate}
@@ -274,7 +274,7 @@ const CPTUpload = () => {
               />
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-              <label style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Termination Date</label>
+              <label style={{ fontSize: '0.8125rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Termination Date</label>
               <input
                 type="date"
                 value={terminationDate}
@@ -342,11 +342,11 @@ const CPTUpload = () => {
                 { key: 'grossChargeCol', label: 'Gross Charge ($) Column', allowNone: true, noneLabel: 'Auto (350% × Reimbursement)' }
               ].map((cfg) => (
                 <div key={cfg.key} style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: '165px', flex: '1 1 165px' }}>
-                  <label style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-secondary)' }}>{cfg.label}</label>
+                  <label style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-secondary)' }}>{cfg.label}</label>
                   <select
                     value={colMapping[cfg.key]}
                     onChange={(e) => handleMappingChange(cfg.key, e.target.value)}
-                    style={{ padding: '6px 8px', borderRadius: '6px', border: '1px solid var(--border-color)', background: 'var(--bg-card, #fff)', color: 'var(--text-primary)', fontSize: '0.78rem' }}
+                    style={{ padding: '6px 8px', borderRadius: '6px', border: '1px solid var(--border-color)', background: 'var(--bg-card, #fff)', color: 'var(--text-primary)', fontSize: '0.8125rem' }}
                   >
                     {cfg.allowNone && <option value={-1}>{cfg.noneLabel || '— None —'}</option>}
                     {detectedColumns.map((col) => (

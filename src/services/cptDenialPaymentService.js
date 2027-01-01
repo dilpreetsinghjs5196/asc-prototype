@@ -230,7 +230,6 @@ export function calculateFacilityDenialPaymentKpis(cptList = []) {
   let totalDeniedClaims = 0;
   let totalDaysTimesClaims = 0;
   let totalDaysWeightedClaims = 0;
-  let totalPaidClaims = 0;
   let totalUnderpaymentVariance = 0.0;
   let totalOverturnedDollars = 0.0;
   let totalAppealedClaims = 0;
@@ -249,7 +248,6 @@ export function calculateFacilityDenialPaymentKpis(cptList = []) {
     const denied = cpt.firstPassDeniedClaims || 0;
     const hasAvgDays = cpt.avgDaysToPay !== null && cpt.avgDaysToPay !== undefined && Number.isFinite(Number(cpt.avgDaysToPay));
     const days = hasAvgDays ? Number(cpt.avgDaysToPay) : 0;
-    const paid = billed - denied;
     const underpayVar = cpt.underpaymentVarianceDollars || 0;
     const overturnDollars = cpt.overturnedDollars || 0;
     const appealed = cpt.appealedClaimsCount || 0;
@@ -258,7 +256,6 @@ export function calculateFacilityDenialPaymentKpis(cptList = []) {
     totalBilledClaims += billed;
     totalCleanClaims += clean;
     totalDeniedClaims += denied;
-    totalPaidClaims += Math.max(0, paid);
     if (hasAvgDays && billed > 0) {
       totalDaysTimesClaims += days * billed;
       totalDaysWeightedClaims += billed;

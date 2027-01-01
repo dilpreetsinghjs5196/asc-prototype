@@ -80,9 +80,8 @@ export function calculateSupplyCost(quantityUsed = 0, quantityWasted = 0, unitCo
 /**
  * Evaluates replenishment status based on par levels and reorder thresholds
  */
-export function evaluateReplenishmentStatus(onHand = 0, minPar = 10, maxPar = 50, reorderPoint = 15) {
+export function evaluateReplenishmentStatus(onHand = 0, _minPar = 10, maxPar = 50, reorderPoint = 15) {
   const q = Number(onHand) || 0;
-  const min = Number(minPar) || 10;
   const max = Number(maxPar) || 50;
   const reorder = Number(reorderPoint) || 15;
 

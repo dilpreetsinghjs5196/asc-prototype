@@ -478,7 +478,7 @@ export default function FacilityImplantPricing({
                       </td>
                       <td>
                         <div style={{ fontWeight: 500 }}>{sched.vendor?.display_name || 'Vendor'}</div>
-                        <div style={{ fontSize: '0.75rem', color: '#64748b' }}>{sched.vendor?.vendor_code}</div>
+                        <div style={{ fontSize: '0.8125rem', color: '#64748b' }}>{sched.vendor?.vendor_code}</div>
                       </td>
                       <td>
                         <span style={{ fontSize: '0.8125rem', color: '#cbd5e1' }}>
@@ -504,7 +504,7 @@ export default function FacilityImplantPricing({
                         <button
                           type="button"
                           className="btn-secondary-pricing"
-                          style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem' }}
+                          style={{ padding: '0.25rem 0.5rem', fontSize: '0.8125rem' }}
                           onClick={() => {
                             setSelectedSchedule(sched);
                             setIsLinesModalOpen(true);
@@ -589,14 +589,14 @@ export default function FacilityImplantPricing({
                     <tr key={inv.id}>
                       <td>
                         <div style={{ fontWeight: 600, color: '#38bdf8' }}>{inv.invoice_number}</div>
-                        <div style={{ fontSize: '0.75rem', color: '#64748b' }}>{inv.vendor_invoice_reference}</div>
+                        <div style={{ fontSize: '0.8125rem', color: '#64748b' }}>{inv.vendor_invoice_reference}</div>
                       </td>
                       <td>
                         <div style={{ fontWeight: 500 }}>{inv.vendor?.display_name || 'Vendor'}</div>
                       </td>
                       <td>
                         <div style={{ fontSize: '0.8125rem' }}>{inv.invoice_date}</div>
-                        <div style={{ fontSize: '0.75rem', color: '#64748b' }}>Due: {inv.due_date || 'Net 30'}</div>
+                        <div style={{ fontSize: '0.8125rem', color: '#64748b' }}>Due: {inv.due_date || 'Net 30'}</div>
                       </td>
                       <td>
                         {canViewCosts ? `$${Number(inv.subtotal_amount || 0).toLocaleString()}` : '[CONFIDENTIAL]'}
@@ -618,7 +618,7 @@ export default function FacilityImplantPricing({
                         <button
                           type="button"
                           className="btn-secondary-pricing"
-                          style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem' }}
+                          style={{ padding: '0.25rem 0.5rem', fontSize: '0.8125rem' }}
                           onClick={() => {
                             setSelectedInvoice(inv);
                             setIsLinesModalOpen(true);
@@ -694,7 +694,7 @@ export default function FacilityImplantPricing({
                 </div>
 
                 <div style={{ background: '#0f172a', padding: '1rem', borderRadius: '0.375rem', border: '1px solid #334155' }}>
-                  <div style={{ fontSize: '0.75rem', color: '#94a3b8', textTransform: 'uppercase' }}>Resolved Unit Acquisition Cost</div>
+                  <div style={{ fontSize: '0.8125rem', color: '#94a3b8', textTransform: 'uppercase' }}>Resolved Unit Acquisition Cost</div>
                   <div style={{ fontSize: '1.75rem', fontWeight: 700, color: '#34d399', margin: '0.25rem 0' }}>
                     {canViewCosts ? `$${Number(simResult.resolvedUnitCost).toFixed(2)} ${simResult.currency}` : '[CONFIDENTIAL]'}
                   </div>
@@ -733,9 +733,9 @@ export default function FacilityImplantPricing({
               <div key={bench.id} className="benchmark-card">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <span style={{ fontWeight: 600, color: '#f8fafc' }}>{bench.component_name}</span>
-                  <span style={{ fontSize: '0.75rem', color: '#64748b' }}>{bench.benchmark_year_quarter}</span>
+                  <span style={{ fontSize: '0.8125rem', color: '#64748b' }}>{bench.benchmark_year_quarter}</span>
                 </div>
-                <div style={{ fontSize: '0.75rem', color: '#94a3b8' }}>{bench.source_name} ({bench.sample_size_cases} cases)</div>
+                <div style={{ fontSize: '0.8125rem', color: '#94a3b8' }}>{bench.source_name} ({bench.sample_size_cases} cases)</div>
 
                 <div className="benchmark-distribution-bar">
                   <div className="dist-best" title="25th Percentile" />
@@ -1026,7 +1026,7 @@ export default function FacilityImplantPricing({
                               <button
                                 type="button"
                                 className="btn-secondary-pricing"
-                                style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem', borderColor: '#e11d48', color: '#fda4af' }}
+                                style={{ padding: '0.25rem 0.5rem', fontSize: '0.8125rem', borderColor: '#e11d48', color: '#fda4af' }}
                                 onClick={() => handleOpenVarianceModal(line)}
                               >
                                 Review Breach

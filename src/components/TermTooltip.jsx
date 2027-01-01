@@ -83,7 +83,7 @@ export default function TermTooltip({
           <span>{resolvedTitle}</span>
           {resolvedValueType && (
             <span style={{
-              fontSize: '0.65rem',
+              fontSize: '0.75rem',
               fontWeight: 700,
               textTransform: 'uppercase',
               padding: '1px 6px',

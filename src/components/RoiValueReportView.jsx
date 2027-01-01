@@ -7,7 +7,6 @@ import {
   Calendar,
   DollarSign,
   TrendingUp,
-  Activity,
   Layers,
   Clock,
   Printer,
@@ -15,15 +14,10 @@ import {
   X,
   FileText,
   Search,
-  Filter,
-  Check,
-  ExternalLink,
   Percent,
-  Sliders,
   AlertTriangle
 } from 'lucide-react';
 import {
-  getRoiReportByIdOrCode,
   getRoiValueLineItems,
   getRoiReportTelemetry,
   publishAndFreezeRoiReport,
@@ -61,7 +55,7 @@ export default function RoiValueReportView({
     return buildLiveManagementPnlAndCash(surgeries, surgeons, operatingRooms, opexConfig, activeFacility);
   }, [isLiveMode, surgeries, surgeons, operatingRooms, opexConfig, activeFacility]);
 
-  const { telemetry, lineItems, dossier } = useMemo(() => {
+  const { telemetry, lineItems } = useMemo(() => {
     if (!isLiveMode) {
       return {
         telemetry: getRoiReportTelemetry(facilityId, reportCode),

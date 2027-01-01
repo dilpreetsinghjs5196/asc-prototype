@@ -49,7 +49,7 @@
   gap: 5px;
   padding: 3px 9px;
   border-radius: 999px;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.03em;
   text-transform: uppercase;
@@ -142,7 +142,7 @@
 
 .mcm-section-title {
   margin: 0 0 8px;
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -168,7 +168,7 @@
 }
 
 .mcm-formula-label {
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -197,7 +197,7 @@
 }
 
 .mcm-step-label {
-  font-size: 0.74rem;
+  font-size: 0.78rem;
   font-weight: 600;
   color: var(--text-secondary, #475569);
   margin-bottom: 4px;
@@ -212,7 +212,7 @@
 
 .mcm-step-detail {
   margin-top: 3px;
-  font-size: 0.74rem;
+  font-size: 0.78rem;
   color: var(--text-muted, #64748b);
   line-height: 1.35;
 }
@@ -276,7 +276,7 @@
 }
 
 .mcm-breakdown-meta {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--text-muted, #64748b);
 }
 
@@ -303,7 +303,7 @@
 }
 
 .mcm-footer-note {
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   color: var(--text-muted, #64748b);
 }
 
@@ -416,7 +416,7 @@
   border: 1px solid var(--border-color, #cbd5e1);
   background: var(--bg-card, #ffffff);
   color: var(--text-primary, #334155);
-  font-size: 0.74rem;
+  font-size: 0.78rem;
   font-weight: 600;
   cursor: pointer;
   transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
@@ -512,7 +512,7 @@
 }
 
 .mcm-surgeon-excluded-pill {
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.03em;
@@ -524,7 +524,7 @@
 }
 
 .mcm-surgeon-chip-meta {
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   color: var(--text-muted, #64748b);
   font-variant-numeric: tabular-nums;
 }

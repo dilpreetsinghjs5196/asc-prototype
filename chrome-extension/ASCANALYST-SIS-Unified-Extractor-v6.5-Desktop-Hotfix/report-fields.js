@@ -41,3 +41,4 @@ const ASCReport = (() => {
   const cols=r=>[r.dos,r.patient,r.mrn,r.caseId,r.procedure,r.surgeon,r.cpt,r.status,r.invoiceStatus,r.invoiceDate,r.transactions,r.insuranceDue,r.patientDue,r.balance,r.notes];
   return {splitTitle,extractCPT,one,headers,cols};
 })();
+globalThis.ASCReport = ASCReport;

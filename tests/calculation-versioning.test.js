@@ -15,8 +15,7 @@ import {
   VERSION_STATUSES,
   VERSION_STATUS_CONFIG,
   FREEZE_STATUSES,
-  FREEZE_STATUS_CONFIG,
-  roundToTwo
+  FREEZE_STATUS_CONFIG
 } from '../src/lib/calculationVersioningService.js';
 
 const __filename = fileURLToPath(import.meta.url);

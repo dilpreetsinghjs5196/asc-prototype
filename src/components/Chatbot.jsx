@@ -3155,7 +3155,7 @@ Privacy Safeguard (HIPAA § 164.514): Individual patient Protected Health Inform
                       marginTop: '8px',
                       padding: '6px 12px',
                       borderRadius: '999px',
-                      fontSize: '0.78rem',
+                      fontSize: '0.8125rem',
                       fontWeight: 600,
                       background: 'rgba(13, 148, 136, 0.14)',
                       border: '1px solid rgba(13, 148, 136, 0.4)',
@@ -3383,20 +3383,20 @@ Privacy Safeguard (HIPAA § 164.514): Individual patient Protected Health Inform
                         placeholder="Recipient email(s), comma-separated"
                         value={draft.to}
                         onChange={(e) => updateEmailDraftField(draft.id, 'to', e.target.value)}
-                        style={{ width: '100%', padding: '5px 8px', borderRadius: '6px', border: '1px solid var(--border-color)', background: 'var(--bg-card)', color: 'var(--text-primary)', fontSize: '0.74rem', boxSizing: 'border-box' }}
+                        style={{ width: '100%', padding: '5px 8px', borderRadius: '6px', border: '1px solid var(--border-color)', background: 'var(--bg-card)', color: 'var(--text-primary)', fontSize: '0.78rem', boxSizing: 'border-box' }}
                       />
                       <input
                         type="text"
                         placeholder="Subject"
                         value={draft.subject}
                         onChange={(e) => updateEmailDraftField(draft.id, 'subject', e.target.value)}
-                        style={{ width: '100%', padding: '5px 8px', borderRadius: '6px', border: '1px solid var(--border-color)', background: 'var(--bg-card)', color: 'var(--text-primary)', fontSize: '0.74rem', boxSizing: 'border-box' }}
+                        style={{ width: '100%', padding: '5px 8px', borderRadius: '6px', border: '1px solid var(--border-color)', background: 'var(--bg-card)', color: 'var(--text-primary)', fontSize: '0.78rem', boxSizing: 'border-box' }}
                       />
                       <textarea
                         rows={3}
                         value={draft.body}
                         onChange={(e) => updateEmailDraftField(draft.id, 'body', e.target.value)}
-                        style={{ width: '100%', padding: '5px 8px', borderRadius: '6px', border: '1px solid var(--border-color)', background: 'var(--bg-card)', color: 'var(--text-primary)', fontSize: '0.72rem', boxSizing: 'border-box', resize: 'vertical' }}
+                        style={{ width: '100%', padding: '5px 8px', borderRadius: '6px', border: '1px solid var(--border-color)', background: 'var(--bg-card)', color: 'var(--text-primary)', fontSize: '0.78rem', boxSizing: 'border-box', resize: 'vertical' }}
                       />
                     </div>
                     {draft.mailtoTruncated && (

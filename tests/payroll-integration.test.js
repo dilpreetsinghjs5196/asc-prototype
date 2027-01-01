@@ -18,8 +18,6 @@ import path from 'node:path';
 import service, {
   NAPLES_FACILITY_ID,
   normalizeFacilityId,
-  computePayrollProvenanceSeal,
-  maskPayrollSecret,
   calculateStaffLaborCost,
   calculateCaseLaborCost,
   calculateCostPerOrMinute,
@@ -27,13 +25,7 @@ import service, {
   getPayrollConnectorConfig,
   getPayrollTelemetry,
   getPayrollEmployeeMappings,
-  getPayrollTimecardBatches,
-  getPayrollCaseLaborAllocations,
-  getPayrollExceptions,
-  testPayrollConnection,
-  triggerManualTimecardSync,
-  allocateCaseLabor,
-  resolvePayrollException
+  triggerManualTimecardSync
 } from '../src/services/payrollIntegrationService.js';
 
 import * as facade from '../src/lib/payrollIntegrationService.js';
@@ -218,7 +210,7 @@ describe('Phase F7: Payroll & Clinical Labor Gateway', () => {
 
     for (const exp of serviceExports) {
       assert.ok(facade[exp], `Facade must re-export ${exp}`);
-      assert.equal(typeof facade[exp], typeof service[exp] || typeof facade[exp], `Type parity for ${exp}`);
+      assert.equal(typeof facade[exp], typeof service[exp], `Type parity for ${exp}`);
     }
   });
 

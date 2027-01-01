@@ -45,21 +45,35 @@
   }
 }
 
+/* Responsive 3-column executive grid */
+.payer-exec-grid {
+  display: grid;
+  grid-template-columns: minmax(290px, 1.1fr) minmax(0, 1.6fr) minmax(240px, 0.95fr);
+  gap: 12px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+@media (max-width: 1200px) {
+  .payer-exec-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 768px) {
+  .payer-exec-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* 5-Card Top Metric Ribbon */
 .payer-intel-ribbon {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
   gap: 10px;
   width: 100%;
   max-width: 100%;
   box-sizing: border-box;
-}
-
-@media (max-width: 1280px) and (min-width: 768px) {
-  .payer-intel-ribbon {
-    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-    gap: 10px;
-  }
 }
 
 @media (max-width: 767px) {
@@ -73,14 +87,13 @@
   background: var(--bg-card, #ffffff);
   border: 1px solid var(--border-color, #e2e8f0);
   border-radius: 10px;
-  padding: 12px 14px;
+  padding: 13px 15px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
   min-width: 0; /* Prevents overflow in CSS grid */
   box-sizing: border-box;
-  overflow: hidden;
 }
 
 .payer-ribbon-card.primary {
@@ -89,22 +102,22 @@
 
 .card-top {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  margin-bottom: 4px;
-  gap: 6px;
+  margin-bottom: 6px;
+  gap: 8px;
   min-width: 0;
 }
 
 .card-label {
-  font-size: 0.68rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.4px;
+  letter-spacing: 0.35px;
+  line-height: 1.25;
   color: var(--text-secondary, #64748b);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: break-word;
   min-width: 0;
   flex: 1;
 }
@@ -145,54 +158,53 @@
 }
 
 .card-metric {
-  font-size: clamp(1.15rem, 1.4vw, 1.4rem);
+  font-size: clamp(1.3rem, 1.5vw, 1.55rem);
   font-weight: 700;
   color: var(--text-primary, #0f172a);
-  margin-bottom: 4px;
+  margin-bottom: 6px;
   line-height: 1.2;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .metric-unit {
-  font-size: 0.8rem;
+  font-size: 0.85rem;
   font-weight: 500;
   color: var(--text-secondary, #64748b);
 }
 
 .card-footer-info {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  font-size: 0.68rem;
+  font-size: 0.78rem;
   color: var(--text-secondary, #64748b);
   border-top: 1px dashed var(--border-color, #e2e8f0);
-  padding-top: 6px;
-  gap: 4px;
+  padding-top: 7px;
+  row-gap: 4px;
+  column-gap: 8px;
   min-width: 0;
 }
 
 .card-footer-info > span:first-child {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: break-word;
   min-width: 0;
-  flex-shrink: 1;
 }
 
 .rate-badge {
   font-weight: 600;
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   color: var(--color-blue, #0284c7);
   white-space: nowrap;
   flex-shrink: 0;
 }
 
 .status-pill {
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   font-weight: 600;
-  padding: 1px 6px;
+  padding: 2px 7px;
   border-radius: 10px;
   white-space: nowrap;
   flex-shrink: 0;
@@ -231,13 +243,13 @@
   gap: 8px;
 }
 
-.tab-btn {
+.payer-intel-container .tab-btn {
   display: flex;
   align-items: center;
   gap: 8px;
   padding: 8px 16px;
   border-radius: 6px;
-  font-size: 0.85rem;
+  font-size: 0.92rem;
   font-weight: 600;
   border: 1px solid transparent;
   background: transparent;
@@ -247,12 +259,12 @@
   white-space: nowrap;
 }
 
-.tab-btn:hover {
+.payer-intel-container .tab-btn:hover {
   background-color: var(--bg-hover, #f1f5f9);
   color: var(--text-primary, #0f172a);
 }
 
-.tab-btn.active {
+.payer-intel-container .tab-btn.active {
   background-color: var(--bg-card, #ffffff);
   border-color: var(--border-color, #cbd5e1);
   color: var(--color-blue, #0284c7);
@@ -264,13 +276,13 @@
   gap: 8px;
 }
 
-.action-btn {
+.payer-intel-container .action-btn {
   display: flex;
   align-items: center;
   gap: 6px;
   padding: 8px 14px;
   border-radius: 6px;
-  font-size: 0.8rem;
+  font-size: 0.85rem;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.2s ease;
@@ -278,9 +290,10 @@
   background: var(--bg-card, #ffffff);
   color: var(--text-primary, #0f172a);
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
-.action-btn:hover {
+.payer-intel-container .action-btn:hover {
   background-color: var(--bg-hover, #f1f5f9);
 }
 
@@ -339,7 +352,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 0.8rem;
+  font-size: 0.85rem;
   color: var(--text-secondary, #64748b);
 }
 
@@ -349,13 +362,13 @@
   border: 1px solid var(--border-color, #cbd5e1);
   background: var(--bg-card, #ffffff);
   color: var(--text-primary, #0f172a);
-  font-size: 0.8rem;
+  font-size: 0.85rem;
   outline: none;
   cursor: pointer;
 }
 
 .results-count {
-  font-size: 0.8rem;
+  font-size: 0.85rem;
   color: var(--text-secondary, #64748b);
   margin-left: auto;
   white-space: nowrap;
@@ -393,7 +406,7 @@
 
 .pi-table-header p {
   margin: 0;
-  font-size: 0.8rem;
+  font-size: 0.85rem;
   color: var(--text-secondary, #64748b);
 }
 
@@ -408,7 +421,7 @@
   width: 100%;
   border-collapse: collapse;
   text-align: left;
-  font-size: 0.8rem;
+  font-size: 0.85rem;
 }
 
 .payer-table th {
@@ -455,17 +468,17 @@
 }
 
 .payer-code-badge {
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   color: var(--text-secondary, #64748b);
   background: var(--bg-secondary, #f1f5f9);
-  padding: 1px 6px;
+  padding: 2px 6px;
   border-radius: 4px;
   display: inline-block;
   width: fit-content;
 }
 
 .category-pill {
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   font-weight: 600;
   padding: 2px 8px;
   border-radius: 10px;
@@ -480,7 +493,7 @@
 }
 
 .sub-metric {
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   color: var(--text-secondary, #94a3b8);
 }
 
@@ -505,17 +518,18 @@
 }
 
 .progress-val {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
-  width: 40px;
+  width: 44px;
   text-align: right;
 }
 
 .turnaround-pill {
   font-weight: 600;
-  font-size: 0.75rem;
-  padding: 2px 6px;
+  font-size: 0.8125rem;
+  padding: 2px 7px;
   border-radius: 4px;
+  white-space: nowrap;
 }
 
 .pill-fast {
@@ -563,14 +577,14 @@
   padding: 3px 8px;
   border-radius: 6px;
   font-weight: 700;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   border: 1px solid transparent;
   text-align: center;
   min-width: 30px;
 }
 
 .pfi-badge {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   padding: 3px 8px;
   border-radius: 6px;
@@ -584,13 +598,15 @@
   gap: 4px;
   padding: 5px 10px;
   border-radius: 5px;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   border: 1px solid var(--border-color, #cbd5e1);
   background: var(--bg-card, #ffffff);
   color: var(--color-blue, #0284c7);
   cursor: pointer;
   transition: all 0.2s ease;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .drilldown-btn:hover {
@@ -599,10 +615,11 @@
 }
 
 .urgency-pill {
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   font-weight: 600;
-  padding: 2px 6px;
+  padding: 2px 7px;
   border-radius: 4px;
+  white-space: nowrap;
 }
 
 .urgency-pill.high {
@@ -658,7 +675,7 @@
 }
 
 .pi-card-sub {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary, #64748b);
   display: block;
   margin-top: 4px;
@@ -690,12 +707,12 @@
 
 .payer-name-tag {
   font-weight: 600;
-  font-size: 0.8rem;
+  font-size: 0.875rem;
   color: var(--text-primary, #0f172a);
 }
 
 .carc-tag {
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   color: #dc2626;
   font-weight: 500;
 }
@@ -712,30 +729,32 @@
 }
 
 .col-label {
-  font-size: 0.68rem;
+  font-size: 0.78rem;
   color: var(--text-secondary, #64748b);
 }
 
 .col-val {
-  font-size: 0.8rem;
+  font-size: 0.85rem;
   font-weight: 600;
 }
 
 .inline-btn {
-  padding: 4px 10px;
+  padding: 5px 11px;
   border-radius: 5px;
   border: 1px solid var(--border-color, #cbd5e1);
   background: var(--bg-card, #ffffff);
   color: var(--color-blue, #0284c7);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .dispute-text {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary, #475569);
-  line-height: 1.3;
+  line-height: 1.35;
 }
 
 /* Pinned Modal Architecture */
@@ -793,7 +812,7 @@
 }
 
 .modal-eyebrow {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   color: var(--color-blue, #0284c7);
   text-transform: uppercase;
@@ -874,20 +893,20 @@
 }
 
 .wf-label {
-  font-size: 0.7rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary, #64748b);
   font-weight: 500;
 }
 
 .wf-val {
-  font-size: 1.1rem;
+  font-size: 1.15rem;
   font-weight: 700;
   color: var(--text-primary, #0f172a);
   margin: 4px 0 2px;
 }
 
 .wf-sub {
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   color: var(--text-secondary, #94a3b8);
 }
 
@@ -907,19 +926,19 @@
 }
 
 .triad-label {
-  font-size: 0.7rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary, #64748b);
 }
 
 .triad-val {
-  font-size: 1.1rem;
+  font-size: 1.15rem;
   font-weight: 700;
   color: var(--text-primary, #0f172a);
   margin: 4px 0 2px;
 }
 
 .triad-sub {
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   color: var(--text-secondary, #94a3b8);
 }
 
@@ -940,13 +959,13 @@
 }
 
 .denial-audit-header strong {
-  font-size: 0.85rem;
+  font-size: 0.9rem;
   color: var(--text-primary, #0f172a);
 }
 
 .denial-audit-header p {
   margin: 2px 0 0;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary, #64748b);
 }
 
@@ -957,20 +976,20 @@
 }
 
 .overturn-pct {
-  font-size: 1.25rem;
+  font-size: 1.35rem;
   font-weight: 700;
   color: var(--color-emerald, #059669);
 }
 
 .overturn-lbl {
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   color: var(--text-secondary, #64748b);
 }
 
 .denial-financials {
   display: flex;
   gap: 24px;
-  font-size: 0.8rem;
+  font-size: 0.85rem;
   color: var(--text-secondary, #64748b);
 }
 
@@ -997,15 +1016,15 @@
 
 .strategy-box p {
   margin: 4px 0 8px;
-  font-size: 0.8rem;
+  font-size: 0.85rem;
   color: var(--text-primary, #0f172a);
-  line-height: 1.4;
+  line-height: 1.45;
 }
 
 .strategy-points {
   margin: 0;
   padding-left: 18px;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary, #475569);
   line-height: 1.5;
 }

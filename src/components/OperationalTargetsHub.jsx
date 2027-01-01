@@ -33,7 +33,7 @@ const gridStyle = {
 };
 
 const fieldStyle = { display: 'flex', flexDirection: 'column', gap: '4px' };
-const labelStyle = { fontSize: '0.76rem', fontWeight: 600, color: 'var(--text-secondary)' };
+const labelStyle = { fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-secondary)' };
 const inputStyle = {
   padding: '8px 10px',
   borderRadius: '6px',

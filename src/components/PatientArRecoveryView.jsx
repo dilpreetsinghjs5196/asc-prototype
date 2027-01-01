@@ -7,18 +7,11 @@ import {
   CheckCircle2,
   Heart,
   Send,
-  Calendar,
   AlertTriangle,
   Search,
-  Filter,
   Download,
   RefreshCw,
   FileText,
-  PhoneCall,
-  MessageSquare,
-  ShieldCheck,
-  XCircle,
-  HelpCircle,
   TrendingUp
 } from 'lucide-react';
 import {
@@ -418,21 +411,21 @@ export default function PatientArRecoveryView({
                           <div className={`par-tier-pill par-tier-${item.recovery_action_tier}`}>
                             {RECOVERY_ACTION_TIERS[item.recovery_action_tier]?.label || item.recovery_action_tier}
                           </div>
-                          <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>
+                          <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>
                             Score: <strong>{item.priority_score.toFixed(1)}</strong>/100
                           </div>
                         </td>
 
                         <td>
                           <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{item.patient_name}</div>
-                          <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                          <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
                             {item.patient_mrn} &bull; {item.patient_phone || 'No phone'}
                           </div>
                         </td>
 
                         <td>
                           <div style={{ fontWeight: 600 }}>CPT {item.cpt_code}</div>
-                          <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                          <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
                             DOS: {item.date_of_service}
                           </div>
                         </td>
@@ -466,7 +459,7 @@ export default function PatientArRecoveryView({
                         </td>
 
                         <td>
-                          <span style={{ fontSize: '0.75rem', fontWeight: 600, color: PROPENSITY_TIERS[item.propensity_to_pay_tier]?.badgeColor || 'var(--text-secondary)' }}>
+                          <span style={{ fontSize: '0.8125rem', fontWeight: 600, color: PROPENSITY_TIERS[item.propensity_to_pay_tier]?.badgeColor || 'var(--text-secondary)' }}>
                             {PROPENSITY_TIERS[item.propensity_to_pay_tier]?.label}
                           </span>
                         </td>
@@ -476,7 +469,7 @@ export default function PatientArRecoveryView({
                             display: 'inline-block',
                             padding: '0.2rem 0.5rem',
                             borderRadius: '0.25rem',
-                            fontSize: '0.725rem',
+                            fontSize: '0.78rem',
                             fontWeight: 600,
                             backgroundColor: `${CASE_STATUSES[item.case_status]?.color}22`,
                             color: CASE_STATUSES[item.case_status]?.color || 'var(--text-secondary)',
@@ -492,7 +485,7 @@ export default function PatientArRecoveryView({
                               <>
                                 <button
                                   className="par-btn par-btn-primary"
-                                  style={{ padding: '0.25rem 0.5rem', fontSize: '0.725rem' }}
+                                  style={{ padding: '0.25rem 0.5rem', fontSize: '0.78rem' }}
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     setSelectedId(item.id);
@@ -506,7 +499,7 @@ export default function PatientArRecoveryView({
                                 {!item.payment_plan_id && (
                                   <button
                                     className="par-btn par-btn-secondary"
-                                    style={{ padding: '0.25rem 0.5rem', fontSize: '0.725rem' }}
+                                    style={{ padding: '0.25rem 0.5rem', fontSize: '0.78rem' }}
                                     onClick={(e) => {
                                       e.stopPropagation();
                                       setSelectedId(item.id);
@@ -520,7 +513,7 @@ export default function PatientArRecoveryView({
 
                                 <button
                                   className="par-btn par-btn-success"
-                                  style={{ padding: '0.25rem 0.5rem', fontSize: '0.725rem' }}
+                                  style={{ padding: '0.25rem 0.5rem', fontSize: '0.78rem' }}
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     setSelectedId(item.id);
@@ -537,7 +530,7 @@ export default function PatientArRecoveryView({
                             {item.propensity_to_pay_tier === 'CHARITY_CANDIDATE' && item.case_status !== 'CHARITY_APPROVED' && (
                               <button
                                 className="par-btn par-btn-secondary"
-                                style={{ padding: '0.25rem 0.5rem', fontSize: '0.725rem' }}
+                                style={{ padding: '0.25rem 0.5rem', fontSize: '0.78rem' }}
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   setSelectedId(item.id);
@@ -584,7 +577,7 @@ export default function PatientArRecoveryView({
                   style={{ width: `${selectedCase.balance_score}%`, backgroundColor: '#0284c7' }}
                 />
               </div>
-              <div style={{ fontSize: '0.725rem', color: '#64748b', marginTop: '0.25rem' }}>
+              <div style={{ fontSize: '0.78rem', color: '#64748b', marginTop: '0.25rem' }}>
                 Outstanding self-pay due: ${selectedCase.patient_balance_due.toFixed(2)} (Benchmark: $1,000.00).
               </div>
             </div>
@@ -601,7 +594,7 @@ export default function PatientArRecoveryView({
                   style={{ width: `${selectedCase.propensity_score}%`, backgroundColor: '#10b981' }}
                 />
               </div>
-              <div style={{ fontSize: '0.725rem', color: '#64748b', marginTop: '0.25rem' }}>
+              <div style={{ fontSize: '0.78rem', color: '#64748b', marginTop: '0.25rem' }}>
                 Tier: {PROPENSITY_TIERS[selectedCase.propensity_to_pay_tier]?.label}.
               </div>
             </div>
@@ -618,7 +611,7 @@ export default function PatientArRecoveryView({
                   style={{ width: `${selectedCase.urgency_score}%`, backgroundColor: '#f59e0b' }}
                 />
               </div>
-              <div style={{ fontSize: '0.725rem', color: '#64748b', marginTop: '0.25rem' }}>
+              <div style={{ fontSize: '0.78rem', color: '#64748b', marginTop: '0.25rem' }}>
                 {selectedCase.days_in_patient_ar} days elapsed since first statement ({selectedCase.statement_date}).
               </div>
             </div>
@@ -635,7 +628,7 @@ export default function PatientArRecoveryView({
                   style={{ width: `${selectedCase.engagement_score}%`, backgroundColor: '#0284c7' }}
                 />
               </div>
-              <div style={{ fontSize: '0.725rem', color: '#64748b', marginTop: '0.25rem' }}>
+              <div style={{ fontSize: '0.78rem', color: '#64748b', marginTop: '0.25rem' }}>
                 Channel: {ENGAGEMENT_TIERS[selectedCase.engagement_tier]?.label}.
               </div>
             </div>
@@ -650,7 +643,7 @@ export default function PatientArRecoveryView({
             }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Composite Recovery Priority Score</div>
+                  <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Composite Recovery Priority Score</div>
                   <div style={{ fontSize: '1.65rem', fontWeight: 800, color: 'var(--text-primary)' }}>
                     {selectedCase.priority_score.toFixed(2)} <span style={{ fontSize: '1rem', color: 'var(--text-secondary)' }}>/ 100.00</span>
                   </div>
@@ -659,7 +652,7 @@ export default function PatientArRecoveryView({
                   {RECOVERY_ACTION_TIERS[selectedCase.recovery_action_tier]?.label}
                 </div>
               </div>
-              <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '0.5rem', fontFamily: 'monospace' }}>
+              <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', marginTop: '0.5rem', fontFamily: 'monospace' }}>
                 ({selectedCase.balance_score}×0.35) + ({selectedCase.propensity_score}×0.30) + ({selectedCase.urgency_score}×0.20) + ({selectedCase.engagement_score}×0.15)
               </div>
             </div>
@@ -683,19 +676,19 @@ export default function PatientArRecoveryView({
               textAlign: 'center'
             }}>
               <div>
-                <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Billed Charges</div>
+                <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Billed Charges</div>
                 <div style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-primary)' }}>
                   ${selectedCase.total_charges.toFixed(2)}
                 </div>
               </div>
               <div>
-                <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Ins. Adjudicated</div>
+                <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Ins. Adjudicated</div>
                 <div style={{ fontSize: '1.15rem', fontWeight: 700, color: '#0284c7' }}>
                   ${selectedCase.insurance_paid_amount.toFixed(2)}
                 </div>
               </div>
               <div>
-                <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Patient Balance</div>
+                <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Patient Balance</div>
                 <div style={{ fontSize: '1.15rem', fontWeight: 700, color: '#f97316' }}>
                   ${selectedCase.patient_balance_due.toFixed(2)}
                 </div>
@@ -704,7 +697,7 @@ export default function PatientArRecoveryView({
 
             {/* Recommended Workflow Action */}
             <div style={{ marginBottom: '1.25rem' }}>
-              <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: '0.25rem' }}>
+              <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: '0.25rem' }}>
                 Recommended Recovery Workflow
               </div>
               <div style={{ backgroundColor: 'var(--bg-subtab)', padding: '0.75rem', borderRadius: '0.375rem', border: '1px solid var(--border-card)' }}>
@@ -717,7 +710,7 @@ export default function PatientArRecoveryView({
 
             {/* Payment Plan Status */}
             <div style={{ marginBottom: '1.25rem' }}>
-              <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: '0.25rem' }}>
+              <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: '0.25rem' }}>
                 Installment Agreement Status
               </div>
               <div style={{ backgroundColor: 'var(--bg-subtab)', padding: '0.75rem', borderRadius: '0.375rem', border: '1px solid var(--border-card)', fontSize: '0.825rem' }}>
@@ -779,7 +772,7 @@ export default function PatientArRecoveryView({
               <div style={{ fontSize: '1.25rem', fontWeight: 700, color: '#10b981' }}>
                 ${metrics.activePlansValue.toLocaleString(undefined, { minimumFractionDigits: 2 })}
               </div>
-              <div style={{ fontSize: '0.75rem', color: '#64748b' }}>Active Financed Balance</div>
+              <div style={{ fontSize: '0.8125rem', color: '#64748b' }}>Active Financed Balance</div>
             </div>
           </div>
 
@@ -803,16 +796,16 @@ export default function PatientArRecoveryView({
                   <tr key={p.id}>
                     <td>
                       <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{p.id}</div>
-                      <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{p.patient_name}</div>
+                      <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>{p.patient_name}</div>
                     </td>
                     <td style={{ fontWeight: 600 }}>${p.plan_total_amount.toFixed(2)}</td>
                     <td style={{ color: '#10b981', fontWeight: 700 }}>${p.monthly_payment_amount.toFixed(2)}/mo</td>
                     <td>{p.installment_count} months</td>
                     <td>
                       {p.autopay_enrolled ? (
-                        <span style={{ color: '#10b981', fontSize: '0.75rem', fontWeight: 600 }}>Active Autopay</span>
+                        <span style={{ color: '#10b981', fontSize: '0.8125rem', fontWeight: 600 }}>Active Autopay</span>
                       ) : (
-                        <span style={{ color: '#f59e0b', fontSize: '0.75rem' }}>Manual Bill</span>
+                        <span style={{ color: '#f59e0b', fontSize: '0.8125rem' }}>Manual Bill</span>
                       )}
                     </td>
                     <td>{p.next_payment_date}</td>
@@ -823,7 +816,7 @@ export default function PatientArRecoveryView({
                         display: 'inline-block',
                         padding: '0.15rem 0.45rem',
                         borderRadius: '0.25rem',
-                        fontSize: '0.725rem',
+                        fontSize: '0.78rem',
                         fontWeight: 600,
                         backgroundColor: p.plan_status === 'ACTIVE' ? 'rgba(16, 185, 129, 0.2)' : 'rgba(100, 116, 139, 0.2)',
                         color: p.plan_status === 'ACTIVE' ? '#6ee7b7' : 'var(--text-secondary)'
@@ -871,7 +864,7 @@ export default function PatientArRecoveryView({
                   <tr key={item.id}>
                     <td>
                       <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{item.patient_name}</div>
-                      <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{item.patient_mrn}</div>
+                      <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>{item.patient_mrn}</div>
                     </td>
                     <td style={{ fontWeight: 700, color: 'var(--text-primary)' }}>${item.patient_balance_due.toFixed(2)}</td>
                     <td>
@@ -886,18 +879,18 @@ export default function PatientArRecoveryView({
                     </td>
                     <td>
                       {item.is_charity_screened ? (
-                        <span style={{ color: '#10b981', fontSize: '0.75rem' }}>Screened</span>
+                        <span style={{ color: '#10b981', fontSize: '0.8125rem' }}>Screened</span>
                       ) : (
-                        <span style={{ color: '#f59e0b', fontSize: '0.75rem' }}>Pending Hardship Screen</span>
+                        <span style={{ color: '#f59e0b', fontSize: '0.8125rem' }}>Pending Hardship Screen</span>
                       )}
                     </td>
                     <td>
-                      <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{item.case_status}</span>
+                      <span style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>{item.case_status}</span>
                     </td>
                     <td>
                       <button
                         className="par-btn par-btn-secondary"
-                        style={{ padding: '0.25rem 0.5rem', fontSize: '0.725rem' }}
+                        style={{ padding: '0.25rem 0.5rem', fontSize: '0.78rem' }}
                         onClick={() => {
                           setSelectedId(item.id);
                           setCharityModalOpen(true);
@@ -952,7 +945,7 @@ export default function PatientArRecoveryView({
               <option value="EMAIL_ONLY">Email Statement Link Only</option>
             </select>
 
-            <div style={{ backgroundColor: 'var(--bg-subtab)', padding: '0.75rem', borderRadius: '0.375rem', fontSize: '0.75rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>
+            <div style={{ backgroundColor: 'var(--bg-subtab)', padding: '0.75rem', borderRadius: '0.375rem', fontSize: '0.8125rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>
               <CheckCircle2 size={12} color="#10b981" style={{ display: 'inline', marginRight: '4px' }} />
               Includes secure 1-click Apple Pay, Google Pay, and instant installment enrollment proposal.
             </div>

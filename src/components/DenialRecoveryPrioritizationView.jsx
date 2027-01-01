@@ -7,20 +7,15 @@ import {
   CheckCircle2,
   Users,
   Scale,
-  FileText,
   Layers,
   Bot,
   Download,
   RefreshCw,
   Search,
-  Filter,
-  ArrowUpRight,
   ShieldAlert,
   Send,
   UserCheck,
-  XCircle,
-  ChevronRight,
-  Sparkles
+  XCircle
 } from 'lucide-react';
 import {
   denialPrioritizationService,
@@ -373,28 +368,28 @@ export default function DenialRecoveryPrioritizationView({ surgeries = null, act
                           <div className={`drp-tier-pill drp-tier-${item.priority_tier}`}>
                             {PRIORITY_TIERS[item.priority_tier]?.label || item.priority_tier}
                           </div>
-                          <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>
+                          <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>
                             Score: <strong>{item.priority_score.toFixed(1)}</strong>/100
                           </div>
                         </td>
 
                         <td>
                           <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{item.claim_number}</div>
-                          <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                          <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
                             {item.patient_name} ({item.patient_mrn})
                           </div>
                         </td>
 
                         <td>
                           <div style={{ fontWeight: 600 }}>CPT {item.cpt_code}</div>
-                          <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', maxWidth: '180px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                          <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', maxWidth: '180px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                             {item.procedure_name}
                           </div>
                         </td>
 
                         <td>
                           <div style={{ fontWeight: 600 }}>{item.payer_name}</div>
-                          <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                          <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
                             CARC {item.carc_code} {item.rarc_code ? `(${item.rarc_code})` : ''}
                           </div>
                         </td>
@@ -440,7 +435,7 @@ export default function DenialRecoveryPrioritizationView({ surgeries = null, act
                             display: 'inline-block',
                             padding: '0.2rem 0.5rem',
                             borderRadius: '0.25rem',
-                            fontSize: '0.725rem',
+                            fontSize: '0.78rem',
                             fontWeight: 600,
                             backgroundColor: `${QUEUE_STATUSES[item.queue_status]?.color}22`,
                             color: QUEUE_STATUSES[item.queue_status]?.color || 'var(--text-secondary)',
@@ -455,7 +450,7 @@ export default function DenialRecoveryPrioritizationView({ surgeries = null, act
                             {!isExpired && item.queue_status !== 'IN_APPEAL' && item.queue_status !== 'RECOVERED' && (
                               <button
                                 className="drp-btn drp-btn-primary"
-                                style={{ padding: '0.25rem 0.5rem', fontSize: '0.725rem' }}
+                                style={{ padding: '0.25rem 0.5rem', fontSize: '0.78rem' }}
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   handleStartAppeal(item.id);
@@ -468,7 +463,7 @@ export default function DenialRecoveryPrioritizationView({ surgeries = null, act
 
                             <button
                               className="drp-btn drp-btn-secondary"
-                              style={{ padding: '0.25rem 0.5rem', fontSize: '0.725rem' }}
+                              style={{ padding: '0.25rem 0.5rem', fontSize: '0.78rem' }}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 setSelectedId(item.id);
@@ -481,7 +476,7 @@ export default function DenialRecoveryPrioritizationView({ surgeries = null, act
 
                             <button
                               className="drp-btn drp-btn-secondary"
-                              style={{ padding: '0.25rem 0.5rem', fontSize: '0.725rem' }}
+                              style={{ padding: '0.25rem 0.5rem', fontSize: '0.78rem' }}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 setSelectedId(item.id);
@@ -495,7 +490,7 @@ export default function DenialRecoveryPrioritizationView({ surgeries = null, act
                             {item.queue_status !== 'DISMISSED_WRITE_OFF' && (
                               <button
                                 className="drp-btn drp-btn-danger"
-                                style={{ padding: '0.25rem 0.5rem', fontSize: '0.725rem' }}
+                                style={{ padding: '0.25rem 0.5rem', fontSize: '0.78rem' }}
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   setSelectedId(item.id);
@@ -542,7 +537,7 @@ export default function DenialRecoveryPrioritizationView({ surgeries = null, act
                   style={{ width: `${selectedDenial.value_score}%`, backgroundColor: '#0284c7' }}
                 />
               </div>
-              <div style={{ fontSize: '0.725rem', color: '#64748b', marginTop: '0.25rem' }}>
+              <div style={{ fontSize: '0.78rem', color: '#64748b', marginTop: '0.25rem' }}>
                 Normalized against facility benchmark ($5,000.00). Denied amount: ${selectedDenial.denied_amount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
               </div>
             </div>
@@ -559,7 +554,7 @@ export default function DenialRecoveryPrioritizationView({ surgeries = null, act
                   style={{ width: `${selectedDenial.probability_score}%`, backgroundColor: '#10b981' }}
                 />
               </div>
-              <div style={{ fontSize: '0.725rem', color: '#64748b', marginTop: '0.25rem' }}>
+              <div style={{ fontSize: '0.78rem', color: '#64748b', marginTop: '0.25rem' }}>
                 Historical overturn likelihood based on CARC {selectedDenial.carc_code} and payer adjudication history.
               </div>
             </div>
@@ -579,7 +574,7 @@ export default function DenialRecoveryPrioritizationView({ surgeries = null, act
                   }}
                 />
               </div>
-              <div style={{ fontSize: '0.725rem', color: '#64748b', marginTop: '0.25rem' }}>
+              <div style={{ fontSize: '0.78rem', color: '#64748b', marginTop: '0.25rem' }}>
                 {selectedDenial.days_until_deadline < 0
                   ? 'Expired filing limit: Urgency forced to 0.00 points.'
                   : `${selectedDenial.days_until_deadline} calendar days remaining until timely filing deadline.`}
@@ -598,7 +593,7 @@ export default function DenialRecoveryPrioritizationView({ surgeries = null, act
                   style={{ width: `${selectedDenial.effort_score}%`, backgroundColor: '#0284c7' }}
                 />
               </div>
-              <div style={{ fontSize: '0.725rem', color: '#64748b', marginTop: '0.25rem' }}>
+              <div style={{ fontSize: '0.78rem', color: '#64748b', marginTop: '0.25rem' }}>
                 Friction: {EFFORT_LEVELS[selectedDenial.effort_level]?.label} (~{selectedDenial.estimated_effort_hours}h required).
               </div>
             </div>
@@ -613,7 +608,7 @@ export default function DenialRecoveryPrioritizationView({ surgeries = null, act
             }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Composite Priority Score</div>
+                  <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Composite Priority Score</div>
                   <div style={{ fontSize: '1.65rem', fontWeight: 800, color: 'var(--text-primary)' }}>
                     {selectedDenial.priority_score.toFixed(2)} <span style={{ fontSize: '1rem', color: 'var(--text-secondary)' }}>/ 100.00</span>
                   </div>
@@ -622,7 +617,7 @@ export default function DenialRecoveryPrioritizationView({ surgeries = null, act
                   {PRIORITY_TIERS[selectedDenial.priority_tier]?.label}
                 </div>
               </div>
-              <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '0.5rem', fontFamily: 'monospace' }}>
+              <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', marginTop: '0.5rem', fontFamily: 'monospace' }}>
                 ({selectedDenial.value_score}×0.35) + ({selectedDenial.probability_score}×0.30) + ({selectedDenial.urgency_score}×0.20) + ({selectedDenial.effort_score}×0.15)
               </div>
             </div>
@@ -645,7 +640,7 @@ export default function DenialRecoveryPrioritizationView({ surgeries = null, act
               alignItems: 'center'
             }}>
               <div>
-                <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Expected Financial Velocity</div>
+                <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Expected Financial Velocity</div>
                 <div style={{ fontSize: '1.65rem', fontWeight: 800, color: '#0284c7' }}>
                   ${selectedDenial.yield_per_hour.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                   <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}> / staff hr</span>
@@ -659,7 +654,7 @@ export default function DenialRecoveryPrioritizationView({ surgeries = null, act
 
             {/* CARC & RARC Breakdown */}
             <div style={{ marginBottom: '1rem' }}>
-              <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: '0.25rem' }}>
+              <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: '0.25rem' }}>
                 Claim Adjustment Reason Code (CARC)
               </div>
               <div style={{ backgroundColor: 'var(--bg-subtab)', padding: '0.75rem', borderRadius: '0.375rem', border: '1px solid var(--border-card)' }}>
@@ -669,7 +664,7 @@ export default function DenialRecoveryPrioritizationView({ surgeries = null, act
 
             {selectedDenial.rarc_code && (
               <div style={{ marginBottom: '1rem' }}>
-                <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: '0.25rem' }}>
+                <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: '0.25rem' }}>
                   Remittance Advice Remark Code (RARC)
                 </div>
                 <div style={{ backgroundColor: 'var(--bg-subtab)', padding: '0.75rem', borderRadius: '0.375rem', border: '1px solid var(--border-card)' }}>
@@ -680,7 +675,7 @@ export default function DenialRecoveryPrioritizationView({ surgeries = null, act
 
             {/* Team Specialization Routing */}
             <div style={{ marginBottom: '1rem' }}>
-              <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: '0.25rem' }}>
+              <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: '0.25rem' }}>
                 Automated Team Routing
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
@@ -725,13 +720,13 @@ export default function DenialRecoveryPrioritizationView({ surgeries = null, act
                     color: '#0284c7',
                     padding: '0.15rem 0.5rem',
                     borderRadius: '0.25rem',
-                    fontSize: '0.75rem',
+                    fontSize: '0.8125rem',
                     fontWeight: 700
                   }}>
                     {teamItems.length} claims
                   </span>
                 </div>
-                <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginBottom: '0.75rem' }}>
+                <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', marginBottom: '0.75rem' }}>
                   {cat.team}
                 </div>
 
@@ -741,7 +736,7 @@ export default function DenialRecoveryPrioritizationView({ surgeries = null, act
                   borderRadius: '0.375rem',
                   marginBottom: '1rem'
                 }}>
-                  <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Expected Recovery</div>
+                  <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Expected Recovery</div>
                   <div style={{ fontSize: '1.25rem', fontWeight: 700, color: '#10b981' }}>
                     ${teamCash.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                   </div>
@@ -763,11 +758,11 @@ export default function DenialRecoveryPrioritizationView({ surgeries = null, act
                     >
                       <div>
                         <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{item.claim_number}</div>
-                        <div style={{ color: 'var(--text-secondary)', fontSize: '0.725rem' }}>{item.patient_name} (CPT {item.cpt_code})</div>
+                        <div style={{ color: 'var(--text-secondary)', fontSize: '0.78rem' }}>{item.patient_name} (CPT {item.cpt_code})</div>
                       </div>
                       <div style={{ textAlign: 'right' }}>
                         <div style={{ fontWeight: 600, color: '#0284c7' }}>${item.yield_per_hour}/hr</div>
-                        <div style={{ fontSize: '0.725rem', color: item.days_until_deadline <= 7 ? '#ef4444' : 'var(--text-secondary)' }}>
+                        <div style={{ fontSize: '0.78rem', color: item.days_until_deadline <= 7 ? '#ef4444' : 'var(--text-secondary)' }}>
                           {item.days_until_deadline}d left
                         </div>
                       </div>
@@ -790,7 +785,7 @@ export default function DenialRecoveryPrioritizationView({ surgeries = null, act
                 <span>QUADRANT 1: IMMEDIATE ACTION (Cliff &amp; High Yield)</span>
                 <span>🔥 High Urgency / High Yield</span>
               </div>
-              <p style={{ fontSize: '0.775rem', color: 'var(--text-secondary)' }}>
+              <p style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
                 Filing deadline imminent (&le; 14 days) and expected recovery &gt; $1,000/hr. Highest cash recovery priority.
               </p>
               {priorities
@@ -809,7 +804,7 @@ export default function DenialRecoveryPrioritizationView({ surgeries = null, act
                 <span>QUADRANT 2: STRATEGIC RECOVERY</span>
                 <span>💎 Low Urgency / High Yield</span>
               </div>
-              <p style={{ fontSize: '0.775rem', color: 'var(--text-secondary)' }}>
+              <p style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
                 Comfortable filing window (&gt; 14 days) but substantial dollar value. Scheduled for comprehensive clinical dossier prep.
               </p>
               {priorities
@@ -828,7 +823,7 @@ export default function DenialRecoveryPrioritizationView({ surgeries = null, act
                 <span>QUADRANT 3: QUICK WINS / BATCH RESUBMISSION</span>
                 <span>⚡ High Urgency / Moderate Yield</span>
               </div>
-              <p style={{ fontSize: '0.775rem', color: 'var(--text-secondary)' }}>
+              <p style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
                 Filing window closing (&le; 14 days) but lower dollar amount. Worked via automated electronic scrub correction.
               </p>
               {priorities
@@ -847,7 +842,7 @@ export default function DenialRecoveryPrioritizationView({ surgeries = null, act
                 <span>QUADRANT 4: MARGINAL / SUPERVISOR WRITE-OFF AUDIT</span>
                 <span>💤 Low Urgency / Low Yield</span>
               </div>
-              <p style={{ fontSize: '0.775rem', color: 'var(--text-secondary)' }}>
+              <p style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
                 Low expected yield or expired statutory filing limits. Candidates for automated dismissal or bulk write-off.
               </p>
               {priorities

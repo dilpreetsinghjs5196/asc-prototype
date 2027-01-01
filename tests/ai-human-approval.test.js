@@ -18,7 +18,6 @@ import {
   GOVERNANCE_TIERS,
   ACTION_TYPES,
   APPROVAL_STATUSES,
-  KEY_POSITIONS,
   SIGNATURE_DECISIONS,
   computeDigitalSignatureHash,
   getApprovalQueue,

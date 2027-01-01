@@ -1261,7 +1261,7 @@ export function executeOrRoomUtilization(params = {}, facilityId = DEFAULT_FACIL
   };
 }
 
-export function executeRoomTurnoverVelocity(params = {}, facilityId = DEFAULT_FACILITY_ID) {
+export function executeRoomTurnoverVelocity(_params = {}, facilityId = DEFAULT_FACILITY_ID) {
   let turnovers = [...SEED_OR_ROOMS_DATA].map(r => ({
     operatingRoom: r.operatingRoom,
     avgSameSurgeonMinutes: r.avgSameSurgeonTurnover,
@@ -1304,7 +1304,7 @@ export function executeDenialsCarcFrequency(params = {}, facilityId = DEFAULT_FA
   };
 }
 
-export function executeCleanClaimRateScrubber(params = {}, facilityId = DEFAULT_FACILITY_ID) {
+export function executeCleanClaimRateScrubber(_params = {}, facilityId = DEFAULT_FACILITY_ID) {
   const claimsScrubbed = 248;
   const flaggedDefects = [
     { defectCode: 'AUTH_MISSING', count: 12, severity: 'CRITICAL', description: 'Prior authorization missing or unattached from commercial payer', atRiskAmount: 34500.00 },

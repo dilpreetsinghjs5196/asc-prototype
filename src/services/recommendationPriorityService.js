@@ -11,9 +11,7 @@
 
 import {
   PRIORITY_TIERS,
-  computeActionHash,
-  getNextBestFinancialActions,
-  getActionById
+  getNextBestFinancialActions
 } from './nextBestActionService.js';
 
 let nodeCrypto = null;
@@ -137,7 +135,7 @@ export function getActiveScoringProfile(facilityId = 'fac-naples-01') {
 /**
  * Switch active scoring profile
  */
-export function setActiveScoringProfile(facilityId = 'fac-naples-01', profileId, userContext = {}) {
+export function setActiveScoringProfile(facilityId = 'fac-naples-01', profileId, _userContext = {}) {
   const profiles = getScoringProfiles(facilityId);
   const target = profiles.find(p => p.id === profileId || p.profileCode === profileId);
   if (!target) {

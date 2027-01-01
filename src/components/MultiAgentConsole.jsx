@@ -570,7 +570,7 @@ export default function MultiAgentConsole({
             Multi-Agent Analyst Simulation Parameters
           </h3>
           {activeFacility?.name && (
-            <span className="badge badge-success" style={{ fontSize: '0.72rem' }}>
+            <span className="badge badge-success" style={{ fontSize: '0.78rem' }}>
               {activeFacility.name} · {surgeries.length} Live Cases
             </span>
           )}
@@ -578,7 +578,7 @@ export default function MultiAgentConsole({
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px' }}>
           <div>
-            <label className="styled-label" style={{ fontSize: '0.75rem', fontWeight: '600', color: 'var(--text-secondary)' }}>Select Patient</label>
+            <label className="styled-label" style={{ fontSize: '0.8125rem', fontWeight: '600', color: 'var(--text-secondary)' }}>Select Patient</label>
             <select
               className="date-range-selector"
               style={{ width: '100%', height: '36px', padding: '0 10px', marginTop: '4px' }}
@@ -595,15 +595,15 @@ export default function MultiAgentConsole({
             </select>
           </div>
           <div>
-            <label className="styled-label" style={{ fontSize: '0.75rem', fontWeight: '600', color: 'var(--text-secondary)' }}>Patient Name</label>
+            <label className="styled-label" style={{ fontSize: '0.8125rem', fontWeight: '600', color: 'var(--text-secondary)' }}>Patient Name</label>
             <input type="text" className="date-range-selector" style={{ width: '100%', height: '36px', padding: '0 10px', marginTop: '4px' }} value={patientName} onChange={(e) => setPatientName(e.target.value)} disabled={isRunning} />
           </div>
           <div>
-            <label className="styled-label" style={{ fontSize: '0.75rem', fontWeight: '600', color: 'var(--text-secondary)' }}>MRN Number</label>
+            <label className="styled-label" style={{ fontSize: '0.8125rem', fontWeight: '600', color: 'var(--text-secondary)' }}>MRN Number</label>
             <input type="text" className="date-range-selector" style={{ width: '100%', height: '36px', padding: '0 10px', marginTop: '4px' }} value={mrn} onChange={(e) => setMrn(e.target.value)} disabled={isRunning} />
           </div>
           <div>
-            <label className="styled-label" style={{ fontSize: '0.75rem', fontWeight: '600', color: 'var(--text-secondary)' }}>Select Surgeon</label>
+            <label className="styled-label" style={{ fontSize: '0.8125rem', fontWeight: '600', color: 'var(--text-secondary)' }}>Select Surgeon</label>
             <select
               className="date-range-selector"
               style={{ width: '100%', height: '36px', padding: '0 10px', marginTop: '4px' }}
@@ -620,7 +620,7 @@ export default function MultiAgentConsole({
             </select>
           </div>
           <div>
-            <label className="styled-label" style={{ fontSize: '0.75rem', fontWeight: '600', color: 'var(--text-secondary)' }}>Primary Payer</label>
+            <label className="styled-label" style={{ fontSize: '0.8125rem', fontWeight: '600', color: 'var(--text-secondary)' }}>Primary Payer</label>
             <select
               className="date-range-selector"
               style={{ width: '100%', height: '36px', padding: '0 10px', marginTop: '4px' }}
@@ -637,7 +637,7 @@ export default function MultiAgentConsole({
             </select>
           </div>
           <div>
-            <label className="styled-label" style={{ fontSize: '0.75rem', fontWeight: '600', color: 'var(--text-secondary)' }}>Operating Room</label>
+            <label className="styled-label" style={{ fontSize: '0.8125rem', fontWeight: '600', color: 'var(--text-secondary)' }}>Operating Room</label>
             <select
               className="date-range-selector"
               style={{ width: '100%', height: '36px', padding: '0 10px', marginTop: '4px' }}
@@ -654,7 +654,7 @@ export default function MultiAgentConsole({
             </select>
           </div>
           <div>
-            <label className="styled-label" style={{ fontSize: '0.75rem', fontWeight: '600', color: 'var(--text-secondary)' }}>Search Procedure Template</label>
+            <label className="styled-label" style={{ fontSize: '0.8125rem', fontWeight: '600', color: 'var(--text-secondary)' }}>Search Procedure Template</label>
             <input
               list="cpt-codes-list"
               className="date-range-selector"
@@ -681,31 +681,31 @@ export default function MultiAgentConsole({
             </datalist>
           </div>
           <div style={{ gridColumn: '1 / -1' }}>
-            <label className="styled-label" style={{ fontSize: '0.75rem', fontWeight: '600', color: 'var(--text-secondary)' }}>Selected Procedures</label>
+            <label className="styled-label" style={{ fontSize: '0.8125rem', fontWeight: '600', color: 'var(--text-secondary)' }}>Selected Procedures</label>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '4px', minHeight: '36px', padding: '6px', border: '1px solid var(--border-light)', borderRadius: '6px', backgroundColor: 'var(--bg-input)' }}>
               {selectedCpts.map((c) => {
                 const gross = getCptGrossCharge(c);
                 return (
-                  <span key={c.code} style={{ backgroundColor: 'var(--color-blue)', color: 'white', padding: '4px 10px', borderRadius: '16px', fontSize: '0.75rem', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <span key={c.code} style={{ backgroundColor: 'var(--color-blue)', color: 'white', padding: '4px 10px', borderRadius: '16px', fontSize: '0.8125rem', display: 'flex', alignItems: 'center', gap: '6px' }}>
                     {c.code} - {c.description || 'Procedure'} {gross > 0 ? `- $${gross}` : ''}
                     <button onClick={() => removeCpt(c.code)} disabled={isRunning} style={{ background: 'rgba(255,255,255,0.2)', border: 'none', color: 'white', cursor: isRunning ? 'not-allowed' : 'pointer', padding: '0', width: '18px', height: '18px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>&times;</button>
                   </span>
                 );
               })}
-              {selectedCpts.length === 0 && <span style={{ color: 'var(--text-muted)', fontSize: '0.75rem', padding: '4px' }}>No procedures selected</span>}
+              {selectedCpts.length === 0 && <span style={{ color: 'var(--text-muted)', fontSize: '0.8125rem', padding: '4px' }}>No procedures selected</span>}
             </div>
             <input type="hidden" value={procedureDesc} />
           </div>
           <div>
-            <label className="styled-label" style={{ fontSize: '0.75rem', fontWeight: '600', color: 'var(--text-secondary)' }}>Gross Charge ($)</label>
+            <label className="styled-label" style={{ fontSize: '0.8125rem', fontWeight: '600', color: 'var(--text-secondary)' }}>Gross Charge ($)</label>
             <input type="number" className="date-range-selector" style={{ width: '100%', height: '36px', padding: '0 10px', marginTop: '4px' }} value={grossCharge} onChange={(e) => setGrossCharge(Number(e.target.value))} disabled={isRunning} />
           </div>
           <div>
-            <label className="styled-label" style={{ fontSize: '0.75rem', fontWeight: '600', color: 'var(--text-secondary)' }}>Selected Date</label>
+            <label className="styled-label" style={{ fontSize: '0.8125rem', fontWeight: '600', color: 'var(--text-secondary)' }}>Selected Date</label>
             <input type="date" className="date-range-selector" style={{ width: '100%', height: '36px', padding: '0 10px', marginTop: '4px' }} value={selectedDate} onChange={(e) => setSelectedDate(e.target.value)} disabled={isRunning} />
           </div>
           <div>
-            <label className="styled-label" style={{ fontSize: '0.75rem', fontWeight: '600', color: 'var(--text-secondary)' }}>Start Time</label>
+            <label className="styled-label" style={{ fontSize: '0.8125rem', fontWeight: '600', color: 'var(--text-secondary)' }}>Start Time</label>
             <input type="time" className="date-range-selector" style={{ width: '100%', height: '36px', padding: '0 10px', marginTop: '4px' }} value={selectedTime} onChange={(e) => setSelectedTime(e.target.value)} disabled={isRunning} />
           </div>
         </div>
@@ -737,7 +737,7 @@ export default function MultiAgentConsole({
               {ALL_AGENTS.map((ag, idx) => (
                 <React.Fragment key={ag.key}>
                   <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '5px', flex: '1', minWidth: '68px' }}>
-                    <span style={{ fontSize: '0.68rem', fontWeight: '700', textTransform: 'uppercase' }}>{ag.label}</span>
+                    <span style={{ fontSize: '0.75rem', fontWeight: '700', textTransform: 'uppercase' }}>{ag.label}</span>
                     <span className={`badge ${getStatusBadgeClass(agentStatuses[ag.key])}`}>{agentStatuses[ag.key]}</span>
                   </div>
                   {idx < ALL_AGENTS.length - 1 && (
@@ -751,7 +751,7 @@ export default function MultiAgentConsole({
           {/* Console Output Term */}
           <div className="dashboard-card" style={{ flex: '1', display: 'flex', flexDirection: 'column', minHeight: '300px', backgroundColor: '#1e1e1e', borderColor: '#333' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #333', padding: '10px 14px', backgroundColor: '#181818' }}>
-              <span style={{ fontSize: '0.75rem', fontFamily: 'monospace', color: '#888', fontWeight: '600' }}>AGENT TERMINAL LOGS</span>
+              <span style={{ fontSize: '0.8125rem', fontFamily: 'monospace', color: '#888', fontWeight: '600' }}>AGENT TERMINAL LOGS</span>
               <div style={{ display: 'flex', gap: '6px' }}>
                 <span style={{ width: '10px', height: '10px', borderRadius: '50%', backgroundColor: '#ff5f56' }}></span>
                 <span style={{ width: '10px', height: '10px', borderRadius: '50%', backgroundColor: '#ffbd2e' }}></span>
@@ -809,10 +809,10 @@ export default function MultiAgentConsole({
 
               {finalContext.warnings?.length > 0 && (
                 <div style={{ border: '1px solid rgba(245, 158, 11, 0.2)', backgroundColor: 'rgba(245, 158, 11, 0.05)', borderRadius: '8px', padding: '10px 14px' }}>
-                  <span style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--color-orange)', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <span style={{ fontSize: '0.8125rem', fontWeight: '700', color: 'var(--color-orange)', display: 'flex', alignItems: 'center', gap: '6px' }}>
                     <AlertTriangle size={14} /> Warnings / Audit Triggers
                   </span>
-                  <ul style={{ paddingLeft: '18px', margin: '4px 0 0 0', fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                  <ul style={{ paddingLeft: '18px', margin: '4px 0 0 0', fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
                     {finalContext.warnings.map((w, idx) => <li key={idx}>{w}</li>)}
                   </ul>
                 </div>
@@ -824,7 +824,7 @@ export default function MultiAgentConsole({
                   <ShieldCheck size={16} style={{ color: approved ? 'var(--color-green)' : 'var(--color-blue)' }} />
                   Human Approval Gate
                 </span>
-                <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', margin: '0' }}>
+                <p style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', margin: '0' }}>
                   {approved
                     ? 'Clinical/billing transaction approved and committed successfully.'
                     : 'Analyze CPT and cost projections and click Approve below to commit.'}

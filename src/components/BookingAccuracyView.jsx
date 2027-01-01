@@ -1,29 +1,20 @@
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
-  ShieldCheck,
   Clock,
   TrendingUp,
-  AlertTriangle,
   CheckCircle2,
   Search,
-  Filter,
   DollarSign,
-  TrendingDown,
   RefreshCw,
   Info,
-  Calendar,
   UserCheck,
   Sliders,
-  ChevronRight,
   Layers,
-  ArrowRightLeft,
   Award,
   AlertCircle,
   FileCheck,
   X,
-  Zap,
-  BarChart3,
-  Sparkles
+  BarChart3
 } from 'lucide-react';
 import ModuleOverviewAnalysisView from './ModuleOverviewAnalysisView';
 import {

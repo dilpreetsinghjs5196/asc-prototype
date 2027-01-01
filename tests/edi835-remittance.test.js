@@ -8,14 +8,12 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const rootDir = path.resolve(__dirname, '..');
 
-import edi835RemittanceService, {
+import {
   REMITTANCE_BATCH_STATUSES,
-  REMITTANCE_BATCH_CONFIG,
   CLAIM_STATUS_CODES,
   ADJUSTMENT_GROUP_CODES,
   COMMON_CARC_CODES,
   REMITTANCE_MATCH_STATUSES,
-  REMITTANCE_EXCEPTION_TYPES,
   parseEdi835Content,
   validateRemittanceBalancing,
   matchPaymentsAgainstClaims,
@@ -246,10 +244,10 @@ describe('Phase 82 — EDI 835 Remittance Ingestion & Adjudication Suite', () =>
       });
     });
 
-    it('should enforce responsive table with min-width: 1100px', () => {
+    it('should enforce responsive table with min-width: 920px', () => {
       const css = fs.readFileSync(cssPath, 'utf8');
       assert.ok(css.includes('.table-responsive'));
-      assert.ok(css.includes('min-width: 1100px'));
+      assert.ok(css.includes('min-width: 920px'));
     });
   });
 

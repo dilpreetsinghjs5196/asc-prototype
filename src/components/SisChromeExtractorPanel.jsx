@@ -958,7 +958,7 @@ export default function SisChromeExtractorPanel({ facilityId, activeFacility = n
                 : 'Live DB Reconciliation Ready'}
             </span>
             {bridgeInfo.bound && bridgeInfo.facility && (
-              <span className="sce-status-pill sce-pill-online" style={{ fontSize: '0.68rem' }}>
+              <span className="sce-status-pill sce-pill-online" style={{ fontSize: '0.75rem' }}>
                 Bound: {bridgeInfo.facility}
               </span>
             )}
@@ -1021,7 +1021,7 @@ export default function SisChromeExtractorPanel({ facilityId, activeFacility = n
         }}
       >
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
-          <span style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: '#0f766e' }}>
+          <span style={{ fontSize: '0.78rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: '#0f766e' }}>
             Live Date Grid:
           </span>
           <input
@@ -1029,7 +1029,7 @@ export default function SisChromeExtractorPanel({ facilityId, activeFacility = n
             value={liveDate}
             onChange={(e) => setLiveDate(e.target.value)}
             aria-label="SIS extraction date"
-            style={{ padding: '6px 8px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.78rem' }}
+            style={{ padding: '6px 8px', borderRadius: '6px', border: '1px solid var(--border-color, #cbd5e1)', fontSize: '0.8125rem' }}
           />
           <button
             type="button"
@@ -1052,14 +1052,14 @@ export default function SisChromeExtractorPanel({ facilityId, activeFacility = n
           </button>
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
-          <span style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: '#0f766e' }}>
+          <span style={{ fontSize: '0.78rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: '#0f766e' }}>
             Live Tracker:
           </span>
           <select
             value={liveTracker}
             onChange={(e) => setLiveTracker(e.target.value)}
             aria-label="SIS tracker module"
-            style={{ padding: '6px 8px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.78rem' }}
+            style={{ padding: '6px 8px', borderRadius: '6px', border: '1px solid var(--border-color, #cbd5e1)', fontSize: '0.8125rem' }}
           >
             {VALID_SIS_TRACKERS.map((t) => (
               <option key={t} value={t}>
@@ -1102,8 +1102,8 @@ export default function SisChromeExtractorPanel({ facilityId, activeFacility = n
             </label>
           ))}
         </div>
-        <div style={{ marginTop: '10px', paddingTop: '10px', borderTop: '1px solid var(--border-color, #e2e8f0)', display: 'flex', flexWrap: 'wrap', gap: '8px 16px', alignItems: 'center', fontSize: '0.78rem' }}>
-          <span style={{ fontWeight: 700, color: '#475569', textTransform: 'uppercase', fontSize: '0.7rem', letterSpacing: '0.04em' }}>
+        <div style={{ marginTop: '10px', paddingTop: '10px', borderTop: '1px solid var(--border-color, #e2e8f0)', display: 'flex', flexWrap: 'wrap', gap: '8px 16px', alignItems: 'center', fontSize: '0.8125rem' }}>
+          <span style={{ fontWeight: 700, color: 'var(--text-secondary, #475569)', textTransform: 'uppercase', fontSize: '0.78rem', letterSpacing: '0.04em' }}>
             Billing Trackers:
           </span>
           {BILLING_SUB_SCOPES.map((sub) => (
@@ -1178,10 +1178,10 @@ export default function SisChromeExtractorPanel({ facilityId, activeFacility = n
                       <td>{cb.received_at ? new Date(cb.received_at).toLocaleString() : '—'}</td>
                       <td>
                         <div>{(Array.isArray(cb.sources) && cb.sources.length > 0) ? cb.sources.join(', ') : 'tracker batch'}</div>
-                        <div style={{ fontSize: '0.72rem', color: '#64748b' }}>{cb.row_count ?? 0} rows ({cb.record_count ?? 0} module(s))</div>
+                        <div style={{ fontSize: '0.78rem', color: 'var(--text-muted, #64748b)' }}>{cb.row_count ?? 0} rows ({cb.record_count ?? 0} module(s))</div>
                       </td>
                       <td>
-                        <span style={{ fontWeight: 700, fontSize: '0.74rem', color: statusColor }}>
+                        <span style={{ fontWeight: 700, fontSize: '0.78rem', color: statusColor }}>
                           {cb.review_status || 'PENDING_MATCH'}
                         </span>
                       </td>
@@ -1346,7 +1346,7 @@ export default function SisChromeExtractorPanel({ facilityId, activeFacility = n
           </div>
           <div>Provenance Seal: <code>{commitReceipt.provenanceSeal}</code></div>
           {commitReceipt.errors?.length > 0 && (
-            <div style={{ color: '#92400e' }}>Warnings: {commitReceipt.errors.join(' | ')}</div>
+            <div style={{ color: 'var(--warning-color, #b45309)' }}>Warnings: {commitReceipt.errors.join(' | ')}</div>
           )}
         </div>
       )}
@@ -1383,7 +1383,7 @@ export default function SisChromeExtractorPanel({ facilityId, activeFacility = n
                 )}
               </div>
               {payloadMeta.capturedAt && (
-                <span style={{ fontSize: '0.74rem', color: '#64748b' }}>
+                <span style={{ fontSize: '0.78rem', color: 'var(--text-muted, #64748b)' }}>
                   Captured: {new Date(payloadMeta.capturedAt).toLocaleString()}
                 </span>
               )}
@@ -1391,7 +1391,7 @@ export default function SisChromeExtractorPanel({ facilityId, activeFacility = n
           )}
 
           {hasMorePages && (
-            <div className="sis-banner" style={{ background: '#fffbeb', border: '1px solid #fcd34d', color: '#92400e', borderRadius: '8px', padding: '10px 14px' }}>
+            <div className="sis-banner" style={{ background: 'var(--status-warning-bg, rgba(217, 119, 6, 0.1))', border: '1px solid var(--status-warning-border, rgba(217, 119, 6, 0.3))', color: 'var(--warning-color, #b45309)', borderRadius: '8px', padding: '10px 14px' }}>
               <div className="sis-banner-content" style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.82rem', fontWeight: 600 }}>
                 <AlertTriangle size={16} />
                 <span>
@@ -1520,7 +1520,7 @@ export default function SisChromeExtractorPanel({ facilityId, activeFacility = n
                 ))}
               </div>
               {alignSum.dateWindow?.minDate && (
-                <span style={{ fontSize: '0.76rem', color: '#64748b' }}>
+                <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted, #64748b)' }}>
                   Date Window: {alignSum.dateWindow.minDate} to {alignSum.dateWindow.maxDate}
                 </span>
               )}
@@ -1554,7 +1554,7 @@ export default function SisChromeExtractorPanel({ facilityId, activeFacility = n
                     return (
                       <tr key={exc.key}>
                         <td>
-                          <span style={{ fontWeight: 700, fontSize: '0.74rem', color: sevColor }}>
+                          <span style={{ fontWeight: 700, fontSize: '0.78rem', color: sevColor }}>
                             {exc.severity}
                           </span>
                         </td>
@@ -1563,11 +1563,11 @@ export default function SisChromeExtractorPanel({ facilityId, activeFacility = n
                         <td>
                           <div style={{ fontWeight: 600 }}>{exc.summary}</div>
                           {exc.resolutionNote && (
-                            <div style={{ fontSize: '0.74rem', color: '#64748b' }}>Note: {exc.resolutionNote}</div>
+                            <div style={{ fontSize: '0.78rem', color: 'var(--text-muted, #64748b)' }}>Note: {exc.resolutionNote}</div>
                           )}
                         </td>
                         <td>
-                          <span style={{ fontWeight: 700, fontSize: '0.74rem', color: isOpen ? '#dc2626' : '#059669' }}>
+                          <span style={{ fontWeight: 700, fontSize: '0.78rem', color: isOpen ? '#dc2626' : '#059669' }}>
                             {exc.status}
                           </span>
                         </td>
@@ -1625,7 +1625,7 @@ export default function SisChromeExtractorPanel({ facilityId, activeFacility = n
               <tbody>
                 {currentRows.length === 0 ? (
                   <tr>
-                    <td colSpan={5} style={{ textAlign: 'center', color: '#64748b', padding: '24px' }}>
+                    <td colSpan={5} style={{ textAlign: 'center', color: 'var(--text-muted, #64748b)', padding: '24px' }}>
                       No records match this dataset or alignment filter.
                     </td>
                   </tr>
@@ -1702,12 +1702,12 @@ export default function SisChromeExtractorPanel({ facilityId, activeFacility = n
                               <span
                                 key={bIdx}
                                 style={{
-                                  fontSize: '0.68rem',
+                                  fontSize: '0.75rem',
                                   padding: '1px 6px',
                                   borderRadius: '4px',
-                                  background: '#f1f5f9',
+                                  background: 'var(--bg-main, #f1f5f9)',
                                   color: '#334155',
-                                  border: '1px solid #cbd5e1',
+                                  border: '1px solid var(--border-color, #cbd5e1)',
                                   fontWeight: 600
                                 }}
                               >
@@ -1734,7 +1734,7 @@ export default function SisChromeExtractorPanel({ facilityId, activeFacility = n
                             </span>
                           ))
                         ) : (
-                          <span style={{ color: '#64748b' }}>
+                          <span style={{ color: 'var(--text-muted, #64748b)' }}>
                             {isMissingInSis
                               ? 'Exists in ASC DB within date window; not present in SIS scan (never auto-deleted)'
                               : statusKey === ALIGNMENT_STATUSES.MISSING_IN_ASC || statusKey === 'NEW'

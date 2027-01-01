@@ -22,7 +22,7 @@ syncEl('syncBookings').onclick=async()=>{
  const progressTimer=setInterval(async()=>{try{
   const r=await syncCall('SYNC_BOOKINGS_STATUS');const p=r?.progress;
   if(p?.running)status.textContent=`Scanning ${p.currentDate||'SIS'} · ${p.visitedDays||0} dates verified / 60 · ${p.appointments||0} bookings. Skipped calendar dates will be flagged, not silently counted.`;
- }catch{}},1000);
+ }catch{/* ignore transient status poll error */}},1000);
  try{const r=await syncCall('SYNC_BOOKINGS');status.textContent=r?.message||'Scan failed';}
  catch(e){status.textContent='Scan interrupted: '+String(e.message||e)+'. Check the last saved snapshot and unverified dates.';}
  finally{clearInterval(progressTimer);btn.disabled=false;}

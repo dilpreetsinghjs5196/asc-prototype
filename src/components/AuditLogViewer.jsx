@@ -409,7 +409,7 @@ export default function AuditLogViewer({ activeFacility, _theme }) {
                     <tr key={log.id} className="audit-table-row">
                       <td style={{ fontSize: '0.8rem', whiteSpace: 'nowrap' }}>
                         <div style={{ fontWeight: '600', color: 'var(--text-primary)' }}>{formattedDate}</div>
-                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{formattedTime}</div>
+                        <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>{formattedTime}</div>
                       </td>
                       <td>{getActionBadge(log.action)}</td>
                       <td>{getSourceBadge(log.source)}</td>
@@ -431,7 +431,7 @@ export default function AuditLogViewer({ activeFacility, _theme }) {
                           </span>
                         </div>
                       </td>
-                      <td style={{ fontSize: '0.75rem', fontFamily: 'monospace', color: 'var(--text-muted)' }}>
+                      <td style={{ fontSize: '0.8125rem', fontFamily: 'monospace', color: 'var(--text-muted)' }}>
                         {log.ip_address || 'Internal'}
                       </td>
                       <td style={{ textAlign: 'center' }}>

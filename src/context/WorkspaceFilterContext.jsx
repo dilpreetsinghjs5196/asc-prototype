@@ -5,6 +5,7 @@ import {
   pickRelevantWorkspaceFilters
 } from '../utils/workspaceFilterUtils.js';
 
+// eslint-disable-next-line react-refresh/only-export-components
 export { DEFAULT_WORKSPACE_FILTERS, mergeWorkspaceFilters, pickRelevantWorkspaceFilters };
 
 const WorkspaceFilterContext = createContext(null);
@@ -58,6 +59,7 @@ export function WorkspaceFilterProvider({ children, initialFilters = {} }) {
   );
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function useWorkspaceFilters() {
   const ctx = useContext(WorkspaceFilterContext);
   if (!ctx) {

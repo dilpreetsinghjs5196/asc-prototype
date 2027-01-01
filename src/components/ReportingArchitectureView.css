@@ -108,7 +108,7 @@
   color: var(--text-primary);
   border-radius: 6px;
   padding: 4px 8px;
-  font-size: 0.74rem;
+  font-size: 0.78rem;
   font-weight: 600;
   cursor: pointer;
   transition: background-color 0.16s ease, border-color 0.16s ease;
@@ -175,7 +175,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   color: var(--text-secondary);
 }
@@ -189,7 +189,7 @@
 }
 
 .rpt-kpi-meta {
-  font-size: 0.74rem;
+  font-size: 0.78rem;
   color: var(--text-secondary);
 }
 
@@ -334,7 +334,7 @@
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-variant-numeric: tabular-nums;
   font-weight: 700;
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
 }
 
 .rpt-def-title {
@@ -345,7 +345,7 @@
 }
 
 .rpt-card-meta {
-  font-size: 0.74rem;
+  font-size: 0.78rem;
   font-variant-numeric: tabular-nums;
   color: var(--text-secondary);
 }
@@ -381,7 +381,7 @@
 }
 
 .rpt-secret-pill {
-  font-size: 0.74rem;
+  font-size: 0.78rem;
   font-variant-numeric: tabular-nums;
   background-color: var(--bg-card-subtle, var(--bg-main));
   color: var(--text-primary);
@@ -395,7 +395,7 @@
   border: 1px solid #bae6fd;
   border-radius: 8px;
   padding: 10px 14px;
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   color: #0369a1;
   display: flex;
   flex-direction: column;
@@ -460,7 +460,7 @@
   position: sticky;
   top: 0;
   z-index: 2;
-  font-size: 0.74rem;
+  font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -481,12 +481,12 @@
 .rpt-mono-cell {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-variant-numeric: tabular-nums;
-  font-size: 0.74rem;
+  font-size: 0.78rem;
   color: var(--text-secondary);
 }
 
 .rpt-badge {
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   padding: 2px 8px;

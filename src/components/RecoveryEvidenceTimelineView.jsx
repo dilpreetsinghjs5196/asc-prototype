@@ -23,7 +23,6 @@ import {
   Download,
   Lock,
   DollarSign,
-  Search,
   FileCheck,
   Check,
   X,
@@ -31,11 +30,8 @@ import {
 } from 'lucide-react';
 import recoveryEvidenceService, {
   RECOVERY_CASE_STATUSES,
-  EVIDENCE_TYPES,
   SUBMISSION_CHANNELS,
-  PAYER_RESPONSE_TYPES,
-  OUTCOME_TYPES,
-  calculateRecoveryProgress
+  PAYER_RESPONSE_TYPES
 } from '../lib/recoveryEvidenceService';
 import { buildLiveRcmViewPayloads } from '../services/liveCaseLogAnalyticsService';
 import { buildPatientLookup, resolveCaseIdentity } from '../utils/caseIdentity';
@@ -501,15 +497,15 @@ export default function RecoveryEvidenceTimelineView({
                       >
                         <td>
                           <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{idInfo.displayTitle}</div>
-                          <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{idInfo.surgeonName} • {item.claim_number}</div>
+                          <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>{idInfo.surgeonName} • {item.claim_number}</div>
                         </td>
                         <td>
                           <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{item.payer_name}</div>
-                          <div style={{ fontSize: '0.75rem', color: '#64748b' }}>{item.plan_name}</div>
+                          <div style={{ fontSize: '0.8125rem', color: '#64748b' }}>{item.plan_name}</div>
                         </td>
                         <td>
                           <span style={{ fontFamily: 'monospace', fontWeight: 700, color: '#0284c7' }}>{item.cpt_code}</span>
-                          <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', maxWidth: '200px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                          <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', maxWidth: '200px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                             {item.procedure_name}
                           </div>
                         </td>
@@ -533,11 +529,11 @@ export default function RecoveryEvidenceTimelineView({
                         </td>
                         <td>
                           {item.approved_by ? (
-                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.75rem', color: '#10b981' }}>
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.8125rem', color: '#10b981' }}>
                               <CheckCircle2 size={13} /> Approved
                             </span>
                           ) : (
-                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.75rem', color: '#f59e0b' }}>
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.8125rem', color: '#f59e0b' }}>
                               <AlertTriangle size={13} /> Unapproved
                             </span>
                           )}
@@ -550,7 +546,7 @@ export default function RecoveryEvidenceTimelineView({
                             {!item.approved_by && item.status !== 'EXPIRED' && (
                               <button
                                 className="recovery-btn recovery-btn-primary"
-                                style={{ padding: '4px 8px', fontSize: '0.75rem' }}
+                                style={{ padding: '4px 8px', fontSize: '0.8125rem' }}
                                 onClick={() => { setSelectedCaseId(item.id); setApprovalModalOpen(true); }}
                                 title="Approve Recovery Case"
                               >
@@ -560,7 +556,7 @@ export default function RecoveryEvidenceTimelineView({
                             {item.status === 'APPROVED' && (
                               <button
                                 className="recovery-btn recovery-btn-primary"
-                                style={{ padding: '4px 8px', fontSize: '0.75rem', backgroundColor: '#0284c7' }}
+                                style={{ padding: '4px 8px', fontSize: '0.8125rem', backgroundColor: '#0284c7' }}
                                 onClick={() => { setSelectedCaseId(item.id); setSubmissionModalOpen(true); }}
                                 title="Submit Recovery Packet"
                               >
@@ -570,7 +566,7 @@ export default function RecoveryEvidenceTimelineView({
                             {['SUBMITTED', 'ACKNOWLEDGED', 'UNDER_PAYER_REVIEW', 'PAYER_INFO_REQUESTED', 'REPROCESSING'].includes(item.status) && (
                               <button
                                 className="recovery-btn recovery-btn-secondary"
-                                style={{ padding: '4px 8px', fontSize: '0.75rem' }}
+                                style={{ padding: '4px 8px', fontSize: '0.8125rem' }}
                                 onClick={() => { setSelectedCaseId(item.id); setResponseModalOpen(true); }}
                                 title="Record Payer Response"
                               >
@@ -579,7 +575,7 @@ export default function RecoveryEvidenceTimelineView({
                             )}
                             <button
                               className="recovery-btn recovery-btn-success"
-                              style={{ padding: '4px 8px', fontSize: '0.75rem' }}
+                              style={{ padding: '4px 8px', fontSize: '0.8125rem' }}
                               onClick={() => { setSelectedCaseId(item.id); setReconcileModalOpen(true); }}
                               title="Reconcile Incremental Cash"
                             >
@@ -677,22 +673,22 @@ export default function RecoveryEvidenceTimelineView({
                 className={`recovery-evidence-card ${ev.is_present ? 'present' : 'missing'}`}
               >
                 <div className="recovery-evidence-top">
-                  <span style={{ fontSize: '0.75rem', fontWeight: 700, color: ev.is_present ? '#10b981' : '#f59e0b' }}>
+                  <span style={{ fontSize: '0.8125rem', fontWeight: 700, color: ev.is_present ? '#10b981' : '#f59e0b' }}>
                     {ev.evidence_type}
                   </span>
                   {ev.is_present ? (
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.7rem', color: '#10b981' }}>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.78rem', color: '#10b981' }}>
                       <Check size={12} /> Present
                     </span>
                   ) : (
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.7rem', color: '#f59e0b' }}>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.78rem', color: '#f59e0b' }}>
                       <AlertTriangle size={12} /> Required Missing
                     </span>
                   )}
                 </div>
                 <h4 className="recovery-evidence-title">{ev.title}</h4>
                 {ev.document_uri && (
-                  <div style={{ fontSize: '0.75rem', color: '#0284c7' }}>
+                  <div style={{ fontSize: '0.8125rem', color: '#0284c7' }}>
                     URI: {ev.document_uri}
                   </div>
                 )}
@@ -701,12 +697,12 @@ export default function RecoveryEvidenceTimelineView({
                     {ev.content_hash}
                   </div>
                 )}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 'auto', paddingTop: '8px', borderTop: '1px solid var(--border-card)', fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 'auto', paddingTop: '8px', borderTop: '1px solid var(--border-card)', fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
                   <span>{ev.is_required ? 'Required Document' : 'Optional Exhibit'}</span>
                   {!ev.is_present && (
                     <button
                       className="recovery-btn recovery-btn-secondary"
-                      style={{ padding: '2px 8px', fontSize: '0.7rem' }}
+                      style={{ padding: '2px 8px', fontSize: '0.78rem' }}
                       onClick={() => {
                         ev.is_present = true;
                         ev.document_uri = `/vault/uploads/${ev.evidence_type.toLowerCase()}_attached.pdf`;
@@ -760,7 +756,7 @@ export default function RecoveryEvidenceTimelineView({
                       <span style={{ fontWeight: 700, color: 'var(--text-primary)', fontSize: '0.85rem' }}>
                         {pr.response_type.replace(/_/g, ' ')}
                       </span>
-                      <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{pr.response_date}</span>
+                      <span style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>{pr.response_date}</span>
                     </div>
                     {pr.amount !== null && (
                       <div style={{ fontWeight: 700, color: '#10b981', fontSize: '0.9rem', marginBottom: '4px' }}>
@@ -769,7 +765,7 @@ export default function RecoveryEvidenceTimelineView({
                     )}
                     <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-secondary)' }}>{pr.notes}</p>
                     {pr.reason_code && (
-                      <span style={{ display: 'inline-block', marginTop: '6px', fontSize: '0.7rem', padding: '2px 6px', background: 'var(--bg-main)', borderRadius: '4px', color: 'var(--text-secondary)' }}>
+                      <span style={{ display: 'inline-block', marginTop: '6px', fontSize: '0.78rem', padding: '2px 6px', background: 'var(--bg-main)', borderRadius: '4px', color: 'var(--text-secondary)' }}>
                         Reason Code: {pr.reason_code}
                       </span>
                     )}
@@ -816,13 +812,13 @@ export default function RecoveryEvidenceTimelineView({
                   <div style={{ fontWeight: 700, color: '#059669', fontSize: '0.85rem', marginBottom: '4px' }}>
                     Outcome Record: {selectedCase.outcome.outcome_type}
                   </div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                  <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
                     Verified Source: {selectedCase.outcome.verification_source} | Ref: {selectedCase.outcome.verification_record_id}
                   </div>
                 </div>
               )}
 
-              <div style={{ padding: '12px', background: 'rgba(2, 132, 199, 0.08)', borderRadius: '8px', border: '1px solid rgba(2, 132, 199, 0.2)', fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+              <div style={{ padding: '12px', background: 'rgba(2, 132, 199, 0.08)', borderRadius: '8px', border: '1px solid rgba(2, 132, 199, 0.2)', fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
                 <strong style={{ color: '#0284c7' }}>Accounting Guardrail (Rule 3):</strong> Realized recovery only counts true incremental remittance amounts above baseline allowed. Patient responsibility and secondary COB payments are excluded automatically.
               </div>
             </div>
@@ -866,7 +862,7 @@ export default function RecoveryEvidenceTimelineView({
                   />
                 </div>
 
-                <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
                   By approving, an immutable SHA-256 evidence package hash will be generated and signed by your user account.
                 </div>
               </div>
@@ -1160,7 +1156,7 @@ export default function RecoveryEvidenceTimelineView({
               </button>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', padding: '8px 12px', background: 'var(--bg-subtab)', borderRadius: '6px' }}>
+              <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', padding: '8px 12px', background: 'var(--bg-subtab)', borderRadius: '6px' }}>
                 <strong style={{ color: '#0284c7' }}>AI Boundary Notice:</strong> AI generates this draft narrative citing governing contract sections and evidence exhibits. Human approval is mandatory prior to external submission.
               </div>
               <textarea

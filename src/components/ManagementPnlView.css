@@ -65,7 +65,7 @@
   box-sizing: border-box;
 }
 
-.header-left {
+.management-pnl-view .header-left {
   flex: 1 1 280px;
   min-width: 0;
   display: flex;
@@ -100,7 +100,7 @@
   color: #334155;
   padding: 0.25rem 0.65rem;
   border-radius: 6px;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   border: 1px solid #cbd5e1;
 }
@@ -110,7 +110,7 @@
   color: #047857;
   padding: 0.25rem 0.65rem;
   border-radius: 6px;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   border: 1px solid #a7f3d0;
 }
@@ -121,7 +121,7 @@
   gap: 0.35rem;
   padding: 0.25rem 0.65rem;
   border-radius: 6px;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 700;
 }
 
@@ -145,7 +145,7 @@
   max-width: 860px;
 }
 
-.header-actions {
+.management-pnl-view .header-actions {
   display: flex;
   gap: 0.75rem;
   align-items: center;
@@ -155,7 +155,7 @@
   max-width: 100%;
 }
 
-.btn-primary {
+.management-pnl-view .btn-primary {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
@@ -171,11 +171,11 @@
   transition: background-color 0.15s ease;
 }
 
-.btn-primary:hover {
+.management-pnl-view .btn-primary:hover {
   background-color: #065f46;
 }
 
-.btn-secondary {
+.management-pnl-view .btn-secondary {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
@@ -191,7 +191,7 @@
   transition: all 0.15s ease;
 }
 
-.btn-secondary:hover {
+.management-pnl-view .btn-secondary:hover {
   background: var(--hover-bg);
   color: var(--hover-text);
   --text-secondary: var(--hover-text-soft);
@@ -205,7 +205,7 @@
   gap: 1rem;
 }
 
-.metric-card {
+.management-pnl-view .metric-card {
   background-color: var(--bg-card);
   padding: 1.15rem;
   border-radius: var(--radius-card, 14px);
@@ -223,7 +223,7 @@
 }
 
 .card-label {
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 700;
   color: var(--text-muted, #64748b);
   letter-spacing: 0.04em;
@@ -242,7 +242,7 @@
 }
 
 .card-subtext {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--text-muted, #64748b);
 }
 
@@ -305,7 +305,7 @@
   align-items: center;
   justify-content: center;
   color: #ffffff;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 700;
   transition: width 0.3s ease;
   white-space: nowrap;
@@ -347,7 +347,7 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary, #334155);
 }
 
@@ -392,7 +392,7 @@
   flex-wrap: wrap;
 }
 
-.toolbar-left {
+.management-pnl-view .toolbar-left {
   display: flex;
   align-items: center;
   gap: 1rem;
@@ -408,7 +408,7 @@
 }
 
 .picker-label {
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 700;
   color: var(--text-muted, #64748b);
   letter-spacing: 0.04em;
@@ -468,11 +468,11 @@
   border: 1px solid #bbf7d0;
   padding: 0.35rem 0.65rem;
   border-radius: 6px;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 700;
 }
 
-.toolbar-right {
+.management-pnl-view .toolbar-right {
   display: flex;
   align-items: center;
   gap: 0.75rem;
@@ -564,7 +564,7 @@
   background-color: var(--bg-table-head, var(--bg-subtab));
   color: var(--text-primary);
   font-weight: 700;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   padding: 0.75rem 1rem;
@@ -766,7 +766,7 @@
 .recon-status-badge {
   padding: 0.2rem 0.5rem;
   border-radius: 4px;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 700;
 }
 
@@ -823,7 +823,7 @@
 }
 
 .col-label {
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   color: var(--text-muted, #64748b);
   white-space: nowrap;
 }
@@ -884,7 +884,7 @@
 }
 
 .text-xs {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
 }
 
 /* ==============================================================================
@@ -945,14 +945,14 @@
   border-color: #059669;
 }
 
-[data-theme="dark"] .btn-secondary,
+[data-theme="dark"] .management-pnl-view .btn-secondary,
 .dark .btn-secondary {
   background-color: #0f172a;
   color: #e2e8f0;
   border-color: #334155;
 }
 
-[data-theme="dark"] .btn-secondary:hover,
+[data-theme="dark"] .management-pnl-view .btn-secondary:hover,
 .dark .btn-secondary:hover {
   background: var(--hover-bg);
   color: var(--hover-text);
@@ -961,7 +961,7 @@
 }
 
 /* Ribbon Metric Cards Dark Mode */
-[data-theme="dark"] .metric-card,
+[data-theme="dark"] .management-pnl-view .metric-card,
 .dark .metric-card {
   background-color: #1e293b;
   border-color: #334155;

@@ -13,9 +13,6 @@
  * - Maestro Clinical Design System: strictly Slate, Emerald, Sky, Amber, Rose
  */
 
-import { contributionMarginEngineService } from './contributionMarginEngineService.js';
-import { facilityFinancialSettingsService } from './facilityFinancialSettingsService.js';
-
 export const OR_YIELD_TIERS = {
   PRIME_YIELD: 'PRIME_YIELD',
   ABOVE_TARGET: 'ABOVE_TARGET',

@@ -363,7 +363,7 @@ export default function UserProfile({ user, onUpdateUser, onBack, onLogout }) {
                   {showNewPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
               </div>
-              <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+              <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
                 Must be at least 6 characters long
               </span>
             </div>
@@ -388,7 +388,7 @@ export default function UserProfile({ user, onUpdateUser, onBack, onLogout }) {
               border: '1px solid rgba(59, 130, 246, 0.15)',
               borderRadius: '8px',
               padding: '12px 14px',
-              fontSize: '0.75rem',
+              fontSize: '0.8125rem',
               color: 'var(--text-secondary)',
               marginTop: 'auto'
             }}>

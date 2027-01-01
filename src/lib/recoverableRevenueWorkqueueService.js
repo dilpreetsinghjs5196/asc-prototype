@@ -451,7 +451,7 @@ class RecoverableRevenueWorkqueueStore {
     return sortWorkqueueItems(result);
   }
 
-  getQueueMetrics(facilityId = 'fac-01') {
+  getQueueMetrics(_facilityId = 'fac-01') {
     const active = this.items.filter(i => !RECOVERY_LIFECYCLE_STATUSES[i.lifecycle_status]?.terminal);
     const resolved = this.items.filter(i => i.lifecycle_status === RECOVERY_LIFECYCLE_STATUSES.RECOVERED_RECONCILED.code);
 
@@ -485,7 +485,7 @@ class RecoverableRevenueWorkqueueStore {
     };
   }
 
-  getSpecialistWorkload(facilityId = 'fac-01') {
+  getSpecialistWorkload(_facilityId = 'fac-01') {
     return this.specialists.map(spec => {
       const assigned = this.items.filter(
         i => i.assigned_specialist_id === spec.id && !RECOVERY_LIFECYCLE_STATUSES[i.lifecycle_status]?.terminal
