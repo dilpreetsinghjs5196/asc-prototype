@@ -209,7 +209,7 @@ export default function SurgeonFinancialScorecardView({
               <button
                 type="button"
                 onClick={() => window.print()}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '8px 14px', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#ffffff', color: '#334155', fontWeight: '600', fontSize: '0.85rem', cursor: 'pointer' }}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '8px 14px', borderRadius: '8px', border: '1px solid var(--border-color, #cbd5e1)', background: 'var(--bg-card, #ffffff)', color: '#334155', fontWeight: '600', fontSize: '0.85rem', cursor: 'pointer' }}
               >
                 <span>Print</span>
               </button>

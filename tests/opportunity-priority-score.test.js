@@ -8,8 +8,6 @@ import {
   SOURCE_MODULES,
   PRIORITY_ACTION_TIERS,
   DEFAULT_ROPS_WEIGHTS,
-  DEFAULT_FACILITY_BENCHMARK,
-  ITEM_STATUSES,
   calculateValueSubscore,
   calculateUrgencySubscore,
   calculateExpectedYield,

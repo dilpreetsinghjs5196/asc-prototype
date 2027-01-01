@@ -27,7 +27,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary, #475569);
 }
 
@@ -37,7 +37,7 @@
   border: 1px solid var(--border-color, #cbd5e1);
   background: var(--bg-card, #ffffff);
   color: var(--text-primary, #0f172a);
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
 }
 
 .maestro-dt-search {
@@ -78,7 +78,7 @@
   border: 1px solid var(--border-color, #cbd5e1);
   background: var(--bg-card, #ffffff);
   color: var(--text-primary, #0f172a);
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   cursor: pointer;
 }
@@ -147,7 +147,7 @@
   padding: 0.7rem 1.15rem;
   border-top: 1px solid var(--border-light, #f1f5f9);
   background: var(--bg-card, #ffffff);
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary, #475569);
 }
 
@@ -166,7 +166,7 @@
   border: 1px solid var(--border-color, #cbd5e1);
   background: var(--bg-card, #ffffff);
   color: var(--text-primary, #0f172a);
-  font-size: 0.76rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   cursor: pointer;
 }

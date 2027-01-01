@@ -15,11 +15,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
-  GUARDRAILS_CATALOG,
   INTERCEPT_TYPES,
-  ACTIONS_TAKEN,
-  UNKNOWN_TEMPLATES,
-  getGuardrailCatalog,
   getInterceptLogs,
   getHallucinationTelemetry,
   extractNumericalTokens,

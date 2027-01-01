@@ -82,12 +82,12 @@
 }
 
 .be-badge-facility {
-  background-color: #f1f5f9;
-  color: #475569;
+  background-color: var(--bg-subtab, #f1f5f9);
+  color: var(--text-secondary, #475569);
   border: 1px solid #cbd5e1;
   padding: 0.2rem 0.6rem;
   border-radius: 6px;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
 }
 
@@ -97,7 +97,7 @@
   border: 1px solid #bae6fd;
   padding: 0.2rem 0.6rem;
   border-radius: 6px;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 700;
 }
 
@@ -110,7 +110,7 @@
   border: 1px solid #86efac;
   padding: 0.2rem 0.6rem;
   border-radius: 6px;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 700;
 }
 
@@ -120,7 +120,7 @@
   border: 1px solid #fde68a;
   padding: 0.2rem 0.6rem;
   border-radius: 6px;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
 }
 
@@ -183,7 +183,7 @@
 }
 
 .be-btn-secondary:hover {
-  background-color: #f1f5f9;
+  background-color: var(--bg-subtab, #f1f5f9);
 }
 
 /* Executive CVP Ribbon */
@@ -211,7 +211,7 @@
 }
 
 .be-card-label {
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.05em;
   color: var(--text-muted, #64748b);
@@ -243,7 +243,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.2rem;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 700;
   padding: 0.15rem 0.45rem;
   border-radius: 4px;
@@ -256,12 +256,12 @@
 }
 
 .be-meta-pill.neutral {
-  background-color: #f1f5f9;
-  color: #475569;
+  background-color: var(--bg-subtab, #f1f5f9);
+  color: var(--text-secondary, #475569);
 }
 
 .be-meta-sub {
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   color: var(--text-muted, #64748b);
 }
 
@@ -302,7 +302,7 @@
 
 .be-section-sub {
   margin: 0.2rem 0 0 0;
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   color: var(--text-muted, #64748b);
 }
 
@@ -310,7 +310,7 @@
 .be-chart-legend {
   display: flex;
   gap: 0.75rem;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   color: var(--text-muted, #64748b);
 }
@@ -356,39 +356,39 @@
 }
 
 .be-svg-axis-label {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   fill: #64748b;
   font-family: inherit;
 }
 
 .be-svg-zone-loss {
-  font-size: 0.625rem;
+  font-size: 0.75rem;
   font-weight: 700;
   fill: #dc2626;
   letter-spacing: 0.05em;
 }
 
 .be-svg-zone-profit {
-  font-size: 0.625rem;
+  font-size: 0.75rem;
   font-weight: 700;
   fill: #059669;
   letter-spacing: 0.05em;
 }
 
 .be-svg-line-label {
-  font-size: 0.625rem;
+  font-size: 0.75rem;
   font-weight: 700;
   fill: #d97706;
 }
 
 .be-svg-point-label {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 700;
   fill: #0f766e;
 }
 
 .be-svg-mos-label {
-  font-size: 0.625rem;
+  font-size: 0.75rem;
   font-weight: 700;
   fill: #059669;
 }
@@ -409,7 +409,7 @@
 }
 
 .be-fstat-label {
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   color: var(--text-muted, #64748b);
   font-weight: 500;
 }
@@ -433,7 +433,7 @@
   border: 1px solid var(--border-color, #cbd5e1);
   padding: 0.35rem 0.65rem;
   border-radius: 6px;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   color: var(--text-muted, #64748b);
   cursor: pointer;
@@ -441,7 +441,7 @@
 }
 
 .be-btn-reset:hover {
-  background-color: #f1f5f9;
+  background-color: var(--bg-card-hover, #f1f5f9);
   color: var(--text-primary, #0f172a);
 }
 
@@ -484,7 +484,7 @@
 .be-slider-ticks {
   display: flex;
   justify-content: space-between;
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   color: var(--text-muted, #64748b);
 }
 
@@ -507,7 +507,7 @@
 }
 
 .be-sim-box-label {
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 700;
   color: var(--text-muted, #64748b);
   letter-spacing: 0.04em;
@@ -521,7 +521,7 @@
 }
 
 .be-sim-box-sub {
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   color: var(--text-muted, #64748b);
 }
 
@@ -531,12 +531,12 @@
 }
 
 .be-table-badge {
-  background-color: #f1f5f9;
-  color: #475569;
+  background-color: var(--bg-subtab, #f1f5f9);
+  color: var(--text-secondary, #475569);
   border: 1px solid #cbd5e1;
   padding: 0.25rem 0.65rem;
   border-radius: 6px;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 700;
 }
 
@@ -558,7 +558,7 @@
   padding: 0.75rem 0.85rem;
   background-color: var(--bg-table-head, var(--bg-subtab));
   border-bottom: 1px solid var(--border-color);
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 700;
   color: var(--text-primary);
   text-transform: uppercase;
@@ -589,14 +589,14 @@
 }
 
 .be-specialty-code {
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   color: var(--text-muted, #64748b);
   margin-top: 0.15rem;
 }
 
 .be-cost-sub {
   display: block;
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   color: var(--text-muted, #64748b);
   margin-top: 0.15rem;
 }
@@ -605,7 +605,7 @@
   display: inline-block;
   padding: 0.15rem 0.5rem;
   border-radius: 4px;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 700;
 }
 
@@ -615,8 +615,8 @@
 }
 
 .be-table-pill.neutral {
-  background-color: #f1f5f9;
-  color: #475569;
+  background-color: var(--bg-subtab, #f1f5f9);
+  color: var(--text-secondary, #475569);
 }
 
 /* Utilities */
@@ -715,7 +715,7 @@
 
 .be-dsection-desc {
   margin: 0 0 1rem 0;
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   color: var(--text-muted, #64748b);
   line-height: 1.4;
 }
@@ -760,7 +760,7 @@
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
 }
 
 .be-prow {
@@ -780,7 +780,7 @@
 }
 
 .be-pval-hash {
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   color: #059669;
   word-break: break-all;
   max-width: 220px;

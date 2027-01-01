@@ -43,7 +43,7 @@
 }
 
 .phase-pill-underpayment {
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.05em;
   padding: 0.2rem 0.55rem;
@@ -55,7 +55,7 @@
 }
 
 .facility-pill-underpayment {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   padding: 0.2rem 0.55rem;
   border-radius: 9999px;
   background: var(--bg-card-hover);
@@ -162,7 +162,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   color: var(--text-secondary);
   text-transform: uppercase;
@@ -177,7 +177,7 @@
 }
 
 .underpayment-kpi-subtext {
-  font-size: 0.725rem;
+  font-size: 0.78rem;
   color: #64748b;
 }
 
@@ -195,7 +195,7 @@
   align-items: center;
   gap: 0.5rem;
   padding: 0.65rem 1.15rem;
-  font-size: 0.85rem;
+  font-size: 0.92rem;
   font-weight: 600;
   background: transparent;
   color: var(--text-secondary);
@@ -218,7 +218,7 @@
 }
 
 .underpayment-tab-badge {
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   padding: 0.15rem 0.45rem;
   border-radius: 9999px;
   background-color: var(--bg-card-hover);
@@ -309,7 +309,7 @@
   color: var(--text-secondary);
   font-weight: 600;
   text-transform: uppercase;
-  font-size: 0.725rem;
+  font-size: 0.78rem;
   letter-spacing: 0.03em;
   padding: 0.75rem 1rem;
   border-bottom: 1px solid #334155;
@@ -333,7 +333,7 @@
   justify-content: center;
   padding: 0.2rem 0.5rem;
   border-radius: 0.35rem;
-  font-size: 0.725rem;
+  font-size: 0.78rem;
   font-weight: 700;
   font-feature-settings: 'tnum';
 }
@@ -359,7 +359,7 @@
 /* Action Button Small */
 .btn-underpayment-action {
   padding: 0.3rem 0.65rem;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   border-radius: 0.35rem;
   border: 1px solid #334155;
@@ -480,7 +480,7 @@
 }
 
 .underpayment-form-label {
-  font-size: 0.775rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   color: var(--text-secondary);
   text-transform: uppercase;

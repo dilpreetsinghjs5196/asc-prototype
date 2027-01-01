@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { resolveSpecPath } from './helpers/specPaths.js';
-import arAgingService, {
+import {
   AGING_BUCKETS,
   FINANCIAL_CLASSES,
   WORK_QUEUE_DEFINITIONS,

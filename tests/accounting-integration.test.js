@@ -18,21 +18,13 @@ import path from 'node:path';
 import service, {
   NAPLES_FACILITY_ID,
   normalizeFacilityId,
-  computeAccountingProvenanceSeal,
-  maskAccountingSecret,
   validateJournalDoubleEntry,
   validateSubledgerBankReconciliation,
   getAccountingConnectorConfig,
   getAccountingTelemetry,
   getAccountingChartOfAccounts,
   getAccountingJournalBatches,
-  getAccountingJournalLines,
-  getAccountingReconciliations,
-  getAccountingExceptions,
-  testAccountingConnection,
-  triggerManualJournalPost,
-  runSubledgerBankReconciliation,
-  resolveAccountingException
+  triggerManualJournalPost
 } from '../src/services/accountingIntegrationService.js';
 
 import * as facade from '../src/lib/accountingIntegrationService.js';

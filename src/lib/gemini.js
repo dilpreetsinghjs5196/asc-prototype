@@ -535,7 +535,7 @@ export const sendMessageToGemini = async (message, history = [], contextData = n
  * @param {{ voiceName?: string, languageCode?: string, signal?: AbortSignal }} options
  * @returns {Promise<{ bytes: Uint8Array, mimeType: string, model: string, voiceName: string } | null>}
  */
-export const synthesizeHumanSpeech = async (text, { voiceName = 'Aoede', languageCode = 'en-US', signal } = {}) => {
+export const synthesizeHumanSpeech = async (text, { voiceName = 'Aoede', languageCode: _languageCode = 'en-US', signal } = {}) => {
     const cleaned = sanitizeTextForSpeech(deidentifyTextForAI(String(text || ''))).slice(0, 1200).trim();
     if (!cleaned) return null;
 

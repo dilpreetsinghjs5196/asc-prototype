@@ -17,22 +17,17 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
-  TOOL_DOMAINS,
   EXECUTION_STATUSES,
   CIRCUIT_STATES,
-  REGISTERED_TOOL_DEFINITIONS,
-  SEED_TOOL_EXECUTIONS,
   validateToolParameters,
   checkToolAuthorization,
   getCircuitBreakerState,
   recordToolFailure,
-  recordToolSuccess,
   resetCircuitBreaker,
   checkRateLimit,
   shapeToolResult,
   generateGatewayProvenanceHash,
-  dispatchToolCall,
-  calculateGatewayTelemetry
+  dispatchToolCall
 } from '../src/services/aiToolGatewayService.js';
 
 import * as libExport from '../src/lib/aiToolGatewayService.js';

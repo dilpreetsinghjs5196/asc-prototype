@@ -313,7 +313,7 @@ export function calculateCycleTimes({
  * Ignores patient payments, unrelated secondary payments, and duplicate postings.
  */
 export function calculateIncrementalRecovery({
-  baselineAllowed,
+  baselineAllowed: _baselineAllowed,
   baselinePaid,
   postSubmissionPaid,
   patientPaid = 0,

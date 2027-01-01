@@ -22,8 +22,7 @@ import {
   determineRightsizingRecommendation,
   calculateFacilityBlockSummaryKpis,
   filterBlockLedgers,
-  SEED_BLOCK_UTILIZATION_LEDGERS,
-  SEED_BLOCK_GOVERNANCE_ACTIONS
+  SEED_BLOCK_UTILIZATION_LEDGERS
 } from '../src/services/blockUtilizationMetricsService.js';
 import { buildLiveOrAndBlockUtilization } from '../src/services/liveCaseLogAnalyticsService.js';
 

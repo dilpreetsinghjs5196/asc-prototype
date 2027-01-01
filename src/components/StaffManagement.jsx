@@ -565,7 +565,7 @@ const StaffManagement = ({ activeFacility, facilities = [], isSuperAdmin: propIs
             <button
               type="button"
               onClick={() => window.print()}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '8px 14px', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#ffffff', color: '#334155', fontWeight: '600', fontSize: '0.85rem', cursor: 'pointer' }}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '8px 14px', borderRadius: '8px', border: '1px solid var(--border-color, #cbd5e1)', background: 'var(--bg-card, #ffffff)', color: '#334155', fontWeight: '600', fontSize: '0.85rem', cursor: 'pointer' }}
             >
               Print
             </button>
@@ -578,24 +578,24 @@ const StaffManagement = ({ activeFacility, facilities = [], isSuperAdmin: propIs
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))', gap: '14px' }}>
           <div style={{ background: 'var(--bg-subtab)', border: '1px solid var(--border-card)', borderRadius: '10px', padding: '16px' }}>
-            <div style={{ fontSize: '0.6875rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>Total Workforce</div>
+            <div style={{ fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>Total Workforce</div>
             <div style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--text-primary)', marginTop: '4px' }}>{totalStaff}</div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '4px' }}>{activeStaff} Active staff members</div>
+            <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', marginTop: '4px' }}>{activeStaff} Active staff members</div>
           </div>
           <div style={{ background: 'var(--bg-subtab)', border: '1px solid var(--border-card)', borderRadius: '10px', padding: '16px' }}>
-            <div style={{ fontSize: '0.6875rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>Licensing &amp; Credentials</div>
+            <div style={{ fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>Licensing &amp; Credentials</div>
             <div style={{ fontSize: '1.5rem', fontWeight: 700, color: expiringCredentialsCount > 0 ? 'var(--color-orange)' : 'var(--color-green)', marginTop: '4px' }}>{credCount}</div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '4px' }}>{expiringCredentialsCount} expiring within 60 days</div>
+            <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', marginTop: '4px' }}>{expiringCredentialsCount} expiring within 60 days</div>
           </div>
           <div style={{ background: 'var(--bg-subtab)', border: '1px solid var(--border-card)', borderRadius: '10px', padding: '16px' }}>
-            <div style={{ fontSize: '0.6875rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>Availability &amp; Time-Off</div>
+            <div style={{ fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>Availability &amp; Time-Off</div>
             <div style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--color-blue)', marginTop: '4px' }}>{timeOffCount}</div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '4px' }}>Scheduled leave requests</div>
+            <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', marginTop: '4px' }}>Scheduled leave requests</div>
           </div>
           <div style={{ background: 'var(--bg-subtab)', border: '1px solid var(--border-card)', borderRadius: '10px', padding: '16px' }}>
-            <div style={{ fontSize: '0.6875rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>Largest Department</div>
+            <div style={{ fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>Largest Department</div>
             <div style={{ fontSize: '1.125rem', fontWeight: 700, color: 'var(--text-primary)', marginTop: '6px' }}>{topDept ? topDept[0] : 'N/A'}</div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '4px' }}>{topDept ? `${topDept[1]} staff members` : 'No data'}</div>
+            <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', marginTop: '4px' }}>{topDept ? `${topDept[1]} staff members` : 'No data'}</div>
           </div>
         </div>
 
@@ -731,7 +731,7 @@ const StaffManagement = ({ activeFacility, facilities = [], isSuperAdmin: propIs
             <span style={{
               background: '#ef4444',
               color: '#ffffff',
-              fontSize: '0.65rem',
+              fontSize: '0.75rem',
               padding: '2px 6px',
               borderRadius: '10px',
               fontWeight: 'bold'
@@ -842,7 +842,7 @@ const StaffManagement = ({ activeFacility, facilities = [], isSuperAdmin: propIs
                             <div>
                               <div>{staff.firstname} {staff.lastname}</div>
                               {staff.email && (
-                                <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: '400' }}>
+                                <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: '400' }}>
                                   {staff.email}
                                 </div>
                               )}
@@ -853,7 +853,7 @@ const StaffManagement = ({ activeFacility, facilities = [], isSuperAdmin: propIs
                           <span style={{
                             padding: '4px 10px',
                             borderRadius: '12px',
-                            fontSize: '0.7rem',
+                            fontSize: '0.78rem',
                             fontWeight: '600',
                             backgroundColor: 'rgba(59, 130, 246, 0.12)',
                             color: 'var(--color-blue)',
@@ -864,10 +864,10 @@ const StaffManagement = ({ activeFacility, facilities = [], isSuperAdmin: propIs
                         </td>
                         <td>
                           <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                            <span style={{ fontSize: '0.75rem', fontWeight: '600', color: 'var(--text-primary)' }}>
+                            <span style={{ fontSize: '0.8125rem', fontWeight: '600', color: 'var(--text-primary)' }}>
                               {formatCredentials(staff.credentials, 'RN')}
                             </span>
-                            <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
+                            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
                               {staff.staff_type ? staff.staff_type.replace(/_/g, ' ') : 'Registered Nurse'}
                             </span>
                           </div>
@@ -982,7 +982,7 @@ const StaffManagement = ({ activeFacility, facilities = [], isSuperAdmin: propIs
                               gap: '4px',
                               padding: '3px 8px',
                               borderRadius: '12px',
-                              fontSize: '0.7rem',
+                              fontSize: '0.78rem',
                               fontWeight: '700',
                               backgroundColor: 'rgba(239, 68, 68, 0.15)',
                               color: '#ef4444',
@@ -997,7 +997,7 @@ const StaffManagement = ({ activeFacility, facilities = [], isSuperAdmin: propIs
                               gap: '4px',
                               padding: '3px 8px',
                               borderRadius: '12px',
-                              fontSize: '0.7rem',
+                              fontSize: '0.78rem',
                               fontWeight: '700',
                               backgroundColor: 'rgba(245, 158, 11, 0.15)',
                               color: '#f59e0b',
@@ -1012,7 +1012,7 @@ const StaffManagement = ({ activeFacility, facilities = [], isSuperAdmin: propIs
                               gap: '4px',
                               padding: '3px 8px',
                               borderRadius: '12px',
-                              fontSize: '0.7rem',
+                              fontSize: '0.78rem',
                               fontWeight: '700',
                               backgroundColor: 'rgba(16, 185, 129, 0.15)',
                               color: '#10b981',
@@ -1079,7 +1079,7 @@ const StaffManagement = ({ activeFacility, facilities = [], isSuperAdmin: propIs
                         <span style={{
                           padding: '3px 8px',
                           borderRadius: '10px',
-                          fontSize: '0.72rem',
+                          fontSize: '0.78rem',
                           fontWeight: '600',
                           backgroundColor: 'rgba(59, 130, 246, 0.1)',
                           color: 'var(--color-blue)'
@@ -1093,7 +1093,7 @@ const StaffManagement = ({ activeFacility, facilities = [], isSuperAdmin: propIs
                         <span style={{
                           padding: '3px 8px',
                           borderRadius: '10px',
-                          fontSize: '0.72rem',
+                          fontSize: '0.78rem',
                           fontWeight: '700',
                           backgroundColor: 'rgba(16, 185, 129, 0.15)',
                           color: '#10b981'
@@ -1184,7 +1184,7 @@ const StaffManagement = ({ activeFacility, facilities = [], isSuperAdmin: propIs
                         <span style={{
                           padding: '4px 10px',
                           borderRadius: '12px',
-                          fontSize: '0.72rem',
+                          fontSize: '0.78rem',
                           fontWeight: '600',
                           backgroundColor: s.staff_type === 'Physician_Anesthesiologist' ? 'rgba(59, 130, 246, 0.12)' : 'rgba(16, 185, 129, 0.12)',
                           color: s.staff_type === 'Physician_Anesthesiologist' ? 'var(--color-blue)' : '#10b981'
@@ -1239,7 +1239,7 @@ const StaffManagement = ({ activeFacility, facilities = [], isSuperAdmin: propIs
               <div className="staff-form-grid">
                 {isSuperAdmin && (
                   <div className="staff-form-group full-width" style={{ padding: '12px 14px', background: 'rgba(59, 130, 246, 0.06)', borderRadius: '8px', border: '1px solid rgba(59, 130, 246, 0.2)', marginBottom: '4px' }}>
-                    <label style={{ fontSize: '0.78rem', fontWeight: '700', color: 'var(--color-blue)', display: 'block', marginBottom: '6px' }}>
+                    <label style={{ fontSize: '0.8125rem', fontWeight: '700', color: 'var(--color-blue)', display: 'block', marginBottom: '6px' }}>
                       Assign Primary Facility <span style={{ color: '#ef4444' }}>*</span>
                     </label>
                     <select

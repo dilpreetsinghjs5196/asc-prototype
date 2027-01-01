@@ -12,8 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { 
   financialDataDictionaryService, 
   CANONICAL_METRICS, 
-  FINANCIAL_CATEGORIES, 
-  FINANCIAL_COMPLETENESS_STATUSES 
+  FINANCIAL_CATEGORIES
 } from '../src/lib/financialDataDictionaryService.js';
 
 const __filename = fileURLToPath(import.meta.url);

@@ -80,7 +80,7 @@ export function validateWediSnip(claimData, targetSnipLevel = 7) {
   // --- SNIP LEVEL 1: EDI Syntax Integrity ---
   if (!claimData.patient_control_number || claimData.patient_control_number.trim() === '') {
     errors.push('SNIP 1 Error: Missing mandatory Patient Control Number (PCN).');
-  } else if (/[\*~:]/.test(claimData.patient_control_number)) {
+  } else if (/[*~:]/.test(claimData.patient_control_number)) {
     errors.push('SNIP 1 Error: PCN contains unescaped EDI reserved delimiter (*, ~, :).');
   }
 

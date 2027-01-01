@@ -14,14 +14,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
-  missingSecondaryService,
   MissingSecondaryStore,
   SECONDARY_COB_MODELS,
   LEAKAGE_ROOT_CAUSES,
   PRIORITY_TIERS,
-  QUEUE_STATUSES,
-  COVERAGE_CERTAINTY_TIERS,
-  FILING_READINESS_TIERS,
   SCORING_WEIGHTS,
   calculateMedigapExpected,
   calculateStandardCobExpected,
@@ -29,8 +25,6 @@ import {
   calculateExpectedSecondary,
   calculateBalanceScore,
   calculateFilingUrgencyScore,
-  calculateCertaintyScore,
-  calculateReadinessScore,
   calculateSecondaryPriorityScore,
   classifySecondaryPriorityTier,
   scoreSecondaryRecord

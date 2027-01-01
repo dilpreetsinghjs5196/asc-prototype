@@ -2,7 +2,6 @@ import React, { useState, useMemo } from 'react';
 import {
   FileText,
   DollarSign,
-  TrendingUp,
   AlertTriangle,
   AlertCircle,
   Search,
@@ -12,22 +11,14 @@ import {
   X,
   CheckCircle2,
   Sliders,
-  Layers,
-  ArrowRight,
-  ShieldCheck,
   ShieldAlert,
-  Award,
   Sparkles,
   BarChart2,
   Clock,
   FileCheck,
   Scale,
-  Calendar,
-  Percent,
-  Zap,
   Activity,
-  Users,
-  Briefcase
+  Users
 } from 'lucide-react';
 import {
   CPT_SPECIALTIES,

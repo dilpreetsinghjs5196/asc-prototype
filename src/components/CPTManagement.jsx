@@ -564,7 +564,7 @@ export default function CPTManagement({
       <div style={{
         display: 'flex', justifyContent: 'flex-end', gap: '12px', marginTop: '16px', paddingTop: '16px', borderTop: '1px solid var(--border-light)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: '180px' }}>
-            <span style={{ fontSize: '0.75rem', fontWeight: '600', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>Category:</span>
+            <span style={{ fontSize: '0.8125rem', fontWeight: '600', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>Category:</span>
             <select
               className="date-range-selector"
               style={{ flex: '1', height: '36px', background: 'var(--bg-card)', padding: '0 8px' }}
@@ -669,7 +669,7 @@ export default function CPTManagement({
                         <td style={{ fontWeight: '700', fontFamily: 'monospace', color: 'var(--color-blue)', letterSpacing: '0.5px' }}>
                           {cpt.code}
                           {cpt.facility_id === null && (
-                            <span style={{ marginLeft: '6px', fontSize: '0.65rem', padding: '1px 5px', borderRadius: '4px', background: 'rgba(59, 130, 246, 0.15)', color: '#60a5fa', fontWeight: '500' }} title="CMS National Standard Catalog">
+                            <span style={{ marginLeft: '6px', fontSize: '0.75rem', padding: '1px 5px', borderRadius: '4px', background: 'rgba(59, 130, 246, 0.15)', color: '#60a5fa', fontWeight: '500' }} title="CMS National Standard Catalog">
                               CMS
                             </span>
                           )}
@@ -679,15 +679,15 @@ export default function CPTManagement({
                         <td>{cpt.procedure_group || 'N/A'}</td>
                         <td style={{ textAlign: 'center' }}>
                           {isDev ? (
-                            <span style={{ padding: '2px 6px', borderRadius: '4px', background: 'rgba(2, 132, 199, 0.15)', color: '#0284c7', fontWeight: '700', fontSize: '0.72rem' }} title={`CMS Device-Intensive Procedure (J8): Device offset ($${cpt.device_offset_amount || 0})`}>
+                            <span style={{ padding: '2px 6px', borderRadius: '4px', background: 'rgba(2, 132, 199, 0.15)', color: '#0284c7', fontWeight: '700', fontSize: '0.78rem' }} title={`CMS Device-Intensive Procedure (J8): Device offset ($${cpt.device_offset_amount || 0})`}>
                               J8 Device
                             </span>
                           ) : isPackaged ? (
-                            <span style={{ padding: '2px 6px', borderRadius: '4px', background: 'rgba(249, 115, 22, 0.15)', color: '#fb923c', fontWeight: '700', fontSize: '0.72rem' }} title="CMS Packaged Service (N1): Bundled reimbursement ($0.00)">
+                            <span style={{ padding: '2px 6px', borderRadius: '4px', background: 'rgba(249, 115, 22, 0.15)', color: '#fb923c', fontWeight: '700', fontSize: '0.78rem' }} title="CMS Packaged Service (N1): Bundled reimbursement ($0.00)">
                               N1 Packaged
                             </span>
                           ) : (
-                            <span style={{ padding: '2px 6px', borderRadius: '4px', background: 'rgba(59, 130, 246, 0.1)', color: '#60a5fa', fontWeight: '600', fontSize: '0.72rem' }} title={`CMS Payment Indicator: ${pi}`}>
+                            <span style={{ padding: '2px 6px', borderRadius: '4px', background: 'rgba(59, 130, 246, 0.1)', color: '#60a5fa', fontWeight: '600', fontSize: '0.78rem' }} title={`CMS Payment Indicator: ${pi}`}>
                               {pi}
                             </span>
                           )}
@@ -718,7 +718,7 @@ export default function CPTManagement({
                           <button
                             onClick={() => handleOpenNewQuarterVersion(cpt)}
                             className="btn-header"
-                            style={{ padding: '4px 7px', minWidth: 'auto', display: 'flex', alignItems: 'center', gap: '3px', border: '1px solid rgba(13, 148, 136, 0.45)', color: '#0f766e', fontSize: '0.7rem', fontWeight: 700 }}
+                            style={{ padding: '4px 7px', minWidth: 'auto', display: 'flex', alignItems: 'center', gap: '3px', border: '1px solid rgba(13, 148, 136, 0.45)', color: '#0f766e', fontSize: '0.78rem', fontWeight: 700 }}
                             title="Create New Quarterly Version (preserves existing quarter)"
                           >
                             +Q
@@ -867,7 +867,7 @@ export default function CPTManagement({
                         <h4 style={{ margin: 0, fontSize: '0.95rem', fontWeight: '700', color: 'var(--text-primary)' }}>
                           {title}
                         </h4>
-                        <span style={{ fontSize: '0.75rem', padding: '2px 10px', background: 'var(--bg-subtab)', borderRadius: '12px', color: 'var(--text-secondary)', fontWeight: '600', border: '1px solid var(--border-light)' }}>
+                        <span style={{ fontSize: '0.8125rem', padding: '2px 10px', background: 'var(--bg-subtab)', borderRadius: '12px', color: 'var(--text-secondary)', fontWeight: '600', border: '1px solid var(--border-light)' }}>
                           {totalCount} total codes
                         </span>
                         <button
@@ -880,7 +880,7 @@ export default function CPTManagement({
                             gap: '5px',
                             padding: '4px 10px',
                             borderRadius: '6px',
-                            fontSize: '0.75rem',
+                            fontSize: '0.8125rem',
                             fontWeight: 700,
                             cursor: 'pointer',
                             border: batch.termination_date === null ? '1px solid rgba(13, 148, 136, 0.5)' : '1px solid rgba(217, 119, 6, 0.45)',
@@ -962,7 +962,7 @@ export default function CPTManagement({
                   gap: '6px'
                 }}>
                   <label style={{
-                    fontSize: '0.78rem',
+                    fontSize: '0.8125rem',
                     fontWeight: '700',
                     color: 'var(--color-blue, #3b82f6)',
                     display: 'flex',
@@ -1181,7 +1181,7 @@ export default function CPTManagement({
               {/* Row 5: Quarterly Presets + Effective & Termination Dates */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', padding: '10px 12px', borderRadius: '8px', background: 'rgba(13, 148, 136, 0.06)', border: '1px solid rgba(13, 148, 136, 0.25)' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
-                  <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#0f766e' }}>Quick Quarter Preset</span>
+                  <span style={{ fontSize: '0.8125rem', fontWeight: 700, color: '#0f766e' }}>Quick Quarter Preset</span>
                   <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                     {QUARTER_OPTIONS.map((opt) => {
                       const baseYear = form.effective_date && /^\d{4}/.test(form.effective_date)
@@ -1205,7 +1205,7 @@ export default function CPTManagement({
                           style={{
                             padding: '3px 9px',
                             borderRadius: '6px',
-                            fontSize: '0.72rem',
+                            fontSize: '0.78rem',
                             fontWeight: 700,
                             cursor: 'pointer',
                             border: `1px solid ${isActive ? '#0d9488' : 'var(--border-color)'}`,
@@ -1405,13 +1405,13 @@ export default function CPTManagement({
               </div>
 
               {endDateError && (
-                <div role="alert" style={{ padding: '8px 12px', borderRadius: '6px', background: '#fef2f2', border: '1px solid #fecaca', color: '#b91c1c', fontSize: '0.8rem', fontWeight: 600 }}>
+                <div role="alert" style={{ padding: '8px 12px', borderRadius: '6px', background: 'var(--status-danger-bg, rgba(185, 28, 28, 0.1))', border: '1px solid var(--status-danger-border, rgba(185, 28, 28, 0.3))', color: 'var(--danger-color, #b91c1c)', fontSize: '0.8rem', fontWeight: 600 }}>
                   {endDateError}
                 </div>
               )}
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                <label style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Quick Quarter-End Presets</label>
+                <label style={{ fontSize: '0.8125rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Quick Quarter-End Presets</label>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                   {QUARTER_OPTIONS.map((opt) => {
                     const yr = endDateModalBatch.effective_date && /^\d{4}/.test(endDateModalBatch.effective_date)
@@ -1429,7 +1429,7 @@ export default function CPTManagement({
                         style={{
                           padding: '5px 10px',
                           borderRadius: '6px',
-                          fontSize: '0.74rem',
+                          fontSize: '0.78rem',
                           fontWeight: 700,
                           cursor: disabled ? 'not-allowed' : 'pointer',
                           opacity: disabled ? 0.4 : 1,
@@ -1475,7 +1475,7 @@ export default function CPTManagement({
                         border: '1px solid rgba(13, 148, 136, 0.5)',
                         background: 'transparent',
                         color: '#0f766e',
-                        fontSize: '0.78rem',
+                        fontSize: '0.8125rem',
                         fontWeight: 700,
                         cursor: 'pointer'
                       }}
@@ -1512,7 +1512,7 @@ export default function CPTManagement({
         borderRadius: '8px',
         background: 'rgba(255, 255, 255, 0.02)',
         border: '1px solid var(--border-light, rgba(255, 255, 255, 0.08))',
-        fontSize: '0.78rem',
+        fontSize: '0.8125rem',
         color: 'var(--text-secondary, #94a3b8)',
         lineHeight: 1.5
       }}>

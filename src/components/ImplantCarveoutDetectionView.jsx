@@ -1,7 +1,5 @@
 import React, { useState, useMemo } from 'react';
 import {
-  ShieldAlert,
-  ShieldCheck,
   FileText,
   AlertTriangle,
   Clock,
@@ -12,11 +10,7 @@ import {
   XCircle,
   Paperclip,
   Send,
-  HelpCircle,
   Layers,
-  ChevronRight,
-  ExternalLink,
-  PlusCircle,
   FileCheck,
   RefreshCw,
   Cpu
@@ -25,11 +19,13 @@ import implantCarveoutService, {
   REIMBURSEMENT_MODELS,
   LEAKAGE_TYPES,
   RECOVERY_ACTION_TIERS,
-  DOCUMENTATION_TIERS,
   DISCREPANCY_STATUSES
 } from '../services/implantCarveoutService';
 import { buildLiveRcmViewPayloads } from '../services/liveCaseLogAnalyticsService';
 import './ImplantCarveoutDetectionView.css';
+
+const buildDefaultInvoiceNumber = (vendorName) =>
+  `INV-${String(vendorName || 'VEN').slice(0, 3).toUpperCase()}-${Math.floor(10000 + Math.random() * 90000)}`;
 
 export default function ImplantCarveoutDetectionView({
   surgeries = null,
@@ -140,7 +136,7 @@ export default function ImplantCarveoutDetectionView({
   // Handlers
   const handleOpenAttachInvoice = (item) => {
     setSelectedDiscrepancy(item);
-    setInvoiceNumberInput(item.invoice_number || `INV-${String(item.vendor_name || 'VEN').slice(0, 3).toUpperCase()}-${Math.floor(10000 + Math.random() * 90000)}`);
+    setInvoiceNumberInput(item.invoice_number || buildDefaultInvoiceNumber(item.vendor_name));
     setInvoiceCostInput(String(item.invoice_cost || ''));
     setShowInvoiceModal(true);
   };

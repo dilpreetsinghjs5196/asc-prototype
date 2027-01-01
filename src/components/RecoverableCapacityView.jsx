@@ -7,22 +7,15 @@ import {
   AlertTriangle,
   AlertCircle,
   Search,
-  Filter,
   RefreshCw,
   Info,
-  Calendar,
   Layers,
-  ChevronRight,
   X,
-  FileCheck,
   Activity,
   Zap,
-  ArrowRight,
-  ShieldCheck,
   Sliders,
   UserCheck,
-  UserX,
-  Briefcase
+  UserX
 } from 'lucide-react';
 import {
   ACTIONABILITY_TIERS,
@@ -32,12 +25,13 @@ import {
   DEFAULT_DOWNSTAFFING_HOURLY_RATE,
   classifySlotActionability,
   calculateRecoverableValue,
-  calculateActionabilityRatio,
   calculateFacilityCapacityKpis,
   filterCapacitySlots
 } from '../services/recoverableCapacityService';
 import { db } from '../lib/supabase';
 import './RecoverableCapacityView.css';
+
+const buildDefaultBackfillCaseId = () => `CASE-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
 
 export default function RecoverableCapacityView({ surgeries: propSurgeries, activeFacility }) {
   const [activeTab, setActiveTab] = useState('slots'); // 'slots', 'decomposition', 'thresholds'
@@ -332,7 +326,7 @@ export default function RecoverableCapacityView({ surgeries: propSurgeries, acti
     setActiveSlot(slot);
     setBackfillSurgeon(slot.assignedSpecialtyCode === 'ORTHOPEDICS' ? 'Dr. Marcus Vance, MD' : 'Dr. Sarah Jenkins, MD');
     setBackfillPatient('James Henderson');
-    setBackfillCaseId(`CASE-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`);
+    setBackfillCaseId(buildDefaultBackfillCaseId());
     setBackfillProcedure(slot.assignedSpecialtyCode === 'ORTHOPEDICS' ? 'Right Knee Arthroscopic Chondroplasty' : 'Laparoscopic Inguinal Hernia Repair');
     setBackfillDurationMins(Math.min(slot.slotDurationMinutes, 120));
     setModalType('BACKFILL');

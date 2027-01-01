@@ -116,7 +116,7 @@
   flex-direction: column;
 }
 
-.card-header {
+.business-analysis-container .card-header {
   display: flex;
   align-items: center;
   justify-content: flex-start;
@@ -126,7 +126,7 @@
   border-bottom: 1px solid var(--border-color, #16223f);
 }
 
-.card-header h3 {
+.business-analysis-container .card-header h3 {
   margin: 0;
   font-size: 1.15rem;
 }

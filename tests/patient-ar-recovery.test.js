@@ -14,17 +14,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
-  patientArRecoveryService,
   PatientArRecoveryStore,
   PROPENSITY_TIERS,
-  ENGAGEMENT_TIERS,
   RECOVERY_ACTION_TIERS,
-  CASE_STATUSES,
   SCORING_WEIGHTS,
   calculatePatientBalanceScore,
   calculateAgingUrgencyScore,
-  calculatePropensityScore,
-  calculateEngagementScore,
   calculatePatientPriorityScore,
   classifyRecoveryActionTier,
   calculatePaymentPlanTerms,

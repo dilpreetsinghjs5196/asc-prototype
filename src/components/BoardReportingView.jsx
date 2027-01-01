@@ -4,7 +4,6 @@ import {
   ShieldCheck,
   CheckCircle,
   AlertCircle,
-  FileSpreadsheet,
   Calendar,
   DollarSign,
   TrendingUp,
@@ -14,14 +13,9 @@ import {
   Printer,
   Lock,
   X,
-  FileText,
-  ChevronRight,
-  TrendingDown,
-  HelpCircle,
-  ExternalLink
+  FileText
 } from 'lucide-react';
 import {
-  getBoardPackageByIdOrCode,
   getBoardPackageSections,
   getBoardPackageTelemetry,
   publishAndFreezeBoardPackage,

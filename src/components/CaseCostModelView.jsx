@@ -1,11 +1,8 @@
 import React, { useState, useMemo } from 'react';
 import {
-  Layers,
   DollarSign,
-  TrendingUp,
   AlertCircle,
   CheckCircle2,
-  Filter,
   Plus,
   Trash2,
   ShieldCheck,
@@ -14,11 +11,8 @@ import {
   Package,
   Activity,
   Box,
-  FileText,
   Search,
-  X,
-  Sparkles,
-  Info
+  X
 } from 'lucide-react';
 import {
   caseCostModelService,

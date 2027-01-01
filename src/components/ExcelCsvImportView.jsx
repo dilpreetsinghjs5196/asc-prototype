@@ -13,12 +13,7 @@ import {
   Filter,
   Check,
   X,
-  ExternalLink,
-  ChevronRight,
   Database,
-  Info,
-  Clock,
-  ArrowRight,
   Edit3,
   FileText
 } from 'lucide-react';
@@ -31,7 +26,6 @@ import {
   correctStagedRow,
   commitStagedBatch,
   autoMapHeaders,
-  computeExcelImportSeal,
   normalizeFacilityId
 } from '../services/excelCsvImportService';
 import './ExcelCsvImportView.css';

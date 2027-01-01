@@ -2,7 +2,7 @@
    RECOVERY EVIDENCE & TIMELINE VIEW STYLES
    Phase 93B — Revenue Cycle Management
    MAESTRO CLINICAL DESIGN SYSTEM: ZERO PROHIBITED COLOR PALETTES
-   Canvas: var(--bg-main) !important | Cards: var(--bg-card) !important | Headers: #ffffff
+   Canvas: var(--bg-main) | Cards: var(--bg-card) | Headers: #ffffff
    ============================================================================== */
 
 .recovery-view-container {
@@ -10,7 +10,7 @@
   flex-direction: column;
   gap: 20px;
   padding: 24px;
-  background-color: var(--bg-main) !important;
+  background-color: var(--bg-main);
   color: var(--text-primary);
   min-height: 100vh;
   box-sizing: border-box;
@@ -24,7 +24,7 @@
   flex-wrap: wrap;
   gap: 16px;
   padding: 18px 24px;
-  background-color: var(--bg-card) !important;
+  background-color: var(--bg-card);
   border: 1px solid var(--bg-card-hover);
   border-radius: 12px;
 }
@@ -41,7 +41,7 @@
   gap: 6px;
   padding: 4px 10px;
   border-radius: 6px;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -120,7 +120,7 @@
 
 .recovery-kpi-card {
   padding: 18px 20px;
-  background-color: var(--bg-card) !important;
+  background-color: var(--bg-card);
   border: 1px solid var(--bg-card-hover);
   border-radius: 12px;
   display: flex;
@@ -164,7 +164,7 @@
 }
 
 .recovery-kpi-subtext {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: #64748b;
   margin: 0;
 }
@@ -182,7 +182,7 @@
   align-items: center;
   gap: 8px;
   padding: 10px 18px;
-  font-size: 0.85rem;
+  font-size: 0.92rem;
   font-weight: 600;
   border-radius: 8px;
   background: transparent;
@@ -205,7 +205,7 @@
 
 /* Workbench Section Panels */
 .recovery-panel {
-  background-color: var(--bg-card) !important;
+  background-color: var(--bg-card);
   border: 1px solid var(--bg-card-hover);
   border-radius: 12px;
   padding: 20px;
@@ -315,7 +315,7 @@
   gap: 5px;
   padding: 3px 8px;
   border-radius: 6px;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -384,7 +384,7 @@
 .recovery-timeline-meta {
   display: flex;
   gap: 14px;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: #64748b;
 }
 
@@ -428,7 +428,7 @@
 
 .recovery-evidence-hash {
   font-family: monospace;
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   color: var(--text-secondary);
   word-break: break-all;
   background-color: var(--bg-card);
@@ -453,7 +453,7 @@
 }
 
 .recovery-modal-content {
-  background-color: var(--bg-card) !important;
+  background-color: var(--bg-card);
   border: 1px solid var(--bg-card-hover);
   border-radius: 12px;
   width: 100%;

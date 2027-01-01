@@ -43,14 +43,14 @@
     overflow: visible;
 }
 
-.card-header {
+.management-container .card-header {
     margin-bottom: 18px;
     display: flex;
     justify-content: space-between;
     align-items: flex-start;
 }
 
-.card-header h3 {
+.management-container .card-header h3 {
     font-size: 0.95rem;
     font-weight: 600;
     color: var(--text-primary);
@@ -60,7 +60,7 @@
 }
 
 .card-subtitle {
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
     color: var(--text-secondary);
     margin: 0;
 }
@@ -74,7 +74,7 @@
     min-width: 0;
 }
 
-.form-row,
+.management-container .form-row,
 .surgery-form .form-row {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -84,7 +84,7 @@
     align-items: start;
 }
 
-.form-group,
+.management-container .form-group,
 .surgery-form .form-group {
     display: flex;
     flex-direction: column;
@@ -94,7 +94,7 @@
 }
 
 .surgery-form .form-group > label {
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
     font-weight: 700;
     color: var(--text-secondary);
     text-transform: uppercase;
@@ -119,8 +119,8 @@
     min-height: 76px;
 }
 
-.form-group label {
-    font-size: 0.75rem;
+.management-container .form-group label {
+    font-size: 0.8125rem;
     font-weight: 700;
     color: var(--text-secondary);
     text-transform: uppercase;
@@ -183,8 +183,8 @@
 }
 
 .filter-select:hover {
-    background-color: var(--hover-bg) !important;
-    color: var(--hover-text) !important;
+    background-color: var(--hover-bg);
+    color: var(--hover-text);
     --text-secondary: var(--hover-text-soft);
     --text-muted: var(--hover-text-soft);
 }
@@ -195,7 +195,7 @@
 }
 
 /* Tables */
-.table-container {
+.management-container .table-container {
     overflow-x: auto;
     border-radius: 0 0 10px 10px;
     border: 1px solid var(--border-color, #e2e8f0);
@@ -204,7 +204,7 @@
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
 }
 
-.data-table {
+.management-container .data-table {
     width: 100%;
     border-collapse: separate;
     border-spacing: 0;
@@ -213,23 +213,19 @@
     background-color: var(--bg-card, #ffffff);
 }
 
-[data-theme="dark"] .data-table {
-    background-color: #1e293b !important;
+.management-container .data-table thead {
+    background-color: var(--bg-table-head);
 }
 
-.data-table thead {
-    background-color: var(--bg-subtab, #f8fafc) !important;
-}
-
-.data-table th {
+.management-container .data-table th {
     padding: 12px 14px;
-    background-color: var(--bg-subtab, #f8fafc) !important;
-    color: #475569 !important;
+    background-color: var(--bg-table-head);
+    color: var(--text-secondary);
     font-weight: 700;
     border-bottom: 2px solid var(--border-color, #e2e8f0);
     border-top: none;
     text-transform: uppercase;
-    font-size: 0.72rem;
+    font-size: 0.78rem;
     letter-spacing: 0.05em;
     white-space: nowrap;
     position: sticky;
@@ -237,14 +233,7 @@
     z-index: 2;
 }
 
-[data-theme="dark"] .data-table thead,
-[data-theme="dark"] .data-table th {
-    background-color: #0f172a !important;
-    color: #94a3b8 !important;
-    border-bottom-color: #334155 !important;
-}
-
-.data-table td {
+.management-container .data-table td {
     padding: 12px 14px;
     border-bottom: 1px solid var(--border-light, #f1f5f9);
     color: var(--text-primary, #0f172a);
@@ -252,28 +241,22 @@
     vertical-align: middle;
 }
 
-[data-theme="dark"] .data-table td {
-    border-bottom-color: #1e293b !important;
-    color: #f1f5f9 !important;
-    background-color: #1e293b !important;
-}
-
-.data-table tbody tr:hover td {
+.management-container .data-table tbody tr:hover td {
     background-color: rgba(59, 130, 246, 0.035);
 }
 
-.data-table tr:last-child td {
+.management-container .data-table tr:last-child td {
     border-bottom: none;
 }
 
 /* Badges */
-.badge {
+.management-container .badge {
     display: inline-flex;
     align-items: center;
     gap: 4px;
     padding: 2px 8px;
     border-radius: 4px;
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
     font-weight: 600;
 }
 
@@ -283,13 +266,13 @@
     border: 1px solid rgba(59, 130, 246, 0.2);
 }
 
-.status-badge {
+.management-container .status-badge {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     padding: 3px 10px;
     border-radius: 9999px;
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.04em;
@@ -298,56 +281,56 @@
 }
 
 .status-scheduled, .status-Scheduled {
-    background-color: rgba(59, 130, 246, 0.12) !important;
-    color: #2563eb !important;
-    border-color: rgba(59, 130, 246, 0.25) !important;
+    background-color: rgba(59, 130, 246, 0.12);
+    color: #2563eb;
+    border-color: rgba(59, 130, 246, 0.25);
 }
 
 .status-completed, .status-Completed {
-    background-color: rgba(16, 185, 129, 0.12) !important;
-    color: #059669 !important;
-    border-color: rgba(16, 185, 129, 0.25) !important;
+    background-color: rgba(16, 185, 129, 0.12);
+    color: #059669;
+    border-color: rgba(16, 185, 129, 0.25);
 }
 
 .status-cancelled, .status-Cancelled {
-    background-color: rgba(239, 68, 68, 0.12) !important;
-    color: #dc2626 !important;
-    border-color: rgba(239, 68, 68, 0.25) !important;
+    background-color: rgba(239, 68, 68, 0.12);
+    color: #dc2626;
+    border-color: rgba(239, 68, 68, 0.25);
 }
 
 .status-in-progress, .status-In-OR, .status-Closing {
-    background-color: rgba(245, 158, 11, 0.12) !important;
-    color: #d97706 !important;
-    border-color: rgba(245, 158, 11, 0.25) !important;
+    background-color: rgba(245, 158, 11, 0.12);
+    color: #d97706;
+    border-color: rgba(245, 158, 11, 0.25);
 }
 
 .status-pre-op, .status-Pre-Op {
-    background-color: rgba(14, 165, 233, 0.12) !important;
-    color: #0284c7 !important;
-    border-color: rgba(14, 165, 233, 0.25) !important;
+    background-color: rgba(14, 165, 233, 0.12);
+    color: #0284c7;
+    border-color: rgba(14, 165, 233, 0.25);
 }
 
 .status-pacu, .status-PACU {
-    background-color: rgba(14, 165, 233, 0.12) !important;
-    color: #0284c7 !important;
-    border-color: rgba(14, 165, 233, 0.25) !important;
+    background-color: rgba(14, 165, 233, 0.12);
+    color: #0284c7;
+    border-color: rgba(14, 165, 233, 0.25);
 }
 
 .status-billed, .status-Billed {
-    background-color: rgba(16, 185, 129, 0.2) !important;
-    color: #047857 !important;
-    border-color: rgba(16, 185, 129, 0.35) !important;
+    background-color: rgba(16, 185, 129, 0.2);
+    color: #047857;
+    border-color: rgba(16, 185, 129, 0.35);
 }
 
 .status-void, .status-Void {
-    background-color: rgba(100, 116, 139, 0.15) !important;
-    color: #64748b !important;
+    background-color: rgba(100, 116, 139, 0.15);
+    color: #64748b;
     text-decoration: line-through;
 }
 
 .status-draft, .status-Draft {
-    background-color: rgba(148, 163, 184, 0.12) !important;
-    color: #64748b !important;
+    background-color: rgba(148, 163, 184, 0.12);
+    color: #64748b;
 }
 
 /* Buttons */
@@ -364,8 +347,8 @@
 }
 
 .btn-add:hover {
-    background: var(--hover-bg) !important;
-    color: var(--hover-text) !important;
+    background: var(--hover-bg);
+    color: var(--hover-text);
     --text-secondary: var(--hover-text-soft);
     --text-muted: var(--hover-text-soft);
 }
@@ -405,39 +388,39 @@
 }
 
 /* Scoped Actions Cell for Surgery Log Table */
-.data-table .actions-cell,
-.table-container .actions-cell,
+.management-container .data-table .actions-cell,
+.management-container .table-container .actions-cell,
 .actions-cell {
-    display: inline-flex !important;
-    flex-direction: row !important;
-    flex-wrap: nowrap !important;
-    align-items: center !important;
-    justify-content: flex-end !important;
-    gap: 4px !important;
-    white-space: nowrap !important;
-    min-width: 200px !important;
+    display: inline-flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px;
+    white-space: nowrap;
+    min-width: 200px;
 }
 
-.data-table .actions-cell .btn-icon,
-.table-container .actions-cell .btn-icon,
-.btn-icon {
-    width: 28px !important;
-    min-width: 28px !important;
-    max-width: 28px !important;
-    height: 28px !important;
-    min-height: 28px !important;
-    max-height: 28px !important;
-    padding: 0 !important;
-    border-radius: 6px !important;
-    display: inline-flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-    cursor: pointer !important;
-    transition: all 0.15s ease !important;
-    border: 1px solid transparent !important;
+.management-container .data-table .actions-cell .btn-icon,
+.management-container .table-container .actions-cell .btn-icon,
+.management-container .btn-icon {
+    width: 28px;
+    min-width: 28px;
+    max-width: 28px;
+    height: 28px;
+    min-height: 28px;
+    max-height: 28px;
+    padding: 0;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    border: 1px solid transparent;
 }
 
-.btn-icon:hover {
+.management-container .btn-icon:hover {
     background: var(--hover-bg);
     color: var(--hover-text);
     --text-secondary: var(--hover-text-soft);
@@ -445,80 +428,80 @@
 }
 
 .btn-edit {
-    background: rgba(59, 130, 246, 0.12) !important;
-    color: #2563eb !important;
-    border-color: rgba(59, 130, 246, 0.25) !important;
+    background: rgba(59, 130, 246, 0.12);
+    color: #2563eb;
+    border-color: rgba(59, 130, 246, 0.25);
 }
 
 .btn-edit:hover {
-    background: rgba(59, 130, 246, 0.22) !important;
-    color: #1d4ed8 !important;
+    background: rgba(59, 130, 246, 0.22);
+    color: #1d4ed8;
 }
 
 .btn-notes {
-    background: rgba(100, 116, 139, 0.12) !important;
-    color: #475569 !important;
-    border-color: rgba(100, 116, 139, 0.22) !important;
+    background: rgba(100, 116, 139, 0.12);
+    color: var(--text-secondary);
+    border-color: rgba(100, 116, 139, 0.22);
 }
 
 .btn-notes:hover {
-    background: rgba(100, 116, 139, 0.22) !important;
-    color: #1e293b !important;
+    background: rgba(100, 116, 139, 0.22);
+    color: var(--text-primary);
 }
 
 .btn-timeline {
-    background: rgba(14, 165, 233, 0.12) !important;
-    color: #0284c7 !important;
-    border-color: rgba(14, 165, 233, 0.22) !important;
+    background: rgba(14, 165, 233, 0.12);
+    color: #0284c7;
+    border-color: rgba(14, 165, 233, 0.22);
 }
 
 .btn-timeline:hover {
-    background: rgba(14, 165, 233, 0.22) !important;
-    color: #0369a1 !important;
+    background: rgba(14, 165, 233, 0.22);
+    color: #0369a1;
 }
 
 .btn-prebill {
-    background: rgba(16, 185, 129, 0.12) !important;
-    color: #059669 !important;
-    border-color: rgba(16, 185, 129, 0.25) !important;
+    background: rgba(16, 185, 129, 0.12);
+    color: #059669;
+    border-color: rgba(16, 185, 129, 0.25);
 }
 
 .btn-prebill:hover {
-    background: rgba(16, 185, 129, 0.25) !important;
-    color: #047857 !important;
+    background: rgba(16, 185, 129, 0.25);
+    color: #047857;
 }
 
 .btn-reschedule {
-    background: rgba(245, 158, 11, 0.12) !important;
-    color: #d97706 !important;
-    border-color: rgba(245, 158, 11, 0.22) !important;
+    background: rgba(245, 158, 11, 0.12);
+    color: #d97706;
+    border-color: rgba(245, 158, 11, 0.22);
 }
 
 .btn-reschedule:hover {
-    background: rgba(245, 158, 11, 0.22) !important;
-    color: #b45309 !important;
+    background: rgba(245, 158, 11, 0.22);
+    color: #b45309;
 }
 
 .btn-action-cancel {
-    background: rgba(239, 68, 68, 0.1) !important;
-    color: #dc2626 !important;
-    border-color: rgba(239, 68, 68, 0.2) !important;
+    background: rgba(239, 68, 68, 0.1);
+    color: #dc2626;
+    border-color: rgba(239, 68, 68, 0.2);
 }
 
 .btn-action-cancel:hover {
-    background: rgba(239, 68, 68, 0.2) !important;
-    color: #b91c1c !important;
+    background: rgba(239, 68, 68, 0.2);
+    color: #b91c1c;
 }
 
 .btn-delete {
-    background: rgba(239, 68, 68, 0.1) !important;
-    color: #ef4444 !important;
-    border-color: rgba(239, 68, 68, 0.2) !important;
+    background: rgba(239, 68, 68, 0.1);
+    color: #ef4444;
+    border-color: rgba(239, 68, 68, 0.2);
 }
 
 .btn-delete:hover {
-    background: rgba(239, 68, 68, 0.2) !important;
-    color: #dc2626 !important;
+    background: rgba(239, 68, 68, 0.2);
+    color: #dc2626;
 }
 
 /* CPT Grid */
@@ -571,7 +554,7 @@
 }
 
 .cpt-description {
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
     color: var(--text-secondary);
     line-height: 1.3;
 }
@@ -588,7 +571,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 0.7rem;
+    font-size: 0.78rem;
     font-weight: 700;
     box-shadow: 0 0 6px rgba(59, 130, 246, 0.5);
 }
@@ -601,7 +584,7 @@
     padding: 12px 16px;
     background-color: rgba(255, 255, 255, 0.01);
     border-top: 1px solid var(--border-color);
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
     color: var(--text-secondary);
   flex-wrap: wrap;
   max-width: 100%;
@@ -614,7 +597,7 @@
     padding: 4px 8px;
     border-radius: 4px;
     cursor: pointer;
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
     font-weight: 600;
     transition: all 0.2s;
 }
@@ -636,7 +619,7 @@
     border: 1px solid transparent;
     color: var(--text-secondary);
     cursor: pointer;
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
     font-weight: 600;
 }
 
@@ -647,9 +630,9 @@
 }
 
 @media (max-width: 768px) {
-  .form-row,
+  .management-container .form-row,
   .surgery-form .form-row {
-    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -673,7 +656,7 @@
   border-radius: 6px;
   background: transparent;
   color: var(--text-secondary, #475569);
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   cursor: pointer;
   transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
@@ -740,7 +723,7 @@
 }
 
 .case-log-date {
-  font-size: 0.74rem;
+  font-size: 0.78rem;
   font-weight: 500;
   color: var(--text-secondary, #64748b);
 }
@@ -777,7 +760,7 @@
 }
 
 .case-metric-label {
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -815,7 +798,7 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   line-height: 1.35;
   font-family: monospace;
   color: var(--text-secondary, #475569);
@@ -885,7 +868,7 @@
   border-radius: 6px;
   background: transparent;
   color: var(--text-secondary, #475569);
-  font-size: 0.76rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   cursor: pointer;
 }
@@ -934,7 +917,7 @@
   border: 1px solid var(--border-color, #cbd5e1);
   background: var(--bg-card, #ffffff);
   color: var(--text-primary, #0f172a);
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   cursor: pointer;
 }
@@ -995,14 +978,14 @@
   align-items: center;
   padding: 2px 8px;
   border-radius: 999px;
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   font-weight: 700;
 }
 
 .sis-case-pill.pill-slate {
-  background: #f1f5f9;
-  color: #475569;
-  border: 1px solid #cbd5e1;
+  background: var(--bg-subtab, #f1f5f9);
+  color: var(--text-secondary, #475569);
+  border: 1px solid var(--border-color, #cbd5e1);
 }
 
 .sis-case-pill.pill-teal {
@@ -1045,7 +1028,7 @@
 .sis-case-preview-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
 }
 
 .sis-case-preview-table th,
@@ -1057,7 +1040,7 @@
 
 .sis-case-preview-table th {
   background: var(--bg-subtab, #f8fafc);
-  font-size: 0.69rem;
+  font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -1072,7 +1055,7 @@
   border: 1px solid var(--border-color, #cbd5e1);
   background: var(--bg-card, #ffffff);
   color: var(--text-primary, #0f172a);
-  font-size: 0.76rem;
+  font-size: 0.8125rem;
 }
 
 .sis-case-surgeon-select.unmatched {

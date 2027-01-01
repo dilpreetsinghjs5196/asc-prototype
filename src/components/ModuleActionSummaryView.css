@@ -29,7 +29,7 @@
   background: var(--bg-card, #ffffff);
   color: var(--text-secondary, #475569);
   font-family: inherit;
-  font-size: 0.8rem;
+  font-size: 0.92rem;
   font-weight: 600;
   cursor: pointer;
   transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
@@ -66,7 +66,7 @@
   height: 18px;
   padding: 0 5px;
   border-radius: 999px;
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -83,7 +83,7 @@
 
 .mas-switch-badge.zero {
   background: rgba(71, 85, 105, 0.12);
-  color: #475569;
+  color: var(--text-secondary, #475569);
 }
 
 .mas-switch-pill.active .mas-switch-badge.urgent {
@@ -137,7 +137,7 @@
   background: rgba(15, 118, 110, 0.1);
   border: 1px solid rgba(15, 118, 110, 0.25);
   color: #0f766e;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.03em;
   text-transform: uppercase;
@@ -151,7 +151,7 @@
   border-radius: 6px;
   background: var(--bg-main, #f1f5f9);
   color: var(--text-secondary, #475569);
-  font-size: 0.72rem;
+  font-size: 0.8125rem;
   font-weight: 600;
 }
 
@@ -164,7 +164,7 @@
   background: rgba(15, 118, 110, 0.08);
   border: 1px solid rgba(15, 118, 110, 0.24);
   color: #0f766e;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -243,7 +243,7 @@
 }
 
 .mas-health-label {
-  font-size: 0.68rem;
+  font-size: 0.78rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -316,7 +316,7 @@
   border-radius: 10px;
   flex-shrink: 0;
   background: var(--bg-main, #f1f5f9);
-  color: #0f172a;
+  color: var(--text-primary, #0f172a);
 }
 
 .mas-banner-success .mas-headline-icon { background: rgba(21, 128, 61, 0.1); color: #15803d; }
@@ -338,7 +338,7 @@
 }
 
 .mas-headline-kicker {
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -360,7 +360,7 @@
   gap: 4px;
   padding: 2px 7px;
   border-radius: 999px;
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 700;
   white-space: nowrap;
 }
@@ -379,7 +379,7 @@
 
 .mas-conf-none {
   background: rgba(71, 85, 105, 0.1);
-  color: #475569;
+  color: var(--text-secondary, #475569);
   border: 1px solid rgba(71, 85, 105, 0.24);
 }
 
@@ -444,7 +444,7 @@
 
 .mas-opt-label {
   display: block;
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   font-weight: 700;
   color: var(--text-secondary, #475569);
   text-transform: uppercase;
@@ -462,7 +462,7 @@
 
 .mas-opt-sub {
   display: block;
-  font-size: 0.72rem;
+  font-size: 0.8125rem;
   color: var(--text-muted, #64748b);
 }
 
@@ -498,7 +498,7 @@
 }
 
 .mas-kpi-label {
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   color: var(--text-secondary, #475569);
 }
@@ -513,7 +513,7 @@
 
 .mas-kpi-hint {
   margin: 0;
-  font-size: 0.78rem;
+  font-size: 0.875rem;
   line-height: 1.4;
   color: var(--text-secondary, #475569);
 }
@@ -568,7 +568,7 @@
   background: var(--bg-card, #ffffff);
   color: var(--text-secondary, #475569);
   font-family: inherit;
-  font-size: 0.78rem;
+  font-size: 0.92rem;
   font-weight: 600;
   cursor: pointer;
 }
@@ -593,7 +593,7 @@
   padding: 0 5px;
   border-radius: 999px;
   background: rgba(71, 85, 105, 0.12);
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -666,7 +666,7 @@
 }
 
 .mas-horizon-group-label {
-  font-size: 0.72rem;
+  font-size: 0.8125rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -684,7 +684,7 @@
   background: var(--bg-card-subtle, #f8fafc);
   color: var(--text-secondary, #475569);
   font-family: inherit;
-  font-size: 0.74rem;
+  font-size: 0.92rem;
   font-weight: 600;
   cursor: pointer;
   transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
@@ -717,7 +717,7 @@
   gap: 4px;
   padding: 3px 7px;
   border-radius: 6px;
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.03em;
@@ -743,7 +743,7 @@
 
 .mas-horizon-past {
   background: rgba(71, 85, 105, 0.12);
-  color: #475569;
+  color: var(--text-secondary, #475569);
   border: 1px solid rgba(71, 85, 105, 0.28);
 }
 
@@ -797,7 +797,7 @@
   gap: 4px;
   padding: 3px 8px;
   border-radius: 6px;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.03em;
@@ -828,7 +828,7 @@
   border-radius: 6px;
   background: var(--bg-main, #f1f5f9);
   color: var(--text-secondary, #475569);
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 600;
 }
 
@@ -841,7 +841,7 @@
   background: rgba(21, 128, 61, 0.1);
   color: #15803d;
   border: 1px solid rgba(21, 128, 61, 0.25);
-  font-size: 0.74rem;
+  font-size: 0.8125rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -863,7 +863,7 @@
 
 .mas-do-label {
   display: block;
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -892,7 +892,7 @@
   gap: 8px 14px;
   padding-top: 8px;
   border-top: 1px solid var(--border-light, #e2e8f0);
-  font-size: 0.76rem;
+  font-size: 0.875rem;
   color: var(--text-secondary, #475569);
 }
 
@@ -985,7 +985,7 @@
 
 .mas-guide-subtitle {
   display: block;
-  font-size: 0.78rem;
+  font-size: 0.875rem;
   color: var(--text-secondary, #475569);
 }
 
@@ -1027,7 +1027,7 @@
 
 .mas-guide-item-desc {
   margin: 0;
-  font-size: 0.78rem;
+  font-size: 0.875rem;
   line-height: 1.4;
   color: var(--text-secondary, #475569);
 }
@@ -1043,7 +1043,7 @@
   background: var(--bg-card, #ffffff);
   color: #0f766e;
   font-family: inherit;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 700;
   cursor: pointer;
 }
@@ -1060,7 +1060,7 @@
   background: rgba(71, 85, 105, 0.06);
   border: 1px solid var(--border-color, #cbd5e1);
   color: var(--text-secondary, #475569);
-  font-size: 0.78rem;
+  font-size: 0.875rem;
 }
 
 .mas-caveats-head {

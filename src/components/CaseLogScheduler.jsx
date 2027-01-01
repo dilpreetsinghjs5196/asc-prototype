@@ -415,7 +415,7 @@ export default function CaseLogScheduler({ surgeonsList = [], surgeries = null }
                               style={{ width: `${row.utilization}%` }}
                             ></div>
                           </div>
-                          <span style={{ fontSize: '0.75rem', fontWeight: '600' }}>{row.utilization}%</span>
+                          <span style={{ fontSize: '0.8125rem', fontWeight: '600' }}>{row.utilization}%</span>
                         </div>
                       </td>
                     </tr>

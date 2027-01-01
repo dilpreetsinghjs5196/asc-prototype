@@ -17,17 +17,11 @@ import {
   Scale,
   FileText,
   DollarSign,
-  TrendingUp,
   Search,
   Filter,
   CheckCircle2,
-  XCircle,
-  Clock,
-  ArrowRight,
-  ExternalLink,
   Lock,
   Download,
-  Eye,
   RefreshCw,
   Hash
 } from 'lucide-react';

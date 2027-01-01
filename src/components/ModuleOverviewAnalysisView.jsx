@@ -729,7 +729,7 @@ export default function ModuleOverviewAnalysisView({
                           return text.includes(q);
                         })
                         .map((c, i) => {
-                          const rawCpt = c.code || (Array.isArray(c.cpt_codes) ? c.cpt_codes[0] : String(c.cpt_codes || '').replace(/[\[\]"']/g, '').split(',')[0]) || 'Unmapped';
+                          const rawCpt = c.code || (Array.isArray(c.cpt_codes) ? c.cpt_codes[0] : String(c.cpt_codes || '').replace(/[[\]"']/g, '').split(',')[0]) || 'Unmapped';
                           const rev = Number(c.revenue ?? c.expected_reimbursement ?? 0);
                           return (
                             <tr key={c.id || i}>

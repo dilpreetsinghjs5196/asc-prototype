@@ -9,7 +9,7 @@
  * ==============================================================================
  */
 
-import { getNextBestFinancialActions, getActionById } from './nextBestActionService.js';
+import { getActionById } from './nextBestActionService.js';
 import { getLedgerEntryByActionId } from './decisionLedgerService.js';
 
 let nodeCrypto = null;

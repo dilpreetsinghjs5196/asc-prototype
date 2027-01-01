@@ -541,7 +541,7 @@ class FinancialDataDictionaryService {
    * Evaluates the data completeness status of an encounter.
    * Guarantees zero-substitution ban: missing data returns NULL/MISSING_SOURCE_DATA.
    */
-  evaluateEncounterCompleteness(surgery, calculation, devices = [], staffAssignments = []) {
+  evaluateEncounterCompleteness(surgery, calculation, devices = [], _staffAssignments = []) {
     if (!surgery) {
       return FINANCIAL_COMPLETENESS_STATUSES.INVALID;
     }

@@ -98,14 +98,14 @@ export default function UserManagement({ activeFacility, theme: _theme = 'light'
       try {
         const legacyUsers = await db.getUsers();
         if (Array.isArray(legacyUsers)) {
-          legacyUsers.forEach(lu => {
+          legacyUsers.forEach((lu, idx) => {
             const alreadyPresent = userList.some(u => 
               (u.email && lu.email && u.email.toLowerCase() === lu.email.toLowerCase()) ||
               (u.user_id && String(u.user_id) === String(lu.id))
             );
             if (!alreadyPresent) {
               userList.push({
-                id: `u-${lu.id}`,
+                id: `u-${lu.id ?? lu.email ?? idx}`,
                 user_id: lu.id,
                 name: lu.name || 'Admin Director',
                 email: lu.email || 'admin@asc.com',
@@ -124,12 +124,12 @@ export default function UserManagement({ activeFacility, theme: _theme = 'light'
       }
 
       // 5. Map users and resolve names/emails/facilities
-      const mapped = (userList || []).map(mem => {
+      const mapped = (userList || []).map((mem, idx) => {
         const facObj = (facList || []).find(f => f.id === mem.facility_id) || mem.facilities;
         const userEmail = mem.email || (mem.user_id === session?.id ? session?.email : (mem.user_id === '527626c8-bbeb-44f1-b3e1-bfd364a38726' ? 'admin@asc.com' : 'admin@asc.com'));
         const userName = mem.name || (userEmail === 'admin@asc.com' ? 'Admin Director' : (mem.title ? `${mem.title} (${mem.department || 'Staff'})` : (userEmail ? userEmail.split('@')[0] : 'Staff User')));
         return {
-          id: mem.id,
+          id: mem.id || mem.user_id || (userEmail ? `email-${userEmail}-${idx}` : `mem-${idx}`),
           user_id: mem.user_id,
           name: userName,
           email: userEmail,
@@ -277,7 +277,7 @@ export default function UserManagement({ activeFacility, theme: _theme = 'light'
       showCancelButton: true,
       confirmButtonText: 'Confirm Role Change',
       confirmButtonColor: '#2563eb',
-      cancelButtonColor: '#64748b'
+      cancelButtoncolor: 'var(--text-muted, #64748b)'
     });
 
     if (confirm.isConfirmed) {
@@ -331,7 +331,7 @@ export default function UserManagement({ activeFacility, theme: _theme = 'light'
       icon: 'warning',
       showCancelButton: true,
       confirmButtonColor: '#2563eb',
-      cancelButtonColor: '#64748b',
+      cancelButtoncolor: 'var(--text-muted, #64748b)',
       confirmButtonText: 'Confirm Reassignment'
     });
 
@@ -398,7 +398,7 @@ export default function UserManagement({ activeFacility, theme: _theme = 'light'
       icon: user.is_active ? 'warning' : 'question',
       showCancelButton: true,
       confirmButtonColor: user.is_active ? '#dc2626' : '#2563eb',
-      cancelButtonColor: '#64748b',
+      cancelButtoncolor: 'var(--text-muted, #64748b)',
       confirmButtonText: user.is_active ? 'Deactivate Account' : 'Reactivate Account'
     });
 
@@ -553,8 +553,8 @@ export default function UserManagement({ activeFacility, theme: _theme = 'light'
               onChange={(e) => setSelectedFacilityFilter(e.target.value)}
             >
               <option value="all">All Facilities</option>
-              {facilities.map(f => (
-                <option key={f.id} value={f.id}>{f.name}</option>
+              {facilities.map((f, idx) => (
+                <option key={f.id ?? f.code ?? `fac-${idx}`} value={f.id}>{f.name}</option>
               ))}
             </select>
           )}
@@ -566,8 +566,8 @@ export default function UserManagement({ activeFacility, theme: _theme = 'light'
             onChange={(e) => setSelectedRoleFilter(e.target.value)}
           >
             <option value="all">All Roles</option>
-            {CANONICAL_ROLES.map(r => (
-              <option key={r.slug} value={r.slug}>{r.name}</option>
+            {CANONICAL_ROLES.map((r, idx) => (
+              <option key={r.slug || r.id || `role-${idx}`} value={r.slug}>{r.name}</option>
             ))}
           </select>
 
@@ -598,14 +598,14 @@ export default function UserManagement({ activeFacility, theme: _theme = 'light'
       {/* Users Directory Table */}
       <div className="user-table-card">
         {loading ? (
-          <div style={{ padding: '64px', textAlign: 'center', color: '#64748b' }}>
+          <div style={{ padding: '64px', textAlign: 'center', color: 'var(--text-muted, #64748b)' }}>
             <RefreshCw size={32} className="animate-spin" style={{ margin: '0 auto 16px', display: 'block', color: '#3b82f6' }} />
             Loading staff accounts...
           </div>
         ) : filteredUsers.length === 0 ? (
-          <div style={{ padding: '64px', textAlign: 'center', color: '#64748b' }}>
+          <div style={{ padding: '64px', textAlign: 'center', color: 'var(--text-muted, #64748b)' }}>
             <Users size={48} style={{ color: '#cbd5e1', margin: '0 auto 12px', display: 'block' }} />
-            <h4 style={{ margin: '0 0 6px 0', color: '#0f172a' }}>No Staff Accounts Found</h4>
+            <h4 style={{ margin: '0 0 6px 0', color: 'var(--text-primary, #0f172a)' }}>No Staff Accounts Found</h4>
             <p style={{ margin: 0, fontSize: '0.88rem' }}>No accounts matched your search and filter criteria.</p>
           </div>
         ) : (
@@ -622,10 +622,10 @@ export default function UserManagement({ activeFacility, theme: _theme = 'light'
                 </tr>
               </thead>
               <tbody>
-                {filteredUsers.map(u => {
+                {filteredUsers.map((u, idx) => {
                   const roleObj = CANONICAL_ROLES.find(r => r.slug === u.role) || { name: u.role };
                   return (
-                    <tr key={u.id}>
+                    <tr key={u.id || u.user_id || u.email || `user-${idx}`}>
                       {/* Name & Email */}
                       <td>
                         <div className="user-profile-cell">
@@ -642,7 +642,7 @@ export default function UserManagement({ activeFacility, theme: _theme = 'light'
                       {/* Facility */}
                       <td>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.85rem', fontWeight: '500' }}>
-                          <Building2 size={14} style={{ color: '#64748b' }} />
+                          <Building2 size={14} style={{ color: 'var(--text-muted, #64748b)' }} />
                           <span>{u.facility_name}</span>
                         </div>
                       </td>
@@ -659,7 +659,7 @@ export default function UserManagement({ activeFacility, theme: _theme = 'light'
                       <td>
                         <div style={{ display: 'flex', flexDirection: 'column' }}>
                           <span style={{ fontWeight: '500', fontSize: '0.85rem' }}>{u.title || 'Staff Member'}</span>
-                          <span style={{ fontSize: '0.75rem', color: '#64748b' }}>{u.department || 'General'}</span>
+                          <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted, #64748b)' }}>{u.department || 'General'}</span>
                         </div>
                       </td>
 
@@ -784,7 +784,7 @@ export default function UserManagement({ activeFacility, theme: _theme = 'light'
                     border: '1px solid rgba(59, 130, 246, 0.2)'
                   }}>
                     <label style={{
-                      fontSize: '0.78rem',
+                      fontSize: '0.8125rem',
                       fontWeight: '700',
                       color: 'var(--color-blue, #3b82f6)',
                       display: 'flex',
@@ -799,8 +799,8 @@ export default function UserManagement({ activeFacility, theme: _theme = 'light'
                       value={inviteForm.facilityId || activeFacility?.id || ''}
                       onChange={e => setInviteForm({ ...inviteForm, facilityId: e.target.value })}
                     >
-                      {facilities.map(f => (
-                        <option key={f.id} value={f.id}>{f.name} ({f.location || f.code})</option>
+                      {facilities.map((f, idx) => (
+                        <option key={f.id ?? f.code ?? `invite-fac-${idx}`} value={f.id}>{f.name} ({f.location || f.code})</option>
                       ))}
                     </select>
                   </div>
@@ -813,8 +813,8 @@ export default function UserManagement({ activeFacility, theme: _theme = 'light'
                     value={inviteForm.role}
                     onChange={e => setInviteForm({ ...inviteForm, role: e.target.value })}
                   >
-                    {assignableRoles.map(r => (
-                      <option key={r.slug} value={r.slug}>
+                    {assignableRoles.map((r, idx) => (
+                      <option key={r.slug || r.id || `invite-role-${idx}`} value={r.slug}>
                         {r.name} — {r.description}
                       </option>
                     ))}
@@ -901,9 +901,9 @@ export default function UserManagement({ activeFacility, theme: _theme = 'light'
                     disabled
                     className="form-control"
                     value={editForm.email}
-                    style={{ background: '#f8fafc', color: '#64748b' }}
+                    style={{ background: 'var(--bg-card-subtle, #f8fafc)', color: 'var(--text-muted, #64748b)' }}
                   />
-                  <small style={{ color: '#94a3b8', fontSize: '0.75rem', marginTop: '4px' }}>
+                  <small style={{ color: '#94a3b8', fontSize: '0.8125rem', marginTop: '4px' }}>
                     Email updates require GoTrue identity verification.
                   </small>
                 </div>
@@ -968,9 +968,9 @@ export default function UserManagement({ activeFacility, theme: _theme = 'light'
 
             <form onSubmit={handleRoleChangeSubmit}>
               <div className="user-modal-body">
-                <div style={{ padding: '12px 14px', background: '#f8fafc', borderRadius: '8px', border: '1px solid #e2e8f0', fontSize: '0.88rem' }}>
+                <div style={{ padding: '12px 14px', background: 'var(--bg-card-subtle, #f8fafc)', borderRadius: '8px', border: '1px solid var(--border-card, #e2e8f0)', fontSize: '0.88rem' }}>
                   <div>Current Role: <b>{CANONICAL_ROLES.find(r => r.slug === selectedUser.role)?.name || selectedUser.role}</b></div>
-                  <div style={{ color: '#64748b', fontSize: '0.8rem', marginTop: '4px' }}>Facility: {selectedUser.facility_name}</div>
+                  <div style={{ color: 'var(--text-muted, #64748b)', fontSize: '0.8rem', marginTop: '4px' }}>Facility: {selectedUser.facility_name}</div>
                 </div>
 
                 <div className="form-group">
@@ -980,15 +980,15 @@ export default function UserManagement({ activeFacility, theme: _theme = 'light'
                     value={roleForm.newRole}
                     onChange={e => setRoleForm({ ...roleForm, newRole: e.target.value })}
                   >
-                    {assignableRoles.map(r => (
-                      <option key={r.slug} value={r.slug}>
+                    {assignableRoles.map((r, idx) => (
+                      <option key={r.slug || r.id || `role-chg-${idx}`} value={r.slug}>
                         {r.name} — {r.description}
                       </option>
                     ))}
                   </select>
                 </div>
 
-                <div style={{ padding: '10px 14px', background: 'rgba(59, 130, 246, 0.08)', borderRadius: '8px', border: '1px solid rgba(59, 130, 246, 0.2)', fontSize: '0.82rem', color: '#1d4ed8' }}>
+                <div style={{ padding: '10px 14px', background: 'rgba(59, 130, 246, 0.08)', borderRadius: '8px', border: '1px solid rgba(59, 130, 246, 0.2)', fontSize: '0.82rem', color: 'var(--color-teal, #0f766e)' }}>
                   <ShieldAlert size={15} style={{ verticalAlign: '-2px', marginRight: '6px' }} />
                   Role modifications take effect immediately upon confirmation and will be logged in the immutable security audit trail.
                 </div>
@@ -1031,9 +1031,9 @@ export default function UserManagement({ activeFacility, theme: _theme = 'light'
 
             <form onSubmit={handleReassignSubmit}>
               <div className="user-modal-body">
-                <div style={{ padding: '12px 14px', background: '#f8fafc', borderRadius: '8px', border: '1px solid #e2e8f0', fontSize: '0.88rem' }}>
+                <div style={{ padding: '12px 14px', background: 'var(--bg-card-subtle, #f8fafc)', borderRadius: '8px', border: '1px solid var(--border-card, #e2e8f0)', fontSize: '0.88rem' }}>
                   <div>Current Facility: <b>{selectedUser.facility_name}</b></div>
-                  <div style={{ color: '#64748b', fontSize: '0.8rem', marginTop: '4px' }}>User: {selectedUser.name} ({selectedUser.email})</div>
+                  <div style={{ color: 'var(--text-muted, #64748b)', fontSize: '0.8rem', marginTop: '4px' }}>User: {selectedUser.name} ({selectedUser.email})</div>
                 </div>
 
                 <div className="form-group">
@@ -1044,8 +1044,8 @@ export default function UserManagement({ activeFacility, theme: _theme = 'light'
                     value={reassignForm.targetFacilityId}
                     onChange={e => setReassignForm({ ...reassignForm, targetFacilityId: e.target.value })}
                   >
-                    {facilities.filter(f => f.id !== selectedUser.facility_id).map(f => (
-                      <option key={f.id} value={f.id}>{f.name} ({f.city || 'Surgery Center'})</option>
+                    {facilities.filter(f => f.id !== selectedUser.facility_id).map((f, idx) => (
+                      <option key={f.id ?? f.code ?? `reassign-fac-${idx}`} value={f.id}>{f.name} ({f.city || 'Surgery Center'})</option>
                     ))}
                   </select>
                 </div>
@@ -1057,8 +1057,8 @@ export default function UserManagement({ activeFacility, theme: _theme = 'light'
                     value={reassignForm.newRole}
                     onChange={e => setReassignForm({ ...reassignForm, newRole: e.target.value })}
                   >
-                    {assignableRoles.map(r => (
-                      <option key={r.slug} value={r.slug}>{r.name}</option>
+                    {assignableRoles.map((r, idx) => (
+                      <option key={r.slug || r.id || `reassign-role-${idx}`} value={r.slug}>{r.name}</option>
                     ))}
                   </select>
                 </div>

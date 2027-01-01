@@ -454,7 +454,7 @@ export default function SurgeonPortal({ surgeon, onLogout, theme, setTheme }) {
               <div style={{ padding: '48px 24px', textAlign: 'center', color: 'var(--text-muted)' }}>
                 <CalendarDays size={36} style={{ opacity: 0.3, marginBottom: '12px' }} />
                 <div style={{ fontSize: '0.95rem', fontWeight: '600' }}>No surgical cases match current criteria</div>
-                <div style={{ fontSize: '0.78rem', marginTop: '4px' }}>New cases scheduled for your OR block will automatically appear here.</div>
+                <div style={{ fontSize: '0.8125rem', marginTop: '4px' }}>New cases scheduled for your OR block will automatically appear here.</div>
               </div>
             )}
           </div>
@@ -501,7 +501,7 @@ export default function SurgeonPortal({ surgeon, onLogout, theme, setTheme }) {
               <div style={{ padding: '36px', textAlign: 'center', color: 'var(--text-muted)' }}>
                 <Layers size={36} style={{ opacity: 0.3, marginBottom: '12px' }} />
                 <div style={{ fontSize: '0.95rem', fontWeight: '600' }}>No recurring OR blocks currently allocated</div>
-                <div style={{ fontSize: '0.78rem', marginTop: '4px' }}>Please contact the ASC Clinical Director to assign your dedicated block hours.</div>
+                <div style={{ fontSize: '0.8125rem', marginTop: '4px' }}>Please contact the ASC Clinical Director to assign your dedicated block hours.</div>
               </div>
             )}
           </div>

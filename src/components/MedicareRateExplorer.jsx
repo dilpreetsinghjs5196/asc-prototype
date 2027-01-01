@@ -882,14 +882,14 @@ export default function MedicareRateExplorer({ activeFacility }) {
               <tbody>
                 {ratesLoading ? (
                   <tr>
-                    <td colSpan="7" style={{ textAlign: 'center', padding: '2.5rem', color: '#64748b' }}>
+                    <td colSpan="7" style={{ textAlign: 'center', padding: '2.5rem', color: 'var(--text-muted, #64748b)' }}>
                       <RefreshCw size={18} className="animate-spin" style={{ display: 'inline-block', marginRight: '8px', verticalAlign: 'middle' }} />
                       Loading Medicare rate catalog...
                     </td>
                   </tr>
                 ) : rates.length === 0 ? (
                   <tr>
-                    <td colSpan="7" style={{ textAlign: 'center', padding: '2.5rem', color: '#64748b' }}>
+                    <td colSpan="7" style={{ textAlign: 'center', padding: '2.5rem', color: 'var(--text-muted, #64748b)' }}>
                       No CPT codes match the search or filter criteria.
                     </td>
                   </tr>
@@ -935,7 +935,7 @@ export default function MedicareRateExplorer({ activeFacility }) {
                         <td className="currency-cell adjusted-rate">
                           ${(adjusted || 0).toFixed(2)}
                         </td>
-                        <td style={{ fontSize: '0.8rem', color: '#64748b' }}>
+                        <td style={{ fontSize: '0.8rem', color: 'var(--text-muted, #64748b)' }}>
                           {isTerminated ? (
                             <span style={{ color: '#94a3b8' }}>Terminated ({r.termination_date})</span>
                           ) : r.is_device_intensive ? (
@@ -1011,10 +1011,10 @@ export default function MedicareRateExplorer({ activeFacility }) {
       {activeTab === 'calculator' && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: '1.5rem' }}>
           <div className="medicare-calc-card">
-            <h3 style={{ margin: '0 0 0.5rem 0', fontSize: '1.1rem', fontWeight: 700, color: '#0f172a' }}>
+            <h3 style={{ margin: '0 0 0.5rem 0', fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-primary, #0f172a)' }}>
               Deterministic Rate Resolver
             </h3>
-            <p style={{ margin: 0, fontSize: '0.85rem', color: '#64748b' }}>
+            <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-muted, #64748b)' }}>
               Resolves statutory payment breakdown for any CPT code using authoritative 42 CFR 416 formulas.
             </p>
             <form onSubmit={handleRunCalculation} style={{ display: 'flex', gap: '0.5rem', marginTop: '0.5rem' }}>
@@ -1026,7 +1026,7 @@ export default function MedicareRateExplorer({ activeFacility }) {
                 style={{
                   flex: 1,
                   padding: '0.5rem 0.75rem',
-                  border: '1px solid #cbd5e1',
+                  border: '1px solid var(--border-color, #cbd5e1)',
                   borderRadius: '6px',
                   fontFamily: 'monospace',
                   fontWeight: 700
@@ -1050,7 +1050,7 @@ export default function MedicareRateExplorer({ activeFacility }) {
             </form>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginTop: '1rem' }}>
-              <div style={{ fontSize: '0.8rem', color: '#64748b' }}>Quick Presets:</div>
+              <div style={{ fontSize: '0.8rem', color: 'var(--text-muted, #64748b)' }}>Quick Presets:</div>
               <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
                 {['29881', '28465', '66984', '0101T', '12001', '73721'].map(p => (
                   <button
@@ -1058,11 +1058,11 @@ export default function MedicareRateExplorer({ activeFacility }) {
                     type="button"
                     onClick={() => { setCalcCode(p); }}
                     style={{
-                      background: '#f1f5f9',
-                      border: '1px solid #cbd5e1',
+                      background: 'var(--bg-main, #f1f5f9)',
+                      border: '1px solid var(--border-color, #cbd5e1)',
                       borderRadius: '4px',
                       padding: '0.25rem 0.5rem',
-                      fontSize: '0.75rem',
+                      fontSize: '0.8125rem',
                       fontFamily: 'monospace',
                       cursor: 'pointer'
                     }}
@@ -1076,7 +1076,7 @@ export default function MedicareRateExplorer({ activeFacility }) {
 
           {calcResult && (
             <div className="medicare-calc-card">
-              <h3 style={{ margin: '0 0 0.5rem 0', fontSize: '1.1rem', fontWeight: 700, color: '#0f172a' }}>
+              <h3 style={{ margin: '0 0 0.5rem 0', fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-primary, #0f172a)' }}>
                 Mathematical Explainability Breakdown
               </h3>
               <div className="medicare-calc-row">
@@ -1109,7 +1109,7 @@ export default function MedicareRateExplorer({ activeFacility }) {
               </div>
               <div className="medicare-calc-row">
                 <span>Labor Adjustment Formula:</span>
-                <span style={{ fontSize: '0.8rem', color: '#64748b' }}>
+                <span style={{ fontSize: '0.8rem', color: 'var(--text-muted, #64748b)' }}>
                   (Rate × 50% × {calcResult.wage_index_applied}) + (Rate × 50%)
                 </span>
               </div>
@@ -1254,7 +1254,7 @@ export default function MedicareRateExplorer({ activeFacility }) {
             {/* Historical Assignments Timeline */}
             {geoHistory.length > 1 && (
               <div style={{ marginTop: '0.5rem' }}>
-                <h5 style={{ margin: '0 0 0.5rem 0', fontSize: '0.85rem', color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                <h5 style={{ margin: '0 0 0.5rem 0', fontSize: '0.85rem', color: 'var(--text-secondary, #475569)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
                   Effective-Dated Assignment History
                 </h5>
                 <div className="medicare-table-container">
@@ -1277,7 +1277,7 @@ export default function MedicareRateExplorer({ activeFacility }) {
                           <td>{h.cbsa_code} — {h.cbsa_name}</td>
                           <td style={{ fontFamily: 'monospace' }}>{h.medicare_provider_number}</td>
                           <td>
-                            <span style={{ fontSize: '0.8rem', color: '#64748b' }}>{h.verification_source}</span>
+                            <span style={{ fontSize: '0.8rem', color: 'var(--text-muted, #64748b)' }}>{h.verification_source}</span>
                           </td>
                           <td>
                             {h.is_active ? (
@@ -1296,14 +1296,14 @@ export default function MedicareRateExplorer({ activeFacility }) {
           </div>
 
           {/* Interactive 50/50 Geographic Calculation Simulator */}
-          <div className="medicare-calc-card" style={{ background: '#ffffff', borderColor: '#cbd5e1' }}>
+          <div className="medicare-calc-card" style={{ background: 'var(--bg-card, #ffffff)', borderColor: 'var(--border-color, #cbd5e1)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '1rem' }}>
               <div>
-                <h3 style={{ margin: '0 0 0.25rem 0', fontSize: '1.15rem', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <h3 style={{ margin: '0 0 0.25rem 0', fontSize: '1.15rem', color: 'var(--text-primary, #0f172a)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                   <Calculator size={18} color="#2563eb" />
                   Statutory 50/50 ASC Wage Adjustment Simulator (42 CFR § 416.171)
                 </h3>
-                <p style={{ margin: 0, fontSize: '0.85rem', color: '#64748b' }}>
+                <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-muted, #64748b)' }}>
                   Simulates statutory Medicare ASC wage adjustment with device offset carve-out and quality penalty factors.
                 </p>
               </div>
@@ -1413,7 +1413,7 @@ export default function MedicareRateExplorer({ activeFacility }) {
                   <span className="geo-step-value" style={{ color: '#2563eb' }}>${simResult.servicePortionAdjusted.toFixed(2)}</span>
                   <span className="geo-step-note">Labor + Non-Labor</span>
                 </div>
-                <div className="geo-step-box" style={{ background: '#f8fafc', borderColor: '#2563eb' }}>
+                <div className="geo-step-box" style={{ background: 'var(--bg-card-subtle, #f8fafc)', borderColor: '#2563eb' }}>
                   <span className="geo-step-title" style={{ color: '#2563eb' }}>Final Facility Rate</span>
                   <span className="geo-step-value" style={{ color: '#059669', fontSize: '1.35rem' }}>
                     ${simResult.allowableRate.toFixed(2)}
@@ -1426,7 +1426,7 @@ export default function MedicareRateExplorer({ activeFacility }) {
             )}
 
             {simResult && (
-              <div style={{ fontSize: '0.8rem', color: '#64748b', fontStyle: 'italic', background: '#f8fafc', padding: '0.5rem 0.75rem', borderRadius: '4px', border: '1px solid #e2e8f0' }}>
+              <div style={{ fontSize: '0.8rem', color: 'var(--text-muted, #64748b)', fontStyle: 'italic', background: 'var(--bg-card-subtle, #f8fafc)', padding: '0.5rem 0.75rem', borderRadius: '4px', border: '1px solid var(--border-card, #e2e8f0)' }}>
                 <strong>Statutory Trace:</strong> {simResult.formulaDescription}
               </div>
             )}
@@ -1436,10 +1436,10 @@ export default function MedicareRateExplorer({ activeFacility }) {
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
               <div>
-                <h3 style={{ margin: '0 0 0.25rem 0', fontSize: '1.1rem', color: '#0f172a' }}>
+                <h3 style={{ margin: '0 0 0.25rem 0', fontSize: '1.1rem', color: 'var(--text-primary, #0f172a)' }}>
                   National CBSA Wage Index Catalog (CY 2026)
                 </h3>
-                <p style={{ margin: 0, fontSize: '0.85rem', color: '#64748b' }}>
+                <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-muted, #64748b)' }}>
                   Official CMS-1823-FC wage indices across all Core Based Statistical Areas.
                 </p>
               </div>
@@ -1503,7 +1503,7 @@ export default function MedicareRateExplorer({ activeFacility }) {
                       <td className="currency-cell" style={{ fontWeight: 700, color: '#2563eb' }}>
                         {parseFloat(w.wage_index || 1.0).toFixed(4)}
                       </td>
-                      <td style={{ fontSize: '0.82rem', color: '#64748b' }}>
+                      <td style={{ fontSize: '0.82rem', color: 'var(--text-muted, #64748b)' }}>
                         {parseFloat(w.pre_floor_wage_index || w.wage_index || 1.0).toFixed(4)}
                       </td>
                       <td>
@@ -1532,7 +1532,7 @@ export default function MedicareRateExplorer({ activeFacility }) {
                           <button
                             type="button"
                             className="geo-btn-secondary"
-                            style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem' }}
+                            style={{ padding: '0.25rem 0.5rem', fontSize: '0.8125rem' }}
                             onClick={() => handleSelectCbsa(w)}
                           >
                             <Eye size={12} /> Counties
@@ -1540,7 +1540,7 @@ export default function MedicareRateExplorer({ activeFacility }) {
                           <button
                             type="button"
                             className="geo-btn-secondary"
-                            style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem', color: '#2563eb', borderColor: '#bfdbfe' }}
+                            style={{ padding: '0.25rem 0.5rem', fontSize: '0.8125rem', color: '#2563eb', borderColor: '#bfdbfe' }}
                             onClick={() => {
                               setSimCbsa(w.cbsa_code);
                               window.scrollTo({ top: 400, behavior: 'smooth' });
@@ -1584,7 +1584,7 @@ export default function MedicareRateExplorer({ activeFacility }) {
           </div>
 
           {/* OMB Bulletin 23-01 County Crosswalk Quick Lookup */}
-          <div className="geo-card" style={{ background: '#ffffff', borderColor: '#cbd5e1' }}>
+          <div className="geo-card" style={{ background: 'var(--bg-card, #ffffff)', borderColor: 'var(--border-color, #cbd5e1)' }}>
             <h4 className="geo-card-title">
               <Search size={16} color="#2563eb" />
               OMB County-to-CBSA Crosswalk Lookup (OMB Bulletin No. 23-01)
@@ -1628,7 +1628,7 @@ export default function MedicareRateExplorer({ activeFacility }) {
                           <button
                             type="button"
                             className="geo-btn-secondary"
-                            style={{ padding: '0.2rem 0.5rem', fontSize: '0.75rem' }}
+                            style={{ padding: '0.2rem 0.5rem', fontSize: '0.8125rem' }}
                             onClick={() => {
                               setSimCbsa(c.cbsa_code);
                               window.scrollTo({ top: 400, behavior: 'smooth' });
@@ -1646,9 +1646,9 @@ export default function MedicareRateExplorer({ activeFacility }) {
 
             {/* Selected CBSA Counties Drill-Down Drawer */}
             {selectedCbsa && (
-              <div style={{ marginTop: '1rem', padding: '1rem', background: '#f8fafc', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
+              <div style={{ marginTop: '1rem', padding: '1rem', background: 'var(--bg-card-subtle, #f8fafc)', borderRadius: '6px', border: '1px solid var(--border-card, #e2e8f0)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-                  <h5 style={{ margin: 0, fontSize: '0.9rem', color: '#0f172a' }}>
+                  <h5 style={{ margin: 0, fontSize: '0.9rem', color: 'var(--text-primary, #0f172a)' }}>
                     Counties delineated in CBSA {selectedCbsa?.cbsa_code} ({selectedCbsa?.cbsa_name || 'Selected CBSA'})
                   </h5>
                   <button
@@ -1665,8 +1665,8 @@ export default function MedicareRateExplorer({ activeFacility }) {
                       <span
                         key={cty.fips_county_code}
                         style={{
-                          background: '#ffffff',
-                          border: '1px solid #cbd5e1',
+                          background: 'var(--bg-card, #ffffff)',
+                          border: '1px solid var(--border-color, #cbd5e1)',
                           borderRadius: '4px',
                           padding: '0.35rem 0.65rem',
                           fontSize: '0.8rem',
@@ -1678,7 +1678,7 @@ export default function MedicareRateExplorer({ activeFacility }) {
                     ))}
                   </div>
                 ) : (
-                  <span style={{ fontSize: '0.82rem', color: '#64748b' }}>
+                  <span style={{ fontSize: '0.82rem', color: 'var(--text-muted, #64748b)' }}>
                     Standard OMB single-county delineation for {selectedCbsa.cbsa_name}.
                   </span>
                 )}
@@ -1784,7 +1784,7 @@ export default function MedicareRateExplorer({ activeFacility }) {
                       checked={assignmentForm.ascqr_compliant}
                       onChange={(e) => setAssignmentForm(prev => ({ ...prev, ascqr_compliant: e.target.checked }))}
                     />
-                    <label htmlFor="geo_ascqr" style={{ fontSize: '0.85rem', color: '#0f172a', fontWeight: 600 }}>
+                    <label htmlFor="geo_ascqr" style={{ fontSize: '0.85rem', color: 'var(--text-primary, #0f172a)', fontWeight: 600 }}>
                       Facility is ASCQR Quality Compliant (No 2.0% statutory rate penalty)
                     </label>
                   </div>
@@ -1883,14 +1883,14 @@ export default function MedicareRateExplorer({ activeFacility }) {
           </div>
 
           {/* Interactive Live Indicator Interpreter Workbench */}
-          <div className="medicare-calc-card" style={{ background: '#ffffff', borderColor: '#cbd5e1' }}>
+          <div className="medicare-calc-card" style={{ background: 'var(--bg-card, #ffffff)', borderColor: 'var(--border-color, #cbd5e1)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
               <div>
                 <h3 style={{ margin: '0 0 0.25rem 0', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '1.15rem' }}>
                   <ShieldCheck size={20} color="#2563eb" />
                   Live Payment Indicator & Scrub Rule Interpreter
                 </h3>
-                <p style={{ margin: 0, fontSize: '0.85rem', color: '#64748b' }}>
+                <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-muted, #64748b)' }}>
                   Queries authoritative RPC <code>fn_interpret_cms_indicator</code> in real time with fail-closed safety.
                 </p>
               </div>
@@ -1899,7 +1899,7 @@ export default function MedicareRateExplorer({ activeFacility }) {
                 <button
                   type="button"
                   className="medicare-tab-btn"
-                  style={{ padding: '0.3rem 0.6rem', fontSize: '0.78rem', background: '#f1f5f9', borderRadius: '4px', border: '1px solid #cbd5e1' }}
+                  style={{ padding: '0.3rem 0.6rem', fontSize: '0.8125rem', background: 'var(--bg-main, #f1f5f9)', borderRadius: '4px', border: '1px solid var(--border-color, #cbd5e1)' }}
                   onClick={() => { setTestPiCode('29881'); }}
                 >
                   29881 (A2)
@@ -1907,7 +1907,7 @@ export default function MedicareRateExplorer({ activeFacility }) {
                 <button
                   type="button"
                   className="medicare-tab-btn"
-                  style={{ padding: '0.3rem 0.6rem', fontSize: '0.78rem', background: '#f1f5f9', borderRadius: '4px', border: '1px solid #cbd5e1' }}
+                  style={{ padding: '0.3rem 0.6rem', fontSize: '0.8125rem', background: 'var(--bg-main, #f1f5f9)', borderRadius: '4px', border: '1px solid var(--border-color, #cbd5e1)' }}
                   onClick={() => { setTestPiCode('28465'); }}
                 >
                   28465 (J8)
@@ -1915,7 +1915,7 @@ export default function MedicareRateExplorer({ activeFacility }) {
                 <button
                   type="button"
                   className="medicare-tab-btn"
-                  style={{ padding: '0.3rem 0.6rem', fontSize: '0.78rem', background: '#f1f5f9', borderRadius: '4px', border: '1px solid #cbd5e1' }}
+                  style={{ padding: '0.3rem 0.6rem', fontSize: '0.8125rem', background: 'var(--bg-main, #f1f5f9)', borderRadius: '4px', border: '1px solid var(--border-color, #cbd5e1)' }}
                   onClick={() => { setTestPiCode('12001'); }}
                 >
                   12001 (N1)
@@ -1923,7 +1923,7 @@ export default function MedicareRateExplorer({ activeFacility }) {
                 <button
                   type="button"
                   className="medicare-tab-btn"
-                  style={{ padding: '0.3rem 0.6rem', fontSize: '0.78rem', background: '#fee2e2', color: '#991b1b', borderRadius: '4px', border: '1px solid #fecaca' }}
+                  style={{ padding: '0.3rem 0.6rem', fontSize: '0.8125rem', background: '#fee2e2', color: '#991b1b', borderRadius: '4px', border: '1px solid var(--status-danger-border, rgba(185, 28, 28, 0.3))' }}
                   onClick={() => { setTestPiCode('99999'); }}
                 >
                   99999 (Unlisted)
@@ -1948,28 +1948,28 @@ export default function MedicareRateExplorer({ activeFacility }) {
             {testPiResult && (
               <div style={{ marginTop: '1rem', borderTop: '1px solid #e2e8f0', paddingTop: '1rem' }}>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem' }}>
-                  <div style={{ padding: '0.75rem', background: '#f8fafc', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
-                    <div style={{ fontSize: '0.75rem', color: '#64748b', textTransform: 'uppercase', fontWeight: 600 }}>CPT / HCPCS Code</div>
-                    <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#0f172a', fontFamily: 'monospace' }}>{testPiResult.code}</div>
-                    <div style={{ fontSize: '0.8rem', color: '#475569' }}>{testPiResult.short_name}</div>
+                  <div style={{ padding: '0.75rem', background: 'var(--bg-card-subtle, #f8fafc)', borderRadius: '6px', border: '1px solid var(--border-card, #e2e8f0)' }}>
+                    <div style={{ fontSize: '0.8125rem', color: 'var(--text-muted, #64748b)', textTransform: 'uppercase', fontWeight: 600 }}>CPT / HCPCS Code</div>
+                    <div style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-primary, #0f172a)', fontFamily: 'monospace' }}>{testPiResult.code}</div>
+                    <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary, #475569)' }}>{testPiResult.short_name}</div>
                   </div>
 
-                  <div style={{ padding: '0.75rem', background: '#f8fafc', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
-                    <div style={{ fontSize: '0.75rem', color: '#64748b', textTransform: 'uppercase', fontWeight: 600 }}>Payment Indicator</div>
+                  <div style={{ padding: '0.75rem', background: 'var(--bg-card-subtle, #f8fafc)', borderRadius: '6px', border: '1px solid var(--border-card, #e2e8f0)' }}>
+                    <div style={{ fontSize: '0.8125rem', color: 'var(--text-muted, #64748b)', textTransform: 'uppercase', fontWeight: 600 }}>Payment Indicator</div>
                     <div style={{ marginTop: '0.25rem' }}>{renderBadge(testPiResult.indicator_code)}</div>
-                    <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '0.25rem' }}>Addendum: {testPiResult.addendum_source || 'AA'}</div>
+                    <div style={{ fontSize: '0.8125rem', color: 'var(--text-muted, #64748b)', marginTop: '0.25rem' }}>Addendum: {testPiResult.addendum_source || 'AA'}</div>
                   </div>
 
-                  <div style={{ padding: '0.75rem', background: '#f8fafc', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
-                    <div style={{ fontSize: '0.75rem', color: '#64748b', textTransform: 'uppercase', fontWeight: 600 }}>Coverage & Methodology</div>
+                  <div style={{ padding: '0.75rem', background: 'var(--bg-card-subtle, #f8fafc)', borderRadius: '6px', border: '1px solid var(--border-card, #e2e8f0)' }}>
+                    <div style={{ fontSize: '0.8125rem', color: 'var(--text-muted, #64748b)', textTransform: 'uppercase', fontWeight: 600 }}>Coverage & Methodology</div>
                     <div style={{ fontWeight: 600, fontSize: '0.85rem', color: testPiResult.is_covered ? '#059669' : '#dc2626' }}>
                       {testPiResult.coverage_category}
                     </div>
-                    <div style={{ fontSize: '0.75rem', color: '#64748b' }}>{testPiResult.payment_methodology}</div>
+                    <div style={{ fontSize: '0.8125rem', color: 'var(--text-muted, #64748b)' }}>{testPiResult.payment_methodology}</div>
                   </div>
 
-                  <div style={{ padding: '0.75rem', background: '#f8fafc', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
-                    <div style={{ fontSize: '0.75rem', color: '#64748b', textTransform: 'uppercase', fontWeight: 600 }}>Pre-Bill Claim Action</div>
+                  <div style={{ padding: '0.75rem', background: 'var(--bg-card-subtle, #f8fafc)', borderRadius: '6px', border: '1px solid var(--border-card, #e2e8f0)' }}>
+                    <div style={{ fontSize: '0.8125rem', color: 'var(--text-muted, #64748b)', textTransform: 'uppercase', fontWeight: 600 }}>Pre-Bill Claim Action</div>
                     <div style={{ marginTop: '0.25rem' }}>
                       {testPiResult.claim_scrub_action === 'BLOCK_FATAL' ? (
                         <span className="pi-badge pi-badge-unresolved" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
@@ -1989,11 +1989,11 @@ export default function MedicareRateExplorer({ activeFacility }) {
                         </span>
                       )}
                     </div>
-                    <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '0.25rem' }}>Rule: {testPiResult.scrub_rule_code}</div>
+                    <div style={{ fontSize: '0.8125rem', color: 'var(--text-muted, #64748b)', marginTop: '0.25rem' }}>Rule: {testPiResult.scrub_rule_code}</div>
                   </div>
                 </div>
 
-                <div style={{ marginTop: '0.75rem', padding: '0.5rem 0.75rem', background: '#f1f5f9', borderRadius: '4px', fontSize: '0.78rem', color: '#475569', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div style={{ marginTop: '0.75rem', padding: '0.5rem 0.75rem', background: 'var(--bg-main, #f1f5f9)', borderRadius: '4px', fontSize: '0.8125rem', color: 'var(--text-secondary, #475569)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <span><strong>Statutory Citation:</strong> {testPiResult.statutory_citation || '42 CFR 416.166'} • <strong>Release:</strong> {testPiResult.release_label}</span>
                   {testPiResult.is_covered && (
                     <button
@@ -2014,8 +2014,8 @@ export default function MedicareRateExplorer({ activeFacility }) {
 
           {/* Statutory Indicator Directory Table */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-            <h3 style={{ margin: 0, fontSize: '1.1rem', color: '#0f172a' }}>CMS Payment Indicator Reference Catalog</h3>
-            <p style={{ margin: 0, fontSize: '0.85rem', color: '#64748b' }}>
+            <h3 style={{ margin: 0, fontSize: '1.1rem', color: 'var(--text-primary, #0f172a)' }}>CMS Payment Indicator Reference Catalog</h3>
+            <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-muted, #64748b)' }}>
               Statutory ASC payment methodology rules established under 42 CFR § 416.166 and Addenda AA, BB & EE.
             </p>
             <div className="medicare-table-container">
@@ -2050,7 +2050,7 @@ export default function MedicareRateExplorer({ activeFacility }) {
                         <button
                           type="button"
                           className="medicare-tab-btn"
-                          style={{ padding: '0.25rem 0.6rem', fontSize: '0.78rem', background: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe', borderRadius: '4px' }}
+                          style={{ padding: '0.25rem 0.6rem', fontSize: '0.8125rem', background: 'var(--status-info-bg, rgba(15, 118, 110, 0.1))', color: 'var(--color-teal, #0f766e)', border: '1px solid var(--status-info-border, rgba(15, 118, 110, 0.3))', borderRadius: '4px' }}
                           onClick={() => {
                             setPiFilter(d.indicator_code);
                             setActiveTab('addenda');
@@ -2068,8 +2068,8 @@ export default function MedicareRateExplorer({ activeFacility }) {
 
           {/* Pre-Bill Claim Scrubbing Rules Engine Table */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-            <h3 style={{ margin: 0, fontSize: '1.1rem', color: '#0f172a' }}>Pre-Bill Claim Scrubbing Rules Engine</h3>
-            <p style={{ margin: 0, fontSize: '0.85rem', color: '#64748b' }}>
+            <h3 style={{ margin: 0, fontSize: '1.1rem', color: 'var(--text-primary, #0f172a)' }}>Pre-Bill Claim Scrubbing Rules Engine</h3>
+            <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-muted, #64748b)' }}>
               Automated compliance validators deployed in Migration 037 enforcing statutory CMS billing constraints.
             </p>
             <div className="medicare-table-container">
@@ -2094,7 +2094,7 @@ export default function MedicareRateExplorer({ activeFacility }) {
                         </span>
                       </td>
                       <td style={{ fontSize: '0.85rem', fontWeight: 600 }}>{cr.rule_description}</td>
-                      <td style={{ fontSize: '0.82rem', color: '#475569' }}>{cr.remediation_guidance}</td>
+                      <td style={{ fontSize: '0.82rem', color: 'var(--text-secondary, #475569)' }}>{cr.remediation_guidance}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -2132,7 +2132,7 @@ export default function MedicareRateExplorer({ activeFacility }) {
             </div>
             <div className="medicare-stat-card">
               <span className="medicare-stat-label">C-Code Packaging</span>
-              <strong className="medicare-stat-value" style={{ color: '#475569' }}>
+              <strong className="medicare-stat-value" style={{ color: 'var(--text-secondary, #475569)' }}>
                 $0.00 Allowable
               </strong>
               <span className="medicare-stat-sub">100% packaged into primary procedure APC</span>
@@ -2140,14 +2140,14 @@ export default function MedicareRateExplorer({ activeFacility }) {
           </div>
 
           {/* Interactive Statutory Device Offset & MPPR Simulator */}
-          <div className="medicare-calc-card" style={{ background: '#ffffff', borderColor: '#cbd5e1' }}>
+          <div className="medicare-calc-card" style={{ background: 'var(--bg-card, #ffffff)', borderColor: 'var(--border-color, #cbd5e1)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '1rem' }}>
               <div>
-                <h3 style={{ margin: '0 0 0.25rem 0', fontSize: '1.15rem', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <h3 style={{ margin: '0 0 0.25rem 0', fontSize: '1.15rem', color: 'var(--text-primary, #0f172a)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                   <Cpu size={18} color="#2563eb" />
                   Statutory 42 CFR § 416.171(b)(2) Device Offset &amp; MPPR Simulator
                 </h3>
-                <p style={{ margin: 0, fontSize: '0.85rem', color: '#64748b' }}>
+                <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-muted, #64748b)' }}>
                   Simulates statutory device offset carve-out, geographic wage index exemption, and MPPR secondary procedure protection.
                 </p>
               </div>
@@ -2224,8 +2224,8 @@ export default function MedicareRateExplorer({ activeFacility }) {
               </div>
             </div>
 
-            <div style={{ display: 'flex', gap: '1.5rem', flexWrap: 'wrap', marginBottom: '1.25rem', padding: '0.75rem', background: '#f8fafc', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.85rem', fontWeight: 600, color: '#0f172a', cursor: 'pointer' }}>
+            <div style={{ display: 'flex', gap: '1.5rem', flexWrap: 'wrap', marginBottom: '1.25rem', padding: '0.75rem', background: 'var(--bg-card-subtle, #f8fafc)', borderRadius: '6px', border: '1px solid var(--border-card, #e2e8f0)' }}>
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary, #0f172a)', cursor: 'pointer' }}>
                 <input
                   type="checkbox"
                   checked={devSimAscqr}
@@ -2271,7 +2271,7 @@ export default function MedicareRateExplorer({ activeFacility }) {
                   </span>
                   <span className="geo-step-note">{devSimMpprSecondary ? 'Halved under MPPR (50%)' : 'Labor + Non-Labor'}</span>
                 </div>
-                <div className="geo-step-box" style={{ background: '#f8fafc', borderColor: '#2563eb' }}>
+                <div className="geo-step-box" style={{ background: 'var(--bg-card-subtle, #f8fafc)', borderColor: '#2563eb' }}>
                   <span className="geo-step-title" style={{ color: '#2563eb' }}>Final Facility Rate</span>
                   <span className="geo-step-value" style={{ color: '#059669', fontSize: '1.35rem' }}>
                     ${(devSimMpprSecondary ? devSimResult.secondaryAllowableRate : devSimResult.allowableRate || 0).toFixed(2)}
@@ -2284,7 +2284,7 @@ export default function MedicareRateExplorer({ activeFacility }) {
             )}
 
             {devSimResult && (
-              <div style={{ fontSize: '0.8rem', color: '#64748b', fontStyle: 'italic', background: '#f8fafc', padding: '0.5rem 0.75rem', borderRadius: '4px', border: '1px solid #e2e8f0' }}>
+              <div style={{ fontSize: '0.8rem', color: 'var(--text-muted, #64748b)', fontStyle: 'italic', background: 'var(--bg-card-subtle, #f8fafc)', padding: '0.5rem 0.75rem', borderRadius: '4px', border: '1px solid var(--border-card, #e2e8f0)' }}>
                 <strong>Statutory Trace:</strong> {devSimResult.formulaDescription}
               </div>
             )}
@@ -2294,10 +2294,10 @@ export default function MedicareRateExplorer({ activeFacility }) {
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
               <div>
-                <h3 style={{ margin: '0 0 0.25rem 0', fontSize: '1.1rem', color: '#0f172a' }}>
+                <h3 style={{ margin: '0 0 0.25rem 0', fontSize: '1.1rem', color: 'var(--text-primary, #0f172a)' }}>
                   Official CMS Device-Intensive Procedures Catalog (CY 2026)
                 </h3>
-                <p style={{ margin: 0, fontSize: '0.85rem', color: '#64748b' }}>
+                <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-muted, #64748b)' }}>
                   Statutory empirical device offset percentages from CMS-1823-FC Addendum AA.
                 </p>
               </div>
@@ -2336,13 +2336,13 @@ export default function MedicareRateExplorer({ activeFacility }) {
                 <tbody>
                   {deviceLoading ? (
                     <tr>
-                      <td colSpan="9" style={{ textAlign: 'center', padding: '2rem', color: '#64748b' }}>
+                      <td colSpan="9" style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-muted, #64748b)' }}>
                         Loading device-intensive catalog...
                       </td>
                     </tr>
                   ) : deviceProcedures.length === 0 ? (
                     <tr>
-                      <td colSpan="9" style={{ textAlign: 'center', padding: '2rem', color: '#64748b' }}>
+                      <td colSpan="9" style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-muted, #64748b)' }}>
                         No device-intensive procedures matching filter.
                       </td>
                     </tr>
@@ -2370,7 +2370,7 @@ export default function MedicareRateExplorer({ activeFacility }) {
                             <button
                               type="button"
                               className="geo-btn-secondary"
-                              style={{ padding: '0.2rem 0.5rem', fontSize: '0.75rem', color: '#2563eb', borderColor: '#bfdbfe' }}
+                              style={{ padding: '0.2rem 0.5rem', fontSize: '0.8125rem', color: '#2563eb', borderColor: '#bfdbfe' }}
                               onClick={() => {
                                 setDevSimCode(p.cpt_code);
                                 setDevSimRate(natRate);
@@ -2419,10 +2419,10 @@ export default function MedicareRateExplorer({ activeFacility }) {
           {/* CMS Device Categories (HCPCS Level II C-Codes) Master Table */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 400px), 1fr))', gap: '1.5rem' }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-              <h3 style={{ margin: 0, fontSize: '1.05rem', color: '#0f172a' }}>
+              <h3 style={{ margin: 0, fontSize: '1.05rem', color: 'var(--text-primary, #0f172a)' }}>
                 CMS HCPCS Level II Device Categories (C-Codes)
               </h3>
-              <p style={{ margin: 0, fontSize: '0.82rem', color: '#64748b' }}>
+              <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-muted, #64748b)' }}>
                 All implant hardware C-codes receive $0.00 separate allowable (packaged into primary APC).
               </p>
               <div className="medicare-table-container">
@@ -2440,7 +2440,7 @@ export default function MedicareRateExplorer({ activeFacility }) {
                       <tr key={c.category_code}>
                         <td style={{ fontFamily: 'monospace', fontWeight: 700, color: '#2563eb' }}>{c.category_code}</td>
                         <td style={{ fontWeight: 600 }}>{c.category_title}</td>
-                        <td style={{ fontSize: '0.8rem', color: '#475569' }}>{c.clinical_construct}</td>
+                        <td style={{ fontSize: '0.8rem', color: 'var(--text-secondary, #475569)' }}>{c.clinical_construct}</td>
                         <td>
                           <span className="pi-badge pi-badge-packaged">
                             $0.00 Packaged
@@ -2455,10 +2455,10 @@ export default function MedicareRateExplorer({ activeFacility }) {
 
             {/* CPT-to-Device Category Crosswalk */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-              <h3 style={{ margin: 0, fontSize: '1.05rem', color: '#0f172a' }}>
+              <h3 style={{ margin: 0, fontSize: '1.05rem', color: 'var(--text-primary, #0f172a)' }}>
                 CPT-to-Device Category Mandatory Crosswalk
               </h3>
-              <p style={{ margin: 0, fontSize: '0.82rem', color: '#64748b' }}>
+              <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-muted, #64748b)' }}>
                 CMS Device-to-Procedure Edits enforced by pre-bill claim rule SCRUB-21.
               </p>
               <div className="medicare-table-container">
@@ -2493,7 +2493,7 @@ export default function MedicareRateExplorer({ activeFacility }) {
           </div>
 
           {/* Case Device Margin Reconciliation Workbench */}
-          <div className="geo-card" style={{ background: '#ffffff', borderColor: '#cbd5e1' }}>
+          <div className="geo-card" style={{ background: 'var(--bg-card, #ffffff)', borderColor: 'var(--border-color, #cbd5e1)' }}>
             <h4 className="geo-card-title">
               <Scale size={16} color="#2563eb" />
               Case Device Reimbursement vs Vendor Invoice Cost Margin Reconciliation
@@ -2514,31 +2514,31 @@ export default function MedicareRateExplorer({ activeFacility }) {
             </div>
 
             {marginResult && (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.75rem', background: '#f8fafc', padding: '1rem', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.75rem', background: 'var(--bg-card-subtle, #f8fafc)', padding: '1rem', borderRadius: '6px', border: '1px solid var(--border-card, #e2e8f0)' }}>
                 <div>
-                  <div style={{ fontSize: '0.75rem', color: '#64748b', textTransform: 'uppercase' }}>CPT Code &amp; Indicator</div>
-                  <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#0f172a' }}>{marginResult.cpt_code} ({marginResult.payment_indicator})</div>
+                  <div style={{ fontSize: '0.8125rem', color: 'var(--text-muted, #64748b)', textTransform: 'uppercase' }}>CPT Code &amp; Indicator</div>
+                  <div style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-primary, #0f172a)' }}>{marginResult.cpt_code} ({marginResult.payment_indicator})</div>
                 </div>
                 <div>
-                  <div style={{ fontSize: '0.75rem', color: '#64748b', textTransform: 'uppercase' }}>CMS Device Allowance</div>
+                  <div style={{ fontSize: '0.8125rem', color: 'var(--text-muted, #64748b)', textTransform: 'uppercase' }}>CMS Device Allowance</div>
                   <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#059669' }}>
                     ${parseFloat(marginResult.device_offset_allowance || 0).toFixed(2)}
                   </div>
                 </div>
                 <div>
-                  <div style={{ fontSize: '0.75rem', color: '#64748b', textTransform: 'uppercase' }}>Actual Invoice Acquisition Cost</div>
+                  <div style={{ fontSize: '0.8125rem', color: 'var(--text-muted, #64748b)', textTransform: 'uppercase' }}>Actual Invoice Acquisition Cost</div>
                   <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#dc2626' }}>
                     ${parseFloat(marginResult.actual_acquisition_cost || 0).toFixed(2)}
                   </div>
                 </div>
                 <div>
-                  <div style={{ fontSize: '0.75rem', color: '#64748b', textTransform: 'uppercase' }}>Device Net Margin Variance</div>
+                  <div style={{ fontSize: '0.8125rem', color: 'var(--text-muted, #64748b)', textTransform: 'uppercase' }}>Device Net Margin Variance</div>
                   <div style={{ fontSize: '1.1rem', fontWeight: 700, color: marginResult.net_margin >= 0 ? '#059669' : '#dc2626' }}>
                     {marginResult.net_margin >= 0 ? '+' : ''}${parseFloat(marginResult.net_margin || 0).toFixed(2)} ({marginResult.margin_percentage}%)
                   </div>
                 </div>
                 <div>
-                  <div style={{ fontSize: '0.75rem', color: '#64748b', textTransform: 'uppercase' }}>Financial Health Status</div>
+                  <div style={{ fontSize: '0.8125rem', color: 'var(--text-muted, #64748b)', textTransform: 'uppercase' }}>Financial Health Status</div>
                   <div style={{ marginTop: '0.25rem' }}>
                     <span className={marginResult.reconciliation_status === 'SURPLUS' ? 'pi-badge pi-badge-device' : 'pi-badge pi-badge-unresolved'}>
                       {marginResult.reconciliation_status}
@@ -2558,11 +2558,11 @@ export default function MedicareRateExplorer({ activeFacility }) {
           <div className="medicare-card" style={{ borderLeft: '4px solid #2563eb' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
               <div>
-                <h3 style={{ margin: '0 0 0.35rem 0', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '1.2rem', color: '#0f172a' }}>
+                <h3 style={{ margin: '0 0 0.35rem 0', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '1.2rem', color: 'var(--text-primary, #0f172a)' }}>
                   <Layers size={20} color="#2563eb" />
                   Multiple Procedure Payment Rules (MPPR) &amp; Reductions
                 </h3>
-                <div style={{ fontSize: '0.875rem', color: '#64748b', maxWidth: '880px', lineHeight: 1.5 }}>
+                <div style={{ fontSize: '0.875rem', color: 'var(--text-muted, #64748b)', maxWidth: '880px', lineHeight: 1.5 }}>
                   Statutory 100%/50% multi-procedure discounting pursuant to <strong>42 CFR § 416.172</strong>.
                   Automates deterministic allowable-based ranking, 100% protection of J8 device offsets, endoscopy base-code deductions,
                   single-line bilateral 150% pricing, and commercial cascading matrices.
@@ -2585,37 +2585,37 @@ export default function MedicareRateExplorer({ activeFacility }) {
           {mpprCalcResult && (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '1rem' }}>
               <div className="medicare-card" style={{ padding: '1rem', borderTop: '3px solid #64748b' }}>
-                <div style={{ fontSize: '0.75rem', textTransform: 'uppercase', color: '#64748b', fontWeight: 600 }}>
+                <div style={{ fontSize: '0.8125rem', textTransform: 'uppercase', color: 'var(--text-muted, #64748b)', fontWeight: 600 }}>
                   Total Gross Charges
                 </div>
-                <div style={{ fontSize: '1.4rem', fontWeight: 700, color: '#0f172a', marginTop: '0.25rem' }}>
+                <div style={{ fontSize: '1.4rem', fontWeight: 700, color: 'var(--text-primary, #0f172a)', marginTop: '0.25rem' }}>
                   ${mpprCalcResult.totalGrossCharges.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </div>
-                <div style={{ fontSize: '0.75rem', color: '#94a3b8', marginTop: '0.2rem' }}>
+                <div style={{ fontSize: '0.8125rem', color: '#94a3b8', marginTop: '0.2rem' }}>
                   Billed chargemaster total
                 </div>
               </div>
 
               <div className="medicare-card" style={{ padding: '1rem', borderTop: '3px solid #2563eb' }}>
-                <div style={{ fontSize: '0.75rem', textTransform: 'uppercase', color: '#64748b', fontWeight: 600 }}>
+                <div style={{ fontSize: '0.8125rem', textTransform: 'uppercase', color: 'var(--text-muted, #64748b)', fontWeight: 600 }}>
                   Unreduced Allowable
                 </div>
                 <div style={{ fontSize: '1.4rem', fontWeight: 700, color: '#2563eb', marginTop: '0.25rem' }}>
                   ${mpprCalcResult.totalUnreducedAllowable.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </div>
-                <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '0.2rem' }}>
+                <div style={{ fontSize: '0.8125rem', color: 'var(--text-muted, #64748b)', marginTop: '0.2rem' }}>
                   Sum of single-unit allowable rates
                 </div>
               </div>
 
               <div className="medicare-card" style={{ padding: '1rem', borderTop: '3px solid #dc2626' }}>
-                <div style={{ fontSize: '0.75rem', textTransform: 'uppercase', color: '#64748b', fontWeight: 600 }}>
+                <div style={{ fontSize: '0.8125rem', textTransform: 'uppercase', color: 'var(--text-muted, #64748b)', fontWeight: 600 }}>
                   MPPR Reductions / Deductions
                 </div>
                 <div style={{ fontSize: '1.4rem', fontWeight: 700, color: '#dc2626', marginTop: '0.25rem' }}>
                   -${mpprCalcResult.totalMpprSavings.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </div>
-                <div style={{ fontSize: '0.75rem', color: '#dc2626', marginTop: '0.2rem' }}>
+                <div style={{ fontSize: '0.8125rem', color: '#dc2626', marginTop: '0.2rem' }}>
                   {mpprCalcResult.totalUnreducedAllowable > 0 
                     ? `${((mpprCalcResult.totalMpprSavings / mpprCalcResult.totalUnreducedAllowable) * 100).toFixed(1)}% reduction variance`
                     : 'No reduction applied'}
@@ -2623,13 +2623,13 @@ export default function MedicareRateExplorer({ activeFacility }) {
               </div>
 
               <div className="medicare-card" style={{ padding: '1rem', borderTop: '3px solid #059669' }}>
-                <div style={{ fontSize: '0.75rem', textTransform: 'uppercase', color: '#64748b', fontWeight: 600 }}>
+                <div style={{ fontSize: '0.8125rem', textTransform: 'uppercase', color: 'var(--text-muted, #64748b)', fontWeight: 600 }}>
                   Net Expected Reimbursement
                 </div>
                 <div style={{ fontSize: '1.4rem', fontWeight: 700, color: '#059669', marginTop: '0.25rem' }}>
                   ${mpprCalcResult.totalFinalAllowable.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </div>
-                <div style={{ fontSize: '0.75rem', color: '#059669', marginTop: '0.2rem' }}>
+                <div style={{ fontSize: '0.8125rem', color: '#059669', marginTop: '0.2rem' }}>
                   Effective encounter payment
                 </div>
               </div>
@@ -2637,7 +2637,7 @@ export default function MedicareRateExplorer({ activeFacility }) {
           )}
 
           {/* Preset Scenarios Toolbar */}
-          <div className="medicare-card" style={{ padding: '0.85rem 1.25rem', background: '#f8fafc' }}>
+          <div className="medicare-card" style={{ padding: '0.85rem 1.25rem', background: 'var(--bg-card-subtle, #f8fafc)' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.85rem', fontWeight: 600, color: '#334155' }}>
                 <ListOrdered size={16} color="#2563eb" />
@@ -2690,21 +2690,21 @@ export default function MedicareRateExplorer({ activeFacility }) {
 
           {/* Interactive Claim Simulator Container */}
           <div className="medicare-card">
-            <h4 style={{ margin: '0 0 1rem 0', fontSize: '1rem', fontWeight: 600, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <h4 style={{ margin: '0 0 1rem 0', fontSize: '1rem', fontWeight: 600, color: 'var(--text-primary, #0f172a)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               <Calculator size={18} color="#2563eb" />
               Interactive Multi-Line Claim Simulator
             </h4>
 
             {/* Encounter Config Bar */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '1rem', padding: '1rem', background: '#f8fafc', borderRadius: '6px', marginBottom: '1.25rem', border: '1px solid #e2e8f0' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '1rem', padding: '1rem', background: 'var(--bg-card-subtle, #f8fafc)', borderRadius: '6px', marginBottom: '1.25rem', border: '1px solid var(--border-card, #e2e8f0)' }}>
               <div>
-                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#475569', marginBottom: '0.25rem' }}>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary, #475569)', marginBottom: '0.25rem' }}>
                   Reduction Rule Set &amp; Payment System
                 </label>
                 <select
                   value={selectedRuleSet}
                   onChange={(e) => setSelectedRuleSet(e.target.value)}
-                  style={{ width: '100%', padding: '0.5rem', borderRadius: '4px', border: '1px solid #cbd5e1', fontSize: '0.85rem' }}
+                  style={{ width: '100%', padding: '0.5rem', borderRadius: '4px', border: '1px solid var(--border-color, #cbd5e1)', fontSize: '0.85rem' }}
                 >
                   {mpprRuleSets.map(rs => (
                     <option key={rs.rule_set_code} value={rs.rule_set_code}>
@@ -2715,7 +2715,7 @@ export default function MedicareRateExplorer({ activeFacility }) {
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#475569', marginBottom: '0.25rem' }}>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary, #475569)', marginBottom: '0.25rem' }}>
                   Facility CBSA Wage Index
                 </label>
                 <input
@@ -2725,15 +2725,15 @@ export default function MedicareRateExplorer({ activeFacility }) {
                   max="2.5"
                   value={mpprWageIndex}
                   onChange={(e) => setMpprWageIndex(e.target.value)}
-                  style={{ width: '100%', padding: '0.5rem', borderRadius: '4px', border: '1px solid #cbd5e1', fontSize: '0.85rem' }}
+                  style={{ width: '100%', padding: '0.5rem', borderRadius: '4px', border: '1px solid var(--border-color, #cbd5e1)', fontSize: '0.85rem' }}
                 />
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
-                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#475569', marginBottom: '0.35rem' }}>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary, #475569)', marginBottom: '0.35rem' }}>
                   Quality Reporting (ASCQR)
                 </label>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.85rem', color: '#0f172a', cursor: 'pointer' }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.85rem', color: 'var(--text-primary, #0f172a)', cursor: 'pointer' }}>
                   <input
                     type="checkbox"
                     checked={mpprAscqr}
@@ -2750,12 +2750,12 @@ export default function MedicareRateExplorer({ activeFacility }) {
                 <span style={{ fontSize: '0.9rem', fontWeight: 600, color: '#334155' }}>
                   Claim Procedure Lines ({mpprLines.length})
                 </span>
-                <span style={{ fontSize: '0.75rem', color: '#64748b' }}>
+                <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted, #64748b)' }}>
                   Ranked automatically by allowable descending (highest to lowest)
                 </span>
               </div>
 
-              <div style={{ overflowX: 'auto', border: '1px solid #e2e8f0', borderRadius: '6px' }}>
+              <div style={{ overflowX: 'auto', border: '1px solid var(--border-card, #e2e8f0)', borderRadius: '6px' }}>
                 <table className="medicare-table" style={{ margin: 0 }}>
                   <thead>
                     <tr>
@@ -2774,9 +2774,9 @@ export default function MedicareRateExplorer({ activeFacility }) {
                   <tbody>
                     {mpprLines.map((line, idx) => (
                       <tr key={line.id}>
-                        <td style={{ fontWeight: 600, color: '#64748b' }}>{idx + 1}</td>
-                        <td style={{ fontWeight: 700, color: '#0f172a' }}>{line.cpt_code}</td>
-                        <td style={{ fontSize: '0.8rem', color: '#475569' }}>{line.description}</td>
+                        <td style={{ fontWeight: 600, color: 'var(--text-muted, #64748b)' }}>{idx + 1}</td>
+                        <td style={{ fontWeight: 700, color: 'var(--text-primary, #0f172a)' }}>{line.cpt_code}</td>
+                        <td style={{ fontSize: '0.8rem', color: 'var(--text-secondary, #475569)' }}>{line.description}</td>
                         <td>
                           <span className={line.payment_indicator === 'J8' ? 'pi-badge pi-badge-device' : 'pi-badge pi-badge-covered'}>
                             {line.payment_indicator}
@@ -2792,17 +2792,17 @@ export default function MedicareRateExplorer({ activeFacility }) {
                           {line.modifiers && line.modifiers.length > 0 ? (
                             <div style={{ display: 'flex', gap: '0.25rem', flexWrap: 'wrap' }}>
                               {line.modifiers.map(m => (
-                                <span key={m} style={{ background: '#e2e8f0', color: '#0f172a', padding: '0.1rem 0.35rem', borderRadius: '3px', fontSize: '0.75rem', fontWeight: 600 }}>
+                                <span key={m} style={{ background: 'var(--bg-subtab, #e2e8f0)', color: 'var(--text-primary, #0f172a)', padding: '0.1rem 0.35rem', borderRadius: '3px', fontSize: '0.8125rem', fontWeight: 600 }}>
                                   {m}
                                 </span>
                               ))}
                             </div>
                           ) : (
-                            <span style={{ color: '#94a3b8', fontSize: '0.75rem' }}>None</span>
+                            <span style={{ color: '#94a3b8', fontSize: '0.8125rem' }}>None</span>
                           )}
                         </td>
                         <td style={{ textAlign: 'center', fontWeight: 600 }}>{line.units}</td>
-                        <td style={{ textAlign: 'right', color: '#64748b' }}>
+                        <td style={{ textAlign: 'right', color: 'var(--text-muted, #64748b)' }}>
                           ${line.gross_charge.toFixed(2)}
                         </td>
                         <td style={{ textAlign: 'center' }}>
@@ -2830,7 +2830,7 @@ export default function MedicareRateExplorer({ activeFacility }) {
             </div>
 
             {/* Add Procedure Line Form */}
-            <form onSubmit={handleAddClaimLine} style={{ background: '#f8fafc', padding: '1rem', borderRadius: '6px', border: '1px solid #e2e8f0', marginBottom: '1.5rem' }}>
+            <form onSubmit={handleAddClaimLine} style={{ background: 'var(--bg-card-subtle, #f8fafc)', padding: '1rem', borderRadius: '6px', border: '1px solid var(--border-card, #e2e8f0)', marginBottom: '1.5rem' }}>
               <div style={{ fontSize: '0.85rem', fontWeight: 600, color: '#334155', marginBottom: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
                 <Plus size={16} color="#2563eb" />
                 Add Procedure Line to Simulated Encounter
@@ -2838,7 +2838,7 @@ export default function MedicareRateExplorer({ activeFacility }) {
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '0.75rem', marginBottom: '0.75rem' }}>
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: '#475569', marginBottom: '0.25rem' }}>
+                  <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-secondary, #475569)', marginBottom: '0.25rem' }}>
                     CPT / HCPCS
                   </label>
                   <input
@@ -2847,18 +2847,18 @@ export default function MedicareRateExplorer({ activeFacility }) {
                     placeholder="e.g. 29881"
                     value={newLineForm.cpt_code}
                     onChange={(e) => setNewLineForm({ ...newLineForm, cpt_code: e.target.value })}
-                    style={{ width: '100%', padding: '0.4rem 0.5rem', borderRadius: '4px', border: '1px solid #cbd5e1', fontSize: '0.85rem' }}
+                    style={{ width: '100%', padding: '0.4rem 0.5rem', borderRadius: '4px', border: '1px solid var(--border-color, #cbd5e1)', fontSize: '0.85rem' }}
                   />
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: '#475569', marginBottom: '0.25rem' }}>
+                  <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-secondary, #475569)', marginBottom: '0.25rem' }}>
                     Payment Indicator
                   </label>
                   <select
                     value={newLineForm.payment_indicator}
                     onChange={(e) => setNewLineForm({ ...newLineForm, payment_indicator: e.target.value })}
-                    style={{ width: '100%', padding: '0.4rem 0.5rem', borderRadius: '4px', border: '1px solid #cbd5e1', fontSize: '0.85rem' }}
+                    style={{ width: '100%', padding: '0.4rem 0.5rem', borderRadius: '4px', border: '1px solid var(--border-color, #cbd5e1)', fontSize: '0.85rem' }}
                   >
                     <option value="A2">A2 (Standard Surgical)</option>
                     <option value="J8">J8 (Device-Intensive)</option>
@@ -2868,7 +2868,7 @@ export default function MedicareRateExplorer({ activeFacility }) {
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: '#475569', marginBottom: '0.25rem' }}>
+                  <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-secondary, #475569)', marginBottom: '0.25rem' }}>
                     Unadjusted Rate ($)
                   </label>
                   <input
@@ -2876,12 +2876,12 @@ export default function MedicareRateExplorer({ activeFacility }) {
                     step="0.01"
                     value={newLineForm.national_unadjusted_rate}
                     onChange={(e) => setNewLineForm({ ...newLineForm, national_unadjusted_rate: e.target.value })}
-                    style={{ width: '100%', padding: '0.4rem 0.5rem', borderRadius: '4px', border: '1px solid #cbd5e1', fontSize: '0.85rem' }}
+                    style={{ width: '100%', padding: '0.4rem 0.5rem', borderRadius: '4px', border: '1px solid var(--border-color, #cbd5e1)', fontSize: '0.85rem' }}
                   />
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: '#475569', marginBottom: '0.25rem' }}>
+                  <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-secondary, #475569)', marginBottom: '0.25rem' }}>
                     Device Offset %
                   </label>
                   <input
@@ -2891,12 +2891,12 @@ export default function MedicareRateExplorer({ activeFacility }) {
                     max="1"
                     value={newLineForm.device_offset_percentage}
                     onChange={(e) => setNewLineForm({ ...newLineForm, device_offset_percentage: e.target.value })}
-                    style={{ width: '100%', padding: '0.4rem 0.5rem', borderRadius: '4px', border: '1px solid #cbd5e1', fontSize: '0.85rem' }}
+                    style={{ width: '100%', padding: '0.4rem 0.5rem', borderRadius: '4px', border: '1px solid var(--border-color, #cbd5e1)', fontSize: '0.85rem' }}
                   />
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: '#475569', marginBottom: '0.25rem' }}>
+                  <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-secondary, #475569)', marginBottom: '0.25rem' }}>
                     Units
                   </label>
                   <input
@@ -2905,12 +2905,12 @@ export default function MedicareRateExplorer({ activeFacility }) {
                     max="99"
                     value={newLineForm.units}
                     onChange={(e) => setNewLineForm({ ...newLineForm, units: e.target.value })}
-                    style={{ width: '100%', padding: '0.4rem 0.5rem', borderRadius: '4px', border: '1px solid #cbd5e1', fontSize: '0.85rem' }}
+                    style={{ width: '100%', padding: '0.4rem 0.5rem', borderRadius: '4px', border: '1px solid var(--border-color, #cbd5e1)', fontSize: '0.85rem' }}
                   />
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: '#475569', marginBottom: '0.25rem' }}>
+                  <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-secondary, #475569)', marginBottom: '0.25rem' }}>
                     Gross Charge ($)
                   </label>
                   <input
@@ -2918,14 +2918,14 @@ export default function MedicareRateExplorer({ activeFacility }) {
                     step="0.01"
                     value={newLineForm.gross_charge}
                     onChange={(e) => setNewLineForm({ ...newLineForm, gross_charge: e.target.value })}
-                    style={{ width: '100%', padding: '0.4rem 0.5rem', borderRadius: '4px', border: '1px solid #cbd5e1', fontSize: '0.85rem' }}
+                    style={{ width: '100%', padding: '0.4rem 0.5rem', borderRadius: '4px', border: '1px solid var(--border-color, #cbd5e1)', fontSize: '0.85rem' }}
                   />
                 </div>
               </div>
 
               {/* Modifiers Checkboxes */}
               <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap', marginBottom: '0.75rem' }}>
-                <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#475569' }}>Modifiers:</span>
+                <span style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-secondary, #475569)' }}>Modifiers:</span>
                 {['50', '51', '73', '74', 'RT', 'LT'].map(mod => (
                   <label key={mod} style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.8rem', color: '#334155', cursor: 'pointer' }}>
                     <input
@@ -2954,7 +2954,7 @@ export default function MedicareRateExplorer({ activeFacility }) {
             {mpprCalcResult && mpprCalcResult.lines && mpprCalcResult.lines.length > 0 && (
               <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
-                  <h4 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 600, color: '#0f172a' }}>
+                  <h4 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 600, color: 'var(--text-primary, #0f172a)' }}>
                     Deterministic Line-by-Line Reimbursement Ledger
                   </h4>
                   <div style={{ display: 'flex', gap: '0.5rem' }}>
@@ -2985,7 +2985,7 @@ export default function MedicareRateExplorer({ activeFacility }) {
                   </div>
                 )}
 
-                <div style={{ overflowX: 'auto', border: '1px solid #e2e8f0', borderRadius: '6px' }}>
+                <div style={{ overflowX: 'auto', border: '1px solid var(--border-card, #e2e8f0)', borderRadius: '6px' }}>
                   <table className="medicare-table" style={{ margin: 0 }}>
                     <thead>
                       <tr>
@@ -3006,9 +3006,9 @@ export default function MedicareRateExplorer({ activeFacility }) {
                           <td style={{ fontWeight: 700, color: l.rank_order === 1 ? '#1d4ed8' : '#64748b' }}>
                             #{l.rank_order}
                           </td>
-                          <td style={{ fontWeight: 700, color: '#0f172a' }}>
+                          <td style={{ fontWeight: 700, color: 'var(--text-primary, #0f172a)' }}>
                             {l.cpt_code}
-                            <span style={{ fontSize: '0.7rem', color: '#64748b', marginLeft: '0.25rem' }}>
+                            <span style={{ fontSize: '0.78rem', color: 'var(--text-muted, #64748b)', marginLeft: '0.25rem' }}>
                               ({l.payment_indicator})
                             </span>
                           </td>
@@ -3016,13 +3016,13 @@ export default function MedicareRateExplorer({ activeFacility }) {
                             {l.modifiers && l.modifiers.length > 0 ? (
                               <div style={{ display: 'flex', gap: '0.2rem' }}>
                                 {l.modifiers.map(m => (
-                                  <span key={m} style={{ background: '#e2e8f0', padding: '0.05rem 0.3rem', borderRadius: '3px', fontSize: '0.7rem', fontWeight: 600 }}>
+                                  <span key={m} style={{ background: 'var(--bg-subtab, #e2e8f0)', color: 'var(--text-primary, #0f172a)', padding: '0.05rem 0.3rem', borderRadius: '3px', fontSize: '0.78rem', fontWeight: 600 }}>
                                     {m}
                                   </span>
                                 ))}
                               </div>
                             ) : (
-                              <span style={{ color: '#94a3b8', fontSize: '0.75rem' }}>-</span>
+                              <span style={{ color: '#94a3b8', fontSize: '0.8125rem' }}>-</span>
                             )}
                           </td>
                           <td style={{ textAlign: 'right', fontWeight: 600 }}>
@@ -3034,13 +3034,13 @@ export default function MedicareRateExplorer({ activeFacility }) {
                           <td style={{ textAlign: 'right', color: l.protected_device_offset > 0 ? '#059669' : '#94a3b8', fontWeight: 600 }}>
                             ${l.protected_device_offset.toFixed(2)}
                           </td>
-                          <td style={{ textAlign: 'right', color: '#475569' }}>
+                          <td style={{ textAlign: 'right', color: 'var(--text-secondary, #475569)' }}>
                             ${l.reduced_service_portion.toFixed(2)}
                           </td>
                           <td style={{ textAlign: 'right', fontWeight: 700, color: '#059669', fontSize: '0.95rem' }}>
                             ${l.final_line_allowable.toFixed(2)}
                           </td>
-                          <td style={{ fontSize: '0.75rem', color: '#334155', lineHeight: 1.4 }}>
+                          <td style={{ fontSize: '0.8125rem', color: '#334155', lineHeight: 1.4 }}>
                             {l.calculation_rationale}
                           </td>
                         </tr>
@@ -3056,11 +3056,11 @@ export default function MedicareRateExplorer({ activeFacility }) {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 420px), 1fr))', gap: '1.25rem' }}>
             {/* Endoscopy Families */}
             <div className="medicare-card">
-              <h4 style={{ margin: '0 0 0.5rem 0', fontSize: '1rem', fontWeight: 600, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <h4 style={{ margin: '0 0 0.5rem 0', fontSize: '1rem', fontWeight: 600, color: 'var(--text-primary, #0f172a)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                 <Eye size={18} color="#2563eb" />
                 CMS CY 2026 Endoscopy Families (42 CFR § 416.172(c))
               </h4>
-              <div style={{ fontSize: '0.8rem', color: '#64748b', marginBottom: '0.75rem' }}>
+              <div style={{ fontSize: '0.8rem', color: 'var(--text-muted, #64748b)', marginBottom: '0.75rem' }}>
                 When multiple endoscopies in the same family are performed, payment is determined by deducting the base code rate from the member procedure rate.
               </div>
 
@@ -3070,11 +3070,11 @@ export default function MedicareRateExplorer({ activeFacility }) {
                   placeholder="Filter by CPT code or family name..."
                   value={mpprEndoscopySearch}
                   onChange={(e) => setMpprEndoscopySearch(e.target.value)}
-                  style={{ width: '100%', padding: '0.4rem 0.65rem', borderRadius: '4px', border: '1px solid #cbd5e1', fontSize: '0.85rem' }}
+                  style={{ width: '100%', padding: '0.4rem 0.65rem', borderRadius: '4px', border: '1px solid var(--border-color, #cbd5e1)', fontSize: '0.85rem' }}
                 />
               </div>
 
-              <div style={{ maxHeight: '280px', overflowY: 'auto', border: '1px solid #e2e8f0', borderRadius: '6px' }}>
+              <div style={{ maxHeight: '280px', overflowY: 'auto', border: '1px solid var(--border-card, #e2e8f0)', borderRadius: '6px' }}>
                 <table className="medicare-table" style={{ margin: 0 }}>
                   <thead>
                     <tr>
@@ -3092,8 +3092,8 @@ export default function MedicareRateExplorer({ activeFacility }) {
                       })
                       .map((fam, idx) => (
                         <tr key={idx}>
-                          <td style={{ fontWeight: 600, color: '#64748b' }}>{fam.family_id}</td>
-                          <td style={{ fontSize: '0.8rem', color: '#0f172a' }}>{fam.family_name}</td>
+                          <td style={{ fontWeight: 600, color: 'var(--text-muted, #64748b)' }}>{fam.family_id}</td>
+                          <td style={{ fontSize: '0.8rem', color: 'var(--text-primary, #0f172a)' }}>{fam.family_name}</td>
                           <td style={{ fontWeight: 700, color: '#2563eb' }}>{fam.member_cpt_code}</td>
                           <td style={{ fontWeight: 600, color: '#059669' }}>{fam.base_cpt_code}</td>
                         </tr>
@@ -3105,50 +3105,50 @@ export default function MedicareRateExplorer({ activeFacility }) {
 
             {/* Regulatory Rules & Cascades Reference */}
             <div className="medicare-card">
-              <h4 style={{ margin: '0 0 0.5rem 0', fontSize: '1rem', fontWeight: 600, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <h4 style={{ margin: '0 0 0.5rem 0', fontSize: '1rem', fontWeight: 600, color: 'var(--text-primary, #0f172a)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                 <Scale size={18} color="#2563eb" />
                 Medicare ASC vs Commercial Cascades Comparison
               </h4>
-              <div style={{ fontSize: '0.8rem', color: '#64748b', marginBottom: '0.75rem' }}>
+              <div style={{ fontSize: '0.8rem', color: 'var(--text-muted, #64748b)', marginBottom: '0.75rem' }}>
                 Key operational and billing policy divergence across payers:
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem', fontSize: '0.825rem' }}>
-                <div style={{ padding: '0.65rem', background: '#f8fafc', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
-                  <div style={{ fontWeight: 700, color: '#0f172a', marginBottom: '0.2rem' }}>
+                <div style={{ padding: '0.65rem', background: 'var(--bg-card-subtle, #f8fafc)', borderRadius: '6px', border: '1px solid var(--border-card, #e2e8f0)' }}>
+                  <div style={{ fontWeight: 700, color: 'var(--text-primary, #0f172a)', marginBottom: '0.2rem' }}>
                     1. Procedure Ranking Metric
                   </div>
-                  <div style={{ color: '#475569' }}>
+                  <div style={{ color: 'var(--text-secondary, #475569)' }}>
                     Medicare ASC: Strictly single-unit allowable rate descending. Gross chargemaster charge ranking is prohibited.
                     Commercial Payers: Default to allowable rate descending; legacy contracts may attempt gross-charge sequencing.
                   </div>
                 </div>
 
-                <div style={{ padding: '0.65rem', background: '#f8fafc', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
-                  <div style={{ fontWeight: 700, color: '#0f172a', marginBottom: '0.2rem' }}>
+                <div style={{ padding: '0.65rem', background: 'var(--bg-card-subtle, #f8fafc)', borderRadius: '6px', border: '1px solid var(--border-card, #e2e8f0)' }}>
+                  <div style={{ fontWeight: 700, color: 'var(--text-primary, #0f172a)', marginBottom: '0.2rem' }}>
                     2. Device Offset Protection (J8 Procedures)
                   </div>
-                  <div style={{ color: '#475569' }}>
+                  <div style={{ color: 'var(--text-secondary, #475569)' }}>
                     Medicare ASC: 100% of device offset is protected and exempt from multiple procedure discounting. 50% discount strictly applied to service portion.
                     Commercial: Subject to payer contract terms; carve-outs must be separately specified.
                   </div>
                 </div>
 
-                <div style={{ padding: '0.65rem', background: '#f8fafc', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
-                  <div style={{ fontWeight: 700, color: '#0f172a', marginBottom: '0.2rem' }}>
+                <div style={{ padding: '0.65rem', background: 'var(--bg-card-subtle, #f8fafc)', borderRadius: '6px', border: '1px solid var(--border-card, #e2e8f0)' }}>
+                  <div style={{ fontWeight: 700, color: 'var(--text-primary, #0f172a)', marginBottom: '0.2rem' }}>
                     3. Modifier 51 Billing Instructions
                   </div>
-                  <div style={{ color: '#475569' }}>
+                  <div style={{ color: 'var(--text-secondary, #475569)' }}>
                     Medicare ASC: Modifier 51 is PROHIBITED (MAC claims systems auto-sequence and reduce).
                     Commercial: Modifier 51 is REQUIRED on secondary procedures to avoid immediate duplicate-line rejection.
                   </div>
                 </div>
 
-                <div style={{ padding: '0.65rem', background: '#f8fafc', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
-                  <div style={{ fontWeight: 700, color: '#0f172a', marginBottom: '0.2rem' }}>
+                <div style={{ padding: '0.65rem', background: 'var(--bg-card-subtle, #f8fafc)', borderRadius: '6px', border: '1px solid var(--border-card, #e2e8f0)' }}>
+                  <div style={{ fontWeight: 700, color: 'var(--text-primary, #0f172a)', marginBottom: '0.2rem' }}>
                     4. Bilateral Procedures (Modifier 50)
                   </div>
-                  <div style={{ color: '#475569' }}>
+                  <div style={{ color: 'var(--text-secondary, #475569)' }}>
                     Medicare ASC: Billed on 1 line with 1 unit; reimbursed at 150% allowable.
                     Commercial: Paid at 150% on 1 line or 100%/50% across two lines depending on payer claims manual.
                   </div>

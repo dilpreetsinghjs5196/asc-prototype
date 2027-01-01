@@ -504,7 +504,7 @@ export default function DqFinancialCompletenessView({
                     <tr key={m.id}>
                       <td className="fcs-mono-text font-bold">
                         <div>{m.patient_mrn ? m.display_title : m.case_identifier}</div>
-                        {m.surgeon_name && <div className="fcs-muted" style={{ fontWeight: 400, fontFamily: 'inherit', fontSize: '0.75rem' }}>{m.surgeon_name}</div>}
+                        {m.surgeon_name && <div className="fcs-muted" style={{ fontWeight: 400, fontFamily: 'inherit', fontSize: '0.8125rem' }}>{m.surgeon_name}</div>}
                       </td>
                       <td className="fcs-muted">{m.service_date}</td>
                       <td className="fcs-mono-text">{m.primary_cpt}</td>

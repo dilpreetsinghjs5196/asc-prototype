@@ -19,19 +19,13 @@ import { fileURLToPath } from 'node:url';
 import {
   ROI_REPORT_STATUSES,
   VALUE_PILLARS,
-  DEFAULT_HOURLY_LABOR_RATE,
-  INITIAL_FACILITY_ROI_REPORTS,
-  INITIAL_ROI_LINE_ITEMS,
   matchesFacilityId,
-  computeRoiReportHash,
   calculateRoiMetrics,
   resetLiveRoiReportState,
-  getFacilityRoiReports,
   getRoiReportByIdOrCode,
   getRoiValueLineItems,
   getRoiReportTelemetry,
-  publishAndFreezeRoiReport,
-  generateRoiDossier
+  publishAndFreezeRoiReport
 } from '../src/services/roiValueReportService.js';
 
 import * as libRoiValueReportService from '../src/lib/roiValueReportService.js';

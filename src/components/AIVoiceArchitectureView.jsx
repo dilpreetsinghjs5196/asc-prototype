@@ -20,27 +20,16 @@ import {
   Lock,
   Unlock,
   Volume2,
-  VolumeX,
   Play,
-  RotateCcw,
-  CheckCircle2,
-  AlertTriangle,
   XCircle,
-  Clock,
-  User,
-  Users,
-  Search,
-  Filter,
   FileText,
   Radio,
   Sliders,
   Sparkles,
-  RefreshCw,
-  Send
+  RefreshCw
 } from 'lucide-react';
 import {
   VOICE_MODES,
-  SESSION_STATUSES,
   SPEAKER_TYPES,
   NOISE_PROFILES,
   getVoiceSessionQueue,
@@ -59,7 +48,7 @@ export default function AIVoiceArchitectureView({ activeFacility = 'fac-naples-0
   const [selectedSessionId, setSelectedSessionId] = useState('vses-101');
   const [isMicrophoneActive, setIsMicrophoneActive] = useState(true);
   const [isSterileHandsFree, setIsSterileHandsFree] = useState(true);
-  const [activeNoiseProfile, setActiveNoiseProfile] = useState('LAMINAR_FLOW_HIGH');
+  const [activeNoiseProfile] = useState('LAMINAR_FLOW_HIGH');
   
   // Simulator State
   const [simQuery, setSimQuery] = useState('Hey Maestro, check my remaining block schedule hours for this Thursday.');

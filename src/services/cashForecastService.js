@@ -177,14 +177,12 @@ export const INITIAL_FACILITY_CASH_FORECASTS = [
 ];
 
 let liveCashForecasts = JSON.parse(JSON.stringify(INITIAL_FACILITY_CASH_FORECASTS));
-let liveCashWeeks = JSON.parse(JSON.stringify(INITIAL_CASH_WEEKS));
 
 /**
  * Resets memory state back to initial seed data for test reproducibility
  */
 export function resetLiveCashForecastState() {
   liveCashForecasts = JSON.parse(JSON.stringify(INITIAL_FACILITY_CASH_FORECASTS));
-  liveCashWeeks = JSON.parse(JSON.stringify(INITIAL_CASH_WEEKS));
 }
 
 /**

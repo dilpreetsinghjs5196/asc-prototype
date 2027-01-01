@@ -16,16 +16,12 @@ import { fileURLToPath } from 'node:url';
 
 import {
   EVIDENCE_TYPES,
-  CONFIDENCE_TIERS,
   VERIFICATION_STATUSES,
-  ECI_WEIGHTS,
   calculateEvidenceCompleteness,
   computeEvidenceHash,
   SEED_EVIDENCE_ITEMS,
   resetEvidenceStore,
-  getAllEvidenceItems,
   getEvidenceForAction,
-  getEvidenceById,
   verifyEvidenceItem,
   contestEvidenceItem,
   getEvidenceAudits,

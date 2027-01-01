@@ -5,11 +5,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { resolveSpecPath } from './helpers/specPaths.js';
-import denialsService, {
+import {
   DENIAL_CATEGORIES,
   DENIAL_STATUSES,
   ASSIGNED_TEAMS,
-  URGENCY_TIERS,
   calculateDaysToDeadline,
   getUrgencyTier,
   calculateExpectedRecovery,

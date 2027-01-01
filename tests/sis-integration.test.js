@@ -16,17 +16,12 @@ import path from 'node:path';
 import service, {
   NAPLES_FACILITY_ID,
   normalizeFacilityId,
-  computeSisProvenanceSeal,
   validateMilestoneChronology,
   calculateTurnoverMinutes,
   auditCaseCharges,
   getSisConnectorConfig,
   getSisTelemetry,
-  getSisSyncBatches,
-  getSisCaseMappings,
-  getSisMilestones,
   getSisChargeItems,
-  testSisConnection,
   triggerManualSync
 } from '../src/services/sisIntegrationService.js';
 

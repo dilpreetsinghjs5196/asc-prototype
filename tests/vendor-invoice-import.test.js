@@ -17,8 +17,6 @@ import path from 'node:path';
 import service, {
   NAPLES_FACILITY_ID,
   normalizeFacilityId,
-  computeVendorInvoiceSeal,
-  maskVendorInvoiceSecret,
   matchVendorSku,
   calculateLineVariance,
   validateThreeWayInvoiceMatch,
@@ -27,11 +25,7 @@ import service, {
   getVendorPriceContracts,
   getVendorPurchaseOrders,
   getVendorInvoiceBatches,
-  getVendorInvoiceLines,
-  getVendorInvoiceExceptions,
-  importVendorInvoiceBatch,
-  approveVendorInvoiceForAp,
-  resolveVendorInvoiceException
+  importVendorInvoiceBatch
 } from '../src/services/vendorInvoiceService.js';
 
 import * as facade from '../src/lib/vendorInvoiceService.js';

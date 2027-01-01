@@ -465,7 +465,7 @@ export default function SurgeonPreferenceCards({
                     <span className="pref-badge-house">FACILITY HOUSE MASTER</span>
                   )}
                   <span className="cpt-pill">CPT {selectedCard.primaryCpt}</span>
-                  <span style={{ fontSize: '0.75rem', color: '#94a3b8' }}>
+                  <span style={{ fontSize: '0.8125rem', color: '#94a3b8' }}>
                     {selectedCard.specialty}
                   </span>
                 </div>
@@ -481,7 +481,7 @@ export default function SurgeonPreferenceCards({
               {/* Revision Switcher & Card Actions */}
               <div className="bom-hero-actions">
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <span style={{ fontSize: '0.75rem', color: '#94a3b8' }}>Switch Card:</span>
+                  <span style={{ fontSize: '0.8125rem', color: '#94a3b8' }}>Switch Card:</span>
                   <select
                     className="pref-select-filter"
                     value={selectedCard.id}
@@ -551,7 +551,7 @@ export default function SurgeonPreferenceCards({
                 {selectedRevision?.status === 'draft' && (
                   <button
                     className="btn-secondary-pref"
-                    style={{ padding: '0.35rem 0.75rem', fontSize: '0.75rem' }}
+                    style={{ padding: '0.35rem 0.75rem', fontSize: '0.8125rem' }}
                     onClick={() => handleSubmitApproval(selectedRevision.id)}
                   >
                     Submit for Approval
@@ -561,7 +561,7 @@ export default function SurgeonPreferenceCards({
                 {selectedRevision?.status === 'pending_approval' && canApprove && (
                   <button
                     className="btn-primary-pref"
-                    style={{ padding: '0.35rem 0.75rem', fontSize: '0.75rem', backgroundColor: '#059669', borderColor: '#10b981' }}
+                    style={{ padding: '0.35rem 0.75rem', fontSize: '0.8125rem', backgroundColor: '#059669', borderColor: '#10b981' }}
                     onClick={() => handleApproveRevision(selectedRevision.id)}
                   >
                     <ShieldCheck size={14} /> Approve & Activate
@@ -594,7 +594,7 @@ export default function SurgeonPreferenceCards({
                       border: `1px solid ${selectedBomCategory === cat ? '#38bdf8' : '#334155'}`,
                       padding: '0.25rem 0.55rem',
                       borderRadius: '0.35rem',
-                      fontSize: '0.7rem',
+                      fontSize: '0.78rem',
                       fontWeight: 600,
                       cursor: 'pointer',
                       transition: 'all 0.15s ease'
@@ -643,7 +643,7 @@ export default function SurgeonPreferenceCards({
                       </td>
                       <td>
                         <div style={{ fontWeight: 600, color: '#f8fafc' }}>{item.manufacturer || '—'}</div>
-                        <div style={{ fontSize: '0.75rem', color: '#94a3b8', fontFamily: 'monospace' }}>
+                        <div style={{ fontSize: '0.8125rem', color: '#94a3b8', fontFamily: 'monospace' }}>
                           Ref: {item.catalogNumber || '—'}
                         </div>
                       </td>
@@ -671,7 +671,7 @@ export default function SurgeonPreferenceCards({
                       <td>
                         <div style={{ fontWeight: 700, fontSize: '1rem', color: '#f8fafc' }}>
                           {item.plannedQuantity}
-                          <span style={{ fontSize: '0.75rem', color: '#94a3b8', fontWeight: 500, marginLeft: '0.25rem' }}>
+                          <span style={{ fontSize: '0.8125rem', color: '#94a3b8', fontWeight: 500, marginLeft: '0.25rem' }}>
                             {item.unitOfMeasure}
                           </span>
                         </div>
@@ -705,7 +705,7 @@ export default function SurgeonPreferenceCards({
                               color: '#94a3b8',
                               padding: '0.35rem 0.65rem',
                               borderRadius: '0.35rem',
-                              fontSize: '0.75rem',
+                              fontSize: '0.8125rem',
                               cursor: 'pointer',
                               display: 'inline-flex',
                               alignItems: 'center',
@@ -720,7 +720,7 @@ export default function SurgeonPreferenceCards({
                         <div style={{ display: 'inline-flex', gap: '0.35rem' }}>
                           <button
                             className="btn-secondary-pref"
-                            style={{ padding: '0.3rem 0.55rem', fontSize: '0.75rem' }}
+                            style={{ padding: '0.3rem 0.55rem', fontSize: '0.8125rem' }}
                             title="Add Alternative Substitution"
                             onClick={() => {
                               setSelectedItemForSub(item);
@@ -820,7 +820,7 @@ export default function SurgeonPreferenceCards({
                       {card.isHouseCard ? (
                         <span className="pref-badge-house">HOUSE MASTER</span>
                       ) : (
-                        <span style={{ fontSize: '0.7rem', color: '#38bdf8', fontWeight: 600 }}>
+                        <span style={{ fontSize: '0.78rem', color: '#38bdf8', fontWeight: 600 }}>
                           Surgeon Customized
                         </span>
                       )}
@@ -836,7 +836,7 @@ export default function SurgeonPreferenceCards({
 
                   {/* Staging Split Visual Bar */}
                   <div className="pref-split-bar-container">
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.7rem', color: '#94a3b8' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', color: '#94a3b8' }}>
                       <span>Staging Split:</span>
                       <span><strong>{activeRev?.openItemCount || 0} OPEN</strong> / <strong>{activeRev?.holdItemCount || 0} HOLD</strong></span>
                     </div>
@@ -866,12 +866,12 @@ export default function SurgeonPreferenceCards({
                   </div>
 
                   <div className="pref-card-footer">
-                    <span style={{ color: '#64748b', fontSize: '0.75rem' }}>
+                    <span style={{ color: '#64748b', fontSize: '0.8125rem' }}>
                       {card.facilityName}
                     </span>
                     <button
                       className="btn-primary-pref"
-                      style={{ padding: '0.35rem 0.85rem', fontSize: '0.75rem' }}
+                      style={{ padding: '0.35rem 0.85rem', fontSize: '0.8125rem' }}
                       onClick={(e) => {
                         e.stopPropagation();
                         handleSelectCard(card);
@@ -916,7 +916,7 @@ export default function SurgeonPreferenceCards({
                     <div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                         <span className="pref-code-badge">{c.orRoom} • {c.caseTime}</span>
-                        <span style={{ fontSize: '0.75rem', color: '#94a3b8' }}>#{c.surgeryId}</span>
+                        <span style={{ fontSize: '0.8125rem', color: '#94a3b8' }}>#{c.surgeryId}</span>
                       </div>
                       <h4 style={{ margin: '0.45rem 0 0.15rem 0', color: '#f8fafc', fontSize: '1.05rem', fontWeight: 700 }}>
                         {idInfo.displayTitle}
@@ -954,7 +954,7 @@ export default function SurgeonPreferenceCards({
                   </div>
 
                   <div style={{
-                    fontSize: '0.775rem',
+                    fontSize: '0.8125rem',
                     color: c.readinessStatus === 'SUPPLY_BREACH' ? '#fda4af' : '#94a3b8',
                     backgroundColor: c.readinessStatus === 'SUPPLY_BREACH' ? 'rgba(244, 63, 94, 0.1)' : '#090d16',
                     padding: '0.65rem',
@@ -965,13 +965,13 @@ export default function SurgeonPreferenceCards({
                   </div>
 
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '0.75rem', borderTop: '1px solid #1a2538' }}>
-                    <span style={{ fontSize: '0.75rem', color: '#64748b' }}>
+                    <span style={{ fontSize: '0.8125rem', color: '#64748b' }}>
                       {c.verifiedBy ? `Verified: ${c.verifiedBy}` : 'Awaiting scrub tech signoff'}
                     </span>
                     {c.readinessStatus !== 'CASE_READY' && (
                       <button
                         className="btn-primary-pref"
-                        style={{ padding: '0.35rem 0.75rem', fontSize: '0.75rem' }}
+                        style={{ padding: '0.35rem 0.75rem', fontSize: '0.8125rem' }}
                         onClick={() => handleFreezeSnapshot(c.surgeryId, `${idInfo.displayTitle} (${idInfo.surgeonName})`)}
                       >
                         <Lock size={13} /> Freeze & Verify Table
@@ -1022,12 +1022,12 @@ export default function SurgeonPreferenceCards({
                   <tr key={entry.id}>
                     <td>
                       <div style={{ fontWeight: 700, color: '#f8fafc' }}>{idInfo.displayTitle}</div>
-                      <div style={{ fontSize: '0.75rem', color: '#94a3b8' }}>{idInfo.surgeonName}</div>
-                      <div style={{ fontSize: '0.7rem', color: '#64748b' }}>Case #{entry.surgeryId} • {entry.caseDate}</div>
+                      <div style={{ fontSize: '0.8125rem', color: '#94a3b8' }}>{idInfo.surgeonName}</div>
+                      <div style={{ fontSize: '0.78rem', color: '#64748b' }}>Case #{entry.surgeryId} • {entry.caseDate}</div>
                     </td>
                     <td>
                       <div style={{ fontWeight: 600, color: '#f8fafc' }}>{entry.itemDescription}</div>
-                      <div style={{ fontSize: '0.75rem', color: '#94a3b8', fontStyle: 'italic', marginTop: '0.2rem' }}>
+                      <div style={{ fontSize: '0.8125rem', color: '#94a3b8', fontStyle: 'italic', marginTop: '0.2rem' }}>
                         {entry.notes}
                       </div>
                     </td>

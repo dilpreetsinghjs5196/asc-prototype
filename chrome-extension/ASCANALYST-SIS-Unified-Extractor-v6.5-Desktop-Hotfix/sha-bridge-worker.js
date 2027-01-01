@@ -195,7 +195,7 @@ async function detectSisAuthGate(tabId, expectedOrigin) {
   if (!tabUrl || !/^https:\/\//i.test(tabUrl)) {
     return { gated: true, reason: 'AUTH_REQUIRED', message: 'SIS tab is not on an HTTPS siscomplete.cloud page.' };
   }
-  let currentOrigin = '';
+  let currentOrigin;
   try {
     currentOrigin = new URL(tabUrl).origin;
   } catch {
@@ -354,7 +354,7 @@ async function shaHandlePing(payload) {
   let tabConnected = false;
   let gridIso = null;
   let authRequired = false;
-  let ascTabsCount = 0;
+  let ascTabsCount;
   let lastVerifyError = null;
   let timedOut = false;
   try {
@@ -2489,7 +2489,7 @@ async function shaExtractOpenCaseDetails(tabId) {
       for (const m of cptRaw.matchAll(/\b(\d{4}[0-9A-Za-z])\b/g)) cptSet.add(m[1].toUpperCase());
       for (const m of raw.matchAll(/\b(?:CPT(?:\s*Codes?)?|Procedure\s*Codes?)\s*[:#]?\s*([0-9A-Za-z]{5})\b/gi)) cptSet.add(m[1].toUpperCase());
       if (!cptSet.size && procedure) {
-        for (const m of procedure.matchAll(/(?:^|[\s(\[-])(\d{5})(?=$|[\s)\],;:-])/g)) cptSet.add(m[1]);
+        for (const m of procedure.matchAll(/(?:^|[\s([-])(\d{5})(?=$|[\s)\],;:-])/g)) cptSet.add(m[1]);
       }
       const preOpDiagnosis = valueAfter(['Pre-Op Diagnosis', 'Pre-Op Dx', 'Preop Diagnosis', 'Preop Dx', 'ICD-10 Codes', 'ICD-10 Code', 'ICD-10', 'ICD10', 'Diagnosis']);
       const wheelsIn = valueAfter(['Wheels In', 'OR Time In', 'OR In']);
@@ -2771,7 +2771,7 @@ async function shaHandleInspectSisVisual(payload) {
     return { ok: false, error: scan?.error || 'Could not inspect SIS screen DOM.' };
   }
 
-  let dateIso = null;
+  let dateIso;
   try {
     const g = await gridDate(tabId);
     dateIso = g?.iso || null;
@@ -3036,7 +3036,7 @@ async function shaHandleClickSisElement(payload) {
     }
 
     const afterScan = await shaScanZeroPhiDom(tabId);
-    let dateIso = null;
+    let dateIso;
     try {
       const g = await gridDate(tabId);
       dateIso = g?.iso || null;

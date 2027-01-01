@@ -1,4 +1,3 @@
-/* global chrome */
 // Classic MV3 popup status script for Assistant SHA Live Vision Bridge (v6.5.1).
 (function () {
   const byId = (id) => document.getElementById(id);

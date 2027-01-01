@@ -12,19 +12,12 @@ import {
   X,
   CheckCircle2,
   Sliders,
-  Layers,
-  ArrowRight,
-  ShieldCheck,
   ShieldAlert,
-  Award,
   Sparkles,
   BarChart2,
   Clock,
   FileCheck,
-  Scale,
-  Calendar,
-  Percent,
-  Zap
+  Scale
 } from 'lucide-react';
 import {
   REIMBURSEMENT_METHODOLOGIES,
@@ -95,10 +88,6 @@ export default function PayerContractPerformanceView({
       currency: 'USD',
       minimumFractionDigits: 2, maximumFractionDigits: 2
     }).format(val || 0);
-  };
-
-  const formatNumber = (val) => {
-    return new Intl.NumberFormat('en-US').format(val || 0);
   };
 
   return (

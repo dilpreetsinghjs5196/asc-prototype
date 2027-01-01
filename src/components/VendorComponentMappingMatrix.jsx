@@ -389,7 +389,7 @@ export default function VendorComponentMappingMatrix({
                 {matrixVendors.map(vendor => (
                   <th key={vendor.id} className="vendor-col-header">
                     <div>{vendor.display_name}</div>
-                    <div style={{ fontSize: '0.65rem', color: '#64748b', fontWeight: 400 }}>{vendor.vendor_code}</div>
+                    <div style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 400 }}>{vendor.vendor_code}</div>
                   </th>
                 ))}
               </tr>

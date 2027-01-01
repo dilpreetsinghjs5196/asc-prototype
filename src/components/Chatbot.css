@@ -120,7 +120,7 @@
   background: rgba(255, 255, 255, 0.08);
   padding: 2px 7px;
   border-radius: 10px;
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   font-weight: 600;
   color: #fbbf24;
   display: inline-flex;
@@ -218,7 +218,7 @@
   border: 1px solid var(--border-color, #cbd5e1);
   background: transparent;
   color: var(--text-secondary, #475569);
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 600;
   cursor: pointer;
   transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
@@ -246,7 +246,7 @@
 }
 
 .chat-time {
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   color: var(--text-muted, #94a3b8);
   text-align: right;
   display: block;
@@ -624,7 +624,7 @@
   padding: 6px 14px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   color: #cbd5e1;
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   flex-shrink: 0;
 }
 
@@ -649,7 +649,7 @@
   border: 1px solid rgba(255, 255, 255, 0.2);
   border-radius: 10px;
   padding: 4px 10px;
-  font-size: 0.76rem;
+  font-size: 0.8125rem;
   font-weight: 500;
   outline: none;
   cursor: pointer;
@@ -758,7 +758,7 @@
   gap: 4px;
   padding: 2px 8px;
   border-radius: 999px;
-  font-size: 0.67rem;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.15px;
   border: 1px solid rgba(13, 148, 136, 0.35);
@@ -855,7 +855,7 @@
 }
 
 .fix-proposal-title {
-  font-size: 0.76rem;
+  font-size: 0.8125rem;
   font-weight: 700;
   color: var(--text-primary, #0f172a);
   line-height: 1.3;
@@ -864,7 +864,7 @@
 
 .fix-proposal-severity {
   flex-shrink: 0;
-  font-size: 0.61rem;
+  font-size: 0.75rem;
   font-weight: 700;
   padding: 1px 6px;
   border-radius: 999px;
@@ -901,7 +901,7 @@
 
 .fix-proposal-body {
   margin: 0;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   line-height: 1.4;
   color: var(--text-secondary, #475569);
   overflow-wrap: anywhere;
@@ -916,12 +916,12 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 0.66rem;
+  font-size: 0.75rem;
   color: var(--text-muted, #64748b);
 }
 
 .fix-proposal-feedback {
-  font-size: 0.67rem;
+  font-size: 0.75rem;
   font-weight: 600;
   color: #0d9488;
 }
@@ -951,7 +951,7 @@
   gap: 4px;
   padding: 4px 8px;
   border-radius: 6px;
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 600;
   cursor: pointer;
   border: 1px solid transparent;
@@ -1013,7 +1013,7 @@
 }
 
 .chatbot-memory-count {
-  font-size: 0.62rem;
+  font-size: 0.75rem;
   font-weight: 700;
   line-height: 1;
   padding: 1px 4px;
@@ -1042,7 +1042,7 @@
   justify-content: space-between;
   gap: 8px;
   padding: 8px 12px;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 700;
   color: #0f172a;
   border-bottom: 1px solid #e2e8f0;
@@ -1057,7 +1057,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 0.66rem;
+  font-size: 0.75rem;
   font-weight: 600;
   padding: 3px 7px;
   border-radius: 5px;
@@ -1085,7 +1085,7 @@
 }
 
 .chatbot-memory-empty {
-  font-size: 0.74rem;
+  font-size: 0.78rem;
   color: #64748b;
   text-align: center;
   padding: 8px;
@@ -1111,7 +1111,7 @@
 }
 
 .chatbot-memory-item-title {
-  font-size: 0.74rem;
+  font-size: 0.78rem;
   font-weight: 600;
   color: #0f172a;
 }
@@ -1128,7 +1128,7 @@
 }
 
 .chatbot-memory-pill {
-  font-size: 0.6rem;
+  font-size: 0.75rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.03em;
@@ -1160,7 +1160,7 @@
 .chatbot-memory-steps {
   margin: 5px 0 0;
   padding-left: 16px;
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   line-height: 1.38;
   color: #334155;
 }
@@ -1190,7 +1190,7 @@
 }
 
 .sha-proactive-label {
-  font-size: 0.66rem;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -1229,7 +1229,7 @@
   border: 1px solid #cbd5e1;
   background: #ffffff;
   color: #0f172a;
-  font-size: 0.69rem;
+  font-size: 0.75rem;
   font-weight: 600;
   line-height: 1.2;
   padding: 4px 8px;
@@ -1289,7 +1289,7 @@
   border: 1px solid var(--border-color, #cbd5e1);
   background: transparent;
   color: var(--text-secondary, #475569);
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 600;
   padding: 3px 8px;
   border-radius: 999px;
@@ -1320,7 +1320,7 @@
   border: 1px solid var(--border-color, #cbd5e1);
   background: var(--bg-card, #ffffff);
   color: var(--text-primary, #0f172a);
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   line-height: 1.3;
   padding: 6px 8px;
   border-radius: 8px;
@@ -1350,7 +1350,7 @@
 
 .sha-tools-name {
   font-family: monospace;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 700;
   color: var(--text-primary, #0f172a);
   word-break: break-word;
@@ -1360,7 +1360,7 @@
   border: 1px solid #0f766e;
   background: #0f766e;
   color: #ffffff;
-  font-size: 0.66rem;
+  font-size: 0.75rem;
   font-weight: 700;
   padding: 2px 8px;
   border-radius: 6px;
@@ -1379,7 +1379,7 @@
   align-items: center;
   gap: 6px;
   margin-top: 4px;
-  font-size: 0.66rem;
+  font-size: 0.75rem;
   color: var(--text-secondary, #64748b);
 }
 
@@ -1389,7 +1389,7 @@
 
 .sha-tools-desc {
   margin-top: 3px;
-  font-size: 0.69rem;
+  font-size: 0.75rem;
   line-height: 1.3;
   color: var(--text-secondary, #475569);
 }
@@ -1423,7 +1423,7 @@
 }
 
 .sha-tools-kpi-lbl {
-  font-size: 0.61rem;
+  font-size: 0.75rem;
   font-weight: 600;
   color: var(--text-secondary, #64748b);
   text-transform: uppercase;
@@ -1431,7 +1431,7 @@
 }
 
 .sha-tools-status {
-  font-size: 0.61rem;
+  font-size: 0.75rem;
   font-weight: 700;
   padding: 1px 6px;
   border-radius: 999px;
@@ -1462,7 +1462,7 @@
   display: flex;
   align-items: center;
   gap: 5px;
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 700;
   color: #0f766e;
   text-transform: uppercase;

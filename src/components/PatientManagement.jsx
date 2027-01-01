@@ -419,7 +419,7 @@ export default function PatientManagement({
         </h3>
 
         <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
-          <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+          <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
             Showing {filteredPatients.length} of {patients.length} records
           </span>
 
@@ -543,7 +543,7 @@ export default function PatientManagement({
                     <span style={{
                       padding: '3px 8px',
                       borderRadius: '12px',
-                      fontSize: '0.7rem',
+                      fontSize: '0.78rem',
                       fontWeight: '600',
                       backgroundColor: patient.gender === 'Female' ? 'rgba(13, 148, 136, 0.12)' : 'rgba(59, 130, 246, 0.12)',
                       color: patient.gender === 'Female' ? '#0d9488' : 'var(--color-blue)'
@@ -554,7 +554,7 @@ export default function PatientManagement({
                   <td style={{ fontWeight: '500' }}>
                     <div>{patient.insurance_provider || 'Self-Pay / None'}</div>
                     {patient.insurance_policy_number && (
-                      <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)' }}>
+                      <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
                         Pol: {canViewPHI ? patient.insurance_policy_number : '***' + String(patient.insurance_policy_number).slice(-4)}
                       </div>
                     )}
@@ -566,7 +566,7 @@ export default function PatientManagement({
                     <span style={{
                       padding: '2px 8px',
                       borderRadius: '12px',
-                      fontSize: '0.65rem',
+                      fontSize: '0.75rem',
                       fontWeight: '600',
                       backgroundColor: patient.is_active !== false ? 'rgba(16, 185, 129, 0.15)' : 'rgba(100, 116, 139, 0.15)',
                       color: patient.is_active !== false ? '#10b981' : '#64748b'
@@ -618,7 +618,7 @@ export default function PatientManagement({
                 <td colSpan="8" style={{ textAlign: 'center', padding: '48px 24px', color: 'var(--text-muted)' }}>
                   <Users size={32} style={{ opacity: 0.2, marginBottom: '12px' }} />
                   <div style={{ fontSize: '0.9rem', fontWeight: '600' }}>No patients match search criteria</div>
-                  <div style={{ fontSize: '0.75rem', marginTop: '4px' }}>Try adjusting your keyword filter or clear the query</div>
+                  <div style={{ fontSize: '0.8125rem', marginTop: '4px' }}>Try adjusting your keyword filter or clear the query</div>
                 </td>
               </tr>
             )}
@@ -629,7 +629,7 @@ export default function PatientManagement({
       {/* Pagination Footer */}
       {totalPages > 1 && (
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '8px' }}>
-          <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+          <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
             Page {currentPage} of {totalPages} ({filteredPatients.length} records)
           </span>
           <div style={{ display: 'flex', gap: '6px' }}>
@@ -952,7 +952,7 @@ export default function PatientManagement({
               </button>
             </div>
 
-            <p style={{ margin: '0 0 14px 0', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+            <p style={{ margin: '0 0 14px 0', fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
               Linked identifiers from external hospital systems (Epic, Athena, Cerner, Meditech) for cross-system case reconciliation.
             </p>
 
@@ -976,7 +976,7 @@ export default function PatientManagement({
                         <td><span style={{ fontWeight: '600', color: '#0284c7' }}>{ext.source_system}</span></td>
                         <td>{ext.identifier_type}</td>
                         <td style={{ fontFamily: 'monospace' }}>{ext.external_id}</td>
-                        <td style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
+                        <td style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
                           {ext.created_at ? new Date(ext.created_at).toLocaleDateString() : '—'}
                         </td>
                       </tr>
@@ -994,7 +994,7 @@ export default function PatientManagement({
             {canModifyPatients && (
               <form onSubmit={handleAddExternalId} style={{ borderTop: '1px solid var(--border-color)', paddingTop: '14px', display: 'flex', gap: '8px', alignItems: 'flex-end' }}>
                 <div style={{ flex: 1 }}>
-                  <label style={{ fontSize: '0.7rem', display: 'block', marginBottom: '4px' }}>System</label>
+                  <label style={{ fontSize: '0.78rem', display: 'block', marginBottom: '4px' }}>System</label>
                   <select
                     className="form-input"
                     value={newExtIdForm.source_system}
@@ -1008,7 +1008,7 @@ export default function PatientManagement({
                   </select>
                 </div>
                 <div style={{ flex: 1 }}>
-                  <label style={{ fontSize: '0.7rem', display: 'block', marginBottom: '4px' }}>Type</label>
+                  <label style={{ fontSize: '0.78rem', display: 'block', marginBottom: '4px' }}>Type</label>
                   <select
                     className="form-input"
                     value={newExtIdForm.identifier_type}
@@ -1021,7 +1021,7 @@ export default function PatientManagement({
                   </select>
                 </div>
                 <div style={{ flex: 2 }}>
-                  <label style={{ fontSize: '0.7rem', display: 'block', marginBottom: '4px' }}>External Identifier *</label>
+                  <label style={{ fontSize: '0.78rem', display: 'block', marginBottom: '4px' }}>External Identifier *</label>
                   <input
                     type="text"
                     required

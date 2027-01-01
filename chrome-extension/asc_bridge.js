@@ -1,4 +1,3 @@
-/* global chrome */
 (() => {
   const STAGED_STORAGE_KEY = 'asc_sis_staged_payload';
   if (typeof window !== 'undefined' && window.__ASC_LEGACY_BRIDGE_LOADED__) return;

@@ -10,29 +10,21 @@ import {
   X,
   FileText,
   Search,
-  Filter,
   Layers,
   ArrowRight,
-  ShieldCheck,
   Printer,
   Database,
-  ExternalLink,
   Cpu,
   AlertTriangle,
   Play
 } from 'lucide-react';
 import {
   getFacilityConnectors,
-  getConnectorByIdOrCode,
   getFacilityBatches,
   getIntegrationMappings,
   getIntegrationTelemetry,
   triggerManualSyncBatch,
-  replayFailedBatch,
-  CONNECTOR_STATUSES,
-  CONNECTOR_CATEGORIES,
-  BATCH_STATUSES,
-  JOB_TYPES
+  replayFailedBatch
 } from '../services/integrationFrameworkService';
 import './IntegrationFrameworkView.css';
 

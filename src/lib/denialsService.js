@@ -271,7 +271,6 @@ export function calculateDenialKpis(denials = []) {
   let totalDenialExposure = 0;
   let expectedRecoverableOpportunity = 0;
   let criticalDeadlinesCount = 0;
-  let totalRecovered = 0;
   let totalClosed = 0;
   let totalOverturned = 0;
 
@@ -280,7 +279,6 @@ export function calculateDenialKpis(denials = []) {
     const isOpen = !isClosed;
     const denied = parseFloat(d.deniedAmount) || 0;
     const prob = parseFloat(d.recoveryProbabilityPct) || 0;
-    const recovered = parseFloat(d.recoveredAmount) || 0;
 
     if (isOpen) {
       totalDenialExposure += denied;
@@ -294,7 +292,6 @@ export function calculateDenialKpis(denials = []) {
 
     if (isClosed) {
       totalClosed += 1;
-      totalRecovered += recovered;
       if (d.status === 'OVERTURNED_PAID') {
         totalOverturned += 1;
       }

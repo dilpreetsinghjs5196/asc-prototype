@@ -66,21 +66,21 @@ import './SurgeryScheduler.css';
 const getBillingStatusPillStyle = (status) => {
     const s = String(status || '').toUpperCase();
     if (s === 'SELF_PAY' || s === 'SELF-PAY') {
-        return { background: 'rgba(13, 148, 136, 0.12)', color: '#0f766e', border: '1px solid rgba(13, 148, 136, 0.4)' };
+        return { background: 'var(--status-info-bg, rgba(13, 148, 136, 0.12))', color: 'var(--color-teal, #0f766e)', border: '1px solid var(--status-info-border, rgba(13, 148, 136, 0.4))' };
     }
     if (s === 'PAID' || s === 'CLOSED' || s === 'CLOSED_BALANCED') {
-        return { background: '#ecfdf5', color: '#047857', border: '1px solid #a7f3d0' };
+        return { background: 'var(--status-success-bg, rgba(21, 128, 61, 0.1))', color: 'var(--success-color, #15803d)', border: '1px solid var(--status-success-border, rgba(21, 128, 61, 0.3))' };
     }
     if (s === 'PARTIAL' || s === 'PARTIALLY_PAID' || s === 'SUBMITTED' || s === 'BILLED') {
-        return { background: '#eff6ff', color: '#0369a1', border: '1px solid #bfdbfe' };
+        return { background: 'rgba(2, 132, 199, 0.12)', color: 'var(--color-sky, #0284c7)', border: '1px solid rgba(2, 132, 199, 0.32)' };
     }
     if (s === 'DENIED') {
-        return { background: '#fef2f2', color: '#b91c1c', border: '1px solid #fecaca' };
+        return { background: 'var(--status-danger-bg, rgba(185, 28, 28, 0.1))', color: 'var(--danger-color, #b91c1c)', border: '1px solid var(--status-danger-border, rgba(185, 28, 28, 0.3))' };
     }
     if (s === 'PENDING_INSURANCE' || s === 'PENDING_PATIENT' || s === 'IN_ADJUDICATION' || s === 'READY_TO_BILL' || s === 'ON_HOLD' || s === 'APPEALED') {
-        return { background: '#fffbeb', color: '#b45309', border: '1px solid #fde68a' };
+        return { background: 'var(--status-warning-bg, rgba(217, 119, 6, 0.1))', color: 'var(--warning-color, #b45309)', border: '1px solid var(--status-warning-border, rgba(217, 119, 6, 0.3))' };
     }
-    return { background: '#f1f5f9', color: '#475569', border: '1px solid #cbd5e1' };
+    return { background: 'var(--bg-card-subtle, #f1f5f9)', color: 'var(--text-secondary, #475569)', border: '1px solid var(--border-color, #cbd5e1)' };
 };
 
 const isSelfPaySurgery = (surgery) => {
@@ -2439,8 +2439,8 @@ const SurgeryScheduler = ({
         const grossRevenue = rawExpected > 0 ? rawExpected : (cosmeticFeeFallback > 0 ? cosmeticFeeFallback : grossFromCpts);
 
         let netRev = 0;
-        let estimateSource = 'None recorded';
-        let estimateFormula = '$0.00';
+        let estimateSource;
+        let estimateFormula;
         if (!surgery.is_probono) {
             if (persistedFullTotal > 0) {
                 netRev = persistedFullTotal;
@@ -3086,7 +3086,7 @@ const SurgeryScheduler = ({
                         <form onSubmit={handleSubmit} className="surgery-form">
                             {isSuperAdmin && (
                                 <div className="form-group" style={{ gridColumn: '1 / -1', padding: '12px 14px', background: 'rgba(59, 130, 246, 0.06)', borderRadius: '8px', border: '1px solid rgba(59, 130, 246, 0.2)', marginBottom: '8px' }}>
-                                    <label style={{ fontSize: '0.78rem', fontWeight: '700', color: 'var(--color-blue)', display: 'block', marginBottom: '6px' }}>
+                                    <label style={{ fontSize: '0.8125rem', fontWeight: '700', color: 'var(--color-blue)', display: 'block', marginBottom: '6px' }}>
                                         Assign Facility <span style={{ color: '#ef4444' }}>*</span>
                                     </label>
                                     <SearchableSelect
@@ -3119,10 +3119,10 @@ const SurgeryScheduler = ({
                                                     marginTop: '6px',
                                                     padding: '6px 10px',
                                                     borderRadius: '6px',
-                                                    background: '#fffbeb',
-                                                    border: '1px solid #fcd34d',
-                                                    color: '#92400e',
-                                                    fontSize: '0.75rem',
+                                                    background: 'var(--status-warning-bg, rgba(217, 119, 6, 0.1))',
+                                                    border: '1px solid var(--status-warning-border, rgba(217, 119, 6, 0.3))',
+                                                    color: 'var(--warning-color, #b45309)',
+                                                    fontSize: '0.8125rem',
                                                     fontWeight: 600,
                                                     display: 'flex',
                                                     alignItems: 'center',
@@ -3204,7 +3204,7 @@ const SurgeryScheduler = ({
                                                 marginTop: '6px',
                                                 padding: '6px 10px',
                                                 borderRadius: '6px',
-                                                fontSize: '0.78rem',
+                                                fontSize: '0.8125rem',
                                                 lineHeight: 1.35,
                                                 display: 'flex',
                                                 alignItems: 'center',
@@ -3317,7 +3317,7 @@ const SurgeryScheduler = ({
                                 <div className="form-group">
                                     <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '4px' }}>
                                         <span>Turnover Time (min)</span>
-                                        <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: '400', textTransform: 'none' }}>avg room-flip time</span>
+                                        <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: '400', textTransform: 'none' }}>avg room-flip time</span>
                                     </label>
                                     <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                                         <input
@@ -3345,7 +3345,7 @@ const SurgeryScheduler = ({
                                                     onClick={() => setFormData({ ...formData, turnoverTime: t })}
                                                     style={{
                                                         padding: '2px 8px',
-                                                        fontSize: '0.72rem',
+                                                        fontSize: '0.78rem',
                                                         borderRadius: '4px',
                                                         border: '1px solid',
                                                         cursor: 'pointer',
@@ -3386,7 +3386,7 @@ const SurgeryScheduler = ({
                                             Case Master Parameters & Billing Model
                                         </span>
                                     </div>
-                                    <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', background: 'rgba(255,255,255,0.04)', padding: '2px 8px', borderRadius: '4px', border: '1px solid var(--border-color)' }}>
+                                    <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', background: 'rgba(255,255,255,0.04)', padding: '2px 8px', borderRadius: '4px', border: '1px solid var(--border-color)' }}>
                                         Phase 31 Master
                                     </span>
                                 </div>
@@ -3468,7 +3468,7 @@ const SurgeryScheduler = ({
                                                     alignItems: 'center',
                                                     gap: '4px',
                                                     padding: '2px 8px',
-                                                    fontSize: '0.72rem',
+                                                    fontSize: '0.78rem',
                                                     fontWeight: '700',
                                                     borderRadius: '6px',
                                                     background: 'rgba(217, 119, 6, 0.12)',
@@ -3524,7 +3524,7 @@ const SurgeryScheduler = ({
                                                     alignItems: 'center',
                                                     gap: '6px',
                                                     padding: '3px 10px',
-                                                    fontSize: '0.74rem',
+                                                    fontSize: '0.78rem',
                                                     fontWeight: '600',
                                                     borderRadius: '6px',
                                                     background: 'linear-gradient(135deg, rgba(13, 148, 136, 0.18), rgba(2, 132, 199, 0.18))',
@@ -3576,11 +3576,11 @@ const SurgeryScheduler = ({
                                                     }}
                                                     style={{ width: '16px', height: '16px', cursor: 'pointer', accentColor: '#ea580c' }}
                                                 />
-                                                <span style={{ fontSize: '0.78rem', fontWeight: '700', color: '#ea580c', textTransform: 'uppercase' }}>
+                                                <span style={{ fontSize: '0.8125rem', fontWeight: '700', color: '#ea580c', textTransform: 'uppercase' }}>
                                                     Cosmetic &amp; Self-Pay Fee Overrides
                                                 </span>
                                             </label>
-                                            <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
+                                            <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
                                                 {formData.applyFixedCosmeticFee
                                                     ? 'Applied to facility revenue calculations'
                                                     : 'Unchecked — using CPT codes for total'}
@@ -3634,11 +3634,11 @@ const SurgeryScheduler = ({
                                     border: '1px solid rgba(13, 148, 136, 0.28)'
                                 }}>
                                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px', gap: '8px', flexWrap: 'wrap' }}>
-                                        <span style={{ fontSize: '0.78rem', fontWeight: '700', color: '#0f766e', textTransform: 'uppercase', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                                        <span style={{ fontSize: '0.8125rem', fontWeight: '700', color: '#0f766e', textTransform: 'uppercase', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                                             <CreditCard size={14} />
                                             <TermTooltip term="Patient Prepayment">Patient Prepayment / Upfront Deposit</TermTooltip>
                                         </span>
-                                        <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
+                                        <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
                                             {Number(formData.patientPrepayment || 0) > 0
                                                 ? `Included in Patient Paid ($${Number(formData.patientPrepayment).toFixed(2)} collected prior to DOS)`
                                                 : 'Optional pre-op copay, deductible, or self-pay deposit'}
@@ -3723,7 +3723,7 @@ const SurgeryScheduler = ({
                                                 alignItems: 'center',
                                                 gap: '5px',
                                                 padding: '3px 9px',
-                                                fontSize: '0.72rem',
+                                                fontSize: '0.78rem',
                                                 fontWeight: '600',
                                                 borderRadius: '6px',
                                                 background: 'linear-gradient(135deg, rgba(13, 148, 136, 0.18), rgba(2, 132, 199, 0.18))',
@@ -3737,7 +3737,7 @@ const SurgeryScheduler = ({
                                             <span>AI Assist</span>
                                         </button>
                                         {uniqueSelectedCodes.length > 0 && (
-                                            <span style={{ fontSize: '0.75rem', color: 'var(--color-blue)', fontWeight: '700' }}>
+                                            <span style={{ fontSize: '0.8125rem', color: 'var(--color-blue)', fontWeight: '700' }}>
                                                 {uniqueSelectedCodes.length} Selected
                                             </span>
                                         )}
@@ -3787,7 +3787,7 @@ const SurgeryScheduler = ({
                                                         <span className="cpt-price">{formatCurrency(c.gross_charge)}</span>
                                                     </div>
                                                     {verBadge && (
-                                                        <span style={{ fontSize: '0.62rem', fontWeight: 700, color: '#0f766e', marginBottom: '2px' }}>
+                                                        <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#0f766e', marginBottom: '2px' }}>
                                                             {verBadge} Rate
                                                         </span>
                                                     )}
@@ -3841,12 +3841,12 @@ const SurgeryScheduler = ({
                                                 <Tag size={14} style={{ color: 'var(--color-blue)' }} />
                                                 Case CPT Procedure Line Items (1NF)
                                             </h4>
-                                            <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                                            <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
                                                 Set units, modifiers (e.g. 50 Bilateral = 150%), laterality, and sequencing priority.
                                             </span>
                                         </div>
                                         <span style={{
-                                            fontSize: '0.75rem',
+                                            fontSize: '0.8125rem',
                                             fontWeight: '700',
                                             color: 'var(--color-blue)',
                                             background: 'rgba(59, 130, 246, 0.1)',
@@ -3922,7 +3922,7 @@ const SurgeryScheduler = ({
                                                             </button>
                                                         </div>
                                                         <span style={{
-                                                            fontSize: '0.75rem',
+                                                            fontSize: '0.8125rem',
                                                             fontWeight: '700',
                                                             color: line.is_primary ? 'var(--color-blue)' : 'var(--text-muted)'
                                                         }}>
@@ -3946,7 +3946,7 @@ const SurgeryScheduler = ({
                                                             </span>
                                                             {line.is_primary && (
                                                                 <span style={{
-                                                                    fontSize: '0.65rem',
+                                                                    fontSize: '0.75rem',
                                                                     fontWeight: '700',
                                                                     color: '#fbbf24',
                                                                     background: 'rgba(251, 191, 36, 0.1)',
@@ -3963,7 +3963,7 @@ const SurgeryScheduler = ({
                                                                 <span 
                                                                     title={`CMS Device-Intensive (J8): Device portion ($${line.device_offset_amount || 0}) is protected from MPPR 50% reduction`}
                                                                     style={{
-                                                                        fontSize: '0.65rem',
+                                                                        fontSize: '0.75rem',
                                                                         fontWeight: '700',
                                                                         color: '#0284c7',
                                                                         background: 'rgba(2, 132, 199, 0.15)',
@@ -3977,7 +3977,7 @@ const SurgeryScheduler = ({
                                                                 <span 
                                                                     title="CMS Packaged Code (N1): Bundled into primary surgical case ($0.00 separate payment)"
                                                                     style={{
-                                                                        fontSize: '0.65rem',
+                                                                        fontSize: '0.75rem',
                                                                         fontWeight: '700',
                                                                         color: '#fb923c',
                                                                         background: 'rgba(249, 115, 22, 0.15)',
@@ -3991,7 +3991,7 @@ const SurgeryScheduler = ({
                                                                 <span 
                                                                     title={`CMS Payment Indicator: ${line.payment_indicator}`}
                                                                     style={{
-                                                                        fontSize: '0.65rem',
+                                                                        fontSize: '0.75rem',
                                                                         fontWeight: '600',
                                                                         color: '#60a5fa',
                                                                         background: 'rgba(59, 130, 246, 0.12)',
@@ -4003,23 +4003,23 @@ const SurgeryScheduler = ({
                                                                 </span>
                                                             ) : null}
                                                             {lineVal?.status === 'valid' && (
-                                                                <span style={{ fontSize: '0.62rem', fontWeight: '700', color: '#10b981', background: 'rgba(16, 185, 129, 0.15)', padding: '1px 5px', borderRadius: '4px' }}>
+                                                                <span style={{ fontSize: '0.75rem', fontWeight: '700', color: '#10b981', background: 'rgba(16, 185, 129, 0.15)', padding: '1px 5px', borderRadius: '4px' }}>
                                                                     ✓ Valid
                                                                 </span>
                                                             )}
                                                             {lineVal?.status === 'warning' && (
-                                                                <span style={{ fontSize: '0.62rem', fontWeight: '700', color: '#f59e0b', background: 'rgba(245, 158, 11, 0.15)', padding: '1px 5px', borderRadius: '4px' }} title={lineVal.warnings?.map(w => w.message).join(' | ')}>
+                                                                <span style={{ fontSize: '0.75rem', fontWeight: '700', color: '#f59e0b', background: 'rgba(245, 158, 11, 0.15)', padding: '1px 5px', borderRadius: '4px' }} title={lineVal.warnings?.map(w => w.message).join(' | ')}>
                                                                     ⚠ Review
                                                                 </span>
                                                             )}
                                                             {lineVal?.status === 'error' && (
-                                                                <span style={{ fontSize: '0.62rem', fontWeight: '700', color: '#ef4444', background: 'rgba(239, 68, 68, 0.15)', padding: '1px 5px', borderRadius: '4px' }} title={lineVal.errors?.map(e => e.message).join(' | ')}>
+                                                                <span style={{ fontSize: '0.75rem', fontWeight: '700', color: '#ef4444', background: 'rgba(239, 68, 68, 0.15)', padding: '1px 5px', borderRadius: '4px' }} title={lineVal.errors?.map(e => e.message).join(' | ')}>
                                                                     ⛔ Error
                                                                 </span>
                                                             )}
                                                         </div>
                                                         <div style={{
-                                                            fontSize: '0.72rem',
+                                                            fontSize: '0.78rem',
                                                             color: 'var(--text-muted)',
                                                             overflow: 'hidden',
                                                             textOverflow: 'ellipsis',
@@ -4032,7 +4032,7 @@ const SurgeryScheduler = ({
 
                                                     {/* Units Input */}
                                                     <div>
-                                                        <label style={{ fontSize: '0.65rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>Units</label>
+                                                        <label style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>Units</label>
                                                         <input
                                                             type="number"
                                                             min="1"
@@ -4042,7 +4042,7 @@ const SurgeryScheduler = ({
                                                             className="form-input"
                                                             style={{
                                                                 padding: '3px 6px',
-                                                                fontSize: '0.78rem',
+                                                                fontSize: '0.8125rem',
                                                                 height: '28px',
                                                                 textAlign: 'center'
                                                             }}
@@ -4051,7 +4051,7 @@ const SurgeryScheduler = ({
 
                                                     {/* Modifiers Pill Toggles */}
                                                     <div>
-                                                        <label style={{ fontSize: '0.65rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>
+                                                        <label style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>
                                                             Modifiers ({line.modifiers?.length || 0}/4)
                                                         </label>
                                                         <div style={{ display: 'flex', gap: '3px', flexWrap: 'wrap' }}>
@@ -4064,7 +4064,7 @@ const SurgeryScheduler = ({
                                                                         onClick={() => handleToggleModifier(idx, mod)}
                                                                         style={{
                                                                             padding: '2px 5px',
-                                                                            fontSize: '0.68rem',
+                                                                            fontSize: '0.75rem',
                                                                             fontWeight: active ? '700' : '500',
                                                                             borderRadius: '3px',
                                                                             cursor: 'pointer',
@@ -4084,12 +4084,12 @@ const SurgeryScheduler = ({
 
                                                     {/* Laterality Selector */}
                                                     <div>
-                                                        <label style={{ fontSize: '0.65rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>Laterality</label>
+                                                        <label style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>Laterality</label>
                                                         <select
                                                             value={line.laterality || 'NOT_APPLICABLE'}
                                                             onChange={(e) => handleProcedureLineChange(idx, 'laterality', e.target.value)}
                                                             className="filter-select"
-                                                            style={{ padding: '3px 6px', fontSize: '0.72rem', height: '28px' }}
+                                                            style={{ padding: '3px 6px', fontSize: '0.78rem', height: '28px' }}
                                                         >
                                                             <option value="NOT_APPLICABLE">N/A</option>
                                                             <option value="LEFT">Left (LT)</option>
@@ -4101,12 +4101,12 @@ const SurgeryScheduler = ({
 
                                                     {/* Coding Status */}
                                                     <div>
-                                                        <label style={{ fontSize: '0.65rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>Status</label>
+                                                        <label style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>Status</label>
                                                         <select
                                                             value={line.coding_status || 'Coded'}
                                                             onChange={(e) => handleProcedureLineChange(idx, 'coding_status', e.target.value)}
                                                             className="filter-select"
-                                                            style={{ padding: '3px 6px', fontSize: '0.72rem', height: '28px' }}
+                                                            style={{ padding: '3px 6px', fontSize: '0.78rem', height: '28px' }}
                                                         >
                                                             <option value="Draft">Draft</option>
                                                             <option value="Pending_Review">Pending Review</option>
@@ -4117,16 +4117,16 @@ const SurgeryScheduler = ({
 
                                                     {/* Effective Charge */}
                                                     <div style={{ textAlign: 'right' }}>
-                                                        <label style={{ fontSize: '0.65rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>Total Charge</label>
+                                                        <label style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>Total Charge</label>
                                                         <div style={{
-                                                            fontSize: '0.78rem',
+                                                            fontSize: '0.8125rem',
                                                             fontWeight: '700',
                                                             color: isBilateral ? '#10b981' : 'var(--text-primary)'
                                                         }}>
                                                             {formatCurrency(effectiveCharge)}
                                                         </div>
                                                         {isBilateral && (
-                                                            <span style={{ fontSize: '0.62rem', color: '#10b981', display: 'block' }}>
+                                                            <span style={{ fontSize: '0.75rem', color: '#10b981', display: 'block' }}>
                                                                 150% Bilateral
                                                             </span>
                                                         )}
@@ -4158,7 +4158,7 @@ const SurgeryScheduler = ({
                                                         padding: '6px 12px',
                                                         background: lineVal.errors?.length > 0 ? 'rgba(239, 68, 68, 0.08)' : 'rgba(245, 158, 11, 0.08)',
                                                         borderTop: lineVal.errors?.length > 0 ? '1px solid rgba(239, 68, 68, 0.25)' : '1px solid rgba(245, 158, 11, 0.25)',
-                                                        fontSize: '0.72rem',
+                                                        fontSize: '0.78rem',
                                                         display: 'flex',
                                                         flexDirection: 'column',
                                                         gap: '3px'
@@ -4184,7 +4184,7 @@ const SurgeryScheduler = ({
                                 {formData.selectedCptCodes.length === 0 ? (
                                     <div className="form-row" style={{ gridTemplateColumns: 'repeat(6, 1fr)' }}>
                                         <div className="form-group">
-                                            <label style={{ fontSize: '0.7rem' }}>Supply Cost</label>
+                                            <label style={{ fontSize: '0.78rem' }}>Supply Cost</label>
                                             <div style={{ position: 'relative' }}>
                                                 <DollarSign size={12} style={{ position: 'absolute', left: '10px', top: '14px', color: 'var(--text-muted)' }} />
                                                 <input
@@ -4198,7 +4198,7 @@ const SurgeryScheduler = ({
                                             </div>
                                         </div>
                                         <div className="form-group">
-                                            <label style={{ fontSize: '0.7rem' }}>Implants & Devices</label>
+                                            <label style={{ fontSize: '0.78rem' }}>Implants & Devices</label>
                                             <div style={{ position: 'relative' }}>
                                                 <DollarSign size={12} style={{ position: 'absolute', left: '10px', top: '14px', color: 'var(--text-muted)' }} />
                                                 <input
@@ -4212,7 +4212,7 @@ const SurgeryScheduler = ({
                                             </div>
                                         </div>
                                         <div className="form-group">
-                                            <label style={{ fontSize: '0.7rem' }}>Tray Cost (New)</label>
+                                            <label style={{ fontSize: '0.78rem' }}>Tray Cost (New)</label>
                                             <div style={{ position: 'relative' }}>
                                                 <DollarSign size={12} style={{ position: 'absolute', left: '10px', top: '14px', color: 'var(--text-muted)' }} />
                                                 <input
@@ -4226,7 +4226,7 @@ const SurgeryScheduler = ({
                                             </div>
                                         </div>
                                         <div className="form-group">
-                                            <label style={{ fontSize: '0.7rem' }}>Medications</label>
+                                            <label style={{ fontSize: '0.78rem' }}>Medications</label>
                                             <div style={{ position: 'relative' }}>
                                                 <DollarSign size={12} style={{ position: 'absolute', left: '10px', top: '14px', color: 'var(--text-muted)' }} />
                                                 <input
@@ -4240,7 +4240,7 @@ const SurgeryScheduler = ({
                                             </div>
                                         </div>
                                         <div className="form-group">
-                                            <label style={{ fontSize: '0.7rem' }}>Labour Cost</label>
+                                            <label style={{ fontSize: '0.78rem' }}>Labour Cost</label>
                                             <div style={{ position: 'relative' }}>
                                                 <DollarSign size={12} style={{ position: 'absolute', left: '10px', top: '14px', color: 'var(--text-muted)' }} />
                                                 <input
@@ -4254,7 +4254,7 @@ const SurgeryScheduler = ({
                                             </div>
                                         </div>
                                         <div className="form-group">
-                                            <label style={{ fontSize: '0.7rem' }}>OR Room Cost</label>
+                                            <label style={{ fontSize: '0.78rem' }}>OR Room Cost</label>
                                             <div style={{ position: 'relative' }}>
                                                 <DollarSign size={12} style={{ position: 'absolute', left: '10px', top: '14px', color: 'var(--text-muted)' }} />
                                                 <input
@@ -4277,7 +4277,7 @@ const SurgeryScheduler = ({
                                                     <div style={{ fontSize: '0.8rem', fontWeight: 'bold', marginBottom: '8px', color: 'var(--primary-color)' }}>CPT {code} Expenses {count > 1 ? `(x${count})` : ''}</div>
                                                     <div className="form-row" style={{ gridTemplateColumns: 'repeat(6, 1fr)' }}>
                                                         <div className="form-group">
-                                                            <label style={{ fontSize: '0.7rem' }}>Supply Cost</label>
+                                                            <label style={{ fontSize: '0.78rem' }}>Supply Cost</label>
                                                             <div style={{ position: 'relative' }}>
                                                                 <DollarSign size={12} style={{ position: 'absolute', left: '10px', top: '14px', color: 'var(--text-muted)' }} />
                                                                 <input
@@ -4291,7 +4291,7 @@ const SurgeryScheduler = ({
                                                             </div>
                                                         </div>
                                                         <div className="form-group">
-                                                            <label style={{ fontSize: '0.7rem' }}>Implants & Devices</label>
+                                                            <label style={{ fontSize: '0.78rem' }}>Implants & Devices</label>
                                                             <div style={{ position: 'relative' }}>
                                                                 <DollarSign size={12} style={{ position: 'absolute', left: '10px', top: '14px', color: 'var(--text-muted)' }} />
                                                                 <input
@@ -4305,7 +4305,7 @@ const SurgeryScheduler = ({
                                                             </div>
                                                         </div>
                                                         <div className="form-group">
-                                                            <label style={{ fontSize: '0.7rem' }}>Tray Cost (New)</label>
+                                                            <label style={{ fontSize: '0.78rem' }}>Tray Cost (New)</label>
                                                             <div style={{ position: 'relative' }}>
                                                                 <DollarSign size={12} style={{ position: 'absolute', left: '10px', top: '14px', color: 'var(--text-muted)' }} />
                                                                 <input
@@ -4319,7 +4319,7 @@ const SurgeryScheduler = ({
                                                             </div>
                                                         </div>
                                                         <div className="form-group">
-                                                            <label style={{ fontSize: '0.7rem' }}>Medications</label>
+                                                            <label style={{ fontSize: '0.78rem' }}>Medications</label>
                                                             <div style={{ position: 'relative' }}>
                                                                 <DollarSign size={12} style={{ position: 'absolute', left: '10px', top: '14px', color: 'var(--text-muted)' }} />
                                                                 <input
@@ -4333,7 +4333,7 @@ const SurgeryScheduler = ({
                                                             </div>
                                                         </div>
                                                         <div className="form-group">
-                                                            <label style={{ fontSize: '0.7rem' }}>Labour Cost</label>
+                                                            <label style={{ fontSize: '0.78rem' }}>Labour Cost</label>
                                                             <div style={{ position: 'relative' }}>
                                                                 <DollarSign size={12} style={{ position: 'absolute', left: '10px', top: '14px', color: 'var(--text-muted)' }} />
                                                                 <input
@@ -4347,7 +4347,7 @@ const SurgeryScheduler = ({
                                                             </div>
                                                         </div>
                                                         <div className="form-group">
-                                                            <label style={{ fontSize: '0.7rem' }}>OR Room Cost</label>
+                                                            <label style={{ fontSize: '0.78rem' }}>OR Room Cost</label>
                                                             <div style={{ position: 'relative' }}>
                                                                 <DollarSign size={12} style={{ position: 'absolute', left: '10px', top: '14px', color: 'var(--text-muted)' }} />
                                                                 <input
@@ -4369,7 +4369,7 @@ const SurgeryScheduler = ({
                                         {formData.selectedCptCodes.length > 1 && (
                                             <div style={{ padding: '8px 12px', background: 'rgba(59, 130, 246, 0.1)', borderRadius: '8px', border: '1px solid rgba(59, 130, 246, 0.3)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                                 <span style={{ fontSize: '0.8rem', fontWeight: 'bold', color: 'var(--primary-color)' }}>Surgery Grand Total Expenses:</span>
-                                                <div style={{ display: 'flex', gap: '16px', fontSize: '0.75rem', color: 'var(--text-primary)' }}>
+                                                <div style={{ display: 'flex', gap: '16px', fontSize: '0.8125rem', color: 'var(--text-primary)' }}>
                                                     <span>Supplies: {formatCurrency(formData.suppliesCost)}</span>
                                                     <span>Implants: {formatCurrency(formData.implantsCost)}</span>
                                                     <span>Tray: {formatCurrency(formData.trayCost)}</span>
@@ -4456,7 +4456,7 @@ const SurgeryScheduler = ({
                                 <div className="form-row" style={{ gridTemplateColumns: 'repeat(2, 1fr)', gap: '12px', marginBottom: '12px' }}>
                                     {/* Primary Circulating Nurse */}
                                     <div className="form-group">
-                                        <label style={{ fontSize: '0.78rem', fontWeight: '700', color: 'var(--text-primary)' }}>
+                                        <label style={{ fontSize: '0.8125rem', fontWeight: '700', color: 'var(--text-primary)' }}>
                                             Circulating Nurse (RN)
                                         </label>
                                         <SearchableSelect
@@ -4477,7 +4477,7 @@ const SurgeryScheduler = ({
 
                                     {/* Primary Scrub Tech / Scrub Nurse */}
                                     <div className="form-group">
-                                        <label style={{ fontSize: '0.78rem', fontWeight: '700', color: 'var(--text-primary)' }}>
+                                        <label style={{ fontSize: '0.8125rem', fontWeight: '700', color: 'var(--text-primary)' }}>
                                             Scrub Nurse / Scrub Tech
                                         </label>
                                         <SearchableSelect
@@ -4500,7 +4500,7 @@ const SurgeryScheduler = ({
                                 <div className="form-row" style={{ gridTemplateColumns: 'repeat(3, 1fr)', gap: '12px', marginBottom: '12px' }}>
                                     {/* Anesthesia Provider */}
                                     <div className="form-group">
-                                        <label style={{ fontSize: '0.78rem', fontWeight: '700', color: 'var(--text-primary)' }}>
+                                        <label style={{ fontSize: '0.8125rem', fontWeight: '700', color: 'var(--text-primary)' }}>
                                             Anesthesia Provider (MD / CRNA)
                                         </label>
                                         <SearchableSelect
@@ -4521,7 +4521,7 @@ const SurgeryScheduler = ({
 
                                     {/* ASA Physical Status */}
                                     <div className="form-group">
-                                        <label style={{ fontSize: '0.78rem', fontWeight: '700', color: 'var(--text-primary)' }}>
+                                        <label style={{ fontSize: '0.8125rem', fontWeight: '700', color: 'var(--text-primary)' }}>
                                             ASA Physical Status
                                         </label>
                                         <select
@@ -4541,7 +4541,7 @@ const SurgeryScheduler = ({
 
                                     {/* Anesthesia Technique */}
                                     <div className="form-group">
-                                        <label style={{ fontSize: '0.78rem', fontWeight: '700', color: 'var(--text-primary)' }}>
+                                        <label style={{ fontSize: '0.8125rem', fontWeight: '700', color: 'var(--text-primary)' }}>
                                             Anesthesia Technique
                                         </label>
                                         <select
@@ -4562,7 +4562,7 @@ const SurgeryScheduler = ({
 
                                 {/* Additional OR Staff Multi-Select */}
                                 <div className="form-group" style={{ marginBottom: '8px' }}>
-                                    <label style={{ fontSize: '0.78rem', fontWeight: '700', color: 'var(--text-primary)' }}>
+                                    <label style={{ fontSize: '0.8125rem', fontWeight: '700', color: 'var(--text-primary)' }}>
                                         Additional Perioperative Team Members
                                     </label>
                                     <div style={{
@@ -4611,7 +4611,7 @@ const SurgeryScheduler = ({
                                                     <span style={{ fontSize: '0.8rem', color: 'var(--text-primary)' }}>
                                                         {staff.firstname} {staff.lastname} - {staff.department} (${staff.hourly_rate || 0}/hr)
                                                         {isDisabled && (
-                                                            <span style={{ marginLeft: '6px', fontSize: '0.7rem', color: 'var(--color-blue)', fontWeight: 'bold' }}>
+                                                            <span style={{ marginLeft: '6px', fontSize: '0.78rem', color: 'var(--color-blue)', fontWeight: 'bold' }}>
                                                                 (Assigned above)
                                                             </span>
                                                         )}
@@ -4930,13 +4930,13 @@ const SurgeryScheduler = ({
                             {editingSurgery && (() => {
                                 const bSummary = getCaseBillingPaymentBreakdown(editingSurgery);
                                 return (
-                                    <div style={{ marginTop: '16px', padding: '12px 16px', borderRadius: '8px', background: '#f8fafc', border: '1px solid var(--border-color, #cbd5e1)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+                                    <div style={{ marginTop: '16px', padding: '12px 16px', borderRadius: '8px', background: 'var(--bg-card-subtle, #f8fafc)', border: '1px solid var(--border-color, #cbd5e1)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
                                         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px', fontSize: '0.8rem' }}>
-                                            <strong style={{ color: '#0f172a' }}>Billing &amp; Payment:</strong>
-                                            <span style={{ ...getBillingStatusPillStyle(bSummary.paymentStatus), padding: '2px 8px', borderRadius: '999px', fontSize: '0.72rem', fontWeight: 700 }}>
+                                            <strong style={{ color: 'var(--text-primary, #0f172a)' }}>Billing &amp; Payment:</strong>
+                                            <span style={{ ...getBillingStatusPillStyle(bSummary.paymentStatus), padding: '2px 8px', borderRadius: '999px', fontSize: '0.78rem', fontWeight: 700 }}>
                                                 {bSummary.paymentStatus}
                                             </span>
-                                            <span style={{ color: '#475569' }}>Claim: <strong>{bSummary.claimStatus}</strong></span>
+                                            <span style={{ color: 'var(--text-secondary, #475569)' }}>Claim: <strong>{bSummary.claimStatus}</strong></span>
                                             <span style={{ color: '#047857' }}>Ins Paid: <strong>{formatCurrency(bSummary.insurancePaid)}</strong></span>
                                             <span style={{ color: '#b45309' }}>Ins Pend: <strong>{formatCurrency(bSummary.insurancePending)}</strong></span>
                                             <span style={{ color: '#0369a1' }}>Pat Bal: <strong>{formatCurrency(bSummary.patientBalance)}</strong></span>
@@ -4945,7 +4945,7 @@ const SurgeryScheduler = ({
                                             type="button"
                                             className="btn-cancel"
                                             onClick={() => openBillingModal(editingSurgery)}
-                                            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '6px 12px', fontSize: '0.78rem', fontWeight: 700, borderColor: '#0d9488', color: '#0f766e' }}
+                                            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '6px 12px', fontSize: '0.8125rem', fontWeight: 700, borderColor: '#0d9488', color: '#0f766e' }}
                                         >
                                             <CreditCard size={14} />
                                             <span>Edit Billing &amp; Payment</span>
@@ -5111,7 +5111,7 @@ const SurgeryScheduler = ({
                                                 </td>
                                                 <td>
                                                     <div style={{ fontWeight: 600 }}>{row.raw?.procedureName || 'Surgical Case'}</div>
-                                                    <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>
+                                                    <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
                                                         {row.patientLinkStatus === 'MATCHED' ? 'Patient linked' : (row.raw?.mrn ? `MRN ${row.raw.mrn}` : 'No MRN')}
                                                     </div>
                                                 </td>
@@ -5157,7 +5157,7 @@ const SurgeryScheduler = ({
                                         border: '1px solid rgba(217, 119, 6, 0.45)',
                                         background: 'rgba(217, 119, 6, 0.1)',
                                         color: '#b45309',
-                                        fontSize: '0.78rem',
+                                        fontSize: '0.8125rem',
                                         fontWeight: 700,
                                         cursor: (missingTraySummary.casesMissingTray.length === 0 && missingTraySummary.catalogMatches.length === 0) ? 'not-allowed' : 'pointer',
                                         opacity: (missingTraySummary.casesMissingTray.length === 0 && missingTraySummary.catalogMatches.length === 0) ? 0.55 : 1,
@@ -5250,7 +5250,7 @@ const SurgeryScheduler = ({
                                                 <h4 style={{ margin: 0, fontSize: '0.95rem', fontWeight: '700', color: 'var(--text-primary)' }}>
                                                     {formatMonthDisplay(monthKey)}
                                                 </h4>
-                                                <span style={{ fontSize: '0.75rem', padding: '2px 10px', background: 'rgba(59, 130, 246, 0.1)', borderRadius: '12px', color: '#2563eb', fontWeight: '700', border: '1px solid rgba(59, 130, 246, 0.2)' }}>
+                                                <span style={{ fontSize: '0.8125rem', padding: '2px 10px', background: 'rgba(59, 130, 246, 0.1)', borderRadius: '12px', color: '#2563eb', fontWeight: '700', border: '1px solid rgba(59, 130, 246, 0.2)' }}>
                                                     {filteredMonthSurgeries.length} {filteredMonthSurgeries.length === 1 ? 'case' : 'cases'}
                                                 </span>
                                             </div>
@@ -5296,7 +5296,7 @@ const SurgeryScheduler = ({
                                                             const toInfo = turnoverSourceMap.get(String(s.id));
                                                             const turn = toInfo ? Number(toInfo.appliedMinutes || 0) : Number(s.turnover_time || 0);
                                                             const turnSource = toInfo ? toInfo.label : '';
-                                                            const { trayCost, fullTotal, expectedTotal, overpaymentAmount, priceBasis, estimateDetails } = calculateSurgeryFinancials(s);
+                                                            const { trayCost, fullTotal } = calculateSurgeryFinancials(s);
                                                             const billing = getCaseBillingPaymentBreakdown(s);
                                                             totalDur += dur;
                                                             totalTurn += turn;
@@ -5382,7 +5382,7 @@ const SurgeryScheduler = ({
                                                         border: '1px solid var(--border-color)',
                                                         background: 'var(--bg-card, #ffffff)',
                                                         color: 'var(--text-primary)',
-                                                        fontSize: '0.78rem',
+                                                        fontSize: '0.8125rem',
                                                         fontWeight: '600',
                                                         cursor: 'pointer'
                                                     }}
@@ -5390,7 +5390,7 @@ const SurgeryScheduler = ({
                                                 >
                                                     Download CSV
                                                 </button>
-                                                {exportMessage && (<span role="status" data-testid="case-export-status" style={{ fontSize: '0.75rem', color: 'var(--text-secondary, #475569)' }}>{exportMessage}</span>)}
+                                                {exportMessage && (<span role="status" data-testid="case-export-status" style={{ fontSize: '0.8125rem', color: 'var(--text-secondary, #475569)' }}>{exportMessage}</span>)}
                                                 {/* Month Search Bar */}
                                                 <div
                                                     onClick={(e) => e.stopPropagation()}
@@ -5406,7 +5406,7 @@ const SurgeryScheduler = ({
                                                     />
                                                 </div>
                                                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }} onClick={(e) => e.stopPropagation()}>
-                                                    <label style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontWeight: '600' }}>Show:</label>
+                                                    <label style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', fontWeight: '600' }}>Show:</label>
                                                     <select
                                                         value={monthSurgeriesPerPage[monthKey] || 10}
                                                         onChange={(e) => setMonthSurgeriesPerPage(prev => ({ ...prev, [monthKey]: Number(e.target.value) }))}
@@ -5544,7 +5544,7 @@ const SurgeryScheduler = ({
 
                                                                     <div className="case-log-card-tags">
                                                                         {v.isCosmetic && (
-                                                                            <span style={{ backgroundColor: '#f59e0b', color: '#fff', padding: '2px 8px', borderRadius: '12px', fontSize: '0.7rem', fontWeight: 'bold', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                                                                            <span style={{ backgroundColor: '#f59e0b', color: '#fff', padding: '2px 8px', borderRadius: '12px', fontSize: '0.78rem', fontWeight: 'bold', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                                                                                 <Wand2 size={11} />
                                                                                 Cosmetic Surgery
                                                                             </span>
@@ -5554,7 +5554,7 @@ const SurgeryScheduler = ({
                                                                                 <span key={`${code}-${cIdx}`} className="badge badge-blue">{code}</span>
                                                                             ))
                                                                         ) : (!v.isCosmetic && (
-                                                                            <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>No CPT codes</span>
+                                                                            <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>No CPT codes</span>
                                                                         ))}
                                                                     </div>
 
@@ -5567,7 +5567,7 @@ const SurgeryScheduler = ({
                                                                             {v.toInfo && (
                                                                                 <span
                                                                                     title={v.toInfo.title}
-                                                                                    style={{ ...v.toBadgeStyle, fontSize: '0.6rem', fontWeight: 700, padding: '1px 6px', borderRadius: '999px', width: 'fit-content', marginTop: '2px', cursor: 'help' }}
+                                                                                    style={{ ...v.toBadgeStyle, fontSize: '0.75rem', fontWeight: 700, padding: '1px 6px', borderRadius: '999px', width: 'fit-content', marginTop: '2px', cursor: 'help' }}
                                                                                 >
                                                                                     {v.toInfo.label}
                                                                                 </span>
@@ -5586,7 +5586,7 @@ const SurgeryScheduler = ({
                                                                                         marginTop: '2px',
                                                                                         padding: '1px 6px',
                                                                                         borderRadius: '999px',
-                                                                                        fontSize: '0.6rem',
+                                                                                        fontSize: '0.75rem',
                                                                                         fontWeight: 700,
                                                                                         background: 'rgba(217, 119, 6, 0.12)',
                                                                                         color: '#b45309',
@@ -5602,7 +5602,7 @@ const SurgeryScheduler = ({
                                                                             {v.trayCost === 0 && v.catalogTrayHint?.total > 0 && (
                                                                                 <span
                                                                                     title={`OT Extra Cost catalog value available for ${v.catalogTrayHint.matches.map(m => `${m.cptCode}: ${formatCurrency(m.trayCost)}`).join(', ')} (not auto-applied)`}
-                                                                                    style={{ fontSize: '0.62rem', color: '#0f766e', fontFamily: 'monospace', marginTop: '2px' }}
+                                                                                    style={{ fontSize: '0.75rem', color: '#0f766e', fontFamily: 'monospace', marginTop: '2px' }}
                                                                                 >
                                                                                     Catalog: {formatCurrency(v.catalogTrayHint.total)}
                                                                                 </span>
@@ -5617,14 +5617,14 @@ const SurgeryScheduler = ({
                                                                                 <button
                                                                                     type="button"
                                                                                     onClick={(e) => { e.stopPropagation(); setEstimateModalData({ mrn: v.rawMrn || v.patientMrn, patientName: v.rawPatientName || v.patientName, surgeonName: v.surgeonName, displayTitle: v.displayTitle, ...v.estimateDetails }); }}
-                                                                                    style={{ background: 'none', border: 'none', padding: 0, fontSize: '0.62rem', color: 'var(--text-muted)', fontFamily: 'monospace', textDecoration: 'underline dotted', cursor: 'pointer' }}
+                                                                                    style={{ background: 'none', border: 'none', padding: 0, fontSize: '0.75rem', color: 'var(--text-muted)', fontFamily: 'monospace', textDecoration: 'underline dotted', cursor: 'pointer' }}
                                                                                     title="Click for full estimate calculation details"
                                                                                 >
                                                                                     Est. {formatCurrency(v.expectedTotal)}
                                                                                 </button>
                                                                             )}
                                                                             {!s.is_probono && v.overpaymentAmount > 0 && (
-                                                                                <span style={{ fontSize: '0.62rem', color: '#b45309', fontWeight: 700, fontFamily: 'monospace' }}>
+                                                                                <span style={{ fontSize: '0.75rem', color: '#b45309', fontWeight: 700, fontFamily: 'monospace' }}>
                                                                                     Overpaid +{formatCurrency(v.overpaymentAmount)}
                                                                                 </span>
                                                                             )}
@@ -5634,15 +5634,15 @@ const SurgeryScheduler = ({
                                                                     <div className="case-log-card-billing">
                                                                         <div className="case-log-card-billing-head">
                                                                             {v.isSelfPay && (
-                                                                                <span style={{ ...getBillingStatusPillStyle('SELF_PAY'), padding: '2px 8px', borderRadius: '999px', fontSize: '0.67rem', fontWeight: 700 }}>
+                                                                                <span style={{ ...getBillingStatusPillStyle('SELF_PAY'), padding: '2px 8px', borderRadius: '999px', fontSize: '0.75rem', fontWeight: 700 }}>
                                                                                     SELF-PAY
                                                                                 </span>
                                                                             )}
-                                                                            <span style={{ ...getBillingStatusPillStyle(v.primaryBillingStatus), padding: '2px 8px', borderRadius: '999px', fontSize: '0.67rem', fontWeight: 700 }}>
+                                                                            <span style={{ ...getBillingStatusPillStyle(v.primaryBillingStatus), padding: '2px 8px', borderRadius: '999px', fontSize: '0.75rem', fontWeight: 700 }}>
                                                                                 {v.primaryBillingStatus}
                                                                             </span>
                                                                             {!v.isSelfPay && v.billing.claimStatus && v.billing.claimStatus !== v.primaryBillingStatus && (
-                                                                                <span style={{ fontSize: '0.66rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
+                                                                                <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
                                                                                     {v.billing.claimStatus}
                                                                                 </span>
                                                                             )}
@@ -5717,7 +5717,7 @@ const SurgeryScheduler = ({
                                                                     <td>
                                                                         <div style={{ color: '#2563eb', fontWeight: '700', fontFamily: 'monospace', fontSize: '0.83rem' }}>{v.patientMrn}</div>
                                                                         {v.patientName && (
-                                                                            <div style={{ fontSize: '0.78rem', fontWeight: '600', color: 'var(--text-primary)', marginTop: '1px' }}>{v.patientName}</div>
+                                                                            <div style={{ fontSize: '0.8125rem', fontWeight: '600', color: 'var(--text-primary)', marginTop: '1px' }}>{v.patientName}</div>
                                                                         )}
                                                                     </td>
                                                                     <td style={{ fontWeight: '500' }}>{s.date}</td>
@@ -5726,7 +5726,7 @@ const SurgeryScheduler = ({
                                                                     <td>
                                                                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', alignItems: 'center' }}>
                                                                             {v.isCosmetic && (
-                                                                                <span style={{ backgroundColor: '#f59e0b', color: '#fff', padding: '2px 8px', borderRadius: '12px', fontSize: '0.7rem', fontWeight: 'bold', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                                                                                <span style={{ backgroundColor: '#f59e0b', color: '#fff', padding: '2px 8px', borderRadius: '12px', fontSize: '0.78rem', fontWeight: 'bold', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                                                                                     <Wand2 size={12} />
                                                                                     Cosmetic Surgery
                                                                                 </span>
@@ -5736,18 +5736,18 @@ const SurgeryScheduler = ({
                                                                                     <span key={`${code}-${cIdx}`} className="badge badge-blue">{code}</span>
                                                                                 ))
                                                                             ) : (!v.isCosmetic && (
-                                                                                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>None</span>
+                                                                                <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>None</span>
                                                                             ))}
                                                                         </div>
                                                                     </td>
                                                                     <td>
                                                                         <div><span style={{ fontWeight: '600', color: 'var(--text-primary)' }}>{s.duration_minutes || 0}m</span> + <span style={{ color: '#d97706', fontWeight: '600' }}>{v.appliedTo}m</span></div>
                                                                         <div style={{ display: 'flex', alignItems: 'center', gap: '4px', marginTop: '2px' }}>
-                                                                            <span style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>turnover</span>
+                                                                            <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>turnover</span>
                                                                             {v.toInfo && (
                                                                                 <span
                                                                                     title={v.toInfo.title}
-                                                                                    style={{ ...v.toBadgeStyle, fontSize: '0.62rem', fontWeight: 700, padding: '1px 6px', borderRadius: '999px', whiteSpace: 'nowrap', cursor: 'help' }}
+                                                                                    style={{ ...v.toBadgeStyle, fontSize: '0.75rem', fontWeight: 700, padding: '1px 6px', borderRadius: '999px', whiteSpace: 'nowrap', cursor: 'help' }}
                                                                                 >
                                                                                     {v.toInfo.label}
                                                                                 </span>
@@ -5766,7 +5766,7 @@ const SurgeryScheduler = ({
                                                                                         gap: '3px',
                                                                                         padding: '1px 6px',
                                                                                         borderRadius: '999px',
-                                                                                        fontSize: '0.6rem',
+                                                                                        fontSize: '0.75rem',
                                                                                         fontWeight: 700,
                                                                                         fontFamily: 'var(--font-sans, Inter, sans-serif)',
                                                                                         background: 'rgba(217, 119, 6, 0.12)',
@@ -5783,7 +5783,7 @@ const SurgeryScheduler = ({
                                                                             {v.trayCost === 0 && v.catalogTrayHint?.total > 0 && (
                                                                                 <span
                                                                                     title={`OT Extra Cost catalog value available for ${v.catalogTrayHint.matches.map(m => `${m.cptCode}: ${formatCurrency(m.trayCost)}`).join(', ')} (not auto-applied)`}
-                                                                                    style={{ fontSize: '0.62rem', color: '#0f766e', whiteSpace: 'nowrap' }}
+                                                                                    style={{ fontSize: '0.75rem', color: '#0f766e', whiteSpace: 'nowrap' }}
                                                                                 >
                                                                                     Catalog: {formatCurrency(v.catalogTrayHint.total)}
                                                                                 </span>
@@ -5792,7 +5792,7 @@ const SurgeryScheduler = ({
                                                                     </td>
                                                                     <td style={{ fontWeight: '700', color: '#059669', fontFamily: 'monospace', textAlign: 'right' }}>
                                                                         {s.is_probono ? (
-                                                                            <span style={{ backgroundColor: '#0d9488', color: '#fff', padding: '2px 8px', borderRadius: '12px', fontSize: '0.7rem', fontWeight: 'bold' }}>Pro-Bono</span>
+                                                                            <span style={{ backgroundColor: '#0d9488', color: '#fff', padding: '2px 8px', borderRadius: '12px', fontSize: '0.78rem', fontWeight: 'bold' }}>Pro-Bono</span>
                                                                         ) : (
                                                                             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '2px' }}>
                                                                                 <span>{formatCurrency(v.fullTotal)}</span>
@@ -5800,14 +5800,14 @@ const SurgeryScheduler = ({
                                                                                     <button
                                                                                         type="button"
                                                                                         onClick={(e) => { e.stopPropagation(); setEstimateModalData({ mrn: v.rawMrn || v.patientMrn, patientName: v.rawPatientName || v.patientName, surgeonName: v.surgeonName, displayTitle: v.displayTitle, ...v.estimateDetails }); }}
-                                                                                        style={{ background: 'none', border: 'none', padding: 0, fontSize: '0.62rem', fontWeight: 500, color: 'var(--text-muted)', textDecoration: 'underline dotted', cursor: 'pointer', fontFamily: 'monospace' }}
+                                                                                        style={{ background: 'none', border: 'none', padding: 0, fontSize: '0.75rem', fontWeight: 500, color: 'var(--text-muted)', textDecoration: 'underline dotted', cursor: 'pointer', fontFamily: 'monospace' }}
                                                                                         title="Click for full estimate calculation details"
                                                                                     >
                                                                                         Est. {formatCurrency(v.expectedTotal)}
                                                                                     </button>
                                                                                 )}
                                                                                 {v.overpaymentAmount > 0 && (
-                                                                                    <span style={{ fontSize: '0.62rem', fontWeight: 700, color: '#b45309' }}>
+                                                                                    <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#b45309' }}>
                                                                                         Overpaid +{formatCurrency(v.overpaymentAmount)}
                                                                                     </span>
                                                                                 )}
@@ -5823,7 +5823,7 @@ const SurgeryScheduler = ({
                                                                         <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                                                                             <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap' }}>
                                                                                 {v.isSelfPay && (
-                                                                                    <span style={{ ...getBillingStatusPillStyle('SELF_PAY'), padding: '2px 8px', borderRadius: '999px', fontSize: '0.68rem', fontWeight: 700, letterSpacing: '0.02em' }}>
+                                                                                    <span style={{ ...getBillingStatusPillStyle('SELF_PAY'), padding: '2px 8px', borderRadius: '999px', fontSize: '0.75rem', fontWeight: 700, letterSpacing: '0.02em' }}>
                                                                                         SELF-PAY
                                                                                     </span>
                                                                                 )}
@@ -5832,7 +5832,7 @@ const SurgeryScheduler = ({
                                                                                         ...getBillingStatusPillStyle(v.primaryBillingStatus),
                                                                                         padding: '2px 8px',
                                                                                         borderRadius: '999px',
-                                                                                        fontSize: '0.68rem',
+                                                                                        fontSize: '0.75rem',
                                                                                         fontWeight: 700,
                                                                                         letterSpacing: '0.02em'
                                                                                     }}
@@ -5840,12 +5840,12 @@ const SurgeryScheduler = ({
                                                                                     {v.primaryBillingStatus}
                                                                                 </span>
                                                                                 {!v.isSelfPay && v.billing.claimStatus && v.billing.claimStatus !== v.primaryBillingStatus && (
-                                                                                    <span style={{ fontSize: '0.66rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
+                                                                                    <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
                                                                                         {v.billing.claimStatus}
                                                                                     </span>
                                                                                 )}
                                                                             </div>
-                                                                            <div style={{ fontSize: '0.68rem', color: 'var(--text-secondary)', lineHeight: 1.35, fontFamily: 'monospace' }}>
+                                                                            <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', lineHeight: 1.35, fontFamily: 'monospace' }}>
                                                                                 {!v.isSelfPay && (
                                                                                     <div>
                                                                                         <span style={{ color: '#047857', fontWeight: 600 }}>Ins: {formatCurrency(v.billing.insurancePaid)}</span>
@@ -5859,18 +5859,18 @@ const SurgeryScheduler = ({
                                                                                     <span style={{ color: v.billing.patientBalance > 0 ? '#b45309' : 'var(--text-secondary)' }}>{formatCurrency(v.billing.patientBalance)} bal</span>
                                                                                 </div>
                                                                                 {v.billing.patientPrepayment > 0 && (
-                                                                                    <div style={{ fontSize: '0.64rem', color: '#0f766e', fontWeight: 700 }}>
+                                                                                    <div style={{ fontSize: '0.75rem', color: '#0f766e', fontWeight: 700 }}>
                                                                                         Prepaid: {formatCurrency(v.billing.patientPrepayment)}{v.billing.prepaymentDate ? ` (${v.billing.prepaymentDate})` : ''}
                                                                                     </div>
                                                                                 )}
                                                                                 {v.billing.discount > 0 && (
-                                                                                    <div style={{ fontSize: '0.64rem', color: '#0f766e', fontWeight: 600 }}>
+                                                                                    <div style={{ fontSize: '0.75rem', color: '#0f766e', fontWeight: 600 }}>
                                                                                         Discount: {formatCurrency(v.billing.discount)}
                                                                                     </div>
                                                                                 )}
                                                                             </div>
                                                                             {!v.isSelfPay && Array.isArray(v.billing.carcCodes) && v.billing.carcCodes.length > 0 && (
-                                                                                <div style={{ fontSize: '0.64rem', color: '#b45309', fontWeight: 700 }}>
+                                                                                <div style={{ fontSize: '0.75rem', color: '#b45309', fontWeight: 700 }}>
                                                                                     CARC: {v.billing.carcCodes.join(', ')}
                                                                                 </div>
                                                                             )}
@@ -6015,12 +6015,12 @@ const SurgeryScheduler = ({
                                     <CreditCard size={18} style={{ color: '#0d9488' }} />
                                     <span>{billingIsSelfPay ? 'Self-Pay Billing & Payment' : 'Billing & Payment'} — {billingIdentity.displayTitle}</span>
                                     {billingIsSelfPay && (
-                                        <span style={{ ...getBillingStatusPillStyle('SELF_PAY'), fontSize: '0.68rem', fontWeight: 700, padding: '2px 8px', borderRadius: '999px' }}>
+                                        <span style={{ ...getBillingStatusPillStyle('SELF_PAY'), fontSize: '0.75rem', fontWeight: 700, padding: '2px 8px', borderRadius: '999px' }}>
                                             Self-Pay — No Insurance Claim
                                         </span>
                                     )}
                                 </h3>
-                                <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary, #64748b)', marginTop: '2px' }}>
+                                <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary, #64748b)', marginTop: '2px' }}>
                                     {billingIdentity.surgeonName} · {billingModalSurgery.date || '—'}
                                 </div>
                             </div>
@@ -6046,9 +6046,9 @@ const SurgeryScheduler = ({
                                     marginBottom: '14px',
                                     fontSize: '0.8rem',
                                     fontWeight: 600,
-                                    background: '#fef2f2',
-                                    color: '#b91c1c',
-                                    border: '1px solid #fecaca'
+                                    background: 'var(--status-danger-bg, rgba(185, 28, 28, 0.1))',
+                                    color: 'var(--danger-color, #b91c1c)',
+                                    border: '1px solid var(--status-danger-border, rgba(185, 28, 28, 0.3))'
                                 }}
                             >
                                 <AlertCircle size={16} style={{ flexShrink: 0, marginTop: '1px' }} />
@@ -6376,7 +6376,7 @@ const SurgeryScheduler = ({
                                 <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)' }}>
                                     Estimate Breakdown — {estimateModalData.displayTitle || `${estimateModalData.mrn ? `MRN ${estimateModalData.mrn}` : `Case #${estimateModalData.caseId}`}${estimateModalData.patientName ? ` · ${estimateModalData.patientName}` : ''}`}
                                 </h3>
-                                <p style={{ margin: '2px 0 0 0', fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                                <p style={{ margin: '2px 0 0 0', fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
                                     {estimateModalData.caseDate} · {estimateModalData.surgeonName || estimateModalData.doctorName || '—'} · CPTs: {estimateModalData.cptCodes?.length ? estimateModalData.cptCodes.join(', ') : 'None'}
                                 </p>
                             </div>
@@ -6385,28 +6385,28 @@ const SurgeryScheduler = ({
 
                         <div style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: '14px', fontSize: '0.84rem' }}>
                             <div style={{ padding: '10px 12px', borderRadius: '8px', background: 'rgba(15, 118, 110, 0.08)', border: '1px solid rgba(15, 118, 110, 0.25)' }}>
-                                <div style={{ fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase', color: '#0f766e', letterSpacing: '0.03em' }}>
+                                <div style={{ fontSize: '0.78rem', fontWeight: 700, textTransform: 'uppercase', color: '#0f766e', letterSpacing: '0.03em' }}>
                                     Winning Estimate Rule
                                 </div>
                                 <div style={{ fontWeight: 700, color: 'var(--text-primary)', marginTop: '2px' }}>{estimateModalData.source}</div>
-                                <div style={{ fontFamily: 'monospace', fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '4px' }}>
+                                <div style={{ fontFamily: 'monospace', fontSize: '0.8125rem', color: 'var(--text-secondary)', marginTop: '4px' }}>
                                     {estimateModalData.formula} = <strong>{formatCurrency(estimateModalData.expectedTotal)}</strong>
                                 </div>
                             </div>
 
                             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '8px' }}>
                                 <div style={{ padding: '10px 12px', borderRadius: '8px', background: 'var(--bg-main)', border: '1px solid var(--border-color)' }}>
-                                    <div style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-muted)' }}>ESTIMATED PRICE (SHOWN AS EST.)</div>
+                                    <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-muted)' }}>ESTIMATED PRICE (SHOWN AS EST.)</div>
                                     <div style={{ fontSize: '1.15rem', fontWeight: 700, fontFamily: 'monospace', color: 'var(--text-primary)' }}>{formatCurrency(estimateModalData.expectedTotal)}</div>
                                 </div>
                                 <div style={{ padding: '10px 12px', borderRadius: '8px', background: 'rgba(21, 128, 61, 0.08)', border: '1px solid rgba(21, 128, 61, 0.25)' }}>
-                                    <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#15803d' }}>DISPLAYED TOTAL ({String(estimateModalData.priceBasis || '').toUpperCase()})</div>
+                                    <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#15803d' }}>DISPLAYED TOTAL ({String(estimateModalData.priceBasis || '').toUpperCase()})</div>
                                     <div style={{ fontSize: '1.15rem', fontWeight: 700, fontFamily: 'monospace', color: '#15803d' }}>{formatCurrency(estimateModalData.fullTotal)}</div>
                                 </div>
                             </div>
 
                             <div style={{ border: '1px solid var(--border-color)', borderRadius: '8px', overflow: 'hidden' }}>
-                                <div style={{ padding: '8px 12px', background: 'var(--bg-main)', fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
+                                <div style={{ padding: '8px 12px', background: 'var(--bg-main)', fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
                                     Saved Priority Source Values
                                 </div>
                                 <table className="data-table" style={{ fontSize: '0.8rem' }}>
@@ -6424,7 +6424,7 @@ const SurgeryScheduler = ({
                             </div>
 
                             <div style={{ border: '1px solid var(--border-color)', borderRadius: '8px', overflow: 'hidden' }}>
-                                <div style={{ padding: '8px 12px', background: 'var(--bg-main)', fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
+                                <div style={{ padding: '8px 12px', background: 'var(--bg-main)', fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
                                     Cost Inputs Saved on Case (Included if Toggle Was ON: {estimateModalData.includeLaborSuppliesFlag === true ? 'YES' : estimateModalData.includeLaborSuppliesFlag === false ? 'NO' : '—'})
                                 </div>
                                 <table className="data-table" style={{ fontSize: '0.8rem' }}>
@@ -6436,7 +6436,7 @@ const SurgeryScheduler = ({
                             </div>
 
                             <div style={{ border: '1px solid var(--border-color)', borderRadius: '8px', overflow: 'hidden' }}>
-                                <div style={{ padding: '8px 12px', background: 'var(--bg-main)', fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
+                                <div style={{ padding: '8px 12px', background: 'var(--bg-main)', fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
                                     Billing &amp; Collections Comparison
                                 </div>
                                 <table className="data-table" style={{ fontSize: '0.8rem' }}>

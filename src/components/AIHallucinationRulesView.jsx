@@ -20,27 +20,15 @@ import {
   HelpCircle,
   Play,
   Search,
-  Filter,
-  Check,
-  X,
-  Code2,
-  ArrowRight,
-  ExternalLink,
-  ChevronRight,
-  RefreshCw,
-  Sliders,
-  FileText
+  X
 } from 'lucide-react';
 import {
-  GUARDRAILS_CATALOG,
   INTERCEPT_TYPES,
-  ACTIONS_TAKEN,
   UNKNOWN_TEMPLATES,
   getGuardrailCatalog,
   getInterceptLogs,
   getHallucinationTelemetry,
-  validateAiResponse,
-  generateStructuredUnknown
+  validateAiResponse
 } from '../services/aiHallucinationRulesService.js';
 import { getCaseNetRevenue, getCaseGrossCharge } from '../services/liveCaseLogAnalyticsService.js';
 import './AIHallucinationRulesView.css';
@@ -59,7 +47,7 @@ export default function AIHallucinationRulesView({ activeFacility = 'fac-naples-
   const [interceptTypeFilter, setInterceptTypeFilter] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedIncident, setSelectedIncident] = useState(null);
-  const [toastMessage, setToastMessage] = useState(null);
+  const [toastMessage] = useState(null);
 
   // Sandbox State
   const [sandboxPrompt, setSandboxPrompt] = useState(
@@ -94,11 +82,6 @@ export default function AIHallucinationRulesView({ activeFacility = 'fac-naples-
       searchQuery
     });
   }, [facId, interceptTypeFilter, searchQuery, toastMessage]);
-
-  const showToast = (msg) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3500);
-  };
 
   const handleTestSandbox = (preset) => {
     let candText = sandboxCandidateText;

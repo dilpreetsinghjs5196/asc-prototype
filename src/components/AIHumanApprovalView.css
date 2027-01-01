@@ -99,7 +99,7 @@
 }
 
 .card-label {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 700;
   color: var(--text-secondary, #64748b);
   text-transform: uppercase;
@@ -193,7 +193,7 @@
   justify-content: space-between;
   border-top: 1px solid var(--border-color, #e2e8f0);
   padding-top: 6px;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   color: var(--text-secondary, #64748b);
   gap: 8px;
   min-width: 0;
@@ -214,7 +214,7 @@
 .rate-badge {
   color: #0284c7;
   font-weight: 600;
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   flex-shrink: 0;
 }
 
@@ -223,7 +223,7 @@
 }
 
 .status-pill {
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   font-weight: 600;
   padding: 2px 6px;
   border-radius: 4px;
@@ -283,14 +283,14 @@
   gap: 6px;
 }
 
-.tab-btn {
+.aiha-container .tab-btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   background: none;
   border: 1px solid transparent;
   padding: 6px 14px;
-  font-size: 0.8125rem;
+  font-size: 0.92rem;
   font-weight: 600;
   color: var(--text-secondary, #64748b);
   border-radius: 6px;
@@ -298,28 +298,28 @@
   transition: all 0.2s ease;
 }
 
-.tab-btn:hover {
+.aiha-container .tab-btn:hover {
   background-color: var(--bg-card-hover, #f1f5f9);
   color: var(--text-primary, #0f172a);
 }
 
-[data-theme="dark"] .tab-btn {
+[data-theme="dark"] .aiha-container .tab-btn {
   color: #94a3b8;
 }
 
-[data-theme="dark"] .tab-btn:hover {
+[data-theme="dark"] .aiha-container .tab-btn:hover {
   background-color: #273549;
   color: #f8fafc;
 }
 
-.tab-btn.active {
+.aiha-container .tab-btn.active {
   background-color: var(--bg-card, #ffffff);
   border-color: var(--border-color, #cbd5e1);
   color: var(--color-blue, #0284c7);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
 }
 
-[data-theme="dark"] .tab-btn.active {
+[data-theme="dark"] .aiha-container .tab-btn.active {
   background-color: #1e293b;
   border-color: #334155;
   color: #38bdf8;
@@ -347,7 +347,7 @@
   background-color: var(--bg-subtab, #f1f5f9);
   border: 1px solid var(--border-color, #e2e8f0);
   color: var(--text-secondary, #64748b);
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 600;
   padding: 5px 12px;
   border-radius: 9999px;
@@ -481,7 +481,7 @@
 }
 
 .request-code {
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   color: #0284c7;
   background-color: rgba(2, 132, 199, 0.08);
   border: 1px solid rgba(2, 132, 199, 0.2);
@@ -544,7 +544,7 @@
 }
 
 .b-lbl {
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   color: var(--text-secondary, #64748b);
   text-transform: uppercase;
   font-weight: 600;
@@ -603,7 +603,7 @@
 }
 
 .chain-label {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 600;
   color: var(--text-secondary, #64748b);
   text-transform: uppercase;
@@ -637,7 +637,7 @@
   background-color: var(--color-blue, #0284c7);
   border: 1px solid #0284c7;
   color: #ffffff;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   padding: 7px 12px;
   border-radius: 6px;
@@ -658,7 +658,7 @@
   background-color: #059669;
   border: 1px solid #059669;
   color: #ffffff;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   padding: 7px 12px;
   border-radius: 6px;
@@ -678,7 +678,7 @@
   background-color: rgba(220, 38, 38, 0.1);
   border: 1px solid #dc2626;
   color: #dc2626;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 600;
   padding: 4px 8px;
   border-radius: 4px;
@@ -748,7 +748,7 @@
 .executions-table th {
   background-color: var(--bg-subtab, #f8fafc);
   color: var(--text-secondary, #64748b);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 600;
   text-transform: uppercase;
   padding: 10px 14px;
@@ -817,7 +817,7 @@
 }
 
 .tier-code {
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   color: #0284c7;
   background-color: rgba(2, 132, 199, 0.08);
   border: 1px solid rgba(2, 132, 199, 0.2);
@@ -832,7 +832,7 @@
 }
 
 .m-exposure {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   color: #059669;
 }
@@ -870,7 +870,7 @@
 .rule-row {
   display: flex;
   justify-content: space-between;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
 }
 
 .r-lbl {
@@ -958,7 +958,7 @@
   background-color: var(--color-blue, #0284c7);
   border: 1px solid #0284c7;
   color: #ffffff;
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   padding: 7px 14px;
   border-radius: 6px;
@@ -977,7 +977,7 @@
   background: none;
   border: 1px solid var(--border-color, #cbd5e1);
   color: var(--text-secondary, #64748b);
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   padding: 7px 14px;
   border-radius: 6px;
@@ -1005,7 +1005,7 @@
   background-color: #dc2626;
   border: 1px solid #dc2626;
   color: #ffffff;
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   padding: 7px 14px;
   border-radius: 6px;
@@ -1050,7 +1050,7 @@
   box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.7);
 }
 
-.modal-header {
+.aiha-container .modal-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -1058,7 +1058,7 @@
   border-bottom: 1px solid var(--border-color, #e2e8f0);
 }
 
-[data-theme="dark"] .modal-header {
+[data-theme="dark"] .aiha-container .modal-header {
   border-bottom-color: #334155;
 }
 
@@ -1096,7 +1096,7 @@
   color: #f8fafc;
 }
 
-.modal-body {
+.aiha-container .modal-body {
   padding: 16px 20px;
   overflow-y: auto;
   display: flex;
@@ -1104,19 +1104,19 @@
   gap: 14px;
 }
 
-.form-group {
+.aiha-container .form-group {
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
 
-.form-label {
-  font-size: 0.75rem;
+.aiha-container .form-label {
+  font-size: 0.8125rem;
   font-weight: 600;
   color: var(--text-secondary, #64748b);
 }
 
-[data-theme="dark"] .form-label {
+[data-theme="dark"] .aiha-container .form-label {
   color: #94a3b8;
 }
 
@@ -1146,7 +1146,7 @@
   min-height: 60px;
 }
 
-.modal-footer {
+.aiha-container .modal-footer {
   display: flex;
   justify-content: flex-end;
   gap: 10px;
@@ -1155,7 +1155,7 @@
   background-color: var(--bg-subtab, #f8fafc);
 }
 
-[data-theme="dark"] .modal-footer {
+[data-theme="dark"] .aiha-container .modal-footer {
   background-color: #0f172a;
   border-top-color: #334155;
 }

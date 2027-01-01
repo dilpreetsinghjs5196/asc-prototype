@@ -5,21 +5,14 @@ import {
   AlertTriangle,
   AlertCircle,
   Search,
-  Filter,
   RefreshCw,
   Info,
-  Calendar,
   DollarSign,
-  TrendingUp,
   Sliders,
-  ChevronRight,
-  Layers,
   ArrowRightLeft,
   X,
   FileCheck,
-  Building2,
   Users,
-  Activity,
   BarChart3,
   PieChart
 } from 'lucide-react';
@@ -28,7 +21,6 @@ import {
   TURNOVER_STATUSES,
   DELAY_REASONS,
   DEFAULT_HOURLY_RUN_RATE,
-  calculateTurnoverDuration,
   determineTurnoverType,
   calculateTurnoverVariance,
   classifyTurnoverStatus,
@@ -272,15 +264,6 @@ export default function TurnoverMetricsView({ surgeries: propSurgeries, patients
       }
     });
     return Array.from(map.entries());
-  }, [turnoverEvents]);
-
-  const availableSpecialties = useMemo(() => {
-    const set = new Set();
-    turnoverEvents.forEach(e => {
-      if (e.priorSpecialtyCode) set.add(e.priorSpecialtyCode);
-      if (e.nextSpecialtyCode) set.add(e.nextSpecialtyCode);
-    });
-    return Array.from(set).sort();
   }, [turnoverEvents]);
 
   // Filtered Events
@@ -729,7 +712,7 @@ export default function TurnoverMetricsView({ surgeries: propSurgeries, patients
                       </td>
                     </tr>
                   ) : (
-                    paretoData.map((item, idx) => {
+                    paretoData.map((item) => {
                       return (
                         <tr key={item.code} className="to-table-row">
                           <td>

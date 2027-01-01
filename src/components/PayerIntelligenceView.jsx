@@ -1,8 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import {
-  CreditCard,
   DollarSign,
-  TrendingUp,
   AlertTriangle,
   AlertCircle,
   Search,
@@ -12,11 +10,7 @@ import {
   X,
   CheckCircle2,
   Sliders,
-  Layers,
-  ArrowRight,
-  ShieldCheck,
   ShieldAlert,
-  Award,
   Sparkles,
   BarChart2,
   Clock,
@@ -135,20 +129,21 @@ export default function PayerIntelligenceView({
         const totalUnderpay = Math.max(0, Number(facilityKpis.totalUnderpayment || 0));
         const totalAged90 = Math.max(0, Number(facilityKpis.totalAgedArOver90 || 0));
         const totalAr = Math.max(0, Number(facilityKpis.totalAr || 0));
-        const donutColors = ['#3b82f6', '#06b6d4', '#a855f7', '#6366f1', '#10b981', '#f59e0b'];
+        const donutColors = ['#0f766e', '#0284c7', '#059669', '#d97706', '#06b6d4', '#475569'];
 
         const sortedByBilled = [...filteredPayers]
           .sort((a, b) => Number(b.totalBilledAmount || b.totalBilledCharges || b.billedCharges || 0) - Number(a.totalBilledAmount || a.totalBilledCharges || a.billedCharges || 0));
         const topMix = sortedByBilled.slice(0, 6);
         const mixTotal = Math.max(1, topMix.reduce((s, p) => s + Number(p.totalBilledAmount || p.totalBilledCharges || p.billedCharges || 0), 0));
-        let runningPct = 0;
-        const gradientStops = topMix.map((p, idx) => {
+        const gradientStops = topMix.reduce((acc, p, idx) => {
           const val = Number(p.totalBilledAmount || p.totalBilledCharges || p.billedCharges || 0);
           const pct = (val / mixTotal) * 100;
-          const start = runningPct;
-          runningPct += pct;
-          return `${donutColors[idx % donutColors.length]} ${start.toFixed(1)}% ${runningPct.toFixed(1)}%`;
-        }).join(', ');
+          const start = acc.cursor;
+          const end = start + pct;
+          acc.stops.push(`${donutColors[idx % donutColors.length]} ${start.toFixed(1)}% ${end.toFixed(1)}%`);
+          acc.cursor = end;
+          return acc;
+        }, { cursor: 0, stops: [] }).stops.join(', ');
 
         const topVariance = [...filteredPayers]
           .map((p) => {
@@ -180,49 +175,49 @@ export default function PayerIntelligenceView({
                   <Sparkles size={18} color="#93c5fd" />
                 </div>
                 <div>
-                  <div style={{ fontSize: '1.18rem', fontWeight: 800, lineHeight: 1.15 }}>Payers &amp; Contracts</div>
-                  <div style={{ fontSize: '0.76rem', color: 'rgba(255,255,255,0.82)' }}>
+                  <div style={{ fontSize: '1.3rem', fontWeight: 800, lineHeight: 1.15 }}>Payers &amp; Contracts</div>
+                  <div style={{ fontSize: '0.85rem', color: 'rgba(255,255,255,0.88)' }}>
                     Contract intelligence and payer performance. Analyze rates, realization, denials, and opportunities.
                   </div>
                 </div>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.74rem' }}>
-                <span style={{ background: 'rgba(255,255,255,0.16)', border: '1px solid rgba(255,255,255,0.28)', borderRadius: '999px', padding: '4px 10px', fontWeight: 700 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.8125rem' }}>
+                <span style={{ background: 'rgba(255,255,255,0.16)', border: '1px solid rgba(255,255,255,0.28)', borderRadius: '999px', padding: '5px 12px', fontWeight: 700, whiteSpace: 'nowrap' }}>
                   {filteredPayers.length} Active Payers
                 </span>
               </div>
             </div>
 
             {/* 2. 6-Card KPI Strip */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '10px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(195px, 1fr))', gap: '10px' }}>
               {[
-                { label: 'Active Payers', val: String(filteredPayers.length), sub: `${payers.length} total in portfolio`, color: '#1d4ed8' },
+                { label: 'Active Payers', val: String(filteredPayers.length), sub: `${payers.length} total in portfolio`, color: '#0f766e' },
                 { label: 'Billed Revenue', val: formatCurrency(totalBilled), sub: `Collected: ${fmtShortUsd(totalCollected)}`, color: '#0284c7' },
                 { label: 'Billed vs. Collected', val: `${varianceAmt >= 0 ? '+' : '-'}${fmtShortUsd(Math.abs(varianceAmt))}`, sub: `${variancePct}% variance`, color: varianceAmt >= 0 ? '#059669' : '#dc2626' },
                 { label: 'Denial Rate', val: `${facilityKpis.avgDenialRate}%`, sub: `Target ≤ ${PAYER_BENCHMARKS.MAX_DENIAL_RATE_PCT}%`, color: facilityKpis.avgDenialRate <= PAYER_BENCHMARKS.MAX_DENIAL_RATE_PCT ? '#059669' : '#d97706' },
                 { label: 'Underpayment Var.', val: formatCurrency(totalUnderpay), sub: 'Contractual leakage', color: '#dc2626' },
-                { label: 'Aged AR > 90 Days', val: formatCurrency(totalAged90), sub: `${facilityKpis.agedArOver90Pct}% of ${fmtShortUsd(totalAr)}`, color: '#7c3aed' }
+                { label: 'Aged AR > 90 Days', val: formatCurrency(totalAged90), sub: `${facilityKpis.agedArOver90Pct}% of ${fmtShortUsd(totalAr)}`, color: '#b45309' }
               ].map((k) => (
-                <div key={k.label} style={{ background: 'var(--bg-card)', border: '1px solid var(--border-card)', borderRadius: '12px', padding: '11px 13px', display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                  <span style={{ fontSize: '0.68rem', fontWeight: 600, color: 'var(--text-secondary)' }}>{k.label}</span>
-                  <span style={{ fontSize: '1.22rem', fontWeight: 800, color: k.color }}>{k.val}</span>
-                  <span style={{ fontSize: '0.66rem', color: 'var(--text-muted)' }}>{k.sub}</span>
+                <div key={k.label} style={{ background: 'var(--bg-card)', border: '1px solid var(--border-card)', borderRadius: '12px', padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: '3px', minWidth: 0 }}>
+                  <span style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-secondary)' }}>{k.label}</span>
+                  <span style={{ fontSize: '1.45rem', fontWeight: 800, color: k.color, overflowWrap: 'anywhere' }}>{k.val}</span>
+                  <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>{k.sub}</span>
                 </div>
               ))}
             </div>
 
             {/* 3. Middle 3-Column Row: Payer Mix Donut + Contract Performance + Top Variance Issues */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(250px, 1.05fr) minmax(0, 1.65fr) minmax(230px, 0.95fr)', gap: '12px' }}>
+            <div className="payer-exec-grid">
               {/* Payer Mix Donut */}
-              <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-card)', borderRadius: '14px', padding: '14px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                <div style={{ fontWeight: 800, fontSize: '0.86rem', color: 'var(--text-primary)' }}>Payer Mix (Billed Revenue)</div>
+              <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-card)', borderRadius: '14px', padding: '14px', display: 'flex', flexDirection: 'column', gap: '10px', minWidth: 0 }}>
+                <div style={{ fontWeight: 800, fontSize: '0.92rem', color: 'var(--text-primary)' }}>Payer Mix (Billed Revenue)</div>
                 {topMix.length === 0 ? (
-                  <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', padding: '20px 0' }}>No payer data available.</div>
+                  <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', padding: '20px 0' }}>No payer data available.</div>
                 ) : (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' }}>
                     <div style={{
-                      width: '104px',
-                      height: '104px',
+                      width: '128px',
+                      height: '128px',
                       borderRadius: '50%',
                       background: `conic-gradient(${gradientStops})`,
                       display: 'flex',
@@ -231,28 +226,29 @@ export default function PayerIntelligenceView({
                       flexShrink: 0
                     }}>
                       <div style={{
-                        width: '66px',
-                        height: '66px',
+                        width: '84px',
+                        height: '84px',
                         borderRadius: '50%',
                         background: 'var(--bg-card)',
                         display: 'flex',
                         flexDirection: 'column',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        textAlign: 'center'
+                        textAlign: 'center',
+                        padding: '4px'
                       }}>
-                        <span style={{ fontSize: '0.78rem', fontWeight: 800, color: 'var(--text-primary)' }}>{fmtShortUsd(totalBilled)}</span>
-                        <span style={{ fontSize: '0.56rem', color: 'var(--text-muted)' }}>Billed</span>
+                        <span style={{ fontSize: '0.875rem', fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1.15 }}>{fmtShortUsd(totalBilled)}</span>
+                        <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '2px' }}>Billed</span>
                       </div>
                     </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', flex: 1, minWidth: '120px', fontSize: '0.7rem' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', flex: 1, minWidth: '130px', fontSize: '0.8125rem' }}>
                       {topMix.map((p, idx) => {
                         const val = Number(p.totalBilledAmount || p.totalBilledCharges || p.billedCharges || 0);
                         const pct = Math.round((val / mixTotal) * 100);
                         return (
                           <div key={p.payerName} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
-                            <span style={{ display: 'flex', alignItems: 'center', gap: '5px', minWidth: 0 }}>
-                              <span style={{ width: '8px', height: '8px', borderRadius: '2px', background: donutColors[idx % donutColors.length], flexShrink: 0 }} />
+                            <span style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
+                              <span style={{ width: '9px', height: '9px', borderRadius: '2px', background: donutColors[idx % donutColors.length], flexShrink: 0 }} />
                               <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: 'var(--text-primary)' }}>{p.payerName}</span>
                             </span>
                             <span style={{ fontWeight: 700, color: 'var(--text-secondary)', flexShrink: 0 }}>{pct}%</span>
@@ -265,20 +261,20 @@ export default function PayerIntelligenceView({
               </div>
 
               {/* Contract Performance by Payer */}
-              <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-card)', borderRadius: '14px', padding: '14px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-card)', borderRadius: '14px', padding: '14px', display: 'flex', flexDirection: 'column', gap: '8px', minWidth: 0 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ fontWeight: 800, fontSize: '0.86rem', color: 'var(--text-primary)' }}>Contract Performance by Payer</span>
-                  <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>Top {Math.min(6, sortedByBilled.length)}</span>
+                  <span style={{ fontWeight: 800, fontSize: '0.92rem', color: 'var(--text-primary)' }}>Contract Performance by Payer</span>
+                  <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>Top {Math.min(6, sortedByBilled.length)}</span>
                 </div>
-                <div style={{ overflowX: 'auto' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.74rem' }}>
+                <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.84rem' }}>
                     <thead>
-                      <tr style={{ color: 'var(--text-muted)', borderBottom: '1px solid var(--border-card)', textAlign: 'left' }}>
-                        <th style={{ padding: '5px 4px' }}>Payer</th>
-                        <th style={{ padding: '5px 4px', textAlign: 'right' }}>Billed</th>
-                        <th style={{ padding: '5px 4px', textAlign: 'right' }}>Collected</th>
-                        <th style={{ padding: '5px 4px', textAlign: 'right' }}>Realized</th>
-                        <th style={{ padding: '5px 4px', textAlign: 'right' }}>Denial</th>
+                      <tr style={{ color: 'var(--text-muted)', borderBottom: '1px solid var(--border-card)', textAlign: 'left', fontSize: '0.8125rem' }}>
+                        <th style={{ padding: '6px 5px' }}>Payer</th>
+                        <th style={{ padding: '6px 5px', textAlign: 'right' }}>Billed</th>
+                        <th style={{ padding: '6px 5px', textAlign: 'right' }}>Collected</th>
+                        <th style={{ padding: '6px 5px', textAlign: 'right' }}>Realized</th>
+                        <th style={{ padding: '6px 5px', textAlign: 'right' }}>Denial</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -289,11 +285,11 @@ export default function PayerIntelligenceView({
                         const den = p.firstPassDenialRatePct ?? 0;
                         return (
                           <tr key={p.payerName} style={{ borderBottom: '1px solid var(--border-card)' }}>
-                            <td style={{ padding: '6px 4px', fontWeight: 700, color: 'var(--text-primary)', whiteSpace: 'nowrap' }}>{p.payerName}</td>
-                            <td style={{ padding: '6px 4px', textAlign: 'right', color: 'var(--text-primary)' }}>{fmtShortUsd(b)}</td>
-                            <td style={{ padding: '6px 4px', textAlign: 'right', fontWeight: 700, color: '#059669' }}>{fmtShortUsd(c)}</td>
-                            <td style={{ padding: '6px 4px', textAlign: 'right', fontWeight: 700, color: Number(real) >= 50 ? '#059669' : '#d97706' }}>{Number(real).toFixed(1)}%</td>
-                            <td style={{ padding: '6px 4px', textAlign: 'right', color: Number(den) > 8 ? '#dc2626' : 'var(--text-secondary)' }}>{Number(den).toFixed(1)}%</td>
+                            <td style={{ padding: '7px 5px', fontWeight: 700, color: 'var(--text-primary)', whiteSpace: 'nowrap' }}>{p.payerName}</td>
+                            <td style={{ padding: '7px 5px', textAlign: 'right', color: 'var(--text-primary)' }}>{fmtShortUsd(b)}</td>
+                            <td style={{ padding: '7px 5px', textAlign: 'right', fontWeight: 700, color: '#059669' }}>{fmtShortUsd(c)}</td>
+                            <td style={{ padding: '7px 5px', textAlign: 'right', fontWeight: 700, color: Number(real) >= 50 ? '#059669' : '#d97706' }}>{Number(real).toFixed(1)}%</td>
+                            <td style={{ padding: '7px 5px', textAlign: 'right', color: Number(den) > 8 ? '#dc2626' : 'var(--text-secondary)' }}>{Number(den).toFixed(1)}%</td>
                           </tr>
                         );
                       })}
@@ -303,14 +299,14 @@ export default function PayerIntelligenceView({
               </div>
 
               {/* Top Payer Variance Issues */}
-              <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-card)', borderRadius: '14px', padding: '14px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                <div style={{ fontWeight: 800, fontSize: '0.86rem', color: 'var(--text-primary)' }}>Top Variance Gaps</div>
+              <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-card)', borderRadius: '14px', padding: '14px', display: 'flex', flexDirection: 'column', gap: '8px', minWidth: 0 }}>
+                <div style={{ fontWeight: 800, fontSize: '0.92rem', color: 'var(--text-primary)' }}>Top Variance Gaps</div>
                 {topVariance.length === 0 ? (
-                  <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', padding: '16px 0' }}>No variance data.</div>
+                  <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', padding: '16px 0' }}>No variance data.</div>
                 ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '9px' }}>
                     {topVariance.map((v, i) => (
-                      <div key={v.name} style={{ display: 'flex', flexDirection: 'column', gap: '3px', fontSize: '0.72rem' }}>
+                      <div key={v.name} style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.82rem' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', gap: '6px' }}>
                           <span style={{ fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                             {i + 1}. {v.name}
@@ -318,7 +314,7 @@ export default function PayerIntelligenceView({
                           <span style={{ fontWeight: 700, color: '#dc2626', flexShrink: 0 }}>{fmtShortUsd(v.gap)}</span>
                         </div>
                         <div style={{ height: '6px', borderRadius: '999px', background: 'rgba(148,163,184,0.18)', overflow: 'hidden' }}>
-                          <div style={{ width: `${Math.max(5, Math.round((v.gap / maxGap) * 100))}%`, height: '100%', background: 'linear-gradient(90deg, #6366f1, #ec4899)', borderRadius: '999px' }} />
+                          <div style={{ width: `${Math.max(5, Math.round((v.gap / maxGap) * 100))}%`, height: '100%', background: 'linear-gradient(90deg, #d97706, #dc2626)', borderRadius: '999px' }} />
                         </div>
                       </div>
                     ))}
@@ -331,7 +327,7 @@ export default function PayerIntelligenceView({
             <div style={{
               background: 'linear-gradient(90deg, #064e3b 0%, #0f766e 60%, #047857 100%)',
               borderRadius: '14px',
-              padding: '15px 18px',
+              padding: '16px 18px',
               color: '#fff',
               display: 'grid',
               gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
@@ -339,14 +335,14 @@ export default function PayerIntelligenceView({
               alignItems: 'center'
             }}>
               <div>
-                <div style={{ fontSize: '0.74rem', opacity: 0.8 }}>Total Uncollected &amp; At-Risk Exposure</div>
-                <div style={{ fontSize: '1.65rem', fontWeight: 800, lineHeight: 1.1 }}>{formatCurrency(uncollectedAmt)}</div>
-                <div style={{ fontSize: '0.68rem', opacity: 0.72 }}>Billed minus collected across {filteredPayers.length} payers</div>
+                <div style={{ fontSize: '0.85rem', opacity: 0.88 }}>Total Uncollected &amp; At-Risk Exposure</div>
+                <div style={{ fontSize: '1.75rem', fontWeight: 800, lineHeight: 1.1 }}>{formatCurrency(uncollectedAmt)}</div>
+                <div style={{ fontSize: '0.78rem', opacity: 0.8 }}>Billed minus collected across {filteredPayers.length} payers</div>
               </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', fontSize: '0.72rem' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '0.82rem' }}>
                 <div style={{ display: 'flex', height: '8px', borderRadius: '999px', overflow: 'hidden', background: 'rgba(255,255,255,0.14)' }}>
                   <div style={{ width: `${Math.round((uncollectedAmt / oppTotal) * 100)}%`, background: '#38bdf8' }} />
-                  <div style={{ width: `${Math.round((totalUnderpay / oppTotal) * 100)}%`, background: '#a78bfa' }} />
+                  <div style={{ width: `${Math.round((totalUnderpay / oppTotal) * 100)}%`, background: '#f59e0b' }} />
                   <div style={{ width: `${Math.round((totalAged90 / oppTotal) * 100)}%`, background: '#34d399' }} />
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>• Uncollected Gap</span><strong>{fmtShortUsd(uncollectedAmt)}</strong></div>
@@ -354,10 +350,10 @@ export default function PayerIntelligenceView({
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>• Aged AR &gt; 90 Days</span><strong>{fmtShortUsd(totalAged90)}</strong></div>
               </div>
               <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
-                <button type="button" onClick={() => setActiveTab('scorecard')} style={{ background: '#059669', color: '#fff', border: 'none', borderRadius: '8px', padding: '8px 14px', fontSize: '0.76rem', fontWeight: 700, cursor: 'pointer' }}>
+                <button type="button" onClick={() => setActiveTab('scorecard')} style={{ background: '#059669', color: '#fff', border: 'none', borderRadius: '8px', padding: '9px 15px', fontSize: '0.85rem', fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0 }}>
                   Review Scorecard →
                 </button>
-                <button type="button" onClick={() => setActiveTab('denials_underpayments')} style={{ background: 'rgba(255,255,255,0.16)', color: '#fff', border: '1px solid rgba(255,255,255,0.3)', borderRadius: '8px', padding: '8px 14px', fontSize: '0.76rem', fontWeight: 700, cursor: 'pointer' }}>
+                <button type="button" onClick={() => setActiveTab('denials_underpayments')} style={{ background: 'rgba(255,255,255,0.16)', color: '#fff', border: '1px solid rgba(255,255,255,0.3)', borderRadius: '8px', padding: '9px 15px', fontSize: '0.85rem', fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0 }}>
                   Denials &amp; Underpay
                 </button>
               </div>

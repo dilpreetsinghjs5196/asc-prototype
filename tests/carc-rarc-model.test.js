@@ -4,16 +4,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import carcRarcService, {
+import {
   CARC_GROUP_CODES,
-  ROOT_CAUSE_CATEGORIES,
-  ACTION_WORKFLOWS,
   CARC_CATALOG,
   RARC_CATALOG,
-  COMBINATORIAL_MAPPING_RULES,
   interpretAdjustment,
-  calculateCarcKpis,
-  getBaselineDenialQueue
+  calculateCarcKpis
 } from '../src/lib/carcRarcService.js';
 
 const __filename = fileURLToPath(import.meta.url);

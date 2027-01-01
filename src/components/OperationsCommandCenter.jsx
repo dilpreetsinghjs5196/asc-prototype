@@ -968,7 +968,7 @@ export default function OperationsCommandCenter({
                   </PieChart>
                 </ResponsiveContainer>
               </div>
-              <table className="data-table" style={{ fontSize: '0.78rem' }}>
+              <table className="data-table" style={{ fontSize: '0.8125rem' }}>
                 <thead>
                   <tr>
                     <th>Reason</th>
@@ -1028,7 +1028,7 @@ export default function OperationsCommandCenter({
             <div className="occ-empty-note">All scheduled surgeon-days are well utilized.</div>
           ) : (
             <div className="table-container">
-              <table className="data-table" style={{ fontSize: '0.78rem' }}>
+              <table className="data-table" style={{ fontSize: '0.8125rem' }}>
                 <thead>
                   <tr>
                     <th>Surgeon / Day</th>
@@ -1061,7 +1061,7 @@ export default function OperationsCommandCenter({
             <div className="occ-empty-note">No surgical cases found for this filter.</div>
           ) : (
             <div className="table-container">
-              <table className="data-table" style={{ fontSize: '0.78rem' }}>
+              <table className="data-table" style={{ fontSize: '0.8125rem' }}>
                 <thead>
                   <tr>
                     <th>Case</th>
@@ -1075,10 +1075,10 @@ export default function OperationsCommandCenter({
                     <tr key={c.id}>
                       <td>
                         <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{c.displayTitle}</div>
-                        <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', display: 'flex', flexWrap: 'wrap', gap: '4px', alignItems: 'center', marginTop: '2px' }}>
+                        <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', display: 'flex', flexWrap: 'wrap', gap: '4px', alignItems: 'center', marginTop: '2px' }}>
                           <span>{c.displaySub}</span>
                           {c.cpts && (
-                            <span style={{ fontFamily: 'monospace', fontSize: '0.68rem', padding: '1px 5px', borderRadius: '4px', background: 'rgba(37, 99, 235, 0.08)', color: '#1d4ed8', fontWeight: 600 }}>
+                            <span style={{ fontFamily: 'monospace', fontSize: '0.75rem', padding: '1px 5px', borderRadius: '4px', background: 'rgba(37, 99, 235, 0.08)', color: '#1d4ed8', fontWeight: 600 }}>
                               CPT {c.cpts}
                             </span>
                           )}
@@ -1201,7 +1201,7 @@ export default function OperationsCommandCenter({
                   </h3>
                   <DataConfidenceBadge status={activeKpiModal.badge} compact />
                 </div>
-                <p style={{ margin: '3px 0 0 0', fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
+                <p style={{ margin: '3px 0 0 0', fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
                   {activeKpiModal.benchmark}
                 </p>
               </div>
@@ -1220,13 +1220,13 @@ export default function OperationsCommandCenter({
                 <span style={{ fontSize: '1.8rem', fontWeight: 800, fontFamily: 'monospace', color: '#0f766e' }}>
                   {activeKpiModal.value}
                 </span>
-                <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
+                <span style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
                   {activeKpiModal.sub}
                 </span>
               </div>
 
               <div>
-                <div style={{ fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--text-muted)', marginBottom: '4px' }}>
+                <div style={{ fontSize: '0.78rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--text-muted)', marginBottom: '4px' }}>
                   What This Means
                 </div>
                 <p style={{ margin: 0, color: 'var(--text-primary)', lineHeight: 1.45 }}>
@@ -1235,10 +1235,10 @@ export default function OperationsCommandCenter({
               </div>
 
               <div style={{ padding: '10px 12px', borderRadius: '8px', background: 'var(--bg-main)', border: '1px solid var(--border-color)' }}>
-                <div style={{ fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--text-muted)', marginBottom: '4px' }}>
+                <div style={{ fontSize: '0.78rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--text-muted)', marginBottom: '4px' }}>
                   Live Calculation Formula
                 </div>
-                <div style={{ fontFamily: 'monospace', fontSize: '0.78rem', color: 'var(--text-primary)', lineHeight: 1.4 }}>
+                <div style={{ fontFamily: 'monospace', fontSize: '0.8125rem', color: 'var(--text-primary)', lineHeight: 1.4 }}>
                   {activeKpiModal.formula}
                 </div>
               </div>

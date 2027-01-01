@@ -38,6 +38,19 @@ import { loadFacilityOpexConfig } from '../utils/facilityOpexConfig';
 import { downloadRowsCsv, printReportView } from '../utils/reportExportUtils';
 import './BoardPackageReportView.css';
 
+const buildLiveAuditEntry = (activePackage, targetStatus, signoffNote, telemetry) => {
+  const ts = Date.now();
+  return {
+    id: `bpk-live-aud-${ts}`,
+    from_status: activePackage.package_status,
+    to_status: targetStatus,
+    actor_email: targetStatus === 'CFO_VERIFIED' ? 'cfo@facility.local' : 'board_chair@facility.local',
+    actor_role: targetStatus === 'CFO_VERIFIED' ? 'CFO / Finance' : 'Board Chair',
+    notes: signoffNote || `Board package governance transition to ${targetStatus}.`,
+    sha256_seal: telemetry?.latest_sync_seal || `sha256-bpk-${ts.toString(16)}`,
+  };
+};
+
 const STATUS_BADGE_CLASS = {
   DRAFT: 'bpk-badge-amber',
   CFO_VERIFIED: 'bpk-badge-sky',
@@ -205,15 +218,7 @@ export default function BoardPackageReportView({
     if (!activePackage) return;
     try {
       if (isLiveMode && liveReports) {
-        const entry = {
-          id: `bpk-live-aud-${Date.now()}`,
-          from_status: activePackage.package_status,
-          to_status: targetStatus,
-          actor_email: targetStatus === 'CFO_VERIFIED' ? 'cfo@facility.local' : 'board_chair@facility.local',
-          actor_role: targetStatus === 'CFO_VERIFIED' ? 'CFO / Finance' : 'Board Chair',
-          notes: signoffNote || `Board package governance transition to ${targetStatus}.`,
-          sha256_seal: telemetry?.latest_sync_seal || `sha256-bpk-${Date.now().toString(16)}`,
-        };
+        const entry = buildLiveAuditEntry(activePackage, targetStatus, signoffNote, telemetry);
         setLivePkgStatus(targetStatus);
         setLiveSignoffAudit((prev) => [entry, ...prev]);
         setSignoffNote('');

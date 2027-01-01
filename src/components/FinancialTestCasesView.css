@@ -32,7 +32,7 @@
 }
 
 .ftc-badge-phase {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   padding: 3px 10px;
   border-radius: 999px;
@@ -168,7 +168,7 @@
 }
 
 .ftc-kpi-label {
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.04em;
   color: var(--text-secondary, #64748b);
@@ -196,7 +196,7 @@
 
 .ftc-kpi-meta {
   margin-top: 4px;
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary, #64748b);
 }
 
@@ -336,7 +336,7 @@
 .ftc-cell-code {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-weight: 700;
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   color: #0284c7;
 }
 
@@ -350,7 +350,7 @@
 }
 
 .ftc-cell-formula {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary, #64748b);
 }
 
@@ -363,7 +363,7 @@
   display: inline-block;
   padding: 2px 8px;
   border-radius: 999px;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 700;
 }
 
@@ -400,7 +400,7 @@
   gap: 4px;
   padding: 3px 8px;
   border-radius: 999px;
-  font-size: 0.74rem;
+  font-size: 0.78rem;
   font-weight: 700;
 }
 
@@ -435,7 +435,7 @@
   border: 1px solid var(--border-color, #cbd5e1);
   background: var(--bg-input, #ffffff);
   color: var(--text-primary, #0f172a);
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
 }
 
 [data-theme='dark'] .ftc-input-sm {
@@ -453,7 +453,7 @@
   border: 1px solid var(--border-color, #cbd5e1);
   background: transparent;
   color: inherit;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   cursor: pointer;
 }
@@ -496,14 +496,14 @@
 
 .ftc-suite-code {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.74rem;
+  font-size: 0.78rem;
   font-weight: 700;
   color: #0284c7;
   overflow-wrap: anywhere;
 }
 
 .ftc-suite-domain {
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   color: var(--text-secondary, #64748b);
 }
 
@@ -515,7 +515,7 @@
 
 .ftc-suite-desc {
   margin-top: 4px;
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary, #64748b);
 }
 
@@ -552,7 +552,7 @@
 
 .ftc-proof-eq {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   padding: 8px 10px;
   border-radius: 6px;
   background: rgba(15, 23, 42, 0.04);
@@ -566,7 +566,7 @@
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
 }
 
 .ftc-proof-metrics span {
@@ -577,7 +577,7 @@
 .ftc-proof-seal,
 .ftc-cell-seal {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   color: var(--text-secondary, #64748b);
   word-break: break-all;
 }

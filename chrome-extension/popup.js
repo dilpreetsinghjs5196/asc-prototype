@@ -1,4 +1,3 @@
-/* global chrome */
 let lastPayload = null;
 
 const btnScan = document.getElementById('btn-scan');

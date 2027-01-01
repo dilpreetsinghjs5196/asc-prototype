@@ -41,6 +41,7 @@ function extractTileMrn(lines,rawText=''){
  }
  return '';
 }
+globalThis.extractTileMrn=extractTileMrn;
 function gridCases(){
  // Keep MRN parsing in sync with extractTileMrn() (self-contained for executeScript).
  const extractMrn=(lines,rawText='')=>{
@@ -138,7 +139,7 @@ function clickGridCase(idx,mrn,usedIndices=[]){
  const mrnRe=new RegExp('(?:^|\\D)'+escapedMrn+'(?:\\D|$)');
  const used=new Set(Array.isArray(usedIndices)?usedIndices.map(Number):[]);
  const els=[...document.querySelectorAll('.fc-timegrid-event.case-event')].filter(x=>x.getClientRects().length&&!x.classList.contains('block-event')&&!x.closest('.block-event'));
- let matchedIndex=-1;
+ let matchedIndex;
  if(Number.isInteger(idx)&&idx>=0&&idx<els.length&&!used.has(idx)&&mrnRe.test(els[idx].innerText||'')){
   matchedIndex=idx;
  }else{
@@ -150,26 +151,6 @@ function clickGridCase(idx,mrn,usedIndices=[]){
  // FullCalendar binds its event selection to the anchor; click the actual anchor.
  el.click();
  return {ok:true,matchedIndex};
-}
-function popupForMRN(expectedMRN){
- // SIS creates a popover around the Facesheet icon. Restrict MRN lookup to
- // the smallest container that contains both the icon and the Case Details heading.
- const icons=[...document.querySelectorAll('#iconFacesheet')].filter(e=>e.getClientRects().length);
- for(const icon of icons){
-  const li=icon.closest('li.case-details-div')||icon.closest('li');
-  if(!li)continue;
-  let node=li;
-  for(let n=0;n<14&&node&&node!==document.body;n++,node=node.parentElement){
-   const txt=(node.innerText||'').replace(/\u00a0/g,' ');
-   if(!/Case Details/i.test(txt)||!/Patient Name/i.test(txt))continue;
-   const match=txt.match(/(?:^|\n)\s*MRN\s*:?\s*(?:\n\s*)?(\d{2,12})(?=\s|$)/i);
-   if(match){
-    if(match[1]===String(expectedMRN))return {icon,li,mrn:match[1]};
-    break; // Never take an icon from a different patient's popup.
-   }
-  }
- }
- return null;
 }
 function casePopup(expectedMRN){
  // Chrome scripting serializes this function into the SIS page: no external helpers.
@@ -246,7 +227,7 @@ function extractCaseDetails(expectedMRN){
  for(const m of cptRaw.matchAll(/\b(\d{4}[0-9A-Za-z])\b/g))cptSet.add(m[1].toUpperCase());
  for(const m of raw.matchAll(/\b(?:CPT(?:\s*Codes?)?|Procedure\s*Codes?)\s*[:#]?\s*([0-9A-Za-z]{5})\b/gi))cptSet.add(m[1].toUpperCase());
  if(!cptSet.size&&procedure){
-  for(const m of procedure.matchAll(/(?:^|[\s(\[-])(\d{5})(?=$|[\s)\],;:-])/g))cptSet.add(m[1]);
+  for(const m of procedure.matchAll(/(?:^|[\s([-])(\d{5})(?=$|[\s)\],;:-])/g))cptSet.add(m[1]);
  }
  const preOpDiagnosis=valueAfter(['Pre-Op Diagnosis','Pre-Op Dx','Preop Diagnosis','Preop Dx','ICD-10 Codes','ICD-10 Code','ICD-10','ICD10','Diagnosis']);
  const wheelsIn=valueAfter(['Wheels In','OR Time In','OR In']);
@@ -297,14 +278,13 @@ function caseFacesheet(expectedMRN, strategy='label'){
  }
  return {ok:false,reason:'Matching Case Details popup / MRN or visible Facesheet icon not found'};
 }
-function facesheetProbe(expectedMRN){
+function facesheetProbe(_expectedMRN){
  const path=location.pathname;
  const mrn=(document.body?.innerText||'').match(/\bMRN\s*:?\s*(\d{2,12})\b/i)?.[1]||'';
  return {path,facesheet:/\/Facesheet\//i.test(path),ready:/\/Facesheet\//i.test(path)&&/Face Sheet/i.test(document.body?.innerText||''),mrn};
 }
 
 function pageReady(){return /\/Facesheet\//i.test(location.pathname)&&/Face Sheet/i.test(document.body?.innerText||'');}
-function scheduleReady(){return document.querySelectorAll('.fc-timegrid-event.case-event').length>0;}
 function scheduleSnapshot(){
  const grid=document.querySelector('.fc-timegrid-event.case-event');
  if(!grid)return null;
@@ -572,7 +552,6 @@ async function extractSISPdf(tabId){await unifiedOrigin(tabId);
  return await SISPdfLedger.parse(new Uint8Array(r.bytes));
 }
 
-function previewStatus(){return {visible:/\bINVOICE\b/i.test(document.body?.innerText||'')&&/\bAdjustments\b/i.test(document.body?.innerText||''),frames:[...document.querySelectorAll('iframe')].map(x=>({src:x.getAttribute('src')?'set':'',visible:!!x.getClientRects().length}))};}
 async function parseFrames(tabId,expectedMRN=''){
  const res=await chrome.scripting.executeScript({target:{tabId,allFrames:true},func:parseSISInvoice});
  const candidates=res.map(v=>v.result).filter(x=>x?.ok&&x.data?.transactions?.length);
@@ -583,23 +562,23 @@ async function parseFrames(tabId,expectedMRN=''){
  return valid.sort((a,b)=>b.data.transactions.length-a.data.transactions.length)[0]||null;
 }
 async function readVerifiedLedger(tabId,expectedMRN){
- const limit=Date.now()+30000;let lastError='';
+ const limit=Date.now()+30000;let lastHtmlError='',lastPdfError='';
  while(Date.now()<limit){
   await throwIfStopped();
   // HTML report previews can be loaded without a PDF blob. Treat both as legitimate sources.
   try{
    const html=await parseFrames(tabId,expectedMRN);
    if(html)return {...html.data,sourceType:'SIS_HTML_PREVIEW'};
-  }catch(e){lastError='HTML: '+String(e.message||e);}
+  }catch(e){lastHtmlError='HTML: '+String(e.message||e);}
   try{
    const pdf=await extractSISPdf(tabId);
    if(String(pdf.mrn||'').trim()===String(expectedMRN||'').trim()&&pdf.transactions?.length&&
        pdf.totals && String(pdf.totals.totalBalance??'').trim()!=='')return pdf;
-   lastError='PDF returned incomplete financial data or patient identity mismatch';
-  }catch(e){lastError='PDF: '+String(e.message||e);}
+   lastPdfError='PDF returned incomplete financial data or patient identity mismatch';
+  }catch(e){lastPdfError='PDF: '+String(e.message||e);}
   await pause(700);
  }
- throw Error('Could not verify ledger transactions, MRN, and total balance after preview loaded. '+lastError);
+ throw Error('Could not verify ledger transactions, MRN, and total balance after preview loaded. '+[lastHtmlError,lastPdfError].filter(Boolean).join(' | '));
 }
 async function startBatch(requestedTabId=null){
  const tab=requestedTabId?await chrome.tabs.get(requestedTabId):await unifiedTarget();
@@ -764,7 +743,6 @@ async function runBatch(tabId,baseUrl,cases){
 // Monthly processor: start on the FIRST DAY of the target month already selected in SIS.
 // The native SIS next-day arrow drives day changes; no direct route rewrites or forced reloads.
 let monthCancel=false;
-const monthsEnglish=['January','February','March','April','May','June','July','August','September','October','November','December'];
 function dateFromGrid(){
  // Self-contained because chrome.scripting.executeScript serializes this function
  // into the SIS tab; closure variables from the extension are not available there.

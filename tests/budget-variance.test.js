@@ -19,25 +19,18 @@ import {
   BUDGET_STATUSES,
   ACCOUNT_CATEGORIES,
   SEVERITY_TIERS,
-  MATERIALITY_CONFIG,
   calculateDollarVariance,
   isVarianceFavorable,
   calculatePercentVariance,
   classifySeverity,
   calculateFlexibleBudget,
   calculateVolumeRateMixDecomposition,
-  computeBudgetProvenanceHash,
   matchesFacilityId,
   resetLiveBudgetState,
   getFacilityBudgets,
   getBudgetByIdOrCode,
-  getBudgetVarianceLineItems,
   getBvaExecutiveTelemetry,
-  approveAndFreezeBudget,
-  saveVarianceExplanation,
-  isExpenseOrCostCategory,
-  INITIAL_FACILITY_BUDGETS,
-  INITIAL_BVA_LINE_ITEMS
+  approveAndFreezeBudget
 } from '../src/services/budgetVarianceService.js';
 
 import * as libBudgetVarianceService from '../src/lib/budgetVarianceService.js';

@@ -101,7 +101,7 @@
   gap: 0.65rem;
 }
 
-.btn-add-component {
+.implant-explorer-container .btn-add-component {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
@@ -116,11 +116,11 @@
   transition: background 0.15s ease;
 }
 
-.btn-add-component:hover {
+.implant-explorer-container .btn-add-component:hover {
   background: #0369a1;
 }
 
-.btn-header-action {
+.implant-explorer-container .btn-header-action {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
@@ -135,12 +135,12 @@
   transition: all 0.15s ease;
 }
 
-.btn-header-action:hover {
+.implant-explorer-container .btn-header-action:hover {
   background: var(--bg-card, #ffffff);
   color: var(--text-primary, #0f172a);
 }
 
-.btn-close-modal {
+.implant-explorer-container .btn-close-modal {
   background: transparent;
   border: 1px solid var(--border-color, #e2e8f0);
   color: var(--text-secondary, #64748b);
@@ -154,7 +154,7 @@
   transition: all 0.15s ease;
 }
 
-.btn-close-modal:hover {
+.implant-explorer-container .btn-close-modal:hover {
   background: var(--bg-app, #f8fafc);
   color: var(--text-primary, #0f172a);
 }
@@ -170,7 +170,7 @@
   flex-shrink: 0;
 }
 
-.specialty-tab {
+.implant-explorer-container .specialty-tab {
   background: transparent;
   border: 1px solid transparent;
   padding: 0.4rem 0.8rem;
@@ -183,12 +183,12 @@
   transition: all 0.15s ease;
 }
 
-.specialty-tab:hover {
+.implant-explorer-container .specialty-tab:hover {
   background: var(--bg-app, #f8fafc);
   color: var(--text-primary, #0f172a);
 }
 
-.specialty-tab.active {
+.implant-explorer-container .specialty-tab.active {
   background: #0284c7;
   color: #ffffff;
   font-weight: 600;
@@ -274,9 +274,9 @@
   flex-shrink: 0;
 }
 
-.pane-section-header {
+.implant-explorer-container .pane-section-header {
   padding: 0.65rem 1rem;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -286,7 +286,7 @@
   flex-shrink: 0;
 }
 
-.category-list-item {
+.implant-explorer-container .category-list-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -296,23 +296,23 @@
   transition: background 0.15s ease;
 }
 
-.category-list-item:hover {
+.implant-explorer-container .category-list-item:hover {
   background: var(--bg-app, #f8fafc);
 }
 
-.category-list-item.selected {
+.implant-explorer-container .category-list-item.selected {
   background: rgba(2, 132, 199, 0.08);
   border-left: 4px solid #0284c7;
 }
 
-.category-item-info {
+.implant-explorer-container .category-item-info {
   display: flex;
   flex-direction: column;
   gap: 0.15rem;
   overflow: hidden;
 }
 
-.category-item-name {
+.implant-explorer-container .category-item-name {
   font-weight: 600;
   font-size: 0.85rem;
   color: var(--text-primary, #0f172a);
@@ -321,8 +321,8 @@
   text-overflow: ellipsis;
 }
 
-.category-item-meta {
-  font-size: 0.72rem;
+.implant-explorer-container .category-item-meta {
+  font-size: 0.78rem;
   color: var(--text-secondary, #64748b);
   white-space: nowrap;
   overflow: hidden;
@@ -340,14 +340,14 @@
   flex-direction: column;
 }
 
-.components-table-header {
+.implant-explorer-container .components-table-header {
   display: grid;
   grid-template-columns: 130px minmax(180px, 2fr) 100px 120px 105px 44px;
   gap: 0.5rem;
   min-width: 680px;
   align-items: center;
   padding: 0.65rem 1rem;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -357,7 +357,7 @@
   flex-shrink: 0;
 }
 
-.component-row {
+.implant-explorer-container .component-row {
   display: grid;
   grid-template-columns: 130px minmax(180px, 2fr) 100px 120px 105px 44px;
   gap: 0.5rem;
@@ -370,25 +370,25 @@
   transition: background 0.15s ease;
 }
 
-.component-row:hover {
+.implant-explorer-container .component-row:hover {
   background: var(--bg-app, #f8fafc);
 }
 
-.component-row.selected {
+.implant-explorer-container .component-row.selected {
   background: rgba(2, 132, 199, 0.06);
 }
 
-.component-code {
+.implant-explorer-container .component-code {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 700;
-  color: #0284c7;
+  color: var(--color-sky, #0284c7);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.component-name-cell {
+.implant-explorer-container .component-name-cell {
   font-weight: 600;
   color: var(--text-primary, #0f172a);
   white-space: nowrap;
@@ -396,9 +396,9 @@
   text-overflow: ellipsis;
 }
 
-.component-type-tag {
+.implant-explorer-container .component-type-tag {
   display: inline-block;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   padding: 0.15rem 0.45rem;
   border-radius: 4px;
   background: var(--bg-app, #f1f5f9);
@@ -408,9 +408,9 @@
 }
 
 /* Duration Badges (Maestro compliant) */
-.badge-duration {
+.implant-explorer-container .badge-duration {
   display: inline-block;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 600;
   padding: 0.2rem 0.5rem;
   border-radius: 4px;
@@ -418,65 +418,65 @@
   white-space: nowrap;
 }
 
-.badge-permanent {
-  background: #e0f2fe;
-  color: #0369a1;
-  border: 1px solid #bae6fd;
+.implant-explorer-container .badge-permanent {
+  background: var(--status-info-bg, #e0f2fe);
+  color: var(--color-sky, #0369a1);
+  border: 1px solid var(--status-info-border, #bae6fd);
 }
 
-.badge-temporary {
-  background: #fef3c7;
-  color: #b45309;
-  border: 1px solid #fde68a;
+.implant-explorer-container .badge-temporary {
+  background: var(--status-warning-bg, #fef3c7);
+  color: var(--warning-color, #b45309);
+  border: 1px solid var(--status-warning-border, #fde68a);
 }
 
-.badge-resorbable {
-  background: #d1fae5;
-  color: #047857;
-  border: 1px solid #a7f3d0;
+.implant-explorer-container .badge-resorbable {
+  background: var(--status-success-bg, #d1fae5);
+  color: var(--success-color, #047857);
+  border: 1px solid var(--status-success-border, #a7f3d0);
 }
 
-.badge-bioabsorbable {
-  background: #ccfbf1;
-  color: #0f766e;
-  border: 1px solid #99f6e4;
+.implant-explorer-container .badge-bioabsorbable {
+  background: var(--status-info-bg, #ccfbf1);
+  color: var(--color-teal, #0f766e);
+  border: 1px solid var(--status-info-border, #99f6e4);
 }
 
-.badge-exchangeable {
-  background: #ffe4e6;
-  color: #be123c;
-  border: 1px solid #fecdd3;
+.implant-explorer-container .badge-exchangeable {
+  background: var(--status-danger-bg, #ffe4e6);
+  color: var(--danger-color, #be123c);
+  border: 1px solid var(--status-danger-border, #fecdd3);
 }
 
 /* Tracking Badges */
-.tracking-badges-cell {
+.implant-explorer-container .tracking-badges-cell {
   display: flex;
   gap: 0.3rem;
   align-items: center;
   white-space: nowrap;
 }
 
-.mini-badge {
-  font-size: 0.62rem;
+.implant-explorer-container .mini-badge {
+  font-size: 0.75rem;
   font-weight: 700;
   padding: 0.1rem 0.35rem;
   border-radius: 3px;
   letter-spacing: 0.02em;
 }
 
-.mini-badge-lot {
-  background: #e2e8f0;
-  color: #334155;
+.implant-explorer-container .mini-badge-lot {
+  background: var(--bg-subtab, #e2e8f0);
+  color: var(--text-secondary, #334155);
 }
 
-.mini-badge-serial {
+.implant-explorer-container .mini-badge-serial {
   background: #bae6fd;
-  color: #0369a1;
+  color: var(--color-sky, #0369a1);
 }
 
-.mini-badge-tissue {
-  background: #ccfbf1;
-  color: #0f766e;
+.implant-explorer-container .mini-badge-tissue {
+  background: var(--status-info-bg, #ccfbf1);
+  color: var(--color-teal, #0f766e);
 }
 
 /* Right Pane: Component Inspector */
@@ -492,7 +492,7 @@
   overflow: hidden;
 }
 
-.inspector-header {
+.implant-explorer-container .inspector-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -502,14 +502,14 @@
   flex-shrink: 0;
 }
 
-.inspector-title {
+.implant-explorer-container .inspector-title {
   margin: 0;
   font-size: 0.825rem;
   font-weight: 700;
   color: var(--text-primary, #0f172a);
 }
 
-.inspector-body {
+.implant-explorer-container .inspector-body {
   padding: 1rem;
   display: flex;
   flex-direction: column;
@@ -518,7 +518,7 @@
   flex: 1;
 }
 
-.inspector-card {
+.implant-explorer-container .inspector-card {
   background: var(--bg-app, #f8fafc);
   border: 1px solid var(--border-color, #e2e8f0);
   border-radius: 8px;
@@ -528,8 +528,8 @@
   gap: 0.4rem;
 }
 
-.inspector-card-title {
-  font-size: 0.7rem;
+.implant-explorer-container .inspector-card-title {
+  font-size: 0.78rem;
   font-weight: 700;
   text-transform: uppercase;
   color: var(--text-secondary, #64748b);
@@ -537,30 +537,30 @@
   margin-bottom: 0.2rem;
 }
 
-.inspector-field {
+.implant-explorer-container .inspector-field {
   display: flex;
   justify-content: space-between;
   align-items: center;
   font-size: 0.8rem;
-  border-bottom: 1px solid rgba(226, 232, 240, 0.6);
+  border-bottom: 1px solid var(--border-light, rgba(226, 232, 240, 0.6));
   padding: 0.3rem 0;
 }
 
-.inspector-field:last-child {
+.implant-explorer-container .inspector-field:last-child {
   border-bottom: none;
 }
 
-.inspector-label {
+.implant-explorer-container .inspector-label {
   color: var(--text-secondary, #64748b);
 }
 
-.inspector-value {
+.implant-explorer-container .inspector-value {
   font-weight: 600;
   color: var(--text-primary, #0f172a);
 }
 
 /* Empty States */
-.empty-state-card {
+.implant-explorer-container .empty-state-card {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -571,10 +571,10 @@
   gap: 0.75rem;
 }
 
-.empty-icon {
+.implant-explorer-container .empty-icon {
   width: 40px;
   height: 40px;
-  color: #94a3b8;
+  color: var(--text-secondary, #94a3b8);
 }
 
 /* Modal Form for Add Custom Component */
@@ -602,19 +602,19 @@
   gap: 0.9rem;
 }
 
-.form-group {
+.implant-explorer-container .form-group {
   display: flex;
   flex-direction: column;
   gap: 0.3rem;
 }
 
-.form-group label {
-  font-size: 0.78rem;
+.implant-explorer-container .form-group label {
+  font-size: 0.8125rem;
   font-weight: 600;
   color: var(--text-primary, #0f172a);
 }
 
-.form-input, .form-select {
+.implant-explorer-container .form-input, .implant-explorer-container .form-select {
   padding: 0.5rem 0.75rem;
   background: var(--bg-card, #ffffff);
   border: 1px solid var(--border-color, #e2e8f0);
@@ -624,7 +624,7 @@
   outline: none;
 }
 
-.form-checkbox-row {
+.implant-explorer-container .form-checkbox-row {
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -632,14 +632,14 @@
   cursor: pointer;
 }
 
-.form-actions-row {
+.implant-explorer-container .form-actions-row {
   display: flex;
   justify-content: flex-end;
   gap: 0.75rem;
   margin-top: 0.5rem;
 }
 
-.btn-secondary {
+.implant-explorer-container .btn-secondary {
   padding: 0.5rem 1rem;
   background: transparent;
   border: 1px solid var(--border-color, #e2e8f0);
@@ -650,7 +650,7 @@
   cursor: pointer;
 }
 
-.btn-primary {
+.implant-explorer-container .btn-primary {
   padding: 0.5rem 1.25rem;
   background: #0284c7;
   border: none;
@@ -661,7 +661,7 @@
   cursor: pointer;
 }
 
-.btn-primary:hover {
+.implant-explorer-container .btn-primary:hover {
   background: #0369a1;
 }
 

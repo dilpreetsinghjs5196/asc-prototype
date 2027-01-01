@@ -17,18 +17,14 @@ import { fileURLToPath } from 'node:url';
 import {
   VOICE_MODES,
   SESSION_STATUSES,
-  SPEAKER_TYPES,
-  NOISE_PROFILES,
   getVoiceSessionQueue,
   getVoiceSessionDetail,
   createEphemeralVoiceToken,
   revokeVoiceSession,
-  getVoiceTranscripts,
   routeVoiceIntent,
   scrubAudioTranscriptPHI,
   getVoiceArchitectureTelemetry,
-  resetVoiceStore,
-  computeHash
+  resetVoiceStore
 } from '../src/services/aiVoiceService.js';
 
 const __filename = fileURLToPath(import.meta.url);

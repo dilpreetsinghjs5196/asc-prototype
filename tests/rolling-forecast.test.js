@@ -18,7 +18,6 @@ import { fileURLToPath } from 'node:url';
 import {
   FORECAST_STATUSES,
   HORIZON_TYPES,
-  FORECAST_METHODS,
   SCENARIOS,
   STATEMENT_LINE_CODES,
   ASC_SEASONALITY_FACTORS,
@@ -26,19 +25,12 @@ import {
   calculateT3MRunRate,
   calculateSeasonalProjection,
   calculateCapacityConstrainedCases,
-  calculateBlendedComposite,
-  calculateScenarioAmount,
-  computeRollingForecastHash,
   matchesFacilityId,
   resetLiveRollingForecastState,
-  getFacilityRollingForecasts,
   getRollingForecastByIdOrCode,
   getRollingForecastMatrix,
   getRollingForecastTelemetry,
-  calculateForecastMethodProjections,
-  approveAndFreezeRollingForecast,
-  INITIAL_FACILITY_ROLLING_FORECASTS,
-  INITIAL_FORECAST_PERIODS
+  approveAndFreezeRollingForecast
 } from '../src/services/rollingForecastService.js';
 
 import * as libRollingForecastService from '../src/lib/rollingForecastService.js';
@@ -208,7 +200,6 @@ describe('Phase E2: Rolling Forecast & Continuous Projections Engine', () => {
   });
 
   test('8. Dual facade re-export parity between lib and services', async () => {
-    const serviceExports = Object.keys(import.meta.resolve ? await import('../src/services/rollingForecastService.js') : {});
     const libExports = Object.keys(libRollingForecastService);
 
     assert.ok(libExports.length > 0, 'Lib facade must export functions');

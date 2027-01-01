@@ -530,8 +530,8 @@ export function getRollingForecastTelemetry(facilityId, forecastId = 'RF2026_12M
 export function calculateForecastMethodProjections(facilityId, methodCode, baselineNpr = 1150000, baselineCases = 240) {
   const results = [];
   INITIAL_FORECAST_PERIODS.forEach(p => {
-    let projectedCases = p.plannedCases;
-    let projectedNpr = p.plannedCases * 4750;
+    let projectedCases;
+    let projectedNpr;
 
     if (methodCode === FORECAST_METHODS.T3M_RUN_RATE) {
       // Steady weighted run-rate without strong seasonal swings

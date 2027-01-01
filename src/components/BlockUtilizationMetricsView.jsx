@@ -11,7 +11,6 @@ import {
   Sliders,
   Award,
   FileCheck,
-  Sparkles,
   Layers,
   Download,
   Printer,

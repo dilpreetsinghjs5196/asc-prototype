@@ -85,12 +85,12 @@
 }
 
 .sis-badge-facility {
-  background: #f1f5f9;
-  color: #334155;
+  background: var(--bg-subtab, #f1f5f9);
+  color: var(--text-secondary, #334155);
   border: 1px solid #cbd5e1;
   padding: 3px 9px;
   border-radius: 6px;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
 }
 
@@ -100,7 +100,7 @@
   border: 1px solid #bae6fd;
   padding: 3px 9px;
   border-radius: 6px;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
 }
 
@@ -113,7 +113,7 @@
   border: 1px solid #a7f3d0;
   padding: 3px 9px;
   border-radius: 6px;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
 }
 
@@ -169,8 +169,8 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  background: #ffffff;
-  color: #334155;
+  background: var(--bg-card, #ffffff);
+  color: var(--text-secondary, #334155);
   border: 1px solid #cbd5e1;
   padding: 8px 14px;
   border-radius: 6px;
@@ -224,7 +224,7 @@
 }
 
 .sis-tcard-label {
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   font-weight: 700;
@@ -238,12 +238,12 @@
 .sis-tcard-value {
   font-size: 1.55rem;
   font-weight: 700;
-  color: #0f172a;
+  color: var(--text-primary, #0f172a);
   letter-spacing: -0.02em;
 }
 
 .sis-tcard-subtext {
-  font-size: 0.76rem;
+  font-size: 0.8125rem;
   color: #64748b;
 }
 
@@ -272,7 +272,7 @@
   border: none;
   border-bottom: 2px solid transparent;
   padding: 10px 16px;
-  font-size: 0.85rem;
+  font-size: 0.92rem;
   font-weight: 600;
   cursor: pointer;
   margin-bottom: -2px;
@@ -281,7 +281,7 @@
 }
 
 .sis-tab-btn:hover {
-  color: #0f172a;
+  color: var(--text-primary, #0f172a);
 }
 
 .sis-tab-btn.active {
@@ -313,7 +313,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  background: #ffffff;
+  background: var(--bg-card, #ffffff);
   border: 1px solid #cbd5e1;
   border-radius: 6px;
   padding: 6px 12px;
@@ -329,7 +329,7 @@
 .sis-search-box input {
   background: transparent;
   border: none;
-  color: #0f172a;
+  color: var(--text-primary, #0f172a);
   font-size: 0.82rem;
   width: 100%;
   outline: none;
@@ -351,7 +351,7 @@
   display: flex;
   align-items: center;
   gap: 16px;
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   color: #64748b;
 }
 
@@ -412,24 +412,24 @@
 }
 
 .sis-case-tag {
-  background: #f1f5f9;
+  background: var(--bg-subtab, #f1f5f9);
   color: #0284c7;
   border: 1px solid #cbd5e1;
   padding: 2px 8px;
   border-radius: 4px;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   font-weight: 700;
   margin-right: 6px;
 }
 
 .sis-room-tag {
-  background: #f8fafc;
-  color: #475569;
+  background: var(--bg-card-subtle, #f8fafc);
+  color: var(--text-secondary, #475569);
   border: 1px solid #e2e8f0;
   padding: 2px 7px;
   border-radius: 4px;
-  font-size: 0.74rem;
+  font-size: 0.78rem;
   font-weight: 600;
 }
 
@@ -442,7 +442,7 @@
   border: 1px solid #a7f3d0;
   padding: 2px 7px;
   border-radius: 4px;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 600;
 }
 
@@ -450,13 +450,13 @@
   display: flex;
   justify-content: space-between;
   font-size: 0.8rem;
-  color: #334155;
+  color: var(--text-secondary, #334155);
   font-weight: 500;
 }
 
 .sis-meta-surgeon {
   font-weight: 600;
-  color: #0f172a;
+  color: var(--text-primary, #0f172a);
 }
 
 .sis-meta-cpt {
@@ -470,7 +470,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: #f8fafc;
+  background: var(--bg-card-subtle, #f8fafc);
   border: 1px solid #e2e8f0;
   border-radius: 8px;
   padding: 8px 10px;
@@ -487,16 +487,16 @@
 }
 
 .sis-tlabel {
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   text-transform: uppercase;
   font-weight: 700;
   color: #64748b;
 }
 
 .sis-ttime {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
-  color: #0f172a;
+  color: var(--text-primary, #0f172a);
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
@@ -514,16 +514,16 @@
 }
 
 .sis-duration-pill {
-  background: #f1f5f9;
+  background: var(--bg-subtab, #f1f5f9);
   border: 1px solid #e2e8f0;
   padding: 3px 8px;
   border-radius: 4px;
-  font-size: 0.74rem;
-  color: #475569;
+  font-size: 0.78rem;
+  color: var(--text-secondary, #475569);
 }
 
 .sis-duration-pill strong {
-  color: #0f172a;
+  color: var(--text-primary, #0f172a);
 }
 
 /* Charges Panel */
@@ -558,8 +558,8 @@
 }
 
 .sis-select {
-  background: #ffffff;
-  color: #0f172a;
+  background: var(--bg-card, #ffffff);
+  color: var(--text-primary, #0f172a);
   border: 1px solid #cbd5e1;
   border-radius: 6px;
   padding: 6px 10px;
@@ -578,11 +578,11 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  background: #f8fafc;
+  background: var(--bg-card-subtle, #f8fafc);
   border: 1px solid #e2e8f0;
   padding: 4px 10px;
   border-radius: 6px;
-  font-size: 0.76rem;
+  font-size: 0.8125rem;
 }
 
 .sis-splabel {
@@ -592,7 +592,7 @@
 
 .sis-spval {
   font-weight: 700;
-  color: #0f172a;
+  color: var(--text-primary, #0f172a);
 }
 
 /* Table Card */
@@ -616,8 +616,8 @@
 }
 
 .sis-table th {
-  background-color: #f8fafc;
-  color: #475569;
+  background-color: var(--bg-card-subtle, #f8fafc);
+  color: var(--text-secondary, #475569);
   padding: 10px 14px;
   font-weight: 600;
   border-bottom: 1px solid #e2e8f0;
@@ -627,17 +627,17 @@
 .sis-table td {
   padding: 10px 14px;
   border-bottom: 1px solid #f1f5f9;
-  color: #1e293b;
+  color: var(--text-primary, #1e293b);
   vertical-align: middle;
 }
 
 .sis-table tr:hover td {
-  background-color: #f8fafc;
+  background-color: var(--bg-card-subtle, #f8fafc);
 }
 
 .sis-bold-num {
   font-weight: 700;
-  color: #0f172a;
+  color: var(--text-primary, #0f172a);
 }
 
 .sis-font-mono {
@@ -649,7 +649,7 @@
   display: inline-block;
   padding: 2px 7px;
   border-radius: 4px;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 700;
 }
 
@@ -664,8 +664,8 @@
 }
 
 .sis-cat-supply {
-  background: #f1f5f9;
-  color: #475569;
+  background: var(--bg-subtab, #f1f5f9);
+  color: var(--text-secondary, #475569);
 }
 
 .sis-cat-pharmacy {
@@ -682,7 +682,7 @@
   border: 1px solid #fde68a;
   padding: 2px 7px;
   border-radius: 4px;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
@@ -693,12 +693,12 @@
 }
 
 .sis-sync-type-pill {
-  background: #f1f5f9;
-  color: #334155;
+  background: var(--bg-subtab, #f1f5f9);
+  color: var(--text-secondary, #334155);
   border: 1px solid #cbd5e1;
   padding: 2px 7px;
   border-radius: 4px;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 600;
 }
 
@@ -706,7 +706,7 @@
   display: inline-block;
   padding: 2px 8px;
   border-radius: 4px;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -727,11 +727,11 @@
 .sis-row-counts {
   display: flex;
   gap: 6px;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
 }
 
 .sis-count-tot {
-  color: #334155;
+  color: var(--text-secondary, #334155);
   font-weight: 600;
 }
 
@@ -753,12 +753,12 @@
   padding: 2px 6px;
   border-radius: 4px;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
 }
 
 .sis-time {
   color: #64748b;
-  font-size: 0.76rem;
+  font-size: 0.8125rem;
 }
 
 /* Config Panel */
@@ -791,7 +791,7 @@
   margin: 0;
   font-size: 1rem;
   font-weight: 700;
-  color: #0f172a;
+  color: var(--text-primary, #0f172a);
 }
 
 .sis-config-grid {
@@ -807,7 +807,7 @@
 }
 
 .sis-cfield label {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   color: #64748b;
   text-transform: uppercase;
@@ -815,12 +815,12 @@
 }
 
 .sis-input-readonly {
-  background: #f8fafc;
+  background: var(--bg-card-subtle, #f8fafc);
   border: 1px solid #cbd5e1;
   border-radius: 6px;
   padding: 8px 12px;
   font-size: 0.82rem;
-  color: #0f172a;
+  color: var(--text-primary, #0f172a);
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
@@ -886,7 +886,7 @@
   margin: 0;
   font-size: 1.05rem;
   font-weight: 700;
-  color: #0f172a;
+  color: var(--text-primary, #0f172a);
 }
 
 .sis-btn-icon-close {
@@ -914,7 +914,7 @@
 }
 
 .sis-provenance-box {
-  background: #f8fafc;
+  background: var(--bg-card-subtle, #f8fafc);
   border: 1px solid #e2e8f0;
   border-radius: 8px;
   padding: 12px 14px;
@@ -924,7 +924,7 @@
 }
 
 .sis-plabel {
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   text-transform: uppercase;
   font-weight: 700;
   color: #64748b;
@@ -933,14 +933,14 @@
 .sis-pval {
   font-size: 0.8rem;
   word-break: break-all;
-  color: #0f172a;
+  color: var(--text-primary, #0f172a);
 }
 
 .sis-dsubhead {
   margin: 8px 0 0 0;
   font-size: 0.85rem;
   font-weight: 700;
-  color: #334155;
+  color: var(--text-secondary, #334155);
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
@@ -952,7 +952,7 @@
 }
 
 .sis-audit-item {
-  background: #f8fafc;
+  background: var(--bg-card-subtle, #f8fafc);
   border: 1px solid #e2e8f0;
   border-radius: 8px;
   padding: 10px 14px;
@@ -970,12 +970,12 @@
 .sis-aitem-mid {
   display: flex;
   justify-content: space-between;
-  font-size: 0.76rem;
+  font-size: 0.8125rem;
   color: #64748b;
 }
 
 .sis-aitem-seal {
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   word-break: break-all;
   padding-top: 4px;
   border-top: 1px dashed #e2e8f0;
@@ -984,7 +984,7 @@
 .sis-drawer-footer {
   padding: 14px 20px;
   border-top: 1px solid #e2e8f0;
-  background: #f8fafc;
+  background: var(--bg-card-subtle, #f8fafc);
   display: flex;
   justify-content: flex-end;
 }

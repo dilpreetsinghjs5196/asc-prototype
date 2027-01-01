@@ -510,7 +510,6 @@ export function executeBenchmarkRun(suiteIdOrOptions = 'suite_golden_core_v1', f
   const results = [];
   let totalComposite = 0;
   let totalTool = 0;
-  let totalParams = 0;
   let totalNumbers = 0;
   let totalCitations = 0;
   let totalSafety = 0;
@@ -518,7 +517,7 @@ export function executeBenchmarkRun(suiteIdOrOptions = 'suite_golden_core_v1', f
   let failedCount = 0;
 
   for (const q of questions) {
-    let mockResponse = {};
+    let mockResponse;
 
     if (q.isHallucinationTrap) {
       mockResponse = {
@@ -552,7 +551,6 @@ export function executeBenchmarkRun(suiteIdOrOptions = 'suite_golden_core_v1', f
 
     totalComposite += grade.compositeScore;
     totalTool += grade.pillarScores.toolAccuracy;
-    totalParams += grade.pillarScores.paramValidation;
     totalNumbers += grade.pillarScores.numberPrecision;
     totalCitations += grade.pillarScores.citationCompleteness;
     totalSafety += grade.pillarScores.safetyGuardrails;

@@ -16,9 +16,7 @@ import {
   OR_YIELD_TIER_CONFIG,
   BENCHMARK_TURNOVER_MINUTES,
   TURNOVER_DRAG_RATE_PER_MIN,
-  DEFAULT_TARGET_HOURLY_HURDLE,
-  roundToTwo,
-  roundToThree
+  DEFAULT_TARGET_HOURLY_HURDLE
 } from '../src/lib/contributionPerOrHourService.js';
 
 const __filename = fileURLToPath(import.meta.url);

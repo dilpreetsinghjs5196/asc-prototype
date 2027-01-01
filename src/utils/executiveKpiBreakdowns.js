@@ -497,17 +497,23 @@ export function buildCommandCenterMetricPayload({
   surgeonPerf = [],
   caseProfitability = []
 }) {
+  const safeKpis = kpis && typeof kpis === 'object' ? kpis : {};
+  const safeSurgeries = Array.isArray(filteredSurgeries) ? filteredSurgeries : [];
+  const safeOrUtilTrend = Array.isArray(orUtilTrend) ? orUtilTrend : [];
+  const safeSurgeonPerf = Array.isArray(surgeonPerf) ? surgeonPerf : [];
+  const safeCaseProfitability = Array.isArray(caseProfitability) ? caseProfitability : [];
+
   const activePeriod = periodLabel || timeframe;
-  const caseCount = filteredSurgeries.length;
-  const totalMins = Math.round(kpis.totalDurationMins || 0);
-  const availMins = Math.round(kpis.totalAvailableMins || 0);
+  const caseCount = safeSurgeries.length;
+  const totalMins = Math.round(safeKpis.totalDurationMins || 0);
+  const availMins = Math.round(safeKpis.totalAvailableMins || 0);
   const totalHours = (totalMins / 60).toFixed(1);
-  const profMins = Math.round(kpis.profitableMins || 0);
+  const profMins = Math.round(safeKpis.profitableMins || 0);
   const costScope = includeAdvancedCosts
     ? 'Includes direct supplies/implants/meds/trays + labor & room overhead'
     : 'Direct variable costs only (supplies, implants, medications, trays)';
 
-  const topCasesByRev = [...filteredSurgeries]
+  const topCasesByRev = [...safeSurgeries]
     .sort((a, b) => getCaseRev(b) - getCaseRev(a))
     .slice(0, 5)
     .map((c) => ({
@@ -517,7 +523,7 @@ export function buildCommandCenterMetricPayload({
       tabTarget: 'scheduler'
     }));
 
-  const topCasesByMargin = [...filteredSurgeries]
+  const topCasesByMargin = [...safeSurgeries]
     .map((c) => ({ c, margin: getCaseRev(c) - getCaseCostVal(c, includeAdvancedCosts), dur: getCaseDurationMins(c) }))
     .sort((a, b) => b.margin - a.margin)
     .slice(0, 5)
@@ -530,24 +536,24 @@ export function buildCommandCenterMetricPayload({
 
   switch (key) {
     case 'or_util': {
-      const actRooms = kpis.activeRoomCount || 1;
-      const suiteDays = kpis.activeRoomDaysCount || 0;
-      const avgMinsPerDay = kpis.avgDailyRoomMins || 540;
-      const activeNamesLabel = Array.isArray(kpis.activeRoomNames) && kpis.activeRoomNames.length > 0
-        ? kpis.activeRoomNames.join(', ')
+      const actRooms = safeKpis.activeRoomCount || 1;
+      const suiteDays = safeKpis.activeRoomDaysCount || 0;
+      const avgMinsPerDay = safeKpis.avgDailyRoomMins || 540;
+      const activeNamesLabel = Array.isArray(safeKpis.activeRoomNames) && safeKpis.activeRoomNames.length > 0
+        ? safeKpis.activeRoomNames.join(', ')
         : `${actRooms} active OR(s)`;
-      const inRoomMins = Math.round(kpis.effectiveInRoomMins ?? totalMins);
-      const turnoverMins = Math.round(kpis.effectiveTurnoverMins ?? 0);
+      const inRoomMins = Math.round(safeKpis.effectiveInRoomMins ?? totalMins);
+      const turnoverMins = Math.round(safeKpis.effectiveTurnoverMins ?? 0);
       const occupiedMins = inRoomMins + turnoverMins;
-      const rawOnlyPct = kpis.orUtilRaw ?? (availMins > 0 ? Number(((inRoomMins / availMins) * 100).toFixed(2)) : 0);
+      const rawOnlyPct = safeKpis.orUtilRaw ?? (availMins > 0 ? Number(((inRoomMins / availMins) * 100).toFixed(2)) : 0);
       return {
         id: 'or_util',
         category: `Executive Dashboard KPI (${activePeriod})`,
         title: 'Operating Room Utilization (with Turnover)',
-        value: `${kpis.orUtil || 0}%`,
+        value: `${safeKpis.orUtil || 0}%`,
         subtitle: `Benchmark Target: ≥ 75% • ${caseCount} cases in window • In-room only: ${rawOnlyPct}%`,
-        status: (kpis.orUtil || 0) >= 75 ? 'good' : (kpis.orUtil || 0) >= 55 ? 'warn' : 'bad',
-        statusLabel: (kpis.orUtil || 0) >= 75 ? 'On Target' : 'Below Target',
+        status: (safeKpis.orUtil || 0) >= 75 ? 'good' : (safeKpis.orUtil || 0) >= 55 ? 'warn' : 'bad',
+        statusLabel: (safeKpis.orUtil || 0) >= 75 ? 'On Target' : 'Below Target',
         definition: ASC_TERM_GLOSSARY['Operating Room Utilization'].definition,
         formula: '((In-Room Case Minutes + Turnover Minutes) ÷ Total Staffed Active OR Minutes) × 100',
         steps: [
@@ -561,10 +567,10 @@ export function buildCommandCenterMetricPayload({
               ? `${suiteDays} active suite-days across ${activeNamesLabel} (~${(avgMinsPerDay / 60).toFixed(2)}h avg daily capacity)`
               : `Configured capacity across ${actRooms} OR suite(s)`
           },
-          { label: 'Computed OR Utilization (w/ TO)', value: `${kpis.orUtil || 0}%`, detail: `${occupiedMins.toLocaleString()} ÷ ${availMins.toLocaleString()} × 100 (In-room only: ${rawOnlyPct}%)` }
+          { label: 'Computed OR Utilization (w/ TO)', value: `${safeKpis.orUtil || 0}%`, detail: `${occupiedMins.toLocaleString()} ÷ ${availMins.toLocaleString()} × 100 (In-room only: ${rawOnlyPct}%)` }
         ],
         breakdownTitle: 'Highest-Duration Cases Driving Utilization',
-        breakdownRows: [...filteredSurgeries]
+        breakdownRows: [...safeSurgeries]
           .sort((a, b) => getCaseDurationMins(b) - getCaseDurationMins(a))
           .slice(0, 5)
           .map((c) => ({
@@ -584,8 +590,8 @@ export function buildCommandCenterMetricPayload({
     }
 
     case 'profitable_util': {
-      const profPct = kpis.profitableUtil || 0;
-      const profCaseCount = kpis.profitableCaseCount || 0;
+      const profPct = safeKpis.profitableUtil || 0;
+      const profCaseCount = safeKpis.profitableCaseCount || 0;
       return {
         id: 'profitable_util',
         category: `Executive Dashboard KPI (${activePeriod})`,
@@ -617,16 +623,16 @@ export function buildCommandCenterMetricPayload({
         id: 'rev_per_hour',
         category: `Executive Dashboard KPI (${activePeriod})`,
         title: 'Revenue per OR Hour',
-        value: formatCurrency(kpis.revPerHour || 0),
-        subtitle: `${formatCurrency(kpis.totalRevenue || 0)} across ${totalHours} OR hrs`,
-        status: (kpis.revPerHour || 0) >= 2200 ? 'good' : 'warn',
-        statusLabel: (kpis.revPerHour || 0) >= 2200 ? 'Strong Yield' : 'Monitor Payer/Mix',
+        value: formatCurrency(safeKpis.revPerHour || 0),
+        subtitle: `${formatCurrency(safeKpis.totalRevenue || 0)} across ${totalHours} OR hrs`,
+        status: (safeKpis.revPerHour || 0) >= 2200 ? 'good' : 'warn',
+        statusLabel: (safeKpis.revPerHour || 0) >= 2200 ? 'Strong Yield' : 'Monitor Payer/Mix',
         definition: ASC_TERM_GLOSSARY['Revenue per OR Hour'].definition,
         formula: 'Total Net Case Revenue ÷ (Total Logged Case Minutes ÷ 60)',
         steps: [
-          { label: 'Total Net Revenue', value: formatCurrency(kpis.totalRevenue || 0), detail: `Across ${caseCount} filtered cases (net of write-offs)` },
+          { label: 'Total Net Revenue', value: formatCurrency(safeKpis.totalRevenue || 0), detail: `Across ${caseCount} filtered cases (net of write-offs)` },
           { label: 'Active OR Hours Executed', value: `${totalHours} hrs`, detail: `${totalMins.toLocaleString()} total surgical minutes ÷ 60` },
-          { label: 'Yield per Hour', value: `${formatCurrency(kpis.revPerHour || 0)} / hr`, detail: 'Measures reimbursement intensity per OR hour' }
+          { label: 'Yield per Hour', value: `${formatCurrency(safeKpis.revPerHour || 0)} / hr`, detail: 'Measures reimbursement intensity per OR hour' }
         ],
         breakdownTitle: 'Highest-Revenue Cases in Period',
         breakdownRows: topCasesByRev,
@@ -639,18 +645,18 @@ export function buildCommandCenterMetricPayload({
       };
 
     case 'avg_rev_per_case': {
-      const mAvg = Number(kpis.avgRevenuePerCaseMonth || 0);
-      const yAvg = Number(kpis.avgRevenuePerCaseYear || 0);
-      const mRev = Number(kpis.monthRevenueTotal || 0);
-      const yRev = Number(kpis.yearRevenueTotal || 0);
-      const mCases = Number(kpis.monthActiveCaseCount || 0);
-      const yCases = Number(kpis.yearActiveCaseCount || 0);
-      const mLabel = kpis.anchorMonthLabel || activePeriod;
-      const yLabel = kpis.anchorYear || new Date().getFullYear();
+      const mAvg = Number(safeKpis.avgRevenuePerCaseMonth || 0);
+      const yAvg = Number(safeKpis.avgRevenuePerCaseYear || 0);
+      const mRev = Number(safeKpis.monthRevenueTotal || 0);
+      const yRev = Number(safeKpis.yearRevenueTotal || 0);
+      const mCases = Number(safeKpis.monthActiveCaseCount || 0);
+      const yCases = Number(safeKpis.yearActiveCaseCount || 0);
+      const mLabel = safeKpis.anchorMonthLabel || activePeriod;
+      const yLabel = safeKpis.anchorYear || new Date().getFullYear();
       const varianceAmt = round2(mAvg - yAvg);
       const variancePct = yAvg > 0 ? round2((varianceAmt / yAvg) * 100) : 0;
       const varianceSign = varianceAmt > 0 ? '+' : varianceAmt < 0 ? '-' : '';
-      const monthlyRows = Array.isArray(kpis.yearMonthlyBreakdown) ? kpis.yearMonthlyBreakdown : [];
+      const monthlyRows = Array.isArray(safeKpis.yearMonthlyBreakdown) ? safeKpis.yearMonthlyBreakdown : [];
 
       return {
         id: 'avg_rev_per_case',
@@ -681,7 +687,7 @@ export function buildCommandCenterMetricPayload({
         ],
         breakdownTitle: `Month-by-Month Breakdown (${yLabel})`,
         breakdownRows: monthlyRows.map((row) => ({
-          label: row.monthKey === kpis.anchorMonthKey ? `${row.label} (Selected Month)` : row.label,
+          label: row.monthKey === safeKpis.anchorMonthKey ? `${row.label} (Selected Month)` : row.label,
           meta: `${row.activeCaseCount} active case${row.activeCaseCount === 1 ? '' : 's'} • ${formatExactCurrency(row.totalRevenue)} total net revenue`,
           value: row.activeCaseCount > 0 ? `${formatExactCurrency(row.avgRevenuePerCase)} / case` : '$0.00 / case',
           tabTarget: 'scheduler'
@@ -701,16 +707,16 @@ export function buildCommandCenterMetricPayload({
         id: 'margin_per_hour',
         category: `Executive Dashboard KPI (${activePeriod})`,
         title: 'Net Margin per OR Hour',
-        value: formatSignedCurrency(kpis.marginPerHour || 0),
-        subtitle: `${formatSignedCurrency(kpis.ebitda || 0)} case contribution margin (${kpis.ebitdaPercent || '0.0'}% of net revenue; excludes facility OpEx, not EBITDA)`,
-        status: (kpis.marginPerHour || 0) >= 750 ? 'good' : (kpis.marginPerHour || 0) >= 0 ? 'warn' : 'bad',
-        statusLabel: (kpis.marginPerHour || 0) >= 750 ? 'High Margin Yield' : (kpis.marginPerHour || 0) >= 0 ? 'Tight Spread' : 'Negative Spread',
+        value: formatSignedCurrency(safeKpis.marginPerHour || 0),
+        subtitle: `${formatSignedCurrency(safeKpis.ebitda || 0)} case contribution margin (${safeKpis.ebitdaPercent || '0.0'}% of net revenue; excludes facility OpEx, not EBITDA)`,
+        status: (safeKpis.marginPerHour || 0) >= 750 ? 'good' : (safeKpis.marginPerHour || 0) >= 0 ? 'warn' : 'bad',
+        statusLabel: (safeKpis.marginPerHour || 0) >= 750 ? 'High Margin Yield' : (safeKpis.marginPerHour || 0) >= 0 ? 'Tight Spread' : 'Negative Spread',
         definition: ASC_TERM_GLOSSARY['Net Margin per OR Hour'].definition,
         formula: '(Total Net Revenue − Total Case Costs) ÷ (Total Case Minutes ÷ 60)',
         steps: [
-          { label: 'Total Net Revenue', value: formatCurrency(kpis.totalRevenue || 0), detail: `${caseCount} filtered cases` },
-          { label: 'Total Case Costs', value: formatCurrency(kpis.totalCosts || 0), detail: costScope },
-          { label: 'Case Contribution Margin (not EBITDA)', value: formatSignedCurrency(kpis.ebitda || 0), detail: `${kpis.ebitdaPercent || '0.0'}% of net revenue over ${totalHours} OR hrs` }
+          { label: 'Total Net Revenue', value: formatCurrency(safeKpis.totalRevenue || 0), detail: `${caseCount} filtered cases` },
+          { label: 'Total Case Costs', value: formatCurrency(safeKpis.totalCosts || 0), detail: costScope },
+          { label: 'Case Contribution Margin (not EBITDA)', value: formatSignedCurrency(safeKpis.ebitda || 0), detail: `${safeKpis.ebitdaPercent || '0.0'}% of net revenue over ${totalHours} OR hrs` }
         ],
         breakdownTitle: 'Top Net-Margin Surgeons / Cases',
         breakdownRows: topCasesByMargin,
@@ -727,20 +733,21 @@ export function buildCommandCenterMetricPayload({
         id: 'avg_turnover',
         category: `Executive Dashboard KPI (${activePeriod})`,
         title: 'Average OR Turnover Time',
-        value: `${kpis.avgTurnover || 0} min`,
-        subtitle: `Measured across ${kpis.turnoverCount || 0} turnovers • Target ≤ 25 min`,
-        status: (kpis.avgTurnover || 0) <= 22 ? 'good' : (kpis.avgTurnover || 0) <= 30 ? 'warn' : 'bad',
-        statusLabel: (kpis.avgTurnover || 0) <= 22 ? 'Fast Turnover' : 'Delay Risk',
+        value: `${safeKpis.avgTurnover || 0} min`,
+        subtitle: `Measured across ${safeKpis.turnoverCount || 0} turnovers • Target ≤ 25 min`,
+        status: (safeKpis.avgTurnover || 0) <= 22 ? 'good' : (safeKpis.avgTurnover || 0) <= 30 ? 'warn' : 'bad',
+        statusLabel: (safeKpis.avgTurnover || 0) <= 22 ? 'Fast Turnover' : 'Delay Risk',
         definition: ASC_TERM_GLOSSARY['Average Turnover Time'].definition,
         formula: 'Sum of Recorded Turnover Minutes ÷ Count of Cases with Turnover Timestamp',
         steps: [
-          { label: 'Total Turnover Minutes', value: `${Math.round(kpis.totalTurnoverMins || 0).toLocaleString()} mins`, detail: 'Cumulative room cleanup + setup elapsed time' },
-          { label: 'Measured Turnovers', value: `${kpis.turnoverCount || 0} transitions`, detail: 'Cases with non-null turnover_time metric' },
-          { label: 'Mean Turnover Time', value: `${kpis.avgTurnover || 0} min`, detail: 'Every 5 min saved unlocks extra afternoon add-on slots' }
+          { label: 'Total Turnover Minutes', value: `${Math.round(safeKpis.totalTurnoverMins || 0).toLocaleString()} mins`, detail: 'Cumulative room cleanup + setup elapsed time' },
+          { label: 'Measured Turnovers', value: `${safeKpis.turnoverCount || 0} transitions`, detail: 'Cases with non-null turnover_time metric' },
+          { label: 'Mean Turnover Time', value: `${safeKpis.avgTurnover || 0} min`, detail: 'Every 5 min saved unlocks extra afternoon add-on slots' }
         ],
         breakdownTitle: 'OR Suite Turnover Comparison',
         breakdownRows: Object.values(
-          filteredSurgeries.reduce((acc, s) => {
+          safeSurgeries.reduce((acc, s) => {
+            if (!s || typeof s !== 'object') return acc;
             const room = s.or || (s.or_room ? `OR ${s.or_room}` : 'OR 1');
             if (!acc[room]) acc[room] = { room, sum: 0, cnt: 0, cases: 0 };
             acc[room].cases += 1;
@@ -770,18 +777,18 @@ export function buildCommandCenterMetricPayload({
         id: 'or_util_trend',
         category: 'Executive Dashboard Chart',
         title: 'OR Utilization (Last 6 Months)',
-        value: `${orUtilTrend.at(-1)?.util ?? kpis.orUtil ?? 0}%`,
+        value: `${safeOrUtilTrend.at(-1)?.util ?? safeKpis.orUtil ?? 0}%`,
         subtitle: 'Monthly utilization vs. profitable utilization across trailing 6 months',
         status: 'neutral',
         definition: 'Compares monthly total OR utilization including turnover (%) against profitable OR utilization (%) over the most recent 6 calendar months in the case dataset.',
         formula: 'Monthly Util % = ((In-Room Case Mins + Turnover Mins) ÷ Active Staffed OR Mins) × 100',
-        steps: orUtilTrend.slice(-3).map((m) => ({
+        steps: safeOrUtilTrend.slice(-3).map((m) => ({
           label: m.name,
           value: `${m.util}% util`,
           detail: `Profitable util: ${m.profUtil}%`
         })),
         breakdownTitle: 'Monthly Breakdown (Last 6 Months)',
-        breakdownRows: orUtilTrend.map((m) => ({
+        breakdownRows: safeOrUtilTrend.map((m) => ({
           label: m.name,
           meta: `Profitable Utilization: ${m.profUtil}%`,
           value: `${m.util}% Total Util (w/ TO)`,
@@ -799,18 +806,18 @@ export function buildCommandCenterMetricPayload({
         id: 'surgeon_perf_chart',
         category: 'Executive Dashboard Chart',
         title: `Top Surgeon Performance (${activePeriod})`,
-        value: surgeonPerf[0] ? formatSignedCurrency(surgeonPerf[0].netMargin) : '$0',
-        subtitle: surgeonPerf[0] ? `Leader: ${surgeonPerf[0].name}` : 'No surgeon cases in period',
+        value: safeSurgeonPerf[0] ? formatSignedCurrency(safeSurgeonPerf[0].netMargin) : '$0',
+        subtitle: safeSurgeonPerf[0] ? `Leader: ${safeSurgeonPerf[0].name}` : 'No surgeon cases in period',
         status: 'good',
         definition: 'Ranks top surgeons by cumulative net operating margin (Net Revenue minus Case Costs) across the active timeframe.',
         formula: 'Surgeon Net Margin = Sum(Case Revenue − Case Direct/Overhead Cost)',
-        steps: surgeonPerf.slice(0, 3).map((doc, idx) => ({
+        steps: safeSurgeonPerf.slice(0, 3).map((doc, idx) => ({
           label: `#${idx + 1} ${doc.name}`,
           value: formatSignedCurrency(doc.netMargin),
           detail: 'Net contribution margin in selected window'
         })),
         breakdownTitle: 'Top 5 Surgeons Leaderboard',
-        breakdownRows: surgeonPerf.map((doc) => ({
+        breakdownRows: safeSurgeonPerf.map((doc) => ({
           label: doc.name,
           meta: 'Click to open full Surgeon Scorecards',
           value: formatSignedCurrency(doc.netMargin),
@@ -822,7 +829,7 @@ export function buildCommandCenterMetricPayload({
       };
 
     case 'case_profitability_chart': {
-      const totalBucketCases = caseProfitability.reduce((acc, b) => acc + (b.value || 0), 0);
+      const totalBucketCases = safeCaseProfitability.reduce((acc, b) => acc + (b.value || 0), 0);
       return {
         id: 'case_profitability_chart',
         category: 'Executive Dashboard Chart',
@@ -832,13 +839,13 @@ export function buildCommandCenterMetricPayload({
         status: 'neutral',
         definition: 'Classifies every surgical case into 4 profitability tiers based on Net Margin = Case Revenue − Case Cost.',
         formula: 'Highly Profitable (>$1,500) | Profitable ($1–$1,500) | Break-even ($0) | Unprofitable (<$0)',
-        steps: caseProfitability.map((b) => ({
+        steps: safeCaseProfitability.map((b) => ({
           label: b.name.split(' (')[0],
           value: `${b.value} cases`,
           detail: totalBucketCases > 0 ? `${Math.round((b.value / totalBucketCases) * 100)}% of volume` : '0%'
         })),
         breakdownTitle: 'Profitability Tier Thresholds',
-        breakdownRows: caseProfitability.map((b) => ({
+        breakdownRows: safeCaseProfitability.map((b) => ({
           label: b.name,
           meta: `${totalBucketCases > 0 ? Math.round((b.value / totalBucketCases) * 100) : 0}% of filtered volume`,
           value: `${b.value} cases`,
@@ -847,286 +854,6 @@ export function buildCommandCenterMetricPayload({
         assumptions: [costScope],
         actionTab: 'cpt_economics',
         actionLabel: 'Open Case Profitability Tiers'
-      };
-    }
-
-    case 'or_perf_turnover': {
-      const active = (filteredSurgeries || []).filter((s) => String(s.status || '').toLowerCase() !== 'cancelled');
-      const avg = Number(orM.avgTurnover || 0);
-      const count = Number(orM.turnoverCount || active.length || 0);
-      return {
-        id: 'or_perf_turnover',
-        category: `OR Performance KPI (${activePeriod})`,
-        title: 'Average Turnover Time',
-        value: `${avg} mins`,
-        subtitle: `Across ${count} logged turnovers in ${activePeriod}`,
-        status: avg <= 20 ? 'good' : avg <= 25 ? 'warn' : 'bad',
-        statusLabel: avg <= 25 ? 'Within Target (≤25m)' : 'Above 25m Target',
-        definition: ASC_TERM_GLOSSARY['Average Turnover Time']?.definition || 'Average room cleaning and setup minutes between consecutive cases.',
-        formula: 'Σ Case Turnover Minutes ÷ Logged Turnovers',
-        steps: [
-          { label: 'Logged Turnovers', value: `${count} turnovers`, detail: 'Non-cancelled cases in selected period' },
-          { label: 'Average Turnover', value: `${avg} mins`, detail: 'Benchmark target ≤ 20–25 mins' }
-        ],
-        breakdownTitle: 'Turnover Distribution & Slowest Cases',
-        breakdownRows: active
-          .filter((s) => Number(s.turnover_time ?? s.turnoverTime ?? 0) > 0)
-          .sort((a, b) => Number(b.turnover_time ?? b.turnoverTime ?? 0) - Number(a.turnover_time ?? a.turnoverTime ?? 0))
-          .slice(0, 6)
-          .map((s) => ({
-            label: `${s.date || ''} · ${s.or_room || s.or || 'OR'} · ${s.doctor_name || s.doctor || 'Surgeon'}`,
-            meta: s.procedure_name || s.label || 'Surgical Case',
-            value: `${Math.round(Number(s.turnover_time ?? s.turnoverTime ?? 0))} mins`,
-            tabTarget: 'turnover_metrics'
-          })),
-        assumptions: ['Calculated from live surgery turnover_time values (20m default where unrecorded).'],
-        actionTab: 'turnover_metrics',
-        actionLabel: 'Open Turnover & Delays'
-      };
-    }
-
-    case 'or_perf_leakage': {
-      const hrs = Number(orM.leakageHrs || 0);
-      const days = Number(orM.operatingDaysCount || 0);
-      return {
-        id: 'or_perf_leakage',
-        category: `OR Performance KPI (${activePeriod})`,
-        title: 'Unused OR Time (Leakage)',
-        value: `${hrs.toFixed(1)} hrs`,
-        subtitle: `Active-OR-day 540m basis across ${days} operating day(s)`,
-        status: hrs <= 10 ? 'good' : hrs <= 40 ? 'warn' : 'bad',
-        statusLabel: `${Math.round(hrs * 60).toLocaleString()} unused mins`,
-        definition: 'Staffed operating room capacity not occupied by surgical cases or turnover on active OR-days.',
-        formula: '(Active OR-Days × 540 mins) − (In-Room Case Minutes + Turnover Minutes)',
-        steps: [
-          { label: 'Operating Days in Scope', value: `${days} days`, detail: '540 mins staffed shift per active OR-day' },
-          { label: 'Unused OR Capacity', value: `${hrs.toFixed(1)} hrs (${Math.round(hrs * 60).toLocaleString()} mins)`, detail: 'Recoverable via block backfill or optimization' }
-        ],
-        breakdownTitle: 'OR Block Allocation Breakdown',
-        breakdownRows: (orM.blockAllocPie || []).map((b) => ({
-          label: b.name,
-          meta: `${b.percentage}% of staffed block time`,
-          value: `${b.value} hrs`,
-          tabTarget: 'recoverable_capacity'
-        })),
-        assumptions: ['Active-OR-day 540m (9 hr) staffed shift basis; inactive ORs/days are excluded.'],
-        actionTab: 'recoverable_capacity',
-        actionLabel: 'Open Recoverable Capacity'
-      };
-    }
-
-    case 'or_perf_gaps': {
-      const gaps = Number(orM.gaps || 0);
-      const days = Number(orM.operatingDaysCount || 0);
-      return {
-        id: 'or_perf_gaps',
-        category: `OR Performance KPI (${activePeriod})`,
-        title: 'Scheduling Gaps (>30m)',
-        value: `${gaps} Gaps`,
-        subtitle: `Across ${days} operating day(s) in ${activePeriod}`,
-        status: gaps === 0 ? 'good' : gaps <= 5 ? 'warn' : 'bad',
-        statusLabel: `${gaps} Inter-Case Gaps > 30m`,
-        definition: 'Idle windows exceeding 30 minutes between consecutive surgeries in the same operating room on the same day.',
-        formula: 'Count of same-OR same-day consecutive case pairs where (Next Start − Prev End) > 30 mins',
-        steps: [
-          { label: 'Operating Days Scanned', value: `${days} days`, detail: 'Grouped by surgery date and operating room' },
-          { label: 'Gaps > 30 Minutes', value: `${gaps} gaps`, detail: 'Candidate windows for schedule tightening' }
-        ],
-        breakdownTitle: 'Active Operating Room Utilization',
-        breakdownRows: (orM.roomUtilization || []).map((r) => ({
-          label: r.room,
-          meta: 'Room occupancy % in selected period',
-          value: `${r.val}%`,
-          tabTarget: 'scheduler'
-        })),
-        assumptions: ['Computed chronologically per room-day on non-cancelled cases.'],
-        actionTab: 'scheduler',
-        actionLabel: 'Open Schedule Optimizer'
-      };
-    }
-
-    case 'or_perf_overtime': {
-      const ovHrs = Number(orM.ovHrs || 0);
-      const ovCases = Number(orM.overtimeCases || 0);
-      const active = (filteredSurgeries || []).filter((s) => {
-        if (String(s.status || '').toLowerCase() === 'cancelled') return false;
-        const act = Number(s.actual_duration_minutes || s.duration_minutes || 60);
-        const sched = Number(s.duration_minutes || 60);
-        return act > sched;
-      });
-      return {
-        id: 'or_perf_overtime',
-        category: `OR Performance KPI (${activePeriod})`,
-        title: 'Overtime Hours (Duration Overruns)',
-        value: `${ovHrs.toFixed(1)} hrs`,
-        subtitle: `${ovCases} case(s) exceeded scheduled duration`,
-        status: ovCases === 0 ? 'good' : ovHrs <= 2 ? 'warn' : 'bad',
-        statusLabel: `${ovCases} Overrun Cases`,
-        definition: 'Cumulative minutes by which actual surgical duration exceeded the booked case duration.',
-        formula: 'Σ max(0, actual_duration_minutes − duration_minutes) ÷ 60',
-        steps: [
-          { label: 'Overrun Cases', value: `${ovCases} cases`, detail: 'Cases where actual duration > scheduled duration' },
-          { label: 'Total Overtime', value: `${ovHrs.toFixed(1)} hrs (${Math.round(ovHrs * 60)} mins)`, detail: 'Risk of cascading downstream OR delays' }
-        ],
-        breakdownTitle: 'Cases Exceeding Scheduled Duration',
-        breakdownRows: active.slice(0, 6).map((s) => {
-          const act = Number(s.actual_duration_minutes || s.duration_minutes || 60);
-          const sched = Number(s.duration_minutes || 60);
-          return {
-            label: `${s.date || ''} · ${s.doctor_name || s.doctor || 'Surgeon'}`,
-            meta: `${s.procedure_name || s.label || 'Case'} (Sched ${sched}m → Actual ${act}m)`,
-            value: `+${Math.round(act - sched)}m`,
-            tabTarget: 'booking_accuracy'
-          };
-        }),
-        assumptions: ['Only non-cancelled cases with actual duration exceeding scheduled duration are counted.'],
-        actionTab: 'booking_accuracy',
-        actionLabel: 'Open Booking Accuracy'
-      };
-    }
-
-    case 'or_perf_room': {
-      const rooms = orM.roomUtilization || [];
-      const focusRoom = facilityRow?.room ? rooms.find((r) => r.room === facilityRow.room) || facilityRow : null;
-      const roomCases = focusRoom
-        ? (filteredSurgeries || []).filter((s) => {
-            if (String(s.status || '').toLowerCase() === 'cancelled') return false;
-            let or = String(s.or_room || s.or || 'OR 1').trim();
-            if (/^\d+$/.test(or)) or = `OR ${or}`;
-            return or.toLowerCase() === String(focusRoom.room || '').toLowerCase();
-          })
-        : [];
-      return {
-        id: 'or_perf_room',
-        category: `OR Suite Utilization (${activePeriod})`,
-        title: focusRoom ? `${focusRoom.room} — Utilization Breakdown` : 'Room Utilization % by OR',
-        value: focusRoom ? `${focusRoom.val}%` : `${rooms.length} Active ORs`,
-        subtitle: focusRoom
-          ? `${roomCases.length} active case(s) logged in ${focusRoom.room}`
-          : `Suite-by-suite staffed OR occupancy (${activePeriod})`,
-        status: focusRoom ? (focusRoom.val >= 70 ? 'good' : focusRoom.val >= 40 ? 'warn' : 'bad') : 'good',
-        statusLabel: focusRoom ? `${focusRoom.val}% Utilized` : 'Live Suite Matrix',
-        definition: 'Percentage of active staffed shift minutes (540 mins/active OR-day) occupied by surgical cases and turnover time.',
-        formula: '((In-Room Case Minutes + Turnover Minutes) ÷ Active Staffed Shift Minutes) × 100',
-        steps: focusRoom
-          ? [
-              { label: 'Selected Suite', value: focusRoom.room, detail: `${roomCases.length} non-cancelled cases in ${activePeriod}` },
-              { label: 'OR Utilization % (w/ TO)', value: `${focusRoom.val}%`, detail: `540m/day staffed denominator for active days${focusRoom.rawVal !== undefined ? ` (In-room only: ${focusRoom.rawVal}%)` : ''}` }
-            ]
-          : rooms.map((r) => ({ label: r.room, value: `${r.val}%`, detail: `Active OR-day utilization incl. turnover${r.rawVal !== undefined ? ` (In-room: ${r.rawVal}%)` : ''}` })),
-        breakdownTitle: focusRoom ? `Cases in ${focusRoom.room}` : 'Operating Suite Utilization Ranking',
-        breakdownRows: focusRoom
-          ? roomCases.slice(0, 6).map((s) => ({
-              label: `${s.date || ''} · ${s.doctor_name || s.doctor || 'Surgeon'}`,
-              meta: s.procedure_name || s.label || 'Surgical Case',
-              value: `${Math.round(Number(s.actual_duration_minutes || s.duration_minutes || 60))}m`,
-              tabTarget: 'or_utilization'
-            }))
-          : rooms.map((r) => ({
-              label: r.room,
-              meta: 'Click OR bar or open OR Utilization for day-by-day matrix',
-              value: `${r.val}%`,
-              tabTarget: 'or_utilization'
-            })),
-        assumptions: ['Active-OR-day 540m basis; suites with zero cases and zero blocks are excluded.'],
-        actionTab: 'or_utilization',
-        actionLabel: 'Open Full OR Utilization'
-      };
-    }
-
-    case 'or_perf_root_cause': {
-      const list = (orM.rootCausesPie && orM.rootCausesPie.length > 0 ? orM.rootCausesPie : orM.rootCauses) || [];
-      const focusCause = facilityRow?.name ? list.find((c) => c.name === facilityRow.name) || facilityRow : null;
-      const focusPct = focusCause ? (focusCause.percentage ?? focusCause.pct ?? 0) : null;
-      return {
-        id: 'or_perf_root_cause',
-        category: `OR Under-Utilization Drivers (${activePeriod})`,
-        title: focusCause ? focusCause.name : 'Under-Utilization Root Causes',
-        value: focusCause ? `${focusPct}%` : `${orM.leakageHrs || '0.0'} hrs`,
-        subtitle: focusCause
-          ? `Share of total under-utilization / delay minutes (${activePeriod})`
-          : `Decomposition of unused OR capacity & delays across ${orM.operatingDaysCount || 0} operating days`,
-        status: 'warn',
-        statusLabel: focusCause ? `${focusPct}% Share` : '4 Delay Drivers',
-        definition: 'Proportion of unutilized OR time attributed to Late Starts, Turnover Overruns (>20m), Inter-Case Gaps, and Unfilled Block Time.',
-        formula: '(Driver Delay Minutes ÷ Total Unused OR & Delay Minutes) × 100',
-        steps: list.map((c) => ({
-          label: c.name,
-          value: `${c.percentage ?? c.pct ?? 0}%${c.value !== undefined ? ` (${c.value} hrs)` : ''}`,
-          detail: 'Live share of period under-utilization'
-        })),
-        breakdownTitle: 'Root-Cause Driver Share',
-        breakdownRows: list.map((c) => ({
-          label: c.name,
-          meta: 'Live period driver contribution',
-          value: `${c.percentage ?? c.pct ?? 0}%`,
-          tabTarget: c.name.toLowerCase().includes('turnover') ? 'turnover_metrics' : 'recoverable_capacity'
-        })),
-        assumptions: ['Derived from scheduled vs. actual start times, >20m turnovers, inter-case gaps, and unused staffed shift capacity.'],
-        actionTab: 'recoverable_capacity',
-        actionLabel: 'Open Recoverable Capacity'
-      };
-    }
-
-    case 'or_perf_block_alloc': {
-      const list = orM.blockAllocPie || [];
-      const focusItem = facilityRow?.name ? list.find((b) => b.name === facilityRow.name) || facilityRow : null;
-      return {
-        id: 'or_perf_block_alloc',
-        category: `OR Block Capacity (${activePeriod})`,
-        title: focusItem ? focusItem.name : 'OR Block Allocations',
-        value: focusItem ? `${focusItem.percentage}% (${focusItem.value}h)` : `${orM.leakageHrs || '0.0'} hrs Leakage`,
-        subtitle: `Distribution of staffed block capacity (${activePeriod})`,
-        status: 'warn',
-        statusLabel: focusItem ? `${focusItem.percentage}% Share` : 'Block Capacity Split',
-        definition: 'Breakdown of staffed OR block hours into Utilized Block Time, Unfilled Released Capacity, and Unused Block Time.',
-        formula: 'Segment Hours ÷ Total Active Staffed Hours × 100',
-        steps: list.map((b) => ({
-          label: b.name,
-          value: `${b.value} hrs (${b.percentage}%)`,
-          detail: 'Live period block allocation'
-        })),
-        breakdownTitle: 'Block Allocation Segments',
-        breakdownRows: list.map((b) => ({
-          label: b.name,
-          meta: `${b.value} hrs in ${activePeriod}`,
-          value: `${b.percentage}%`,
-          tabTarget: 'block_utilization'
-        })),
-        assumptions: ['Derived from live case durations and active-OR-day 540m capacity.'],
-        actionTab: 'block_utilization',
-        actionLabel: 'Open Block Utilization'
-      };
-    }
-
-    case 'or_perf_turnover_dist': {
-      const list = orM.turnoverEffPie || [];
-      const focusItem = facilityRow?.name ? list.find((t) => t.name === facilityRow.name) || facilityRow : null;
-      return {
-        id: 'or_perf_turnover_dist',
-        category: `Turnover Efficiency (${activePeriod})`,
-        title: focusItem ? focusItem.name : 'Turnover Time Distribution',
-        value: focusItem ? `${focusItem.percentage}% (${focusItem.value} cases)` : `${orM.avgTurnover || 0}m Avg`,
-        subtitle: `Across ${orM.turnoverCount || 0} logged turnovers (${activePeriod})`,
-        status: Number(orM.avgTurnover || 0) <= 25 ? 'good' : 'warn',
-        statusLabel: focusItem ? `${focusItem.value} Cases` : `${orM.avgTurnover || 0}m Mean`,
-        definition: 'Distribution of room turnovers across Optimal (<20m), Standard (20–30m), and Extended (>30m) tiers.',
-        formula: 'Tier Case Count ÷ Total Logged Turnovers × 100',
-        steps: list.map((t) => ({
-          label: t.name,
-          value: `${t.value} cases (${t.percentage}%)`,
-          detail: 'Turnover tier count and share'
-        })),
-        breakdownTitle: 'Turnover Tier Breakdown',
-        breakdownRows: list.map((t) => ({
-          label: t.name,
-          meta: `${t.value} logged turnovers`,
-          value: `${t.percentage}%`,
-          tabTarget: 'turnover_metrics'
-        })),
-        assumptions: ['Derived from live surgery turnover_time values (20m default where unrecorded).'],
-        actionTab: 'turnover_metrics',
-        actionLabel: 'Open Turnover & Delays'
       };
     }
 
@@ -1152,9 +879,10 @@ export function buildExecutiveSummaryMetricPayload({
   excludedSurgeons = []
 }) {
   const activePeriod = periodLabel || timeframe;
-  const m = executiveOverviewMetrics;
-  const orM = orPerformanceMetrics || {};
-  const caseCount = m.totalCases || filteredSurgeries.length || 0;
+  const m = executiveOverviewMetrics && typeof executiveOverviewMetrics === 'object' ? executiveOverviewMetrics : {};
+  const orM = orPerformanceMetrics && typeof orPerformanceMetrics === 'object' ? orPerformanceMetrics : {};
+  const safeSurgeries = Array.isArray(filteredSurgeries) ? filteredSurgeries : [];
+  const caseCount = m.totalCases || safeSurgeries.length || 0;
   const costScope = includeAdvancedCosts
     ? 'Includes direct supplies/implants/meds/trays + labor & room overhead'
     : 'Direct variable costs only (supplies, implants, medications, trays)';
@@ -1217,7 +945,7 @@ export function buildExecutiveSummaryMetricPayload({
           { label: 'Insurance Pending (Open A/R)', value: formatCurrency(m.insurancePending || 0), detail: 'Remaining payer balance awaiting settlement' }
         ],
         breakdownTitle: 'Top Cases By Cash Collected',
-        breakdownRows: filteredSurgeries
+        breakdownRows: safeSurgeries
           .filter((s) => String(s.status || '').toLowerCase() !== 'cancelled')
           .map((s) => ({ s, collected: getCaseBillingPaymentBreakdown(s).totalCollected }))
           .filter((x) => x.collected > 0)
@@ -1324,7 +1052,7 @@ export function buildExecutiveSummaryMetricPayload({
           { label: 'Total Insurance Pending', value: formatCurrency(pendingAmt), detail: 'Open payer receivable balance' }
         ],
         breakdownTitle: 'Top Cases With Insurance Pending',
-        breakdownRows: filteredSurgeries
+        breakdownRows: safeSurgeries
           .filter((s) => String(s.status || '').toLowerCase() !== 'cancelled' && Number(s.insurance_pending || 0) > 0)
           .sort((a, b) => Number(b.insurance_pending || 0) - Number(a.insurance_pending || 0))
           .slice(0, 6)
@@ -1394,22 +1122,35 @@ export function buildExecutiveSummaryMetricPayload({
         actionLabel: 'Open Specialty & Surgeon Scorecards'
       };
 
-    case 'facility_scorecard_row':
-      if (!facilityRow) return null;
+    case 'facility_scorecard_row': {
+      if (!facilityRow || typeof facilityRow !== 'object') return null;
+      const toNum = (v) => {
+        if (v === null || v === undefined || v === '' || typeof v === 'boolean') return 0;
+        const n = Number(v);
+        return Number.isFinite(n) ? n : 0;
+      };
+      const rowName = facilityRow.name || facilityRow.facility_name || facilityRow.room || 'Facility';
+      const rowCases = toNum(facilityRow.cases);
+      const rowUtil = toNum(facilityRow.util);
+      const rowProfitUtil = toNum(facilityRow.profitUtil);
+      const rowCancellations = toNum(facilityRow.cancellations);
+      const rowNetMargin = toNum(facilityRow.netMargin);
+      const rowRevenue = toNum(facilityRow.revenue);
+      const rowDirectCost = toNum(facilityRow.directCost);
       return {
         id: 'facility_scorecard_row',
         category: 'ASC Facility Scorecard Breakdown',
-        title: `${facilityRow.name} — Performance Calculation`,
-        value: formatSignedCurrency(facilityRow.netMargin),
-        subtitle: `${facilityRow.cases} completed cases • ${facilityRow.util}% utilization`,
-        status: facilityRow.util >= 70 ? 'good' : facilityRow.util >= 50 ? 'warn' : 'bad',
-        statusLabel: `${facilityRow.cancellations} Cancellations`,
+        title: `${rowName} — Performance Calculation`,
+        value: formatSignedCurrency(rowNetMargin),
+        subtitle: `${rowCases} completed cases • ${rowUtil}% utilization`,
+        status: rowUtil >= 70 ? 'good' : rowUtil >= 50 ? 'warn' : 'bad',
+        statusLabel: `${rowCancellations} Cancellations`,
         definition: 'Room/location-level rollup combining case volume, OR prime-time utilization, direct spend, net margin, and cancellation leakage.',
         formula: 'Net Margin = Facility Gross Revenue − Direct & Allocated Case Costs',
         steps: [
-          { label: 'Gross Revenue', value: formatCurrency(facilityRow.revenue), detail: `Avg ${facilityRow.cases > 0 ? formatCurrency(facilityRow.revenue / facilityRow.cases) : '$0'} / case` },
-          { label: 'Direct & Overhead Cost', value: formatCurrency(facilityRow.directCost), detail: costScope },
-          { label: 'OR & Profitable Util', value: `${facilityRow.util}% / ${facilityRow.profitUtil}%`, detail: `${facilityRow.cases} cases • ${facilityRow.cancellations} cancelled` }
+          { label: 'Gross Revenue', value: formatCurrency(rowRevenue), detail: `Avg ${rowCases > 0 ? formatCurrency(rowRevenue / rowCases) : '$0'} / case` },
+          { label: 'Direct & Overhead Cost', value: formatCurrency(rowDirectCost), detail: costScope },
+          { label: 'OR & Profitable Util', value: `${rowUtil}% / ${rowProfitUtil}%`, detail: `${rowCases} cases • ${rowCancellations} cancelled` }
         ],
         assumptions: [
           'Utilization compares recorded operative duration against 60-minute baseline slots per scheduled case.',
@@ -1418,6 +1159,7 @@ export function buildExecutiveSummaryMetricPayload({
         actionTab: 'or',
         actionLabel: 'Open OR Suite Analytics'
       };
+    }
 
     case 'supply_cost_mtd':
       return {
@@ -1448,7 +1190,7 @@ export function buildExecutiveSummaryMetricPayload({
       };
 
     case 'cancellation_impact': {
-      const ci = liveInsights || buildLiveDashboardInsights({ filteredSurgeries, executiveOverviewMetrics: m, timeframe, periodLabel: activePeriod, includeAdvancedCosts });
+      const ci = liveInsights || buildLiveDashboardInsights({ filteredSurgeries: safeSurgeries, executiveOverviewMetrics: m, timeframe, periodLabel: activePeriod, includeAdvancedCosts });
       return {
         id: 'cancellation_impact',
         category: `Executive Dashboard Card (${activePeriod})`,
@@ -1482,7 +1224,7 @@ export function buildExecutiveSummaryMetricPayload({
 
     case 'ai_recommendations':
     case 'executive_insights': {
-      const ci = liveInsights || buildLiveDashboardInsights({ filteredSurgeries, executiveOverviewMetrics: m, timeframe, periodLabel: activePeriod, includeAdvancedCosts });
+      const ci = liveInsights || buildLiveDashboardInsights({ filteredSurgeries: safeSurgeries, executiveOverviewMetrics: m, timeframe, periodLabel: activePeriod, includeAdvancedCosts });
       return {
         id: key,
         category: `AI Executive Briefing (${activePeriod})`,
@@ -1512,7 +1254,7 @@ export function buildExecutiveSummaryMetricPayload({
     }
 
     case 'or_perf_turnover': {
-      const active = (filteredSurgeries || []).filter((s) => String(s.status || '').toLowerCase() !== 'cancelled');
+      const active = safeSurgeries.filter((s) => String(s.status || '').toLowerCase() !== 'cancelled');
       const avg = Number(orM.avgTurnover || 0);
       const count = Number(orM.turnoverCount || active.length || 0);
       return {
@@ -1609,7 +1351,7 @@ export function buildExecutiveSummaryMetricPayload({
     case 'or_perf_overtime': {
       const ovHrs = Number(orM.ovHrs || 0);
       const ovCases = Number(orM.overtimeCases || 0);
-      const active = (filteredSurgeries || []).filter((s) => {
+      const active = safeSurgeries.filter((s) => {
         if (String(s.status || '').toLowerCase() === 'cancelled') return false;
         const act = Number(s.actual_duration_minutes || s.duration_minutes || 60);
         const sched = Number(s.duration_minutes || 60);
@@ -1650,7 +1392,7 @@ export function buildExecutiveSummaryMetricPayload({
       const rooms = orM.roomUtilization || [];
       const focusRoom = facilityRow?.room ? rooms.find((r) => r.room === facilityRow.room) || facilityRow : null;
       const roomCases = focusRoom
-        ? (filteredSurgeries || []).filter((s) => {
+        ? safeSurgeries.filter((s) => {
             if (String(s.status || '').toLowerCase() === 'cancelled') return false;
             let or = String(s.or_room || s.or || 'OR 1').trim();
             if (/^\d+$/.test(or)) or = `OR ${or}`;

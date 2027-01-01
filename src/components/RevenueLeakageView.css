@@ -43,7 +43,7 @@
 }
 
 .phase-pill {
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.05em;
   padding: 0.2rem 0.55rem;
@@ -56,7 +56,7 @@
 }
 
 .facility-pill {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   padding: 0.2rem 0.55rem;
   border-radius: 9999px;
   background: var(--bg-subtab);
@@ -84,7 +84,7 @@
   gap: 0.75rem;
 }
 
-.btn-secondary {
+.revenue-leakage-container .btn-secondary {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
@@ -99,19 +99,19 @@
   transition: all 0.15s ease-in-out;
 }
 
-.btn-secondary:hover {
+.revenue-leakage-container .btn-secondary:hover {
   background: var(--hover-bg);
   color: var(--hover-text);
   --text-secondary: var(--hover-text-soft);
   --text-muted: var(--hover-text-soft);
 }
 
-.btn-secondary:focus-visible {
+.revenue-leakage-container .btn-secondary:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
 }
 
-.btn-primary {
+.revenue-leakage-container .btn-primary {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
@@ -126,11 +126,11 @@
   transition: all 0.15s ease-in-out;
 }
 
-.btn-primary:hover {
+.revenue-leakage-container .btn-primary:hover {
   background-color: #0369a1;
 }
 
-.btn-primary:focus-visible {
+.revenue-leakage-container .btn-primary:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
 }
@@ -142,7 +142,7 @@
   gap: 1rem;
 }
 
-.kpi-card {
+.revenue-leakage-container .kpi-card {
   padding: 1.15rem;
   background-color: var(--bg-card);
   border: 1px solid var(--border-card, var(--border-color));
@@ -155,7 +155,7 @@
   overflow: hidden;
 }
 
-.kpi-card::before {
+.revenue-leakage-container .kpi-card::before {
   content: '';
   position: absolute;
   top: 0;
@@ -165,24 +165,24 @@
   background-color: var(--bg-subtab);
 }
 
-.kpi-card.kpi-rose::before { background-color: #f43f5e; }
-.kpi-card.kpi-amber::before { background-color: #f59e0b; }
-.kpi-card.kpi-emerald::before { background-color: #10b981; }
-.kpi-card.kpi-sky::before { background-color: #0ea5e9; }
-.kpi-card.kpi-teal::before { background-color: #14b8a6; }
+.revenue-leakage-container .kpi-card.kpi-rose::before { background-color: #f43f5e; }
+.revenue-leakage-container .kpi-card.kpi-amber::before { background-color: #f59e0b; }
+.revenue-leakage-container .kpi-card.kpi-emerald::before { background-color: #10b981; }
+.revenue-leakage-container .kpi-card.kpi-sky::before { background-color: #0ea5e9; }
+.revenue-leakage-container .kpi-card.kpi-teal::before { background-color: #14b8a6; }
 
 .kpi-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   color: var(--text-muted);
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
 
-.kpi-value {
+.revenue-leakage-container .kpi-value {
   font-size: 1.55rem;
   font-weight: 700;
   color: var(--text-primary);
@@ -191,7 +191,7 @@
 }
 
 .kpi-subtext {
-  font-size: 0.725rem;
+  font-size: 0.78rem;
   color: var(--text-muted);
 }
 
@@ -204,12 +204,12 @@
   padding-bottom: 0.25rem;
 }
 
-.tab-btn {
+.revenue-leakage-container .tab-btn {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
   padding: 0.65rem 1.15rem;
-  font-size: 0.85rem;
+  font-size: 0.92rem;
   font-weight: 600;
   background: transparent;
   color: var(--text-secondary);
@@ -220,24 +220,24 @@
   transition: all 0.15s ease-in-out;
 }
 
-.tab-btn:hover {
+.revenue-leakage-container .tab-btn:hover {
   color: var(--text-primary);
   background-color: var(--bg-hover);
 }
 
-.tab-btn:focus-visible {
+.revenue-leakage-container .tab-btn:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
 }
 
-.tab-btn.active {
+.revenue-leakage-container .tab-btn.active {
   color: var(--color-sky, #0284c7);
   border-bottom-color: var(--color-sky, #0284c7);
   background-color: rgba(14, 165, 233, 0.08);
 }
 
 .tab-badge {
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   padding: 0.15rem 0.45rem;
   border-radius: 9999px;
   background-color: var(--bg-subtab);
@@ -342,7 +342,7 @@
   color: var(--text-secondary);
   font-weight: 600;
   text-transform: uppercase;
-  font-size: 0.725rem;
+  font-size: 0.78rem;
   letter-spacing: 0.03em;
   padding: 0.75rem 1rem;
   border-bottom: 1px solid var(--border-color);
@@ -370,7 +370,7 @@
   gap: 0.35rem;
   padding: 0.2rem 0.55rem;
   border-radius: 9999px;
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   font-weight: 600;
   border: 1px solid transparent;
   font-variant-numeric: tabular-nums;
@@ -382,7 +382,7 @@
   justify-content: center;
   padding: 0.2rem 0.5rem;
   border-radius: 0.35rem;
-  font-size: 0.725rem;
+  font-size: 0.78rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   font-feature-settings: 'tnum';
@@ -413,7 +413,7 @@
 /* Action Buttons in Grid */
 .btn-action-small {
   padding: 0.3rem 0.65rem;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   border-radius: 0.35rem;
   border: 1px solid var(--border-color);
@@ -459,7 +459,7 @@
 }
 
 .rule-code-badge {
-  font-size: 0.725rem;
+  font-size: 0.78rem;
   font-weight: 700;
   color: var(--color-sky, #0284c7);
   background: rgba(14, 165, 233, 0.12);
@@ -489,7 +489,7 @@
   border-radius: 0.35rem;
   padding: 0.45rem 0.65rem;
   font-family: ui-monospace, SFMono-Regular, monospace;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary);
 }
 
@@ -497,7 +497,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--text-muted);
   border-top: 1px solid var(--border-light);
   padding-top: 0.5rem;
@@ -560,7 +560,7 @@
 }
 
 .step-number {
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   font-weight: 700;
   color: var(--color-sky, #0ea5e9);
   text-transform: uppercase;
@@ -580,7 +580,7 @@
 }
 
 /* Modal Overlay & Card */
-.modal-overlay {
+.revenue-leakage-container .modal-overlay {
   position: fixed;
   inset: 0;
   background-color: rgba(15, 23, 42, 0.7);
@@ -639,7 +639,7 @@
   box-shadow: var(--focus-ring);
 }
 
-.modal-body {
+.revenue-leakage-container .modal-body {
   padding: 1.5rem;
   display: flex;
   flex-direction: column;
@@ -654,8 +654,8 @@
   gap: 0.35rem;
 }
 
-.form-label {
-  font-size: 0.775rem;
+.revenue-leakage-container .form-label {
+  font-size: 0.8125rem;
   font-weight: 600;
   color: var(--text-secondary);
   text-transform: uppercase;
@@ -678,7 +678,7 @@
   box-shadow: var(--focus-ring);
 }
 
-.modal-footer {
+.revenue-leakage-container .modal-footer {
   display: flex;
   align-items: center;
   justify-content: flex-end;

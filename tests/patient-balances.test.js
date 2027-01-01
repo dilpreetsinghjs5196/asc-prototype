@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { resolveSpecPath } from './helpers/specPaths.js';
-import patientBalancesService, {
+import {
   RESPONSIBILITY_TYPES,
   BALANCE_STATUSES,
   AGING_BUCKETS,

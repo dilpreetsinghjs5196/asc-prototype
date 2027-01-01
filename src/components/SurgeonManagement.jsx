@@ -17,7 +17,6 @@ import {
   Activity,
   XCircle,
   Clock,
-  ShieldCheck,
   TrendingUp
 } from 'lucide-react';
 import Swal from 'sweetalert2';
@@ -276,7 +275,7 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
       icon: 'warning',
       showCancelButton: true,
       confirmButtonColor: '#f43f5e',
-      cancelButtonColor: '#475569',
+      cancelButtoncolor: 'var(--text-secondary, #475569)',
       confirmButtonText: 'Yes, Delete Record'
     });
 
@@ -668,7 +667,7 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
             <button
               type="button"
               onClick={() => window.print()}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '8px 14px', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#ffffff', color: '#334155', fontWeight: '600', fontSize: '0.85rem', cursor: 'pointer' }}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '8px 14px', borderRadius: '8px', border: '1px solid var(--border-color, #cbd5e1)', background: 'var(--bg-card, #ffffff)', color: 'var(--text-primary, #334155)', fontWeight: '600', fontSize: '0.85rem', cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0 }}
             >
               Print
             </button>
@@ -682,31 +681,31 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
         {/* Live Roster KPIs */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))', gap: '14px' }}>
           <div style={{ background: 'var(--bg-subtab)', border: '1px solid var(--border-card)', borderRadius: '10px', padding: '16px' }}>
-            <div style={{ fontSize: '0.6875rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>Total Surgeons</div>
-            <div style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--text-primary)', marginTop: '4px' }}>{totalCount}</div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '4px' }}>{activeCount} Active · {inactiveCount} Inactive</div>
+            <div style={{ fontSize: '0.8125rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>Total Surgeons</div>
+            <div style={{ fontSize: '1.55rem', fontWeight: 700, color: 'var(--text-primary)', marginTop: '4px' }}>{totalCount}</div>
+            <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '4px' }}>{activeCount} Active · {inactiveCount} Inactive</div>
           </div>
           <div style={{ background: 'var(--bg-subtab)', border: '1px solid var(--border-card)', borderRadius: '10px', padding: '16px' }}>
-            <div style={{ fontSize: '0.6875rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>NPI &amp; License Readiness</div>
-            <div style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--color-green)', marginTop: '4px' }}>{npiPct}%</div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '4px' }}>{withNpiCount}/{totalCount} NPI · {licensePct}% License</div>
+            <div style={{ fontSize: '0.8125rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>NPI &amp; License Readiness</div>
+            <div style={{ fontSize: '1.55rem', fontWeight: 700, color: 'var(--color-green)', marginTop: '4px' }}>{npiPct}%</div>
+            <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '4px' }}>{withNpiCount}/{totalCount} NPI · {licensePct}% License</div>
           </div>
           <div style={{ background: 'var(--bg-subtab)', border: '1px solid var(--border-card)', borderRadius: '10px', padding: '16px' }}>
-            <div style={{ fontSize: '0.6875rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>Contact Completeness</div>
-            <div style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--color-blue)', marginTop: '4px' }}>{contactPct}%</div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '4px' }}>{withContactCount}/{totalCount} Email &amp; Phone</div>
+            <div style={{ fontSize: '0.8125rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>Contact Completeness</div>
+            <div style={{ fontSize: '1.55rem', fontWeight: 700, color: 'var(--color-blue)', marginTop: '4px' }}>{contactPct}%</div>
+            <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '4px' }}>{withContactCount}/{totalCount} Email &amp; Phone</div>
           </div>
           <div style={{ background: 'var(--bg-subtab)', border: '1px solid var(--border-card)', borderRadius: '10px', padding: '16px' }}>
-            <div style={{ fontSize: '0.6875rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>Top Specialty</div>
-            <div style={{ fontSize: '1.125rem', fontWeight: 700, color: 'var(--text-primary)', marginTop: '6px' }}>{topSpecialty ? topSpecialty[0] : 'N/A'}</div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '4px' }}>{topSpecialty ? `${topSpecialty[1]} surgeons (${Math.round((topSpecialty[1] / (totalCount || 1)) * 100)}%)` : 'No data'}</div>
+            <div style={{ fontSize: '0.8125rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>Top Specialty</div>
+            <div style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-primary)', marginTop: '6px' }}>{topSpecialty ? topSpecialty[0] : 'N/A'}</div>
+            <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '4px' }}>{topSpecialty ? `${topSpecialty[1]} surgeons (${Math.round((topSpecialty[1] / (totalCount || 1)) * 100)}%)` : 'No data'}</div>
           </div>
         </div>
 
         {/* Page Working Overview */}
         <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-card)', borderRadius: '10px', padding: '18px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-          <h4 style={{ margin: 0, fontSize: '0.9375rem', fontWeight: 700, color: 'var(--text-primary)' }}>How Surgeon Management Works</h4>
-          <ul style={{ margin: 0, paddingLeft: '18px', color: 'var(--text-secondary)', fontSize: '0.8438rem', lineHeight: 1.7 }}>
+          <h4 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary)' }}>How Surgeon Management Works</h4>
+          <ul style={{ margin: 0, paddingLeft: '18px', color: 'var(--text-secondary)', fontSize: '0.875rem', lineHeight: 1.7 }}>
             <li><strong>Authoritative Provider Directory:</strong> Stores and manages all credentialed surgeons for the selected facility in Supabase (<code>surgeons</code> table).</li>
             <li><strong>Credentialing &amp; Compliance:</strong> Tracks NPI numbers, state medical licenses, credentials (MD/DO/DPM), primary specialty, and subspecialties.</li>
             <li><strong>Facility Affiliations &amp; Privileges:</strong> Links surgeons to facility-specific privileges and active/inactive status used across Scheduling, Block Schedules, and Financial Scorecards.</li>
@@ -718,9 +717,9 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
         <div style={{ background: 'var(--bg-card)', border: '1px solid rgba(37, 99, 235, 0.25)', borderRadius: '10px', padding: '18px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Sparkles size={17} style={{ color: 'var(--color-blue)' }} />
-            <h4 style={{ margin: 0, fontSize: '0.9375rem', fontWeight: 700, color: 'var(--text-primary)' }}>AI Roster &amp; Credentialing Analysis</h4>
+            <h4 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary)' }}>AI Roster &amp; Credentialing Analysis</h4>
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '0.8438rem', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '0.875rem', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
             <div>
               <strong style={{ color: 'var(--text-primary)' }}>1. Specialty Concentration:</strong>{' '}
               {topSpecialty
@@ -786,8 +785,8 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
             <Sparkles size={20} color="#93c5fd" />
           </div>
           <div>
-            <div style={{ fontSize: '1.25rem', fontWeight: 800, lineHeight: 1.15 }}>Surgeons</div>
-            <div style={{ fontSize: '0.8rem', color: 'rgba(255,255,255,0.82)', marginTop: '2px' }}>
+            <div style={{ fontSize: '1.35rem', fontWeight: 800, lineHeight: 1.15 }}>Surgeons</div>
+            <div style={{ fontSize: '0.875rem', color: 'rgba(255,255,255,0.88)', marginTop: '2px' }}>
               Surgeon Performance Intelligence. Measure, compare, and optimize surgeon contribution, OR efficiency, supply use, and financial opportunities.
             </div>
           </div>
@@ -808,10 +807,12 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
                 style={{
                   border: 'none',
                   borderRadius: '7px',
-                  padding: '5px 10px',
-                  fontSize: '0.75rem',
+                  padding: '6px 11px',
+                  fontSize: '0.8125rem',
                   fontWeight: 700,
                   cursor: 'pointer',
+                  whiteSpace: 'nowrap',
+                  flexShrink: 0,
                   background: periodFilter === p.id ? '#ffffff' : 'transparent',
                   color: periodFilter === p.id ? '#1e3a8a' : 'rgba(255,255,255,0.88)'
                 }}
@@ -828,12 +829,12 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
                 if (e.target.value) setSelectedDate(`${e.target.value}-01`);
               }}
               style={{
-                background: '#ffffff',
-                color: '#0f172a',
+                background: 'var(--bg-card, #ffffff)',
+                color: 'var(--text-primary, #0f172a)',
                 border: '1px solid rgba(255,255,255,0.3)',
                 borderRadius: '8px',
-                padding: '5px 8px',
-                fontSize: '0.75rem',
+                padding: '6px 9px',
+                fontSize: '0.85rem',
                 fontWeight: 700,
                 cursor: 'pointer'
               }}
@@ -847,12 +848,12 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
                 if (e.target.value) setSelectedDate(e.target.value);
               }}
               style={{
-                background: '#ffffff',
-                color: '#0f172a',
+                background: 'var(--bg-card, #ffffff)',
+                color: 'var(--text-primary, #0f172a)',
                 border: '1px solid rgba(255,255,255,0.3)',
                 borderRadius: '8px',
-                padding: '5px 8px',
-                fontSize: '0.75rem',
+                padding: '6px 9px',
+                fontSize: '0.85rem',
                 fontWeight: 700,
                 cursor: 'pointer'
               }}
@@ -869,13 +870,13 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
                 if (yr.length === 4) setSelectedDate(`${yr}-${selectedDate.slice(5, 10)}`);
               }}
               style={{
-                width: '74px',
-                background: '#ffffff',
-                color: '#0f172a',
+                width: '84px',
+                background: 'var(--bg-card, #ffffff)',
+                color: 'var(--text-primary, #0f172a)',
                 border: '1px solid rgba(255,255,255,0.3)',
                 borderRadius: '8px',
-                padding: '5px 8px',
-                fontSize: '0.75rem',
+                padding: '6px 9px',
+                fontSize: '0.85rem',
                 fontWeight: 700
               }}
             />
@@ -889,16 +890,18 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
               color: '#fff',
               borderRadius: '10px',
               padding: '8px 14px',
-              fontSize: '0.8rem',
+              fontSize: '0.85rem',
               fontWeight: 600,
               cursor: 'pointer',
               display: 'inline-flex',
               alignItems: 'center',
-              gap: '8px'
+              gap: '8px',
+              whiteSpace: 'nowrap',
+              flexShrink: 0
             }}
           >
             <Sparkles size={14} />
-            <span>Ask ASCANALYST…</span>
+            <span>Ask Assistant SHA…</span>
           </button>
         </div>
       </div>
@@ -906,7 +909,7 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
       {/* 2. 6-Card KPI Strip */}
       <div style={{
         display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(165px, 1fr))',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(195px, 1fr))',
         gap: '10px'
       }}>
         {[
@@ -915,14 +918,14 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
             value: dashboardSummary.activeCount,
             sub: `${dashboardSummary.totalCount} total in directory`,
             icon: Users,
-            accent: '#2563eb'
+            accent: '#0f766e'
           },
           {
             label: 'Avg Revenue / OR Hr',
             value: dashboardSummary.hasRevenue ? fmtUsd(dashboardSummary.avgContribPerOrHr) : 'N/A',
             sub: dashboardSummary.hasRevenue ? 'Weighted rev / OR hr' : 'No revenue on cases',
             icon: TrendingUp,
-            accent: '#1d4ed8'
+            accent: '#0284c7'
           },
           {
             label: 'Average Cancellation Rate',
@@ -943,7 +946,7 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
             value: dashboardSummary.avgCasesPerSurgeon,
             sub: `${dashboardSummary.totalCases.toLocaleString()} total active cases`,
             icon: Activity,
-            accent: '#7c3aed'
+            accent: '#0f766e'
           }
         ].map((kpi) => {
           const IconComp = kpi.icon;
@@ -976,13 +979,13 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
                 <IconComp size={16} />
               </div>
               <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-secondary)', lineHeight: 1.2 }}>
+                <div style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-secondary)', lineHeight: 1.25 }}>
                   {kpi.label}
                 </div>
-                <div style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1.2, marginTop: '3px' }}>
+                <div style={{ fontSize: '1.55rem', fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1.2, marginTop: '3px' }}>
                   {kpi.value}
                 </div>
-                <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', marginTop: '2px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '2px', lineHeight: 1.3 }}>
                   {kpi.sub}
                 </div>
               </div>
@@ -1010,35 +1013,37 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
         }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-              <Users size={17} style={{ color: '#2563eb' }} />
-              <span style={{ fontWeight: 800, fontSize: '0.98rem', color: 'var(--text-primary)' }}>
+              <Users size={17} style={{ color: '#0f766e' }} />
+              <span style={{ fontWeight: 800, fontSize: '1.02rem', color: 'var(--text-primary)' }}>
                 Surgeon Scorecard
               </span>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+              <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
                 (Ranked by {dashboardSummary.hasRevenue ? 'Revenue per OR Hour' : 'Case Volume'} · {dashboardSummary.periodLabel})
               </span>
             </div>
             <span style={{
               background: '#059669',
               color: '#fff',
-              fontSize: '0.72rem',
+              fontSize: '0.8125rem',
               fontWeight: 700,
               padding: '4px 10px',
-              borderRadius: '999px'
+              borderRadius: '999px',
+              whiteSpace: 'nowrap',
+              flexShrink: 0
             }}>
               All Surgeons ({dashboardSummary.activeCount})
             </span>
           </div>
 
           {dashboardSummary.topSurgeons.length === 0 ? (
-            <div style={{ fontSize: '0.84rem', color: 'var(--text-muted)', padding: '24px 0', textAlign: 'center' }}>
+            <div style={{ fontSize: '0.875rem', color: 'var(--text-muted)', padding: '24px 0', textAlign: 'center' }}>
               No surgical case activity found for this facility.
             </div>
           ) : (
-            <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.79rem' }}>
+            <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
                 <thead>
-                  <tr style={{ color: 'var(--text-muted)', textAlign: 'left', borderBottom: '1px solid var(--border-card)' }}>
+                  <tr style={{ color: 'var(--text-muted)', textAlign: 'left', borderBottom: '1px solid var(--border-card)', fontSize: '0.8125rem' }}>
                     <th style={{ padding: '7px 6px', fontWeight: 700 }}>#</th>
                     <th style={{ padding: '7px 6px', fontWeight: 700 }}>Surgeon</th>
                     <th style={{ padding: '7px 6px', fontWeight: 700, textAlign: 'right' }}>Cases</th>
@@ -1056,10 +1061,10 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
                           display: 'inline-flex',
                           alignItems: 'center',
                           justifyContent: 'center',
-                          width: '21px',
-                          height: '21px',
+                          width: '23px',
+                          height: '23px',
                           borderRadius: '50%',
-                          fontSize: '0.7rem',
+                          fontSize: '0.75rem',
                           fontWeight: 700,
                           background: idx < 3 ? '#16a34a' : '#60a5fa',
                           color: '#fff'
@@ -1082,13 +1087,13 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
                       <td style={{ padding: '8px 6px', textAlign: 'center' }}>
                         <span style={{
                           display: 'inline-block',
-                          minWidth: '42px',
-                          padding: '2px 8px',
+                          minWidth: '46px',
+                          padding: '3px 9px',
                           borderRadius: '999px',
-                          fontSize: '0.72rem',
+                          fontSize: '0.8125rem',
                           fontWeight: 700,
                           background: doc.utilPct >= 80 ? 'rgba(37, 99, 235, 0.14)' : 'rgba(148, 163, 184, 0.2)',
-                          color: doc.utilPct >= 80 ? '#1d4ed8' : 'var(--text-secondary)'
+                          color: doc.utilPct >= 80 ? '#0f766e' : 'var(--text-secondary)'
                         }}>
                           {doc.utilPct}%
                         </span>
@@ -1119,23 +1124,24 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
               <div>
-                <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'rgba(255,255,255,0.85)' }}>
+                <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'rgba(255,255,255,0.88)' }}>
                   Total Surgeon-Linked Financial Opportunity
                 </div>
-                <div style={{ fontSize: '1.75rem', fontWeight: 800, marginTop: '2px', lineHeight: 1.1 }}>
+                <div style={{ fontSize: '1.8rem', fontWeight: 800, marginTop: '2px', lineHeight: 1.1 }}>
                   {fmtUsd(dashboardSummary.totalOpp)}
                 </div>
-                <div style={{ fontSize: '0.7rem', color: 'rgba(255,255,255,0.72)' }}>Annualized estimated EBITDA opportunity</div>
+                <div style={{ fontSize: '0.78rem', color: 'rgba(255,255,255,0.78)' }}>Annualized estimated EBITDA opportunity</div>
               </div>
               <div style={{
                 background: 'rgba(16, 185, 129, 0.22)',
                 border: '1px solid rgba(52, 211, 153, 0.4)',
                 borderRadius: '8px',
-                padding: '6px 9px',
-                textAlign: 'center'
+                padding: '6px 10px',
+                textAlign: 'center',
+                flexShrink: 0
               }}>
-                <div style={{ fontSize: '0.88rem', fontWeight: 800, color: '#6ee7b7' }}>Est.</div>
-                <div style={{ fontSize: '0.62rem', color: 'rgba(255,255,255,0.8)' }}>Live Levers</div>
+                <div style={{ fontSize: '0.9rem', fontWeight: 800, color: '#6ee7b7' }}>Est.</div>
+                <div style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.85)' }}>Live Levers</div>
               </div>
             </div>
 
@@ -1143,15 +1149,15 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
             <div style={{ display: 'flex', height: '8px', borderRadius: '999px', overflow: 'hidden', background: 'rgba(255,255,255,0.12)' }}>
               <div style={{ width: `${Math.round((dashboardSummary.cancelOpp / oppTotalSafe) * 100)}%`, background: '#34d399' }} />
               <div style={{ width: `${Math.round((dashboardSummary.utilOpp / oppTotalSafe) * 100)}%`, background: '#38bdf8' }} />
-              <div style={{ width: `${Math.round((dashboardSummary.implantOpp / oppTotalSafe) * 100)}%`, background: '#a78bfa' }} />
+              <div style={{ width: `${Math.round((dashboardSummary.implantOpp / oppTotalSafe) * 100)}%`, background: '#f59e0b' }} />
               <div style={{ width: `${Math.round((dashboardSummary.blockOpp / oppTotalSafe) * 100)}%`, background: '#93c5fd' }} />
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', fontSize: '0.74rem' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '0.82rem' }}>
               {[
                 { label: 'Reduce Cancellations (↓ to ~8.0%)', val: dashboardSummary.cancelOpp, color: '#34d399' },
                 { label: 'Improve Utilization (↑ to ~85%)', val: dashboardSummary.utilOpp, color: '#38bdf8' },
-                { label: 'Align Implant Use (↓ variance)', val: dashboardSummary.implantOpp, color: '#a78bfa' },
+                { label: 'Align Implant Use (↓ variance)', val: dashboardSummary.implantOpp, color: '#f59e0b' },
                 { label: 'Optimize Block Allocation', val: dashboardSummary.blockOpp, color: '#93c5fd' }
               ].map((item) => (
                 <div key={item.label} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
@@ -1176,7 +1182,7 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
             gap: '8px'
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-              <span style={{ fontWeight: 800, fontSize: '0.88rem', color: 'var(--text-primary)' }}>
+              <span style={{ fontWeight: 800, fontSize: '0.95rem', color: 'var(--text-primary)' }}>
                 Cases Trend
               </span>
               <div style={{ display: 'inline-flex', background: 'rgba(148,163,184,0.16)', borderRadius: '8px', padding: '2px' }}>
@@ -1188,11 +1194,13 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
                     style={{
                       border: 'none',
                       borderRadius: '6px',
-                      padding: '2px 8px',
-                      fontSize: '0.68rem',
+                      padding: '4px 10px',
+                      fontSize: '0.8125rem',
                       fontWeight: 700,
                       cursor: 'pointer',
-                      background: trendMode === mode ? '#2563eb' : 'transparent',
+                      whiteSpace: 'nowrap',
+                      flexShrink: 0,
+                      background: trendMode === mode ? '#0f766e' : 'transparent',
                       color: trendMode === mode ? '#fff' : 'var(--text-secondary)',
                       textTransform: 'capitalize'
                     }}
@@ -1203,7 +1211,7 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
               </div>
             </div>
             {dashboardSummary.trendPoints.length === 0 ? (
-              <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', padding: '18px 0', textAlign: 'center' }}>
+              <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', padding: '18px 0', textAlign: 'center' }}>
                 No {trendMode === 'year' ? 'yearly' : 'monthly'} case data yet.
               </div>
             ) : (
@@ -1214,7 +1222,7 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
                   ))}
                   <polyline
                     fill="none"
-                    stroke="#2563eb"
+                    stroke="#0f766e"
                     strokeWidth="2.5"
                     points={dashboardSummary.trendPoints.map((pt, i) => {
                       const x = dashboardSummary.trendPoints.length > 1
@@ -1231,18 +1239,18 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
                     const y = 68 - ((pt.val - trendMin) / trendSpan) * 44;
                     return (
                       <g key={pt.label}>
-                        <circle cx={x} cy={y} r="3.5" fill="#2563eb" />
-                        <text x={x} y={Math.max(10, y - 7)} textAnchor="middle" fontSize="8" fontWeight="700" fill="var(--text-primary)">{pt.cases}</text>
-                        <text x={x} y="86" textAnchor="middle" fontSize="8" fill="var(--text-muted)">{pt.label}</text>
+                        <circle cx={x} cy={y} r="3.5" fill="#0f766e" />
+                        <text x={x} y={Math.max(10, y - 7)} textAnchor="middle" fontSize="9" fontWeight="700" fill="var(--text-primary)">{pt.cases}</text>
+                        <text x={x} y="86" textAnchor="middle" fontSize="9" fill="var(--text-muted)">{pt.label}</text>
                       </g>
                     );
                   })}
                 </svg>
                 <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                  <div style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                  <div style={{ fontSize: '1.45rem', fontWeight: 800, color: 'var(--text-primary)' }}>
                     {dashboardSummary.totalCases.toLocaleString()}
                   </div>
-                  <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
+                  <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
                     Total Cases
                   </div>
                 </div>
@@ -1269,22 +1277,22 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
           gap: '10px'
         }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontWeight: 800, fontSize: '0.9rem', color: 'var(--text-primary)' }}>
+            <span style={{ fontWeight: 800, fontSize: '0.95rem', color: 'var(--text-primary)' }}>
               Surgeon Comparison
             </span>
-            <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
+            <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
               {dashboardSummary.hasRevenue ? 'Rev / OR Hr' : 'Case Volume'}
             </span>
           </div>
           {dashboardSummary.comparisonSurgeons.length === 0 ? (
-            <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', padding: '16px 0' }}>No surgeon data yet.</div>
+            <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', padding: '16px 0' }}>No surgeon data yet.</div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', position: 'relative' }}>
               {dashboardSummary.comparisonSurgeons.map((d) => {
                 const metricVal = dashboardSummary.hasRevenue ? d.contribPerOrHr : d.cases;
                 const widthPct = Math.max(8, Math.round((metricVal / dashboardSummary.comparisonMax) * 100));
                 return (
-                  <div key={d.name} style={{ display: 'grid', gridTemplateColumns: '125px 56px 1fr', alignItems: 'center', gap: '8px', fontSize: '0.76rem' }}>
+                  <div key={d.name} style={{ display: 'grid', gridTemplateColumns: '135px 68px 1fr', alignItems: 'center', gap: '8px', fontSize: '0.85rem' }}>
                     <span title={`Dr. ${d.name}`} style={{ fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                       Dr. {d.name}
                     </span>
@@ -1296,7 +1304,7 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
                         width: `${widthPct}%`,
                         height: '100%',
                         borderRadius: '6px',
-                        background: 'linear-gradient(90deg, #4f46e5, #818cf8)'
+                        background: 'linear-gradient(90deg, #0f766e, #059669)'
                       }} />
                     </div>
                   </div>
@@ -1304,13 +1312,14 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
               })}
               <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '4px' }}>
                 <span style={{
-                  fontSize: '0.68rem',
+                  fontSize: '0.8125rem',
                   fontWeight: 700,
-                  color: '#1d4ed8',
+                  color: 'var(--color-teal, #0f766e)',
                   background: 'rgba(37,99,235,0.1)',
                   border: '1px solid rgba(37,99,235,0.25)',
-                  padding: '2px 8px',
-                  borderRadius: '999px'
+                  padding: '3px 10px',
+                  borderRadius: '999px',
+                  whiteSpace: 'nowrap'
                 }}>
                   ASC Avg: {dashboardSummary.hasRevenue ? fmtUsd(dashboardSummary.comparisonAvg) : `${dashboardSummary.comparisonAvg} cases`}
                 </span>
@@ -1329,8 +1338,8 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
           flexDirection: 'column',
           gap: '10px'
         }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontWeight: 800, fontSize: '0.9rem', color: 'var(--text-primary)' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+            <span style={{ fontWeight: 800, fontSize: '0.95rem', color: 'var(--text-primary)' }}>
               Block Allocation Recommendations
             </span>
             <button
@@ -1340,18 +1349,20 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
                 background: 'none',
                 border: '1px solid var(--border-card)',
                 borderRadius: '8px',
-                padding: '3px 8px',
-                fontSize: '0.7rem',
+                padding: '4px 10px',
+                fontSize: '0.8125rem',
                 fontWeight: 600,
-                color: '#2563eb',
-                cursor: 'pointer'
+                color: '#0f766e',
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+                flexShrink: 0
               }}
             >
               View Details →
             </button>
           </div>
           {dashboardSummary.blockRecs.length === 0 ? (
-            <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', padding: '16px 0' }}>No recommendations yet.</div>
+            <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', padding: '16px 0' }}>No recommendations yet.</div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
               {dashboardSummary.blockRecs.map((rec, idx) => (
@@ -1366,12 +1377,12 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
                 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
                     <span style={{
-                      width: '22px',
-                      height: '22px',
+                      width: '24px',
+                      height: '24px',
                       borderRadius: '50%',
-                      background: idx === 0 ? '#16a34a' : idx === 1 ? '#2563eb' : '#7c3aed',
+                      background: idx === 0 ? '#16a34a' : idx === 1 ? '#0284c7' : '#0f766e',
                       color: '#fff',
-                      fontSize: '0.7rem',
+                      fontSize: '0.75rem',
                       fontWeight: 700,
                       display: 'inline-flex',
                       alignItems: 'center',
@@ -1381,20 +1392,20 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
                       {idx + 1}
                     </span>
                     <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-primary)' }}>Dr. {rec.name}</div>
-                      <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{rec.action}</div>
+                      <div style={{ fontSize: '0.875rem', fontWeight: 700, color: 'var(--text-primary)' }}>Dr. {rec.name}</div>
+                      <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{rec.action}</div>
                     </div>
                   </div>
                   <div style={{
                     background: 'rgba(16, 185, 129, 0.14)',
                     color: '#059669',
-                    padding: '4px 8px',
+                    padding: '4px 9px',
                     borderRadius: '8px',
                     textAlign: 'right',
                     flexShrink: 0
                   }}>
-                    <div style={{ fontSize: '0.76rem', fontWeight: 800 }}>+ {fmtUsd(rec.impact)}</div>
-                    <div style={{ fontSize: '0.6rem' }}>Annual Est.</div>
+                    <div style={{ fontSize: '0.82rem', fontWeight: 800 }}>+ {fmtUsd(rec.impact)}</div>
+                    <div style={{ fontSize: '0.75rem' }}>Annual Est.</div>
                   </div>
                 </div>
               ))}
@@ -1415,11 +1426,11 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
         }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
             <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 800, fontSize: '0.95rem' }}>
-                <Sparkles size={16} color="#c4b5fd" />
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 800, fontSize: '1rem' }}>
+                <Sparkles size={16} color="#a7f3d0" />
                 <span>Top Opportunity</span>
               </div>
-              <div style={{ fontSize: '0.74rem', color: 'rgba(255,255,255,0.82)', marginTop: '4px', lineHeight: 1.4 }}>
+              <div style={{ fontSize: '0.85rem', color: 'rgba(255,255,255,0.88)', marginTop: '4px', lineHeight: 1.4 }}>
                 Standardize implant use and reduce cancellation rates for underperforming blocks.
               </div>
             </div>
@@ -1427,16 +1438,16 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
               background: 'rgba(16, 185, 129, 0.22)',
               border: '1px solid rgba(52, 211, 153, 0.4)',
               borderRadius: '8px',
-              padding: '6px 9px',
+              padding: '6px 10px',
               textAlign: 'center',
               flexShrink: 0
             }}>
-              <div style={{ fontSize: '0.62rem', color: 'rgba(255,255,255,0.8)' }}>EBITDA Impact</div>
-              <div style={{ fontSize: '0.86rem', fontWeight: 800, color: '#6ee7b7' }}>+ {fmtUsd(dashboardSummary.cancelOpp || dashboardSummary.utilOpp)}</div>
+              <div style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.85)' }}>EBITDA Impact</div>
+              <div style={{ fontSize: '0.95rem', fontWeight: 800, color: '#6ee7b7' }}>+ {fmtUsd(dashboardSummary.cancelOpp || dashboardSummary.utilOpp)}</div>
             </div>
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '0.74rem', color: 'rgba(255,255,255,0.92)' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '0.84rem', color: 'rgba(255,255,255,0.92)' }}>
             <div>✓ Reduce cancellation rate from {dashboardSummary.cancellationRate}% → 8.0% ({fmtUsd(dashboardSummary.cancelOpp)})</div>
             <div>✓ Improve OR utilization from {dashboardSummary.avgUtilization}% → 85% ({fmtUsd(dashboardSummary.utilOpp)})</div>
             <div>✓ Optimize implant variance &amp; supply alignment ({fmtUsd(dashboardSummary.implantOpp)})</div>
@@ -1448,13 +1459,15 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
               onClick={() => setShowOverview(true)}
               style={{
                 background: '#fff',
-                color: '#312e81',
+                color: '#065f46',
                 border: 'none',
                 borderRadius: '999px',
-                padding: '6px 14px',
-                fontSize: '0.76rem',
+                padding: '7px 15px',
+                fontSize: '0.85rem',
                 fontWeight: 700,
-                cursor: 'pointer'
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+                flexShrink: 0
               }}
             >
               Take Action →
@@ -1471,19 +1484,20 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
           <UserCheck size={18} style={{ color: 'var(--color-blue)' }} />
           <span>ASC Surgeon Directory & Credentialing</span>
           <span style={{
-            fontSize: '0.72rem',
-            padding: '2px 8px',
+            fontSize: '0.78rem',
+            padding: '2px 9px',
             borderRadius: '12px',
             backgroundColor: 'rgba(59, 130, 246, 0.1)',
             color: 'var(--color-blue)',
-            fontWeight: '600'
+            fontWeight: '600',
+            whiteSpace: 'nowrap'
           }}>
             Phase 35 Model
           </span>
         </h3>
 
         <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
-          <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+          <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
             Showing {filteredSurgeons.length} of {surgeonsList.length} surgeons
           </span>
 
@@ -1538,7 +1552,7 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
             <button
               className="btn-header"
               onClick={() => { setSearchQuery(''); setPage(1); }}
-              style={{ minWidth: 'fit-content' }}
+              style={{ minWidth: 'fit-content', whiteSpace: 'nowrap', flexShrink: 0, fontSize: '0.85rem' }}
             >
               Clear
             </button>
@@ -1547,7 +1561,7 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
           <button
             className="btn-header"
             onClick={handleExportSurgeons}
-            style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 'fit-content' }}
+            style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 'fit-content', whiteSpace: 'nowrap', flexShrink: 0, fontSize: '0.85rem' }}
           >
             <Download size={14} /> Download CSV
           </button>
@@ -1556,7 +1570,7 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
           <button
             className="btn-header btn-primary"
             onClick={handleOpenAdd}
-            style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 'fit-content' }}
+            style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 'fit-content', whiteSpace: 'nowrap', flexShrink: 0, fontSize: '0.85rem' }}
           >
             <Plus size={14} /> Add Surgeon
           </button>
@@ -1564,7 +1578,7 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
       </div>
 
       {/* Directory Table */}
-      <div className="custom-table-container" style={{ overflowX: 'auto' }}>
+      <div className="custom-table-container" style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch', width: '100%' }}>
         <table className="custom-table">
           <thead>
             <tr>
@@ -1606,7 +1620,7 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
                           {surgeon.npi ? `NPI: ${surgeon.npi}` : surgeon.license_number}
                         </span>
                         {surgeon.npi && surgeon.license_number && (
-                          <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                          <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
                             Lic: {surgeon.license_number}
                           </span>
                         )}
@@ -1630,9 +1644,9 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
                           {initial}
                         </div>
                         <div>
-                          <div>{fullName} {surgeon.credentials && <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>({typeof surgeon.credentials === 'string' ? surgeon.credentials : (surgeon.credentials?.credential_type || 'MD')})</span>}</div>
+                          <div>{fullName} {surgeon.credentials && <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>({typeof surgeon.credentials === 'string' ? surgeon.credentials : (surgeon.credentials?.credential_type || 'MD')})</span>}</div>
                           {surgeon.surgeon_uuid && (
-                            <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontFamily: 'monospace' }}>
+                            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontFamily: 'monospace' }}>
                               UUID: {surgeon.surgeon_uuid.slice(0, 8)}...
                             </div>
                           )}
@@ -1643,14 +1657,14 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
                       <div style={{ display: 'flex', flexDirection: 'column' }}>
                         <span style={{ fontWeight: '500' }}>{surgeon.specialty}</span>
                         {subspecStr && (
-                          <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                          <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
                             {subspecStr}
                           </span>
                         )}
                       </div>
                     </td>
-                    <td style={{ fontSize: '0.82rem' }}>{surgeon.email || '—'}</td>
-                    <td style={{ whiteSpace: 'nowrap', fontSize: '0.82rem' }}>{surgeon.phone || '—'}</td>
+                    <td style={{ fontSize: '0.86rem' }}>{surgeon.email || '—'}</td>
+                    <td style={{ whiteSpace: 'nowrap', fontSize: '0.86rem' }}>{surgeon.phone || '—'}</td>
                     <td style={{ textAlign: 'center' }}>
                       <span className={`case-badge ${surgeon.is_active !== false ? 'case-badge-completed' : 'case-badge-cancelled'}`}>
                         {surgeon.is_active !== false ? 'Active' : 'Inactive'}
@@ -1684,7 +1698,7 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
                 <td colSpan="7" style={{ textAlign: 'center', padding: '48px 24px', color: 'var(--text-muted)' }}>
                   <UserCheck size={36} style={{ opacity: 0.2, marginBottom: '12px' }} />
                   <div style={{ fontSize: '0.95rem', fontWeight: '600' }}>No surgeons found</div>
-                  <div style={{ fontSize: '0.78rem', marginTop: '4px' }}>Try clearing your search query or filters</div>
+                  <div style={{ fontSize: '0.85rem', marginTop: '4px' }}>Try clearing your search query or filters</div>
                 </td>
               </tr>
             )}
@@ -1699,7 +1713,7 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
         alignItems: 'center',
         padding: '12px 16px',
         borderTop: '1px solid var(--border-color)',
-        fontSize: '0.82rem',
+        fontSize: '0.85rem',
         color: 'var(--text-secondary)'
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
@@ -1711,7 +1725,7 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
               setPage(1);
             }}
             className="date-range-selector"
-            style={{ padding: '2px 8px', fontSize: '0.78rem' }}
+            style={{ padding: '4px 8px', fontSize: '0.85rem' }}
           >
             <option value={10}>10 per page</option>
             <option value={15}>15 per page</option>
@@ -1725,7 +1739,7 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
             className="btn-header"
             onClick={() => setPage(prev => Math.max(1, prev - 1))}
             disabled={page === 1}
-            style={{ opacity: page === 1 ? 0.5 : 1, cursor: page === 1 ? 'not-allowed' : 'pointer' }}
+            style={{ opacity: page === 1 ? 0.5 : 1, cursor: page === 1 ? 'not-allowed' : 'pointer', whiteSpace: 'nowrap', flexShrink: 0 }}
           >
             Previous
           </button>
@@ -1733,7 +1747,7 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
             className="btn-header"
             onClick={() => setPage(prev => Math.min(totalPages, prev + 1))}
             disabled={page >= totalPages}
-            style={{ opacity: page >= totalPages ? 0.5 : 1, cursor: page >= totalPages ? 'not-allowed' : 'pointer' }}
+            style={{ opacity: page >= totalPages ? 0.5 : 1, cursor: page >= totalPages ? 'not-allowed' : 'pointer', whiteSpace: 'nowrap', flexShrink: 0 }}
           >
             Next
           </button>
@@ -1758,10 +1772,11 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
 
             {/* Modal Tabs if editing existing surgeon */}
             {editingSurgeon && (
-              <div style={{ display: 'flex', gap: '8px', borderBottom: '1px solid var(--border-color)', padding: '12px 0' }}>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', borderBottom: '1px solid var(--border-color)', padding: '12px 0' }}>
                 <button
                   type="button"
                   className={`btn-header ${modalTab === 'profile' ? 'btn-primary' : ''}`}
+                  style={{ whiteSpace: 'nowrap', flexShrink: 0 }}
                   onClick={() => setModalTab('profile')}
                 >
                   General Profile
@@ -1769,6 +1784,7 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
                 <button
                   type="button"
                   className={`btn-header ${modalTab === 'affiliations' ? 'btn-primary' : ''}`}
+                  style={{ whiteSpace: 'nowrap', flexShrink: 0 }}
                   onClick={() => setModalTab('affiliations')}
                 >
                   <Building2 size={13} style={{ marginRight: '4px' }} />
@@ -1777,6 +1793,7 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
                 <button
                   type="button"
                   className={`btn-header ${modalTab === 'privileges' ? 'btn-primary' : ''}`}
+                  style={{ whiteSpace: 'nowrap', flexShrink: 0 }}
                   onClick={() => setModalTab('privileges')}
                 >
                   <Award size={13} style={{ marginRight: '4px' }} />
@@ -1789,7 +1806,7 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
               <form onSubmit={handleSaveSurgeon} style={{ display: 'flex', flexDirection: 'column', gap: '14px', paddingTop: '16px' }}>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                   <div>
-                    <label style={{ fontSize: '0.78rem', fontWeight: '600', color: 'var(--text-secondary)' }}>First Name *</label>
+                    <label style={{ fontSize: '0.8125rem', fontWeight: '600', color: 'var(--text-secondary)' }}>First Name *</label>
                     <input
                       type="text"
                       className="date-range-selector"
@@ -1800,7 +1817,7 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
                     />
                   </div>
                   <div>
-                    <label style={{ fontSize: '0.78rem', fontWeight: '600', color: 'var(--text-secondary)' }}>Last Name *</label>
+                    <label style={{ fontSize: '0.8125rem', fontWeight: '600', color: 'var(--text-secondary)' }}>Last Name *</label>
                     <input
                       type="text"
                       className="date-range-selector"
@@ -1814,7 +1831,7 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
 
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '12px' }}>
                   <div>
-                    <label style={{ fontSize: '0.78rem', fontWeight: '600', color: 'var(--text-secondary)' }}>Credentials *</label>
+                    <label style={{ fontSize: '0.8125rem', fontWeight: '600', color: 'var(--text-secondary)' }}>Credentials *</label>
                     <select
                       className="date-range-selector"
                       style={{ width: '100%', marginTop: '4px' }}
@@ -1825,7 +1842,7 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
                     </select>
                   </div>
                   <div>
-                    <label style={{ fontSize: '0.78rem', fontWeight: '600', color: 'var(--text-secondary)' }}>Primary Specialty *</label>
+                    <label style={{ fontSize: '0.8125rem', fontWeight: '600', color: 'var(--text-secondary)' }}>Primary Specialty *</label>
                     <select
                       className="date-range-selector"
                       style={{ width: '100%', marginTop: '4px' }}
@@ -1838,7 +1855,7 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
                 </div>
 
                 <div>
-                  <label style={{ fontSize: '0.78rem', fontWeight: '600', color: 'var(--text-secondary)' }}>
+                  <label style={{ fontSize: '0.8125rem', fontWeight: '600', color: 'var(--text-secondary)' }}>
                     Subspecialties (comma-separated)
                   </label>
                   <input
@@ -1853,7 +1870,7 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
 
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                   <div>
-                    <label style={{ fontSize: '0.78rem', fontWeight: '600', color: 'var(--text-secondary)' }}>
+                    <label style={{ fontSize: '0.8125rem', fontWeight: '600', color: 'var(--text-secondary)' }}>
                       10-Digit NPI Number
                     </label>
                     <input
@@ -1867,7 +1884,7 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
                     />
                   </div>
                   <div>
-                    <label style={{ fontSize: '0.78rem', fontWeight: '600', color: 'var(--text-secondary)' }}>
+                    <label style={{ fontSize: '0.8125rem', fontWeight: '600', color: 'var(--text-secondary)' }}>
                       State Medical License *
                     </label>
                     <input
@@ -1884,7 +1901,7 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
 
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                   <div>
-                    <label style={{ fontSize: '0.78rem', fontWeight: '600', color: 'var(--text-secondary)' }}>Email</label>
+                    <label style={{ fontSize: '0.8125rem', fontWeight: '600', color: 'var(--text-secondary)' }}>Email</label>
                     <input
                       type="email"
                       placeholder="surgeon@practice.com"
@@ -1895,7 +1912,7 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
                     />
                   </div>
                   <div>
-                    <label style={{ fontSize: '0.78rem', fontWeight: '600', color: 'var(--text-secondary)' }}>Phone</label>
+                    <label style={{ fontSize: '0.8125rem', fontWeight: '600', color: 'var(--text-secondary)' }}>Phone</label>
                     <input
                       type="tel"
                       placeholder="(239) 555-0199"
@@ -1915,7 +1932,7 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
                     onChange={(e) => setFormData({ ...formData, is_active: e.target.checked })}
                     style={{ cursor: 'pointer' }}
                   />
-                  <label htmlFor="is_active_checkbox" style={{ fontSize: '0.82rem', fontWeight: '500', cursor: 'pointer' }}>
+                  <label htmlFor="is_active_checkbox" style={{ fontSize: '0.86rem', fontWeight: '500', cursor: 'pointer' }}>
                     Active Status (Eligible for case scheduling and block reservations)
                   </label>
                 </div>
@@ -1924,6 +1941,7 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
                   <button
                     type="button"
                     className="btn-header"
+                    style={{ whiteSpace: 'nowrap', flexShrink: 0 }}
                     onClick={() => setIsModalOpen(false)}
                   >
                     Cancel
@@ -1931,6 +1949,7 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
                   <button
                     type="submit"
                     className="btn-header btn-primary"
+                    style={{ whiteSpace: 'nowrap', flexShrink: 0 }}
                     disabled={submitting}
                   >
                     {submitting ? 'Saving...' : (editingSurgeon ? 'Update Surgeon' : 'Create Surgeon')}
@@ -1941,17 +1960,17 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
 
             {modalTab === 'affiliations' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', paddingTop: '16px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ fontSize: '0.85rem', fontWeight: '600' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                  <span style={{ fontSize: '0.9rem', fontWeight: '600' }}>
                     Multi-Center Hospital & ASC Appointments
                   </span>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                  <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
                     Managed in Migration 013 (1NF Affiliations)
                   </span>
                 </div>
 
                 {affiliations.length > 0 ? (
-                  <div className="custom-table-container">
+                  <div className="custom-table-container" style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
                     <table className="custom-table">
                       <thead>
                         <tr>
@@ -1982,8 +2001,8 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
                 ) : (
                   <div style={{ padding: '32px 16px', textAlign: 'center', backgroundColor: 'rgba(255, 255, 255, 0.02)', borderRadius: '8px' }}>
                     <Building2 size={28} style={{ opacity: 0.3, marginBottom: '8px' }} />
-                    <div style={{ fontSize: '0.88rem', fontWeight: '600' }}>No Secondary Affiliations Found</div>
-                    <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '4px' }}>
+                    <div style={{ fontSize: '0.92rem', fontWeight: '600' }}>No Secondary Affiliations Found</div>
+                    <div style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', marginTop: '4px' }}>
                       This surgeon is currently assigned to primary facility #{editingSurgeon?.facility_id}.
                     </div>
                   </div>
@@ -1993,17 +2012,17 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
 
             {modalTab === 'privileges' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', paddingTop: '16px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ fontSize: '0.85rem', fontWeight: '600' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                  <span style={{ fontSize: '0.9rem', fontWeight: '600' }}>
                     Procedural CPT Privileges & Authorizations
                   </span>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                  <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
                     Scoped to Facility Privileges Committee
                   </span>
                 </div>
 
                 {privileges.length > 0 ? (
-                  <div className="custom-table-container">
+                  <div className="custom-table-container" style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
                     <table className="custom-table">
                       <thead>
                         <tr>
@@ -2036,8 +2055,8 @@ export default function SurgeonManagement({ activeFacility, facilities: _facilit
                 ) : (
                   <div style={{ padding: '32px 16px', textAlign: 'center', backgroundColor: 'rgba(255, 255, 255, 0.02)', borderRadius: '8px' }}>
                     <Award size={28} style={{ opacity: 0.3, marginBottom: '8px' }} />
-                    <div style={{ fontSize: '0.88rem', fontWeight: '600' }}>No Specific CPT Privileges Logged</div>
-                    <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '4px' }}>
+                    <div style={{ fontSize: '0.92rem', fontWeight: '600' }}>No Specific CPT Privileges Logged</div>
+                    <div style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', marginTop: '4px' }}>
                       Surgeon operates under broad specialty privileges for {editingSurgeon?.specialty}.
                     </div>
                   </div>

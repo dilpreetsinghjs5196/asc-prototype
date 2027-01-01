@@ -154,7 +154,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   color: var(--text-secondary, #64748b);
 }
@@ -167,7 +167,7 @@
 }
 
 .dmr-kpi-meta {
-  font-size: 0.74rem;
+  font-size: 0.78rem;
   color: var(--text-secondary, #64748b);
 }
 
@@ -306,7 +306,7 @@
 }
 
 .dmr-entity-pill {
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   font-weight: 700;
   padding: 2px 7px;
   border-radius: 6px;
@@ -315,13 +315,13 @@
 }
 
 .dmr-pair-sources {
-  font-size: 0.76rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary, #475569);
 }
 
 .dmr-pair-exposure {
   margin-top: 6px;
-  font-size: 0.76rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   color: #b45309;
 }
@@ -369,7 +369,7 @@
 
 .dmr-seal-pill {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   padding: 4px 8px;
   background-color: #f8fafc;
   border: 1px solid #cbd5e1;
@@ -385,7 +385,7 @@
   border-radius: 8px;
   background-color: #f0f9ff;
   border: 1px solid #bae6fd;
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   color: #0369a1;
   margin-bottom: 14px;
 }
@@ -408,7 +408,7 @@
 }
 
 .dmr-table th {
-  font-size: 0.74rem;
+  font-size: 0.78rem;
   text-transform: uppercase;
   letter-spacing: 0.03em;
   color: var(--text-secondary, #64748b);
@@ -434,7 +434,7 @@
   border: 1px solid var(--border-color, #cbd5e1);
   border-radius: 6px;
   padding: 4px 8px;
-  font-size: 0.76rem;
+  font-size: 0.8125rem;
   background-color: var(--bg-card, #ffffff);
 }
 
@@ -449,7 +449,7 @@
 
 .dmr-reason-input-wrap label {
   display: block;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   color: var(--text-secondary, #475569);
   margin-bottom: 5px;
@@ -469,7 +469,7 @@
 }
 
 .dmr-badge {
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   font-weight: 700;
   padding: 2px 8px;
   border-radius: 999px;
@@ -532,7 +532,7 @@
 .dmr-rule-meta {
   display: flex;
   gap: 12px;
-  font-size: 0.76rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary, #64748b);
   margin-bottom: 10px;
 }
@@ -542,7 +542,7 @@
   gap: 6px;
   flex-wrap: wrap;
   align-items: center;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   margin-bottom: 10px;
 }
 
@@ -550,7 +550,7 @@
   background-color: #f1f5f9;
   padding: 2px 6px;
   border-radius: 4px;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
 }
 
 .dmr-weights-list {
@@ -564,7 +564,7 @@
   grid-template-columns: 140px 1fr 42px;
   align-items: center;
   gap: 8px;
-  font-size: 0.76rem;
+  font-size: 0.8125rem;
 }
 
 .dmr-weight-track {
@@ -587,7 +587,7 @@
 
 .dmr-mono-cell {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.74rem;
+  font-size: 0.78rem;
 }
 
 .dmr-empty-state {
@@ -655,7 +655,7 @@
 }
 
 .dmr-form-secret-note {
-  font-size: 0.76rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary, #64748b);
 }
 

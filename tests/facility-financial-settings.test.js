@@ -14,9 +14,7 @@ import {
   facilityFinancialSettingsService,
   CLINICAL_ROLES,
   CLINICAL_ROLE_CONFIG,
-  SCHEDULE_STATUSES,
-  STATUS_CONFIG,
-  roundToTwo
+  SCHEDULE_STATUSES
 } from '../src/lib/facilityFinancialSettingsService.js';
 
 const __filename = fileURLToPath(import.meta.url);

@@ -110,7 +110,7 @@ export const payerMasterService = {
   /**
    * Fetches payer master directory with search, category filtering, and plan counts.
    */
-  async getPayerMasterDirectory({ search = '', category = 'All', status = 'ACTIVE', facilityId = null } = {}) {
+  async getPayerMasterDirectory({ search = '', category = 'All', status = 'ACTIVE', facilityId: _facilityId = null } = {}) {
     try {
       if (supabase && typeof supabase.from === 'function') {
         let query = supabase.from('payer_master').select('*, payer_plans(id, plan_name, plan_type), payer_identifiers(identifier_value, identifier_type, clearinghouse)');
@@ -291,7 +291,7 @@ export const payerMasterService = {
   /**
    * Resolves authoritative 5-digit Electronic Payer ID for EDI 837 claim Loop 2010BB NM109.
    */
-  resolveEdiPayerId({ payerId, facilityId = null, clearinghouse = 'AVAILITY', transactionScope = '837I_INSTITUTIONAL' }) {
+  resolveEdiPayerId({ payerId, facilityId: _facilityId = null, clearinghouse = 'AVAILITY', transactionScope = '837I_INSTITUTIONAL' }) {
     if (!payerId) return { ediPayerId: null, resolutionSource: 'UNRESOLVED' };
 
     // In-memory matcher
@@ -315,7 +315,7 @@ export const payerMasterService = {
   /**
    * Deterministic Deduplication Matcher (4-Tier)
    */
-  matchPayerRecord({ payerName, ediPayerId, naicCode, taxId, clearinghouse = 'AVAILITY' }) {
+  matchPayerRecord({ payerName, ediPayerId, naicCode, taxId: _taxId, clearinghouse: _clearinghouse = 'AVAILITY' }) {
     if (!payerName) return { matchClassification: 'INVALID', confidence: 0 };
 
     const normName = payerName.trim().toLowerCase();

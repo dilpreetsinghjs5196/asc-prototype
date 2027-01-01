@@ -9,16 +9,10 @@ import {
   AlertTriangle,
   Clock,
   Play,
-  RotateCcw,
   Search,
   Download,
   X,
-  Maximize2,
-  Building,
-  Shield,
-  FileText,
   TrendingUp,
-  Sliders,
   DollarSign
 } from 'lucide-react';
 import {

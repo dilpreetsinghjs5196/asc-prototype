@@ -427,7 +427,7 @@ export default function RoleManagement({ activeFacility, facilities = [], isSupe
                       <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: '700', color: 'var(--text-primary)' }}>
                         {role.name}
                       </h3>
-                      <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontFamily: 'monospace', marginTop: '2px' }}>
+                      <div style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', fontFamily: 'monospace', marginTop: '2px' }}>
                         slug: {role.slug}
                       </div>
                     </div>
@@ -440,7 +440,7 @@ export default function RoleManagement({ activeFacility, facilities = [], isSupe
                           gap: '4px',
                           padding: '3px 8px',
                           borderRadius: '8px',
-                          fontSize: '0.7rem',
+                          fontSize: '0.78rem',
                           fontWeight: '700',
                           backgroundColor: 'rgba(100, 116, 139, 0.15)',
                           color: 'var(--text-secondary)',
@@ -455,7 +455,7 @@ export default function RoleManagement({ activeFacility, facilities = [], isSupe
                           gap: '4px',
                           padding: '3px 8px',
                           borderRadius: '8px',
-                          fontSize: '0.7rem',
+                          fontSize: '0.78rem',
                           fontWeight: '700',
                           backgroundColor: 'rgba(13, 148, 136, 0.15)',
                           color: '#0d9488',
@@ -464,7 +464,7 @@ export default function RoleManagement({ activeFacility, facilities = [], isSupe
                           Facility Custom
                         </span>
                       )}
-                      <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                      <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
                         Hierarchy Tier {role.tier || 5}
                       </span>
                     </div>
@@ -476,7 +476,7 @@ export default function RoleManagement({ activeFacility, facilities = [], isSupe
                 </div>
 
                 <div style={{ borderTop: '1px solid var(--border-light)', paddingTop: '14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                  <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
                     <strong style={{ color: 'var(--text-primary)' }}>{grantedCount}</strong> of 38 permissions active
                   </div>
 
@@ -488,7 +488,7 @@ export default function RoleManagement({ activeFacility, facilities = [], isSupe
                       border: '1px solid var(--border-color)',
                       backgroundColor: 'transparent',
                       color: 'var(--color-blue, #3b82f6)',
-                      fontSize: '0.78rem',
+                      fontSize: '0.8125rem',
                       fontWeight: '600',
                       cursor: 'pointer'
                     }}
@@ -524,7 +524,7 @@ export default function RoleManagement({ activeFacility, facilities = [], isSupe
                   {roles.slice(0, 10).map(r => (
                     <th key={r.slug} style={{ padding: '12px 10px', textAlign: 'center', minWidth: '90px' }}>
                       <div style={{ fontWeight: '700', color: 'var(--text-primary)', whiteSpace: 'nowrap' }}>{r.name}</div>
-                      <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontFamily: 'monospace' }}>{r.slug}</div>
+                      <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontFamily: 'monospace' }}>{r.slug}</div>
                     </th>
                   ))}
                 </tr>
@@ -543,7 +543,7 @@ export default function RoleManagement({ activeFacility, facilities = [], isSupe
                         style={{
                           padding: '8px 20px',
                           fontWeight: '700',
-                          fontSize: '0.78rem',
+                          fontSize: '0.8125rem',
                           textTransform: 'uppercase',
                           letterSpacing: '0.5px',
                           color: '#3b82f6'
@@ -574,7 +574,7 @@ export default function RoleManagement({ activeFacility, facilities = [], isSupe
                               <span style={{
                                 padding: '1px 6px',
                                 borderRadius: '6px',
-                                fontSize: '0.68rem',
+                                fontSize: '0.75rem',
                                 fontWeight: '700',
                                 backgroundColor: riskBadge.bg,
                                 color: riskBadge.text
@@ -582,7 +582,7 @@ export default function RoleManagement({ activeFacility, facilities = [], isSupe
                                 {p.risk_level}
                               </span>
                             </div>
-                            <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontFamily: 'monospace', marginTop: '2px' }}>
+                            <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontFamily: 'monospace', marginTop: '2px' }}>
                               {p.code}
                             </div>
                           </td>
@@ -636,8 +636,8 @@ export default function RoleManagement({ activeFacility, facilities = [], isSupe
           <div style={{
             backgroundColor: 'var(--bg-card)',
             borderRadius: '16px',
-            width: '640px', maxWidth: '95vw',
-            maxWidth: '100%',
+            width: '640px',
+            maxWidth: '95vw',
             maxHeight: '90vh',
             display: 'flex',
             flexDirection: 'column',
@@ -698,7 +698,7 @@ export default function RoleManagement({ activeFacility, facilities = [], isSupe
                               borderRadius: '6px',
                               backgroundColor: 'rgba(16, 185, 129, 0.1)',
                               color: '#10b981',
-                              fontSize: '0.75rem',
+                              fontSize: '0.8125rem',
                               fontWeight: '600'
                             }}
                           >
@@ -740,8 +740,8 @@ export default function RoleManagement({ activeFacility, facilities = [], isSupe
           <div style={{
             backgroundColor: 'var(--bg-card)',
             borderRadius: '16px',
-            width: '680px', maxWidth: '95vw',
-            maxWidth: '100%',
+            width: '680px',
+            maxWidth: '95vw',
             maxHeight: '90vh',
             display: 'flex',
             flexDirection: 'column',
@@ -779,7 +779,7 @@ export default function RoleManagement({ activeFacility, facilities = [], isSupe
                     gap: '6px'
                   }}>
                     <label style={{
-                      fontSize: '0.78rem',
+                      fontSize: '0.8125rem',
                       fontWeight: '700',
                       color: 'var(--color-blue, #3b82f6)',
                       display: 'flex',
@@ -823,7 +823,7 @@ export default function RoleManagement({ activeFacility, facilities = [], isSupe
                     style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid var(--border-color)', background: 'var(--bg-toggle)', color: 'var(--text-primary)', fontSize: '0.88rem' }}
                   />
                   {roleForm.name && (
-                    <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '4px', fontFamily: 'monospace' }}>
+                    <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '4px', fontFamily: 'monospace' }}>
                       Generated slug: {roleForm.name.toLowerCase().replace(/[^a-z0-9_]/g, '_')}
                     </div>
                   )}
@@ -847,7 +847,7 @@ export default function RoleManagement({ activeFacility, facilities = [], isSupe
                     <label style={{ fontSize: '0.85rem', fontWeight: '700', color: 'var(--text-primary)' }}>
                       Assigned Capabilities ({roleForm.selectedPermissions.length} selected)
                     </label>
-                    <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                    <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
                       Toggle by domain or individual codes
                     </span>
                   </div>
@@ -869,7 +869,7 @@ export default function RoleManagement({ activeFacility, facilities = [], isSupe
                                 background: 'none',
                                 border: 'none',
                                 color: '#3b82f6',
-                                fontSize: '0.75rem',
+                                fontSize: '0.8125rem',
                                 fontWeight: '600',
                                 cursor: 'pointer'
                               }}
@@ -888,7 +888,7 @@ export default function RoleManagement({ activeFacility, facilities = [], isSupe
                                     display: 'flex',
                                     alignItems: 'center',
                                     gap: '8px',
-                                    fontSize: '0.78rem',
+                                    fontSize: '0.8125rem',
                                     color: checked ? 'var(--text-primary)' : 'var(--text-secondary)',
                                     cursor: 'pointer',
                                     padding: '4px 6px',

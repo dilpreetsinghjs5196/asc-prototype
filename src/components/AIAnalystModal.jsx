@@ -296,7 +296,7 @@ const AIAnalystModal = ({ isOpen, onClose, surgeries = [], cptCodes = [], settin
                                     style={{
                                         padding: '0.5rem 1rem',
                                         borderRadius: '8px',
-                                        border: '1px solid #cbd5e1',
+                                        border: '1px solid var(--border-color, #cbd5e1)',
                                         fontSize: '0.95rem',
                                         cursor: 'pointer',
                                         minWidth: '120px'
@@ -316,7 +316,7 @@ const AIAnalystModal = ({ isOpen, onClose, surgeries = [], cptCodes = [], settin
                                     style={{
                                         padding: '0.5rem 1rem',
                                         borderRadius: '8px',
-                                        border: '1px solid #cbd5e1',
+                                        border: '1px solid var(--border-color, #cbd5e1)',
                                         fontSize: '0.95rem',
                                         cursor: 'pointer',
                                         minWidth: '180px'
@@ -335,7 +335,7 @@ const AIAnalystModal = ({ isOpen, onClose, surgeries = [], cptCodes = [], settin
                                     style={{
                                         padding: '0.5rem 1rem',
                                         borderRadius: '8px',
-                                        border: '1px solid #cbd5e1',
+                                        border: '1px solid var(--border-color, #cbd5e1)',
                                         fontSize: '0.95rem',
                                         cursor: 'pointer',
                                         minWidth: '180px'
@@ -381,14 +381,14 @@ const AIAnalystModal = ({ isOpen, onClose, surgeries = [], cptCodes = [], settin
                                 <div className="result-card">
                                     <div className="result-label">Realistic Revenue</div>
                                     <div className="result-value highlight">{formatCurrency(recommendation.totalRevenue)}</div>
-                                    <div style={{ fontSize: '0.7rem', color: '#94a3b8', marginTop: '0.25rem' }}>
+                                    <div style={{ fontSize: '0.78rem', color: '#94a3b8', marginTop: '0.25rem' }}>
                                         Adjusted for MPPR (15% discount) & availability (70%)
                                     </div>
                                 </div>
                                 <div className="result-card">
                                     <div className="result-label">Total Costs</div>
                                     <div className="result-value" style={{ color: '#ef4444' }}>{formatCurrency(recommendation.totalCost)}</div>
-                                    <div style={{ fontSize: '0.75rem', color: '#94a3b8', marginTop: '0.25rem' }}>
+                                    <div style={{ fontSize: '0.8125rem', color: '#94a3b8', marginTop: '0.25rem' }}>
                                         OR: {formatCurrency(recommendation.totalORCost)} |
                                         Labor: {formatCurrency(recommendation.totalLaborCost)} |
                                         Supplies: {formatCurrency(recommendation.totalSuppliesCost)}
@@ -397,7 +397,7 @@ const AIAnalystModal = ({ isOpen, onClose, surgeries = [], cptCodes = [], settin
                                 <div className="result-card">
                                     <div className="result-label">Est. Profit</div>
                                     <div className="result-value highlight" style={{ color: '#10b981' }}>{formatCurrency(recommendation.totalProfit)}</div>
-                                    <div style={{ fontSize: '0.75rem', color: '#94a3b8', marginTop: '0.25rem' }}>
+                                    <div style={{ fontSize: '0.8125rem', color: '#94a3b8', marginTop: '0.25rem' }}>
                                         Margin: {recommendation.totalRevenue > 0 ? ((recommendation.totalProfit / recommendation.totalRevenue) * 100).toFixed(1) : 0}%
                                     </div>
                                 </div>
@@ -406,7 +406,7 @@ const AIAnalystModal = ({ isOpen, onClose, surgeries = [], cptCodes = [], settin
                                     <div className="result-value">
                                         {Math.floor(recommendation.totalMinutes / 60)}h {recommendation.totalMinutes % 60}m
                                     </div>
-                                    <div style={{ fontSize: '0.75rem', color: '#94a3b8', marginTop: '0.25rem' }}>
+                                    <div style={{ fontSize: '0.8125rem', color: '#94a3b8', marginTop: '0.25rem' }}>
                                         {recommendation.numberOfORs} OR{recommendation.numberOfORs > 1 ? 's' : ''} × {Math.floor(recommendation.totalAvailableMinutes / recommendation.numberOfORs / 60)}h = {Math.floor(recommendation.totalAvailableMinutes / 60)}h capacity
                                     </div>
                                 </div>
@@ -424,13 +424,13 @@ const AIAnalystModal = ({ isOpen, onClose, surgeries = [], cptCodes = [], settin
                                 padding: '0.75rem 1rem',
                                 marginBottom: '1rem',
                                 fontSize: '0.875rem',
-                                color: '#92400e'
+                                color: 'var(--warning-color, #b45309)'
                             }}>
                                 <strong>⚠️ Important:</strong> Revenue projections assume each procedure is performed as a <strong>single-procedure surgery</strong>.
                                 If multiple procedures are combined in one surgery, Medicare's MPPR (Multiple Procedure Payment Reduction) will apply:
                                 100% for the highest-value procedure, 50% for additional procedures. Actual revenue may be lower.
                             </div>
-                            <p style={{ color: '#64748b', marginBottom: '1rem' }}>
+                            <p style={{ color: 'var(--text-muted, #64748b)', marginBottom: '1rem' }}>
                                 Based on historical efficiency, scheduling these procedures will maximize profit while hitting your utilization target.
                             </p>
 
@@ -465,7 +465,7 @@ const AIAnalystModal = ({ isOpen, onClose, surgeries = [], cptCodes = [], settin
                     ) : (
                         <div className="ai-intro">
                             {errorMsg && (
-                                <div style={{ background: '#fef2f2', border: '1px solid #f87171', color: '#b91c1c', padding: '1rem', borderRadius: '8px', marginBottom: '1rem' }}>
+                                <div style={{ background: 'var(--status-danger-bg, rgba(185, 28, 28, 0.1))', border: '1px solid var(--status-danger-border, rgba(185, 28, 28, 0.3))', color: 'var(--danger-color, #b91c1c)', padding: '1rem', borderRadius: '8px', marginBottom: '1rem' }}>
                                     <strong>Error during optimization:</strong> {errorMsg}
                                 </div>
                             )}

@@ -100,7 +100,7 @@
 }
 
 .vcc-card-title {
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 700;
   color: var(--color-text-secondary, #64748b);
   letter-spacing: 0.04em;
@@ -170,7 +170,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 4px;
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   border-top: 1px solid var(--color-border, #f1f5f9);
   padding-top: 6px;
   margin-top: 2px;
@@ -179,7 +179,7 @@
 
 .vcc-card-subtext {
   color: var(--color-text-secondary, #64748b);
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -194,7 +194,7 @@
   gap: 4px;
   padding: 3px 8px;
   border-radius: 4px;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 600;
 }
 
@@ -223,8 +223,8 @@
 }
 
 .vcc-badge-slate {
-  background-color: #f1f5f9;
-  color: #475569;
+  background-color: var(--bg-subtab, #f1f5f9);
+  color: var(--text-secondary, #475569);
   border: 1px solid #e2e8f0;
 }
 
@@ -245,7 +245,7 @@
   border: none;
   background: transparent;
   color: var(--color-text-secondary, #64748b);
-  font-size: 0.86rem;
+  font-size: 0.92rem;
   font-weight: 600;
   cursor: pointer;
   border-radius: 6px;
@@ -332,7 +332,7 @@
 }
 
 .vcc-filter-label {
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   color: var(--color-text-secondary, #64748b);
 }
@@ -424,7 +424,7 @@
   background-color: var(--color-table-header, #f8fafc);
   color: var(--color-text-secondary, #475569);
   padding: 12px 14px;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.03em;
@@ -457,24 +457,24 @@
 .vcc-code-badge {
   display: inline-block;
   padding: 3px 7px;
-  background-color: #f1f5f9;
+  background-color: var(--bg-subtab, #f1f5f9);
   border: 1px solid #cbd5e1;
   border-radius: 4px;
   font-family: monospace;
   font-weight: 700;
   font-size: 0.8rem;
-  color: #1e293b;
+  color: var(--text-primary, #1e293b);
 }
 
 .vcc-code-badge-lg {
   padding: 5px 10px;
-  background-color: #f1f5f9;
+  background-color: var(--bg-subtab, #f1f5f9);
   border: 1px solid #cbd5e1;
   border-radius: 6px;
   font-family: monospace;
   font-weight: 700;
   font-size: 1.1rem;
-  color: #0f172a;
+  color: var(--text-primary, #0f172a);
 }
 
 .vcc-code-name {
@@ -483,7 +483,7 @@
 }
 
 .vcc-subtext-cat {
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   color: #64748b;
   text-transform: capitalize;
 }
@@ -492,9 +492,9 @@
   display: inline-block;
   padding: 2px 7px;
   border-radius: 4px;
-  font-size: 0.72rem;
-  background-color: #f1f5f9;
-  color: #475569;
+  font-size: 0.78rem;
+  background-color: var(--bg-subtab, #f1f5f9);
+  color: var(--text-secondary, #475569);
   border: 1px solid #e2e8f0;
 }
 
@@ -513,7 +513,7 @@
   display: inline-block;
   padding: 1px 5px;
   border-radius: 3px;
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   font-weight: 700;
   background-color: #fee2e2;
   color: #b91c1c;
@@ -559,7 +559,7 @@
   padding: 3px 8px;
   border-radius: 4px;
   border: 1px solid transparent;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -571,9 +571,9 @@
   padding: 5px 9px;
   border-radius: 4px;
   border: 1px solid #cbd5e1;
-  background-color: #ffffff;
+  background-color: var(--bg-card, #ffffff);
   color: #0284c7;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.2s;
@@ -607,7 +607,7 @@
 }
 
 .vcc-surgeon-id {
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   color: #64748b;
   font-family: monospace;
 }
@@ -628,7 +628,7 @@
   border: 1px solid rgba(5, 150, 105, 0.4);
   background-color: rgba(5, 150, 105, 0.08);
   color: #059669;
-  font-size: 0.74rem;
+  font-size: 0.78rem;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.2s;
@@ -705,8 +705,8 @@
 }
 
 .vcc-modal-close:hover {
-  background-color: #f1f5f9;
-  color: #0f172a;
+  background-color: var(--bg-card-hover, #f1f5f9);
+  color: var(--text-primary, #0f172a);
 }
 
 .vcc-modal-body {
@@ -734,7 +734,7 @@
 }
 
 .vcc-modal-kpi-label {
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 700;
   color: #64748b;
   text-transform: uppercase;
@@ -743,7 +743,7 @@
 .vcc-modal-kpi-value {
   font-size: 1.1rem;
   font-weight: 700;
-  color: #0f172a;
+  color: var(--text-primary, #0f172a);
 }
 
 .vcc-modal-card {
@@ -780,7 +780,7 @@
 }
 
 .vcc-banner-subtext {
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   color: #047857;
 }
 
@@ -793,7 +793,7 @@
 .vcc-subtable {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   text-align: left;
 }
 
@@ -801,7 +801,7 @@
   background-color: var(--color-table-header, #f8fafc);
   color: var(--color-text-secondary, #475569);
   padding: 8px 12px;
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
   border-bottom: 1px solid var(--color-border, #e2e8f0);
@@ -845,7 +845,7 @@
   padding: 8px 16px;
   border-radius: 6px;
   border: 1px solid var(--color-border, #cbd5e1);
-  background-color: #ffffff;
+  background-color: var(--bg-card, #ffffff);
   color: var(--color-text-primary, #0f172a);
   font-size: 0.82rem;
   font-weight: 600;
@@ -853,7 +853,7 @@
 }
 
 .vcc-close-btn:hover {
-  background-color: #f1f5f9;
+  background-color: var(--bg-card-hover, #f1f5f9);
 }
 
 /* Dark Theme Adaptations */

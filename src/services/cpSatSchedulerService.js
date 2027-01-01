@@ -188,7 +188,7 @@ export function validateSurgeonSingleLocation(scheduledCases = []) {
 
   const violations = [];
 
-  Object.entries(surgeonGroups).forEach(([key, cases]) => {
+  Object.entries(surgeonGroups).forEach(([_key, cases]) => {
     cases.sort((a, b) => timeStringToMinutes(a.startTime) - timeStringToMinutes(b.startTime));
 
     for (let i = 0; i < cases.length - 1; i++) {

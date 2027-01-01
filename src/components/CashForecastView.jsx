@@ -1,11 +1,8 @@
 import React, { useState, useMemo } from 'react';
 import {
   DollarSign,
-  Calendar,
-  Layers,
   Sliders,
   CheckCircle,
-  AlertCircle,
   Lock,
   ChevronDown,
   ChevronRight,
@@ -13,18 +10,14 @@ import {
   X,
   Clock,
   ArrowUpRight,
-  ArrowDownRight,
   Landmark,
-  CreditCard,
-  Building2,
-  FileSpreadsheet
+  CreditCard
 } from 'lucide-react';
 import {
   getCashForecastMatrix,
   getCashForecastTelemetry,
   approveAndFreezeCashForecast,
   CASH_SCENARIOS,
-  COVENANT_SEVERITY,
   CASH_BASIS,
   buildThirteenWeekCashForecast,
   deriveCollectionLagDays,

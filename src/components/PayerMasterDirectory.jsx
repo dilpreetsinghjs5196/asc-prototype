@@ -5,13 +5,11 @@ import {
   Search,
   Building2,
   CheckCircle2,
-  XCircle,
   AlertTriangle,
   Upload,
   Layers,
   FileText,
   Sliders,
-  ExternalLink,
   Plus,
   RefreshCw,
   X,
@@ -21,12 +19,10 @@ import {
   Lock,
   FileCheck,
   Percent,
-  DollarSign,
   FileSpreadsheet,
-  Tag,
-  Check
+  Tag
 } from 'lucide-react';
-import { payerMasterService, DEFAULT_PAYER_MASTER, DEFAULT_PAYER_PLANS, DEFAULT_PAYER_IDENTIFIERS } from '../lib/payerMasterService.js';
+import { payerMasterService, DEFAULT_PAYER_MASTER } from '../lib/payerMasterService.js';
 import { payerContractService, DEFAULT_PAYER_CONTRACTS, DEFAULT_CONTRACT_VERSIONS, DEFAULT_CONTRACT_TERMS } from '../lib/payerContractService.js';
 import {
   payerRateService,
@@ -87,12 +83,12 @@ export function PayerMasterDirectory({ activeFacility, surgeries = null, payers:
   const [contractSandboxResult, setContractSandboxResult] = useState(null);
 
   // Phase 67 Commercial Rate Rules State
-  const [rateSchedules, setRateSchedules] = useState(DEFAULT_RATE_SCHEDULES);
+  const [rateSchedules] = useState(DEFAULT_RATE_SCHEDULES);
   const [selectedScheduleId, setSelectedScheduleId] = useState('40000000-0000-0000-0000-000000000001');
   const [cptRates, setCptRates] = useState(DEFAULT_CPT_RATES);
-  const [caseRates, setCaseRates] = useState(DEFAULT_CASE_RATES);
-  const [carveOuts, setCarveOuts] = useState(DEFAULT_CARVE_OUTS);
-  const [rateExceptions, setRateExceptions] = useState(DEFAULT_RATE_EXCEPTIONS);
+  const [caseRates] = useState(DEFAULT_CASE_RATES);
+  const [carveOuts] = useState(DEFAULT_CARVE_OUTS);
+  const [rateExceptions] = useState(DEFAULT_RATE_EXCEPTIONS);
   const [activeRateSubSection, setActiveRateSubSection] = useState('cpt'); // 'cpt' | 'case_rates' | 'carve_outs' | 'exceptions' | 'simulator'
   const [cptSearchQuery, setCptSearchQuery] = useState('');
   const [simulationScenario, setSimulationScenario] = useState('rotator_cuff');
@@ -567,7 +563,7 @@ export function PayerMasterDirectory({ activeFacility, surgeries = null, payers:
                   <tr>
                     <td colSpan="8" style={{ textAlign: 'center', padding: '2rem' }}>
                       <RefreshCw size={24} className="spin" style={{ margin: '0 auto', color: '#2563eb' }} />
-                      <p style={{ marginTop: '0.5rem', color: '#64748b' }}>Loading master payer catalog...</p>
+                      <p style={{ marginTop: '0.5rem', color: 'var(--text-muted, #64748b)' }}>Loading master payer catalog...</p>
                     </td>
                   </tr>
                 ) : payers.length === 0 ? (
@@ -589,7 +585,7 @@ export function PayerMasterDirectory({ activeFacility, surgeries = null, payers:
                         <td>
                           <strong>{payer.trade_name || payer.legal_name}</strong>
                           {payer.claims_phone && (
-                            <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '2px' }}>
+                            <div style={{ fontSize: '0.8125rem', color: 'var(--text-muted, #64748b)', marginTop: '2px' }}>
                               📞 {payer.claims_phone}
                             </div>
                           )}
@@ -601,8 +597,8 @@ export function PayerMasterDirectory({ activeFacility, surgeries = null, payers:
                           </span>
                         </td>
                         <td>
-                          <code style={{ fontSize: '0.75rem', color: '#0f172a', fontWeight: 600 }}>{payer.payer_code}</code>
-                          {payer.naic_code && <span style={{ fontSize: '0.75rem', color: '#64748b', marginLeft: '6px' }}>({payer.naic_code})</span>}
+                          <code style={{ fontSize: '0.8125rem', color: 'var(--text-primary, #0f172a)', fontWeight: 600 }}>{payer.payer_code}</code>
+                          {payer.naic_code && <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted, #64748b)', marginLeft: '6px' }}>({payer.naic_code})</span>}
                         </td>
                         <td>
                           <span className="edi-pill">{primaryEdi}</span>
@@ -712,9 +708,9 @@ export function PayerMasterDirectory({ activeFacility, surgeries = null, payers:
          ===================================================================== */}
       {activeSubTab === 'facility' && (
         <div className="payer-table-wrapper">
-          <div style={{ padding: '1rem', borderBottom: '1px solid #e2e8f0', background: '#f8fafc' }}>
+          <div style={{ padding: '1rem', borderBottom: '1px solid #e2e8f0', background: 'var(--bg-card-subtle, #f8fafc)' }}>
             <strong>Local Facility Enablement & Clearinghouse Overrides</strong>
-            <p style={{ margin: '4px 0 0 0', fontSize: '0.8rem', color: '#64748b' }}>
+            <p style={{ margin: '4px 0 0 0', fontSize: '0.8rem', color: 'var(--text-muted, #64748b)' }}>
               Define which national and commercial payers are active for {activeFacility?.name || 'this surgical facility'}, set network participation, and configure routing gateways.
             </p>
           </div>
@@ -732,7 +728,7 @@ export function PayerMasterDirectory({ activeFacility, surgeries = null, payers:
             <tbody>
               {facilityPayers.length === 0 ? (
                 <tr>
-                  <td colSpan="6" style={{ textAlign: 'center', padding: '2rem', color: '#64748b' }}>
+                  <td colSpan="6" style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-muted, #64748b)' }}>
                     No facility payer records mapped yet.
                   </td>
                 </tr>
@@ -743,7 +739,7 @@ export function PayerMasterDirectory({ activeFacility, surgeries = null, payers:
                     <tr key={fp.id}>
                       <td>
                         <strong>{payer.trade_name || payer.legal_name || 'Payer Record'}</strong>
-                        <div style={{ fontSize: '0.75rem', color: '#64748b' }}>{payer.payer_code}</div>
+                        <div style={{ fontSize: '0.8125rem', color: 'var(--text-muted, #64748b)' }}>{payer.payer_code}</div>
                       </td>
                       <td>
                         <span className={`badge ${getCategoryBadgeClass(payer.payer_category)}`}>
@@ -847,19 +843,19 @@ export function PayerMasterDirectory({ activeFacility, surgeries = null, payers:
           {showContractSandbox && (
             <div className="contract-sandbox-box">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <h4 style={{ margin: 0, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <h4 style={{ margin: 0, color: 'var(--text-primary, #0f172a)', display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <Calculator size={18} color="#2563eb" />
                   Pre-Bill Contract Resolution Sandbox & Adjudication Preview
                 </h4>
                 <span className="badge badge-medicare">Deterministic Specificity Hierarchy</span>
               </div>
-              <p style={{ margin: 0, fontSize: '0.85rem', color: '#64748b' }}>
+              <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-muted, #64748b)' }}>
                 Tests server-side 7-step contract resolution sequence for an encounter: verifies facility eligibility, matching contract version, procedural CPT terms, and secondary MPPR reduction cascades.
               </p>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 1fr auto', gap: '1rem', alignItems: 'flex-end' }}>
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: '#475569', marginBottom: '4px' }}>
+                  <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-secondary, #475569)', marginBottom: '4px' }}>
                     Target Insurance Payer
                   </label>
                   <select
@@ -877,7 +873,7 @@ export function PayerMasterDirectory({ activeFacility, surgeries = null, payers:
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: '#475569', marginBottom: '4px' }}>
+                  <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-secondary, #475569)', marginBottom: '4px' }}>
                     Procedure CPT Code
                   </label>
                   <input
@@ -891,7 +887,7 @@ export function PayerMasterDirectory({ activeFacility, surgeries = null, payers:
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: '#475569', marginBottom: '4px' }}>
+                  <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-secondary, #475569)', marginBottom: '4px' }}>
                     Date of Service
                   </label>
                   <input
@@ -909,16 +905,16 @@ export function PayerMasterDirectory({ activeFacility, surgeries = null, payers:
               </div>
 
               {contractSandboxResult && (
-                <div style={{ marginTop: '0.5rem', padding: '1rem', background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '6px' }}>
+                <div style={{ marginTop: '0.5rem', padding: '1rem', background: 'var(--status-info-bg, rgba(15, 118, 110, 0.1))', border: '1px solid var(--status-info-border, rgba(15, 118, 110, 0.3))', borderRadius: '6px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.5rem' }}>
                     <div>
-                      <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#1e40af', textTransform: 'uppercase' }}>
+                      <div style={{ fontSize: '0.8125rem', fontWeight: 700, color: '#1e40af', textTransform: 'uppercase' }}>
                         Adjudicated Contract Agreement
                       </div>
-                      <div style={{ fontSize: '1.05rem', fontWeight: 700, color: '#0f172a', marginTop: '2px' }}>
+                      <div style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary, #0f172a)', marginTop: '2px' }}>
                         {contractSandboxResult.contract_number} — {contractSandboxResult.contract_title || contractSandboxResult.payerName}
                       </div>
-                      <div style={{ fontSize: '0.8rem', color: '#475569', marginTop: '4px' }}>
+                      <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary, #475569)', marginTop: '4px' }}>
                         Active Version: <strong>V{contractSandboxResult.version_number}</strong> | Method: <span className="plan-type-pill">{contractSandboxResult.reimbursement_methodology}</span>
                         {contractSandboxResult.medicare_multiplier && (
                           <span style={{ marginLeft: '8px', color: '#2563eb', fontWeight: 700 }}>
@@ -935,7 +931,7 @@ export function PayerMasterDirectory({ activeFacility, surgeries = null, payers:
 
                     <div style={{ textAlign: 'right' }}>
                       <span className="badge badge-active">{contractSandboxResult.specificity_tier}</span>
-                      <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '4px' }}>
+                      <div style={{ fontSize: '0.8125rem', color: 'var(--text-muted, #64748b)', marginTop: '4px' }}>
                         MPPR: {contractSandboxResult.mppr_rule_set_code}
                       </div>
                     </div>
@@ -947,10 +943,10 @@ export function PayerMasterDirectory({ activeFacility, surgeries = null, payers:
 
           {/* Contracts Table */}
           <div className="payer-table-wrapper">
-            <div style={{ padding: '1rem', borderBottom: '1px solid #e2e8f0', background: '#f8fafc', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div style={{ padding: '1rem', borderBottom: '1px solid #e2e8f0', background: 'var(--bg-card-subtle, #f8fafc)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div>
                 <strong>Active Commercial ASC Fee Contracts</strong>
-                <p style={{ margin: '4px 0 0 0', fontSize: '0.8rem', color: '#64748b' }}>
+                <p style={{ margin: '4px 0 0 0', fontSize: '0.8rem', color: 'var(--text-muted, #64748b)' }}>
                   Contract-level reimbursement methodology (% of Medicare, Fee Schedule), multiple procedure payment rulesets, and surgical implant carve-out terms.
                 </p>
               </div>
@@ -972,7 +968,7 @@ export function PayerMasterDirectory({ activeFacility, surgeries = null, payers:
               <tbody>
                 {contracts.length === 0 ? (
                   <tr>
-                    <td colSpan="9" style={{ textAlign: 'center', padding: '2rem', color: '#64748b' }}>
+                    <td colSpan="9" style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-muted, #64748b)' }}>
                       No commercial contracts found matching your filters.
                     </td>
                   </tr>
@@ -988,7 +984,7 @@ export function PayerMasterDirectory({ activeFacility, surgeries = null, payers:
                       <tr key={c.id}>
                         <td>
                           <strong>{c.contract_number}</strong>
-                          <div style={{ fontSize: '0.75rem', color: '#64748b' }}>V{activeVer?.version_number || 1}</div>
+                          <div style={{ fontSize: '0.8125rem', color: 'var(--text-muted, #64748b)' }}>V{activeVer?.version_number || 1}</div>
                         </td>
                         <td>
                           <strong>{c.payer_name || 'Commercial Carrier'}</strong>
@@ -1057,18 +1053,18 @@ export function PayerMasterDirectory({ activeFacility, surgeries = null, payers:
       {activeSubTab === 'staging' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
           {/* EDI 837 Routing Simulator */}
-          <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '1.25rem' }}>
-            <h4 style={{ margin: '0 0 0.5rem 0', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <div style={{ background: 'var(--bg-card-subtle, #f8fafc)', border: '1px solid var(--border-card, #e2e8f0)', borderRadius: '8px', padding: '1.25rem' }}>
+            <h4 style={{ margin: '0 0 0.5rem 0', color: 'var(--text-primary, #0f172a)', display: 'flex', alignItems: 'center', gap: '8px' }}>
               <ShieldCheck size={18} color="#2563eb" />
               HIPAA 5010 EDI 837 Loop 2010BB Route Simulator
             </h4>
-            <p style={{ margin: '0 0 1rem 0', fontSize: '0.85rem', color: '#64748b' }}>
+            <p style={{ margin: '0 0 1rem 0', fontSize: '0.85rem', color: 'var(--text-muted, #64748b)' }}>
               Tests deterministic resolution of the 5-digit electronic payer identifier required in Loop 2010BB NM109 for clearinghouse batch generation.
             </p>
 
             <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', flexWrap: 'wrap' }}>
               <div style={{ flex: 1, minWidth: '240px' }}>
-                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: '#475569', marginBottom: '4px' }}>
+                <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-secondary, #475569)', marginBottom: '4px' }}>
                   Target Payer
                 </label>
                 <select
@@ -1086,7 +1082,7 @@ export function PayerMasterDirectory({ activeFacility, surgeries = null, payers:
               </div>
 
               <div style={{ minWidth: '200px' }}>
-                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: '#475569', marginBottom: '4px' }}>
+                <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-secondary, #475569)', marginBottom: '4px' }}>
                   Target Clearinghouse
                 </label>
                 <select
@@ -1109,13 +1105,13 @@ export function PayerMasterDirectory({ activeFacility, surgeries = null, payers:
             </div>
 
             {simulatorResult && (
-              <div style={{ marginTop: '1rem', padding: '0.875rem', background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '6px' }}>
+              <div style={{ marginTop: '1rem', padding: '0.875rem', background: 'var(--status-info-bg, rgba(15, 118, 110, 0.1))', border: '1px solid var(--status-info-border, rgba(15, 118, 110, 0.3))', borderRadius: '6px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <div>
-                    <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#1e40af', textTransform: 'uppercase' }}>
+                    <span style={{ fontSize: '0.8125rem', fontWeight: 700, color: '#1e40af', textTransform: 'uppercase' }}>
                       EDI Route Output
                     </span>
-                    <div style={{ fontSize: '1rem', fontWeight: 700, color: '#0f172a', marginTop: '2px' }}>
+                    <div style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary, #0f172a)', marginTop: '2px' }}>
                       Loop 2010BB NM109 Payer ID: <span className="edi-pill">{simulatorResult.ediPayerId || 'UNRESOLVED'}</span>
                     </div>
                   </div>
@@ -1129,10 +1125,10 @@ export function PayerMasterDirectory({ activeFacility, surgeries = null, payers:
 
           {/* Staging Workbench */}
           <div className="payer-table-wrapper">
-            <div style={{ padding: '1rem', borderBottom: '1px solid #e2e8f0', background: '#f8fafc', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div style={{ padding: '1rem', borderBottom: '1px solid #e2e8f0', background: 'var(--bg-card-subtle, #f8fafc)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div>
                 <strong>Payer Staging & Deduplication Workbench</strong>
-                <p style={{ margin: '4px 0 0 0', fontSize: '0.8rem', color: '#64748b' }}>
+                <p style={{ margin: '4px 0 0 0', fontSize: '0.8rem', color: 'var(--text-muted, #64748b)' }}>
                   4-Tier deterministic deduplication engine matches inbound files against national and facility catalogs.
                 </p>
               </div>
@@ -1179,7 +1175,7 @@ export function PayerMasterDirectory({ activeFacility, surgeries = null, payers:
                         {rec.matchedPayer ? (
                           <div>
                             <strong>{rec.matchedPayer.trade_name || rec.matchedPayer.legal_name}</strong>
-                            <div style={{ fontSize: '0.75rem', color: '#64748b' }}>{rec.matchedPayer.payer_code}</div>
+                            <div style={{ fontSize: '0.8125rem', color: 'var(--text-muted, #64748b)' }}>{rec.matchedPayer.payer_code}</div>
                           </div>
                         ) : (
                           <span style={{ color: '#94a3b8' }}>None (New Record)</span>
@@ -1187,7 +1183,7 @@ export function PayerMasterDirectory({ activeFacility, surgeries = null, payers:
                       </td>
                       <td>
                         <strong>{Math.round((rec.confidence || 0) * 100)}%</strong>
-                        {rec.tier ? <span style={{ fontSize: '0.75rem', color: '#64748b', marginLeft: '4px' }}>(Tier {rec.tier})</span> : null}
+                        {rec.tier ? <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted, #64748b)', marginLeft: '4px' }}>(Tier {rec.tier})</span> : null}
                       </td>
                       <td>
                         <button
@@ -1215,10 +1211,10 @@ export function PayerMasterDirectory({ activeFacility, surgeries = null, payers:
           {/* Header & Exhibit Controls */}
           <div className="rate-exhibit-header">
             <div>
-              <h3 style={{ margin: '0 0 4px 0', fontSize: '1.25rem', fontWeight: 700, color: '#0f172a' }}>
+              <h3 style={{ margin: '0 0 4px 0', fontSize: '1.25rem', fontWeight: 700, color: 'var(--text-primary, #0f172a)' }}>
                 Commercial Rate Rules & Fee Schedule Engine
               </h3>
-              <p style={{ margin: 0, fontSize: '0.85rem', color: '#64748b' }}>
+              <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-muted, #64748b)' }}>
                 Negotiated CPT fee schedules, bundled case rates, surgical carve-outs, and stop-loss exception models.
               </p>
             </div>
@@ -1328,18 +1324,18 @@ export function PayerMasterDirectory({ activeFacility, surgeries = null, payers:
           {/* SECTION 1: CPT FEE SCHEDULE */}
           {activeRateSubSection === 'cpt' && (
             <div className="payer-table-wrapper" style={{ marginTop: '1rem' }}>
-              <div style={{ padding: '0.875rem 1rem', borderBottom: '1px solid #e2e8f0', background: '#f8fafc', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div style={{ padding: '0.875rem 1rem', borderBottom: '1px solid #e2e8f0', background: 'var(--bg-card-subtle, #f8fafc)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <Search size={15} style={{ color: '#64748b' }} />
+                  <Search size={15} style={{ color: 'var(--text-muted, #64748b)' }} />
                   <input
                     type="text"
                     placeholder="Search CPT code or description..."
                     value={cptSearchQuery}
                     onChange={(e) => setCptSearchQuery(e.target.value)}
-                    style={{ border: '1px solid #cbd5e1', borderRadius: '4px', padding: '4px 8px', fontSize: '0.85rem', width: '260px' }}
+                    style={{ border: '1px solid var(--border-color, #cbd5e1)', borderRadius: '4px', padding: '4px 8px', fontSize: '0.85rem', width: '260px' }}
                   />
                 </div>
-                <span style={{ fontSize: '0.8rem', color: '#64748b' }}>
+                <span style={{ fontSize: '0.8rem', color: 'var(--text-muted, #64748b)' }}>
                   Showing {cptRates.filter(r => !cptSearchQuery || r.cpt_code.includes(cptSearchQuery) || (r.description && r.description.toLowerCase().includes(cptSearchQuery.toLowerCase()))).length} line items
                 </span>
               </div>
@@ -1372,7 +1368,7 @@ export function PayerMasterDirectory({ activeFacility, surgeries = null, payers:
                         </td>
                         <td>
                           {rate.negotiated_rate != null ? (
-                            <strong style={{ color: '#0f172a' }}>${rate.negotiated_rate.toLocaleString('en-US', { minimumFractionDigits: 2 })}</strong>
+                            <strong style={{ color: 'var(--text-primary, #0f172a)' }}>${rate.negotiated_rate.toLocaleString('en-US', { minimumFractionDigits: 2 })}</strong>
                           ) : (
                             <span style={{ color: '#94a3b8' }}>Dynamic</span>
                           )}
@@ -1391,7 +1387,7 @@ export function PayerMasterDirectory({ activeFacility, surgeries = null, payers:
                           {rate.allow_mppr_reduction ? (
                             <span style={{ color: '#059669', fontSize: '0.8rem', fontWeight: 600 }}>Enabled (50%)</span>
                           ) : (
-                            <span style={{ color: '#64748b', fontSize: '0.8rem' }}>Exempt</span>
+                            <span style={{ color: 'var(--text-muted, #64748b)', fontSize: '0.8rem' }}>Exempt</span>
                           )}
                         </td>
                         <td>
@@ -1412,28 +1408,28 @@ export function PayerMasterDirectory({ activeFacility, surgeries = null, payers:
                   <div className="rate-card-header">
                     <div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                        <h4 style={{ margin: 0, fontSize: '1rem', color: '#0f172a' }}>{cr.package_name}</h4>
+                        <h4 style={{ margin: 0, fontSize: '1rem', color: 'var(--text-primary, #0f172a)' }}>{cr.package_name}</h4>
                         <span className="edi-pill">{cr.package_code}</span>
                       </div>
-                      <p style={{ margin: '4px 0 0 0', fontSize: '0.8rem', color: '#64748b' }}>
+                      <p style={{ margin: '4px 0 0 0', fontSize: '0.8rem', color: 'var(--text-muted, #64748b)' }}>
                         Primary Trigger CPT: <strong>{cr.primary_cpt_code}</strong> | Max OR Time: {cr.max_or_hours} hours
                       </p>
                     </div>
                     <div style={{ textAlign: 'right' }}>
-                      <span style={{ fontSize: '0.75rem', color: '#64748b', textTransform: 'uppercase', fontWeight: 600 }}>Bundled Rate</span>
+                      <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted, #64748b)', textTransform: 'uppercase', fontWeight: 600 }}>Bundled Rate</span>
                       <div style={{ fontSize: '1.25rem', fontWeight: 700, color: '#059669' }}>
                         ${cr.bundled_rate.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                       </div>
                     </div>
                   </div>
-                  <div style={{ padding: '0.75rem 1rem', background: '#f8fafc', borderTop: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <div style={{ display: 'flex', gap: '1rem', fontSize: '0.8rem', color: '#475569' }}>
+                  <div style={{ padding: '0.75rem 1rem', background: 'var(--bg-card-subtle, #f8fafc)', borderTop: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <div style={{ display: 'flex', gap: '1rem', fontSize: '0.8rem', color: 'var(--text-secondary, #475569)' }}>
                       <span>Facility Fee: <strong>{cr.includes_facility_fee ? 'Included' : 'Carved Out'}</strong></span>
                       <span>Anesthesia: <strong>{cr.includes_anesthesia ? 'Included' : 'Separate'}</strong></span>
                       <span>Standard Implants: <strong>{cr.includes_standard_implants ? 'Packaged ($0 line)' : 'Carved Out'}</strong></span>
                     </div>
                     <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-                      <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b' }}>Packaged Inclusions:</span>
+                      <span style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-muted, #64748b)' }}>Packaged Inclusions:</span>
                       <span className="cpt-badge">V2632</span>
                       <span className="cpt-badge">C1713</span>
                     </div>
@@ -1451,22 +1447,22 @@ export function PayerMasterDirectory({ activeFacility, surgeries = null, payers:
                   <div className="rate-card-header">
                     <div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                        <h4 style={{ margin: 0, fontSize: '1rem', color: '#0f172a' }}>{co.carve_out_name}</h4>
+                        <h4 style={{ margin: 0, fontSize: '1rem', color: 'var(--text-primary, #0f172a)' }}>{co.carve_out_name}</h4>
                         <span className="edi-pill">{co.carve_out_code}</span>
                       </div>
-                      <p style={{ margin: '4px 0 0 0', fontSize: '0.8rem', color: '#64748b' }}>
+                      <p style={{ margin: '4px 0 0 0', fontSize: '0.8rem', color: 'var(--text-muted, #64748b)' }}>
                         Category: <strong>{co.category}</strong> | De Minimis Invoice Threshold: <strong>${co.min_invoice_threshold_per_item.toFixed(2)}</strong>
                       </p>
                     </div>
                     <div style={{ textAlign: 'right' }}>
-                      <span style={{ fontSize: '0.75rem', color: '#64748b', textTransform: 'uppercase', fontWeight: 600 }}>Reimbursement Model</span>
+                      <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted, #64748b)', textTransform: 'uppercase', fontWeight: 600 }}>Reimbursement Model</span>
                       <div style={{ fontSize: '1rem', fontWeight: 700, color: '#2563eb' }}>
                         Invoice + {(co.markup_percentage * 100).toFixed(0)}% Markup
                       </div>
                     </div>
                   </div>
-                  <div style={{ padding: '0.75rem 1rem', background: '#f8fafc', borderTop: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontSize: '0.8rem', color: '#475569' }}>
+                  <div style={{ padding: '0.75rem 1rem', background: 'var(--bg-card-subtle, #f8fafc)', borderTop: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary, #475569)' }}>
                       Items costing &lt; ${co.min_invoice_threshold_per_item.toFixed(2)} are packaged into surgical rate. Items &ge; ${co.min_invoice_threshold_per_item.toFixed(2)} qualify for carve-out.
                     </span>
                     <span className="badge badge-active">Mandatory Vendor Invoice Required</span>
@@ -1484,22 +1480,22 @@ export function PayerMasterDirectory({ activeFacility, surgeries = null, payers:
                   <div className="rate-card-header">
                     <div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                        <h4 style={{ margin: 0, fontSize: '1rem', color: '#0f172a' }}>{ex.exception_name}</h4>
+                        <h4 style={{ margin: 0, fontSize: '1rem', color: 'var(--text-primary, #0f172a)' }}>{ex.exception_name}</h4>
                         <span className="edi-pill">{ex.exception_code}</span>
                       </div>
-                      <p style={{ margin: '4px 0 0 0', fontSize: '0.8rem', color: '#64748b' }}>
+                      <p style={{ margin: '4px 0 0 0', fontSize: '0.8rem', color: 'var(--text-muted, #64748b)' }}>
                         Exception Type: <strong>{ex.exception_type}</strong> | Trigger: Total Billed Charges &ge; <strong>${ex.trigger_threshold.toLocaleString('en-US', { minimumFractionDigits: 2 })}</strong>
                       </p>
                     </div>
                     <div style={{ textAlign: 'right' }}>
-                      <span style={{ fontSize: '0.75rem', color: '#64748b', textTransform: 'uppercase', fontWeight: 600 }}>Settlement Formula</span>
+                      <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted, #64748b)', textTransform: 'uppercase', fontWeight: 600 }}>Settlement Formula</span>
                       <div style={{ fontSize: '1.25rem', fontWeight: 700, color: '#d97706' }}>
                         {(ex.reimbursement_pct_of_billed * 100).toFixed(0)}% of Total Gross Charges
                       </div>
                     </div>
                   </div>
-                  <div style={{ padding: '0.75rem 1rem', background: '#f8fafc', borderTop: '1px solid #e2e8f0' }}>
-                    <p style={{ margin: 0, fontSize: '0.8rem', color: '#475569' }}>{ex.description}</p>
+                  <div style={{ padding: '0.75rem 1rem', background: 'var(--bg-card-subtle, #f8fafc)', borderTop: '1px solid #e2e8f0' }}>
+                    <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-secondary, #475569)' }}>{ex.description}</p>
                   </div>
                 </div>
               ))}
@@ -1512,10 +1508,10 @@ export function PayerMasterDirectory({ activeFacility, surgeries = null, payers:
               <div className="simulator-config-box">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
                   <div>
-                    <h4 style={{ margin: '0 0 4px 0', fontSize: '1rem', color: '#0f172a' }}>
+                    <h4 style={{ margin: '0 0 4px 0', fontSize: '1rem', color: 'var(--text-primary, #0f172a)' }}>
                       Production Adjudication Simulator & Audit Inspector
                     </h4>
-                    <p style={{ margin: 0, fontSize: '0.8rem', color: '#64748b' }}>
+                    <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-muted, #64748b)' }}>
                       Test surgical case scenarios against deterministic contract terms with instant MPPR cascade and J8 device offset deduction.
                     </p>
                   </div>
@@ -1576,15 +1572,15 @@ export function PayerMasterDirectory({ activeFacility, surgeries = null, payers:
                   </div>
 
                   {/* Hash & Verification Pill */}
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#f1f5f9', padding: '0.625rem 1rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.8rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--bg-main, #f1f5f9)', padding: '0.625rem 1rem', borderRadius: '6px', border: '1px solid var(--border-color, #cbd5e1)', fontSize: '0.8rem' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                       <ShieldCheck size={16} style={{ color: '#059669' }} />
                       <span style={{ fontWeight: 600, color: '#334155' }}>Cryptographic SHA-256 Audit Fingerprint:</span>
-                      <code style={{ background: '#ffffff', padding: '2px 6px', borderRadius: '4px', border: '1px solid #e2e8f0', color: '#0f172a' }}>
+                      <code style={{ background: 'var(--bg-card, #ffffff)', padding: '2px 6px', borderRadius: '4px', border: '1px solid var(--border-card, #e2e8f0)', color: 'var(--text-primary, #0f172a)' }}>
                         {simulationResult.calculation_hash}
                       </code>
                     </div>
-                    <span style={{ color: '#64748b' }}>Deterministic Server-Side Verification: PASS</span>
+                    <span style={{ color: 'var(--text-muted, #64748b)' }}>Deterministic Server-Side Verification: PASS</span>
                   </div>
 
                   {/* Line Items Table */}
@@ -1642,7 +1638,7 @@ export function PayerMasterDirectory({ activeFacility, surgeries = null, payers:
                                 ${line.final_line_allowable.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                               </strong>
                             </td>
-                            <td style={{ fontSize: '0.75rem', color: '#475569', maxWidth: '300px' }}>
+                            <td style={{ fontSize: '0.8125rem', color: 'var(--text-secondary, #475569)', maxWidth: '300px' }}>
                               {line.calculation_trace}
                             </td>
                           </tr>
@@ -1671,7 +1667,7 @@ export function PayerMasterDirectory({ activeFacility, surgeries = null, payers:
             </div>
 
             <div className="drawer-body">
-              <p style={{ margin: '0 0 1rem 0', fontSize: '0.85rem', color: '#64748b' }}>
+              <p style={{ margin: '0 0 1rem 0', fontSize: '0.85rem', color: 'var(--text-muted, #64748b)' }}>
                 Paste CSV rows with format: <code>CPT_CODE, Description, Negotiated_Rate, Medicare_Multiplier</code>.
               </p>
 
@@ -1852,7 +1848,7 @@ export function PayerMasterDirectory({ activeFacility, surgeries = null, payers:
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                     {(selectedPayer.payer_plans || []).map(plan => (
-                      <div key={plan.id} style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 10px', background: '#f8fafc', borderRadius: '4px', border: '1px solid #e2e8f0', fontSize: '0.8rem' }}>
+                      <div key={plan.id} style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 10px', background: 'var(--bg-card-subtle, #f8fafc)', borderRadius: '4px', border: '1px solid var(--border-card, #e2e8f0)', fontSize: '0.8rem' }}>
                         <span><strong>{plan.plan_name}</strong> ({plan.plan_code})</span>
                         <span className="plan-type-pill">{plan.plan_type}</span>
                       </div>
@@ -1898,8 +1894,8 @@ export function PayerMasterDirectory({ activeFacility, surgeries = null, payers:
             <div className="drawer-body">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <div>
-                  <h4 style={{ margin: 0, color: '#0f172a' }}>{selectedContract.contract_title || selectedContract.payer_name}</h4>
-                  <div style={{ fontSize: '0.8rem', color: '#64748b' }}>
+                  <h4 style={{ margin: 0, color: 'var(--text-primary, #0f172a)' }}>{selectedContract.contract_title || selectedContract.payer_name}</h4>
+                  <div style={{ fontSize: '0.8rem', color: 'var(--text-muted, #64748b)' }}>
                     Payer: <strong>{selectedContract.payer_name}</strong> | Type: <code>{selectedContract.contract_type || 'COMMERCIAL_DIRECT'}</code>
                   </div>
                 </div>
@@ -1909,13 +1905,13 @@ export function PayerMasterDirectory({ activeFacility, surgeries = null, payers:
               </div>
 
               <div className="drawer-grid" style={{ marginTop: '0.5rem' }}>
-                <div style={{ background: '#f8fafc', padding: '0.75rem', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
-                  <span style={{ fontSize: '0.7rem', color: '#64748b', textTransform: 'uppercase', fontWeight: 700 }}>Scope Mode</span>
-                  <div style={{ fontSize: '0.85rem', fontWeight: 600, color: '#0f172a' }}>{selectedContract.scope_mode || 'ALL_FACILITIES'}</div>
+                <div style={{ background: 'var(--bg-card-subtle, #f8fafc)', padding: '0.75rem', borderRadius: '6px', border: '1px solid var(--border-card, #e2e8f0)' }}>
+                  <span style={{ fontSize: '0.78rem', color: 'var(--text-muted, #64748b)', textTransform: 'uppercase', fontWeight: 700 }}>Scope Mode</span>
+                  <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary, #0f172a)' }}>{selectedContract.scope_mode || 'ALL_FACILITIES'}</div>
                 </div>
-                <div style={{ background: '#f8fafc', padding: '0.75rem', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
-                  <span style={{ fontSize: '0.7rem', color: '#64748b', textTransform: 'uppercase', fontWeight: 700 }}>Renewal Governance</span>
-                  <div style={{ fontSize: '0.85rem', fontWeight: 600, color: '#0f172a' }}>
+                <div style={{ background: 'var(--bg-card-subtle, #f8fafc)', padding: '0.75rem', borderRadius: '6px', border: '1px solid var(--border-card, #e2e8f0)' }}>
+                  <span style={{ fontSize: '0.78rem', color: 'var(--text-muted, #64748b)', textTransform: 'uppercase', fontWeight: 700 }}>Renewal Governance</span>
+                  <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary, #0f172a)' }}>
                     {selectedContract.auto_renew !== false ? `Auto-Renew (${selectedContract.renewal_notice_days || 90}d notice)` : 'Fixed Term'}
                   </div>
                 </div>
@@ -1943,11 +1939,11 @@ export function PayerMasterDirectory({ activeFacility, surgeries = null, payers:
                         </div>
                       </div>
 
-                      <div style={{ fontSize: '0.8rem', color: '#475569', marginTop: '4px' }}>
+                      <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary, #475569)', marginTop: '4px' }}>
                         Effective: <strong>{ver.effective_start_date}</strong> to <strong>{ver.effective_end_date || 'Open'}</strong>
                       </div>
 
-                      <div style={{ fontSize: '0.8rem', color: '#0f172a', marginTop: '4px' }}>
+                      <div style={{ fontSize: '0.8rem', color: 'var(--text-primary, #0f172a)', marginTop: '4px' }}>
                         Method: <span className="plan-type-pill">{ver.reimbursement_methodology}</span>
                         {ver.medicare_multiplier && (
                           <span style={{ marginLeft: '6px', fontWeight: 700, color: '#2563eb' }}>
@@ -1956,12 +1952,12 @@ export function PayerMasterDirectory({ activeFacility, surgeries = null, payers:
                         )}
                       </div>
 
-                      <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '4px' }}>
+                      <div style={{ fontSize: '0.8125rem', color: 'var(--text-muted, #64748b)', marginTop: '4px' }}>
                         Carve-Out: <code>{ver.device_carve_out_mode || 'PASS_THROUGH_INVOICE_PLUS_PERCENT'}</code> (Markup: {((ver.device_invoice_markup_pct || 0) * 100).toFixed(1)}%)
                       </div>
 
                       {ver.version_hash && (
-                        <div style={{ fontSize: '0.7rem', color: '#94a3b8', marginTop: '4px', fontFamily: 'monospace' }}>
+                        <div style={{ fontSize: '0.78rem', color: '#94a3b8', marginTop: '4px', fontFamily: 'monospace' }}>
                           Hash: {ver.version_hash.slice(0, 24)}...
                         </div>
                       )}
@@ -1975,7 +1971,7 @@ export function PayerMasterDirectory({ activeFacility, surgeries = null, payers:
                 <strong style={{ fontSize: '0.85rem', display: 'block', marginBottom: '0.25rem' }}>
                   Negotiated Fee Schedule Terms
                 </strong>
-                <p style={{ fontSize: '0.75rem', color: '#64748b', margin: '0 0 0.5rem 0' }}>
+                <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted, #64748b)', margin: '0 0 0.5rem 0' }}>
                   Line-item procedural prices overriding default percentage methodologies.
                 </p>
                 <table className="terms-grid-table">
@@ -2027,7 +2023,7 @@ export function PayerMasterDirectory({ activeFacility, surgeries = null, payers:
             </div>
 
             <div className="drawer-body">
-              <div style={{ background: '#ecfdf5', border: '1px solid #a7f3d0', padding: '0.875rem', borderRadius: '6px' }}>
+              <div style={{ background: 'var(--status-success-bg, rgba(21, 128, 61, 0.1))', border: '1px solid var(--status-success-border, rgba(21, 128, 61, 0.3))', padding: '0.875rem', borderRadius: '6px' }}>
                 <strong style={{ color: '#065f46', fontSize: '0.85rem' }}>Executive Financial Governance Gate</strong>
                 <p style={{ margin: '4px 0 0 0', fontSize: '0.8rem', color: '#047857' }}>
                   Under separation of duties, the creator cannot activate financial terms. Approving locks Version {approvingVersion.version_number} and authorizes production claim adjudication.
@@ -2040,7 +2036,7 @@ export function PayerMasterDirectory({ activeFacility, surgeries = null, payers:
                   type="text"
                   readOnly
                   value="CFO - Chief Financial Officer"
-                  style={{ background: '#f8fafc', color: '#475569' }}
+                  style={{ background: 'var(--bg-card-subtle, #f8fafc)', color: 'var(--text-secondary, #475569)' }}
                 />
               </div>
 
@@ -2050,7 +2046,7 @@ export function PayerMasterDirectory({ activeFacility, surgeries = null, payers:
                   type="text"
                   readOnly
                   value="FINANCIAL_CFO (Two-Person Compliance Check)"
-                  style={{ background: '#f8fafc', color: '#475569' }}
+                  style={{ background: 'var(--bg-card-subtle, #f8fafc)', color: 'var(--text-secondary, #475569)' }}
                 />
               </div>
 

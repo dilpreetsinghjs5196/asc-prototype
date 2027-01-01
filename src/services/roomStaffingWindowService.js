@@ -274,7 +274,7 @@ export function calculateNetStaffedMinutes(roomId, startDateStr, endDateStr, win
 /**
  * Aggregates weekly facility staffing KPIs
  */
-export function calculateFacilityStaffingKpis(rooms = [], windows = SEED_STAFFING_WINDOWS, closures = SEED_ROOM_CLOSURES) {
+export function calculateFacilityStaffingKpis(_rooms = [], windows = SEED_STAFFING_WINDOWS, closures = SEED_ROOM_CLOSURES) {
   const activeWindows = windows.filter(w => w.is_active);
   const totalWeeklyMinutes = activeWindows.reduce((acc, w) => acc + (w.gross_staffed_minutes || 0), 0);
   const totalWeeklyHours = Math.round((totalWeeklyMinutes / 60) * 10) / 10;

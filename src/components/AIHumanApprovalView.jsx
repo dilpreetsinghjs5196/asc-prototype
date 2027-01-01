@@ -20,26 +20,15 @@ import {
   History,
   Play,
   Search,
-  Filter,
-  Check,
   X,
-  AlertTriangle,
   ArrowRight,
-  Code2,
-  FileText,
-  Key,
-  Users,
-  Sliders,
-  DollarSign
+  Key
 } from 'lucide-react';
 import {
   GOVERNANCE_TIERS,
-  ACTION_TYPES,
   APPROVAL_STATUSES,
-  KEY_POSITIONS,
   SIGNATURE_DECISIONS,
   getApprovalQueue,
-  getApprovalDetail,
   submitDigitalSignature,
   executeApprovedAction,
   rollbackConsequentialAction,
@@ -50,9 +39,9 @@ import './AIHumanApprovalView.css';
 export default function AIHumanApprovalView({ activeFacility = 'fac-naples-01' }) {
   const [activeTab, setActiveTab] = useState('queue'); // 'queue', 'executions', 'matrix', 'sandbox'
   const [tierFilter, setTierFilter] = useState('ALL');
-  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [statusFilter] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedProposal, setSelectedProposal] = useState(null);
+  const [, setSelectedProposal] = useState(null);
   const [toastMessage, setToastMessage] = useState(null);
 
   // Signing Modal State
@@ -60,7 +49,7 @@ export default function AIHumanApprovalView({ activeFacility = 'fac-naples-01' }
   const [activeProposalToSign, setActiveProposalToSign] = useState(null);
   const [signerRole, setSignerRole] = useState('facility_admin');
   const [signerName, setSignerName] = useState('Administrator Marcus');
-  const [signerId, setSignerId] = useState('usr_fac_admin_99');
+  const [signerId] = useState('usr_fac_admin_99');
   const [attestationText, setAttestationText] = useState('I affirmatively verify that this operational modification adheres to clinical guidelines and executive governance.');
 
   // Sandbox Step Simulation State

@@ -17,7 +17,6 @@ import { fileURLToPath } from 'node:url';
 import {
   EVIDENCE_SOURCE_TYPES,
   VERIFICATION_STATUSES,
-  EVIDENCE_SOURCES_META,
   SEED_CITATIONS,
   MOCK_SOURCE_RECORDS,
   computeProvenanceHash,

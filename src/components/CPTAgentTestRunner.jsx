@@ -152,7 +152,7 @@ export default function CPTAgentTestRunner({ surgeries, cptCodes }) {
         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
           <label style={{ fontSize: '0.8rem', fontWeight: '600', color: 'var(--text-secondary)' }}>
             Surgeon Context
-            {inferredCategory && <span style={{ marginLeft: '8px', color: 'var(--color-blue)', fontSize: '0.7rem' }}>(Auto-filtered by: {inferredCategory})</span>}
+            {inferredCategory && <span style={{ marginLeft: '8px', color: 'var(--color-blue)', fontSize: '0.78rem' }}>(Auto-filtered by: {inferredCategory})</span>}
           </label>
           <select 
             value={surgeonName}
@@ -236,7 +236,7 @@ export default function CPTAgentTestRunner({ surgeries, cptCodes }) {
 
           <div style={{ marginTop: '20px' }}>
              <h5 style={{ margin: '0 0 8px 0', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>Raw JSON Output Contract</h5>
-             <pre style={{ backgroundColor: '#0f172a', color: '#cbd5e1', padding: '16px', borderRadius: '8px', fontSize: '0.75rem', overflowX: 'auto', margin: 0, border: '1px solid #334155' }}>
+             <pre style={{ backgroundColor: '#0f172a', color: '#cbd5e1', padding: '16px', borderRadius: '8px', fontSize: '0.8125rem', overflowX: 'auto', margin: 0, border: '1px solid #334155' }}>
                {JSON.stringify(result, null, 2)}
              </pre>
           </div>

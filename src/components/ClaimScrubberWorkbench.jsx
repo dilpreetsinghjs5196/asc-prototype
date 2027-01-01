@@ -510,7 +510,7 @@ export default function ClaimScrubberWorkbench({ activeFacility, surgeries = nul
                   key={st}
                   onClick={() => setStatusFilter(st)}
                   style={{
-                    padding: '4px 8px', borderRadius: '4px', fontSize: '0.7rem', fontWeight: '700',
+                    padding: '4px 8px', borderRadius: '4px', fontSize: '0.78rem', fontWeight: '700',
                     border: '1px solid ' + (statusFilter === st ? '#3b82f6' : 'var(--border-color, #cbd5e1)'),
                     cursor: 'pointer',
                     backgroundColor: statusFilter === st ? '#3b82f6' : 'var(--bg-card, #ffffff)',
@@ -548,18 +548,18 @@ export default function ClaimScrubberWorkbench({ activeFacility, surgeries = nul
                         {c.patient_control_number}
                       </span>
                       <span style={{
-                        fontSize: '0.65rem', fontWeight: '800', padding: '2px 6px', borderRadius: '4px',
+                        fontSize: '0.75rem', fontWeight: '800', padding: '2px 6px', borderRadius: '4px',
                         backgroundColor: badge.bg, color: badge.text, border: `1px solid ${badge.border}`
                       }}>
                         {c.scrub_status}
                       </span>
                     </div>
 
-                    <div style={{ fontSize: '0.75rem', color: 'var(--text-muted, #64748b)', marginBottom: '4px' }}>
+                    <div style={{ fontSize: '0.8125rem', color: 'var(--text-muted, #64748b)', marginBottom: '4px' }}>
                       Patient: <strong style={{ color: 'var(--text-primary, #0f172a)' }}>{c.patients?.name || c.patient_name || 'Patient'}</strong>
                     </div>
 
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem' }}>
                       <span style={{ color: '#2563eb', fontWeight: '600' }}>{c.payers?.name || 'Commercial Payer'}</span>
                       <span style={{ fontWeight: '700', color: '#059669', fontVariantNumeric: 'tabular-nums' }}>${parseFloat(c.total_gross_charge || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                     </div>
@@ -586,7 +586,7 @@ export default function ClaimScrubberWorkbench({ activeFacility, surgeries = nul
                       Claim {selectedClaim.patient_control_number}
                     </h3>
                     <span style={{
-                      fontSize: '0.75rem', fontWeight: '800', padding: '3px 8px', borderRadius: '4px',
+                      fontSize: '0.8125rem', fontWeight: '800', padding: '3px 8px', borderRadius: '4px',
                       ...getStatusBadgeStyle(selectedClaim.scrub_status)
                     }}>
                       {selectedClaim.scrub_status}
@@ -656,31 +656,31 @@ export default function ClaimScrubberWorkbench({ activeFacility, surgeries = nul
               {/* EDI Header Summary Matrix */}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '10px', paddingTop: '10px', borderTop: '1px solid var(--border-color, #cbd5e1)' }}>
                 <div>
-                  <span style={{ fontSize: '0.7rem', color: 'var(--text-muted, #64748b)', textTransform: 'uppercase' }}>Billing NPI</span>
+                  <span style={{ fontSize: '0.78rem', color: 'var(--text-muted, #64748b)', textTransform: 'uppercase' }}>Billing NPI</span>
                   <div style={{ fontFamily: 'monospace', fontWeight: '700', fontSize: '0.85rem', color: 'var(--text-primary, #0f172a)' }}>
                     {selectedClaim.billing_provider_npi || 'Missing'}
                   </div>
                 </div>
                 <div>
-                  <span style={{ fontSize: '0.7rem', color: 'var(--text-muted, #64748b)', textTransform: 'uppercase' }}>Rendering NPI</span>
+                  <span style={{ fontSize: '0.78rem', color: 'var(--text-muted, #64748b)', textTransform: 'uppercase' }}>Rendering NPI</span>
                   <div style={{ fontFamily: 'monospace', fontWeight: '700', fontSize: '0.85rem', color: 'var(--text-primary, #0f172a)' }}>
                     {selectedClaim.rendering_provider_npi || 'Missing'}
                   </div>
                 </div>
                 <div>
-                  <span style={{ fontSize: '0.7rem', color: 'var(--text-muted, #64748b)', textTransform: 'uppercase' }}>Federal EIN</span>
+                  <span style={{ fontSize: '0.78rem', color: 'var(--text-muted, #64748b)', textTransform: 'uppercase' }}>Federal EIN</span>
                   <div style={{ fontFamily: 'monospace', fontWeight: '700', fontSize: '0.85rem', color: 'var(--text-primary, #0f172a)' }}>
                     {selectedClaim.billing_provider_tax_id || 'Missing'}
                   </div>
                 </div>
                 <div>
-                  <span style={{ fontSize: '0.7rem', color: 'var(--text-muted, #64748b)', textTransform: 'uppercase' }}>Gross Charge</span>
+                  <span style={{ fontSize: '0.78rem', color: 'var(--text-muted, #64748b)', textTransform: 'uppercase' }}>Gross Charge</span>
                   <div style={{ fontWeight: '700', fontSize: '0.85rem', color: '#059669', fontVariantNumeric: 'tabular-nums' }}>
                     ${parseFloat(selectedClaim.total_gross_charge || 0).toFixed(2)}
                   </div>
                 </div>
                 <div>
-                  <span style={{ fontSize: '0.7rem', color: 'var(--text-muted, #64748b)', textTransform: 'uppercase' }}>Fatal Errors</span>
+                  <span style={{ fontSize: '0.78rem', color: 'var(--text-muted, #64748b)', textTransform: 'uppercase' }}>Fatal Errors</span>
                   <div style={{ fontWeight: '800', fontSize: '0.85rem', color: fatalFindings.length > 0 ? '#dc2626' : '#059669' }}>
                     {fatalFindings.length} active
                   </div>
@@ -709,7 +709,7 @@ export default function ClaimScrubberWorkbench({ activeFacility, surgeries = nul
                           onClick={() => handleApplyEdit(edit.id)}
                           style={{
                             padding: '6px 12px', borderRadius: '6px', backgroundColor: '#0284c7', border: 'none',
-                            color: '#ffffff', fontSize: '0.75rem', fontWeight: '700', cursor: 'pointer'
+                            color: '#ffffff', fontSize: '0.8125rem', fontWeight: '700', cursor: 'pointer'
                           }}
                         >
                           Apply Edit
@@ -752,7 +752,7 @@ export default function ClaimScrubberWorkbench({ activeFacility, surgeries = nul
                       <td style={{ padding: '10px' }}>
                         {line.modifiers && line.modifiers.length > 0 ? (
                           line.modifiers.map(m => (
-                            <span key={m} style={{ backgroundColor: 'var(--bg-subtab, #f1f5f9)', border: '1px solid var(--border-color, #cbd5e1)', color: 'var(--text-secondary, #475569)', padding: '2px 5px', borderRadius: '4px', fontSize: '0.7rem', marginRight: '4px' }}>
+                            <span key={m} style={{ backgroundColor: 'var(--bg-subtab, #f1f5f9)', border: '1px solid var(--border-color, #cbd5e1)', color: 'var(--text-secondary, #475569)', padding: '2px 5px', borderRadius: '4px', fontSize: '0.78rem', marginRight: '4px' }}>
                               {m}
                             </span>
                           ))
@@ -785,7 +785,7 @@ export default function ClaimScrubberWorkbench({ activeFacility, surgeries = nul
                 <div style={{ textAlign: 'center', padding: '24px', backgroundColor: 'rgba(16, 185, 129, 0.08)', borderRadius: '8px', border: '1px solid rgba(16, 185, 129, 0.2)' }}>
                   <CheckCircle2 size={32} style={{ color: '#059669', margin: '0 auto 6px' }} />
                   <div style={{ fontWeight: '700', color: '#059669' }}>Clean Claim Validated</div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted, #64748b)', marginTop: '2px' }}>
+                  <div style={{ fontSize: '0.8125rem', color: 'var(--text-muted, #64748b)', marginTop: '2px' }}>
                     Zero fatal errors or unbundling violations found.
                   </div>
                 </div>
@@ -804,25 +804,25 @@ export default function ClaimScrubberWorkbench({ activeFacility, surgeries = nul
                       >
                         <div>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-                            <span style={{ fontFamily: 'monospace', fontWeight: '700', fontSize: '0.75rem', backgroundColor: 'var(--bg-subtab, #f1f5f9)', color: 'var(--text-primary, #0f172a)', border: '1px solid var(--border-color, #cbd5e1)', padding: '2px 6px', borderRadius: '4px' }}>
+                            <span style={{ fontFamily: 'monospace', fontWeight: '700', fontSize: '0.8125rem', backgroundColor: 'var(--bg-subtab, #f1f5f9)', color: 'var(--text-primary, #0f172a)', border: '1px solid var(--border-color, #cbd5e1)', padding: '2px 6px', borderRadius: '4px' }}>
                               {f.rule_id}
                             </span>
-                            <span style={{ fontSize: '0.65rem', fontWeight: '800', padding: '2px 6px', borderRadius: '4px', textTransform: 'uppercase', backgroundColor: isFatal ? 'rgba(239, 68, 68, 0.2)' : 'rgba(245, 158, 11, 0.2)', color: isFatal ? '#dc2626' : '#d97706' }}>
+                            <span style={{ fontSize: '0.75rem', fontWeight: '800', padding: '2px 6px', borderRadius: '4px', textTransform: 'uppercase', backgroundColor: isFatal ? 'rgba(239, 68, 68, 0.2)' : 'rgba(245, 158, 11, 0.2)', color: isFatal ? '#dc2626' : '#d97706' }}>
                               {f.severity}
                             </span>
                             {f.edi_loop_reference && (
-                              <span style={{ fontSize: '0.7rem', color: '#0284c7' }}>EDI: {f.edi_loop_reference}</span>
+                              <span style={{ fontSize: '0.78rem', color: '#0284c7' }}>EDI: {f.edi_loop_reference}</span>
                             )}
                             {f.is_overridden && (
-                              <span style={{ fontSize: '0.65rem', fontWeight: '800', backgroundColor: 'rgba(14, 165, 233, 0.2)', color: '#0284c7', padding: '2px 6px', borderRadius: '4px' }}>
+                              <span style={{ fontSize: '0.75rem', fontWeight: '800', backgroundColor: 'rgba(14, 165, 233, 0.2)', color: '#0284c7', padding: '2px 6px', borderRadius: '4px' }}>
                                 OVERRIDDEN
                               </span>
                             )}
                           </div>
                           <div style={{ fontSize: '0.82rem', fontWeight: '600', color: 'var(--text-primary, #0f172a)' }}>{f.finding_message}</div>
-                          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted, #64748b)', marginTop: '2px' }}>{f.remediation_guidance}</div>
+                          <div style={{ fontSize: '0.8125rem', color: 'var(--text-muted, #64748b)', marginTop: '2px' }}>{f.remediation_guidance}</div>
                           {f.is_overridden && (
-                            <div style={{ fontSize: '0.75rem', color: '#0284c7', fontStyle: 'italic', marginTop: '4px' }}>
+                            <div style={{ fontSize: '0.8125rem', color: '#0284c7', fontStyle: 'italic', marginTop: '4px' }}>
                               Justification: "{f.override_reason}"
                             </div>
                           )}
@@ -834,7 +834,7 @@ export default function ClaimScrubberWorkbench({ activeFacility, surgeries = nul
                             style={{
                               display: 'flex', alignItems: 'center', gap: '4px', padding: '6px 10px', borderRadius: '6px',
                               backgroundColor: 'rgba(14, 165, 233, 0.15)', border: '1px solid rgba(14, 165, 233, 0.4)',
-                              color: '#0284c7', fontSize: '0.75rem', fontWeight: '700', cursor: 'pointer'
+                              color: '#0284c7', fontSize: '0.8125rem', fontWeight: '700', cursor: 'pointer'
                             }}
                           >
                             <Key size={12} />

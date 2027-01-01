@@ -2,7 +2,6 @@
    No OCR; unsupported PDFs return a failure rather than guessed financial data. */
 const SISPdfLedger = (() => {
   const latin = new TextDecoder('latin1');
-  const utf = new TextDecoder();
   const money = /^-?\$[\d,]+\.\d{2}$/;
   function decodeLiteral(raw) {
     return raw.replace(/\\([0-7]{1,3}|[nrtbf()\\]|\r?\n)/g, (_, code) => {
@@ -18,7 +17,7 @@ const SISPdfLedger = (() => {
     const out=[]; let i=0;
     while(i<input.length){
       if(input[i] !== '('){i++;continue;}
-      let depth=1, start=++i, raw='';
+      let depth=1, raw='';++i;
       while(i<input.length && depth>0){const c=input[i++];if(c==='\\' && i<input.length){raw+=c+input[i++];continue;}if(c==='(')depth++;if(c===')')depth--;if(depth>0)raw+=c;}
       out.push(decodeLiteral(raw));
     }

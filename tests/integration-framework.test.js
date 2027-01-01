@@ -13,12 +13,10 @@ import {
   triggerManualSyncBatch,
   replayFailedBatch,
   resetLiveIntegrationState,
-  computeIntegrationPayloadHash,
   matchesFacilityId,
   CONNECTOR_STATUSES,
   CONNECTOR_CATEGORIES,
-  BATCH_STATUSES,
-  JOB_TYPES
+  BATCH_STATUSES
 } from '../src/services/integrationFrameworkService.js';
 
 import * as facade from '../src/lib/integrationFrameworkService.js';

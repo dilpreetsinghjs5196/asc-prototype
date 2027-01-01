@@ -33,7 +33,7 @@ import {
   resolveSurgeonName
 } from './liveCaseLogAnalyticsService.js';
 import { deidentifyTextForAI } from '../utils/phiMasking.js';
-import { validateAiResponse } from './aiHallucinationRulesService.js';
+import { AUTHORITATIVE_CPT_WHITELIST, validateAiResponse } from './aiHallucinationRulesService.js';
 
 let nodeCrypto = null;
 if (typeof process !== 'undefined' && process.versions && process.versions.node) {
@@ -188,13 +188,15 @@ export function hasToolPermission(userRole = 'viewer', target = '') {
 
   const isAdmin = ['super_admin', 'org_admin', 'facility_admin', 'facility_administrator', 'admin'].includes(normalizedRole);
 
+  const roleKey = ['finance', 'financial_analyst'].includes(normalizedRole) ? 'cfo' : normalizedRole;
+
   if (target.startsWith('ai:')) {
     if (target === 'ai:admin') return isAdmin;
     if (target === 'ai:view_phi') {
-      return isAdmin || ['clinical_director', 'billing_manager', 'biller'].includes(normalizedRole);
+      return isAdmin || ['clinical_director', 'billing_manager', 'biller'].includes(roleKey);
     }
     if (target === 'ai:execute_tool') {
-      return isAdmin || ['clinical_director', 'clinical_manager', 'biller', 'billing_manager', 'coder', 'surgeon', 'analyst'].includes(normalizedRole);
+      return isAdmin || ['cfo', 'clinical_director', 'clinical_manager', 'biller', 'billing_manager', 'coder', 'surgeon', 'scheduler', 'analyst'].includes(roleKey);
     }
     if (target === 'ai:chat') {
       return true; // Any authenticated non-guest role can chat
@@ -206,6 +208,19 @@ export function hasToolPermission(userRole = 'viewer', target = '') {
   if (isAdmin) return true;
 
   const roleToolPermissions = {
+    cfo: [
+      'getSurgeonIntelligenceProfile',
+      'getSurgeonFinancialScorecard',
+      'getSurgeonImplantVariance',
+      'getCptEconomicsProfile',
+      'getCptDenialAndPaymentMetrics',
+      'getVendorCostComparison',
+      'getPayerIntelligenceSummary',
+      'getPayerContractPerformance',
+      'getOrBlockUtilizationSummary',
+      'getBillingAndRemittanceSummary',
+      'getFacilityExecutiveKpis'
+    ],
     clinical_director: [
       'getSurgeonIntelligenceProfile',
       'getSurgeonFinancialScorecard',
@@ -248,12 +263,16 @@ export function hasToolPermission(userRole = 'viewer', target = '') {
       'getCptEconomicsProfile',
       'getOrBlockUtilizationSummary'
     ],
+    scheduler: [
+      'getOrBlockUtilizationSummary',
+      'getFacilityExecutiveKpis'
+    ],
     viewer: [
       'getFacilityExecutiveKpis'
     ]
   };
 
-  const allowedTools = roleToolPermissions[normalizedRole] || ['getFacilityExecutiveKpis'];
+  const allowedTools = roleToolPermissions[roleKey] || ['getFacilityExecutiveKpis'];
   return allowedTools.includes(target);
 }
 
@@ -1095,8 +1114,8 @@ export function processAnalystQuery(query = '', _conversationHistory = [], sessi
     cleanQuery.includes('provider') ||
     cleanQuery.includes('scorecard')
   ) {
-    const toolExec = executeToolCall('getSurgeonIntelligenceSummary', {}, sessionContext);
-    toolCallsInvoked.push({ toolName: 'getSurgeonIntelligenceSummary', params: {} });
+    const toolExec = executeToolCall('getSurgeonIntelligenceProfile', {}, sessionContext);
+    toolCallsInvoked.push({ toolName: 'getSurgeonIntelligenceProfile', params: {} });
     auditLogs.push(toolExec);
 
     if (toolExec.status === EXECUTION_STATUSES.SUCCESS) {
@@ -1363,7 +1382,7 @@ export async function processAnalystQueryWithLLM(
     const execSnapshot = executeToolCall('getFacilityExecutiveKpis', {}, sessionContext);
     const orSnapshot = executeToolCall('getOrBlockUtilizationSummary', {}, sessionContext);
     const billingSnapshot = executeToolCall('getBillingAndRemittanceSummary', {}, sessionContext);
-    const surgeonSnapshot = executeToolCall('getSurgeonIntelligenceSummary', {}, sessionContext);
+    const surgeonSnapshot = executeToolCall('getSurgeonIntelligenceProfile', {}, sessionContext);
     const payerSnapshot = executeToolCall('getPayerIntelligenceSummary', {}, sessionContext);
     const cptSnapshot = executeToolCall('getCptEconomicsProfile', {}, sessionContext);
 
@@ -1462,13 +1481,60 @@ export async function processAnalystQueryWithLLM(
 
     const invokeLlm = llmInvoker || (await import('../lib/gemini.js')).sendMessageToGemini;
     const llmReply = await invokeLlm(prompt, conversationHistory || [], null);
-    if (typeof llmReply === 'string' && llmReply.trim().length > 20) {
-      const validation = validateAiResponse(llmReply.trim(), {});
-      if (!validation?.blocked) {
+    const trimmedReply = typeof llmReply === 'string' ? llmReply.trim() : '';
+    const isProxyErrorReply =
+      !trimmedReply ||
+      /^(ai assistant is currently offline|authentication required:|access denied:|error communicating with ai|gemini proxy)/i.test(trimmedReply);
+
+    if (trimmedReply.length > 20 && !isProxyErrorReply) {
+      // Collect verified numeric ground truth from tool outputs + facility CPT master so the scrubber is genuinely active
+      const groundedNumbers = [];
+      const collectNumbers = (node, depth = 0) => {
+        if (depth > 6 || node === null || node === undefined) return;
+        if (typeof node === 'number' && Number.isFinite(node)) {
+          groundedNumbers.push(node);
+          groundedNumbers.push(Math.round(node));
+          return;
+        }
+        if (Array.isArray(node)) {
+          for (const item of node) collectNumbers(item, depth + 1);
+          return;
+        }
+        if (typeof node === 'object') {
+          for (const val of Object.values(node)) collectNumbers(val, depth + 1);
+        }
+      };
+      collectNumbers(groundedBundle);
+
+      const cptWhitelist = new Set(AUTHORITATIVE_CPT_WHITELIST);
+      const liveCpts = Array.isArray(sessionContext?.liveContext?.cptCodes) ? sessionContext.liveContext.cptCodes : [];
+      liveCpts.forEach((c) => {
+        const code = String(c?.code || c?.cpt_code || c || '').trim();
+        if (/^\d{5}$/.test(code)) cptWhitelist.add(code);
+      });
+      rawLiveSurgeries.forEach((s) => {
+        const code = String(s?.code || s?.cpt_code || '').trim();
+        if (/^\d{5}$/.test(code)) cptWhitelist.add(code);
+      });
+      (groundedBundle.topCpts || []).forEach((c) => {
+        const code = String(c?.cptCode || c?.code || '').trim();
+        if (/^\d{5}$/.test(code)) cptWhitelist.add(code);
+      });
+
+      const validation = validateAiResponse(trimmedReply, {
+        numbers: groundedNumbers,
+        cptWhitelist,
+        rawPrompt: query,
+        facilityId: sessionContext?.facilityId,
+        sessionId: sessionContext?.sessionId,
+        fallbackText: deterministic.markdownText
+      });
+
+      if (validation?.isValid === true && validation?.status !== 'INTERCEPTED') {
         return {
           ...deterministic,
-          markdownText: llmReply.trim(),
-          messageText: llmReply.trim(),
+          markdownText: trimmedReply,
+          messageText: trimmedReply,
           llmEnhanced: true
         };
       }

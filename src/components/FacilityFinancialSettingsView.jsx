@@ -1,26 +1,21 @@
 import React, { useState, useMemo } from 'react';
 import {
   Building2,
-  DollarSign,
   Clock,
   ShieldCheck,
   Calendar,
-  Layers,
   Plus,
   CheckCircle2,
   AlertCircle,
-  FileText,
   UserCheck,
   Activity,
   Box,
   X,
   History,
-  Lock,
-  ArrowRight
+  Lock
 } from 'lucide-react';
 import {
   facilityFinancialSettingsService,
-  CLINICAL_ROLES,
   CLINICAL_ROLE_CONFIG,
   SCHEDULE_STATUSES,
   STATUS_CONFIG
@@ -52,7 +47,7 @@ export default function FacilityFinancialSettingsView({ facilities = [], activeF
   const [newOrRate, setNewOrRate] = useState('10.50');
   const [newPacu1Rate, setNewPacu1Rate] = useState('3.75');
   const [newPacu2Rate, setNewPacu2Rate] = useState('2.15');
-  const [newPreopRate, setNewPreopRate] = useState('2.65');
+  const [newPreopRate] = useState('2.65');
   const [newBurden, setNewBurden] = useState('1.2500');
   const [newIndirectPerCase, setNewIndirectPerCase] = useState('130.00');
   const [newEquipHourly, setNewEquipHourly] = useState('90.00');

@@ -566,7 +566,7 @@ export default function FacilityVendorContracts({
                       <div className="contract-code-badge">{contract.contract_number}</div>
                       <div className="contract-name-title">{contract.contract_name}</div>
                       {contract.amendment_number > 0 && (
-                        <span style={{ fontSize: '0.6875rem', color: '#93c5fd' }}>
+                        <span style={{ fontSize: '0.75rem', color: '#93c5fd' }}>
                           Amendment #{contract.amendment_number}
                         </span>
                       )}
@@ -580,7 +580,7 @@ export default function FacilityVendorContracts({
                         {contract.contract_type?.replace(/_/g, ' ')}
                       </span>
                       {contract.gpo_affiliation && (
-                        <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
+                        <div style={{ fontSize: '0.8125rem', color: '#64748b' }}>
                           GPO: {contract.gpo_affiliation}
                         </div>
                       )}
@@ -590,7 +590,7 @@ export default function FacilityVendorContracts({
                         {contract.effective_from} → {contract.effective_to}
                       </div>
                       {isExpiringSoon && contract.status === 'active' && (
-                        <div style={{ fontSize: '0.6875rem', color: '#f59e0b', fontWeight: 600 }}>
+                        <div style={{ fontSize: '0.75rem', color: '#f59e0b', fontWeight: 600 }}>
                           ⚠ Expiring within 60 days
                         </div>
                       )}
@@ -612,16 +612,16 @@ export default function FacilityVendorContracts({
                       </button>
                     </td>
                     <td>
-                      <div style={{ fontSize: '0.75rem', color: '#cbd5e1' }}>
+                      <div style={{ fontSize: '0.8125rem', color: '#cbd5e1' }}>
                         Net {contract.payment_terms_days} days | {contract.fob_point}
                       </div>
                       {contract.is_consignment && (
-                        <div style={{ fontSize: '0.6875rem', color: '#34d399' }}>
+                        <div style={{ fontSize: '0.75rem', color: '#34d399' }}>
                           ✓ Consignment ({contract.consignment_reconciliation_frequency})
                         </div>
                       )}
                       {canViewCosts && contract.has_rebate_terms && (
-                        <div style={{ fontSize: '0.6875rem', color: '#38bdf8' }}>
+                        <div style={{ fontSize: '0.75rem', color: '#38bdf8' }}>
                           ★ Rebate: {contract.rebate_percentage}% ({contract.rebate_structure_type})
                         </div>
                       )}
@@ -958,7 +958,7 @@ export default function FacilityVendorContracts({
                           {s.scope_type === 'ALL_VENDOR_PRODUCTS' ? 'Entire Vendor Catalog' : s.component_name || s.scope_type}
                         </strong>
                         {s.tier_discount_percent > 0 && (
-                          <span style={{ fontSize: '0.75rem', color: '#38bdf8', marginLeft: '0.75rem' }}>
+                          <span style={{ fontSize: '0.8125rem', color: '#38bdf8', marginLeft: '0.75rem' }}>
                             ({s.tier_discount_percent}% Discount)
                           </span>
                         )}

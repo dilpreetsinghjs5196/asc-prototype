@@ -3,7 +3,7 @@
 (() => {
 const $=id=>document.getElementById(id), NS='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
 const parser=new DOMParser(), serializer=new XMLSerializer();
-let workbookFile=null, proposal=null;
+let proposal=null;
 const showChangeStatus=(kind,title,details)=>{const el=$('mergeChangeStatus');if(!el)return;el.hidden=false;el.className='merge-change-status '+kind;el.replaceChildren();const strong=document.createElement('strong');strong.textContent=title;const p=document.createElement('div');p.textContent=details;el.append(strong,p)};
 const xml=s=>{const d=parser.parseFromString(s,'application/xml');if(d.querySelector('parsererror'))throw Error('Malformed workbook XML');return d};
 const children=(parent,local)=>[...(parent?.children||[])].filter(x=>x.localName===local);
@@ -15,17 +15,16 @@ const serial=date=>Math.round((date.getTime()-Date.UTC(1899,11,30))/86400000);
 const parseDate=s=>{if(s==null||s==='')return null;if(typeof s==='number')return Math.round(s);const v=String(s).trim();if(/^\d+(\.0)?$/.test(v))return Number(v);const iso=v.match(/^(\d{4})-(\d{2})-(\d{2})$/);if(iso)return serial(new Date(Date.UTC(+iso[1],+iso[2]-1,+iso[3])));const m=v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);if(m)return serial(new Date(Date.UTC(+m[3],+m[1]-1,+m[2])));const n=v.match(/(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2}),?\s+(\d{4})/i);if(n)return serial(new Date(Date.UTC(+n[3],['january','february','march','april','may','june','july','august','september','october','november','december'].indexOf(n[1].toLowerCase()),+n[2])));return null};
 const norm=v=>String(v??'').trim().replace(/\.0$/,'');
 const num=v=>{if(v===null||v===undefined||v==='')return null;const s=String(v).replace(/[$, ]/g,'');return /^\(?-?\d+(?:\.\d+)?\)?$/.test(s)?Number(s.replace(/[()]/g,''))*(s.startsWith('(')?-1:1):null};
-const validText=v=>typeof v==='string'&&v.trim()&&!/^(pending|n\/a|na|unknown|\-)$/i.test(v.trim());
+const validText=v=>typeof v==='string'&&v.trim()&&!/^(pending|n\/a|na|unknown|-)$/i.test(v.trim());
 const requiredSheets=['Dashboard','Surgeon Contribution','Nov','Oct','Sept','Aug','July','June','May','April','March','February','January','2026'];
 const months=['January','February','March','April','May','June','July','Aug','Sept','Oct','Nov','Dec'];
 const monthLabels=['January','February','March','April','May','June','July','August','September','October','November','December'];
 const sheetAliases={January:['January'],February:['February'],March:['March'],April:['April'],May:['May'],June:['June'],July:['July'],August:['Aug','August'],September:['Sept','September'],October:['Oct','October'],November:['Nov','November'],December:['Dec','December']};
-const monthName=(excelDate)=>{const t=(excelDate-25569)*86400000;const d=new Date(t);return months[d.getUTCMonth()]};
 const monthLabel=(excelDate)=>{const t=(excelDate-25569)*86400000;const d=new Date(t);return monthLabels[d.getUTCMonth()]};
 const monthSheetFor=(excelDate,parts)=>{const label=monthLabel(excelDate),names=sheetAliases[label]||[];return names.find(n=>parts.list.some(x=>x.name===n))||null};
 const cellMap=(row)=>new Map(children(row,'c').map(c=>[c.getAttribute('r')?.match(/^[A-Z]+/)?.[0],c]));
 const cellValue=(c,shared)=>{if(!c)return null;const type=c.getAttribute('t'),v=first(c,'v');if(type==='s')return shared[Number(text(v))]||'';if(type==='inlineStr')return text(first(c,'is'));if(type==='str')return text(v);if(first(c,'f'))return null;const raw=text(v);return raw===''?null:Number.isNaN(Number(raw))?raw:Number(raw)};
-const putCell=(row,col,value)=>{if(value===null||value===undefined)return;let c=cellMap(row).get(col);if(!c){c=row.ownerDocument.createElementNS(NS,'c');c.setAttribute('r',col+row.getAttribute('r'));const index=Object.keys(Object.fromEntries(cellMap(row))).length;const all=children(row,'c');const dest=all.find(x=>toIndex(x.getAttribute('r').match(/^[A-Z]+/)[0])>toIndex(col));row.insertBefore(c,dest||null)}
+const putCell=(row,col,value)=>{if(value===null||value===undefined)return;let c=cellMap(row).get(col);if(!c){c=row.ownerDocument.createElementNS(NS,'c');c.setAttribute('r',col+row.getAttribute('r'));const all=children(row,'c');const dest=all.find(x=>toIndex(x.getAttribute('r').match(/^[A-Z]+/)[0])>toIndex(col));row.insertBefore(c,dest||null)}
  if(first(c,'f'))throw Error('Cannot overwrite formula '+c.getAttribute('r'));
  while(c.firstChild)c.removeChild(c.firstChild);
  if(typeof value==='number'){c.removeAttribute('t');const v=row.ownerDocument.createElementNS(NS,'v');v.textContent=String(value);c.append(v)}
@@ -174,7 +173,7 @@ async function prepare(file){
  const missing=requiredSheets.filter(s=>!parts.list.some(x=>x.name===s));if(missing.length)throw Error('Workbook tabs do not match the case log. Missing: '+missing.join(', '));
  const source=$('mergeSource').value;
  const saved=await chrome.storage.session.get(['batchState','latest']);
- let batch={},items=[];
+ let batch={},items;
  if(source==='current'){
   const inv=saved.latest;
   if(!inv?.mrn||!Array.isArray(inv.transactions)||!inv.transactions.length)throw Error('No readable current invoice. Extract an invoice first.');
@@ -236,8 +235,6 @@ async function prepare(file){
 
 // Structural XLSX changes: insert inside the month section, never below its TOTALS.
 // Every insertion shifts all affected cells / ranges and preserves styles and worksheet components.
-const allSheetNames=['January','February','March','April','May','June','July','Aug','Sept','Oct','Nov','Dec','December','2026'];
-function namedRow(sheet,label){return sheet.rows.find(x=>String(cellValue(x.cells.get('O'),proposal.parts.strings)||'').trim().toUpperCase()==='TOTALS' && rowNumber(x.row)>=8 && (!label || rowNumber(x.row)>label))}
 function annualSection(sheet,month){
  const order={January:1,February:2,March:3,April:4,May:5,June:6,July:7,Aug:8,August:8,Sept:9,September:9,Oct:10,October:10,Nov:11,November:11,Dec:12,December:12};
  const rows=children(sheet.data,'row'),targetMonth=order[month];if(!targetMonth)return null;
@@ -264,20 +261,19 @@ function adjustRefsFormula(expression, targetName, localName, insertAt){
   if(quoted)return full;
   const sh=quotedSheet?.replace(/''/g,"'")||bareSheet||localName;
   if(sh!==targetName)return full;
-  const row=n=>+(n.match(/\d+$/)||['0'])[0];
   const shift=n=>n.replace(/\d+$/,m=>String(+m+(+m>=insertAt?1:0)));
   return (prefix||'')+shift(ref1)+(ref2?':'+shift(ref2):'');
  });
 }
 function shiftRangeRef(ref,at){return ref.replace(/([A-Z]+\$?)(\d+)/g,(m,c,n)=>c+(+n>=at?+n+1:n))}
-function shiftSheet(sheet,at, sheetName){
+function shiftSheet(sheet,at,_sheetName){
  const raw=children(sheet.data,'row');
  for(const row of raw.slice().reverse()){
   const n=rowNumber(row);if(n<at)continue;
   row.setAttribute('r',String(n+1));
   for(const c of children(row,'c')){const v=c.getAttribute('r');if(v)c.setAttribute('r',v.replace(/\d+$/,String(n+1)))}
  }
- for(const item of sheet.rows){const n=rowNumber(item.row);item.cells=cellMap(item.row)}
+ for(const item of sheet.rows){item.cells=cellMap(item.row)}
  // Worksheet geometric metadata such as merges and conditional formatting shift along with data.
  const descendants=sheet.d.getElementsByTagName('*');
  for(const el of [...descendants]){if(['mergeCell','hyperlink','conditionalFormatting','dataValidation','autoFilter','sqref','dimension'].includes(el.localName)){

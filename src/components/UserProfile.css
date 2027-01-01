@@ -83,7 +83,7 @@
 .profile-badge-role {
   padding: 4px 12px;
   border-radius: 20px;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -154,7 +154,7 @@
 }
 
 .profile-section-subtitle {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--text-muted);
   margin: 2px 0 0 0;
 }
@@ -372,7 +372,7 @@
 }
 
 .dropdown-user-role {
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   color: #3b82f6;
   font-weight: 600;
 }

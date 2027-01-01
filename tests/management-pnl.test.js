@@ -18,7 +18,6 @@ import { fileURLToPath } from 'node:url';
 
 import {
   PNL_SECTIONS,
-  RECONCILIATION_BOUNDARIES,
   PERIOD_STATUSES,
   calculateNpr,
   calculateDirectClinicalMargin,
@@ -27,22 +26,14 @@ import {
   calculateNetOperatingIncome,
   calculateMarginPercentage,
   validateReconciliation,
-  computePnlProvenanceHash,
   matchesFacilityId,
   resetManagementPnlStore,
   getManagementPnlPeriods,
   getPeriodByIdOrCode,
   getPnlStatementLines,
-  getPeriodReconciliations,
-  calculatePnlSummary,
   freezeAccountingPeriod,
-  getManagementPnlTelemetry,
-  SEED_MANAGEMENT_PNL_PERIODS,
-  SEED_MANAGEMENT_PNL_STATEMENT_LINES,
-  SEED_MANAGEMENT_PNL_RECONCILIATIONS
+  getManagementPnlTelemetry
 } from '../src/services/managementPnlService.js';
-
-import * as libManagementPnlService from '../src/lib/managementPnlService.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);

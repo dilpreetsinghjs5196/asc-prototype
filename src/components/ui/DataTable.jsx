@@ -32,7 +32,7 @@ function compareValues(aVal, bVal, dir) {
   if (a.type === 'empty') return 1;
   if (b.type === 'empty') return -1;
 
-  let cmp = 0;
+  let cmp;
   if (a.type === 'num' && b.type === 'num') {
     cmp = a.num - b.num;
   } else {

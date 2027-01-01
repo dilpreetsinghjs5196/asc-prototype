@@ -100,7 +100,7 @@
 }
 
 .cptdp-card-title {
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 700;
   color: var(--color-text-secondary, #64748b);
   letter-spacing: 0.04em;
@@ -175,7 +175,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 4px;
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   border-top: 1px solid var(--color-border, #f1f5f9);
   padding-top: 6px;
   margin-top: 2px;
@@ -184,7 +184,7 @@
 
 .cptdp-card-subtext {
   color: var(--color-text-secondary, #64748b);
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -199,7 +199,7 @@
   gap: 4px;
   padding: 3px 8px;
   border-radius: 4px;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 600;
 }
 
@@ -244,7 +244,7 @@
   border: none;
   background: transparent;
   color: var(--color-text-secondary, #64748b);
-  font-size: 0.86rem;
+  font-size: 0.92rem;
   font-weight: 600;
   cursor: pointer;
   border-radius: 6px;
@@ -331,7 +331,7 @@
 }
 
 .cptdp-filter-label {
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   color: var(--color-text-secondary, #64748b);
 }
@@ -423,7 +423,7 @@
   background-color: var(--color-table-header, #f8fafc);
   color: var(--color-text-secondary, #475569);
   padding: 12px 14px;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.03em;
@@ -456,24 +456,24 @@
 .cptdp-code-badge {
   display: inline-block;
   padding: 3px 7px;
-  background-color: #f1f5f9;
+  background-color: var(--bg-subtab, #f1f5f9);
   border: 1px solid #cbd5e1;
   border-radius: 4px;
   font-family: monospace;
   font-weight: 700;
   font-size: 0.8rem;
-  color: #1e293b;
+  color: var(--text-primary, #1e293b);
 }
 
 .cptdp-code-badge-lg {
   padding: 5px 10px;
-  background-color: #f1f5f9;
+  background-color: var(--bg-subtab, #f1f5f9);
   border: 1px solid #cbd5e1;
   border-radius: 6px;
   font-family: monospace;
   font-weight: 700;
   font-size: 1.1rem;
-  color: #0f172a;
+  color: var(--text-primary, #0f172a);
 }
 
 .cptdp-code-name {
@@ -485,9 +485,9 @@
   display: inline-block;
   padding: 2px 7px;
   border-radius: 4px;
-  font-size: 0.72rem;
-  background-color: #f1f5f9;
-  color: #475569;
+  font-size: 0.78rem;
+  background-color: var(--bg-subtab, #f1f5f9);
+  color: var(--text-secondary, #475569);
   border: 1px solid #e2e8f0;
 }
 
@@ -524,10 +524,10 @@
   display: inline-block;
   padding: 3px 8px;
   border-radius: 4px;
-  background-color: #f1f5f9;
+  background-color: var(--bg-subtab, #f1f5f9);
   border: 1px solid #e2e8f0;
   font-weight: 700;
-  color: #0f172a;
+  color: var(--text-primary, #0f172a);
 }
 
 .cptdp-tier-badge {
@@ -535,7 +535,7 @@
   padding: 3px 8px;
   border-radius: 4px;
   border: 1px solid transparent;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -547,9 +547,9 @@
   padding: 5px 9px;
   border-radius: 4px;
   border: 1px solid #cbd5e1;
-  background-color: #ffffff;
+  background-color: var(--bg-card, #ffffff);
   color: #0284c7;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.2s;
@@ -582,7 +582,7 @@
   display: inline-block;
   font-family: monospace;
   font-weight: 700;
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   color: #b91c1c;
   background-color: #fee2e2;
   border: 1px solid #fca5a5;
@@ -592,7 +592,7 @@
 }
 
 .cptdp-carc-cat-tag {
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 600;
   color: #64748b;
   text-transform: uppercase;
@@ -607,8 +607,8 @@
 
 .cptdp-scrubber-name {
   font-weight: 600;
-  color: #0f172a;
-  font-size: 0.78rem;
+  color: var(--text-primary, #0f172a);
+  font-size: 0.8125rem;
 }
 
 .cptdp-deploy-rule-btn {
@@ -620,7 +620,7 @@
   border: 1px solid rgba(5, 150, 105, 0.4);
   background-color: rgba(5, 150, 105, 0.08);
   color: #059669;
-  font-size: 0.74rem;
+  font-size: 0.78rem;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.2s;
@@ -644,7 +644,7 @@
 }
 
 .cptdp-payer-code {
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   color: #64748b;
   font-family: monospace;
 }
@@ -718,8 +718,8 @@
 }
 
 .cptdp-modal-close:hover {
-  background-color: #f1f5f9;
-  color: #0f172a;
+  background-color: var(--bg-card-hover, #f1f5f9);
+  color: var(--text-primary, #0f172a);
 }
 
 .cptdp-modal-body {
@@ -747,7 +747,7 @@
 }
 
 .cptdp-modal-kpi-label {
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 700;
   color: #64748b;
   text-transform: uppercase;
@@ -756,7 +756,7 @@
 .cptdp-modal-kpi-value {
   font-size: 1.1rem;
   font-weight: 700;
-  color: #0f172a;
+  color: var(--text-primary, #0f172a);
 }
 
 .cptdp-modal-card {
@@ -807,7 +807,7 @@
 }
 
 .cptdp-carc-subtext {
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   color: #78350f;
 }
 
@@ -820,7 +820,7 @@
 .cptdp-subtable {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   text-align: left;
 }
 
@@ -828,7 +828,7 @@
   background-color: var(--color-table-header, #f8fafc);
   color: var(--color-text-secondary, #475569);
   padding: 8px 12px;
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
   border-bottom: 1px solid var(--color-border, #e2e8f0);
@@ -872,7 +872,7 @@
   padding: 8px 16px;
   border-radius: 6px;
   border: 1px solid var(--color-border, #cbd5e1);
-  background-color: #ffffff;
+  background-color: var(--bg-card, #ffffff);
   color: var(--color-text-primary, #0f172a);
   font-size: 0.82rem;
   font-weight: 600;
@@ -880,7 +880,7 @@
 }
 
 .cptdp-close-btn:hover {
-  background-color: #f1f5f9;
+  background-color: var(--bg-card-hover, #f1f5f9);
 }
 
 /* Dark Theme Adaptations */

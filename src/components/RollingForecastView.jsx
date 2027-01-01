@@ -1,12 +1,9 @@
 import React, { useState, useMemo } from 'react';
 import {
   TrendingUp,
-  Calendar,
   Layers,
   Sliders,
-  Download,
   CheckCircle,
-  AlertCircle,
   Lock,
   ChevronDown,
   ChevronRight,
@@ -14,7 +11,6 @@ import {
   X,
   Clock,
   Activity,
-  FileSpreadsheet,
   ArrowUpRight,
   ArrowDownRight
 } from 'lucide-react';

@@ -15,9 +15,8 @@
  */
 
 import { caseFinancialLedgerService } from './caseFinancialLedgerService.js';
-import { caseCostModelService, COST_CATEGORIES } from './caseCostModelService.js';
+import { caseCostModelService } from './caseCostModelService.js';
 import { facilityFinancialSettingsService } from './facilityFinancialSettingsService.js';
-import { FINANCIAL_COMPLETENESS_STATUSES } from './financialDataDictionaryService.js';
 
 export const PROFITABILITY_TIERS = {
   HIGH_MARGIN: 'HIGH_MARGIN',

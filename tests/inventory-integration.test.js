@@ -18,8 +18,6 @@ import path from 'node:path';
 import service, {
   NAPLES_FACILITY_ID,
   normalizeFacilityId,
-  computeInventoryProvenanceSeal,
-  maskInventorySecret,
   calculateSupplyCost,
   evaluateReplenishmentStatus,
   validateImplantUsage,
@@ -27,13 +25,8 @@ import service, {
   getInventoryTelemetry,
   getInventoryItemMaster,
   getInventoryStockLevels,
-  getInventoryCaseUsage,
-  getInventoryWasteLogs,
-  getInventoryExceptions,
-  testInventoryConnection,
   triggerManualInventorySync,
-  recordCaseItemUsage,
-  resolveInventoryException
+  recordCaseItemUsage
 } from '../src/services/inventoryIntegrationService.js';
 
 import * as facade from '../src/lib/inventoryIntegrationService.js';
@@ -213,7 +206,7 @@ describe('Phase F8: Inventory & Materials Management Gateway', () => {
 
     for (const exp of serviceExports) {
       assert.ok(facade[exp], `Facade must re-export ${exp}`);
-      assert.equal(typeof facade[exp], typeof service[exp] || typeof facade[exp], `Type parity for ${exp}`);
+      assert.equal(typeof facade[exp], typeof service[exp], `Type parity for ${exp}`);
     }
   });
 

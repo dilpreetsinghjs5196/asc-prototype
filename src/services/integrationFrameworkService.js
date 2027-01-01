@@ -427,7 +427,7 @@ export function triggerManualSyncBatch(connectorCode, facilityId = 'fac-naples-0
 /**
  * Replays a failed or rejected batch
  */
-export function replayFailedBatch(batchCode, facilityId = 'fac-naples-01') {
+export function replayFailedBatch(batchCode, _facilityId = 'fac-naples-01') {
   const batch = liveBatches.find(b => b.batchCode === batchCode);
   if (!batch) {
     throw new Error(`Batch ${batchCode} not found`);

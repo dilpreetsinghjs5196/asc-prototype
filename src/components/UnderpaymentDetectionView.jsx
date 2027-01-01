@@ -12,7 +12,6 @@ import {
   Layers,
   Activity,
   FileText,
-  TrendingDown,
   Building2,
   FileCheck
 } from 'lucide-react';
@@ -21,12 +20,13 @@ import underpaymentService, {
   UNDERPAYMENT_STATUSES,
   getUnderpaymentSummaryMetrics,
   getPayerUnderpaymentBreakdown,
-  getCategoryUnderpaymentBreakdown,
-  calculateUnderpaymentVariance,
-  calculateUnderpaymentPercentage
+  getCategoryUnderpaymentBreakdown
 } from '../lib/underpaymentService';
 import { buildLiveRcmViewPayloads } from '../services/liveCaseLogAnalyticsService';
 import './UnderpaymentDetectionView.css';
+
+const buildDefaultDisputeRef = (payerName) =>
+  `DSP-${String(payerName || 'PAY').slice(0, 3).toUpperCase()}-2026-${Math.floor(1000 + Math.random() * 9000)}`;
 
 export default function UnderpaymentDetectionView({
   surgeries = null,
@@ -109,7 +109,7 @@ export default function UnderpaymentDetectionView({
     setSelectedItem(item);
     setModalMode(mode);
     setModalNotes('');
-    setDisputeRef(`DSP-${item.payer_name.slice(0, 3).toUpperCase()}-2026-${Math.floor(1000 + Math.random() * 9000)}`);
+    setDisputeRef(buildDefaultDisputeRef(item.payer_name));
     setRecoveryAmount(item.variance_amount);
     setDismissReason('CONTRACTUAL_AMENDMENT');
   };
@@ -347,7 +347,7 @@ export default function UnderpaymentDetectionView({
               <div className="underpayment-filter-group">
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
                   <Filter size={13} className="text-[var(--text-secondary)]" />
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Payer:</span>
+                  <span style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Payer:</span>
                 </div>
                 <select
                   className="underpayment-filter-select"
@@ -361,7 +361,7 @@ export default function UnderpaymentDetectionView({
                 </select>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', marginLeft: '0.5rem' }}>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Category:</span>
+                  <span style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Category:</span>
                 </div>
                 <select
                   className="underpayment-filter-select"
@@ -375,7 +375,7 @@ export default function UnderpaymentDetectionView({
                 </select>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', marginLeft: '0.5rem' }}>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Status:</span>
+                  <span style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Status:</span>
                 </div>
                 <select
                   className="underpayment-filter-select"
@@ -439,7 +439,7 @@ export default function UnderpaymentDetectionView({
                           <td>
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
                               <span style={{ fontWeight: 600 }}>{u.cpt_code}</span>
-                              <span style={{ fontSize: '0.725rem', color: 'var(--text-secondary)', maxWidth: '240px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={u.procedure_name}>
+                              <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', maxWidth: '240px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={u.procedure_name}>
                                 {u.procedure_name}
                               </span>
                             </div>
@@ -447,7 +447,7 @@ export default function UnderpaymentDetectionView({
                           <td>
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
                               <span style={{ fontWeight: 600 }}>{u.patient_name}</span>
-                              <span style={{ fontSize: '0.725rem', color: '#64748b' }}>DOS: {u.date_of_service}</span>
+                              <span style={{ fontSize: '0.78rem', color: '#64748b' }}>DOS: {u.date_of_service}</span>
                             </div>
                           </td>
                           <td style={{ fontWeight: 600, color: '#059669' }}>
@@ -464,7 +464,7 @@ export default function UnderpaymentDetectionView({
                           </td>
                           <td>
                             <span style={{
-                              fontSize: '0.7rem',
+                              fontSize: '0.78rem',
                               fontWeight: 600,
                               padding: '0.2rem 0.5rem',
                               borderRadius: '9999px',
@@ -588,7 +588,7 @@ export default function UnderpaymentDetectionView({
                       </td>
                       <td>
                         <span style={{
-                          fontSize: '0.7rem',
+                          fontSize: '0.78rem',
                           fontWeight: 600,
                           padding: '0.2rem 0.5rem',
                           borderRadius: '9999px',
@@ -616,7 +616,7 @@ export default function UnderpaymentDetectionView({
                 <div key={cat.id} className="underpayment-category-card">
                   <div className="underpayment-category-card-header">
                     <span style={{
-                      fontSize: '0.7rem',
+                      fontSize: '0.78rem',
                       fontWeight: 700,
                       textTransform: 'uppercase',
                       padding: '0.2rem 0.5rem',
@@ -626,23 +626,23 @@ export default function UnderpaymentDetectionView({
                     }}>
                       {cat.id}
                     </span>
-                    <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                    <span style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
                       {cat.count} alerts
                     </span>
                   </div>
                   <h3 className="underpayment-category-title">{cat.label}</h3>
-                  <p style={{ fontSize: '0.775rem', color: 'var(--text-secondary)', margin: 0, minHeight: '36px' }}>
+                  <p style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', margin: 0, minHeight: '36px' }}>
                     {info ? info.description : ''}
                   </p>
                   <div style={{ marginTop: '0.75rem', paddingTop: '0.75rem', borderTop: '1px solid var(--border-card)', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
                     <div>
-                      <div style={{ fontSize: '0.7rem', color: '#64748b', textTransform: 'uppercase' }}>Total Short-Paid</div>
+                      <div style={{ fontSize: '0.78rem', color: '#64748b', textTransform: 'uppercase' }}>Total Short-Paid</div>
                       <div className="underpayment-category-metric">
                         -${cat.total_variance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </div>
                     </div>
                     <div style={{ textAlign: 'right' }}>
-                      <div style={{ fontSize: '0.7rem', color: '#64748b', textTransform: 'uppercase' }}>Recovered Cash</div>
+                      <div style={{ fontSize: '0.78rem', color: '#64748b', textTransform: 'uppercase' }}>Recovered Cash</div>
                       <div style={{ fontSize: '1rem', fontWeight: 700, color: '#10b981' }}>
                         ${cat.recovered_amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </div>
@@ -686,7 +686,7 @@ export default function UnderpaymentDetectionView({
                         {u.payer_name}
                       </span>
                       <span style={{
-                        fontSize: '0.7rem',
+                        fontSize: '0.78rem',
                         padding: '0.15rem 0.45rem',
                         borderRadius: '0.25rem',
                         backgroundColor: 'var(--bg-subtab)',
@@ -695,7 +695,7 @@ export default function UnderpaymentDetectionView({
                         CPT {u.cpt_code}
                       </span>
                     </div>
-                    <span style={{ fontSize: '0.75rem', color: '#f43f5e', fontWeight: 700 }}>
+                    <span style={{ fontSize: '0.8125rem', color: '#f43f5e', fontWeight: 700 }}>
                       Variance: -${u.variance_amount.toFixed(2)}
                     </span>
                   </div>
@@ -709,7 +709,7 @@ export default function UnderpaymentDetectionView({
                     border: '1px dashed #334155',
                     borderRadius: '0.4rem',
                     padding: '0.65rem 0.85rem',
-                    fontSize: '0.775rem',
+                    fontSize: '0.8125rem',
                     color: 'var(--text-secondary)',
                     lineHeight: 1.45
                   }}>
@@ -717,7 +717,7 @@ export default function UnderpaymentDetectionView({
                   </div>
 
                   {u.dispute_letter_reference && (
-                    <div style={{ fontSize: '0.75rem', color: '#0284c7', fontWeight: 600 }}>
+                    <div style={{ fontSize: '0.8125rem', color: '#0284c7', fontWeight: 600 }}>
                       Dispute Tracking: {u.dispute_letter_reference}
                     </div>
                   )}

@@ -12,31 +12,24 @@ import React, { useState, useMemo, useEffect } from 'react';
 import {
   Award,
   CheckCircle2,
-  XCircle,
   AlertTriangle,
   Play,
-  RotateCcw,
   Clock,
   ShieldCheck,
   Zap,
   Activity,
   Layers,
   Search,
-  Filter,
   FileText,
   Sliders,
   Sparkles,
   RefreshCw,
-  TrendingUp,
-  BarChart3,
   Cpu,
-  ChevronRight,
-  ExternalLink
+  ChevronRight
 } from 'lucide-react';
 import {
   BENCHMARK_DOMAINS,
   SCORING_PILLARS,
-  getBenchmarkSuites,
   getBenchmarkQuestions,
   executeBenchmarkRun,
   gradeBenchmarkQuestion,

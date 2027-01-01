@@ -18,7 +18,6 @@ import {
   MAX_SHIFT_MINUTES,
   SEED_STAFFING_WINDOWS,
   SEED_ROOM_CLOSURES,
-  SEED_ROOM_EXCEPTIONS,
   calculateShiftMinutes,
   validateStaffingWindow,
   calculateNetStaffedMinutes,
@@ -347,8 +346,8 @@ describe('Phase A1 — Room Staffing Windows Test Suite', () => {
     it('should verify modal styling is strictly isolated and namespaced', () => {
       const css = fs.readFileSync(cssPath, 'utf8');
       assert.ok(css.includes('.or-staffing-modal-header'));
-      assert.ok(css.includes('background-color: #ffffff !important;'));
-      assert.ok(css.includes('color: #0f172a !important;'));
+      assert.ok(css.includes('background-color: var(--bg-card);'));
+      assert.ok(css.includes('color: var(--text-primary);'));
       assert.ok(css.includes('.staffing-form-control'));
     });
   });

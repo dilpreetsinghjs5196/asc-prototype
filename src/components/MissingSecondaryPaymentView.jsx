@@ -467,28 +467,28 @@ export default function MissingSecondaryPaymentView({
                           <div className={`msp-tier-pill msp-tier-${item.priority_tier}`}>
                             {PRIORITY_TIERS[item.priority_tier]?.label || item.priority_tier}
                           </div>
-                          <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>
+                          <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>
                             Score: <strong>{Number(item.priority_score ?? 0).toFixed(1)}</strong>/100
                           </div>
                         </td>
 
                         <td>
                           <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{item.claim_number}</div>
-                          <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                          <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
                             {item.patient_name} ({item.patient_mrn})
                           </div>
                         </td>
 
                         <td>
                           <div style={{ fontWeight: 600 }}>{item.primary_payer_name}</div>
-                          <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                          <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
                             Paid: ${Number(item.primary_paid_amount ?? 0).toFixed(2)} | EOB: {item.primary_eob_date || '—'}
                           </div>
                         </td>
 
                         <td>
                           <div style={{ fontWeight: 600 }}>{item.secondary_payer_name}</div>
-                          <div style={{ fontSize: '0.75rem', color: '#0284c7' }}>
+                          <div style={{ fontSize: '0.8125rem', color: '#0284c7' }}>
                             {SECONDARY_COB_MODELS[item.secondary_cob_model]?.label || item.secondary_cob_model}
                           </div>
                         </td>
@@ -538,7 +538,7 @@ export default function MissingSecondaryPaymentView({
                             display: 'inline-block',
                             padding: '0.2rem 0.5rem',
                             borderRadius: '0.25rem',
-                            fontSize: '0.725rem',
+                            fontSize: '0.78rem',
                             fontWeight: 600,
                             backgroundColor: `${QUEUE_STATUSES[item.queue_status]?.color}22`,
                             color: QUEUE_STATUSES[item.queue_status]?.color || 'var(--text-secondary)',
@@ -553,7 +553,7 @@ export default function MissingSecondaryPaymentView({
                             {!isExpired && item.queue_status !== 'SUBMITTED' && item.queue_status !== 'RECOVERED' && (
                               <button
                                 className="msp-btn msp-btn-primary"
-                                style={{ padding: '0.25rem 0.5rem', fontSize: '0.725rem' }}
+                                style={{ padding: '0.25rem 0.5rem', fontSize: '0.78rem' }}
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   setSelectedId(item.id);
@@ -567,7 +567,7 @@ export default function MissingSecondaryPaymentView({
 
                             <button
                               className="msp-btn msp-btn-secondary"
-                              style={{ padding: '0.25rem 0.5rem', fontSize: '0.725rem' }}
+                              style={{ padding: '0.25rem 0.5rem', fontSize: '0.78rem' }}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 setSelectedId(item.id);
@@ -580,7 +580,7 @@ export default function MissingSecondaryPaymentView({
 
                             <button
                               className="msp-btn msp-btn-secondary"
-                              style={{ padding: '0.25rem 0.5rem', fontSize: '0.725rem' }}
+                              style={{ padding: '0.25rem 0.5rem', fontSize: '0.78rem' }}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 handleToggleHold(item.id, item.patient_statement_held);
@@ -593,7 +593,7 @@ export default function MissingSecondaryPaymentView({
                             {item.queue_status !== 'WRITTEN_OFF' && (
                               <button
                                 className="msp-btn msp-btn-danger"
-                                style={{ padding: '0.25rem 0.5rem', fontSize: '0.725rem' }}
+                                style={{ padding: '0.25rem 0.5rem', fontSize: '0.78rem' }}
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   setSelectedId(item.id);
@@ -640,7 +640,7 @@ export default function MissingSecondaryPaymentView({
                   style={{ width: `${selectedCase.balance_score}%`, backgroundColor: '#0284c7' }}
                 />
               </div>
-              <div style={{ fontSize: '0.725rem', color: '#64748b', marginTop: '0.25rem' }}>
+              <div style={{ fontSize: '0.78rem', color: '#64748b', marginTop: '0.25rem' }}>
                 Secondary expected yield: ${selectedCase.secondary_expected_amount.toLocaleString(undefined, { minimumFractionDigits: 2 })} (Benchmark: $1,500.00)
               </div>
             </div>
@@ -660,7 +660,7 @@ export default function MissingSecondaryPaymentView({
                   }}
                 />
               </div>
-              <div style={{ fontSize: '0.725rem', color: '#64748b', marginTop: '0.25rem' }}>
+              <div style={{ fontSize: '0.78rem', color: '#64748b', marginTop: '0.25rem' }}>
                 {selectedCase.days_until_filing_deadline < 0
                   ? 'Expired filing limit from primary EOB date: Urgency forced to 0.00.'
                   : `${selectedCase.days_until_filing_deadline} calendar days remaining until secondary filing window closes.`}
@@ -679,7 +679,7 @@ export default function MissingSecondaryPaymentView({
                   style={{ width: `${selectedCase.certainty_score}%`, backgroundColor: '#10b981' }}
                 />
               </div>
-              <div style={{ fontSize: '0.725rem', color: '#64748b', marginTop: '0.25rem' }}>
+              <div style={{ fontSize: '0.78rem', color: '#64748b', marginTop: '0.25rem' }}>
                 Tier: {selectedCase.coverage_certainty} (Real-time eligibility verification on DOS).
               </div>
             </div>
@@ -696,7 +696,7 @@ export default function MissingSecondaryPaymentView({
                   style={{ width: `${selectedCase.readiness_score}%`, backgroundColor: '#0284c7' }}
                 />
               </div>
-              <div style={{ fontSize: '0.725rem', color: '#64748b', marginTop: '0.25rem' }}>
+              <div style={{ fontSize: '0.78rem', color: '#64748b', marginTop: '0.25rem' }}>
                 Status: {selectedCase.filing_readiness} (Primary 835 attached; Loop 2320 mapped).
               </div>
             </div>
@@ -711,7 +711,7 @@ export default function MissingSecondaryPaymentView({
             }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Composite Secondary Priority Score</div>
+                  <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Composite Secondary Priority Score</div>
                   <div style={{ fontSize: '1.65rem', fontWeight: 800, color: 'var(--text-primary)' }}>
                     {selectedCase.priority_score.toFixed(2)} <span style={{ fontSize: '1rem', color: 'var(--text-secondary)' }}>/ 100.00</span>
                   </div>
@@ -720,7 +720,7 @@ export default function MissingSecondaryPaymentView({
                   {PRIORITY_TIERS[selectedCase.priority_tier]?.label}
                 </div>
               </div>
-              <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '0.5rem', fontFamily: 'monospace' }}>
+              <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', marginTop: '0.5rem', fontFamily: 'monospace' }}>
                 ({selectedCase.balance_score}×0.35) + ({selectedCase.urgency_score}×0.30) + ({selectedCase.certainty_score}×0.20) + ({selectedCase.readiness_score}×0.15)
               </div>
             </div>
@@ -744,19 +744,19 @@ export default function MissingSecondaryPaymentView({
               textAlign: 'center'
             }}>
               <div>
-                <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Primary Allowed</div>
+                <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Primary Allowed</div>
                 <div style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-primary)' }}>
                   ${selectedCase.primary_allowed_amount.toFixed(2)}
                 </div>
               </div>
               <div>
-                <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Primary Paid</div>
+                <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Primary Paid</div>
                 <div style={{ fontSize: '1.15rem', fontWeight: 700, color: '#0284c7' }}>
                   ${selectedCase.primary_paid_amount.toFixed(2)}
                 </div>
               </div>
               <div>
-                <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Secondary Due</div>
+                <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Secondary Due</div>
                 <div style={{ fontSize: '1.15rem', fontWeight: 700, color: '#10b981' }}>
                   ${selectedCase.secondary_expected_amount.toFixed(2)}
                 </div>
@@ -765,7 +765,7 @@ export default function MissingSecondaryPaymentView({
 
             {/* COB Model Logic Applied */}
             <div style={{ marginBottom: '1rem' }}>
-              <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: '0.25rem' }}>
+              <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: '0.25rem' }}>
                 Governing COB Model
               </div>
               <div style={{ backgroundColor: 'var(--bg-subtab)', padding: '0.75rem', borderRadius: '0.375rem', border: '1px solid var(--border-card)' }}>
@@ -778,7 +778,7 @@ export default function MissingSecondaryPaymentView({
 
             {/* Leakage Root Cause */}
             <div style={{ marginBottom: '1rem' }}>
-              <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: '0.25rem' }}>
+              <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: '0.25rem' }}>
                 Identified Leakage Root Cause
               </div>
               <div style={{ backgroundColor: 'var(--bg-subtab)', padding: '0.75rem', borderRadius: '0.375rem', border: '1px solid var(--border-card)' }}>
@@ -791,7 +791,7 @@ export default function MissingSecondaryPaymentView({
 
             {/* Patient Statement Hold Status */}
             <div style={{ marginBottom: '1.25rem' }}>
-              <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: '0.25rem' }}>
+              <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: '0.25rem' }}>
                 Patient Statement Suppression
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', fontSize: '0.85rem' }}>
@@ -833,7 +833,7 @@ export default function MissingSecondaryPaymentView({
             <h4 style={{ margin: '0 0 0.5rem 0', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               <RefreshCw size={16} color="#0284c7" /> Automatic Medicare COBA Crossovers
             </h4>
-            <p style={{ fontSize: '0.775rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>
+            <p style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>
               Claims where Medicare Part B electronically transmitted adjudication data to supplemental plans (Remark Code MA18).
             </p>
             <div style={{ maxHeight: '280px', overflowY: 'auto' }}>
@@ -841,11 +841,11 @@ export default function MissingSecondaryPaymentView({
                 <div key={c.id} style={{ padding: '0.5rem 0', borderBottom: '1px solid var(--border-card)', fontSize: '0.8rem', display: 'flex', justifyContent: 'space-between' }}>
                   <div>
                     <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{c.claim_number}</div>
-                    <div style={{ fontSize: '0.725rem', color: 'var(--text-secondary)' }}>{c.patient_name} &bull; {c.secondary_payer_name}</div>
+                    <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>{c.patient_name} &bull; {c.secondary_payer_name}</div>
                   </div>
                   <div style={{ textAlign: 'right' }}>
                     <div style={{ color: '#10b981', fontWeight: 700 }}>${c.secondary_expected_amount.toFixed(2)}</div>
-                    <div style={{ fontSize: '0.725rem', color: '#0284c7' }}>{c.queue_status}</div>
+                    <div style={{ fontSize: '0.78rem', color: '#0284c7' }}>{c.queue_status}</div>
                   </div>
                 </div>
               ))}
@@ -856,7 +856,7 @@ export default function MissingSecondaryPaymentView({
             <h4 style={{ margin: '0 0 0.5rem 0', color: '#f87171', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               <AlertTriangle size={16} color="#ef4444" /> Failed Crossover &amp; Manual Queues
             </h4>
-            <p style={{ fontSize: '0.775rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>
+            <p style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>
               Medicare/Commercial crossovers that failed to transmit automatically; manual electronic 837P submission required.
             </p>
             <div style={{ maxHeight: '280px', overflowY: 'auto' }}>
@@ -864,11 +864,11 @@ export default function MissingSecondaryPaymentView({
                 <div key={c.id} style={{ padding: '0.5rem 0', borderBottom: '1px solid var(--border-card)', fontSize: '0.8rem', display: 'flex', justifyContent: 'space-between' }}>
                   <div>
                     <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{c.claim_number}</div>
-                    <div style={{ fontSize: '0.725rem', color: '#fca5a5' }}>{c.patient_name} &bull; {c.secondary_payer_name}</div>
+                    <div style={{ fontSize: '0.78rem', color: '#fca5a5' }}>{c.patient_name} &bull; {c.secondary_payer_name}</div>
                   </div>
                   <div style={{ textAlign: 'right' }}>
                     <div style={{ color: '#ef4444', fontWeight: 700 }}>${c.secondary_expected_amount.toFixed(2)}</div>
-                    <div style={{ fontSize: '0.725rem', color: '#d97706' }}>{c.days_until_filing_deadline}d left</div>
+                    <div style={{ fontSize: '0.78rem', color: '#d97706' }}>{c.days_until_filing_deadline}d left</div>
                   </div>
                 </div>
               ))}
@@ -893,7 +893,7 @@ export default function MissingSecondaryPaymentView({
               <div style={{ fontSize: '1.25rem', fontWeight: 700, color: '#0284c7' }}>
                 ${metrics.heldAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
               </div>
-              <div style={{ fontSize: '0.75rem', color: '#64748b' }}>Total Protected from Collection</div>
+              <div style={{ fontSize: '0.8125rem', color: '#64748b' }}>Total Protected from Collection</div>
             </div>
           </div>
 
@@ -915,18 +915,18 @@ export default function MissingSecondaryPaymentView({
                   <tr key={item.id}>
                     <td>
                       <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{item.claim_number}</div>
-                      <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{item.patient_name} ({item.patient_mrn})</div>
+                      <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>{item.patient_name} ({item.patient_mrn})</div>
                     </td>
                     <td>{item.primary_payer_name}</td>
                     <td>
                       <div style={{ fontWeight: 600 }}>{item.secondary_payer_name}</div>
-                      <div style={{ fontSize: '0.75rem', color: '#0284c7' }}>{item.secondary_policy_number}</div>
+                      <div style={{ fontSize: '0.8125rem', color: '#0284c7' }}>{item.secondary_policy_number}</div>
                     </td>
                     <td style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
                       ${item.primary_patient_resp_amount.toFixed(2)}
                     </td>
                     <td>
-                      <span style={{ fontSize: '0.75rem', color: '#10b981', fontWeight: 600 }}>
+                      <span style={{ fontSize: '0.8125rem', color: '#10b981', fontWeight: 600 }}>
                         {item.coverage_certainty}
                       </span>
                     </td>
@@ -944,7 +944,7 @@ export default function MissingSecondaryPaymentView({
                     <td>
                       <button
                         className="msp-btn msp-btn-secondary"
-                        style={{ padding: '0.25rem 0.5rem', fontSize: '0.725rem' }}
+                        style={{ padding: '0.25rem 0.5rem', fontSize: '0.78rem' }}
                         onClick={() => handleToggleHold(item.id, item.patient_statement_held)}
                       >
                         {item.patient_statement_held ? 'Release Hold' : 'Reinstate Hold'}
@@ -998,7 +998,7 @@ export default function MissingSecondaryPaymentView({
               <option value="PAPER_CMS_1500_EOB">Certified Mail CMS-1500 with Primary Remittance</option>
             </select>
 
-            <div style={{ backgroundColor: 'var(--bg-subtab)', padding: '0.75rem', borderRadius: '0.375rem', fontSize: '0.75rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>
+            <div style={{ backgroundColor: 'var(--bg-subtab)', padding: '0.75rem', borderRadius: '0.375rem', fontSize: '0.8125rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>
               <CheckCircle2 size={12} color="#10b981" style={{ display: 'inline', marginRight: '4px' }} />
               Primary 835 Remittance Advice from {selectedCase.primary_payer_name} will be automatically bundled into this submission packet.
             </div>
@@ -1038,7 +1038,7 @@ export default function MissingSecondaryPaymentView({
                 borderRadius: '0.375rem',
                 border: '1px solid var(--border-card)',
                 color: '#0284c7',
-                fontSize: '0.75rem',
+                fontSize: '0.8125rem',
                 fontFamily: 'monospace',
                 overflowX: 'auto'
               }}>
