@@ -204,8 +204,17 @@ const ORBlockSchedule = ({ activeFacility, facilities = EMPTY_FACILITIES, isSupe
         setSisError(range.error);
         return;
       }
+      // SIS Block Schedule disables weekends (Sat/Sun) — snap start/end to nearest weekdays
+      const snapStartWeekday = (iso) => {
+        const d = new Date(`${iso}T00:00:00`);
+        if (Number.isNaN(d.getTime())) return iso;
+        if (d.getDay() === 6) d.setDate(d.getDate() + 2);
+        else if (d.getDay() === 0) d.setDate(d.getDate() + 1);
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      };
+      const safeStart = snapStartWeekday(range.startDate);
       const targetFac = activeFacility?.id || db.getActiveFacility()?.id || null;
-      const res = await requestSisBlockScheduleExtract(range.startDate, range.endDate, { facilityId: targetFac });
+      const res = await requestSisBlockScheduleExtract(safeStart, range.endDate, { facilityId: targetFac });
       if (!res?.ok || !res.rawPayload) {
         setSisError(res?.error || 'Could not extract Block Schedule from SIS. Ensure SIS is open and the v6.5.1 extension is active.');
         return;

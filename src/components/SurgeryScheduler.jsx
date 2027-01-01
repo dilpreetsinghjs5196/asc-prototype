@@ -324,7 +324,16 @@ const SurgeryScheduler = ({
         setSisCaseError('');
         setSisCaseNotice('');
         try {
-            const anchor = /^\d{4}-\d{2}-\d{2}$/.test(sisCaseAnchorDate) ? sisCaseAnchorDate : localIsoDate();
+            const rawAnchor = /^\d{4}-\d{2}-\d{2}$/.test(sisCaseAnchorDate) ? sisCaseAnchorDate : localIsoDate();
+            // SIS Schedule Grid disables weekends (Sat/Sun) — snap weekend anchor dates to next Monday
+            const anchorDateObj = new Date(`${rawAnchor}T00:00:00`);
+            if (!Number.isNaN(anchorDateObj.getTime())) {
+                if (anchorDateObj.getDay() === 6) anchorDateObj.setDate(anchorDateObj.getDate() + 2);
+                else if (anchorDateObj.getDay() === 0) anchorDateObj.setDate(anchorDateObj.getDate() + 1);
+            }
+            const anchor = Number.isNaN(anchorDateObj.getTime())
+                ? rawAnchor
+                : `${anchorDateObj.getFullYear()}-${String(anchorDateObj.getMonth() + 1).padStart(2, '0')}-${String(anchorDateObj.getDate()).padStart(2, '0')}`;
             const [y, m] = anchor.split('-').map(Number);
             const range = normalizeSisBlockDateRange(
                 sisCasePeriod === 'month'
